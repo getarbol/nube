@@ -1,0 +1,148 @@
+/**
+ * Checks the package being released as whoever installs it: its exports and declarations, then what `create-nube`
+ * creates against it, a workspace with an app and one that joined it, and a project on its own, with its Worker,
+ * browser, generated contracts and the routes `nube gen` writes.
+ */
+import { strict as assert } from 'node:assert';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const directory = mkdtempSync(join(tmpdir(), 'nube-build-'));
+const workspace = join(directory, 'workspace');
+const cwd = join(directory, 'starter');
+try {
+  const source = resolve('packages/nube');
+  const archive = join(directory, 'nube.tgz');
+  execFileSync('bun', ['pm', 'pack', '--filename', archive], { cwd: source, stdio: 'pipe' });
+  // Every entry resolves to its code and its types, for a bundler and for Node.
+  execFileSync(resolve('node_modules/.bin/publint'), ['--strict', archive], { stdio: 'inherit' });
+  execFileSync(resolve('node_modules/.bin/attw'), [archive, '--profile', 'esm-only', '--quiet'], {
+    stdio: 'inherit',
+  });
+  /** Creates a project as a person does, with Nube from the archive. */
+  const create = (target: string, manifests: readonly string[], ...flags: string[]) => {
+    execFileSync('node', [resolve('packages/create-nube/dist/index.js'), target, '--yes', ...flags], {
+      stdio: 'inherit',
+    });
+    for (const folder of manifests) {
+      const file = join(folder, 'package.json');
+      const manifest = JSON.parse(readFileSync(file, 'utf-8'));
+      const field = manifest.workspaces ? 'devDependencies' : 'dependencies';
+      manifest[field]['@arbol-ai/nube'] = `file:${archive}`;
+      writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+    }
+  };
+  const verify = (project: string) => {
+    execFileSync('bun', ['install', '--ignore-scripts'], { cwd: project, stdio: 'inherit' });
+    execFileSync('bun', ['run', 'verify'], { cwd: project, stdio: 'inherit' });
+  };
+  create(workspace, [workspace, join(workspace, 'apps/workspace')]);
+  const billing = join(workspace, 'apps/billing');
+  create(billing, [billing], '--no-web');
+  verify(workspace);
+  create(cwd, [cwd], '--no-monorepo');
+  verify(cwd);
+
+  // Resolve the published subpaths in a consuming project, outside the source workspace.
+  execFileSync(
+    'node',
+    [
+      '--input-type=module',
+      '-e',
+      `
+    import assert from 'node:assert/strict';
+    import { authzenAccess } from '@arbol-ai/nube/access/authzen';
+    import { apiKey } from '@arbol-ai/nube/api-key';
+    import { authJwt } from '@arbol-ai/nube/auth-jwt';
+    import { cors } from '@arbol-ai/nube/cors';
+    import { mcp } from '@arbol-ai/nube/mcp';
+    import { verifyStandardWebhook, webhook } from '@arbol-ai/nube/webhook';
+    import { workosAccess, workosAuth } from '@arbol-ai/nube/workos';
+    for (const entry of [authzenAccess, workosAccess, workosAuth, apiKey, authJwt, cors, mcp, webhook, verifyStandardWebhook]) {
+      assert.equal(typeof entry, 'function');
+    }
+  `,
+    ],
+    { cwd, stdio: 'inherit' }
+  );
+
+  // Exercise the packed CLI with a named build. The starter itself needs no Preview or credentials.
+  writeFileSync(
+    join(cwd, 'nube.config.ts'),
+    `import { defineConfig } from '@arbol-ai/nube/config';
+
+export default defineConfig({
+  origin: 'https://starter.example.test',
+  compatibilityDate: '2026-12-21',
+  http: { cors: { origin: ['https://browser.example.test'] } },
+  meter: { queue: true },
+  environments: { preview: {} },
+});
+`
+  );
+  writeFileSync(
+    join(cwd, 'meter.ts'),
+    `import { defineMeter } from '@arbol-ai/nube/meter';
+
+export default defineMeter({ features: ['greetings'], send: async () => {} });
+`
+  );
+  writeFileSync(
+    join(cwd, 'capture.ts'),
+    `import { defineCapture } from '@arbol-ai/nube/capture';
+
+export default defineCapture({ send: async () => {} });
+`
+  );
+  const cli = (...args: string[]) =>
+    execFileSync('node', ['node_modules/@arbol-ai/nube/bin/nube.js', ...args], { cwd, encoding: 'utf-8' });
+  assert.match(cli('prepare', '--mode', 'preview'), /for preview:/);
+  assert.equal(JSON.parse(cli('prepare', '--mode', 'preview', '--json')).mode, 'preview');
+  cli('openapi', '--mode', 'preview');
+  const contract = readFileSync(join(cwd, 'openapi.json'), 'utf-8');
+  assert.equal(contract, readFileSync(join(cwd, '.nube/openapi.json'), 'utf-8'));
+  assert.deepEqual(JSON.parse(contract).servers, [{ url: 'https://starter.example.test/api' }]);
+  // Preview omits the Queue. Type-check the files as generated, without regenerating the default mode.
+  const typecheck = () =>
+    execFileSync(join(cwd, 'node_modules/.bin/tsc'), ['-p', '.'], { cwd, stdio: 'inherit' });
+  typecheck();
+  execFileSync(join(cwd, 'node_modules/.bin/vp'), ['build', '--mode', 'preview'], {
+    cwd,
+    stdio: 'inherit',
+    env: { ...process.env, CLOUDFLARE_PREVIEW_BUILD: 'true' },
+  });
+  const output = JSON.parse(readFileSync(join(cwd, '.cloudflare/output/v1/config.json'), 'utf-8'));
+  assert.equal(output.buildContext.isPreview, true);
+  assert.equal(output.buildContext.mode, 'preview');
+  // What a person starts a resource from compiles, passes the lint and the formatter, and describes itself, as it is.
+  const taskList = '/v1/task-lists/$listId';
+  for (const [method, path] of [
+    ['get', '/v1/task-lists'],
+    ['post', '/v1/task-lists'],
+    ['get', taskList],
+    ['patch', taskList],
+    ['delete', taskList],
+    ['post', `${taskList}/archive`],
+    ['get', '/v1/projects/$projectId/task-lists'],
+    ['get', '/v1/me'],
+  ] as const) {
+    cli('gen', 'route', method, path);
+  }
+  cli('gen', 'cron', 'weekly-report', '0 8 * * MON');
+  // A group no query has would refresh nothing without a word.
+  const created = join(cwd, 'routes/v1/task-lists/index.post.ts');
+  const contractText = readFileSync(created, 'utf-8');
+  writeFileSync(created, contractText.replace('  output:', "  invalidates: ['projets'],\n  output:"));
+  assert.throws(
+    () => cli('check'),
+    /task-lists\/index\.post\.ts: Operation "createTaskList": invalidates names/
+  );
+  writeFileSync(created, contractText);
+  assert.equal(JSON.parse(cli('check', '--json')).routes.length, 9);
+  typecheck();
+  execFileSync(join(cwd, 'node_modules/.bin/vp'), ['check'], { cwd, stdio: 'inherit' });
+} finally {
+  rmSync(directory, { recursive: true, force: true });
+}

@@ -1,0 +1,34 @@
+/**
+ * How the `nube` command reads a project's configuration: through `vite.config.ts`, as every `vp` command
+ * does, so both always follow the same options, and without loading a plugin.
+ */
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { NubeOptions } from './options';
+
+/** Where `defineConfig` leaves the project's options in the configuration it returns. */
+export const OPTIONS = Symbol.for('nube.options');
+
+/** The file a project configures itself in. */
+const NUBE_CONFIG = 'nube.config.ts';
+
+/** What `vite.config.ts` holds in every project. */
+const BRIDGE = "export { default } from './nube.config';";
+
+/** The options `nube.config.ts` states for the project at `root`. */
+export const loadOptions = async (root: string, mode: string): Promise<NubeOptions> => {
+  if (!existsSync(join(root, NUBE_CONFIG))) {
+    throw new TypeError(
+      `Found no ${NUBE_CONFIG} in ${root}. Configure the project there: export default defineConfig({ origin, compatibilityDate }), with defineConfig from @arbol-ai/nube/config.`
+    );
+  }
+  const { loadUserConfig } = await import('vite-plus/config');
+  const configEnv = { command: 'build', mode, isSsrBuild: false, isPreview: false } as const;
+  const loaded = await loadUserConfig({ cwd: root, configEnv });
+  const options = (loaded?.config as { [OPTIONS]?: NubeOptions } | undefined)?.[OPTIONS];
+  if (!options) {
+    throw new TypeError(`vite.config.ts must hold exactly this line, so vp reads ${NUBE_CONFIG}: ${BRIDGE}`);
+  }
+  return options;
+};

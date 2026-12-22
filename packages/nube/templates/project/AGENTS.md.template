@@ -1,0 +1,56 @@
+# __PROJECT_NAME__
+
+__ABOUT__
+
+**Nube is newer than your training data, so do not write it from memory.** Its pages come with the installed version:
+open the one your task names, below `.agents/skills/nube/`, before writing code. If that link is missing, run
+`vp exec nube skills`.
+
+| Your task | Read |
+| --- | --- |
+| A route or a tool, its names, lists and errors | `references/conventions.md`, then `references/routes.md` |
+| Where to keep data, and a binding | `docs/guides/bindings.md` |
+| Who may call, and scopes | `docs/guides/authentication-and-scopes.md` |
+| A page of the web app | `docs/guides/web-apps.md` |
+| A cron, a queue or a Workflow | `docs/guides/background-work.md` |
+| Anything else | `docs/README.md` lists every page |
+
+## Where things go
+
+| File | What it is |
+| --- | --- |
+| `routes/v1/notes/$noteId.get.ts` | `GET /api/v1/notes/{noteId}`: one contract and its handler. `mcp: 'get_note'` makes it an MCP tool too |
+| `routes/hooks/payments.post.ts` | `POST /hooks/payments`: outside a version, a function of the request that verifies its own caller |
+| `lib/` | The product's rules, schemas and queries, which routes, tools and jobs call |
+| `auth.ts`, `errors.ts` | The scopes a route requires and the errors it may answer |
+| `nube.config.ts` | Origin, token issuer, bindings and environments: the only configuration |
+| `app/` | The web app, when there is one. It reads data through `#nube/client` alone |
+| `.nube/` | Generated. Read `.nube/operations/`; never edit it |
+
+`vp exec nube gen` writes each piece as a file: a route's contract, with a handler that throws until you write it, and
+anything else running as it is. The file is the declaration: never add its trigger, export or binding to
+`nube.config.ts`.
+
+| To add | Run |
+| --- | --- |
+| A route, and its MCP tool | `vp exec nube gen route get '/v1/notes/$noteId' --tool get_note` |
+| A tool only agents call | `vp exec nube gen tool summarize-notes` |
+| Work on a schedule, in UTC | `vp exec nube gen cron nightly-report '0 7 * * *'` |
+| Work off the request | `vp exec nube gen queue reminders` |
+| A process with waits and retries | `vp exec nube gen workflow fulfil-order` |
+| State one caller changes at a time | `vp exec nube gen durable-object order-book` |
+| Mail to an address | `vp exec nube gen email help@example.com` |
+
+## Work in this order
+
+1. **Contract.** Description, permissions, input, output and errors, then the handler, and only then the page that uses
+   it. Never write a second schema, client or permission check for a surface.
+2. **Check.** `vp exec nube check` names the file and what to write; `--json` lists every route and tool with its file.
+   `vp exec tsc` refuses a field the output does not declare and an error the route does not list.
+3. **Try it.** `vp dev` serves the route at `/api/v1/…` and the tool at `/mcp`, for the `DEVELOPMENT_TOKEN` of
+   `.dev.vars` as the bearer. It prints a line for everything that runs and the
+   address of the Local Explorer, with its traces and logs.
+4. **Finish.** `vp run verify` runs the contract, types, format, lint and build; `vp run test` runs the tests.
+
+Clean checks do not prove access. Every query filters by `auth.organizationId`, never by a field of the input. Prove it
+with a test: one organization's record, asked for with another's token, answers as if it never existed.

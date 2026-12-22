@@ -1,0 +1,311 @@
+/**
+ * `@arbol-ai/nube/errors`: error catalogs. `defineErrors` joins the standard errors and an
+ * application's own into one catalog whose factories build each failure and whose schema validates every
+ * failure an operation returns.
+ */
+import { Type } from 'typebox';
+import type { Static, TLiteral, TSchema, TObject, TProperties, TUnion } from 'typebox';
+
+import { refuse } from '../internal/checks';
+import type { SchemaKeywords } from '../schemas/json-schema';
+import { Value } from '../schemas/typebox';
+import { parseSchema } from '../schemas/validation';
+import { STANDARD_ERRORS } from './standard';
+
+/** The `data` of a failure whose code declares none: an empty object. */
+export interface FailureData {}
+/**
+ * A failure as every transport carries it: a stable code, a message for people that never contains input
+ * values, whether repeating the request may succeed, and the data its code declares.
+ */
+export type Failure<Data = FailureData> = Omit<Static<typeof Failure>, 'data'> & {
+  /** The details the code declares, such as `issues` for `INVALID_INPUT`. */
+  data: Data;
+};
+/**
+ * One failure of a catalog: its code, HTTP status, message, retryability, Retry-After seconds and,
+ * optionally, the strict schema of its data.
+ */
+export interface ErrorDefinition {
+  /** The stable code clients branch on, such as `RATE_LIMITED`; unique within the catalog. */
+  code: string;
+  /** The HTTP status that answers the failure, from 400 to 599. */
+  status: number;
+  /** A fixed message for people; it never carries request data. */
+  message: string;
+  messages?: Readonly<Record<string, string>>;
+  /** Whether the same request may succeed later; false when absent. */
+  retryable?: boolean;
+  /** The seconds a client waits before retrying, sent as `Retry-After`. */
+  retryAfter?: number;
+  /** The strict object schema of the failure's `data`; without one, its data is the empty object. */
+  dataSchema?: TObject<TProperties>;
+}
+/**
+ * Every failure, whatever its code: the shape each catalog's failures narrow, which every service's errors
+ * share. The OpenAPI document names each code's own error, `NoteNotFoundFailure`, which fixes its code.
+ */
+export const Failure = Type.Object(
+  {
+    code: Type.String({ description: 'The failure code, stable across releases.' }),
+    message: Type.String({ description: 'What went wrong, for people; it never contains input values.' }),
+    retryable: Type.Boolean({ description: 'Whether repeating the same request may succeed.' }),
+    data: Type.Object({}, { description: 'Diagnostics the code declares; empty for most codes.' }),
+  },
+  { $id: 'Failure', additionalProperties: false }
+);
+/** The first field issues of a refused input: where, and what was expected. Never a value. */
+const InputIssues = Type.Object(
+  {
+    issues: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            path: Type.String({
+              maxLength: 256,
+              description: 'RFC 6901 JSON Pointer to the refused field; empty for the whole input.',
+            }),
+            message: Type.String({ maxLength: 256 }),
+            code: Type.Optional(Type.String({ pattern: '^[A-Z][A-Z0-9_]{0,80}$' })),
+          },
+          { $id: 'ValidationIssue', additionalProperties: false }
+        ),
+        { maxItems: 10 }
+      )
+    ),
+  },
+  { additionalProperties: false }
+);
+/** The features an organization lacks, which `FEATURE_NOT_ENABLED` names: slugs, never input values. */
+const MissingFeatures = Type.Object(
+  {
+    features: Type.Array(Type.String({ maxLength: 64 }), {
+      minItems: 1,
+      maxItems: 64,
+      description: 'The slugs of the required features the organization has not enabled.',
+    }),
+  },
+  { additionalProperties: false }
+);
+/** A failure code: uppercase words joined by underscores, as clients branch on it and observations carry it. */
+const ERROR_CODE = /^[A-Z][A-Z0-9_]{0,80}$/;
+/** The standard errors as a catalog defines them. */
+const STANDARD = {
+  ...STANDARD_ERRORS,
+  invalidInput: { ...STANDARD_ERRORS.invalidInput, dataSchema: InputIssues },
+  featureNotEnabled: { ...STANDARD_ERRORS.featureNotEnabled, dataSchema: MissingFeatures },
+} as const satisfies Record<string, ErrorDefinition>;
+/** The definitions every catalog holds beside an application's own, by name. */
+export type StandardDefinitions = typeof STANDARD;
+/** The schema of a definition's data: the one it declares, or the empty object. */
+type DefinitionDataSchema<D extends ErrorDefinition> = D extends {
+  dataSchema: infer S extends TObject<TProperties>;
+}
+  ? S
+  : TObject<Record<never, never>>;
+/** What a failure's `create()` takes: the data its definition declares, optional when every field is. */
+export type CreateArguments<D extends ErrorDefinition> = D extends { dataSchema: TObject<TProperties> }
+  ? Record<never, never> extends Static<DefinitionDataSchema<D>>
+    ? [data?: Static<DefinitionDataSchema<D>>]
+    : [data: Static<DefinitionDataSchema<D>>]
+  : [];
+/** The strict schema of one catalog failure: its fixed code and message, its retryability and its data. */
+type FailureSchemaOf<D extends ErrorDefinition> = TObject<{
+  code: TLiteral<D['code']>;
+  message: TLiteral<D['message']>;
+  retryable: TLiteral<boolean>;
+  data: DefinitionDataSchema<D>;
+}>;
+/** One failure of a catalog, as `catalog.<name>` holds it. */
+export interface ErrorFactory<D extends ErrorDefinition> {
+  /** The failure's strict schema: its fixed code and message, its retryability and its data. */
+  schema: FailureSchemaOf<D>;
+  /** The failure, with the data its definition declares: required unless every field is optional. */
+  create: (
+    ...args: CreateArguments<D>
+  ) => Failure<Static<DefinitionDataSchema<D>>> & Pick<D, 'code' | 'message'>;
+  /** Whether a value is exactly this failure. */
+  is: (value: unknown) => value is Static<FailureSchemaOf<D>>;
+}
+/** One failure's schema, its `create()` and its `is()`, from its definition. */
+const factory = <const D extends ErrorDefinition>(definition: D): ErrorFactory<D> => {
+  const dataSchema = (definition.dataSchema ??
+    Type.Object({}, { additionalProperties: false })) as DefinitionDataSchema<D>;
+  const schema = Type.Object(
+    {
+      code: Type.Literal<D['code']>(definition.code),
+      message: Type.Literal<D['message']>(definition.message),
+      retryable: Type.Literal(definition.retryable ?? false),
+      data: dataSchema,
+    },
+    { additionalProperties: false }
+  );
+  return {
+    schema,
+    create(...args) {
+      const details = parseSchema(dataSchema, args.at(0) ?? {});
+      return {
+        code: definition.code,
+        message: definition.message,
+        retryable: definition.retryable ?? false,
+        data: details,
+      };
+    },
+    is(value: unknown): value is Static<typeof schema> {
+      return Value.Check(schema, value);
+    },
+  };
+};
+/** A catalog's factories, one per definition name. */
+type Factories<D extends Record<string, ErrorDefinition>> = {
+  [K in keyof D]: ErrorFactory<D[K]>;
+};
+/** What every catalog provides besides each failure's factory. */
+export interface ErrorCatalog {
+  /** The union of the catalog's failure schemas, one strict schema per definition. */
+  schema: TSchema;
+  /** Every definition of the catalog, standard and domain, by name. */
+  definitions: Readonly<Record<string, ErrorDefinition>>;
+  /** The HTTP status of a code; 500 for a code the catalog does not define. */
+  status: (code: string) => number;
+  /** The Retry-After seconds a code declares, if any. */
+  retryAfter: (code: string) => number | undefined;
+  /** The value as one of the catalog's failures; throws a TypeError when it is none of them. */
+  validate: (error: unknown) => Failure;
+}
+/** The union schema of a set of definitions: one strict failure schema per definition. */
+type TCatalog<Definitions extends Record<string, ErrorDefinition>> = TUnion<
+  [{ [K in keyof Definitions]: FailureSchemaOf<Definitions[K]> }[keyof Definitions]]
+>;
+/** A catalog over a set of definitions: a factory per name, and the members of `ErrorCatalog`. */
+type Catalog<Definitions extends Record<string, ErrorDefinition>> = Factories<Definitions> &
+  Pick<ErrorCatalog, 'status' | 'retryAfter'> & {
+    schema: TCatalog<Definitions>;
+    definitions: Definitions;
+    validate: (error: unknown) => Static<TCatalog<Definitions>>;
+  };
+/** What `defineErrors` returns for an application's own definitions `D`. */
+export type DefinedErrors<D extends Record<string, ErrorDefinition>> = Catalog<typeof STANDARD & D>;
+/**
+ * The names a domain error cannot take: the standard errors' (every catalog has them) and the
+ * catalog's own members (they would hide the failure's factory).
+ */
+type ReservedName = keyof typeof STANDARD | keyof ErrorCatalog;
+/** The domain definitions as given, or, when they use a reserved name, a type that refuses each one. */
+export type WithoutReservedNames<D> = [Extract<keyof D, ReservedName>] extends [never]
+  ? D
+  : Readonly<Record<Extract<keyof D, ReservedName>, never>>;
+/** The catalog's own members, which no failure may be named after. */
+const CATALOG_MEMBERS = {
+  schema: true,
+  definitions: true,
+  status: true,
+  retryAfter: true,
+  validate: true,
+} as const satisfies Record<keyof ErrorCatalog, true>;
+/**
+ * The languages every message of a project's catalog must translate besides English, which a project declares
+ * once: `declare module '@arbol-ai/nube' { interface ErrorLanguages { 'en-GB': true } }`.
+ */
+export interface ErrorLanguages {}
+/** A message in English and each language `ErrorLanguages` declares, and any other the project adds. */
+type Translated = { readonly en: string } & { readonly [L in keyof ErrorLanguages]: string } & Readonly<
+    Record<string, string>
+  >;
+type Localized = Omit<ErrorDefinition, 'code' | 'message' | 'messages'> & {
+  /** The message for people: English, or English and its translations. It never carries request data. */
+  message: ([keyof ErrorLanguages] extends [never] ? string : never) | Translated;
+};
+/** A localized message's English text, and its translations. */
+type English<M> = M extends string ? M : M extends { en: infer T extends string } ? T : string;
+type Translations<M> = M extends string ? { readonly en: M } : M;
+type Named<D extends Record<string, Localized>> = {
+  [K in keyof D]: Omit<D[K], 'message'> & {
+    code: K & string;
+    message: English<D[K]['message']>;
+    messages: Translations<D[K]['message']>;
+  } extends infer Def extends ErrorDefinition
+    ? Def
+    : never;
+};
+
+/** A catalog of the application's own errors besides the standard ones, by code. */
+export const defineErrors = <const D extends Record<string, Localized>>(
+  dictionary: D & WithoutReservedNames<D>
+): DefinedErrors<Named<D>> => {
+  const entries = Object.entries(dictionary).map(([code, entry]) => {
+    const { message, ...options } = entry;
+    const messages: Readonly<Record<string, string>> =
+      typeof message === 'string' ? { en: message } : (message ?? {});
+    refuse(
+      !ERROR_CODE.test(code) ||
+        typeof messages.en !== 'string' ||
+        Object.values(messages).some((title) => typeof title !== 'string' || !title.trim()) ||
+        'code' in options,
+      `${code}: a failure is an uppercase code with a message, a string or { en, ...translations }.`
+    );
+    return [code, { ...options, code, message: messages.en, messages }] as const;
+  });
+  return catalog(Object.fromEntries(entries) as WithoutReservedNames<Named<D>>);
+};
+
+/**
+ * An error catalog from complete definitions, each with its own code and one English message, beside the
+ * standard errors; `defineErrors` builds one from localized messages. It throws a TypeError for a name the
+ * standard errors or the catalog's members use, a code that is not uppercase words joined by underscores, a
+ * repeated code, a status outside 400 to 599, or a `dataSchema` that is not a strict object.
+ */
+export const catalog = <const D extends Record<string, ErrorDefinition>>(
+  domain: WithoutReservedNames<D>,
+  standard: StandardDefinitions = STANDARD
+): DefinedErrors<D> => {
+  // The type refuses these names already; a caller without types, or one that casts, is refused here.
+  const own = domain as D;
+  refuse(
+    Object.keys(own).some((name) => Object.hasOwn(STANDARD, name) || Object.hasOwn(CATALOG_MEMBERS, name)),
+    'Domain errors cannot replace framework errors or catalog members.'
+  );
+  const definitions = { ...standard, ...own };
+  const byCode = new Map<string, ErrorDefinition>();
+  for (const definition of Object.values<ErrorDefinition>(definitions)) {
+    refuse(
+      !ERROR_CODE.test(definition.code),
+      `An error code is uppercase words joined by underscores, such as RECORD_NOT_FOUND: ${definition.code}`
+    );
+    const { status } = definition;
+    refuse(
+      byCode.has(definition.code) || !Number.isInteger(status) || status < 400 || status > 599,
+      'Error definitions require unique codes and failure statuses.'
+    );
+    refuse(
+      'dataSchema' in definition &&
+        definition.dataSchema &&
+        ((definition.dataSchema as SchemaKeywords).type !== 'object' ||
+          (definition.dataSchema as SchemaKeywords).additionalProperties !== false),
+      'Domain error data must be a strict object schema.'
+    );
+    byCode.set(definition.code, definition);
+  }
+  const factories = Object.fromEntries(
+    Object.entries(definitions).map(([name, value]) => [name, factory(value)])
+  ) as unknown as Factories<typeof STANDARD & D>;
+  // Exactly the factories' schemas, which the catalog's type names failure by failure.
+  const schema = Type.Union(
+    Object.values<{ schema: TSchema }>(factories).map((errorFactory) => errorFactory.schema)
+  ) as TCatalog<typeof STANDARD & D>;
+  const failureCatalog = Object.assign(factories, {
+    schema,
+    definitions,
+    status: (code: string) => byCode.get(code)?.status ?? 500,
+    retryAfter: (code: string) => byCode.get(code)?.retryAfter,
+    validate: (error: unknown) => parseSchema(schema, error),
+  });
+  return failureCatalog;
+};
+/**
+ * The catalog of the framework's own errors (`INVALID_INPUT`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, …).
+ */
+export const standardErrors = catalog({});
+
+/** Whether a value is a request id, a UUID or a Cloudflare ray id. */
+export { isRequestId } from '../internal/identifiers';

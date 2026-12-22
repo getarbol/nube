@@ -1,0 +1,170 @@
+/**
+ * Telemetry on Cloudflare's own tools: an unexpected error reaches Workers Logs and Issues as an error with its
+ * class and stack, without a message that may hold data, and a `nube.unexpected` line says which request it was;
+ * the Worker's observability settings, not Nube, decide whether either is kept; durable work keeps a correlation
+ * with the request that started it.
+ */
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+
+import { describeError, durableCorrelation, reportUnexpected } from '../../src';
+import { observeThrough, logAdmission } from '../../src/core/observability/telemetry';
+import type { NativeRuntime } from '../../src/core/observability/telemetry';
+
+const REQUEST_ID = '0b6c1f9e-3d2a-4c8b-9f1e-2a7d5c4b3e10';
+const TRACE_PARENT = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
+
+/** What a project's class sets after `super()`, whose stack still opens with its parent's name. */
+class CarrierError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CarrierError';
+  }
+}
+
+/** The JSON lines `console.warn` received and the errors `console.error` did. */
+const logged = () => {
+  const lines: Record<string, unknown>[] = [];
+  const errors: Error[] = [];
+  vi.spyOn(console, 'warn').mockImplementation((line: string) => {
+    lines.push(JSON.parse(line) as Record<string, unknown>);
+  });
+  vi.spyOn(console, 'error').mockImplementation((thrown: Error) => {
+    errors.push(thrown);
+  });
+  return { lines, errors };
+};
+/** A runtime that keeps the errors its active span records. */
+const runtime = (development = false) => {
+  const recorded: Error[] = [];
+  const observed: NativeRuntime = {
+    development,
+    enterSpan: (_name, work) => work(),
+    recordException: (error) => {
+      recorded.push(error);
+    },
+  };
+  return { recorded, observed };
+};
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  observeThrough(undefined);
+});
+
+describe('describeError', () => {
+  it('keeps built-in and known names, never the message', () => {
+    expect(describeError(new TypeError('note_42 is private')).name).toBe('TypeError');
+    expect(describeError(new Error('secret')).name).toBe('Error');
+    // An error class is code, unlike a name set to something else.
+    expect(describeError(new CarrierError('token abc')).name).toBe('CarrierError');
+    const renamed = Object.assign(new Error('refused'), { name: 'note_42' });
+    expect(describeError(renamed).name).toBe('UnknownError');
+    expect(describeError(renamed, ['note_42']).name).toBe('note_42');
+    expect(describeError('thrown text')).toEqual({ name: 'NonError' });
+    expect(JSON.stringify(describeError(new RangeError('note_42')))).not.toContain('note_42');
+  });
+
+  it('names up to three causes and counts the issues of a schema refusal', () => {
+    const refusal = Object.assign(new Error('refused'), { issues: [{}, {}] });
+    const error = new TypeError('outer', { cause: new RangeError('inner', { cause: refusal }) });
+    const described = describeError(error);
+    expect(described.causes).toEqual(['RangeError', 'Error']);
+    expect(describeError(new Error('wrapped', { cause: refusal })).issueCount).toBe(2);
+  });
+});
+
+describe('reportUnexpected', () => {
+  it('logs one error Issues can group, and the line that names its request', () => {
+    const { lines, errors } = logged();
+    const { recorded, observed } = runtime();
+    observeThrough(observed);
+    reportUnexpected(
+      new CarrierError('parcel of ana@example.test\n    at secret:1:1'),
+      'operation',
+      REQUEST_ID
+    );
+    const [error] = errors;
+    expect(error).toBeInstanceOf(Error);
+    expect(`${error}`).toBe(
+      'CarrierError: Unexpected in operation. Its message is withheld, since it may hold data.'
+    );
+    // The same frames as the one thrown, so a source map points at the line that threw it.
+    expect(error?.stack).toMatch(/\n {4}at .*telemetry\.test\.ts:\d+:\d+/);
+    expect(`${error?.stack}`).not.toMatch(/ana@example|secret/);
+    expect(recorded).toEqual([error]);
+    expect(lines).toEqual([
+      expect.objectContaining({
+        event: 'nube.unexpected',
+        surface: 'operation',
+        requestId: REQUEST_ID,
+        name: 'CarrierError',
+      }),
+    ]);
+    expect(lines[0]?.locations).not.toHaveLength(0);
+  });
+
+  it("keeps the engine's message when it names only code", () => {
+    const { errors } = logged();
+    const note = undefined as unknown as { owner: { email: string } };
+    const failures = [
+      () => note.owner,
+      () => JSON.parse('ana@example.test') as unknown,
+      () => new Date(Number.NaN).toISOString(),
+    ];
+    for (const fail of failures) {
+      try {
+        fail();
+      } catch (error) {
+        reportUnexpected(error, 'queue');
+      }
+    }
+    expect(errors.map(({ message }) => message)).toEqual([
+      "Cannot read properties of undefined (reading 'owner')",
+      'Unexpected in queue. Its message is withheld, since it may hold data.',
+      'Invalid time value',
+    ]);
+  });
+
+  it('shows the error whole under vp dev, and survives what is no error', () => {
+    const { errors } = logged();
+    observeThrough(runtime(true).observed);
+    const thrown = new RangeError('parcel of ana@example.test');
+    reportUnexpected(thrown);
+    expect(errors).toEqual([thrown]);
+    expect(() => {
+      reportUnexpected('text');
+      reportUnexpected(undefined);
+    }).not.toThrow();
+  });
+});
+
+describe('logAdmission', () => {
+  it('writes the refusal with its code and timing, never a caller', () => {
+    const { lines } = logged();
+    const refusal = { operation: 'getNote', requestId: REQUEST_ID, surface: 'http' as const, started: 0 };
+    logAdmission({ name: 'notes' }, { ...refusal, errorCode: 'FORBIDDEN' });
+    expect(lines[0]).toMatchObject({
+      event: 'nube.admission.rejected',
+      service: 'notes',
+      operation: 'getNote',
+      errorCode: 'FORBIDDEN',
+      traceId: null,
+    });
+    expect(lines[0]).not.toHaveProperty('organizationId');
+  });
+});
+
+describe('durableCorrelation', () => {
+  it('keeps the request id and a traceparent that parses', () => {
+    expect(durableCorrelation(REQUEST_ID, TRACE_PARENT)).toEqual({
+      requestId: REQUEST_ID,
+      originTraceParent: TRACE_PARENT,
+    });
+    expect(durableCorrelation(REQUEST_ID, '00-00000000000000000000000000000000-00f067aa0ba902b7-01')).toEqual(
+      {
+        requestId: REQUEST_ID,
+      }
+    );
+    expect(() => durableCorrelation('note_42')).toThrow(TypeError);
+  });
+});

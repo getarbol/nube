@@ -1,0 +1,35 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Optional pull request number; checks its merge with the target branch
+        type: string
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer push to a pull request replaces its run; every push to main keeps its own.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  CF_SEND_TELEMETRY: 'false'
+jobs:
+  verify:
+    name: Build, check types, lint, format, build the starter and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Later steps, dependency install scripts among them, never see the job token.
+          persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.pull_request &&
+            format('refs/pull/{0}/merge', inputs.pull_request) || github.ref }}
+      - uses: ./.github/actions/setup
+      - run: bun run verify
+      # After verify, so the tests that scaffold a project find the built package.
+      - run: bun run test

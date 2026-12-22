@@ -1,0 +1,84 @@
+/** Optional Workers composition for projects whose modules are discovered by `nube prepare`. */
+import type { AppManifest, OperationShape } from '../core/application/manifest';
+import { deliverUsage } from '../core/execution/metering';
+import { createHttpRouteResolver } from '../core/http/paths';
+import { createWorker } from '../workers/runtime';
+import type { WorkerOptions, WorkerRuntime } from '../workers/runtime';
+import { projectHandlers } from './handlers';
+import type { ProjectEvents } from './handlers';
+import { projectFallback } from './plain-routes';
+import type { PlainRoute } from './plain-routes';
+
+export type { ProjectCron, ProjectEvents } from './handlers';
+export type { PlainRoute, PlainRouteMethod } from './plain-routes';
+
+/** The modules a project's Worker composes: its plain routes and its event handlers. */
+export interface ProjectModules<E> extends ProjectEvents<E> {
+  /** The plain routes by their path: fixed paths the API, discovery and the Worker's other routes leave free. */
+  plainRoutes?: Readonly<Record<string, PlainRoute<E>>>;
+  /** WebSocket handlers verify their own one-use ticket before accepting a connection. */
+  upgrades?: Readonly<
+    Record<
+      string,
+      (request: Request, env: E, params: Readonly<Record<string, string>>) => Response | Promise<Response>
+    >
+  >;
+}
+
+/**
+ * The queue modules, with the meter's queue when `nube.config.ts` declares one with `meter: { queue: true }`: its
+ * consumer hands each batch to `deliverUsage`.
+ */
+const withUsageQueue = <E, C, O extends Record<string, OperationShape>>(
+  app: AppManifest<E, C, O>,
+  queues: ProjectModules<E>['queues']
+): ProjectModules<E>['queues'] => {
+  const { meter } = app;
+  if (!meter?.queue) {
+    return queues;
+  }
+  const { name } = meter.queue;
+  if (queues && Object.hasOwn(queues, name)) {
+    throw new TypeError(`queues/${name} and the meter both consume the queue ${name}: keep one of them.`);
+  }
+  return {
+    ...queues,
+    [name]: async (batch, env) => {
+      await deliverUsage(batch, env, meter);
+    },
+  };
+};
+
+/** Compose discovered modules through the existing runtime. */
+export const createProjectWorker = <E, C, O extends Record<string, OperationShape>>(
+  app: AppManifest<E, C, O>,
+  modules: ProjectModules<E>,
+  options: WorkerOptions<E> = {}
+): WorkerRuntime<E> => {
+  const fallback = projectFallback(modules.plainRoutes, app.tokens, options, options.http?.fallback);
+  const sockets = Object.entries(modules.upgrades ?? {}).map(([path, handler]) => ({
+    http: { method: 'GET' as const, path },
+    handler,
+  }));
+  createHttpRouteResolver([...Object.values(app.operations), ...sockets]);
+  const upgrades = createHttpRouteResolver(sockets);
+  const base = options.http?.basePath ?? '/api';
+  /** The project's socket a WebSocket upgrade below the base path asks for, or null. */
+  const upgrade = (request: Request, env: E) => {
+    const { pathname } = new URL(request.url);
+    if (!pathname.startsWith(`${base}/`)) {
+      return null;
+    }
+    const match = upgrades.match(request.method, pathname.slice(base.length));
+    if (!match) {
+      return null;
+    }
+    return match.definition.handler(request, env, match.parameters);
+  };
+  const worker = createWorker(app, {
+    ...options,
+    handlers: projectHandlers({ ...modules, queues: withUsageQueue(app, modules.queues) }, options.handlers),
+    http: { ...options.http, fallback, ...(sockets.length ? { upgrade } : {}) },
+  });
+  return worker;
+};

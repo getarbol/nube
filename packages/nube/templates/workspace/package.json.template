@@ -1,0 +1,19 @@
+{
+  "name": "__PROJECT_NAME__-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "prepare": "vp config --no-agent",
+    "dev": "vp dev",
+    "check": "vp check",
+    "fix": "vp check --fix",
+    "test": "vp run -r test",
+    "verify": "vp check && vp run -r verify",
+    "deploy:check": "vp run -r deploy:check"
+  }
+}

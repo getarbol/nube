@@ -1,0 +1,72 @@
+# Derive a contract
+
+Derive the public schema from a table with `drizzle-orm/typebox`, Drizzle's own TypeBox integration. Pick
+the public fields, add what the table cannot say (a description, `minLength`, the id's pattern, a
+`date-time` format), and keep internal columns out of the projection.
+
+```ts
+import { defineId, t } from '@arbol-ai/nube';
+import { createSelectSchema } from 'drizzle-orm/typebox';
+
+import { notes } from '#database/schema';
+
+export const NoteId = defineId('note');
+
+/** The columns of a note as Drizzle reads them, refined where the contract says more than the table. */
+const NoteColumns = createSelectSchema(notes, {
+  title: (title) => t.String({ ...title, minLength: 1, description: 'The title shown to readers.' }),
+  body: (body) => t.String({ ...body, description: 'The text of the note.' }),
+});
+
+/** What a route answers about a note: the public fields alone. */
+export const Note = t.Object(
+  {
+    id: NoteId.schema,
+    object: NoteId.object,
+    title: NoteColumns.properties.title,
+    body: NoteColumns.properties.body,
+  },
+  { $id: 'Note', additionalProperties: false }
+);
+export const CreateNote = t.Pick(Note, ['title', 'body']);
+export const UpdateNote = t.Partial(CreateNote);
+```
+
+`id` and `object` come first, from the id kind: `object` is not a column. A column's own limits carry over,
+such as a `varchar`'s `maxLength`. A timestamp column becomes a `Date`, which JSON never carries: declare it
+as `t.String({ format: 'date-time' })` and answer `toISOString()`. The [database guide](database.md) shows
+the table and the function that turns a row into a `Note`.
+
+Use `CreateNote` directly as `input` or spread `CreateNote.properties` alongside
+another field. Nube closes the object in either form. Use `t.Omit` to remove fields
+from a projection. Give a single shape one `$id`. Two conflicting shapes with the same
+name stop the build.
+
+`nube check` reports a missing description on public fields. Input and output are
+checked against the same contracts used to generate OpenAPI. A refused field yields an
+RFC 6901 pointer in `INVALID_INPUT`. Never echo rejected values into that correction.
+
+Lists (`ListQuery` and `List`), deletes (`Deleted(NoteId)`) and naming a schema as its type, one PascalCase
+name without a `Schema` suffix that is also its `$id`, follow the [API conventions](../../.agents/skills/nube/references/conventions.md#names). The build refuses
+an operation whose schemas carry a `$id` that is not PascalCase, since the `$id` is the schema's component
+in OpenAPI and its type in every generated SDK.
+
+## Shared schemas
+
+The package root and `/schemas` export the values services publish alike, each with its type:
+
+| Schema           | Holds                                                    |
+| ---------------- | -------------------------------------------------------- |
+| `EmailAddress`   | An email address of at most 254 characters               |
+| `PhoneNumber`    | A phone number in E.164 format                           |
+| `HttpsUrl`       | An HTTPS URL of at most 2048 characters                  |
+| `HexColor`       | A `#rrggbb` color                                        |
+| `Uuid`           | A lowercase UUID                                         |
+| `OrganizationId` | An organization id as identity providers issue them      |
+| `SignedUrl`      | A link that grants access by itself, and when it expires |
+| `NamedReference` | Another resource, by its id and name                     |
+| `PostalAddress`  | A postal address, shaped as FHIR `Address`               |
+| `EmptyInput`     | The input of an operation that takes none                |
+| `Attachment`     | The output of an HTTP operation that answers with a file |
+
+A resource's own id is an id kind from `defineId`, never `Uuid`: see [Prefixed ids](ids.md).

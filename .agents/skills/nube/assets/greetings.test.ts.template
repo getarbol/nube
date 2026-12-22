@@ -1,0 +1,19 @@
+import { operationMatchesScopes, operationScopes } from '@arbol-ai/nube/testing';
+import { expect, it } from 'vite-plus/test';
+
+import { app } from '../.nube/app';
+import { Scope } from '../auth';
+
+const list = app.operations.listGreetings;
+
+it('keeps the published tool name and the GET contract together', () => {
+  expect(list.mcp?.name).toBe('list_greetings');
+  expect(list.http).toMatchObject({ method: 'GET', path: '/v1/greetings' });
+  expect(list.effect).toBe('read');
+});
+
+it('requires the greeting grant on both surfaces', () => {
+  expect(operationScopes(list)).toEqual([Scope.GREETINGS_READ]);
+  expect(operationMatchesScopes(list, [])).toBe(false);
+  expect(operationMatchesScopes(list, [Scope.GREETINGS_READ])).toBe(true);
+});

@@ -1,0 +1,120 @@
+/** These callbacks run after the transport has classified a bearer token. */
+import { describe, expect, it, vi } from 'vite-plus/test';
+
+import { apiKey } from '../../src/api-key';
+import { authJwt } from '../../src/auth-jwt';
+import { checkTokenPolicy, createTokenAuthorization, isIssuerToken } from '../../src/core/identity/admission';
+import type { TokenPolicy } from '../../src/core/identity/admission';
+
+const caller = {
+  actorId: 'reader',
+  organizationId: 'org_a',
+  actorKind: 'service' as const,
+  scopes: ['notes:notes:read'],
+};
+const claims = { sub: 'reader', client_id: 'client', org_id: 'org_a', permissions: caller.scopes };
+
+describe('API key grants', () => {
+  it('skips unknown prefixes and consults the authority every time by default', async () => {
+    const verify = vi.fn(() => caller);
+    const admit = apiKey({ prefix: 'test_', verify });
+    const context = { env: {} };
+    expect(await admit('other', context)).toBeNull();
+    expect(verify).not.toHaveBeenCalled();
+    await admit('test_one', context);
+    await admit('test_one', context);
+    expect(verify).toHaveBeenCalledTimes(2);
+  });
+
+  it('bounds cached grants by time, key and environment and protects them from mutation', async () => {
+    const verify = vi.fn(() => ({ ...caller, scopes: [...caller.scopes] }));
+    const admit = apiKey({ cacheTtlMs: 500, verify });
+    const context = { env: {} };
+    vi.useFakeTimers();
+    try {
+      const grant = await admit('one', context);
+      grant?.scopes.push('notes:notes:write');
+      expect(await admit('one', context)).toEqual(caller);
+      expect(verify).toHaveBeenCalledTimes(1);
+      await admit('one', { env: {} });
+      await admit('two', context);
+      vi.advanceTimersByTime(501);
+      await admit('one', context);
+      expect(verify).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never caches a denial or a provider failure', async () => {
+    const verify = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(caller);
+    const admit = apiKey({ cacheTtlMs: 100, verify });
+    const context = { env: {} };
+    expect(await admit('one', context)).toBeNull();
+    await expect(admit('one', context)).rejects.toThrow('offline');
+    expect(await admit('one', context)).toEqual(caller);
+    expect(() => apiKey({ cacheTtlMs: -1, verify })).toThrow(RangeError);
+  });
+});
+
+it('narrows verified claims to selected OAuth clients and an explicit organization', () => {
+  const principal = authJwt({ requireOrganization: true, clients: ['client'] });
+  expect(principal(claims)).toMatchObject({
+    organizationId: 'org_a',
+    actorKind: 'user',
+    scopes: caller.scopes,
+  });
+  expect(principal({ ...claims, org_id: undefined })).toBeNull();
+  expect(principal({ ...claims, org_id: ' ' })).toBeNull();
+  expect(principal({ ...claims, client_id: 'other' })).toBeNull();
+  expect(principal({ ...claims, sub: undefined })).toBeNull();
+});
+
+describe('a verifier of its own', () => {
+  const ISSUER = 'https://auth.example.test';
+  const segment = (part: object) => btoa(JSON.stringify(part)).replaceAll('=', '');
+  const token = `${segment({ alg: 'RS256' })}.${segment({ iss: ISSUER })}.c2ln`;
+  const request = new Request('https://notes.example.test/api/v1/notes', {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  const context = { env: {}, request, surface: 'http' as const, applicationScopes: [] };
+  const admit = async (policy: TokenPolicy, verify?: () => Promise<typeof claims>) =>
+    await createTokenAuthorization({ issuer: ISSUER, ...policy }, verify, { basePath: '/api', others: [] })(
+      request,
+      { scope: 'notes:notes:read' },
+      context
+    );
+
+  it('answers the caller, told what the configuration expects, and its token can be forwarded', async () => {
+    const accessToken = vi.fn(() => ({ ...caller, claims }));
+    const outcome = await admit({ accessToken });
+    expect(outcome).toMatchObject({ ok: true, value: { ...caller, claims } });
+    expect(outcome.ok && isIssuerToken(outcome.value)).toBe(true);
+    expect(accessToken).toHaveBeenCalledWith(token, {
+      ...context,
+      expected: { issuer: ISSUER, audience: ['https://notes.example.test/api'] },
+    });
+  });
+
+  it('refuses a caller without the scope, an answer that is no caller and one it does not know', async () => {
+    const answers = [{ ...caller, scopes: [] }, { ...caller, role: 'admin' }, null];
+    const outcomes = await Promise.all(answers.map((answer) => admit({ accessToken: () => answer })));
+    expect(outcomes.map((outcome) => !outcome.ok && outcome.error.code)).toEqual([
+      'FORBIDDEN',
+      'UNAUTHORIZED',
+      'UNAUTHORIZED',
+    ]);
+  });
+
+  it("gives way to a test's own issuer, and takes the place of principal and machine", async () => {
+    const accessToken = vi.fn(() => null);
+    expect(await admit({ accessToken }, async () => claims)).toMatchObject({ ok: true });
+    expect(accessToken).not.toHaveBeenCalled();
+    expect(() => checkTokenPolicy({ accessToken })).not.toThrow();
+    expect(() => checkTokenPolicy({ accessToken, principal: () => null })).toThrow('leave out principal');
+  });
+});

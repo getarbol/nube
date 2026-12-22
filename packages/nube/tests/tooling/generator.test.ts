@@ -1,0 +1,655 @@
+/**
+ * The project generator: `prepareProject` turns a project's files into the modules of `.nube/` by parsing
+ * them, never running them, and refuses a project whose generated or web directories are symlinks, which would
+ * write or serve wherever the link leads. `scaffold` lays out a new project that prepares as it is. Each test
+ * works in a directory of its own under the system's temporary directory and removes it.
+ */
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vite-plus/test';
+
+import { packageDirectory, scaffold } from '../../src/tooling/create';
+import { ensureDevelopmentToken } from '../../src/tooling/development';
+import { generatePiece, generateRoute } from '../../src/tooling/generate';
+import { prepareProject } from '../../src/tooling/prepare';
+import type { ProjectOptions } from '../../src/tooling/prepare';
+
+const ORIGIN = 'https://notes.example.com';
+/** The modules every prepared project has, which the Worker, its entry and its tests load. */
+const GENERATED = [
+  'app.ts',
+  'base.ts',
+  'config.ts',
+  'entry.ts',
+  'env.d.ts',
+  'http.ts',
+  'register.d.ts',
+  'worker.ts',
+];
+
+/** The temporary directories the tests made, removed after each test. */
+const made: string[] = [];
+afterEach(() => {
+  for (const directory of made.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+/** A new empty directory under the system's temporary directory. */
+const temporaryDirectory = (): string => {
+  const directory = mkdtempSync(join(tmpdir(), 'nube-generator-'));
+  made.push(directory);
+  return directory;
+};
+
+/** Writes `text` at `path` below `root`, with the folders it needs. */
+const write = (root: string, path: string, text: string): void => {
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  writeFileSync(join(root, path), text);
+};
+
+/** A route module as a project writes it; discovery only parses it. */
+const route = (description: string, extra = ''): string =>
+  [
+    "import { defineHandler, t } from '@arbol-ai/nube';",
+    '',
+    'export default defineHandler({',
+    `  description: ${JSON.stringify(description)},`,
+    "  permissions: ['notes:notes:read'],",
+    extra,
+    '  input: { noteId: t.String() },',
+    '  output: t.Object({ noteId: t.String() }, { additionalProperties: false }),',
+    '  handler: ({ input }) => ({ noteId: input.noteId }),',
+    '});',
+    '',
+  ].join('\n');
+
+/** What `nube.config.ts` would configure for the notes project. */
+const options = (
+  overrides: { webApp?: boolean; production?: Record<string, unknown> } = {}
+): ProjectOptions => ({
+  application: {
+    name: 'notes',
+    namespace: 'notes',
+    title: 'Notes',
+    version: '1.0.0',
+    origin: ORIGIN,
+    tokens: { audience: `${ORIGIN}/mcp` },
+  },
+  worker: { http: { basePath: '/api', healthPath: '/health' }, webApp: overrides.webApp ?? false },
+  env: { production: overrides.production ?? {}, development: {} },
+});
+
+/** A project with one route, `GET /v1/notes/{noteId}`. */
+const notesProject = (): string => {
+  const root = temporaryDirectory();
+  write(root, 'routes/v1/notes/[noteId].get.ts', route('Read one note.'));
+  return root;
+};
+
+/** A generated module's text. */
+const generated = (root: string, name: string) => readFileSync(join(root, '.nube', name), 'utf-8');
+
+describe('prepareProject', () => {
+  it('writes the modules of .nube/', () => {
+    const root = notesProject();
+    const prepared = prepareProject(root, 'production', options());
+    expect(prepared.changed).toBe(true);
+    expect(prepared.modules.routes).toBe(1);
+    for (const name of GENERATED) {
+      expect(existsSync(join(root, '.nube', name)), name).toBe(true);
+    }
+    expect(generated(root, 'entry.ts')).toContain("export { default } from './worker';");
+    expect(generated(root, 'config.ts')).toContain(JSON.stringify(ORIGIN));
+  });
+
+  it("names a route file's operation and path from the file's name", () => {
+    const root = notesProject();
+    write(root, 'routes/v1/notes/index.get.ts', route('List notes.'));
+    prepareProject(root, 'production', options());
+    const app = generated(root, 'app.ts');
+    expect(app).toMatch(
+      /bindRoute\(base, route_\d+, \{ method: "GET", path: "\/v1\/notes\/\{noteId\}", name: "getNote" \}\)/
+    );
+    expect(app).toMatch(
+      /bindRoute\(base, route_\d+, \{ method: "GET", path: "\/v1\/notes", name: "listNotes" \}\)/
+    );
+    expect(app).toContain('import route_0 from "../routes/v1/notes/[noteId].get";');
+  });
+
+  it('answers a route outside a version at the path of its file, beside the API', () => {
+    const root = notesProject();
+    const receive = 'export default () => new Response(null, { status: 204 });\n';
+    write(root, 'routes/hooks/payments.post.ts', receive);
+    write(root, 'routes/hooks/(providers)/payments.get.ts', receive);
+    write(root, 'routes/index.get.ts', receive);
+    const prepared = prepareProject(root, 'production', options());
+    expect(prepared.plainRoutes).toEqual(['/', '/hooks/payments']);
+    expect(prepared.modules).toMatchObject({ routes: 1, plainRoutes: 3 });
+    expect(generated(root, 'worker.ts')).toMatch(
+      /"\/hooks\/payments": \{ GET: plain_route_\d, POST: plain_route_\d \}/
+    );
+    // It is no operation: no token, no contract, no client.
+    expect(generated(root, 'app.ts')).not.toContain('payments');
+    // nube gen reads the API's files alone.
+    expect(generateRoute(root, 'post', '/v1/notes').path).toBe('/v1/notes');
+  });
+
+  it.each<[string, string, string, RegExp]>([
+    [
+      'an API route left out of its version, which would answer without a token',
+      'routes/notes/index.get.ts',
+      route('List notes.'),
+      /routes\/notes\/index\.get\.ts declares an API route outside a version: move it below routes\/v1\//,
+    ],
+    [
+      'a path of its own the Worker answers',
+      'routes/health.get.ts',
+      'export default () => {};\n',
+      /answers \/health itself/,
+    ],
+    [
+      'a path below the API',
+      'routes/api/hooks.post.ts',
+      'export default () => {};\n',
+      /answers \/api\/hooks itself/,
+    ],
+    ['a parameter', 'routes/hooks/$id.post.ts', 'export default () => {};\n', /answers one fixed path/],
+    [
+      'a file without a method',
+      'routes/status.ts',
+      'export default () => {};\n',
+      /Name a route file by its method/,
+    ],
+    [
+      'middleware that would wrap nothing',
+      'routes/hooks/_middleware.ts',
+      'export default {};\n',
+      /wraps no API route/,
+    ],
+    [
+      'the pages/ folder of an earlier version',
+      'pages/hooks/payments.post.ts',
+      'export default () => {};\n',
+      /move pages\/hooks\/payments\.post\.ts to routes\/hooks\/payments\.post\.ts/,
+    ],
+  ])('refuses %s', (_, file, text, message) => {
+    const root = notesProject();
+    write(root, file, text);
+    expect(() => prepareProject(root, 'production', options())).toThrow(message);
+  });
+
+  it('reports nothing changed when the project is prepared again unchanged', () => {
+    const root = notesProject();
+    expect(prepareProject(root, 'production', options()).changed).toBe(true);
+    const before = Object.fromEntries(GENERATED.map((name) => [name, generated(root, name)]));
+    expect(prepareProject(root, 'production', options()).changed).toBe(false);
+    for (const name of GENERATED) {
+      expect(generated(root, name), name).toBe(before[name]);
+    }
+    // A new route is a change.
+    write(root, 'routes/v1/notes/index.get.ts', route('List notes.'));
+    expect(prepareProject(root, 'production', options()).changed).toBe(true);
+  });
+
+  it('generates a Worker that exports no service entrypoint', () => {
+    const root = notesProject();
+    prepareProject(root, 'production', options());
+    const worker = generated(root, 'worker.ts');
+    expect(worker).toContain('export default worker.handler;');
+    expect(worker).not.toMatch(/\bGatewayService\b/);
+    expect(worker).not.toMatch(/\bexport\b[^\n]*\bService\b/);
+    expect(worker).not.toContain('NubeTasks');
+  });
+
+  it('exports the task store when the project binds NUBE_TASKS', () => {
+    const root = notesProject();
+    const tasks = { type: 'durable-object', worker: 'notes', exportName: 'NubeTasks' };
+    prepareProject(root, 'production', options({ production: { NUBE_TASKS: tasks } }));
+    expect(generated(root, 'worker.ts')).toContain('export const NubeTasks = worker.tasks;');
+  });
+
+  it('mounts the MCP transport when a route is also a tool', () => {
+    const root = temporaryDirectory();
+    write(root, 'routes/v1/notes/[noteId].get.ts', route('Read one note.', "  mcp: 'get_note',"));
+    expect(prepareProject(root, 'production', options()).mcp).toBe(true);
+    expect(generated(root, 'worker.ts')).toContain("import { mcp } from '@arbol-ai/nube/mcp';");
+    expect(generated(root, 'http.ts')).toContain('transports: [mcp(');
+    const plain = notesProject();
+    expect(prepareProject(plain, 'production', options()).mcp).toBe(false);
+    expect(generated(plain, 'http.ts')).not.toContain('mcp');
+  });
+
+  it('joins meter.ts to the application and types the features it lists', () => {
+    const root = notesProject();
+    write(
+      root,
+      'meter.ts',
+      [
+        "import { defineMeter } from '@arbol-ai/nube/meter';",
+        "export default defineMeter({ features: ['lookups', 'ai_tokens'], send: async () => {} });",
+        '',
+      ].join('\n')
+    );
+    expect(prepareProject(root, 'production', options()).meter).toBe(true);
+    const base = generated(root, 'base.ts');
+    expect(base).toContain("import { defineMeter } from '@arbol-ai/nube/meter';");
+    expect(base).toContain('meter: defineMeter(meter)');
+    expect(base).not.toContain('application.meter');
+    const register = generated(root, 'register.d.ts');
+    expect(register).toContain('import type { MeterFeatures }');
+    expect(register).toContain('meter: MeterFeatures<typeof meter>;');
+    // A project without meter.ts loads nothing of the meter entry.
+    const plain = notesProject();
+    expect(prepareProject(plain, 'production', options()).meter).toBe(false);
+    expect(generated(plain, 'base.ts')).not.toContain('@arbol-ai/nube/meter');
+    expect(generated(plain, 'register.d.ts')).not.toContain('MeterFeatures');
+  });
+
+  it('types permissions by the Scope auth.ts exports, and by nothing without one', () => {
+    const root = notesProject();
+    write(
+      root,
+      'auth.ts',
+      "import { defineScopes } from '@arbol-ai/nube';\nexport const Scope = defineScopes('notes', { notes: ['read'] });\n"
+    );
+    prepareProject(root, 'production', options());
+    const register = generated(root, 'register.d.ts');
+    expect(register).toContain('import type { Scope } from "../auth";');
+    expect(register).toContain('scopes: typeof Scope;');
+    // An auth.ts that names no Scope, and a project without one, register no scopes.
+    write(root, 'auth.ts', 'export const policy = 1;\n');
+    prepareProject(root, 'production', options());
+    expect(generated(root, 'register.d.ts')).not.toContain('scopes:');
+    const plain = notesProject();
+    prepareProject(plain, 'production', options());
+    expect(generated(plain, 'register.d.ts')).not.toContain('scopes:');
+  });
+
+  it('joins the Feature features.ts exports to the application and types requires by it', () => {
+    const root = notesProject();
+    write(
+      root,
+      'features.ts',
+      [
+        "import { defineFeatures, fromClaims } from '@arbol-ai/nube';",
+        "export const Feature = defineFeatures({ features: { ANALYTICS: 'analytics' }, resolve: fromClaims });",
+        '',
+      ].join('\n')
+    );
+    prepareProject(root, 'production', options());
+    const base = generated(root, 'base.ts');
+    expect(base).toContain('import { Feature } from "../features";');
+    expect(base).toContain('features: Feature');
+    const register = generated(root, 'register.d.ts');
+    expect(register).toContain('import type { Feature } from "../features";');
+    expect(register).toContain('features: typeof Feature;');
+    // A project without features.ts registers none.
+    const plain = notesProject();
+    prepareProject(plain, 'production', options());
+    expect(generated(plain, 'base.ts')).not.toContain('Feature');
+    expect(generated(plain, 'register.d.ts')).not.toContain('features:');
+  });
+
+  it('joins access.ts to the application and types access by the resources it names', () => {
+    const root = notesProject();
+    write(
+      root,
+      'access.ts',
+      [
+        "import { defineAccess } from '@arbol-ai/nube';",
+        "export default defineAccess({ resources: { note: ['read'] }, provider: { evaluate: () => true } });",
+        '',
+      ].join('\n')
+    );
+    prepareProject(root, 'production', options());
+    const base = generated(root, 'base.ts');
+    expect(base).toContain('import access from "../access";');
+    expect(base).toContain('access: defineAccess(access)');
+    const register = generated(root, 'register.d.ts');
+    expect(register).toContain('import type access from "../access";');
+    expect(register).toContain('access: typeof access;');
+    const plain = notesProject();
+    prepareProject(plain, 'production', options());
+    expect(generated(plain, 'base.ts')).not.toContain('defineAccess');
+  });
+
+  it('refuses a features.ts that exports no Feature', () => {
+    const root = notesProject();
+    write(root, 'features.ts', 'export const features = { ANALYTICS: "analytics" };\n');
+    expect(() => prepareProject(root, 'production', options())).toThrow(
+      'features.ts names the features an organization can have enabled: export const Feature = defineFeatures({ features, resolve }).'
+    );
+  });
+
+  it('preserves the configured queue when joining meter.ts', () => {
+    const root = notesProject();
+    write(root, 'meter.ts', "export default { features: ['lookups'], send: async () => {} };\n");
+    const queued = options();
+    queued.application.meter = { queue: { binding: 'NUBE_USAGE', name: 'notes-usage' } };
+    prepareProject(root, 'production', queued);
+    expect(generated(root, 'base.ts')).toContain('meter: { ...application.meter, ...defineMeter(meter) }');
+  });
+
+  it('refuses a meter queue without meter.ts', () => {
+    const queued = options();
+    queued.application.meter = { queue: { binding: 'NUBE_USAGE', name: 'notes-usage' } };
+    expect(() => prepareProject(notesProject(), 'production', queued)).toThrow(
+      /add meter\.ts with defineMeter/
+    );
+  });
+
+  it('joins capture.ts, and removes mcp.ts once mcp/ is gone', () => {
+    const root = notesProject();
+    write(
+      root,
+      'capture.ts',
+      "import { defineCapture } from '@arbol-ai/nube/capture';\nexport default defineCapture({ send: async () => undefined });\n"
+    );
+    write(root, '.nube/mcp.ts', 'export const mcp = {};\n');
+    prepareProject(root, 'production', options());
+    const base = generated(root, 'base.ts');
+    expect(base).toContain('capture: defineCapture(capture)');
+    expect(existsSync(join(root, '.nube/mcp.ts'))).toBe(false);
+  });
+
+  it('refuses a .nube directory that is a symlink, and writes nothing through it', () => {
+    const root = notesProject();
+    const elsewhere = temporaryDirectory();
+    symlinkSync(elsewhere, join(root, '.nube'), 'dir');
+    expect(() => prepareProject(root, 'production', options())).toThrow(/symlink/);
+    expect(readdirSync(elsewhere)).toStrictEqual([]);
+  });
+
+  it('refuses a web app without TanStack Router routes', () => {
+    const root = notesProject();
+    write(root, 'index.html', '<!doctype html>');
+    expect(() => prepareProject(root, 'production', options({ webApp: true }))).toThrow(
+      /TanStack Router.*app\/routes\/__root\.tsx/
+    );
+    expect(existsSync(join(root, '.nube'))).toBe(false);
+    write(root, 'app/routes/__root.tsx', 'export const Route = {};\n');
+    expect(prepareProject(root, 'production', options({ webApp: true })).webApp).toBe(true);
+  });
+
+  it('refuses a web app whose app or public directory is a symlink', () => {
+    for (const directory of ['app', 'public']) {
+      const root = notesProject();
+      const elsewhere = temporaryDirectory();
+      symlinkSync(elsewhere, join(root, directory), 'dir');
+      expect(() => prepareProject(root, 'production', options({ webApp: true })), directory).toThrow(
+        /symlink/
+      );
+      expect(existsSync(join(root, '.nube')), directory).toBe(false);
+    }
+  });
+
+  it('refuses a routes directory or a route module that is a symlink', () => {
+    const linkedFolder = temporaryDirectory();
+    const routes = temporaryDirectory();
+    write(routes, 'v1/notes/[noteId].get.ts', route('Read one note.'));
+    symlinkSync(routes, join(linkedFolder, 'routes'), 'dir');
+    expect(() => prepareProject(linkedFolder, 'production', options())).toThrow(/symlink/);
+
+    const linkedFile = notesProject();
+    const source = join(temporaryDirectory(), 'list.get.ts');
+    writeFileSync(source, route('List notes.'));
+    symlinkSync(source, join(linkedFile, 'routes/v1/notes/index.get.ts'));
+    expect(() => prepareProject(linkedFile, 'production', options())).toThrow(/symlink/);
+  });
+
+  it('keeps the previous output when a later prepare is refused', () => {
+    const root = notesProject();
+    prepareProject(root, 'production', options());
+    const app = generated(root, 'app.ts');
+    // A route file must name its method.
+    write(root, 'routes/v1/notes/archive.ts', route('Archive a note.'));
+    expect(() => prepareProject(root, 'production', options())).toThrow(/method/);
+    expect(generated(root, 'app.ts')).toBe(app);
+  });
+});
+
+/**
+ * The starter's pre-commit hook comes from the package's copy of the skill, which `bun run build` writes and Git
+ * ignores: without a build there is nothing to scaffold from.
+ */
+const built = existsSync(join(packageDirectory(), 'skills/nube/hooks/pre-commit'));
+
+describe('nube gen route', () => {
+  it('writes one contract and says every surface it serves', () => {
+    const root = notesProject();
+    const api = generateRoute(root, 'get', '/v1/reports/{reportId}', 'get_report');
+    expect(api.serves).toEqual({ http: 'GET /api/v1/reports/{reportId}', mcp: 'get_report' });
+    expect(readFileSync(api.file, 'utf-8')).toContain("mcp: 'get_report'");
+    // A project with a web app calls it through the generated client.
+    write(root, 'index.html', '<div id="root"></div>');
+    const calls = [
+      ['patch', '/v1/reports/{reportId}'],
+      ['get', '/v1/task-lists'],
+      ['get', '/v1/{tenant}/reports'],
+    ].map(([method = '', path = '']) => generateRoute(root, method, path).serves.client);
+    expect(calls).toEqual([
+      'api.reports.update({ reportId })',
+      'api.taskLists.list({})',
+      "api['{tenant}'].listReports({ tenant })",
+    ]);
+  });
+
+  it('writes the routes of a resource as the conventions have them, on one id and one schema', () => {
+    const root = temporaryDirectory();
+    write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
+    const files = [
+      ['get', '/v1/task-lists'],
+      ['post', '/v1/task-lists'],
+      ['get', '/v1/task-lists/{listId}'],
+      ['delete', '/v1/task-lists/{listId}'],
+      ['post', '/v1/task-lists/{listId}/archive'],
+      ['get', '/v1/projects/{projectId}/task-lists'],
+    ].map(([method = '', path = '']) => generateRoute(root, method, path));
+    expect(files.map(({ file }) => file.slice(root.length + 1))).toEqual([
+      'routes/v1/task-lists/index.get.ts',
+      'routes/v1/task-lists/index.post.ts',
+      'routes/v1/task-lists/$listId.get.ts',
+      'routes/v1/task-lists/$listId.delete.ts',
+      'routes/v1/task-lists/$listId/archive.post.ts',
+      'routes/v1/projects/$projectId/task-lists/index.get.ts',
+    ]);
+    // The first one writes the resource's module, which the others share.
+    expect(files.map(({ resource }) => resource?.slice(root.length + 1))).toEqual([
+      'lib/task-lists.ts',
+      ...Array.from({ length: 5 }),
+    ]);
+    const texts = files.map(({ file }) => readFileSync(file, 'utf-8'));
+    expect([readFileSync(join(root, 'lib/task-lists.ts'), 'utf-8'), ...texts].join('\n')).toMatchSnapshot();
+  });
+
+  it("leaves alone a module of lib/ that is not the resource's, and a path about none", () => {
+    const root = temporaryDirectory();
+    write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
+    write(root, 'lib/invoices.ts', 'export const total = 1;\n');
+    for (const path of ['/v1/invoices/{invoiceId}', '/v1/me', '/v1/search', '/v1/s3-buckets']) {
+      const { file, resource } = generateRoute(root, 'get', path);
+      expect(resource, path).toBeUndefined();
+      expect(readFileSync(file, 'utf-8'), path).not.toContain('#lib/');
+    }
+    expect(readFileSync(join(root, 'lib/invoices.ts'), 'utf-8')).toBe('export const total = 1;\n');
+  });
+});
+
+describe.skipIf(!built)('scaffold', () => {
+  it('lays out a project on its own that prepares as it is', () => {
+    const root = join(temporaryDirectory(), 'notes');
+    const scaffolded = scaffold(root, 'notes', { web: false, monorepo: false });
+    expect(scaffolded).toMatchObject({ directory: root, mcp: true, web: false });
+    for (const file of ['nube.config.ts', 'package.json', 'errors.ts', 'routes/v1/greetings/index.get.ts']) {
+      expect(existsSync(join(root, file)), file).toBe(true);
+    }
+    // The development token is the owner's alone.
+    expect(readFileSync(join(root, '.dev.vars'), 'utf-8')).toMatch(/^DEVELOPMENT_TOKEN=[0-9a-f]{64}\n$/);
+
+    const prepared = prepareProject(root, 'production', options());
+    expect(prepared.mcp).toBe(true);
+    for (const name of GENERATED) {
+      expect(existsSync(join(root, '.nube', name)), name).toBe(true);
+    }
+    expect(generated(root, 'app.ts')).toContain(
+      'method: "GET", path: "/v1/greetings", name: "listGreetings"'
+    );
+    expect(generated(root, 'worker.ts')).not.toMatch(/\bGatewayService\b|\bexport\b[^\n]*\bService\b/);
+    expect(prepareProject(root, 'production', options()).changed).toBe(false);
+  });
+
+  it('never overwrites an existing directory, and takes only a kebab-case name', () => {
+    const existing = temporaryDirectory();
+    expect(() => scaffold(existing, 'notes')).toThrow(Error);
+    expect(readdirSync(existing)).toStrictEqual([]);
+    expect(() => scaffold(join(temporaryDirectory(), 'x'), 'Notes App')).toThrow(TypeError);
+  });
+
+  it('starts a workspace whose root holds what every app shares, once', () => {
+    const root = join(temporaryDirectory(), 'acme');
+    expect(scaffold(root, 'acme')).toMatchObject({
+      directory: root,
+      app: join(root, 'apps/acme'),
+      monorepo: true,
+    });
+    const manifest = (path: string) =>
+      JSON.parse(readFileSync(join(root, path, 'package.json'), 'utf-8')) as Record<string, object>;
+    const [workspace, app] = [manifest(''), manifest('apps/acme')];
+    expect(workspace).toMatchObject({
+      workspaces: ['apps/*', 'packages/*'],
+      overrides: { vite: expect.any(String) },
+    });
+    expect(Object.keys(workspace.devDependencies ?? {})).toEqual(
+      expect.arrayContaining(['@arbol-ai/nube', 'cf', 'vite-plus'])
+    );
+    expect(Object.keys(app)).not.toContain('overrides');
+    expect(Object.keys(app.devDependencies ?? {})).toEqual(['@types/react', '@types/react-dom']);
+    expect(existsSync(join(root, '.github/workflows/ci.yml'))).toBe(true);
+    expect(existsSync(join(root, 'apps/acme/.github'))).toBe(false);
+    expect(readFileSync(join(root, 'apps/acme/README.md'), 'utf-8')).toContain(
+      '(../../.agents/skills/nube/SKILL.md)'
+    );
+  });
+
+  it('adds an app to the workspace it is created in, and to no folder outside its globs', () => {
+    const root = join(temporaryDirectory(), 'acme');
+    scaffold(root, 'acme', { web: false });
+    const added = scaffold(join(root, 'apps/billing'), 'billing', { web: false });
+    expect(added).toMatchObject({ directory: root, workspace: root, monorepo: false });
+    expect(readdirSync(join(root, 'apps/billing'))).not.toContain('AGENTS.md');
+    expect(readFileSync(join(root, 'apps/billing/package.json'), 'utf-8')).not.toContain('devDependencies');
+    expect(() => scaffold(join(root, 'tools/crm'), 'crm')).toThrow(
+      /none of the workspace's folders, apps\/\*, packages/
+    );
+    // pnpm lists its workspace's folders in a file of its own.
+    const pnpm = join(temporaryDirectory(), 'shop');
+    scaffold(pnpm, 'shop', { web: false, packageManager: 'pnpm' });
+    expect(scaffold(join(pnpm, 'packages/crm'), 'crm').workspace).toBe(pnpm);
+  });
+});
+
+describe('nube gen for a piece of the platform', () => {
+  it('writes a file Nube runs with nothing else declared', () => {
+    const root = notesProject();
+    const cron = generatePiece(root, 'cron', 'nightly-report', '0 7 * * MON-FRI');
+    const queue = generatePiece(root, 'queue', 'reminders');
+    const workflow = generatePiece(root, 'workflow', 'fulfil-order');
+    const namespace = generatePiece(root, 'durable-object', 'order-book');
+    const email = generatePiece(root, 'email', 'help@example.com');
+    const pieces = [cron, queue, workflow, namespace, email];
+    expect(pieces.map(({ file }) => file.slice(root.length + 1))).toEqual([
+      'crons/nightly-report.ts',
+      'queues/reminders.ts',
+      'workflows/fulfil-order.ts',
+      'durable-objects/order-book.ts',
+      'email/help@example.com.ts',
+    ]);
+    expect(workflow.next[0]).toContain('env.FULFIL_ORDER.create(');
+    expect(queue.next[0]).toContain('env.REMINDERS.send(');
+    const { crons, queues, workflows, email: addresses } = prepareProject(root, 'production', options());
+    expect(crons).toMatchObject([{ cron: '0 7 * * MON-FRI' }]);
+    expect(queues).toEqual(['reminders']);
+    expect(workflows).toMatchObject([{ name: 'fulfil-order', cron: undefined }]);
+    expect(addresses).toEqual(['help@example.com']);
+  });
+
+  it('refuses a name or a schedule nothing could run, and a file that exists', () => {
+    const root = notesProject();
+    expect(() => generatePiece(root, 'workflow', 'FulfilOrder')).toThrow(/kebab-case/);
+    expect(() => generatePiece(root, 'email', 'help')).toThrow(/the address it receives/);
+    expect(() => generatePiece(root, 'cron', 'sweep', 'daily')).toThrow(/five cron fields/);
+    generatePiece(root, 'cron', 'sweep');
+    expect(() => generatePiece(root, 'cron', 'sweep')).toThrow('crons/sweep.ts exists; edit it instead.');
+  });
+});
+
+describe('the weekday of a schedule', () => {
+  const cron = (schedule: string) => () => {
+    const root = notesProject();
+    write(root, 'crons/weekly.ts', `export const cron = '${schedule}';\nexport default () => {};\n`);
+    return prepareProject(root, 'production', options()).crons[0]?.cron;
+  };
+
+  it('is a name: Cloudflare numbers Sunday 1, and most crons number Monday so', () => {
+    expect(cron('0 8 * * 1')).toThrow(
+      "crons/weekly.ts: name the weekday. Cloudflare counts from 1, Sunday, unlike most crons, so '0 8 * * 1' is '0 8 * * SUN'."
+    );
+    expect(cron('0 8 * * 1-5')).toThrow("'0 8 * * SUN-THU'");
+    expect(cron('0 8 * * 2,4')).toThrow("'0 8 * * MON,WED'");
+    expect(cron('0 8 * * 6L')).toThrow("'0 8 * * FRIL'");
+    expect(cron('0 8 * * 2#1')).toThrow("'0 8 * * MON#1'");
+    expect(cron('0 8 * * 0')).toThrow("'0 8 * * SUN'");
+  });
+
+  it('leaves the numbers that count something else', () => {
+    const schedules = [
+      '*/15 * * * *',
+      '0 8 1 1 *',
+      '0 8 * * MON',
+      '0 8 * * mon-fri',
+      '0 8 * * MON#1',
+      '0 8 * * */2',
+    ];
+    expect(schedules.map((schedule) => cron(schedule)())).toEqual(schedules);
+    expect(cron('every monday')).toThrow('crons/weekly.ts: write a schedule as five cron fields in UTC');
+  });
+});
+
+describe('the development token', () => {
+  const savedText = (root: string, file: string) => readFileSync(join(root, file), 'utf-8');
+
+  it('is made once for a clone that has none, and shared with its web app', () => {
+    const root = temporaryDirectory();
+    write(root, '.dev.vars', 'PAYMENTS_SECRET=whsec_local');
+    expect(ensureDevelopmentToken(root, 'DEVELOPMENT_TOKEN', true)).toEqual([
+      '.dev.vars',
+      '.env.development.local',
+    ]);
+    const [, token] =
+      /^PAYMENTS_SECRET=whsec_local\nDEVELOPMENT_TOKEN=([0-9a-f]{64})\n$/.exec(
+        savedText(root, '.dev.vars')
+      ) ?? [];
+    expect(token).toBeDefined();
+    expect(savedText(root, '.env.development.local')).toBe(`VITE_DEVELOPMENT_TOKEN=${token}\n`);
+    expect(ensureDevelopmentToken(root, 'DEVELOPMENT_TOKEN', true)).toEqual([]);
+  });
+
+  it('never hides the secrets a project keeps in .env', () => {
+    const root = temporaryDirectory();
+    write(root, '.env', 'PAYMENTS_SECRET=whsec_local\n');
+    expect(ensureDevelopmentToken(root, 'DEVELOPMENT_TOKEN', false)).toEqual([]);
+    expect(existsSync(join(root, '.dev.vars'))).toBe(false);
+  });
+});

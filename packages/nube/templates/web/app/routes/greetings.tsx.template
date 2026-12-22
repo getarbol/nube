@@ -1,0 +1,47 @@
+import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
+import { createFileRoute } from '@tanstack/react-router';
+import { useState } from 'react';
+
+import { messages } from '#nube/errors';
+
+const Greetings = () => {
+  const { api } = Route.useRouteContext();
+  const [q, search] = useState('');
+  const query = useSuspenseInfiniteQuery(api.greetings.list.infiniteQueryOptions({ q }));
+  const greetings = query.data.pages.flatMap((page) => page.data);
+  return (
+    <main>
+      <h1>Greetings</h1>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const typed = new FormData(event.currentTarget).get('q');
+          search(typeof typed === 'string' ? typed : '');
+        }}
+      >
+        <label>
+          Message
+          <input name="q" maxLength={api.greetings.list.input.properties.q.maxLength} />
+        </label>
+        <button type="submit">Search</button>
+      </form>
+      <ul>
+        {greetings.map(({ id, message }) => (
+          <li key={id}>{message}</li>
+        ))}
+      </ul>
+      {query.error ? <p role="alert">{messages[query.error.code].en}</p> : null}
+      {query.hasNextPage ? (
+        <button type="button" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
+          More greetings
+        </button>
+      ) : null}
+    </main>
+  );
+};
+
+export const Route = createFileRoute('/greetings')({
+  loader: ({ context: { api, queryClient } }) =>
+    queryClient.ensureInfiniteQueryData(api.greetings.list.infiniteQueryOptions({ q: '' })),
+  component: Greetings,
+});

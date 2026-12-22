@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "target": "ES2026",
+    "lib": ["ES2026"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "types": ["node", "@cloudflare/workers-types", "vite/client"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "lib",
+    "routes",
+    "mcp",
+    "verifier.ts",
+    "crons",
+    "queues",
+    "workflows",
+    "email",
+    "durable-objects",
+    "errors.ts",
+    "auth.ts",
+    "features.ts",
+    "access.ts",
+    "context.ts",
+    "capture.ts",
+    "meter.ts",
+    "entrypoints",
+    "env.d.ts",
+    "nube.config.ts",
+    "vite.config.ts",
+    ".nube/*.ts"
+  ]
+}

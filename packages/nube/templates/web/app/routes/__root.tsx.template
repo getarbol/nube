@@ -1,0 +1,12 @@
+import type { QueryClient } from '@tanstack/react-query';
+import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
+
+import type { Api } from '#nube/client';
+
+/** What every route's loader and component reads: the typed API client and the query cache. */
+export interface AppContext {
+  api: Api;
+  queryClient: QueryClient;
+}
+
+export const Route = createRootRouteWithContext<AppContext>()({ component: Outlet });

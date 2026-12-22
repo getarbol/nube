@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.cloudflare/
+.nube/
+.wrangler/
+.env*
+.dev.vars*
+.private/
+.vite-plus/
+.vite-hooks/_/
+
+.tanstack/

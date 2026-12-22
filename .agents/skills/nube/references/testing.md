@@ -1,0 +1,113 @@
+# Testing Nube with Vite Plus
+
+## Decide what you need to prove
+
+Follow the project's own instructions first. Read the tasks contained in `verify` before
+running it. For a project that removed its suite by design, wait for an explicit request
+before adding tests. Report static evidence separately.
+
+| Question | Use | Evidence |
+| --- | --- | --- |
+| Does the contract compile? | `vp run typecheck` and `vp exec nube check --json` | Generated application, tool names, effects and resolved grants |
+| Can the app ship? | `vp run verify` on the starter | Static checks plus a Worker and browser build where applicable |
+| Does a pure decision behave correctly? | `vp test run tests/permissions.test.ts` | Allowed and refused inputs, boundary cases, deterministic results |
+| Does the Worker behave correctly? | A separately authorized local exercise in [the local workflow](local.md) | A request, response and observed effect with isolated bindings |
+| Who can discover a tool? | Authorized local MCP client with two synthetic callers | `tools/list` and `tools/call` agree with the actual access policy |
+
+## Give a new project its first test
+
+Use the starter with MCP and its original greeting operation for this example. The
+[contract test template](../assets/greetings.test.ts.template) uses the generated app,
+the real routing metadata and the same scope matcher as admission. It checks the route,
+tool name and missing-grant case. It makes no requests and creates no identity. Adapt
+the operation and grant when copying to another service. Use an unused destination.
+
+```sh
+# Only on an eligible change in a project that wants a suite
+mkdir -p tests
+cp -n .agents/skills/nube/assets/greetings.test.ts.template tests/greetings.test.ts
+vp exec nube prepare
+vp test run tests/greetings.test.ts
+```
+
+Keep tests in `tests/` outside file-based route discovery. Include that directory in
+`tsconfig.json` to typecheck test files. Import `it`, `expect` and `vi` from `vite-plus/test`.
+Vite Plus supplies Vitest. Start with its defaults. Put any necessary `test` options
+under `vite` in `nube.config.ts`. For a project that deliberately keeps every test
+under one folder, `vite: { test: { include: ['tests/**/*.test.ts'] } }` restricts discovery there.
+Check existing files before narrowing a glob. Avoid a second test configuration.
+
+The project's configuration detects Vitest and uses Node with a stand-in for
+`cloudflare:workers`. The generated application can be imported without starting a
+Worker. This does not exercise real Durable Object scheduling, network routing,
+production storage or your identity provider. Provide explicit fakes at the actual
+dependency boundary. Favor a real pure function over a mock. Restore timers and spies after
+each case.
+
+To exercise admission in process, serve the API with `createTestHandler` from
+`@arbol-ai/nube/testing` and a stand-in for the issuer's signature check. `verify` answers
+the claims of each synthetic token, as the issuer would sign them, and admission reads them
+exactly as it reads a verified token: the caller from `sub`, `client_id`, `org_id` and
+`scope` (or the project's own `principal` in `verifier.ts`), then the scope checks. A
+token that is not a JWT goes to the project's `apiKey` when `verifier.ts` has one, and to `verify`
+otherwise, so a synthetic token such as `reader-token` needs no signature. The public `createHttpHandler`, and the handler
+`.nube/http.ts` exports, take no `verify`: only a test can replace the issuer.
+
+```ts
+import { mcp } from '@arbol-ai/nube/mcp';
+import { createTestHandler } from '@arbol-ai/nube/testing';
+
+import { app } from '../.nube/app';
+import { worker } from '../.nube/config';
+
+// The claims of a person's access token, as the issuer would sign them.
+const reader = {
+  sub: 'user_1',
+  client_id: 'client_web',
+  org_id: 'org_1234567890abcdef',
+  scope: 'notebook:notes:read',
+};
+
+const handler = createTestHandler(app, {
+  ...worker.http,
+  transports: [mcp({ scope: false })], // required when the project serves MCP, else omit
+  verify: async (token) => (token === 'reader-token' ? reader : null),
+});
+```
+
+Call it as `handler(request, env)` with `authorization: Bearer reader-token` and explicit
+fake bindings. To cover verification itself, sign short-lived tokens with a key pair made in
+the test and stub `fetch` for the issuer's metadata and key set. Never use a real token.
+
+## Choose a command when tests are allowed
+
+| Goal | Command |
+| --- | --- |
+| Run once | `vp test` |
+| Watch one file while editing | `vp test watch tests/greetings.test.ts` |
+| Run just the missing-grant scenario | `vp test run tests/greetings.test.ts -t 'requires the greeting grant'` |
+| Run the suite, locally or in CI | `vp test run` |
+| Collect coverage with an approved, installed provider | `vp test run --coverage` |
+
+The built-in `vp test` is separate from `vp run test`, which invokes a package task.
+Inspect that task before using it. Keep tests separate from `prepare`, `vp staged`,
+the production build and Preview delivery. Avoid silently installing a coverage provider
+during automation. See [Vite Plus test](https://viteplus.dev/guide/test).
+
+## Extend coverage around product risk
+
+- **Authorization.** Try a caller with no permissions, only one required grant, all grants,
+  an explicit alternative, the wrong organization and a revoked installation. A refusal
+  must precede the first sensitive read or external charge.
+- **Effect.** Supply a synthetic receipt and replay the same operation. Record the number
+  of provider calls. Distinguish an uncertain outcome from a confirmed failure.
+- **Recovery.** Assert the stable code, safe text, status and retry behavior. Verify a
+  provider exception cannot leak its body through errors or telemetry.
+- **Isolation.** Use fixtures scoped to one case, fail on unplanned network access and
+  never reuse live credentials. Exercise replay and revocation with controlled time.
+
+If the suite cannot resolve `.nube/app.ts`, prepare the correct mode first. If the
+scope list is unexpected, compare the operation's `permissions`, the names in `auth.ts` and
+`.nube/permissions.md` before editing the expectation.
+If a test passes locally and fails on the Worker, identify which platform behavior the
+stand-in cannot reproduce and check that boundary in an authorized isolated environment.

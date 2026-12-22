@@ -1,0 +1,89 @@
+# Start a Nube 11 project
+
+Use [Bun](https://bun.sh), with a Node.js version the generated package declares beside it. Choose a kebab-case name:
+it is the Worker's and the scopes' name too.
+
+```sh
+bun create nube notebook
+cd notebook
+bun install
+bun run verify
+bun run dev
+```
+
+You get a workspace with one app, `apps/notebook`: an API, its MCP server and a React app. `bun create nube apps/billing`
+adds another; see [Keep every app in one repository](guides/monorepo.md). In a terminal the creator asks what to
+include, and `--yes` takes the defaults. `--no-monorepo` creates the project on its own, and the paths below are then at
+its root.
+
+With a global [Vite+](https://viteplus.dev) CLI, `vp dev` and `vp run verify` do the same. `pnpm create nube notebook`
+and `npm create nube@latest notebook` create the project for theirs; install it with the one that created it.
+
+`bun run dev` prints a line for everything that runs and the address of Cloudflare's Local Explorer, with the trace of each
+request. Add a cron, a queue or a Workflow with [`nube gen`](reference/cli.md), or read
+[an app that uses each piece](../examples/README.md).
+
+The starter writes `AGENTS.md`, the instructions every coding agent reads, and a `CLAUDE.md`
+that imports it, and links the coding skill before installation. See [coding agents](guides/coding-agents.md). For an existing project,
+the package's `postinstall` links the installed guide for local agents when the package manager
+runs it. See [install permissions, opt-out and manual recovery](../.agents/skills/nube/references/activation.md).
+
+To see what an agent can call, inspect `routes/v1/greetings/index.get.ts`. Its
+`mcp: 'list_greetings'` declaration names the tool. Run `vp exec nube check --json`
+to see its operation, effect and required scopes. Actual discovery depends on the
+caller's credentials. To add your own, [build a feature API first](guides/api-first.md).
+
+The starter's `prepare` command generates types and installs the Vite Plus dispatcher.
+The tracked pre-commit hook runs `vp staged` on staged files. Inspect existing Git hooks
+before installing in a shared checkout. If installation skipped lifecycle scripts, run
+`vp run prepare` in the project. See the [local workflow](../.agents/skills/nube/references/local.md).
+
+Use `vp lint` after editing a handler. The Nube lint rules check source locally without
+loading the app. To get feedback inside Codex or Claude Code, review the
+[agent hooks](../.agents/skills/nube/references/agent-hooks.md) and add their block to
+the client's project settings. Each client controls trust.
+
+The starter keeps tests out of installation, hooks and verification. When a project
+has an eligible suite, run `vp test` separately. The [Vite Plus testing guide](../.agents/skills/nube/references/testing.md)
+includes a first contract test and explains what needs an isolated Worker.
+
+The starter reads `GET /api/v1/greetings`, searches by `q`, and pages newest first: each next
+page starts after the last greeting's id (`startingAfter`), while `hasMore` is true. Its search
+field takes its length limit from the operation's input. Follow the scope name in `auth.ts` to
+`routes/v1/greetings/index.get.ts` and `app/routes/greetings.tsx`; add the service's own errors
+to `errors.ts`.
+
+The app opens under `vp dev` with no identity provider. The creator, or the first `vp dev` of a clone, writes one random
+development token: `.dev.vars` holds it as `DEVELOPMENT_TOKEN` for the Worker, and
+`.env.development.local` as `VITE_DEVELOPMENT_TOKEN` for the app, whose `getAccessToken` in
+`app/main.tsx` returns it. Git ignores both files. The token works only for a loopback host in
+development, with every scope the project declares.
+
+For local API work, use the same token as a bearer token. Read `/api/llms.txt` to find the
+operation page and `/api/openapi.json` for the contract of the routes that say `openapi: true`;
+`.nube/operations/` has a page for every route.
+
+Before deploying, set the public `origin` and the issuer of your access tokens in `nube.config.ts`:
+any OAuth 2.0 or OpenID Connect authorization server that signs JWT access tokens.
+
+```ts
+// nube.config.ts
+origin: 'https://notebook.example.com',
+tokens: { issuer: 'https://auth.example.com' },
+```
+
+Grant the scope named in `auth.ts` in your identity provider, and return its access token from
+`getAccessToken`. See [authentication and scopes](guides/authentication-and-scopes.md) and
+[web apps](guides/web-apps.md). Keep secret values out of shell history and Git.
+
+Use `--no-web` for an API alone and `--no-mcp` to leave out the agent transport.
+See [project structure](../.agents/skills/nube/references/project.md) for the files to keep under version control.
+
+## Deploy
+
+Deploy with [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/): connect the
+repository to the Worker in the Cloudflare dashboard, with the app's folder as the root directory, `bun run verify` as the build command and
+`bunx cf deploy --prebuilt --mode production` as the deploy command. Each push to `main` then deploys
+exactly the build that passed verification. The starter's README lists the settings, and the
+[delivery guide](../.agents/skills/nube/references/delivery.md) covers Previews, staging and
+rollback. The starter's GitHub Actions workflow only checks; it holds no Cloudflare credentials.

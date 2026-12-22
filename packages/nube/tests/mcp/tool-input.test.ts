@@ -1,0 +1,66 @@
+/**
+ * The input of an MCP tool as hosts read it: rewritten where that changes no meaning, and refused when the
+ * application is built where a host would refuse it, naming the field and what to write instead.
+ */
+import { Type } from 'typebox';
+import { describe, expect, it } from 'vite-plus/test';
+
+import { checkToolInput, toolInputFaults, toolInputSchema } from '../../src/core/tools/input';
+import { defaultSchema, t } from '../../src/schemas';
+
+const strict = <P extends Parameters<typeof t.Object>[0]>(fields: P) =>
+  t.Object(fields, { additionalProperties: false });
+
+describe('MCP tool inputs', () => {
+  it('lists literals as typed enums, a union of objects as one object and a default as optional', () => {
+    const input = t.Union([
+      strict({ channel: t.Literal('email'), to: t.String({ format: 'email' }) }),
+      strict({ channel: t.Literal('sms'), to: t.String(), limit: defaultSchema(t.Integer(), 1) }),
+    ]);
+    const listing = toolInputSchema(input);
+    expect(listing).toStrictEqual({
+      type: 'object',
+      properties: {
+        channel: { type: 'string', enum: ['email', 'sms'] },
+        to: { anyOf: [{ type: 'string', format: 'email' }, { type: 'string' }] },
+        limit: { type: 'integer', default: 1 },
+      },
+      required: ['channel', 'to'],
+      additionalProperties: false,
+    });
+    expect(toolInputFaults(listing)).toStrictEqual([]);
+    expect(
+      toolInputSchema(strict({ kind: t.Union([t.Literal('a'), t.Literal('b')]) })).properties
+    ).toStrictEqual({
+      kind: { type: 'string', enum: ['a', 'b'] },
+    });
+  });
+
+  it('refuses what hosts refuse, each at its field', () => {
+    const input = strict({
+      anything: t.Unknown(),
+      total: Type.Unsafe<bigint>({ type: 'bigint' }),
+      author: Type.Unsafe<string>({ $ref: 'https://schemas.example.test/author.json' }),
+      pair: t.Tuple([t.String(), t.Number()]),
+      code: t.String({ pattern: '[' }),
+      'given name': t.String(),
+      tags: t.Array(t.Unknown()),
+    });
+    const paths = toolInputFaults(toolInputSchema(input)).map(({ path }) => path);
+    expect(paths).toStrictEqual([
+      'input.given name',
+      'input.anything',
+      'input.total',
+      'input.author',
+      'input.pair',
+      'input.code',
+      'input.tags[]',
+    ]);
+  });
+
+  it('names the operation, the tool, each field and the fix', () => {
+    expect(() => checkToolInput('findNotes', 'find_notes', strict({ filter: t.Any() }))).toThrow(
+      /Operation "findNotes": hosts refuse the input of its MCP tool "find_notes"[\s\S]*input\.filter: no type[\s\S]*Write the shape it takes/
+    );
+  });
+});

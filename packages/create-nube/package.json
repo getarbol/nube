@@ -1,0 +1,44 @@
+{
+  "name": "create-nube",
+  "version": "11.0.0",
+  "description": "Create a Nube project: a typed API, MCP tools and a single-page app on one Cloudflare Worker.",
+  "keywords": [
+    "cloudflare-workers",
+    "create",
+    "mcp",
+    "nube",
+    "scaffold",
+    "vite-plus"
+  ],
+  "homepage": "https://github.com/getarbol/nube#readme",
+  "bugs": {
+    "url": "https://github.com/getarbol/nube/issues"
+  },
+  "license": "MIT",
+  "author": "Arbol",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/getarbol/nube.git",
+    "directory": "packages/create-nube"
+  },
+  "bin": {
+    "create-nube": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "dependencies": {
+    "@arbol-ai/nube": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vite-plus": "1.11.1"
+  }
+}

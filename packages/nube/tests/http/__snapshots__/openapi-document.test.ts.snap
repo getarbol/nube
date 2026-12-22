@@ -1,0 +1,1333 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`createOpenApi > writes the document of every kind of route 1`] = `
+{
+  "components": {
+    "headers": {
+      "RequestId": {
+        "description": "Request correlation identifier.",
+        "schema": {
+          "type": "string",
+        },
+      },
+      "RetryAfter": {
+        "description": "Seconds before another attempt.",
+        "schema": {
+          "minimum": 0,
+          "type": "integer",
+        },
+      },
+    },
+    "responses": {
+      "FeatureNotEnabled": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/FeatureNotEnabledProblem",
+            },
+          },
+        },
+        "description": "The organization does not have this feature enabled.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId",
+          },
+        },
+      },
+      "Forbidden": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ForbiddenProblem",
+            },
+          },
+        },
+        "description": "The token does not authorize this operation.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId",
+          },
+        },
+      },
+      "InternalError": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/InternalErrorProblem",
+            },
+          },
+        },
+        "description": "The service could not complete the operation.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId",
+          },
+        },
+      },
+      "InvalidInput": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/InvalidInputProblem",
+            },
+          },
+        },
+        "description": "The request does not match the published schema.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId",
+          },
+        },
+      },
+      "NoteArchived": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/NoteArchivedProblem",
+            },
+          },
+        },
+        "description": "The note is archived.",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/RetryAfter",
+          },
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId",
+          },
+        },
+      },
+      "NoteLocked": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/NoteLockedProblem",
+            },
+          },
+        },
+        "description": "The note is locked.",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/RetryAfter",
+          },
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId",
+          },
+        },
+      },
+      "OutcomeUnknown": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/OutcomeUnknownProblem",
+            },
+          },
+        },
+        "description": "The operation may have been applied; check its result before repeating it.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId",
+          },
+        },
+      },
+      "RateLimited": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/RateLimitedProblem",
+            },
+          },
+        },
+        "description": "The request rate limit was exceeded. Try again later.",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/RetryAfter",
+          },
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId",
+          },
+        },
+      },
+      "RequestTooLarge": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/RequestTooLargeProblem",
+            },
+          },
+        },
+        "description": "The request exceeds the allowed size.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId",
+          },
+        },
+      },
+      "Unauthorized": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/UnauthorizedProblem",
+            },
+          },
+        },
+        "description": "A valid access token is required.",
+        "headers": {
+          "WWW-Authenticate": {
+            "description": "Bearer challenge and resource metadata.",
+            "schema": {
+              "type": "string",
+            },
+          },
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId",
+          },
+        },
+      },
+      "UnsupportedMediaType": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/UnsupportedMediaTypeProblem",
+            },
+          },
+        },
+        "description": "The request content type is not supported.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId",
+          },
+        },
+      },
+      "UpstreamTimeout": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/UpstreamTimeoutProblem",
+            },
+          },
+        },
+        "description": "The upstream service did not respond before its deadline.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId",
+          },
+        },
+      },
+      "UpstreamUnavailable": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/UpstreamUnavailableProblem",
+            },
+          },
+        },
+        "description": "The upstream service could not complete the request.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId",
+          },
+        },
+      },
+      "UsageLimitReached": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/UsageLimitReachedProblem",
+            },
+          },
+        },
+        "description": "The organization has no usage left for this operation.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId",
+          },
+        },
+      },
+    },
+    "schemas": {
+      "Empty": {
+        "additionalProperties": false,
+        "description": "No fields.",
+        "properties": {},
+        "type": "object",
+      },
+      "FeatureNotEnabledProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem",
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "FEATURE_NOT_ENABLED",
+              },
+              "features": {
+                "description": "The required features the organization has not enabled. An administrator of the organization enables them.",
+                "items": {
+                  "maxLength": 64,
+                  "type": "string",
+                },
+                "minItems": 1,
+                "type": "array",
+              },
+              "status": {
+                "const": 403,
+              },
+              "type": {
+                "const": "urn:nube:problem:nube:feature-not-enabled",
+              },
+            },
+            "type": "object",
+          },
+        ],
+      },
+      "ForbiddenProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem",
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "FORBIDDEN",
+              },
+              "status": {
+                "const": 403,
+              },
+              "type": {
+                "const": "urn:nube:problem:nube:forbidden",
+              },
+            },
+            "type": "object",
+          },
+        ],
+      },
+      "InternalErrorProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem",
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "INTERNAL_ERROR",
+              },
+              "status": {
+                "const": 500,
+              },
+              "type": {
+                "const": "urn:nube:problem:nube:internal-error",
+              },
+            },
+            "type": "object",
+          },
+        ],
+      },
+      "InvalidInputProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem",
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "INVALID_INPUT",
+              },
+              "errors": {
+                "items": {
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                    },
+                    "detail": {
+                      "maxLength": 256,
+                      "type": "string",
+                    },
+                    "pointer": {
+                      "maxLength": 256,
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "pointer",
+                    "detail",
+                  ],
+                  "type": "object",
+                },
+                "maxItems": 10,
+                "type": "array",
+              },
+              "status": {
+                "const": 400,
+              },
+              "type": {
+                "const": "urn:nube:problem:nube:invalid-input",
+              },
+            },
+            "type": "object",
+          },
+        ],
+      },
+      "ListNotesResult": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Note",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "items",
+        ],
+        "type": "object",
+      },
+      "Note": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "text": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+          "text",
+        ],
+        "type": "object",
+      },
+      "NoteArchivedProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem",
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "NOTE_ARCHIVED",
+              },
+              "status": {
+                "const": 409,
+              },
+              "type": {
+                "const": "urn:nube:problem:notes:note-archived",
+              },
+            },
+            "type": "object",
+          },
+        ],
+      },
+      "NoteLockedProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem",
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "NOTE_LOCKED",
+              },
+              "status": {
+                "const": 409,
+              },
+              "type": {
+                "const": "urn:nube:problem:notes:note-locked",
+              },
+            },
+            "type": "object",
+          },
+        ],
+      },
+      "OutcomeUnknownProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem",
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "OUTCOME_UNKNOWN",
+              },
+              "status": {
+                "const": 502,
+              },
+              "type": {
+                "const": "urn:nube:problem:nube:outcome-unknown",
+              },
+            },
+            "type": "object",
+          },
+        ],
+      },
+      "Problem": {
+        "description": "RFC 9457 problem details. Branch on \`code\`; show \`title\` to people; \`detail\` tells a developer what to do next.",
+        "properties": {
+          "code": {
+            "description": "The failure code, stable across releases.",
+            "type": "string",
+          },
+          "detail": {
+            "description": "What a developer does next about this occurrence.",
+            "type": "string",
+          },
+          "requestId": {
+            "description": "The id \`X-Request-Id\` repeats, which the service logs carry.",
+            "format": "uuid",
+            "type": "string",
+          },
+          "retryable": {
+            "description": "Whether repeating the same request may succeed.",
+            "type": "boolean",
+          },
+          "status": {
+            "maximum": 599,
+            "minimum": 400,
+            "type": "integer",
+          },
+          "title": {
+            "description": "What went wrong, for people; it never contains input values.",
+            "type": "string",
+          },
+          "type": {
+            "description": "Names the failure, whatever language \`title\` is in.",
+            "format": "uri",
+            "type": "string",
+          },
+        },
+        "required": [
+          "type",
+          "status",
+          "title",
+          "code",
+          "retryable",
+          "requestId",
+        ],
+        "type": "object",
+      },
+      "RateLimitedProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem",
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "RATE_LIMITED",
+              },
+              "status": {
+                "const": 429,
+              },
+              "type": {
+                "const": "urn:nube:problem:nube:rate-limited",
+              },
+            },
+            "type": "object",
+          },
+        ],
+      },
+      "RequestTooLargeProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem",
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "REQUEST_TOO_LARGE",
+              },
+              "status": {
+                "const": 413,
+              },
+              "type": {
+                "const": "urn:nube:problem:nube:request-too-large",
+              },
+            },
+            "type": "object",
+          },
+        ],
+      },
+      "SummarizeNotesEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "step": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "step",
+        ],
+        "type": "object",
+      },
+      "SummarizeNotesResult": {
+        "additionalProperties": false,
+        "properties": {
+          "summary": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "summary",
+        ],
+        "type": "object",
+      },
+      "UnauthorizedProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem",
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "UNAUTHORIZED",
+              },
+              "status": {
+                "const": 401,
+              },
+              "type": {
+                "const": "urn:nube:problem:nube:unauthorized",
+              },
+            },
+            "type": "object",
+          },
+        ],
+      },
+      "UnsupportedMediaTypeProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem",
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "UNSUPPORTED_MEDIA_TYPE",
+              },
+              "status": {
+                "const": 415,
+              },
+              "type": {
+                "const": "urn:nube:problem:nube:unsupported-media-type",
+              },
+            },
+            "type": "object",
+          },
+        ],
+      },
+      "UpdateNoteBody": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "text",
+        ],
+        "type": "object",
+      },
+      "UploadFileResult": {
+        "additionalProperties": false,
+        "properties": {
+          "size": {
+            "type": "integer",
+          },
+        },
+        "required": [
+          "size",
+        ],
+        "type": "object",
+      },
+      "UpstreamTimeoutProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem",
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "UPSTREAM_TIMEOUT",
+              },
+              "status": {
+                "const": 504,
+              },
+              "type": {
+                "const": "urn:nube:problem:nube:upstream-timeout",
+              },
+            },
+            "type": "object",
+          },
+        ],
+      },
+      "UpstreamUnavailableProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem",
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "UPSTREAM_UNAVAILABLE",
+              },
+              "status": {
+                "const": 503,
+              },
+              "type": {
+                "const": "urn:nube:problem:nube:upstream-unavailable",
+              },
+            },
+            "type": "object",
+          },
+        ],
+      },
+      "UsageLimitReachedProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem",
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "USAGE_LIMIT_REACHED",
+              },
+              "status": {
+                "const": 402,
+              },
+              "type": {
+                "const": "urn:nube:problem:nube:usage-limit-reached",
+              },
+            },
+            "type": "object",
+          },
+        ],
+      },
+    },
+    "securitySchemes": {
+      "oauth2": {
+        "description": "An access token issued by https://issuer.example.test that grants the scopes the operation lists.",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "https://issuer.example.test/authorize",
+            "scopes": {
+              "notes:files:read": "Read files.",
+              "notes:files:write": "Create, change and delete files.",
+              "notes:notes:admin": "notes:notes:admin",
+              "notes:notes:read": "Read notes.",
+              "notes:notes:share": "notes:notes:share",
+              "notes:notes:write": "Create, change and delete notes.",
+            },
+            "tokenUrl": "https://issuer.example.test/token",
+          },
+        },
+        "type": "oauth2",
+      },
+    },
+  },
+  "info": {
+    "description": "Notes of an organization.",
+    "title": "Notes",
+    "version": "1",
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/files": {
+      "post": {
+        "description": "Upload the bytes of a file.",
+        "operationId": "uploadFile",
+        "parameters": [
+          {
+            "description": "The name.",
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+          {
+            "description": "The x file kind.",
+            "in": "header",
+            "name": "x-file-kind",
+            "required": false,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadFileResult",
+                },
+              },
+            },
+            "description": "Successful operation.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId",
+              },
+            },
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput",
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized",
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden",
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestTooLarge",
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType",
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited",
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError",
+          },
+          "502": {
+            "$ref": "#/components/responses/OutcomeUnknown",
+          },
+          "503": {
+            "$ref": "#/components/responses/UpstreamUnavailable",
+          },
+          "504": {
+            "$ref": "#/components/responses/UpstreamTimeout",
+          },
+        },
+        "security": [
+          {
+            "oauth2": [
+              "notes:files:write",
+            ],
+          },
+        ],
+        "summary": "Upload a file",
+        "tags": [
+          "Files",
+        ],
+      },
+    },
+    "/v1/files/{fileId}": {
+      "get": {
+        "description": "Download a file.",
+        "operationId": "downloadFile",
+        "parameters": [
+          {
+            "description": "The file id.",
+            "in": "path",
+            "name": "fileId",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string",
+                },
+              },
+            },
+            "description": "Successful operation.",
+            "headers": {
+              "Content-Disposition": {
+                "description": "Attachment filename in ASCII and RFC 5987 UTF-8 forms.",
+                "schema": {
+                  "type": "string",
+                },
+              },
+              "Content-Length": {
+                "description": "Exact attachment byte length.",
+                "schema": {
+                  "minimum": 0,
+                  "type": "integer",
+                },
+              },
+              "Content-Type": {
+                "description": "Validated attachment media type.",
+                "schema": {
+                  "type": "string",
+                },
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId",
+              },
+            },
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput",
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized",
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden",
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited",
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError",
+          },
+          "502": {
+            "$ref": "#/components/responses/OutcomeUnknown",
+          },
+          "503": {
+            "$ref": "#/components/responses/UpstreamUnavailable",
+          },
+          "504": {
+            "$ref": "#/components/responses/UpstreamTimeout",
+          },
+        },
+        "security": [
+          {
+            "oauth2": [
+              "notes:files:read",
+            ],
+          },
+        ],
+        "summary": "Download a file",
+        "tags": [
+          "Files",
+        ],
+      },
+    },
+    "/v1/notes": {
+      "get": {
+        "description": "List the notes.",
+        "operationId": "listNotes",
+        "parameters": [
+          {
+            "description": "The tags.",
+            "explode": false,
+            "in": "query",
+            "name": "tags",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string",
+              },
+              "type": "array",
+            },
+            "style": "form",
+          },
+          {
+            "description": "The limit.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListNotesResult",
+                },
+              },
+            },
+            "description": "Successful operation.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId",
+              },
+            },
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput",
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized",
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden",
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/NoteLockedProblem",
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoteArchivedProblem",
+                    },
+                  ],
+                },
+              },
+            },
+            "description": "The note is locked. The note is archived.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter",
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId",
+              },
+            },
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited",
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError",
+          },
+          "502": {
+            "$ref": "#/components/responses/OutcomeUnknown",
+          },
+          "503": {
+            "$ref": "#/components/responses/UpstreamUnavailable",
+          },
+          "504": {
+            "$ref": "#/components/responses/UpstreamTimeout",
+          },
+        },
+        "security": [
+          {
+            "oauth2": [
+              "notes:notes:read",
+            ],
+          },
+        ],
+        "summary": "List notes",
+        "tags": [
+          "Notes",
+        ],
+      },
+    },
+    "/v1/notes/summary": {
+      "post": {
+        "description": "Summarize the notes, step by step.",
+        "operationId": "summarizeNotes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummarizeNotesResult",
+                },
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummarizeNotesEvent",
+                },
+              },
+            },
+            "description": "Successful operation. With \`Accept: text/event-stream\`, a call that sends events answers them as Server-Sent Events: each message's data is one event, and the last event, named \`result\` or \`error\`, carries the resource or problem.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId",
+              },
+            },
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput",
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized",
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden",
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestTooLarge",
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType",
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited",
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError",
+          },
+          "502": {
+            "$ref": "#/components/responses/OutcomeUnknown",
+          },
+          "503": {
+            "$ref": "#/components/responses/UpstreamUnavailable",
+          },
+          "504": {
+            "$ref": "#/components/responses/UpstreamTimeout",
+          },
+        },
+        "security": [
+          {
+            "oauth2": [
+              "notes:notes:read",
+            ],
+          },
+        ],
+        "summary": "Summarize notes",
+        "tags": [
+          "notes",
+        ],
+      },
+    },
+    "/v1/notes/{noteId}": {
+      "delete": {
+        "description": "Delete a note.",
+        "operationId": "deleteNote",
+        "parameters": [
+          {
+            "description": "The note id.",
+            "in": "path",
+            "name": "noteId",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empty",
+                },
+              },
+            },
+            "description": "Successful operation.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId",
+              },
+            },
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput",
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized",
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden",
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited",
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError",
+          },
+          "502": {
+            "$ref": "#/components/responses/OutcomeUnknown",
+          },
+          "503": {
+            "$ref": "#/components/responses/UpstreamUnavailable",
+          },
+          "504": {
+            "$ref": "#/components/responses/UpstreamTimeout",
+          },
+        },
+        "security": [
+          {
+            "oauth2": [
+              "notes:notes:write",
+            ],
+          },
+        ],
+        "summary": "Delete a note",
+        "tags": [
+          "Notes",
+        ],
+      },
+      "patch": {
+        "description": "Change the text of a note.",
+        "operationId": "updateNote",
+        "parameters": [
+          {
+            "description": "The note to change.",
+            "in": "path",
+            "name": "noteId",
+            "required": true,
+            "schema": {
+              "description": "The note to change.",
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNoteBody",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note",
+                },
+              },
+            },
+            "description": "Successful operation.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId",
+              },
+            },
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput",
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized",
+          },
+          "402": {
+            "$ref": "#/components/responses/UsageLimitReached",
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenProblem",
+                    },
+                    {
+                      "$ref": "#/components/schemas/FeatureNotEnabledProblem",
+                    },
+                  ],
+                },
+              },
+            },
+            "description": "The token does not authorize this operation. The organization does not have this feature enabled.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId",
+              },
+            },
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/NoteLockedProblem",
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoteArchivedProblem",
+                    },
+                  ],
+                },
+              },
+            },
+            "description": "The note is locked. The note is archived.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter",
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId",
+              },
+            },
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestTooLarge",
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType",
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited",
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError",
+          },
+          "502": {
+            "$ref": "#/components/responses/OutcomeUnknown",
+          },
+          "503": {
+            "$ref": "#/components/responses/UpstreamUnavailable",
+          },
+          "504": {
+            "$ref": "#/components/responses/UpstreamTimeout",
+          },
+        },
+        "security": [
+          {
+            "oauth2": [
+              "notes:notes:write",
+            ],
+          },
+          {
+            "oauth2": [
+              "notes:notes:admin",
+            ],
+          },
+        ],
+        "summary": "Update a note",
+        "tags": [
+          "Notes",
+        ],
+        "x-requires": [
+          "sync",
+        ],
+      },
+    },
+  },
+  "servers": [
+    {
+      "url": "https://notes.example.test",
+    },
+  ],
+  "tags": [
+    {
+      "name": "Notes",
+    },
+    {
+      "name": "Files",
+    },
+    {
+      "description": "The notes themselves.",
+      "name": "notes",
+    },
+  ],
+}
+`;

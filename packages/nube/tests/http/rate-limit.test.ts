@@ -1,0 +1,236 @@
+/**
+ * The application's rate limit: each admitted HTTP and MCP call asks the Workers rate limiting binding named by
+ * `rateLimit.binding`, keyed by a digest of the verified organization and actor, and a refusal answers
+ * `RATE_LIMITED` with `Retry-After` before the body is read or the operation runs.
+ */
+import { describe, expect, it, vi } from 'vite-plus/test';
+
+import { t } from '../../src';
+import { nube, registerOperation } from '../../src/core/application/builder';
+import { defineErrors } from '../../src/core/errors/errors';
+import { ok } from '../../src/core/errors/result';
+import { mcp } from '../../src/mcp';
+import { createTestHandler } from '../../src/testing';
+
+const ORIGIN = 'https://notes.example.test';
+const NOTES_READ = 'notes:notes:read';
+
+/** The part of a Workers rate limiting binding the handler calls. */
+interface Limiter {
+  limit: (input: { key: string; delta?: number }) => Promise<{ success: boolean }>;
+}
+/** The bindings of the service under test. */
+interface Env {
+  LIMITER: Limiter;
+}
+
+/**
+ * A limiter of `allowed` units, as Cloudflare's binding decides: a call succeeds while the count before it is
+ * below the limit, adds its `delta` (1 by default) only when it succeeds, and each key and delta is recorded.
+ */
+const limiter = (allowed = Number.POSITIVE_INFINITY) => {
+  const keys: string[] = [];
+  const deltas: number[] = [];
+  let count = 0;
+  const binding: Limiter = {
+    limit: vi.fn(async ({ key, delta = 1 }: { key: string; delta?: number }) => {
+      keys.push(key);
+      deltas.push(delta);
+      const success = count < allowed;
+      if (success) {
+        count += delta;
+      }
+      return { success };
+    }),
+  };
+  return { binding, keys, deltas };
+};
+
+/** A notes service with a rate limit, one read route that is also a tool, and a handler that counts its runs. */
+const application = (retryAfter?: number) => {
+  const runs = vi.fn();
+  const app = registerOperation(
+    nube<Env>({
+      name: 'notes',
+      namespace: 'notes',
+      title: 'Notes',
+      version: '1',
+      origin: ORIGIN,
+      tokens: { audience: `${ORIGIN}/mcp` },
+      errors: defineErrors({}),
+      rateLimit: retryAfter === undefined ? { binding: 'LIMITER' } : { binding: 'LIMITER', retryAfter },
+    }),
+    'listNotes',
+    {
+      scope: NOTES_READ,
+      title: 'List notes',
+      description: 'List the notes of the organization.',
+      effect: 'read',
+      input: t.Object({}, { additionalProperties: false }),
+      output: t.Object({ count: t.Integer() }, { additionalProperties: false }),
+      http: { method: 'GET', path: '/v1/notes' },
+      openapi: true,
+      mcp: { name: 'list_notes', idempotent: true },
+    },
+    async () => {
+      runs();
+      return ok({ count: 0 });
+    }
+  ).build();
+  return { app, runs };
+};
+
+/** The claims each synthetic token stands for. */
+const callers: Record<string, Record<string, unknown>> = {
+  'ana-token': {
+    sub: 'user_ana',
+    client_id: 'client_app',
+    org_id: 'org_acme',
+    scope: `${NOTES_READ} notes:mcp:use`,
+  },
+  'ben-token': { sub: 'user_ben', client_id: 'client_app', org_id: 'org_acme', scope: NOTES_READ },
+  'ana-elsewhere-token': {
+    sub: 'user_ana',
+    client_id: 'client_app',
+    org_id: 'org_globex',
+    scope: NOTES_READ,
+  },
+  'writer-token': {
+    sub: 'user_ana',
+    client_id: 'client_app',
+    org_id: 'org_acme',
+    scope: 'notes:notes:write',
+  },
+};
+
+/** The handler of `app`, whose verifier answers the claims of the tokens above. */
+const handlerOf = (app: ReturnType<typeof application>['app']) =>
+  createTestHandler(app, {
+    transports: [mcp()],
+    verify: async (token) => callers[token] ?? null,
+  });
+
+/** A GET of the notes route with `token`, or none. */
+const listNotes = (token?: string) =>
+  new Request(`${ORIGIN}/v1/notes`, token ? { headers: { authorization: `Bearer ${token}` } } : {});
+
+describe('rateLimit', () => {
+  it('admits a call the binding admits', async () => {
+    const { app, runs } = application();
+    const { binding } = limiter();
+    const response = await handlerOf(app)(listNotes('ana-token'), { LIMITER: binding });
+    expect(response.status).toBe(200);
+    expect(binding.limit).toHaveBeenCalledOnce();
+    expect(runs).toHaveBeenCalledOnce();
+  });
+
+  it('answers RATE_LIMITED with Retry-After when the binding refuses, and never runs the operation', async () => {
+    const { app, runs } = application();
+    const { binding } = limiter(0);
+    const response = await handlerOf(app)(listNotes('ana-token'), { LIMITER: binding });
+    expect(response.status).toBe(429);
+    expect(response.headers.get('content-type')).toBe('application/problem+json');
+    expect(response.headers.get('retry-after')).toBe('60');
+    expect(response.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(((await response.json()) as { code: string }).code).toBe('RATE_LIMITED');
+    expect(runs).not.toHaveBeenCalled();
+  });
+
+  it("sends the application's retryAfter as Retry-After", async () => {
+    const { app } = application(5);
+    const response = await handlerOf(app)(listNotes('ana-token'), { LIMITER: limiter(0).binding });
+    expect(response.status).toBe(429);
+    expect(response.headers.get('retry-after')).toBe('5');
+  });
+
+  it('keys the limit by a digest of the organization and actor, never their ids', async () => {
+    const { app } = application();
+    const { binding, keys } = limiter();
+    const dispatch = handlerOf(app);
+    for (const token of ['ana-token', 'ana-token', 'ben-token', 'ana-elsewhere-token']) {
+      expect((await dispatch(listNotes(token), { LIMITER: binding })).status).toBe(200);
+    }
+    const [ana, again, ben, elsewhere] = keys;
+    for (const key of keys) {
+      expect(key).toMatch(/^[0-9a-f]{64}$/);
+      for (const id of ['user_ana', 'user_ben', 'org_acme', 'org_globex']) {
+        expect(key).not.toContain(id);
+      }
+    }
+    // One bucket per caller: the same actor shares it, another actor or the same actor in another
+    // organization has its own.
+    expect(again).toBe(ana);
+    expect(ben).not.toBe(ana);
+    expect(elsewhere).not.toBe(ana);
+  });
+
+  it('asks the binding only for a verified caller with the scope', async () => {
+    const { app, runs } = application();
+    const { binding } = limiter();
+    const dispatch = handlerOf(app);
+    expect((await dispatch(listNotes(), { LIMITER: binding })).status).toBe(401);
+    expect((await dispatch(listNotes('unknown-token'), { LIMITER: binding })).status).toBe(401);
+    expect((await dispatch(listNotes('writer-token'), { LIMITER: binding })).status).toBe(403);
+    expect(binding.limit).not.toHaveBeenCalled();
+    expect(runs).not.toHaveBeenCalled();
+  });
+
+  it('never limits the liveness check or the contract', async () => {
+    const { app } = application();
+    const { binding } = limiter(0);
+    const dispatch = handlerOf(app);
+    expect((await dispatch(new Request(`${ORIGIN}/health`), { LIMITER: binding })).status).toBe(200);
+    expect((await dispatch(new Request(`${ORIGIN}/openapi.json`), { LIMITER: binding })).status).toBe(200);
+    expect(binding.limit).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when the binding throws', async () => {
+    const { app, runs } = application();
+    const failing: Limiter = {
+      limit: async () => {
+        throw new Error('The rate limiter is unavailable.');
+      },
+    };
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const response = await handlerOf(app)(listNotes('ana-token'), { LIMITER: failing });
+      expect(response.status).toBe(500);
+      expect(((await response.json()) as { code: string }).code).toBe('INTERNAL_ERROR');
+      expect(runs).not.toHaveBeenCalled();
+    } finally {
+      quiet.mockRestore();
+    }
+  });
+
+  it('counts each message of an MCP batch in one weighted call, and refuses the whole batch over the limit', async () => {
+    const { app, runs } = application();
+    const call = (id: number) => ({
+      jsonrpc: '2.0',
+      id,
+      method: 'tools/call',
+      params: { name: 'list_notes', arguments: {} },
+    });
+    const batch = () =>
+      new Request(`${ORIGIN}/mcp`, {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer ana-token',
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify([call(1), call(2), call(3)]),
+      });
+    // The request is admitted as one, then the two messages it carries beyond the first in one call of delta 2.
+    const refusing = limiter(1);
+    const refused = await handlerOf(app)(batch(), { LIMITER: refusing.binding });
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get('retry-after')).toBe('60');
+    expect(refusing.deltas).toEqual([1, 2]);
+    expect(runs).not.toHaveBeenCalled();
+    // Within the limit, the whole batch was admitted before any of its messages ran.
+    const admitting = limiter(3);
+    await handlerOf(app)(batch(), { LIMITER: admitting.binding });
+    expect(admitting.deltas).toEqual([1, 2]);
+    expect(new Set(admitting.keys).size).toBe(1);
+  });
+});

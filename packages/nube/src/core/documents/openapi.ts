@@ -1,0 +1,668 @@
+/**
+ * An application's OpenAPI 3.1 document, as its origin serves it and as SDK generators read it: one tag per
+ * group of routes, and every request body, success envelope and failure a named component, so a generated
+ * client reads `createNote(body: CreateNoteBody): NoteResponse`. The `x-*` extensions carry what OpenAPI
+ * cannot say: scopes, effects, limits and MCP tools.
+ */
+import { Type } from 'typebox';
+import type { TSchema } from 'typebox';
+
+import { BODY_CODES, STANDARD_CODES, isPublishedOperation, operationScopes } from '../application/manifest';
+import type { AppManifest, OperationShape } from '../application/manifest';
+import type { ErrorDefinition } from '../errors/errors';
+import { STANDARD_ERRORS } from '../errors/standard';
+import { TASK_GROUP, TASK_GROUP_DESCRIPTION } from '../execution/tasks';
+import { operationPathParameters } from '../http/paths';
+import { problemType } from '../http/problems';
+import { queryKinds } from '../http/query';
+import { pathParameterSchemas, routeGroup } from '../http/routes';
+import type { TokenPolicy } from '../identity/admission';
+import { refuse } from '../internal/checks';
+import { bundleSchemas, schemaIds } from '../schemas/bundle';
+import { wireInput } from '../schemas/input';
+import type { SchemaKeywords } from '../schemas/json-schema';
+import { ComponentSchemas, EMPTY_OBJECT, generatedNames, pascalCase } from './openapi-components';
+import type { SchemaReference } from './openapi-components';
+
+/** The standard errors only routing answers, before a request reaches any operation's route. */
+const ROUTING_CODES: ReadonlySet<string> = new Set(['NOT_FOUND', 'HTTP_METHOD_NOT_ALLOWED']);
+
+/** The headers every answer, and a failure that asks for a wait, carry, as the document's components. */
+const HEADERS = {
+  RequestId: { description: 'Request correlation identifier.', schema: { type: 'string' } },
+  RetryAfter: { description: 'Seconds before another attempt.', schema: { type: 'integer', minimum: 0 } },
+};
+
+/** A reference to one of `HEADERS`. */
+const headerReference = (name: keyof typeof HEADERS): { $ref: string } => ({
+  $ref: `#/components/headers/${name}`,
+});
+
+/** Whether an object schema holds no field at all, so that `{}` is its one value. */
+const isEmptyObject = (schema: SchemaKeywords): boolean =>
+  schema.type === 'object' &&
+  Object.keys(schema.properties ?? {}).length === 0 &&
+  schema.patternProperties === undefined &&
+  schema.additionalProperties === false;
+
+/** A request body without the fields its path carries, in each member of a union. */
+const bodyWithoutPathParameters = (input: SchemaKeywords, names: ReadonlySet<string>): SchemaKeywords => {
+  if (input.type !== 'object') {
+    const { $id: _id, ...union } = input;
+    const branches = (input.anyOf ?? []).map((schema) => bodyWithoutPathParameters(schema, names));
+    return {
+      ...union,
+      anyOf: branches,
+    };
+  }
+  const carried = Object.keys(input.properties ?? {}).filter((name) => names.has(name)).length;
+  if (!carried) {
+    return input;
+  }
+  const { $id: _id, minProperties, maxProperties, ...parameters } = input;
+  const properties = Object.fromEntries(
+    Object.entries(input.properties ?? {}).filter(([name]) => !names.has(name))
+  );
+  const required = (input.required ?? []).filter((name) => !names.has(name));
+  return {
+    ...parameters,
+    properties,
+    required,
+    ...(typeof minProperties === 'number' && minProperties > carried
+      ? { minProperties: minProperties - carried }
+      : {}),
+    ...(typeof maxProperties === 'number' ? { maxProperties: maxProperties - carried } : {}),
+  } as TSchema;
+};
+
+/** An OpenAPI document as Nube writes it: JSON, with its paths, component schemas and extensions. */
+interface OpenApiDocument {
+  /** The document's other fields: `openapi`, `info`, `servers` and `tags`. */
+  [key: string]: unknown;
+  /** The OpenAPI `paths` object: each route template, with its operation under the lowercase HTTP method. */
+  paths: unknown;
+  /**
+   * The OpenAPI `components` object: the named `schemas`, such as `CreateNoteBody`, `NoteResponse` and
+   * `NoteNotFoundError`, the `headers` and the `securitySchemes`.
+   */
+  components: { [key: string]: unknown; schemas: Record<string, unknown> };
+}
+
+/**
+ * The document the origin serves at `/openapi.json`: every operation that declares an HTTP route and
+ * says `openapi: true`, under one tag per group. Each request body, result and problem uses a named
+ * schema. Standard security requirements describe the permissions a caller needs.
+ *
+ * Every schema reference in it is a local `#/components/schemas/<name>` pointer: the `$id`-named
+ * schemas of its paths and components (TypeBox Cyclic/Ref) become components, as `bundleSchemas`
+ * describes. A schema `$id` that takes the name of a component the document writes itself, and a component
+ * named as a generator names an operation's own types, such as `CreateNoteResponse`, throw a TypeError.
+ */
+export const createOpenApi = <E, C, O extends Record<string, OperationShape>>(
+  manifest: AppManifest<E, C, O>
+): Record<string, unknown> => {
+  const document = openApiDocument(manifest);
+  return bundledDocument(document, manifest);
+};
+
+/**
+ * A document with its `$id`-named schemas bundled into components, every component in name order, after the
+ * names it publishes are checked.
+ */
+const bundledDocument = <E, C, O extends Record<string, OperationShape>>(
+  document: OpenApiDocument,
+  manifest: AppManifest<E, C, O>
+): Record<string, unknown> => {
+  const own = Object.entries(document.components.schemas);
+  const sources = [document.paths, ...own.map(([, schema]) => schema)];
+  checkComponentNames(
+    own.map(([name]) => name),
+    schemaIds(sources),
+    Object.keys(manifest.operations)
+  );
+  const bundled = bundleSchemas(sources);
+  const [paths, ...schemas] = bundled.values;
+  const named = {
+    ...Object.fromEntries(own.map(([name], index) => [name, schemas[index]])),
+    ...bundled.components,
+  };
+  // In name order, so that the document's text changes only where its schemas do.
+  const sortedSchemas = Object.fromEntries(
+    Object.entries(named).toSorted(([a], [b]) => (a < b ? -1 : Number(a > b)))
+  );
+  return {
+    ...document,
+    paths,
+    components: {
+      ...document.components,
+      schemas: sortedSchemas,
+    },
+  };
+};
+
+/** Refuses the names a document cannot publish. */
+const checkComponentNames = (
+  own: readonly string[],
+  ids: ReadonlySet<string>,
+  operations: readonly string[]
+) => {
+  const taken = new Set(own);
+  for (const id of ids) {
+    refuse(
+      taken.has(id),
+      `The schema $id "${id}" is the name of a component the OpenAPI document writes for its bodies, answers or failures; rename the schema.`
+    );
+  }
+  const generated = new Map(
+    operations.flatMap((operation) => generatedNames(operation).map((name) => [name, operation]))
+  );
+  for (const name of [...own, ...ids]) {
+    const operation = generated.get(name);
+    refuse(
+      operation,
+      `The OpenAPI component ${name} takes the name a generated client gives operation "${operation}"'s own types; rename the schema or the operation.`
+    );
+  }
+};
+
+/** What the document says of one route: its text, who may call it, its input and what it answers. */
+const operationObject = (
+  { name, op, http }: { name: string; op: OperationShape; http: NonNullable<OperationShape['http']> },
+  definitions: Readonly<Record<string, ErrorDefinition>>,
+  parts: SharedParts
+): Record<string, unknown> => {
+  const request = requestContract(name, op, http, parts.components);
+  const failures = failureResponses(op, 'requestBody' in request, definitions, parts);
+  return {
+    operationId: name,
+    summary: op.title,
+    // A route that says no more than its title documents none.
+    ...(op.description ? { description: op.description } : {}),
+    security: operationSecurity(op, parts.tokens),
+    // The features the organization must have enabled, named as `x-scopes` names the scopes.
+    ...(op.requires?.length ? { 'x-requires': [...op.requires] } : {}),
+    // The access the caller must have to the resource one of the parameters or fields names.
+    ...(op.access ? { 'x-access': { ...op.access } } : {}),
+    ...request,
+    responses: {
+      [http.successStatus ?? 200]: successResponse(name, op, http, parts.components),
+      ...failures,
+    },
+  };
+};
+
+/** The document `createOpenApi` builds, before its `$id`-named schemas are bundled. */
+const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
+  manifest: AppManifest<E, C, O>
+): OpenApiDocument => {
+  // Each public operation that declares a route, at that route, in its group.
+  const entries = Object.entries(manifest.operations).flatMap(([name, op]) => {
+    if (!op.http || !isPublishedOperation(op)) {
+      return [];
+    }
+    const group = op.group ?? routeGroup(op.http.path) ?? manifest.title;
+    return [{ name, op, http: op.http, group }];
+  });
+  const scopes = Object.fromEntries(
+    entries.flatMap(({ op }) =>
+      [...operationScopes(op), ...(op.conditionalScopes ?? [])].map((scope) => [
+        scope,
+        scopeDescription(scope),
+      ])
+    )
+  );
+  const components = new ComponentSchemas();
+  const responses: Record<string, FailureResponse> = {};
+  const parts: SharedParts = {
+    namespace: manifest.namespace,
+    tokens: manifest.tokens,
+    components,
+    responses,
+  };
+  const headers = new Set<keyof typeof HEADERS>(entries.length ? ['RequestId'] : []);
+  const groups: string[] = [];
+  const paths: Record<string, Record<string, unknown>> = {};
+  const mayAskToWait = Object.values(manifest.errors.definitions).some(
+    ({ retryAfter, status }) => retryAfter || status === 429
+  );
+  for (const { name, op, http, group } of entries) {
+    if (!groups.includes(group)) {
+      groups.push(group);
+    }
+    if (mayAskToWait) {
+      headers.add('RetryAfter');
+    }
+    (paths[http.path] ??= {})[http.method.toLowerCase()] = {
+      ...operationObject({ name, op, http }, manifest.errors.definitions, parts),
+      tags: [group],
+    };
+  }
+  // Each group `groups` describes is a public route's.
+  const undescribed = Object.keys(manifest.groups ?? {}).find((group) => !groups.includes(group));
+  refuse(
+    undescribed !== undefined,
+    `groups describes "${undescribed}", which no public route has as its group; the groups are ${groups.join(', ') || 'none'}.`
+  );
+  // A JSON round trip drops TypeBox's symbol metadata from the wire contract; JSON and YAML serve this
+  // same document.
+  // oxlint-disable-next-line unicorn/prefer-structured-clone
+  const wireDocument = JSON.parse(
+    JSON.stringify({
+      openapi: '3.1.0',
+      info: {
+        title: manifest.title,
+        version: manifest.version,
+        ...(manifest.description ? { description: manifest.description } : {}),
+      },
+      servers: [{ url: manifest.origin }],
+      tags: groups.map((group) => {
+        const description =
+          manifest.groups?.[group] ?? (group === TASK_GROUP ? TASK_GROUP_DESCRIPTION : undefined);
+        return description ? { name: group, description } : { name: group };
+      }),
+      paths,
+      components: {
+        ...(Object.keys(responses).length ? { responses } : {}),
+        schemas: components.schemas,
+        ...(headers.size
+          ? { headers: Object.fromEntries([...headers].map((name) => [name, HEADERS[name]])) }
+          : {}),
+        ...(entries.length ? { securitySchemes: securitySchemes(scopes, manifest.tokens) } : {}),
+      },
+    })
+  ) as OpenApiDocument;
+  return wireDocument;
+};
+
+/** A scope as people read it: `notes:notes:read` reads notes, `notes:task-lists:write` writes task lists. */
+const scopeDescription = (scope: string): string => {
+  const [namespace, resource, action, ...deeper] = scope.split(':');
+  if (namespace === undefined || resource === undefined || deeper.length) {
+    return scope;
+  }
+  const words = resource.replaceAll('-', ' ');
+  if (action === 'read') {
+    return `Read ${words}.`;
+  }
+  if (action === 'write') {
+    return `Create, change and delete ${words}.`;
+  }
+  return scope;
+};
+
+/** Whether a body schema requires a field, so no empty body is valid: a union does when each member does. */
+const requiresField = (schema: unknown): boolean => {
+  const node = schema as { required?: unknown[]; anyOf?: unknown[] };
+  if (node.anyOf) {
+    return node.anyOf.every(requiresField);
+  }
+  return (node.required ?? []).length > 0;
+};
+
+/** A parameter, described on the parameter itself, where generators read it. */
+const parameter = ({
+  name,
+  location,
+  required,
+  schema,
+  style = {},
+}: {
+  name: string;
+  location: 'path' | 'query' | 'header';
+  required: boolean;
+  schema: SchemaKeywords;
+  /** How a value that is no scalar is written. */
+  style?: object;
+}): object => {
+  const words = name
+    .replaceAll(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replaceAll(/[_-]+/g, ' ')
+    .toLowerCase();
+  const description = typeof schema.description === 'string' ? schema.description : `The ${words}.`;
+  return { name, in: location, required, description, ...style, schema };
+};
+
+/**
+ * Where an operation's input travels: its path parameters, then a byte body's query and header metadata, a
+ * GET's query, or a JSON body without the fields the path carries.
+ */
+const requestContract = (
+  name: string,
+  op: OperationShape,
+  http: NonNullable<OperationShape['http']>,
+  components: ComponentSchemas
+): object => {
+  // As callers send it: a field with a default is optional.
+  const input: SchemaKeywords = wireInput(op.input);
+  const parameterNames = operationPathParameters(http.path);
+  const pathNames = new Set(parameterNames);
+  const pathParameters = parameterNames.map((pathName) => {
+    const schemas = pathParameterSchemas(name, input, pathName);
+    const pathSchema = schemas.length === 1 && schemas[0] ? schemas[0] : Type.Union(schemas);
+    const pathParameter = parameter({
+      name: pathName,
+      location: 'path',
+      required: true,
+      schema: pathSchema,
+    });
+    return pathParameter;
+  });
+  const properties = input.properties ?? {};
+  const required = input.required ?? [];
+  const fields = Object.entries(properties).filter(([field]) => !pathNames.has(field));
+  if (http.body === 'bytes') {
+    const metadataParameters = fields.map(([field, schema]) => {
+      const header = http.headers && Object.hasOwn(http.headers, field) ? http.headers[field] : undefined;
+      const metadataParameter = parameter({
+        name: header ?? field,
+        location: header ? 'header' : 'query',
+        required: required.includes(field),
+        schema,
+      });
+      return metadataParameter;
+    });
+    return {
+      parameters: [...pathParameters, ...metadataParameters],
+      requestBody: {
+        required: true,
+        content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+      },
+    };
+  }
+  if (http.method === 'GET') {
+    const kinds = queryKinds(op);
+    const queryParameters = fields.map(([field, schema]) =>
+      parameter({
+        name: field,
+        location: 'query',
+        required: required.includes(field),
+        schema,
+        // A list travels as one comma-separated value, `tags=a,b`, never as a repeated key.
+        style: kinds.get(field) === 'list' ? { style: 'form', explode: false } : {},
+      })
+    );
+    return {
+      parameters: [...pathParameters, ...queryParameters],
+    };
+  }
+  const body = pathNames.size ? bodyWithoutPathParameters(input, pathNames) : input;
+  const located = pathParameters.length ? { parameters: pathParameters } : {};
+  if (http.method === 'DELETE' && isEmptyObject(body)) {
+    return located;
+  }
+  // A DELETE may send no body at all, and is then its empty input: its body is required only when its
+  // input requires a field the path does not carry. Any other method sends a JSON body, `{}` at least.
+  const bodyRequired = http.method !== 'DELETE' || requiresField(body);
+  const jsonSchema = namedSchema(name, 'Body', body, components);
+  return {
+    ...located,
+    requestBody: {
+      required: bodyRequired,
+      content: { 'application/json': { schema: jsonSchema } },
+    },
+  };
+};
+
+/** A JSON body or result: `Empty` without fields (it still travels as `{}`), its own `$id`, else `<Name><suffix>`. */
+const namedSchema = (
+  name: string,
+  suffix: 'Body' | 'Result',
+  schema: SchemaKeywords,
+  components: ComponentSchemas
+): TSchema | SchemaReference => {
+  if (isEmptyObject(schema)) {
+    return components.add('Empty', EMPTY_OBJECT);
+  }
+  if (typeof schema.$id === 'string') {
+    return schema;
+  }
+  return components.add(`${pascalCase(name)}${suffix}`, schema);
+};
+
+/** The success response: the resource or problem, or a validated attachment's bytes and headers. */
+const successResponse = (
+  name: string,
+  op: OperationShape,
+  http: NonNullable<OperationShape['http']>,
+  components: ComponentSchemas
+): object => {
+  const headers = { 'X-Request-Id': headerReference('RequestId') };
+  if (http.response !== 'attachment') {
+    const jsonResponse = {
+      description: op.events
+        ? "Successful operation. With `Accept: text/event-stream`, a call that sends events answers them as Server-Sent Events: each message's data is one event, and the last event, named `result` or `error`, carries the resource or problem."
+        : 'Successful operation.',
+      headers,
+      content: {
+        'application/json': { schema: namedSchema(name, 'Result', op.output, components) },
+        ...(op.events
+          ? {
+              'text/event-stream': {
+                schema: components.add(`${pascalCase(name)}Event`, op.events as SchemaKeywords),
+              },
+            }
+          : {}),
+      },
+    };
+    return jsonResponse;
+  }
+  return {
+    description: 'Successful operation.',
+    content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+    headers: {
+      ...headers,
+      'Content-Type': { schema: { type: 'string' }, description: 'Validated attachment media type.' },
+      'Content-Length': {
+        schema: { type: 'integer', minimum: 0 },
+        description: 'Exact attachment byte length.',
+      },
+      'Content-Disposition': {
+        schema: { type: 'string' },
+        description: 'Attachment filename in ASCII and RFC 5987 UTF-8 forms.',
+      },
+    },
+  };
+};
+
+type FailureResponse = {
+  description: string;
+  headers: Record<string, unknown>;
+  content: Record<string, unknown>;
+};
+/** What every operation of a document writes to: its components and its failures' responses, by name. */
+interface SharedParts {
+  namespace: string;
+  tokens: DocumentedTokens;
+  components: ComponentSchemas;
+  responses: Record<string, FailureResponse>;
+}
+/**
+ * The failures an operation documents, one response per status, in catalog order: the standard errors
+ * its route can meet, never routing's (an unknown path or method) and, when it sends no body, never a
+ * body's; then the domain errors it declares, or every one when it declares none.
+ */
+const failureResponses = (
+  op: OperationShape,
+  sendsBody: boolean,
+  definitions: Readonly<Record<string, ErrorDefinition>>,
+  parts: SharedParts
+): Record<number, unknown> => {
+  const statuses = new Map<number, ErrorDefinition[]>();
+  for (const definition of Object.values(definitions)) {
+    if (documentsFailure(op, sendsBody, definition.code)) {
+      statuses.set(definition.status, [...(statuses.get(definition.status) ?? []), definition]);
+    }
+  }
+  const byStatus = Object.fromEntries(
+    [...statuses].map(([status, failures]) => [status, failureResponse(status, failures, parts)])
+  );
+  return byStatus;
+};
+
+/** Whether an operation's document lists a failure, as `failureResponses` describes. */
+export const documentsFailure = (op: OperationShape, sendsBody: boolean, code: string): boolean => {
+  if (ROUTING_CODES.has(code)) {
+    return false;
+  }
+  if (BODY_CODES.has(code)) {
+    return sendsBody;
+  }
+  // Only an operation that meters its calls answers that its organization has no usage left.
+  if (code === STANDARD_ERRORS.usageLimitReached.code) {
+    return op.meter !== undefined;
+  }
+  // Only an operation that requires features answers that its organization has not enabled one.
+  if (code === STANDARD_ERRORS.featureNotEnabled.code) {
+    return Boolean(op.requires?.length);
+  }
+  return STANDARD_CODES.has(code) || !op.errors || op.errors.includes(code);
+};
+
+/** The response of one status: the failure it answers, or one of several. */
+const failureResponse = (
+  status: number,
+  failures: ErrorDefinition[],
+  { namespace, components, responses }: SharedParts
+) => {
+  const headers: Record<string, unknown> = { 'X-Request-Id': headerReference('RequestId') };
+  if (status === 429 || failures.some((failure) => failure.retryAfter)) {
+    headers['Retry-After'] = headerReference('RetryAfter');
+  }
+  if (status === 401) {
+    headers['WWW-Authenticate'] = {
+      schema: { type: 'string' },
+      description: 'Bearer challenge and resource metadata.',
+    };
+  }
+  const base = components.add('Problem', {
+    type: 'object',
+    description:
+      'RFC 9457 problem details. Branch on `code`; show `title` to people; `detail` tells a developer what to do next.',
+    required: ['type', 'status', 'title', 'code', 'retryable', 'requestId'],
+    properties: {
+      type: {
+        type: 'string',
+        format: 'uri',
+        description: 'Names the failure, whatever language `title` is in.',
+      },
+      title: { type: 'string', description: 'What went wrong, for people; it never contains input values.' },
+      status: { type: 'integer', minimum: 400, maximum: 599 },
+      code: { type: 'string', description: 'The failure code, stable across releases.' },
+      detail: { type: 'string', description: 'What a developer does next about this occurrence.' },
+      retryable: { type: 'boolean', description: 'Whether repeating the same request may succeed.' },
+      requestId: {
+        type: 'string',
+        format: 'uuid',
+        description: 'The id `X-Request-Id` repeats, which the service logs carry.',
+      },
+    },
+  });
+  const alternatives = failures.map(({ code, message }) => {
+    const name = pascalCase(code);
+    const correction = {
+      type: 'array',
+      maxItems: 10,
+      items: {
+        type: 'object',
+        required: ['pointer', 'detail'],
+        properties: {
+          pointer: { type: 'string', maxLength: 256 },
+          detail: { type: 'string', maxLength: 256 },
+          code: { type: 'string' },
+        },
+      },
+    };
+    const missingFeatures = {
+      type: 'array',
+      minItems: 1,
+      items: { type: 'string', maxLength: 64 },
+      description:
+        'The required features the organization has not enabled. An administrator of the organization enables them.',
+    };
+    const schema = components.add(`${name}Problem`, {
+      allOf: [
+        base,
+        {
+          type: 'object',
+          properties: {
+            type: { const: problemType(namespace, code) },
+            status: { const: status },
+            code: { const: code },
+            ...(code === 'INVALID_INPUT' ? { errors: correction } : {}),
+            ...(code === STANDARD_ERRORS.featureNotEnabled.code ? { features: missingFeatures } : {}),
+          },
+        },
+      ],
+    });
+    responses[name] = { description: message, headers, content: { 'application/problem+json': { schema } } };
+    return schema;
+  });
+  if (failures.length === 1 && failures[0]) {
+    const responseName = pascalCase(failures[0].code);
+    return { $ref: `#/components/responses/${responseName}` };
+  }
+  const description = failures.map((failure) => failure.message).join(' ');
+  return {
+    description,
+    headers,
+    content: { 'application/problem+json': { schema: { oneOf: alternatives } } },
+  };
+};
+
+/** How a caller proves who they are, by the names gateways and generators read: each is an alternative. */
+type SchemeName = 'oauth2' | 'apiKey' | 'bearer';
+
+/** The credentials the application admits; `bearer` alone while it names no issuer and verifies no key. */
+const schemeNames = ({ issuer, machine, apiKey }: DocumentedTokens): SchemeName[] => {
+  const names: SchemeName[] = [
+    ...(issuer || machine ? ['oauth2' as const] : []),
+    ...(apiKey ? ['apiKey' as const] : []),
+  ];
+  return names.length ? names : ['bearer'];
+};
+
+/** What the document says of the token policy. */
+type DocumentedTokens = Pick<
+  TokenPolicy<never>,
+  'issuer' | 'machine' | 'apiKey' | 'authorizationUrl' | 'tokenUrl'
+>;
+
+/** Each scope that is enough, or all of them together, under each credential the application admits. */
+const operationSecurity = (op: OperationShape, tokens: DocumentedTokens) => {
+  const scopes = [...operationScopes(op)];
+  const alternatives = op.scopeMatch === 'all' || !scopes.length ? [scopes] : scopes.map((scope) => [scope]);
+  return alternatives.flatMap((group) => schemeNames(tokens).map((name) => ({ [name]: group })));
+};
+
+/**
+ * The credentials the document's operations name. `oauth2` lists what each scope allows, where OpenAPI has it, so a
+ * gateway that joins several services or an SDK generator needs no extension of ours. The issuer's own metadata is the
+ * authority on its endpoints; a client of the API finds it through the protected-resource metadata (RFC 9728).
+ */
+const securitySchemes = (scopes: Record<string, string>, tokens: DocumentedTokens) => {
+  const issuer = (tokens.issuer ?? tokens.machine?.issuer ?? '').replace(/\/$/, '');
+  const schemes: Record<SchemeName, object> = {
+    oauth2: {
+      type: 'oauth2',
+      description: `An access token issued by ${issuer} that grants the scopes the operation lists.`,
+      flows: {
+        authorizationCode: {
+          authorizationUrl: tokens.authorizationUrl ?? `${issuer}/authorize`,
+          tokenUrl: tokens.tokenUrl ?? `${issuer}/token`,
+          scopes,
+        },
+      },
+    },
+    apiKey: {
+      type: 'http',
+      scheme: 'bearer',
+      description: 'An API key that grants the scopes the operation lists.',
+    },
+    bearer: {
+      type: 'http',
+      scheme: 'bearer',
+      description: 'An access token that grants the scopes the operation lists.',
+    },
+  };
+  return Object.fromEntries(schemeNames(tokens).map((name) => [name, schemes[name]]));
+};

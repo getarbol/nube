@@ -1,0 +1,157 @@
+# Decide access to one resource
+
+A scope says what a caller may do in its organization. It cannot say that Ana may edit _this_ project. That
+second question is fine-grained authorization, FGA. Nube asks it the way
+[OpenID AuthZEN](https://openid.net/specs/authorization-api-1_0.html) writes it: a **subject**, an **action** and
+a **resource** answer a **decision**. So the contract of a route stays the same whoever decides.
+
+## Choose where the decision lives
+
+| The rule                                                                      | Where                                                          | Why                                                                       |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Everyone with a role may do it anywhere in the organization                   | A [scope](scopes.md) in the token                              | It costs no call, and MCP and OpenAPI list it                             |
+| It follows from the record: its author, its status                            | The handler, after reading the record                          | Only the row knows, and one query answers                                 |
+| People share resources with people, or roles hold on one project or workspace | A policy service, through `access.ts`                          | Grants change without a new token, and one place answers for every Worker |
+| Millions of rows, such as each note                                           | The policy service for the parent, then a join in the database | A service per row would be a call per row                                 |
+
+A policy decision never replaces the tenant filter. Read the record under `auth.organizationId` too.
+
+## Name the resources and who decides
+
+```ts
+// access.ts
+import { defineAccess } from '@arbol-ai/nube';
+import { workosAccess } from '@arbol-ai/nube/workos';
+
+export default defineAccess({
+  resources: { workspace: ['read'], project: ['read', 'edit'] },
+  provider: workosAccess({ apiKey: (env) => env.WORKOS_API_KEY }),
+});
+```
+
+`nube prepare` types every rule and question from `resources`: an action it does not list is a type error, and the
+build refuses it.
+
+| Provider                                             | Decides with                                                                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `workosAccess` from `@arbol-ai/nube/workos`          | [WorkOS FGA](https://workos.com/docs/fga), which does not speak AuthZEN itself |
+| `authzenAccess` from `@arbol-ai/nube/access/authzen` | Any service that speaks AuthZEN                                                |
+| `{ evaluate, search }`                               | Your own code, such as a table of grants                                       |
+
+## State the access in the route's contract
+
+```ts
+// routes/v1/projects/$projectId.patch.ts
+import { defineHandler, t } from '@arbol-ai/nube';
+
+import { Scope } from '#auth';
+import { Project } from '#lib/projects';
+
+export default defineHandler({
+  description: 'Rename a project.',
+  permissions: [Scope.PROJECTS_WRITE],
+  access: { action: 'edit', resource: 'project', id: 'projectId' },
+  input: {
+    projectId: t.String({ description: 'The project.' }),
+    name: t.String({ description: 'Its new name.' }),
+  },
+  output: Project,
+  errors: ['PROJECT_NOT_FOUND'],
+  mcp: 'rename_project',
+  async handler({ input, projects, errors }) {
+    const project = await projects.rename(input.projectId, input.name);
+    if (!project) {
+      throw errors.PROJECT_NOT_FOUND();
+    }
+    return project;
+  },
+});
+```
+
+`id` is the input field that identifies the resource: a required text field, never null and without a codec. Execution checks the scopes, then the
+input, then the access, and only then runs the handler, over HTTP and MCP alike. The OpenAPI document says so in
+`x-access`.
+
+| Decision                                                     | Answer                                                                  |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Allowed                                                      | The handler runs                                                        |
+| Denied, an empty id, or a resource the service does not know | `403 FORBIDDEN`                                                         |
+| The service failed, or answered no decision                  | `503 UPSTREAM_UNAVAILABLE`, and the log line `nube.access.check_failed` |
+| No answer in three seconds                                   | `504 UPSTREAM_TIMEOUT`                                                  |
+
+A call that runs as a [task](durable-objects.md) asks when it runs, with the claims its caller had. Its result
+stays readable by the person who started it until the task expires, even when their access ends before that. Keep
+`task.ttlMs` short for a sensitive operation.
+
+## Ask inside a handler
+
+Ask with `access.check` when the resource is not in the input. Each question reaches the provider once per request,
+whoever repeats it:
+
+```ts
+const canEdit = await access.check('edit', 'project', note.projectId);
+```
+
+For a list, ask for the ids once and filter the query with them. Never check row by row:
+
+```ts
+const projectIds = await access.list('read', 'project', { type: 'workspace', id: input.workspaceId });
+const rows = await db.query.projects.findMany({
+  where: { organizationId: auth.organizationId, id: { in: [...projectIds] } },
+});
+```
+
+The third argument is the parent they are in. WorkOS requires it. A list reads up to ten pages of the provider and
+fails beyond them, never answering a part: narrow it by a closer parent, or join your own grants.
+
+## Decide with WorkOS
+
+`workosAccess` asks about the caller's **organization membership**, which holds the roles WorkOS assigns per
+resource.
+
+- **Resources** are named by your own ids: register each one with its type and that id as the external id.
+- **Permissions** are `<resource>:<action>`, `project:edit`, as WorkOS names them. Pass `permission` to name them
+  otherwise.
+- **The membership** is read from the token's `organization_membership_id`, which costs no call. Add it with a
+  [JWT template](https://workos.com/docs/authkit/jwt-templates), or name another claim in `membershipClaim`. It
+  counts only when the token's `sub` and `org_id` are this caller's. Without the claim, Nube looks up the active
+  membership once per request. A service whose callers [sign in with WorkOS](identity-providers.md#workos) has the claim
+  for every person, whatever their credential.
+- **Services are denied.** A client credentials token or an organization API key has no membership. Declare
+  `actorKinds: ['user']` on the route so the contract says it, or give services scopes of their own.
+
+Keep `WORKOS_API_KEY` in a Worker secret, declared with `bindings.secret()` or `storeSecret()`. Calls to WorkOS add to the latency of
+the route: check the token's scope first, which Nube always does, and put the membership in the token.
+
+## Decide with an AuthZEN service
+
+```ts
+provider: authzenAccess({
+  url: 'https://pdp.example.com',
+  headers: (env) => ({ authorization: `Bearer ${env.PDP_TOKEN}` }),
+}),
+```
+
+Nube posts to `/access/v1/evaluation` and `/access/v1/search/resource`, or to the `endpoints` you give, with the
+request id in `X-Request-ID`. The subject is `{ type: 'user' | 'service', id, properties: { organization_id } }`.
+The parent of a list travels in the resource's `properties.parent`.
+
+## Decide with your own code
+
+```ts
+provider: {
+  async evaluate({ subject, action, resource }, { env, principal }) {
+    const grant = await findGrant(env, principal.organizationId, { memberId: subject.id, projectId: resource.id });
+    return grant?.actions.includes(action.name) ?? false;
+  },
+},
+```
+
+Answer `true` or `false` and nothing else. Throw when you could not decide: a throw is never a denial or a grant.
+
+## Check it
+
+Test three callers: one with the grant, one without it and one of another organization with the same id. Revoke the
+grant and call again. In a test, name a provider of your own, such as `{ evaluate: async () => false }`. The
+framework's own tests run against stand-ins for both services. Verify the real one in
+[an isolated environment](staging.md).

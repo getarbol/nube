@@ -1,0 +1,22 @@
+{
+  "name": "shipping",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#nube/*": "./.nube/*.ts",
+    "#auth": "./auth.ts",
+    "#lib/*": "./lib/*.ts"
+  },
+  "exports": {
+    "./contract": "./contract.ts"
+  },
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "verify": "nube check && tsc && vp build",
+    "test": "nube prepare && vp test run"
+  },
+  "dependencies": {
+    "@arbol-ai/nube": "workspace:*"
+  }
+}

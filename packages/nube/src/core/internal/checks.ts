@@ -1,0 +1,45 @@
+/**
+ * The small checks every module shares: whether an untrusted value has fields, whether a name has the form its place
+ * takes, and the refusal of a declaration that breaks a rule, a TypeError whose message names the rule.
+ */
+/** Throws the rule's TypeError when it is broken. */
+export const refuse = (broken: unknown, message: string): void => {
+  if (broken) {
+    throw new TypeError(message);
+  }
+};
+
+/** Refuses a field `owner` does not know, so a misspelled one is never ignored. `hint` says where others go. */
+export const refuseUnknownFields = (
+  owner: string,
+  stated: object,
+  fields: Iterable<string>,
+  hint = ''
+): void => {
+  const known = [...fields];
+  const unknown = Object.keys(stated).filter((field) => !known.includes(field));
+  refuse(
+    unknown.length,
+    `${owner} does not take ${unknown.join(', ')}. It takes ${known.join(', ')}.${hint}`
+  );
+};
+
+/** Whether an untrusted value is an object with fields: neither null nor an array. */
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Lowercase words joined by single hyphens, the first one starting with a letter: `summarize-tasks`. */
+const KEBAB_CASE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/** Whether a name is kebab-case and of an admitted length, any by default. */
+export const isKebabCase = (name: string, { min = 1, max = Infinity } = {}): boolean =>
+  name.length >= min && name.length <= max && KEBAB_CASE.test(name);
+
+/**
+ * A tool name every host takes: MCP recommends up to 128 characters, and the OpenAI API, Gemini and the
+ * Claude connector directory take 64. Letters, digits and underscores are the characters all of them share.
+ */
+const TOOL_NAME = /^[a-z][A-Za-z0-9_]{0,63}$/;
+
+/** Whether a name is one every MCP host takes for a tool. */
+export const isToolName = (name: string): boolean => TOOL_NAME.test(name);
