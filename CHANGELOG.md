@@ -5,6 +5,9 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Changed, `#nube/client` holds each input's rules without its descriptions, examples and titles, which no form reads: the
+browser of a service of 117 operations downloads 24 kB of contract, compressed, where it downloaded 73.
+
 Changed, a route outside a version may live below the API's base path: `routes/api/webhooks/payments.post.ts` answers
 `POST /api/webhooks/payments`, so a webhook keeps the address its provider already calls. `/api` itself, its versions
 and its documents stay the API's. See [Receive and send webhooks](docs/guides/webhooks.md).

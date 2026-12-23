@@ -4,7 +4,8 @@ import { dirname, join } from 'node:path';
 
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 
-import { loadProject } from '../../src/tooling/contract';
+import { t } from '../../src';
+import { inputRules, loadProject } from '../../src/tooling/contract';
 
 const directories: string[] = [];
 afterEach(() => {
@@ -60,4 +61,19 @@ it('names the file whose own code throws, and keeps the original error for NUBE_
 it('says nothing of a file it does not know', async () => {
   const { message } = await refusal({ '.nube/app.ts': `throw new TypeError('The namespace is reserved.');` });
   expect(message).toBe('The namespace is reserved.');
+});
+
+it('gives the browser the rules of an input without the words about them', () => {
+  const input = t.Object({
+    title: t.String({ description: 'The title readers see.', examples: ['Groceries'], maxLength: 120 }),
+    tags: t.Array(t.String({ title: 'Tag', pattern: '^[a-z]+$' }), { description: 'Its tags.' }),
+  });
+  expect(inputRules(input)).toStrictEqual({
+    type: 'object',
+    required: ['title', 'tags'],
+    properties: {
+      title: { type: 'string', maxLength: 120 },
+      tags: { type: 'array', items: { type: 'string', pattern: '^[a-z]+$' } },
+    },
+  });
 });
