@@ -217,7 +217,9 @@ export default defineAuth({
 
 `principal(claims, context)` returns a `TokenPrincipal`, or `null` to refuse the token. `principalOf`
 is the default mapping, exported so a project can start from it. `context` carries `env`, the
-`request`, the `surface` and `applicationScopes`, every scope the application declares.
+`request`, the `surface`, the `operation` an HTTP request reaches, by its name, and `applicationScopes`, every scope the
+application declares. Write a rule about one operation by its name, never by `request.url`: `/v1/note%73` reaches the same
+operation as `/v1/notes`.
 
 A `TokenPrincipal` is strict: `actorId`, `actorKind` (`'user'` or `'service'`), `organizationId`,
 `scopes` and an optional `clientId`, and nothing else. `actorKind` alone says whether the caller is a
@@ -283,7 +285,7 @@ export default defineAuth({
 
 `apiKey(key, context)` answers the caller or `null`, and owns the key's whole policy: check it with the
 service that issued it, or against a digest you keep, and check expiry and tenant yourself. `context`
-carries the same `env`, `request`, `surface` and `applicationScopes` as for `principal`.
+carries the same `env`, `request`, `surface`, `operation` and `applicationScopes` as for `principal`.
 
 - The answer is a `TokenPrincipal`, as strict as [above](#map-another-issuers-claims), with an
   optional `claims` record. Those claims reach the handler's `claims` and `authority.claims`.

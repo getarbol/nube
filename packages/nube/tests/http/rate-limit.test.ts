@@ -233,4 +233,60 @@ describe('rateLimit', () => {
     expect(admitting.deltas).toEqual([1, 2]);
     expect(new Set(admitting.keys).size).toBe(1);
   });
+
+  it('makes an address that invents keys wait, and never counts a known one', async () => {
+    const { app } = application();
+    const asked = vi.fn();
+    const apiKey = async (key: string) => {
+      asked(key);
+      return key === 'sk_known'
+        ? {
+            actorId: 'key_1',
+            actorKind: 'service' as const,
+            organizationId: 'org_acme',
+            scopes: [NOTES_READ],
+          }
+        : null;
+    };
+    const dispatch = createTestHandler(
+      { ...app, tokens: { ...app.tokens, apiKey } },
+      { transports: [mcp()] }
+    );
+    const { binding, deltas } = limiter(100);
+    const from = async (address: string, key: string) => {
+      const request = new Request(`${ORIGIN}/v1/notes`, {
+        headers: { authorization: `Bearer ${key}`, 'cf-connecting-ip': address },
+      });
+      return (await dispatch(request, { LIMITER: binding })).status;
+    };
+    expect(await from('2001:db8:1:2::a', 'sk_known')).toBe(200);
+    expect(deltas).toEqual([1]);
+    const answers: number[] = [];
+    for (let attempt = 0; attempt < 8; attempt++) {
+      // Another address of the same network is the same customer.
+      answers.push(await from(`2001:db8:1:2::${attempt}`, `sk_invented_${attempt}`));
+    }
+    expect(answers).toEqual([401, 401, 401, 401, 401, 401, 429, 429]);
+    expect(asked).toHaveBeenCalledTimes(7);
+    expect(await from('2001:db8:1:3::a', 'sk_known')).toBe(429);
+  });
+
+  it('names the operation a credential is presented for, however its path is written', async () => {
+    const { app } = application();
+    const seen: unknown[] = [];
+    const apiKey = async (_key: string, { operation }: { operation?: string }) => {
+      seen.push(operation);
+      return null;
+    };
+    const dispatch = createTestHandler(
+      { ...app, tokens: { ...app.tokens, apiKey } },
+      { transports: [mcp()] }
+    );
+    for (const path of ['/v1/notes', '/v1/note%73', '/mcp']) {
+      await dispatch(new Request(`${ORIGIN}${path}`, { headers: { authorization: 'Bearer sk_1' } }), {
+        LIMITER: limiter().binding,
+      });
+    }
+    expect(seen).toEqual(['listNotes', 'listNotes', undefined]);
+  });
 });

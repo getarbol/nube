@@ -25,15 +25,23 @@ import type { FeatureAccess } from '../execution/features';
 import { recordMeter } from '../execution/metering';
 import { taskAccess, taskView } from '../execution/tasks';
 import type { TaskAccess } from '../execution/tasks';
+import { isJwtShaped } from '../identity/access-tokens';
 import {
   createTokenAuthorization,
   isIssuerToken,
   isScopeRefusal,
   presentedToken,
 } from '../identity/admission';
-import type { TokenPrincipal, Principal, TokenResolutionContext } from '../identity/admission';
+import type {
+  AdmissionRequirement,
+  TokenPrincipal,
+  Principal,
+  TokenResolutionContext,
+} from '../identity/admission';
 import { httpsIdentifier } from '../identity/oauth';
 import type { Admitted, Claims } from '../identity/principal';
+import { createRefusedKeys } from '../identity/refused-keys';
+import type { Limiter } from '../identity/refused-keys';
 import { refuse } from '../internal/checks';
 import { sha256Hex } from '../internal/identifiers';
 import { recordCapture } from '../observability/capture';
@@ -477,22 +485,25 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
         (!op.actorKinds || op.actorKinds.includes(caller.actorKind))
     );
 
+  /** The rate limiting binding the application names, if it names one. */
+  const limiterOf = (env: E): Limiter | undefined =>
+    manifest.rateLimit && (env[manifest.rateLimit.binding] as Limiter);
+
   /**
    * Whether the rate limit binding still admits this caller for `delta` requests; the key is a digest of who
    * calls. The binding weighs one call by `delta`. A refusal stops the whole batch before execution.
    * Cloudflare keeps approximate counters per location.
    */
   const withinRateLimit = async (env: E, caller: TokenPrincipal, delta = 1): Promise<boolean> => {
-    if (!manifest.rateLimit) {
+    const limiter = limiterOf(env);
+    if (!limiter) {
       return true;
     }
-    const binding = env[manifest.rateLimit.binding] as {
-      limit: (input: { key: string; delta?: number }) => Promise<{ success: boolean }>;
-    };
     const key = await sha256Hex(`${caller.organizationId}:${caller.actorId}`);
-    const { success } = await binding.limit({ key, delta });
+    const { success } = await limiter.limit({ key, delta });
     return success;
   };
+  const refusedKeys = createRefusedKeys();
 
   /** Whether a path no plain route claims is still the handler's own, so the fallback never answers it. */
   const reservedPath = (path: string, local: string | null): boolean =>
@@ -529,6 +540,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       env,
       request: incoming,
       surface,
+      ...(operation ? { operation } : {}),
       applicationScopes,
       background,
     });
@@ -643,6 +655,21 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       return reject(error, { scopes: asked });
     };
 
+    /** Verifies the token. An address that keeps inventing keys waits: only whoever issued a key can refuse it. */
+    const authenticate = async (requirement: AdmissionRequirement): Promise<Result<Admitted, Failure>> => {
+      const token = presentedToken(incoming);
+      const limiter = token && manifest.tokens.apiKey && !isJwtShaped(token) ? limiterOf(env) : undefined;
+      const address = limiter && incoming.headers.get('cf-connecting-ip');
+      if (address && refusedKeys.waits(address)) {
+        return err(standardErrors.rateLimited.create());
+      }
+      const authorized = await authorize(incoming, requirement, resolution());
+      if (address && !authorized.ok && authorized.error.code === 'UNAUTHORIZED') {
+        await refusedKeys.count(address, limiter);
+      }
+      return authorized;
+    };
+
     /** Verifies the token for an operation or a transport, then the rate limit: the caller, or the refusal. */
     const admit = async (
       route: HttpRouteMatch<ServedRoute> | null,
@@ -655,7 +682,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       // An operation that needs authentication alone is admitted by `false`, else by its scopes.
       const scope = op ? op.scope !== false && asked : transportScope;
       const requirement = { scope, scopeMatch: op?.scopeMatch, actorKinds: op?.actorKinds };
-      const authorized = await inSpan('authenticate', () => authorize(incoming, requirement, resolution()));
+      const authorized = await inSpan('authenticate', () => authenticate(requirement));
       if (!authorized.ok) {
         return refusedCaller(authorized.error, asked);
       }

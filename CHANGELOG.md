@@ -5,6 +5,13 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Added, an API key that `apiKey` does not know counts against the address that sent it, when the project names a
+`rateLimit`: an address that keeps inventing keys waits a minute without the provider being asked. Each invented key used
+to spend a call of the provider's own limit, which every sign-in shares.
+
+Added, `operation` in what `accessToken`, `apiKey` and `principal` see: the operation a request reaches, by its name. A rule
+that compares `request.url` misses `/v1/note%73`, which reaches the same operation as `/v1/notes`.
+
 Added, `privateNames` in `nube.config.ts`: names the service keeps to itself, such as the provider it runs on. `nube check`
 refuses a route, an MCP tool or an error whose contract says one. See
 [Keep the provider's name to yourself](docs/guides/provider-integrations.md#keep-the-providers-name-to-yourself).

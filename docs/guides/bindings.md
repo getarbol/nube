@@ -389,6 +389,10 @@ more for the rest with `limit({ key, delta })`. Either refusal stops the entire 
 are approximate and local to each location. Additional calls may pass before a refusal. Use
 [usage events](metering.md) for accounting.
 
+An API key your `apiKey` does not know counts too, against the address that sent it and as twenty calls. Only whoever
+issued a key can refuse it, so each invented one spends a call that provider allows you, which everyone's sign-ins share:
+an address over the limit waits a minute, answered `429` without asking. A known key never counts against its address.
+
 ## Secrets and plain values
 
 `bindings.secret()` declares a value the Worker reads but the configuration never holds, such as an API
