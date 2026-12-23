@@ -159,12 +159,7 @@ describe('prepareProject', () => {
       'export default () => {};\n',
       /answers \/health itself/,
     ],
-    [
-      "the API's own path",
-      'routes/api/index.get.ts',
-      'export default () => {};\n',
-      /answers \/api itself/,
-    ],
+    ["the API's own path", 'routes/api/index.get.ts', 'export default () => {};\n', /answers \/api itself/],
     ['a parameter', 'routes/hooks/$id.post.ts', 'export default () => {};\n', /answers one fixed path/],
     [
       'a file without a method',

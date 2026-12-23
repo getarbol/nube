@@ -5,6 +5,9 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Added, `queryOptions` of `#nube/client` takes Query's own `skipToken` for a query that waits until the page knows what to
+ask, such as in a closed dialog.
+
 Changed, `#nube/client` holds each input's rules without its descriptions, examples and titles, which no form reads: the
 browser of a service of 117 operations downloads 24 kB of contract, compressed, where it downloaded 73.
 

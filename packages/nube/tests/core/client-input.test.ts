@@ -1,4 +1,5 @@
 /** What the app may send a route: a path field is the text of the browser's address, every other field its schema's type. */
+import { skipToken } from '@tanstack/react-query';
 import { expect, it } from 'vite-plus/test';
 
 import { defineHandler, nube, standardErrors, t } from '../../src';
@@ -23,8 +24,18 @@ const move = defineHandler({
   output: { moved: t.Boolean() },
   handler: () => ({ moved: true }),
 });
+const getNote = defineHandler({
+  description: 'Read a note.',
+  permissions: false,
+  input: { noteId: NoteId.schema },
+  output: { title: t.String() },
+  handler: () => ({ title: 'Groceries' }),
+});
 const app = base
-  .mount(bindRoute(base, move, { method: 'POST', path: '/v1/notes/{noteId}/move', name: 'moveNote' }))
+  .mount(
+    bindRoute(base, move, { method: 'POST', path: '/v1/notes/{noteId}/move', name: 'moveNote' }),
+    bindRoute(base, getNote, { method: 'GET', path: '/v1/notes/{noteId}', name: 'getNote' })
+  )
   .build();
 const contract = {
   base: '/api',
@@ -39,6 +50,15 @@ const contract = {
         invalidates: [],
         errors: [],
         effect: 'write',
+      },
+      get: {
+        name: 'getNote',
+        method: 'GET',
+        path: '/v1/notes/{noteId}',
+        input: { type: 'object', properties: { noteId: {} } },
+        invalidates: [],
+        errors: [],
+        effect: 'read',
       },
     },
   },
@@ -62,4 +82,16 @@ it('takes a route parameter as the address gives it, and other ids as their sche
   await api.notes.move({ ...params, after: 'user_2' });
   // @ts-expect-error -- the path field is still required.
   await expect(api.notes.move({ after: 'note_2' })).rejects.toThrow('Path values must be');
+});
+
+it('gives a query that waits, from skipToken, the key its reads share', () => {
+  const api = clientFor<typeof app>()(contract, {
+    origin: 'https://notes.example.test',
+    getAccessToken: () => Promise.resolve('token'),
+  });
+  const note = api.notes.get.queryOptions({ noteId: 'note_1' });
+  const waiting = api.notes.get.queryOptions(skipToken);
+  expect(waiting.queryFn).toBe(skipToken);
+  expect(waiting.queryKey).toEqual(['notes', 'getNote']);
+  expect(note.queryKey).toEqual([...waiting.queryKey, { noteId: 'note_1' }]);
 });

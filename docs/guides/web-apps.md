@@ -137,7 +137,8 @@ the scopes your identity provider reports. The server still decides.
 
 - Type a component's props from the contract, never by hand: `Output<'listNotes'>['data'][number]` is one note of the
   list, and `Input<'createNote'>` is what the operation takes.
-- Call `api.notes.get({ noteId })` directly, or pass its `queryOptions` to Query.
+- Call `api.notes.get({ noteId })` directly, or pass its `queryOptions` to Query. Until the page knows what to ask, such
+  as in a closed dialog, pass Query's own `skipToken`: `api.notes.get.queryOptions(noteId ? { noteId } : skipToken)`.
 - A direct call has a 30-second deadline. For a slow operation pass a per-call budget, for
   example `api.notes.get({ noteId }, { timeoutMs: 60_000, signal })`. Aborting the signal still
   cancels the wait early. A timeout leaves a write's outcome uncertain. Check it before retrying.

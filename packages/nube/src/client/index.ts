@@ -1,6 +1,6 @@
 /** Public, build-time metadata feeds the browser without loading Worker modules. */
-import { queryOptions, infiniteQueryOptions, mutationOptions } from '@tanstack/react-query';
-import type { InfiniteData, MutationFunctionContext, QueryClient } from '@tanstack/react-query';
+import { queryOptions, infiniteQueryOptions, mutationOptions, skipToken } from '@tanstack/react-query';
+import type { InfiniteData, MutationFunctionContext, QueryClient, SkipToken } from '@tanstack/react-query';
 
 import type { OperationShape } from '../core/application/manifest';
 import type { STANDARD_ERRORS } from '../core/errors/standard';
@@ -182,13 +182,25 @@ type Method<M extends ClientManifest, N extends OperationName<M>, R extends Desc
       });
 
 type Action<I, O> = (input: I, options?: CallOptions) => Promise<O>;
+/** A read's options for Query, or those of a query that waits, from `skipToken`, until the page knows what to ask. */
+interface ReadOptions<I, O, E> {
+  (input: I): ReturnType<typeof readOptions<O, E>>;
+  (input: I | SkipToken): ReturnType<typeof waitingOptions<O, E>>;
+}
+const readOptions = <O, E>(queryKey: readonly unknown[], ask: (signal: AbortSignal) => Promise<O>) =>
+  queryOptions<O, E>({ queryKey, queryFn: ({ signal }) => ask(signal), retry: false });
+const waitingOptions = <O, E>(queryKey: readonly unknown[]) =>
+  queryOptions<O, E>({ queryKey, queryFn: skipToken, retry: false });
+
 const queries = <I, O, C extends string>(group: string, route: Description, action: Action<I, O>) => ({
-  queryOptions: (input: I) =>
-    queryOptions<O, ClientError<C | StandardCode>>({
-      queryKey: [group, route.name, input],
-      queryFn: ({ signal }) => action(input, { signal }),
-      retry: false,
-    }),
+  queryOptions: ((input: I | SkipToken) =>
+    input === skipToken
+      ? waitingOptions([group, route.name])
+      : readOptions([group, route.name, input], (signal) => action(input as I, { signal }))) as ReadOptions<
+    I,
+    O,
+    ClientError<C | StandardCode>
+  >,
   /** The pages of a list: each next page starts after the last item's id, while `hasMore` is true. */
   infiniteQueryOptions: (input: Omit<I, 'startingAfter' | 'endingBefore'>) =>
     infiniteQueryOptions<
