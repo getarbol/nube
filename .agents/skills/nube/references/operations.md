@@ -87,7 +87,8 @@ Declare what a billable call uses in its contract, never by calling a provider f
 
 - `defineMeter({ features, send, onEvent?, enabled?, check?, onCheckError? })`. `features` types every
   `meter` and `usage.track()`, so a typo fails to compile. Map `event.id` to the provider's
-  idempotency key so retried batches count once. Keep the UUIDv7 of each event unchanged.
+  idempotency key so retried batches count once, after the organization when a provider's keys are shared by the
+  whole account, as Autumn's are: `${event.subject}:${event.id}`. Keep the UUIDv7 of each event unchanged.
   An MCP batch can share a request id across several billable calls.
 - Use `usage.track(feature, value)` for units the answer cannot show, such as model tokens.
 - Turn the meter off for previews and local runs with `enabled: (env) => …`, not by removing it.
@@ -97,6 +98,9 @@ Declare what a billable call uses in its contract, never by calling a provider f
 - Guard spending with `meter: { check: true }` or `usage.check()` and a `check` in `meter.ts`; a
   refusal answers 402 `USAGE_LIMIT_REACHED`. Keep `onCheckError: 'allow'` unless a provider
   outage must stop paid work.
+- In `send`, try every event before you throw: a batch mixes organizations, and one the provider refuses must not hold
+  back the others. Make the provider's SDK throw when the provider is down, and count usage beyond the balance; the
+  guide's Autumn example does both.
 - Labels are ids and short codes, never text a person wrote. Usage that must never be lost goes
   to the service's own database in the same transaction.
 - Capture records carry each call's `usage` with the same ids: reconcile billing against the data
