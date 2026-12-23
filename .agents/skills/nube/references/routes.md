@@ -46,7 +46,7 @@ For Drizzle, take column schemas from `createSelectSchema(notes, { title: (title
 of `drizzle-orm/typebox` and build `Note` with `t.Object({ id: NoteId.schema, object: NoteId.object, … }, { $id: 'Note' })`.
 Declare a timestamp as `t.String({ format: 'date-time' })` and answer `toISOString()`: the integration reads it as a `Date`.
 Derive input with `t.Pick`, `t.Omit` and `t.Partial`. Never spread a database row into a response.
-For lists use `ListQuery`, `List` and `listSeek` with `listOf` (or `sliceList` in memory); the
+For lists use `ListQuery`, `List` and `listRange` with `listOf` (or `sliceList` in memory); the
 [API conventions](conventions.md#lists) show the route and the query.
 
 ## Choose the narrowest place to load data
@@ -146,6 +146,19 @@ The contract types its handler, so write the contract first and answer plain lit
 
 `vp exec nube check` finds what types cannot, such as a path parameter its input lacks, and names the file.
 
+## Move a route
+
+When a route changes its method or its path, rename its file and leave one at the former address that exports it:
+
+```ts
+// routes/v1/notes/search.post.ts, now search.get.ts
+export { default } from './search.get';
+```
+
+It is the same operation with the same scope, effect and errors, for whoever still calls it there. OpenAPI and MCP name
+only the new address, and traces name this one `searchNotesByPost`. Never copy the contract. Delete the file when nobody
+calls it.
+
 ## Answer a caller without a token
 
 Everything HTTP lives in `routes/`, and the version says which kind a file is:
@@ -160,11 +173,13 @@ Everything HTTP lives in `routes/`, and the version says which kind a file is:
 
 Write one outside the version only for a caller that cannot send a token of yours: a provider's webhook, a sign-in
 callback, a landing page. Never put business data there. `defineHandler` outside a version, and a plain function inside
-one, stop the build.
+one, stop the build. The folder is the address, below `/api` too: a webhook a provider already calls at
+`/api/webhooks/payments` stays there as `routes/api/webhooks/payments.post.ts`.
 
-For a webhook, export `webhook({ secret, handle })` from `@arbol-ai/nube/webhook`, which speaks Standard Webhooks alone
-and verifies the signature before `handle` runs. For a sender with a scheme of its own, verify the raw bytes with its
-SDK. Read the secret from the environment and validate the verified event before persisting it.
+For a webhook, export `webhook({ secret, event, handle })` from `@arbol-ai/nube/webhook`: it verifies the Standard Webhooks
+signature and checks the body against `event` before `handle` runs. For a sender with a signature of its own, give `verify`
+in place of `secret`, with `verifyHmacSignature` or `verifyTimestampedSignature`. For a private file, export the `serve` of
+`privateFiles` from `@arbol-ai/nube/files`.
 
 ## Review the boundary
 

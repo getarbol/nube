@@ -150,14 +150,14 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
     manifest.icon !== undefined && !validIcon(manifest.icon, manifest.origin),
     'An application icon is a path on its origin, such as /favicon.svg, or an HTTPS URL.'
   );
-  const declaredScopes = manifest.sharedScopes ?? [];
+  const declaredScopes = manifest.externalScopes ?? [];
   refuse(
     !Array.isArray(declaredScopes) || !declaredScopes.every(isScopeName) || !distinct(declaredScopes),
-    'sharedScopes lists each well-formed scope once.'
+    'externalScopes lists each well-formed scope once.'
   );
-  const sharedScopes = new Set(declaredScopes);
+  const externalScopes = new Set(declaredScopes);
   const allowsScope = (scope: string) =>
-    sharedScopes.has(scope) || isNamespacedScope(scope, manifest.namespace);
+    externalScopes.has(scope) || isNamespacedScope(scope, manifest.namespace);
   checkDeclaredFailures(operations, manifest.errors);
   const declaredFeatures = checkFeatures(manifest.features);
   if (manifest.access) {

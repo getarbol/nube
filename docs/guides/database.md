@@ -77,6 +77,23 @@ export const relations = defineRelations({ notes });
 Ids from `defineId` sort by creation time, so the primary key `(organization_id, id)` serves the list below
 too. See [IDs](ids.md).
 
+### Name tables and columns
+
+A column is its field's name in snake_case, which `snakeCase.table` writes: `createdAt` is `created_at`. Name fields as the
+[API conventions](../../.agents/skills/nube/references/conventions.md#fields) say, and the rest of the schema so:
+
+| What               | Name                                                                              |
+| ------------------ | --------------------------------------------------------------------------------- |
+| Table              | The plural its route uses: `/v1/care-plans` reads `care_plans`                    |
+| Index, unique key  | `<table>_<columns>_idx`, `<table>_<columns>_key`                                  |
+| Foreign key, check | `<table>_<columns>_fkey`, `<table>_<column>_check`                                |
+| Closed list        | `text({ enum })` with a check. A Postgres enum cannot lose a value once it has it |
+| Instant, day       | `timestamp({ withTimezone: true })` as `…_at`, `date()` as `…_on`                 |
+
+These are the names Postgres chooses for its own. Leave `organization_id` out of them, since every key leads with it. Write
+them yourself, `index('notes_author_id_idx')`: without a name, Drizzle ends them in `_index` and `_unique`, and the name of a
+constraint is what your code reads when Postgres [refuses a write](#write-in-a-transaction).
+
 ## Give every handler a `db`
 
 ```ts
@@ -128,11 +145,11 @@ requests. [Hyperdrive](https://developers.cloudflare.com/hyperdrive/concepts/con
 pools the upstream connections across requests. A queue consumer or cron can create its own
 `database(env.DATABASE)` and call `await db.$client.end()` when its work finishes.
 
-## List with `listSeek` and `listOf`
+## List with `listRange` and `listOf`
 
 ```ts
 // lib/notes.ts
-import { defineId, listOf, listSeek, t } from '@arbol-ai/nube';
+import { defineId, listOf, listRange, t } from '@arbol-ai/nube';
 import type { List, ListQuery, Static, TypeId } from '@arbol-ai/nube';
 import { createSelectSchema } from 'drizzle-orm/typebox';
 
@@ -184,12 +201,12 @@ export const listNotes = async (
   organizationId: string,
   query: ListQuery<NoteId>
 ): Promise<List<Note>> => {
-  const seek = listSeek(query);
+  const range = listRange(query);
   const rows = await db.query.notes.findMany({
     columns: { id: true, title: true, createdAt: true },
-    where: { organizationId, id: seek.id },
-    orderBy: { id: seek.order },
-    limit: seek.limit,
+    where: { organizationId, id: range.id },
+    orderBy: { id: range.order },
+    limit: range.limit,
   });
   return listOf(rows.map(presentNote), query);
 };

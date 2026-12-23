@@ -184,7 +184,7 @@ describe("the web app's Client ID Metadata Document", () => {
 describe('references', () => {
   it('serves llms.txt by default and none once turned off', async () => {
     expect((await handler()(requestTo('/api/llms.txt'), {})).status).toBe(200);
-    const off = handler({ discovery: { references: false } });
+    const off = handler({ discovery: { llmsTxt: false } });
     expect((await off(requestTo('/api/llms.txt'), {})).status).toBe(404);
   });
 });

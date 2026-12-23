@@ -1,11 +1,11 @@
 /**
- * What a web app's build adds to Vite's: one file for the framework, no `data:` its security policy refuses, and
+ * What a web app's build adds to Vite's: few files for the first page, no `data:` its security policy refuses, and
  * a year of caching for exactly the files the build holds.
  */
 import type { Plugin } from 'vite';
 import { expect, it } from 'vite-plus/test';
 
-import { hashedFiles, immutableRules, webAppPlugins } from '../../src/config/web-app';
+import { admitInlineScripts, hashedFiles, immutableRules, webAppPlugins } from '../../src/config/web-app';
 
 /** What Nube's plugin adds to one environment of a build. */
 const buildOf = (name: string, build: object = {}) => {
@@ -59,10 +59,18 @@ it('stays within the rules Cloudflare reads and leaves a project the caching it 
   }
 });
 
-it('keeps the framework in a file of its own and inlines images alone', () => {
+it('gives the first page one file for each time its code changes, and inlines images alone', () => {
   const added = buildOf('client')?.build;
   expect(added?.rolldownOptions).toMatchObject({
-    output: { codeSplitting: { groups: [{ name: 'framework', tags: ['$initial'] }] } },
+    output: {
+      codeSplitting: {
+        groups: [
+          { name: 'framework', tags: ['$initial'], priority: 2 },
+          { name: 'packages', tags: ['$initial'], priority: 1 },
+          { tags: ['$initial'] },
+        ],
+      },
+    },
   });
   expect(added?.assetsInlineLimit?.('/app/assets/dot.svg')).toBeUndefined();
   expect(added?.assetsInlineLimit?.('/app/assets/text.woff2')).toBe(false);
@@ -76,14 +84,29 @@ it('keeps the framework in a file of its own and inlines images alone', () => {
   }
 });
 
-it('keeps for a year only the files named by their content, the largest first and no source map', () => {
-  const bundle = {
-    entry: { type: 'chunk', isEntry: true, fileName: 'assets/index-a1.js', code: 'x'.repeat(10) },
-    page: { type: 'chunk', isEntry: false, fileName: 'assets/notes-b2.js', code: 'x'.repeat(20) },
-    font: { type: 'asset', fileName: 'assets/text-c3.woff2', source: 'x'.repeat(30) },
-    map: { type: 'asset', fileName: 'assets/index-a1.js.map', source: 'x'.repeat(99) },
-    html: { type: 'asset', fileName: 'index.html', source: '<!doctype html>' },
-  } as unknown as Parameters<typeof hashedFiles>[1];
+it('keeps for a year only the files named by their content, those most pages ask for first and no source map', () => {
+  const code = (size: number) => 'x'.repeat(size);
+  const page = { type: 'chunk', isEntry: false, isDynamicEntry: true };
+  const bundle = Object.fromEntries(
+    [
+      { ...page, fileName: 'assets/notes-b2.js', imports: ['assets/list-d4.js'], code: code(20) },
+      { ...page, fileName: 'assets/tasks-e5.js', imports: ['assets/list-d4.js'], code: code(40) },
+      { type: 'chunk', fileName: 'assets/list-d4.js', imports: ['assets/date-f6.js'], code: code(1) },
+      { type: 'chunk', fileName: 'assets/date-f6.js', imports: ['assets/list-d4.js'], code: code(2) },
+      {
+        type: 'chunk',
+        isEntry: true,
+        fileName: 'assets/index-a1.js',
+        imports: [],
+        viteMetadata: { importedCss: new Set(['assets/index-g7.css']), importedAssets: new Set() },
+        code: code(10),
+      },
+      { type: 'asset', fileName: 'assets/index-g7.css', source: code(5) },
+      { type: 'asset', fileName: 'assets/photo-c3.avif', source: code(90) },
+      { type: 'asset', fileName: 'assets/index-a1.js.map', source: code(99) },
+      { type: 'asset', fileName: 'index.html', source: '<!doctype html>' },
+    ].map((file) => [file.fileName, file])
+  ) as unknown as Parameters<typeof hashedFiles>[1];
   const hashed = 'assets/[name]-[hash].js';
   const names = {
     entryFileNames: hashed,
@@ -91,13 +114,30 @@ it('keeps for a year only the files named by their content, the largest first an
     assetFileNames: 'assets/[name]-[hash][extname]',
   };
   expect(hashedFiles(names, bundle)).toEqual([
-    'assets/text-c3.woff2',
-    'assets/notes-b2.js',
+    // The first page, then what both pages share, then each page and what none of them names.
     'assets/index-a1.js',
+    'assets/index-g7.css',
+    'assets/date-f6.js',
+    'assets/list-d4.js',
+    'assets/tasks-e5.js',
+    'assets/notes-b2.js',
+    'assets/photo-c3.avif',
   ]);
   // A name without a hash holds something else after the next deployment.
   expect(hashedFiles({ ...names, entryFileNames: 'assets/app.js' }, bundle)).not.toContain(
     'assets/index-a1.js'
   );
   expect(hashedFiles({ ...names, chunkFileNames: () => hashed }, bundle)).not.toContain('assets/notes-b2.js');
+});
+
+it('admits the scripts a page is written with by their hash, and no other', () => {
+  const page = '<head><script type="module" src="/assets/a.js"></script><script>paint()</script></head>';
+  const own = "/*\n  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'\n";
+  // `printf 'paint()' | openssl dgst -sha256 -binary | base64`
+  const hash = "'sha256-6Z05mR7jGVRSmyHx7iStJaiOybZYZUjxiGbPhYYXh1o='";
+  expect(admitInlineScripts(own, page)).toBe(own.replace("script-src 'self'", `script-src ${hash} 'self'`));
+  expect(admitInlineScripts(own, '<script src="/assets/a.js"></script>')).toBe(own);
+  expect(admitInlineScripts("/*\n  Content-Security-Policy: frame-ancestors 'self'\n", page)).not.toContain(
+    'sha256'
+  );
 });

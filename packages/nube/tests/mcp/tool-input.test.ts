@@ -6,7 +6,7 @@ import { Type } from 'typebox';
 import { describe, expect, it } from 'vite-plus/test';
 
 import { checkToolInput, toolInputFaults, toolInputSchema } from '../../src/core/tools/input';
-import { defaultSchema, t } from '../../src/schemas';
+import { withDefault, t } from '../../src/schemas';
 
 const strict = <P extends Parameters<typeof t.Object>[0]>(fields: P) =>
   t.Object(fields, { additionalProperties: false });
@@ -15,7 +15,7 @@ describe('MCP tool inputs', () => {
   it('lists literals as typed enums, a union of objects as one object and a default as optional', () => {
     const input = t.Union([
       strict({ channel: t.Literal('email'), to: t.String({ format: 'email' }) }),
-      strict({ channel: t.Literal('sms'), to: t.String(), limit: defaultSchema(t.Integer(), 1) }),
+      strict({ channel: t.Literal('sms'), to: t.String(), limit: withDefault(t.Integer(), 1) }),
     ]);
     const listing = toolInputSchema(input);
     expect(listing).toStrictEqual({

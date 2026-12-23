@@ -159,12 +159,7 @@ describe('prepareProject', () => {
       'export default () => {};\n',
       /answers \/health itself/,
     ],
-    [
-      'a path below the API',
-      'routes/api/hooks.post.ts',
-      'export default () => {};\n',
-      /answers \/api\/hooks itself/,
-    ],
+    ["the API's own path", 'routes/api/index.get.ts', 'export default () => {};\n', /answers \/api itself/],
     ['a parameter', 'routes/hooks/$id.post.ts', 'export default () => {};\n', /answers one fixed path/],
     [
       'a file without a method',
@@ -580,7 +575,7 @@ describe('nube gen for a piece of the platform', () => {
     expect(queue.next[0]).toContain('env.REMINDERS.send(');
     const { crons, queues, workflows, email: addresses } = prepareProject(root, 'production', options());
     expect(crons).toMatchObject([{ cron: '0 7 * * MON-FRI' }]);
-    expect(queues).toEqual(['reminders']);
+    expect(queues).toEqual([{ name: 'reminders', consumer: {} }]);
     expect(workflows).toMatchObject([{ name: 'fulfil-order', cron: undefined }]);
     expect(addresses).toEqual(['help@example.com']);
   });

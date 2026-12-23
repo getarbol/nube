@@ -1,0 +1,75 @@
+# Call a service that is not yours
+
+`createFetch`, from `@arbol-ai/nube/fetch`, is a `fetch` for one service. Give it the address and the credential once; each
+call says its path and what it expects back:
+
+```ts
+// lib/acme.ts
+import { t } from '@arbol-ai/nube';
+import { createFetch } from '@arbol-ai/nube/fetch';
+
+const Claim = t.Object({ number: t.String(), state: t.Enum(['OPEN', 'PAID']) });
+
+export const connectAcme = (env: Env) => {
+  const acme = createFetch({
+    origin: 'https://api.acme.example/v2',
+    headers: async () => ({ 'x-api-key': await env.ACME_API_KEY.get() }),
+  });
+  return {
+    claim: (number: string) => acme(`/claims/${encodeURIComponent(number)}`, { answer: Claim }),
+    pay: (number: string, amount: number) =>
+      acme('/payments', { method: 'POST', json: { number, amount }, answer: t.Object({ id: t.String() }) }),
+    receipt: (id: string) => acme(`/receipts/${encodeURIComponent(id)}`, { answer: 'bytes' }),
+    cancel: (id: string) => acme(`/payments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  };
+};
+```
+
+| `answer`     | The call answers                                              |
+| ------------ | ------------------------------------------------------------- |
+| A schema     | The JSON it describes, without the fields it does not name    |
+| `'bytes'`    | `{ bytes, type }`, a file                                     |
+| `'response'` | The `Response` of a success, its body unread, to stream it on |
+| Left out     | Nothing: the body is discarded                                |
+
+A call also takes `query`, `body` for a form or a file, `headers`, the request's `signal`, and `timeoutMs` and `maxBytes`
+when 15 seconds or 4 MiB do not fit it.
+
+## When it fails
+
+A call answers what you asked for or throws an `UpstreamError`. Leave it alone and the caller of your API gets
+`UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE` or `OUTCOME_UNKNOWN`, [standard errors](../reference/standard-errors.md) that say
+nothing of the service. Catch it when you know more:
+
+```ts
+import { UpstreamError } from '@arbol-ai/nube/fetch';
+
+try {
+  return await acme.claim(number);
+} catch (error) {
+  if (error instanceof UpstreamError && error.status === 404) {
+    throw errors.CLAIM_NOT_FOUND();
+  }
+  throw error;
+}
+```
+
+| Field              | Holds                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| `fault`            | `timeout`, `unreachable`, `refused` (a status that is no success) or `unreadable` (not what you asked) |
+| `status`           | The status it answered                                                                                 |
+| `refusal`          | The JSON of a refusal, for the code it gives. Never log it or answer it                                |
+| `retryAfter`       | The seconds it asks to wait                                                                            |
+| `isOutcomeUnknown` | A `POST` or a `PATCH` may have been done although nobody said so: look before you repeat it            |
+
+For a website a person signs in to, with cookies and forms, use
+[`portalSession`](provider-integrations.md#a-website-without-an-api).
+
+Nothing is repeated for you: only you know what is safe to repeat. A redirect is a refusal, because following it would carry
+the credential to another address. A path with a `.` or `..` segment throws, so what a caller sends cannot reach another
+part of the service.
+
+## An address someone gave you
+
+`publicDestination(address)` answers the URL when a Worker may send a request there for someone it does not control, such as
+a server an organization registered: https on its default port, to a public name. Anything else answers `undefined`.

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vite-plus/test';
 
-import { publicDestination } from '../../src/body';
+import { publicDestination } from '../../src/fetch';
 
 describe('publicDestination', () => {
   it('admits https on the default port to a public DNS name', () => {

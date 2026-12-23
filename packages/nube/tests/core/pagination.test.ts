@@ -6,7 +6,7 @@ import { Type } from 'typebox';
 import { Value } from 'typebox/value';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { defineId, List, ListQuery, ListLimit, listOf, listSeek, sliceList } from '../../src';
+import { defineId, List, ListQuery, ListLimit, listOf, listRange, sliceList } from '../../src';
 
 interface Note {
   id: string;
@@ -70,23 +70,23 @@ describe('sliceList', () => {
   });
 });
 
-describe('listSeek and listOf', () => {
+describe('listRange and listOf', () => {
   it('reads one row more than the page, newest first, with no bounds on the first page', () => {
-    expect(listSeek({ limit: 10 })).toEqual({ id: {}, order: 'desc', limit: 11 });
+    expect(listRange({ limit: 10 })).toEqual({ id: {}, order: 'desc', limit: 11 });
   });
 
   it('bounds the id below startingAfter and above endingBefore, reading toward the cursor for endingBefore', () => {
-    expect(listSeek({ limit: 2, startingAfter: 'note_c' })).toEqual({
+    expect(listRange({ limit: 2, startingAfter: 'note_c' })).toEqual({
       id: { lt: 'note_c' },
       order: 'desc',
       limit: 3,
     });
-    expect(listSeek({ limit: 2, endingBefore: 'note_c' })).toEqual({
+    expect(listRange({ limit: 2, endingBefore: 'note_c' })).toEqual({
       id: { gt: 'note_c' },
       order: 'asc',
       limit: 3,
     });
-    expect(listSeek({ limit: 2, startingAfter: 'note_e', endingBefore: 'note_a' })).toEqual({
+    expect(listRange({ limit: 2, startingAfter: 'note_e', endingBefore: 'note_a' })).toEqual({
       id: { lt: 'note_e', gt: 'note_a' },
       order: 'desc',
       limit: 3,
@@ -94,15 +94,15 @@ describe('listSeek and listOf', () => {
   });
 
   it('mirrors the bounds for a list ordered oldest first', () => {
-    expect(listSeek({ limit: 2, startingAfter: 'note_c' }, { order: 'asc' }).id).toEqual({ gt: 'note_c' });
-    expect(listSeek({ limit: 2, endingBefore: 'note_c' }, { order: 'asc' })).toMatchObject({
+    expect(listRange({ limit: 2, startingAfter: 'note_c' }, { order: 'asc' }).id).toEqual({ gt: 'note_c' });
+    expect(listRange({ limit: 2, endingBefore: 'note_c' }, { order: 'asc' })).toMatchObject({
       id: { lt: 'note_c' },
       order: 'desc',
     });
   });
 
   it('never puts an undefined bound in the where object, which Drizzle refuses', () => {
-    const { id } = listSeek({ limit: 2, startingAfter: undefined, endingBefore: undefined });
+    const { id } = listRange({ limit: 2, startingAfter: undefined, endingBefore: undefined });
     expect(Object.keys(id)).toEqual([]);
   });
 

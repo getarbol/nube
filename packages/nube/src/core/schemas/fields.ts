@@ -6,7 +6,7 @@
  * identity documents) stay with the service that owns them.
  */
 import { Type } from 'typebox';
-import type { Static, TLiteral, TObject, TString } from 'typebox';
+import type { Static, TLiteral, TNull, TObject, TSchema, TString, TUnion } from 'typebox';
 
 import type { IdKind } from './ids';
 
@@ -74,6 +74,70 @@ export const HexColor = Type.String({
 });
 /** A `#rrggbb` color. */
 export type HexColor = Static<typeof HexColor>;
+
+/** An instant in RFC 3339 format, in UTC, as `toISOString()` writes it, named `Timestamp`. */
+export const Timestamp = Type.String({
+  $id: 'Timestamp',
+  format: 'date-time',
+  description: 'An instant in RFC 3339 format, in UTC.',
+  examples: ['2026-01-31T15:04:05.000Z'],
+});
+/** An instant in RFC 3339 format, in UTC. */
+export type Timestamp = Static<typeof Timestamp>;
+
+/** A BCP 47 language tag such as `es` or `es-CO`, named `LanguageTag`. */
+export const LanguageTag = Type.String({
+  $id: 'LanguageTag',
+  pattern: '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$',
+  description: 'A BCP 47 language tag.',
+  examples: ['es-CO'],
+});
+/** A BCP 47 language tag. */
+export type LanguageTag = Static<typeof LanguageTag>;
+
+/** Whether the runtime knows a time zone by this name. */
+const isTimeZone = (name: string): boolean => {
+  try {
+    return Boolean(new Intl.DateTimeFormat('en', { timeZone: name }));
+  } catch {
+    return false;
+  }
+};
+/** An IANA time zone the runtime knows, such as `America/Bogota`, named `TimeZone`. */
+export const TimeZone = Type.Refine(
+  Type.String({
+    $id: 'TimeZone',
+    maxLength: 64,
+    pattern: '^[A-Za-z]+(/[A-Za-z0-9_+-]+)*$',
+    description: 'An IANA time zone name.',
+    examples: ['America/Bogota'],
+  }),
+  isTimeZone,
+  () => 'No time zone has this name.'
+);
+/** An IANA time zone name. */
+export type TimeZone = Static<typeof TimeZone>;
+
+/**
+ * The caller's own keys and values on a resource, which the service stores and never reads, as Stripe's: up to 50 keys of
+ * 40 characters, with values of up to 500, named `Metadata`.
+ */
+export const Metadata = Type.Record(
+  Type.String({ pattern: '^[A-Za-z0-9_.-]{1,40}$' }),
+  Type.String({ maxLength: 500 }),
+  {
+    $id: 'Metadata',
+    additionalProperties: false,
+    maxProperties: 50,
+    description: 'Your own keys and values for this resource. The service never interprets them.',
+  }
+);
+/** The caller's own keys and values on a resource. */
+export type Metadata = Static<typeof Metadata>;
+
+/** A schema that also admits `null`, for a field that is always answered and may hold nothing. */
+export const Nullable = <S extends TSchema>(schema: S): TUnion<[S, TNull]> =>
+  Type.Union([schema, Type.Null()]);
 
 /** What a delete of an id kind answers: its `id`, its `object` and `deleted: true`. */
 export type TDeleted<Prefix extends string> = TObject<{

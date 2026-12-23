@@ -6,7 +6,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { createTokenAuthorization } from '../../src/core/identity/admission';
-import { workosAuth } from '../../src/workos';
+import { credentialOf, workosAuth } from '../../src/workos';
 import type { WorkosAuthSettings } from '../../src/workos';
 
 const AUTHKIT = 'https://auth.example.test';
@@ -293,6 +293,18 @@ describe('people', () => {
     const caller = await admission(await signed(consent), { surface: 'mcp' });
     expect(caller).toMatchObject({ actorId: 'user_ANA', clientId: consent.client_id, scopes: [NOTES_READ] });
     expect(await admission(await signed({ ...consent, aud: API }))).toMatchObject({ scopes: [NOTES_READ] });
+  });
+
+  it('tells a person at your own application from one who allowed another, a machine and a key', async () => {
+    const presented = async (bearer: string) => {
+      const caller = await admission(bearer);
+      return typeof caller === 'object' ? credentialOf(caller.claims ?? {}) : caller;
+    };
+    expect(await presented(await signed(session))).toBe('session');
+    expect(await presented(await signed({ ...consent, aud: API }))).toBe('consent');
+    expect(await presented(await signed(machine))).toBe('machine');
+    expect(await presented('sk_org')).toBe('api_key');
+    expect(await presented('sk_ana')).toBe('api_key');
   });
 
   it('asks the first-party application about a public client, and one with a secret about itself', async () => {

@@ -65,11 +65,34 @@ deployed Worker carries it.`
 | Browser Run                                    | `bindings.browser()`                                           | `BrowserRun`                           |
 | A rate limiter                                 | `bindings.rateLimit({ namespace, simple: { limit, period } })` | `RateLimit`                            |
 | A secret                                       | `bindings.secret()`                                            | `string`                               |
+| Secrets the account's Workers share            | `secretsStore: { id, secrets }`, [beside `env`](#secrets)      | `SecretsStoreSecret` each              |
 | A plain value                                  | `bindings.text('…')` or `bindings.json({ … })`                 | The value's own type                   |
 
 `cf/config` has a helper for the rest of Cloudflare's bindings too, among them Workers AI (`ai`),
 Vectorize (`vectorize`), Hyperdrive (`hyperdrive`), Analytics Engine (`analyticsEngineDataset`), Workflows
 (`workflow`) and sending email (`sendEmail`). Each is typed the same way.
+
+## Secrets
+
+A secret of one Worker is `bindings.secret()`: `bunx cf workers secrets put PAYMENTS_KEY` writes it, and `env.PAYMENTS_KEY`
+is its value. A secret several Workers of the account read is in its
+[Secrets Store](https://developers.cloudflare.com/secrets-store/), which keeps it once. Name the store and the secrets this
+Worker reads:
+
+```ts
+// nube.config.ts
+export default defineConfig({
+  origin: 'https://orders.example.com',
+  compatibilityDate: '2026-12-21',
+  secretsStore: {
+    id: '<store id>',
+    secrets: ['PAYMENTS_KEY', 'EMAIL_KEY'],
+  },
+});
+```
+
+Each is a binding of the secret's own name, and its value is read when it is needed: `await env.PAYMENTS_KEY.get()`. A
+secret bound under another name is Cloudflare's own `bindings.secretsStoreSecret({ storeId, secretName })` in `env`.
 
 ## Type what inference cannot
 
@@ -110,7 +133,7 @@ it by its class.
 created beforehand: the first deployment creates the namespace, the bucket or the queue. To bind a KV
 namespace that exists already, give its id: `bindings.kv({ id: '<namespace id>' })`.
 
-A queue binding sends messages; a module of `queues/` named after the queue consumes them. See
+A queue binding sends messages, and a module of `queues/` consumes them. A file there binds its own queue: see
 [Background work](background-work.md).
 
 ### Keep a small list in KV
@@ -341,8 +364,8 @@ environments: {
 },
 ```
 
-Secrets are inherited by name, `storeSecret()` ones with their value: declare the environment's own to give it
-other credentials.
+A Worker secret is inherited by name, with a value of its own. The secrets of `secretsStore` are inherited with their value:
+an environment that states its own `secretsStore` reads only those, from the same store or another.
 
 A binding to one of the Worker's own classes always targets the deployed Worker, even from its own Preview. So
 in a Preview Nube takes those classes from the Worker's own exports and hands them over under the same names in
@@ -388,6 +411,10 @@ more for the rest with `limit({ key, delta })`. Either refusal stops the entire 
 [Cloudflare's counters](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
 are approximate and local to each location. Additional calls may pass before a refusal. Use
 [usage events](metering.md) for accounting.
+
+An API key your `apiKey` does not know counts too, against the address that sent it and as twenty calls. Only whoever
+issued a key can refuse it, so each invented one spends a call that provider allows you, which everyone's sign-ins share:
+an address over the limit waits a minute, answered `429` without asking. A known key never counts against its address.
 
 ## Secrets and plain values
 

@@ -1,6 +1,6 @@
 /** Public, build-time metadata feeds the browser without loading Worker modules. */
-import { queryOptions, infiniteQueryOptions, mutationOptions } from '@tanstack/react-query';
-import type { InfiniteData, MutationFunctionContext, QueryClient } from '@tanstack/react-query';
+import { queryOptions, infiniteQueryOptions, mutationOptions, skipToken } from '@tanstack/react-query';
+import type { InfiniteData, MutationFunctionContext, QueryClient, SkipToken } from '@tanstack/react-query';
 
 import type { OperationShape } from '../core/application/manifest';
 import type { STANDARD_ERRORS } from '../core/errors/standard';
@@ -146,6 +146,16 @@ type WireInput<I, D, P> = I extends object ? { [K in keyof WireFields<I, D, P>]:
 type WireFields<I, D, P> = Omit<I, Extract<D | P, keyof I>> &
   Partial<Pick<I, Extract<D, keyof I>>> &
   Record<Extract<P, keyof I>, string>;
+/** The route of a contract that answers an operation. */
+type RouteNamed<C extends Contract, N extends string> = {
+  [G in keyof C['groups']]: Extract<C['groups'][G][keyof C['groups'][G]], { name: N }>;
+}[keyof C['groups']];
+/** What the client's method of an operation takes, by the operation's name: a field with a default may be left out. */
+export type ClientInput<M extends ClientManifest, C extends Contract, N extends OperationName<M>> = Input<
+  M,
+  N,
+  RouteNamed<C, N>
+>;
 type Api<M extends ClientManifest, C extends Contract> = {
   [G in keyof C['groups']]: {
     [K in keyof C['groups'][G]]: C['groups'][G][K] extends infer R extends Description
@@ -182,13 +192,28 @@ type Method<M extends ClientManifest, N extends OperationName<M>, R extends Desc
       });
 
 type Action<I, O> = (input: I, options?: CallOptions) => Promise<O>;
+/** A read's options for Query, or those of a query that waits, from `skipToken`, until the page knows what to ask. */
+interface ReadOptions<I, O, E> {
+  (input: I): ReturnType<typeof readOptions<O, E>>;
+  (input: I | SkipToken): ReturnType<typeof waitingOptions<O, E>>;
+}
+/** One more try for a read that failed for a moment: a declared refusal, such as one not found, answers the same twice. */
+const retryOnce = (failures: number, error: unknown): boolean =>
+  failures < 1 && (!(error instanceof ClientError) || error.retryable);
+const readOptions = <O, E>(queryKey: readonly unknown[], ask: (signal: AbortSignal) => Promise<O>) =>
+  queryOptions<O, E>({ queryKey, queryFn: ({ signal }) => ask(signal), retry: retryOnce });
+const waitingOptions = <O, E>(queryKey: readonly unknown[]) =>
+  queryOptions<O, E>({ queryKey, queryFn: skipToken, retry: retryOnce });
+
 const queries = <I, O, C extends string>(group: string, route: Description, action: Action<I, O>) => ({
-  queryOptions: (input: I) =>
-    queryOptions<O, ClientError<C | StandardCode>>({
-      queryKey: [group, route.name, input],
-      queryFn: ({ signal }) => action(input, { signal }),
-      retry: false,
-    }),
+  queryOptions: ((input: I | SkipToken) =>
+    input === skipToken
+      ? waitingOptions([group, route.name])
+      : readOptions([group, route.name, input], (signal) => action(input as I, { signal }))) as ReadOptions<
+    I,
+    O,
+    ClientError<C | StandardCode>
+  >,
   /** The pages of a list: each next page starts after the last item's id, while `hasMore` is true. */
   infiniteQueryOptions: (input: Omit<I, 'startingAfter' | 'endingBefore'>) =>
     infiniteQueryOptions<
@@ -206,7 +231,7 @@ const queries = <I, O, C extends string>(group: string, route: Description, acti
         const last = list.data.at(-1)?.id;
         return list.hasMore && typeof last === 'string' ? last : undefined;
       },
-      retry: false,
+      retry: retryOnce,
     }),
 });
 
@@ -580,4 +605,4 @@ export const whenAccepted =
   };
 
 /** The queue of writes to one record. */
-export const recordScope = (kind: string, id: string) => ({ id: `${kind}:${id}` });
+export const oneAtATime = (kind: string, id: string) => ({ id: `${kind}:${id}` });

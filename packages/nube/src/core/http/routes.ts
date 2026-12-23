@@ -166,7 +166,7 @@ export const composition = <E>(
   const routes = new Map(Object.entries(hooks.routes ?? {}));
   for (const path of routes.keys()) {
     // A transport answers exactly its own path, so an explicit route may sit beneath it.
-    if (!validPath(path) || owned(path) || transports.byPath.has(path)) {
+    if ((path !== '/' && !validPath(path)) || owned(path) || transports.byPath.has(path)) {
       throw new TypeError(`Route path is reserved or malformed: ${path}`);
     }
   }

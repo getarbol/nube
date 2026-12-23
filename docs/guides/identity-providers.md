@@ -151,7 +151,7 @@ Find the project's scopes in:
   `/.well-known/oauth-protected-resource/api` for the HTTP API and in
   `/.well-known/oauth-protected-resource/mcp` for MCP.
 
-A scope in `sharedScopes` belongs to another service's namespace: it is
+A scope in `externalScopes` belongs to another service's namespace: it is
 created once, for that service.
 
 ## Sign people in to the web app
@@ -368,12 +368,23 @@ for a person are refused.
   at once. `cacheTtlMs`, zero by default, keeps an answer for up to 300,000 milliseconds: a revocation can wait that
   long, so set it only where that is acceptable. The signature, the audience and the expiry are checked every
   time, and no answer is kept past the expiry of its token or key.
-- **Secrets** are Worker secrets or `storeSecret()` bindings: pass the binding itself, and Nube reads it.
+- **Secrets** are Worker secrets or those of `secretsStore`: pass the binding itself, and Nube reads it.
 
 A handler reads the membership as `claims.organization_membership_id`, whatever credential the person used, and
-[`workosAccess`](access.md#decide-with-workos), from the same entry, decides access to one resource with it. To read
-anything else of WorkOS, use its own SDK in `context.ts`. Check [features](features.md#from-the-tokens-claims)
-separately.
+[`workosAccess`](access.md#decide-with-workos), from the same entry, decides access to one resource with it.
+[`workosConnections` and `workosLogins`](provider-integrations.md#the-accounts-an-organization-connected) read the accounts
+an organization connected at another service. To read anything else of WorkOS, use its own SDK in `context.ts`. Check
+[features](features.md#from-the-tokens-claims) separately.
+
+`credentialOf(claims)` says which row of the table a caller came by: `session`, `consent`, `machine` or `api_key`. Roles
+grant the same scopes whichever it is, so an operation for a person at your own screen, such as one that takes a password,
+asks for it:
+
+```ts
+if (credentialOf(claims) !== 'session') {
+  throw errors.FORBIDDEN();
+}
+```
 
 #### Share it between services
 

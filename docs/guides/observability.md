@@ -14,7 +14,7 @@ workflow fulfil-order › mark it paid  ok  8 ms
 workflow fulfil-order › book the carrier  failed  19 ms
 TypeError: Cannot read properties of undefined (reading 'cents')
     at routes/…/fulfil-order.ts:41:27
-queue notifications  ok  4 ms
+queue orders-notifications  ok  4 ms
 cron nightly-summary  ok  5 ms
 tools/call get_order  ok  4 ms
 GET /api/v1/orders/{orderId}/receipt  409 RECEIPT_NOT_READY  8 ms

@@ -25,6 +25,11 @@ export interface TokenResolutionContext<E = unknown> {
   /** Where the request arrived: `mcp` at a transport's path, such as `/mcp`, else `http`. */
   readonly surface: 'http' | 'mcp';
   /**
+   * The operation an HTTP request reaches, by its name, such as `createNote`; a transport's messages name theirs. A
+   * rule about one operation compares this, never `request.url`: a path may be written in several ways.
+   */
+  readonly operation?: string;
+  /**
    * Every scope the application declares (its operations' scopes and conditional scopes, and each transport's
    * scope), for an `apiKey` or `principal` that maps its own grants onto them. They are what the application can grant, never
    * what the caller holds.

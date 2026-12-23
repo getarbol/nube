@@ -72,3 +72,39 @@ describe('infiniteQueryOptions', () => {
     expect(asked.map((query) => query.get('startingAfter'))).toEqual([null, 'greeting_4', 'greeting_2']);
   });
 });
+
+describe('a read that fails', () => {
+  /** How many requests a query makes of a service that always answers this problem. */
+  const requests = async (code: string, status: number) => {
+    let asked = 0;
+    const problem = {
+      type: `urn:nube:problem:${code}`,
+      status,
+      title: 'Not now.',
+      retryable: status === 503,
+    };
+    // oxlint-disable-next-line typescript/no-explicit-any -- the test stands in for an application's generated types.
+    const api = clientFor<any>()(
+      { ...contract, problems: { [code]: problem } },
+      {
+        origin: 'https://service.test',
+        getAccessToken: () => Promise.resolve('token'),
+        fetch: async () => {
+          asked += 1;
+          return Response.json(
+            { ...problem, code },
+            { status, headers: { 'content-type': 'application/problem+json' } }
+          );
+        },
+      }
+    ) as unknown as { greetings: { list: { queryOptions: (input: object) => never } } };
+    const options = { ...(api.greetings.list.queryOptions({}) as object), retryDelay: 0 } as never;
+    await new QueryClient().fetchQuery(options).catch(() => undefined);
+    return asked;
+  };
+
+  it('is asked once more when it may succeed later, and never when it was refused', async () => {
+    expect(await requests('UPSTREAM_UNAVAILABLE', 503)).toBe(2);
+    expect(await requests('NOT_FOUND', 404)).toBe(1);
+  });
+});

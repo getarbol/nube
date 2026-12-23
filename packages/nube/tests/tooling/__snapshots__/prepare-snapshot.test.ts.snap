@@ -220,7 +220,7 @@ const worker: WorkerRuntime<Env> = createProjectWorker(
     plainRoutes: { "/status": { GET: plain_route_0 } },
     upgrades: { "/v1/live": socket_0 },
     crons: [{ name: "daily", cron: schedule_0, handler: cron_0 }],
-    queues: { "reminders-staging": queue_0 },
+    queues: { "notes-staging-reminders": queue_0 },
     email: { "help@example.test": email_0 },
   },
   {
@@ -295,7 +295,13 @@ exports[`prepareProject modules > writes a project that uses every convention 2`
     "/status",
   ],
   "queues": [
-    "reminders-staging",
+    {
+      "consumer": {
+        "deadLetterQueue": "notes-staging-reminders-dead",
+        "maxRetries": 5,
+      },
+      "name": "notes-staging-reminders",
+    },
   ],
   "webApp": false,
   "workflows": [

@@ -57,7 +57,7 @@ For an **external MCP server**, use `createMcpOAuth` from
 `@arbol-ai/nube/mcp/oauth` with the optional `@modelcontextprotocol/client` dependency.
 Use `authorize`, `complete` and `accessToken`. Give both `authorize` and `complete` the same
 `initiator`, the verified actor or a value in the browser's `HttpOnly` cookie. Restrict outbound destinations including
-discovered endpoints and redirects. Encrypt tenant-scoped storage, consume pending state
+discovered endpoints and redirects. Encrypt tenant-scoped storage with `encrypt`, consume pending state
 atomically and serialize refresh across isolates. Disconnect must wait for an in-flight
 refresh before deleting the grant. Distinguish `AUTHORIZATION_REQUIRED` from `SERVER_UNAVAILABLE`.
 
@@ -77,13 +77,26 @@ mapping, correlation and retry behavior. Before removing an entrypoint or bindin
 callers and record the cutover order, backups and rollback across owners. Reconcile revocations
 before traffic resumes.
 
+## A website with no API, and the accounts connected at it
+
+- `portalSession` of `@arbol-ai/nube/portal` holds the session with a website: cookies, forms, redirects, limits. Never write
+  a cookie jar, a redirect loop or a bounded read of your own. It answers a redirect instead of following it: check where a
+  sign-in lands. It never repeats a form, and neither do you.
+- `workosLogins` of `@arbol-ai/nube/workos` reads which accounts an organization connected and their logins, when WorkOS holds
+  them; `workosConnections` does for a provider with no login. Never read the Vault or the resources by hand.
+- `credentialOf(claims)` tells a person at your own screen (`session`) from an application they allowed, a machine and an API
+  key. `verifyLogin` admits only the first.
+
+The [provider integration guide](https://github.com/getarbol/nube/blob/main/docs/guides/provider-integrations.md#a-website-without-an-api)
+shows them together.
+
 ## A read-only integration without a database
 
 Most integrations store nothing: each call reads the provider and answers. They keep the same
 contract as any route: the provider's id as a schema, `object` on each item, `ListQuery` and `List`
-with `sliceList` over a bounded answer, the answer checked with `checkSchema` and projected field by
-field, one `fetch` with `AbortSignal.timeout` read through `readJsonResponse` with `maxBytes`, and
-`UPSTREAM_TIMEOUT` or `UPSTREAM_UNAVAILABLE` for anything but a complete answer. The organization's
+with `sliceList` over a bounded answer, and one `createFetch` from `@arbol-ai/nube/fetch`, which bounds each
+call, checks its answer against a schema and answers `UPSTREAM_TIMEOUT` or `UPSTREAM_UNAVAILABLE` for anything
+but a complete one. Project the answer field by field. The organization's
 credential comes from its installation, never from one key every organization shares. The
 [provider integration guide](https://github.com/getarbol/nube/blob/main/docs/guides/provider-integrations.md#a-quick-integration-without-a-database)
 has the full example.

@@ -70,9 +70,9 @@
       "types": "./dist/http-paths.d.ts",
       "import": "./dist/http-paths.js"
     },
-    "./projection": {
-      "types": "./dist/projection.d.ts",
-      "import": "./dist/projection.js"
+    "./names": {
+      "types": "./dist/names.d.ts",
+      "import": "./dist/names.js"
     },
     "./workers": {
       "types": "./dist/workers/runtime.d.ts",
@@ -138,6 +138,22 @@
       "types": "./dist/cors/index.d.ts",
       "import": "./dist/cors/index.js"
     },
+    "./fetch": {
+      "types": "./dist/fetch/index.d.ts",
+      "import": "./dist/fetch/index.js"
+    },
+    "./encryption": {
+      "types": "./dist/encryption/index.d.ts",
+      "import": "./dist/encryption/index.js"
+    },
+    "./files": {
+      "types": "./dist/files/index.d.ts",
+      "import": "./dist/files/index.js"
+    },
+    "./portal": {
+      "types": "./dist/portal/index.d.ts",
+      "import": "./dist/portal/index.js"
+    },
     "./webhook": {
       "types": "./dist/webhook/index.d.ts",
       "import": "./dist/webhook/index.js"
@@ -171,6 +187,7 @@
     "@modelcontextprotocol/client": "2.6.0",
     "@tanstack/react-query": "5.108.9",
     "cf": "1.3.0",
+    "tough-cookie": "6.1.1",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
     "vite-plus": "1.11.1"
   },
@@ -181,6 +198,7 @@
     "cf": "^1.3.0",
     "oxfmt": ">=0.71.0 <1",
     "oxlint": "^1.86.0",
+    "tough-cookie": "^6.0.0",
     "ultracite": "^8.1.0",
     "vite": "^8.3.4",
     "vite-plus": "^1.11.0"
@@ -199,6 +217,9 @@
       "optional": true
     },
     "oxlint": {
+      "optional": true
+    },
+    "tough-cookie": {
       "optional": true
     },
     "ultracite": {

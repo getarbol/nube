@@ -137,7 +137,8 @@ the scopes your identity provider reports. The server still decides.
 
 - Type a component's props from the contract, never by hand: `Output<'listNotes'>['data'][number]` is one note of the
   list, and `Input<'createNote'>` is what the operation takes.
-- Call `api.notes.get({ noteId })` directly, or pass its `queryOptions` to Query.
+- Call `api.notes.get({ noteId })` directly, or pass its `queryOptions` to Query. Until the page knows what to ask, such
+  as in a closed dialog, pass Query's own `skipToken`: `api.notes.get.queryOptions(noteId ? { noteId } : skipToken)`.
 - A direct call has a 30-second deadline. For a slow operation pass a per-call budget, for
   example `api.notes.get({ noteId }, { timeoutMs: 60_000, signal })`. Aborting the signal still
   cancels the wait early. A timeout leaves a write's outcome uncertain. Check it before retrying.
@@ -154,8 +155,8 @@ the scopes your identity provider reports. The server still decides.
 - `createClient` takes `getAccessToken` and optionally `origin` (the page's own by default),
   `queryClient`, `fetch`, `signal`, `beforeRequest`, `afterResponse` and `maxResponseBytes`.
 - For a form that keeps its draft on refusal, `submit` and `whenAccepted` in
-  `@arbol-ai/nube/client` update the cache only on acceptance. Use `recordScope` to serialize
-  edits of the same record, and `formIssues` to place field corrections.
+  `@arbol-ai/nube/client` update the cache only on acceptance. `scope: oneAtATime('note', noteId)` queues the
+  writes of one record, and `formIssues` places field corrections.
 
 The client carries the public contract as build metadata and a type-only reference to the Worker, so
 calls need no OpenAPI download. It calls every HTTP route,
@@ -183,9 +184,9 @@ The build minifies the browser's code and the Worker's. Beyond Vite's defaults, 
 
 - loads each page when it is needed, and before that when a person points at its link (`defaultPreload: 'intent'`).
   A component is split from its page's loader. Import a page's stylesheet from its component so it is split too;
-- keeps React and TanStack in one file, `framework-<hash>.js`, holding only what the first page runs. An edit of
-  the app leaves it as it was, so nobody downloads it again. It changes when you update those packages, or when
-  the app starts to use another part of them;
+- puts what the first page runs in three files, however large the app is: `framework-<hash>.js` holds React and
+  TanStack, `packages-<hash>.js` the other packages and `app-<hash>.js` your own code. An edit of the app leaves
+  the first two as they were, so nobody downloads them again. What a single page uses stays with that page;
 - inlines images alone. A small font inlined as `data:` would be refused by the starter's content security policy.
 
 To load a heavy component later than its page, such as an editor or a chart, use React's
@@ -243,16 +244,22 @@ and only to them; the API's responses keep the headers the Worker sets. The star
   X-Frame-Options: DENY
 ```
 
-`/*` carries the security headers of every asset response. The build adds one rule for each file under `/assets/`,
+`/*` carries the security headers of every asset response. A script written in `index.html`, such as the one that sets the
+color scheme before the page is painted, runs under `script-src 'self'`: the build adds its hash to that policy. The build
+also adds one rule for each file under `/assets/`,
 named by its content's hash, so a browser keeps it for a year. `index.html` and `public/` are asked about on every
 visit and answered `304` when they have not changed.
 
 Never write that rule as `/assets/*`. A page left open during a deployment asks for a file the new version does not
 have, and Cloudflare answers `index.html` in its place. With the wildcard the browser would keep that HTML under the
 file's name for a year, and the app would stay broken after a rollback. The router reloads such a page once, which
-brings the new version. Cloudflare reads 100 rules: in a larger app the largest files get one, and the rest are
-asked about again, as is a file whose name you configure without a hash. Cloudflare joins the values of every rule
-that matches a file, so when your `_headers` sets `Cache-Control` for `/assets/`, or for `/*`, the build adds none.
+brings the new version. Cloudflare reads 100 rules: in a larger app the files of the first page get one, then those most
+pages share, and the rest are asked about again, as is a file whose name you configure without a hash. Cloudflare joins
+the values of every rule that matches a file, so when your `_headers` sets `Cache-Control` for `/assets/`, or for `/*`,
+the build adds none.
+
+Keep these files in static assets. Workers KV and R2 add a read to every request and a purge to every deployment, where
+Cloudflare already keeps the assets near each visitor, compresses them and serves them without running the Worker.
 
 Add your identity provider's origin to
 `connect-src` when the app signs people in, and any other origin the app calls.

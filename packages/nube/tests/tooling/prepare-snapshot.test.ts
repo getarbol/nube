@@ -99,7 +99,8 @@ describe('prepareProject modules', () => {
       'mcp/instructions.md': 'Use the notes tools.\n',
       'routes/status.get.ts': 'export default () => new Response("ok");\n',
       'crons/daily.ts': "export const cron = '0 8 * * *';\nexport default async () => {};\n",
-      'queues/reminders.ts': 'export default async () => {};\n',
+      'queues/reminders.ts':
+        "export const consumer = { maxRetries: 5, deadLetterQueue: 'reminders-dead' };\nexport default async () => {};\n",
       'email/help@example.test.ts': 'export default async () => {};\n',
       'workflows/fulfil-order.ts': "export const cron = '0 8 * * *';\nexport default class {}\n",
       'durable-objects/session-store.ts': 'export default class {}\n',
@@ -110,7 +111,7 @@ describe('prepareProject modules', () => {
       SESSIONS: { type: 'durable-object', worker: 'notes', exportName: 'SessionStore' },
     };
     const stated = options(production);
-    const queues = { bound: { REMINDERS: 'reminders' }, named: (name: string) => `${name}-staging` };
+    const queues = { bound: { REMINDERS: 'reminders' }, named: (name: string) => `notes-staging-${name}` };
     const worker = { ...stated.worker, queues };
     const prepared = prepareProject(root, 'development', { ...stated, worker });
     expect(modules(root)).toMatchSnapshot();

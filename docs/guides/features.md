@@ -157,7 +157,7 @@ export const Feature = defineFeatures({
 ```
 
 Declare the key as a secret, `IDENTITY_API_KEY: bindings.secret()` in `env`, as
-[Secrets](bindings.md#secrets-and-plain-values) describes. The cache lives in one Worker isolate: another
+[Secrets](bindings.md#secrets) describes. The cache lives in one Worker isolate: another
 isolate reads the provider again. For a cache all isolates share, keep the answer in Workers KV.
 
 ### From your own database

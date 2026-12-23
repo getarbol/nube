@@ -88,9 +88,7 @@ An input codec can move a value to where no mark reaches, so an input whose sche
 mark is recorded as its schema checked it, defaults applied, before the codecs ran. An input without a mark is
 recorded decoded, as the handler received it.
 
-Mark a field where the wire carries it. `pipeSchema(source, target)` and `inputSchema(schema, wire)` throw a
-`TypeError` when the canonical schema marks a field and the wire schema marks none. A wire schema that gives a
-secret another name must mark it under that name too.
+Mark a field where the wire carries it: on the schema a codec reads, not on what it decodes to.
 
 ## What a record holds
 

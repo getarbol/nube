@@ -14,6 +14,7 @@ import type { CorsOptions } from '../core/http/cors';
 import type { MachineTokenPolicy, TokenDevelopment } from '../core/identity/admission';
 import { isKebabCase, isRecord } from '../core/internal/checks';
 import type { ProjectOptions } from '../tooling/prepare';
+import type { QueueConsumer } from '../tooling/prepare/source';
 import { isPreview, PREVIEWS, reachesOwnExport, resolveEnvironment } from './environments';
 import type { Environment } from './environments';
 import { boundQueues, consumedQueue, ownExports, withFileBindings, workerExports } from './file-bindings';
@@ -50,7 +51,7 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   /** The prefix of the project's own scopes; by default, its name. */
   namespace?: string;
   /** Exact scopes issued by another service that the project's routes and tools may require. */
-  sharedScopes?: readonly string[];
+  externalScopes?: readonly string[];
   /** The human name OpenAPI, the MCP server and OAuth discovery show; by default, the name. */
   title?: string;
   /** What the service is for, in a sentence or two, which OpenAPI publishes as `info.description`. */
@@ -69,7 +70,7 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   discovery?: {
     serverCard?: boolean;
     oauthClient?: boolean | { redirectPaths: readonly string[] };
-    references?: boolean;
+    llmsTxt?: boolean;
   };
   /**
    * What each group of routes holds, by the group's name, which OpenAPI publishes as its tag's description:
@@ -78,6 +79,11 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   groups?: Readonly<Record<string, string>>;
   /** The version OpenAPI, the MCP server and `/health` report; by default, the package's version. */
   version?: string;
+  /**
+   * Names the service keeps to itself, such as the provider it runs on: `['acme', 'acme cloud']`. `nube check` refuses a
+   * route, a tool or an error whose contract says one.
+   */
+  forbiddenWords?: readonly string[];
   /**
    * The production HTTPS origin: the custom domain, route or `workers.dev` subdomain production is served at,
    * and the base of the web app's OAuth redirect URIs. At runtime the Worker names the origin each request
@@ -113,8 +119,11 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
    * editor that attaches to it, such as 9229, or `false` for no debugger. `/__debug` opens it wherever it is.
    */
   inspectorPort?: number | false;
-  /** The account's Secrets Store, by its id: the store `storeSecret()` bindings read their secrets from. */
-  secretsStore?: string;
+  /**
+   * The account's Secrets Store the Worker reads: its id, and the names of the secrets. Each is a binding of that name,
+   * whose value `await env.PAYMENTS_KEY.get()` reads.
+   */
+  secretsStore?: { id: string; secrets: readonly string[] };
   /**
    * What each environment changes over these options, by its name, which is the Vite mode that builds it: `vp
    * build --mode preview` builds `preview`, the Worker's Previews, which state no `origin`. A shared binding that
@@ -150,13 +159,14 @@ const SERVICE_NAME = { min: 2, max: 63 };
 const NUBE_KEYS = new Set<string>([
   'name',
   'namespace',
-  'sharedScopes',
+  'externalScopes',
   'title',
   'description',
   'icon',
   'discovery',
   'groups',
   'version',
+  'forbiddenWords',
   'origin',
   'tokens',
   'http',
@@ -228,14 +238,18 @@ export const workerFirstPaths = (
   http: { basePath: string; healthPath: string },
   served: { mcp: boolean; plainRoutes: readonly string[]; oauthClient?: boolean }
 ): string[] => {
+  // Cloudflare refuses a pattern that another one covers, as `/api/*` does every path below the API's.
+  const single = [
+    http.healthPath,
+    ...(served.oauthClient ? [CLIENT_METADATA_PATH] : []),
+    ...served.plainRoutes,
+  ].filter((path) => !path.startsWith(`${http.basePath}/`));
   const paths = [
     ...new Set([
       ...below(http.basePath),
-      http.healthPath,
       ...below('/.well-known'),
       ...(served.mcp ? below('/mcp') : []),
-      ...(served.oauthClient ? [CLIENT_METADATA_PATH] : []),
-      ...served.plainRoutes,
+      ...single,
     ]),
   ];
   if (paths.length > MAX_WORKER_FIRST) {
@@ -270,25 +284,21 @@ export const developmentToken = (options: NubeOptions): TokenDevelopment | undef
   return development === false ? undefined : { binding: 'DEVELOPMENT_TOKEN', ...development };
 };
 
-/**
- * A secret of the account's Secrets Store that names no store of its own: read from `secretsStore`, under
- * its binding's name unless it names another. `storeSecret()` writes such a binding.
- */
-export const storeSecret = (secretName?: string): ReturnType<typeof bindings.secretsStoreSecret> =>
-  bindings.secretsStoreSecret({ storeId: '', secretName: secretName ?? '' });
-
-/** A `storeSecret()` binding with the store and the name it left out; any other binding as it is. */
-const storeSecretBinding = (key: string, binding: unknown, secretsStore: string | undefined): unknown => {
-  if (!isRecord(binding) || binding.type !== 'secrets-store-secret' || binding.storeId !== '') {
-    return binding;
+/** The secrets of the account's Secrets Store the Worker reads, each bound under its own name. */
+const storedSecrets = ({ env = {}, secretsStore }: NubeOptions): Record<string, unknown> => {
+  if (!secretsStore) {
+    return {};
   }
-  if (typeof secretsStore !== 'string' || !secretsStore) {
+  const { id: storeId, secrets } = secretsStore;
+  const taken = secrets.find((name) => Object.hasOwn(env, name));
+  if (taken !== undefined) {
     throw new TypeError(
-      `${key}: storeSecret() reads the Secrets Store that secretsStore names by its id in nube.config.ts.`
+      `${taken} is in env and in secretsStore.secrets of nube.config.ts: keep one of them.`
     );
   }
-  const named = typeof binding.secretName === 'string' ? binding.secretName : '';
-  return { ...binding, storeId: secretsStore, secretName: named || key };
+  return Object.fromEntries(
+    secrets.map((secretName) => [secretName, bindings.secretsStoreSecret({ storeId, secretName })])
+  );
 };
 
 /**
@@ -296,11 +306,8 @@ const storeSecretBinding = (key: string, binding: unknown, secretsStore: string 
  * name no declared binding can take.
  */
 const workerEnv = (options: NubeOptions, phase: Phase): Record<string, unknown> => {
-  const declared = Object.fromEntries(
-    Object.entries(options.env ?? {})
-      .filter(([, binding]) => binding)
-      .map(([key, binding]) => [key, storeSecretBinding(key, binding, options.secretsStore)])
-  );
+  const stated = Object.entries(options.env ?? {}).filter(([, binding]) => binding);
+  const declared = { ...Object.fromEntries(stated), ...storedSecrets(options) };
   const development = developmentToken(options);
   if (development && Object.hasOwn(declared, development.binding)) {
     throw new TypeError(
@@ -375,8 +382,8 @@ const servedPaths = ({ http }: NubeOptions) => ({
 const workerHttp = (root: string, options: NubeOptions): ProjectOptions['worker']['http'] => {
   const { cors, audiences = [] } = options.http ?? {};
   const redirectPaths = oauthClientPaths(root, options.discovery);
-  const { serverCard = true, references = true } = options.discovery ?? {};
-  const discovery = { ...(serverCard ? {} : { serverCard }), ...(references ? {} : { references }) };
+  const { serverCard = true, llmsTxt = true } = options.discovery ?? {};
+  const discovery = { ...(serverCard ? {} : { serverCard }), ...(llmsTxt ? {} : { llmsTxt }) };
   return {
     ...servedPaths(options),
     ...(cors ? { cors } : {}),
@@ -411,7 +418,7 @@ export const projectOptions = (
       namespace: options.namespace ?? name,
       title: options.title ?? name,
       ...defined({
-        sharedScopes: options.sharedScopes,
+        externalScopes: options.externalScopes,
         description: options.description,
         icon,
         groups: options.groups,
@@ -443,7 +450,7 @@ export const projectOptions = (
       ownExports: ownExports(built, options, resolved),
       queues: {
         bound: Object.fromEntries(boundQueues(built, stated)),
-        named: (file) => consumedQueue(file, resolved),
+        named: (file) => consumedQueue(name, file, resolved),
       },
     },
     env: {
@@ -535,8 +542,8 @@ const deployedBindings = (
 export interface DiscoveredWorker {
   /** Each cron module and the schedule it states as a literal. */
   crons: readonly { file: string; cron: string | undefined }[];
-  /** The queues the queue modules consume. */
-  queues: readonly string[];
+  /** The queues the queue modules consume, each with the settings it states as literals. */
+  queues: readonly { name: string; consumer: QueueConsumer }[];
   /** The addresses the email modules are named after. */
   email?: readonly string[];
   /** Each Workflow module and the schedule it states as a literal. */
@@ -581,7 +588,7 @@ const workerTriggers = (
     }
     return cron;
   });
-  if (usage !== undefined && queues.includes(usage)) {
+  if (usage !== undefined && queues.some(({ name }) => name === usage)) {
     throw new TypeError(`queues/${usage} and the meter both consume the queue ${usage}: keep one of them.`);
   }
   // The meter's queue, when meter.ts meters through one: batches of a provider's largest size, retried for about
@@ -602,8 +609,8 @@ const workerTriggers = (
     return [...stated, ...metering];
   }
   const consumers = queues
-    .filter((queue) => !subscribed.has(queue))
-    .map((queue) => triggers.queue({ name: queue }));
+    .filter(({ name }) => !subscribed.has(name))
+    .map(({ name, consumer }) => triggers.queue({ name, ...consumer }));
   // A schedule and an address belong to production alone; an environment apart consumes queues of its own.
   if (environment.apart) {
     return [...stated, ...consumers, ...metering];

@@ -79,7 +79,7 @@ export const notes = pgTable('notes', {
 });
 ```
 
-A row's `id` is then a `note_…` id, which `listSeek(query)` bounds as it is when the query is a
+A row's `id` is then a `note_…` id, which `listRange(query)` bounds as it is when the query is a
 `ListQuery<TypeId<'note'>>`. The [database guide](database.md) shows the list.
 
 In a `uuid` column, which takes 16 bytes, convert at the edge of the database:

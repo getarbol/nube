@@ -38,9 +38,44 @@ const moduleNames = (
   return names.filter((name) => isKebabCase(name));
 };
 
-/** The queue a module of `queues/` consumes: its file's name, and one of its own in an environment apart. */
-export const consumedQueue = (name: string, environment: Pick<Environment, 'name' | 'apart'>): string =>
-  environment.apart && environment.name !== PREVIEWS ? `${name}-${environment.name}` : name;
+/** The most characters a queue's name takes. */
+const MAX_QUEUE_NAME = 63;
+
+/**
+ * The queue of a module of `queues/`, `orders-reminders`: an account's queues share their names, so each carries its
+ * Worker's, and an environment apart, which is a Worker of its own, has its own.
+ */
+export const queueName = (
+  service: string,
+  file: string,
+  environment: Pick<Environment, 'name' | 'apart'>
+): string => {
+  const worker =
+    environment.apart && environment.name !== PREVIEWS ? `${service}-${environment.name}` : service;
+  const name = `${worker}-${file}`;
+  if (name.length > MAX_QUEUE_NAME) {
+    throw new TypeError(
+      `queues/${file}.ts: its queue would be ${name}, longer than the ${MAX_QUEUE_NAME} characters a queue's name takes.`
+    );
+  }
+  return name;
+};
+
+/** The queue a module of `queues/` consumes: the one `env` binds under the module's name, or its own. */
+export const consumedQueue = (
+  service: string,
+  file: string,
+  { options: { env = {} }, ...environment }: Environment
+): string => {
+  const stated = (env as Record<string, unknown>)[exportBinding(file)];
+  return isRecord(stated) && stated.type === 'queue' && typeof stated.name === 'string'
+    ? stated.name
+    : queueName(service, file, environment);
+};
+
+/** Production's queue of a module of `queues/`. */
+const productionQueue = (service: string, file: string): string =>
+  queueName(service, file, { name: 'production', apart: false });
 
 /** The keys of `env` that send to a queue. */
 const queueKeys = (env: Record<string, unknown>, queue: string): string[] =>
@@ -52,7 +87,9 @@ const queueKeys = (env: Record<string, unknown>, queue: string): string[] =>
 export const boundQueues = (project: BuiltProject, stated: NubeOptions): Map<string, string> => {
   const env: Record<string, unknown> = stated.env ?? {};
   const unbound = moduleNames(project, 'queues').filter(
-    (name) => !queueKeys(env, name).length && !Object.hasOwn(env, exportBinding(name))
+    (name) =>
+      !queueKeys(env, productionQueue(project.service, name)).length &&
+      !Object.hasOwn(env, exportBinding(name))
   );
   return new Map(unbound.map((name) => [exportBinding(name), name]));
 };
@@ -79,7 +116,7 @@ const durableObjectNamespaces = (project: BuiltProject, stated: NubeOptions): Re
 
 /**
  * The options with the bindings the project's files give. An environment apart sends to queues of its own,
- * `reminders-staging`, which its Worker consumes; a Worker Preview, which consumes none, is given none.
+ * `orders-staging-reminders`, which its Worker consumes; a Worker Preview, which consumes none, is given none.
  */
 export const withFileBindings = (
   project: BuiltProject,
@@ -89,7 +126,10 @@ export const withFileBindings = (
   const apart = environment !== 'production' && environment !== 'development';
   const env: Record<string, unknown> = stated.env ?? {};
   const unbound = [...boundQueues(project, stated)];
-  const production = apart ? [] : unbound.map(([key, name]) => [key, bindings.queue({ name })] as const);
+  const { service } = project;
+  const production = apart
+    ? []
+    : unbound.map(([key, name]) => [key, bindings.queue({ name: productionQueue(service, name) })] as const);
   const withBindings = {
     ...stated,
     env: { ...durableObjectNamespaces(project, stated), ...Object.fromEntries(production), ...env },
@@ -100,11 +140,11 @@ export const withFileBindings = (
     return withBindings;
   }
   const consumed = moduleNames(project, 'queues').flatMap((name) =>
-    queueKeys(env, name).map((key) => [key, name] as const)
+    queueKeys(env, productionQueue(service, name)).map((key) => [key, name] as const)
   );
   const queues = [...unbound, ...consumed].map(
     ([key, name]) =>
-      [key, bindings.queue({ name: consumedQueue(name, { name: environment, apart }) })] as const
+      [key, bindings.queue({ name: queueName(service, name, { name: environment, apart }) })] as const
   );
   const ownEnv = { ...Object.fromEntries(queues), ...own.env } as NubeOptions['env'];
   return {

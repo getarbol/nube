@@ -15,8 +15,6 @@ import { tasksObject } from './tasks';
 import { annotateInvocation, nameInvocation, nativeTraceId, workersRuntime } from './tracing';
 import { observedWorkflow } from './workflows';
 
-export { credentials } from './credentials';
-
 /** What `createWorker` returns: the default export's handler and the task store. */
 export interface WorkerRuntime<E> {
   /** The Worker's default export: `fetch` for HTTP, plus the other `handlers` given to `createWorker`. */

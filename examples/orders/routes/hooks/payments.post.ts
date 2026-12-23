@@ -1,5 +1,4 @@
 import { t } from '@arbol-ai/nube';
-import { readSchema } from '@arbol-ai/nube/schemas';
 import { webhook } from '@arbol-ai/nube/webhook';
 
 import { OrderId } from '#lib/orders';
@@ -10,10 +9,10 @@ const Payment = t.Object({ orderId: OrderId.schema, reference: t.String({ maxLen
 /** POST /hooks/payments: a payment, signed with Standard Webhooks, wakes the order's run. */
 export default webhook({
   secret: (env) => env.PAYMENTS_SECRET,
-  async handle({ json }, env) {
-    const { orderId, reference } = readSchema(Payment, json());
-    const fulfilment = await env.FULFIL_ORDER.get(orderId);
-    await fulfilment.sendEvent({ type: 'payment', payload: { reference } });
+  event: Payment,
+  async handle({ event }, env) {
+    const fulfilment = await env.FULFIL_ORDER.get(event.orderId);
+    await fulfilment.sendEvent({ type: 'payment', payload: { reference: event.reference } });
     return new Response(null, { status: 204 });
   },
 });

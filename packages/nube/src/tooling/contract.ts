@@ -9,6 +9,7 @@ import { createOpenApi } from '../core/documents/openapi';
 import { operationDocs } from '../core/documents/operation-docs';
 import { clientMethod } from '../core/http/names';
 import { translations, problemType } from '../core/http/problems';
+import { isRecord } from '../core/internal/checks';
 import { wireInput } from '../core/schemas/input';
 import { workersStandIn } from './create';
 import type { PreparedProject } from './prepare';
@@ -78,6 +79,30 @@ export const loadProject = async (prepared: LoadedFrom): Promise<ResolvedProject
   }
 };
 
+/** The keywords that explain a schema to people and agents, which no rule of a form reads. */
+const PROSE: ReadonlySet<string> = new Set(['description', 'examples', 'title', '$comment']);
+/** The keywords whose value names schemas by key, so a field called `title` is never taken for the keyword. */
+const NAMED: ReadonlySet<string> = new Set(['properties', 'patternProperties', '$defs']);
+
+/** An input's rules without the words about them: the browser downloads every input of the API with its first page. */
+export const inputRules = (schema: unknown): unknown => {
+  if (Array.isArray(schema)) {
+    return schema.map(inputRules);
+  }
+  if (!isRecord(schema)) {
+    return schema;
+  }
+  return Object.fromEntries(
+    Object.entries(schema)
+      .filter(([keyword]) => !PROSE.has(keyword))
+      .map(([keyword, value]) =>
+        NAMED.has(keyword) && isRecord(value)
+          ? [keyword, Object.fromEntries(Object.entries(value).map(([name, one]) => [name, inputRules(one)]))]
+          : [keyword, inputRules(value)]
+      )
+  );
+};
+
 /** The emitted modules contain only public contract data and type-only imports of the Worker. */
 export const generateContract = async (prepared: PreparedProject): Promise<void> => {
   const { directory: root, basePath: base, webApp: web } = prepared;
@@ -127,7 +152,7 @@ export const generateContract = async (prepared: PreparedProject): Promise<void>
     resource[method] = {
       name,
       ...op.http,
-      input: wireInput(op.input),
+      input: inputRules(wireInput(op.input)),
       errors: op.errors ?? [],
       invalidates: op.invalidates ?? [],
       effect: op.effect,
@@ -144,13 +169,13 @@ export const generateContract = async (prepared: PreparedProject): Promise<void>
     }
   }
   const source = [
-    "import { clientFor, type ClientOptions, type OperationInput, type OperationName, type OperationOutput } from '@arbol-ai/nube/client';",
+    "import { clientFor, type ClientInput, type ClientOptions, type OperationName, type OperationOutput } from '@arbol-ai/nube/client';",
     "import type { app } from './app';",
     `const contract=${JSON.stringify({ groups, problems, base })} as const;`,
     'export const createClient=(options:ClientOptions)=>clientFor<typeof app>()(contract,options);',
     'export type Api=ReturnType<typeof createClient>;',
     '/** What an operation takes, by its name: `Input<"createNote">`. */',
-    'export type Input<N extends OperationName<typeof app>>=OperationInput<typeof app,N>;',
+    'export type Input<N extends OperationName<typeof app>>=ClientInput<typeof app,typeof contract,N>;',
     '/** What an operation answers: `Output<"listNotes">["data"][number]` is one note of the list. */',
     'export type Output<N extends OperationName<typeof app>>=OperationOutput<typeof app,N>;',
     '',

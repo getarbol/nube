@@ -40,7 +40,8 @@ import {
   workerModule,
 } from './modules';
 import type { ApplicationModules } from './modules';
-import { cronExpression, exportsConst, readProjectModule } from './source';
+import { cronExpression, exportsConst, queueConsumer, readProjectModule } from './source';
+import type { QueueConsumer } from './source';
 
 /**
  * What `nube.config.ts` configures: the application besides its code, the
@@ -74,7 +75,7 @@ export interface ProjectOptions {
       cors?: CorsOptions;
       audiences?: readonly string[];
       oauthClient?: { redirectPaths: readonly string[] };
-      discovery?: { serverCard?: boolean; references?: boolean };
+      discovery?: { serverCard?: boolean; llmsTxt?: boolean };
     };
     webApp?: boolean;
     /** The bindings the Worker takes from its own exports, or has not in this environment. */
@@ -106,8 +107,8 @@ export interface PreparedProject {
   entrypoints: string[];
   /** Each cron module and the schedule it states as a literal, which becomes the Worker's trigger. */
   crons: { file: string; cron: string | undefined }[];
-  /** The queues the queue modules consume: the Worker's consumer triggers. */
-  queues: string[];
+  /** The queues the queue modules consume, each with the settings it states: the Worker's consumer triggers. */
+  queues: { name: string; consumer: QueueConsumer }[];
   /** The addresses the email modules are named after: the Worker's email trigger. */
   email: string[];
   /** Whether the project has `meter.ts`, whose usage the Worker consumes from the meter's queue. */
@@ -350,7 +351,11 @@ export const prepareProject = (directory: string, mode: string, project: Project
     workflows: files.workflows.map(({ name, file }) => ({ name, file, cron: cronExpression(root, file) })),
     entrypoints: files.entrypoints.map(({ file }) => file),
     crons: schedules,
-    queues: files.queues.map(({ name }) => queueName(name)),
+    queues: files.queues.map(({ name, file }) => {
+      const { deadLetterQueue, ...consumer } = queueConsumer(root, file);
+      const deadLetters = deadLetterQueue ? { deadLetterQueue: queueName(deadLetterQueue) } : {};
+      return { name: queueName(name), consumer: { ...consumer, ...deadLetters } };
+    }),
     email: files.email.flatMap(({ name }) => (name === '_default' ? [] : [name])),
     meter: modules.meter !== undefined,
     webApp,

@@ -70,7 +70,7 @@ export const presentNote = (row: NoteRow): Note => {
 
 Not `readNote`, `updateNoteData` or `processNote`: a reader knows from `archiveNote` that it
 writes, from `getNote` that it may answer nothing, and from `presentNote` that it only projects.
-`listNotes` with `listSeek` and `listOf` is in [API conventions](conventions.md#lists).
+`listNotes` with `listRange` and `listOf` is in [API conventions](conventions.md#lists).
 
 ## Keep it short and functional
 
@@ -124,7 +124,7 @@ const isSlotHeld = (bookings: Booking[], slot: Slot) => bookings.some((booking) 
    admitted parent within the invocation. Keep request data and mutable tenant clients out
    of module globals. Never cache a live revocation decision for speed.
 3. Project columns, push filters and aggregates to the store, index the tenant and sort keys,
-   and page lists by id with `listSeek`. Replace one query per row with a batch. Cap result sizes,
+   and page lists by id with `listRange`. Replace one query per row with a batch. Cap result sizes,
    concurrency, attempts and provider timeouts.
 4. Parallelize only independent, authorized calls. Keep dependencies, rate limits, locks
    and ordering explicit. Never hold a transaction over an upstream fetch. Avoid unbounded

@@ -57,7 +57,7 @@ export default defineHandler({
 ```
 
 `nube prepare` registers the `Scope` that `auth.ts` exports, so `permissions` and
-`conditionalScopes` take only those scopes and the ones `sharedScopes` lists. A string typed by
+`conditionalScopes` take only those scopes and the ones `externalScopes` lists. A string typed by
 hand, such as `'notebook:care-plan:approve'`, is a type error. A project without `auth.ts` keeps
 plain strings.
 
@@ -169,7 +169,7 @@ the permission slugs you create there.
   `notebook-editor`. WorkOS role slugs take lowercase letters, digits, `-` and `_`, no colons.
 - **A role across services** holds scopes of several namespaces, such as `workspace-admin` with the
   notebook's and the billing service's. A route that needs another service's scope lists it in
-  `sharedScopes` (below); it never asks for the other service's role.
+  `externalScopes` (below); it never asks for the other service's role.
 - **Several roles** grant the union of their scopes, where the provider allows a person several
   roles (WorkOS's "Multiple roles" setting, off by default).
 
@@ -220,7 +220,7 @@ and declare `requires` on the route. Do not mint a scope per plan. See
 ## Scopes of other services
 
 A route may require a scope another service defines, such as the directory's
-`directory:members:read`. List it exactly in `sharedScopes` in `nube.config.ts`; it is then a valid
+`directory:members:read`. List it exactly in `externalScopes` in `nube.config.ts`; it is then a valid
 `permissions` entry beside the project's own `Scope` keys. Write it as a constant in `auth.ts`
 so routes import it by name too:
 

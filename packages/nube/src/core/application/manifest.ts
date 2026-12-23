@@ -340,7 +340,7 @@ interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationSha
   /** The prefix of the service's own scopes; it matches `^[a-z][a-z0-9-]{1,63}$`. */
   namespace: string;
   /** Exact scopes issued by another service that this application's operations may require. */
-  sharedScopes?: readonly string[];
+  externalScopes?: readonly string[];
   /** The service's human name: OpenAPI `info.title`, the MCP server title and the OAuth `resource_name`. */
   title: string;
   /** What the service is for, in a sentence or two: OpenAPI `info.description`. */

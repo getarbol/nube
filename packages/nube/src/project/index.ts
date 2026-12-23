@@ -6,7 +6,7 @@ import { createWorker } from '../workers/runtime';
 import type { WorkerOptions, WorkerRuntime } from '../workers/runtime';
 import { projectHandlers } from './handlers';
 import type { ProjectEvents } from './handlers';
-import { projectFallback } from './plain-routes';
+import { projectRoutes } from './plain-routes';
 import type { PlainRoute } from './plain-routes';
 
 export type { ProjectCron, ProjectEvents } from './handlers';
@@ -55,7 +55,7 @@ export const createProjectWorker = <E, C, O extends Record<string, OperationShap
   modules: ProjectModules<E>,
   options: WorkerOptions<E> = {}
 ): WorkerRuntime<E> => {
-  const fallback = projectFallback(modules.plainRoutes, app.tokens, options, options.http?.fallback);
+  const routes = projectRoutes(modules.plainRoutes, app.tokens, options);
   const sockets = Object.entries(modules.upgrades ?? {}).map(([path, handler]) => ({
     http: { method: 'GET' as const, path },
     handler,
@@ -78,7 +78,8 @@ export const createProjectWorker = <E, C, O extends Record<string, OperationShap
   const worker = createWorker(app, {
     ...options,
     handlers: projectHandlers({ ...modules, queues: withUsageQueue(app, modules.queues) }, options.handlers),
-    http: { ...options.http, fallback, ...(sockets.length ? { upgrade } : {}) },
+    http: { ...options.http, ...(sockets.length ? { upgrade } : {}) },
+    routes,
   });
   return worker;
 };

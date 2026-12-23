@@ -88,7 +88,7 @@ tenant and client restrictions. Disable development tokens with
    `Scope.NOTES_WRITE`); an UPPER_SNAKE_CASE name maps one scope of its own, for a constraint
    such as `NOTES_READ_OWN: 'notes:read:own'`. The namespace is added in front and each entry is
    typed as its literal. `nube prepare` registers this `Scope`, so `permissions` and
-   `conditionalScopes` accept only its scopes and the `sharedScopes`.
+   `conditionalScopes` accept only its scopes and the `externalScopes`.
    [Design scopes](https://github.com/getarbol/nube/blob/main/docs/guides/scopes.md) has the action vocabulary, roles and a set of 113.
 4. Run `vp exec nube check --json` and inspect `.nube/permissions.md`. Review who holds
    each scope at the issuer separately. A declaration grants nothing.
@@ -104,7 +104,7 @@ export const Scope = defineScopes('notebook', {
 ```
 
 Declare `permissions: [Scope.NOTES_READ]` on the operation. For a scope another service
-issues, add its exact name to `sharedScopes`. Declare `conditionalScopes` for privileged
+issues, add its exact name to `externalScopes`. Declare `conditionalScopes` for privileged
 fields and enforce them in the handler against `authority.scopes`.
 
 Roles belong to the identity provider, never to the project:
@@ -112,7 +112,7 @@ Roles belong to the identity provider, never to the project:
 - Create roles there (WorkOS, Auth0, Clerk) as sets of these scope strings. Never compare a role
   name in code; ask `auth.hasPermission(Scope.X)`.
 - A role for one service holds that service's scopes and carries its name (`notebook-editor`). A
-  route that needs another service's scope lists it in `sharedScopes`, never that service's role.
+  route that needs another service's scope lists it in `externalScopes`, never that service's role.
 - There are no wildcards: `defineScopes` refuses `*`, and a token's `billing:*` matches nothing.
 - Check the actual grant. WorkOS AuthKit sessions and Connect tokens carry different claims.
   Limit roles to the scopes their holders use. The rendered JWT template has a 3,072-byte limit.
@@ -181,8 +181,8 @@ Worker's headers or body. See the [resource example](https://github.com/getarbol
   WorkOS FGA and `authzenAccess` any AuthZEN service. Never call either API from a handler, and keep
   the tenant filter in every query. See the
   [access guide](https://github.com/getarbol/nube/blob/main/docs/guides/access.md).
-- The secret an `apiKey` uses to check keys with their issuer is a Worker secret. With Secrets Store, configure `secretsStore`
-  and declare the binding with `storeSecret()` from `@arbol-ai/nube/config` in `env`.
+- The secret an `apiKey` uses to check keys with their issuer is a Worker secret, `bindings.secret()` in `env`. One the
+  account's Secrets Store keeps is named in `secretsStore: { id, secrets }`.
 
 Document the following row for each sensitive action. Record actual eligibility per environment
 and keep assignments, IDs and secret values out of the guide.

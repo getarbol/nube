@@ -45,6 +45,35 @@ The verbs are `list`, `get`, `create`, `update` and `delete`, plus a domain verb
 `archive`, `publish`) for a transition with its own effect. [Code and performance](code.md)
 names private helpers.
 
+## Fields
+
+A field has one name everywhere: camelCase in TypeScript, in JSON, in the path and in the query string, and the same words
+in snake_case in its [column](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#name-tables-and-columns).
+The end of the name says what the value is, so nobody opens the schema to find out:
+
+| Ends in                  | Holds                                                  | Example                                 |
+| ------------------------ | ------------------------------------------------------ | --------------------------------------- |
+| `Id`                     | The ID of another resource; its own is `id`            | `ownerId`                               |
+| `At`                     | An instant, RFC 3339                                   | `createdAt`, `archivedAt`               |
+| `On`                     | A day, `YYYY-MM-DD`; `birthDate` keeps its usual name  | `dueOn`                                 |
+| `By`                     | The ID of who did it                                   | `createdBy`                             |
+| `Count`                  | How many                                               | `attemptCount`                          |
+| A unit                   | A quantity in that unit                                | `sizeBytes`, `timeoutMs`, `ttlSeconds`  |
+| `Percent`                | 0 to 100                                               | `discountPercent`                       |
+| `Minor`                  | Money, an integer in the minor unit of its `currency`  | `priceMinor`                            |
+| `Url`, `Sha256`          | An absolute URL; a hash, with its algorithm            | `sourceUrl`, `contentSha256`            |
+
+- A plural is an array: `notes` holds notes, and `noteCount` says how many there are.
+- A boolean is an adjective, without `is` or `has`: `active`, `pinned`. When the moment matters too, it is an instant that
+  may be null: `archivedAt`, not `archived`. `hasMore`, in lists, is the exception.
+- `status` is where something is in its life, and `kind` which sort of thing it is. Their values are lowercase, in
+  snake_case.
+- `startsAt` and `endsAt` are planned; `startedAt` and `endedAt` happened.
+- An ID that another system gave is `externalId`, beside the `source` that gave it.
+- What is not known is `null`, never an empty string or a 0.
+- A name that a standard or a provider fixes stays in the file that reads it, which translates it once.
+- A published field never changes its name in place: a new version of the route answers the new one.
+
 ## Method, input and status
 
 | Method   | Input from                                            | Default effect | Success                                       |
@@ -67,6 +96,8 @@ outlasts the wait. A route with no `output` answers `{}`.
   not read as its kind answers `INVALID_INPUT` (400).
 - Search text is `q`, with a `maxLength`. A filter is a flat field named after what it compares:
   `status=open`, `ownerId=user_…`. Give each a description and its limits.
+- A window of time is `from` and `to`. Instants include `from` and leave out `to`; days include both. A filter on another
+  instant is `<event>After`, at it or later, and `<event>Before`: `createdAfter`, `createdBefore`.
 - A lookup by sensitive data, such as an email address, is a POST with `effect: 'read'`: URLs reach
   logs and caches.
 
@@ -129,10 +160,10 @@ export default defineHandler({
 });
 ```
 
-`listNotes` in `lib/notes.ts` reads one page with `listSeek` and `listOf`, as the
-[database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listseek-and-listof) shows in full:
+`listNotes` in `lib/notes.ts` reads one page with `listRange` and `listOf`, as the
+[database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof) shows in full:
 
-- `listSeek(query)` answers the id bounds (`{ lt }`, `{ gt }`, both or none), the order, and
+- `listRange(query)` answers the id bounds (`{ lt }`, `{ gt }`, both or none), the order, and
   `limit + 1` rows to read. `listOf(rows, query)` keeps `limit` of them, turns a page read backward
   back into the list's order and sets `hasMore`. The bounds fit Drizzle's and Prisma's where
   objects as they are; in SQL they are `id < $1`, `id > $2` and `ORDER BY id DESC LIMIT $3`.
@@ -140,7 +171,7 @@ export default defineHandler({
 - A list held whole in memory, such as a provider's complete answer, is `sliceList(items, input)`, which orders it by
   id, newest first, and cuts the page. [Workers KV](https://github.com/getarbol/nube/blob/main/docs/guides/bindings.md#keep-a-small-list-in-kv)
   pages its keys this way.
-- `listSeek(query, { order: 'asc' })` lists oldest first, for a thread or a timeline.
+- `listRange(query, { order: 'asc' })` lists oldest first, for a thread or a timeline.
 - Filters are the second argument: `input: ListQuery(NoteId, { status: t.Optional(NoteStatus) })`.
   A filter named `limit`, `startingAfter` or `endingBefore` throws.
 - `ListQuery` takes the id kind, so `startingAfter` and `endingBefore` accept only `note_…` ids, and
@@ -247,6 +278,7 @@ answered and what a caller does.
 
 - The path, file, operation ID and tool name follow the tables, or keep an existing contract.
 - Input fields have descriptions and limits; outputs are named strict projections.
+- A field's name ends as [Fields](#fields) says, and matches its column.
 - Resources carry `id` and `object` (`NoteId.schema`, `NoteId.object`); lists use `ListQuery` and `List`; every expected refusal is a
   declared error.
 - The permission is a `Scope` key; the route admits the intended actor kinds and tenant.

@@ -69,7 +69,7 @@ are intended. See [hooks and commands](toolchain.md).
 | Symptom | Inspect first |
 | --- | --- |
 | Editor cannot infer `db`, `Env` or `note` | Generated declarations, TS includes and the closest middleware import after preparation |
-| A scope is refused at build | Installed version, the `<namespace>:<resource>:<action>` form, the project's `namespace` and `sharedScopes` |
+| A scope is refused at build | Installed version, the `<namespace>:<resource>:<action>` form, the project's `namespace` and `externalScopes` |
 | 401 versus 403 | For 401 the token's `iss` against `tokens.issuer`, its `aud` for the surface, expiry and signature. For 403 its scopes, then actor kind, tenant and resource policy |
 | 503 `UPSTREAM_UNAVAILABLE` at admission | The issuer's metadata and `jwks_uri` are reachable over HTTPS and the metadata names the same issuer. Otherwise set `tokens.jwksUri` |
 | `vp dev` asks for a Cloudflare login | A binding that only runs on Cloudflare, such as Workers AI. Log in, or set `remoteBindings: false` |

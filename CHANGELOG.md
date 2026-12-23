@@ -5,6 +5,115 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Breaking, names say what they do. Nothing else changes in them:
+
+| Before                                       | Now                                                      |
+| -------------------------------------------- | -------------------------------------------------------- |
+| `sharedScopes` in `nube.config.ts`           | `externalScopes`: the scopes of other services           |
+| `discovery.references` in `nube.config.ts`   | `discovery.llmsTxt`                                      |
+| `listSeek(query)`                            | `listRange(query)`: which rows a page reads              |
+| `recordScope(kind, id)` of `/client`         | `oneAtATime(kind, id)`: writes of one record, in a queue |
+| `defaultSchema(schema, value)` of `/schemas` | `withDefault(schema, value)`                             |
+| `@arbol-ai/nube/projection`                  | `@arbol-ai/nube/names`                                   |
+| `retryAfterSeconds` of `/body`               | `retryAfterSeconds` of `/fetch`                          |
+| `rawBody`, `text` and `json()` of a webhook  | `body` and `event`                                       |
+
+Breaking, the secrets of the account's store are named once, in `secretsStore: { id, secrets: ['PAYMENTS_KEY'] }` of
+`nube.config.ts`, and each is a binding of that name. It takes the place of `secretsStore: id` with a `storeSecret()` for
+each secret in `env`.
+
+Breaking, a queue carries its Worker's name, as a Workflow does: `queues/reminders.ts` of a service named `orders` consumes
+`orders-reminders`, and `orders-staging-reminders` in an environment named `staging`. Two services of an account no longer
+share a queue because their files have the same name. A queue that exists already keeps its name when `env` binds it:
+`REMINDERS: bindings.queue({ name: 'reminders' })`.
+
+Added, a queue states how it delivers beside the code that consumes it, as a cron states its schedule:
+`export const consumer = { maxBatchSize: 10, maxRetries: 5, deadLetterQueue: 'reminders-dead' }`.
+
+Breaking, schemas have one way to say each thing: TypeBox's. Gone from `/schemas`: `LiteralUnion` (`t.Enum`), `StripObject`,
+`StrictObject`, `LooseObject` and `ExtendObject` (`t.Object` and its `additionalProperties`), `refineSchema`,
+`inspectSchema` and `urlSchema` (`t.Refine`), `normalizeSchema`, `transformSchema`, `pipeSchema` and `inputSchema`
+(`t.Codec`), and `parseInput`, `parseSchema`, `decodeInput` and `decodeSchema` (`readSchema`, or `checkSchema` to not throw).
+
+Breaking, `credentials` of `@arbol-ai/nube/workers` is gone. It read an organization's credential from a Durable Object of one
+particular shape. Read a credential where the project keeps it, and check the organization it names.
+
+Added, `@arbol-ai/nube/fetch`: `createFetch` is a `fetch` for one service that is not yours. It bounds each call in time and
+size, checks the answer against a schema, never follows a redirect with the credential, and throws an `UpstreamError` that
+callers of the API read as a standard error. See [Call a service that is not yours](docs/guides/calling-services.md).
+
+Added, `@arbol-ai/nube/encryption`: `encrypt` and `decrypt` keep in your own database the credentials your customers give you,
+as JWE that only your key opens and only for the organization that gave it. See
+[Keep a customer's credential](docs/guides/encryption.md).
+
+Added, `@arbol-ai/nube/files`: `privateFiles` signs links that open one file of an R2 bucket until they expire, and serves
+them. See [Private files](docs/guides/files.md).
+
+Added, `@arbol-ai/nube/portal`: `portalSession` is a session with a website that has no API. It keeps the site's cookies as a
+browser does, reaches only the addresses the project admits, answers each redirect, bounds each request in time and size and
+never sends a form twice. It uses `tough-cookie`, an optional dependency. See
+[A website without an API](docs/guides/provider-integrations.md#a-website-without-an-api).
+
+Added to `/workos`, `workosConnections` and `workosLogins`: the accounts an organization connected at another service and their
+logins, with WorkOS as the only record. They choose the account a call uses, ask WorkOS again when it does not answer, and
+refuse a login that is not the account's own. See
+[The accounts an organization connected](docs/guides/provider-integrations.md#the-accounts-an-organization-connected).
+
+Added, a route that changes its method or its path keeps answering where it was: a file at the former address exports the one
+it became, `export { default } from './search.get'`. See [Move a route](docs/guides/api-first.md#move-a-route).
+
+Added to `/workos`, `credentialOf(claims)`: whether a caller came by a person's session, an application they allowed, a machine
+or an API key.
+
+Added, `webhook` receives senders that do not sign with Standard Webhooks, with `verify`, `verifyHmacSignature` and
+`verifyTimestampedSignature`; checks what an event is, with `event`; and reads a secret that comes later, as a Secrets Store
+binding's does. See [Receive and send webhooks](docs/guides/webhooks.md).
+
+Added, `Timestamp`, `LanguageTag`, `TimeZone`, `Metadata` and `Nullable` to the
+[shared schemas](docs/guides/schemas-and-validation.md#shared-schemas).
+
+Added, the build admits each script written in `index.html` by its hash, in the `script-src` that `public/_headers` states: a
+script that sets the color scheme no longer needs `'unsafe-inline'`.
+
+Added, `forbiddenWords` in `nube.config.ts`: words the contract must never say, such as the name of the provider the service
+runs on. `nube check` refuses a route, an MCP tool or an error that says one. See
+[Keep the provider's name to yourself](docs/guides/provider-integrations.md#keep-the-providers-name-to-yourself).
+
+Added, how to name what the framework does not: a field by what its value is (`dueOn` for a day, `sizeBytes`, `priceMinor`),
+a window of time, and the tables, columns, indexes and constraints behind them. See
+[Fields](.agents/skills/nube/references/conventions.md#fields) and
+[Name tables and columns](docs/guides/database.md#name-tables-and-columns).
+
+Added, an API key that `apiKey` does not know counts against the address that sent it, when the project names a
+`rateLimit`: an address that keeps inventing keys waits a minute without the provider being asked. Each invented key used
+to spend a call of the provider's own limit, which every sign-in shares.
+
+Added, `operation` in what `accessToken`, `apiKey` and `principal` see: the operation a request reaches, by its name. A rule
+that compares `request.url` misses `/v1/note%73`, which reaches the same operation as `/v1/notes`.
+
+Changed, the first page of a web app asks for six files however large the app is: React and TanStack, the other packages,
+the app's own code, its styles and two small ones. A dashboard of 53 pages asked for 51. A project that states
+`codeSplitting` keeps its own.
+
+Changed, of the 100 files Cloudflare lets a browser keep without asking, the first page's come first and then those most
+pages share, where the largest came first. In that dashboard, a page opened again asks about some 20 files, not 85.
+
+Fixed, `Input<'listNotes'>` of `#nube/client` is what the client's method takes: a field with a default may be left out and
+a path field is text. It was the input the handler receives, where a default is already there.
+
+Changed, a read of `#nube/client` that fails for a moment, such as an outage or a lost connection, is asked once more. A
+declared refusal is not, and neither is a write.
+
+Added, `queryOptions` of `#nube/client` takes Query's own `skipToken` for a query that waits until the page knows what to
+ask, such as in a closed dialog.
+
+Changed, `#nube/client` holds each input's rules without its descriptions, examples and titles, which no form reads: the
+browser of a service of 117 operations downloads 24 kB of contract, compressed, where it downloaded 73.
+
+Changed, a route outside a version may live below the API's base path: `routes/api/webhooks/payments.post.ts` answers
+`POST /api/webhooks/payments`, so a webhook keeps the address its provider already calls. `/api` itself, its versions
+and its documents stay the API's. See [Receive and send webhooks](docs/guides/webhooks.md).
+
 ## 1.0.0 - 2026-12-23
 
 Nube, Spanish for "cloud", is what new services start with. It grew out of Maximus 10.3.0: `@arbol-ai/nube` and

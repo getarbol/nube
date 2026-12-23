@@ -66,7 +66,26 @@ The package root and `/schemas` export the values services publish alike, each w
 | `SignedUrl`      | A link that grants access by itself, and when it expires |
 | `NamedReference` | Another resource, by its id and name                     |
 | `PostalAddress`  | A postal address, shaped as FHIR `Address`               |
+| `Timestamp`      | An instant in RFC 3339 format, in UTC                    |
+| `LanguageTag`    | A BCP 47 language tag                                    |
+| `TimeZone`       | An IANA time zone the runtime knows                      |
+| `Metadata`       | The caller's own keys and values, as Stripe's            |
 | `EmptyInput`     | The input of an operation that takes none                |
 | `Attachment`     | The output of an HTTP operation that answers with a file |
 
 A resource's own id is an id kind from `defineId`, never `Uuid`: see [Prefixed ids](ids.md).
+
+`Nullable(schema)` also admits `null`, for a field that is always answered and may hold nothing.
+
+## Defaults, codecs and rules of your own
+
+`withDefault(NoteStatus, 'open')` gives a field a default its type knows: the caller may leave it out and the handler always
+receives it. For the rest use TypeBox itself. `t.Enum(['open', 'done'])` is a value out of a few, `t.Refine(schema, check,
+() => 'must end after it starts')` a rule JSON Schema cannot say, and `t.Codec(schema).Decode(…).Encode(…)` a value the
+handler reads in another shape. All three run wherever a schema is read.
+
+## Read what you did not write
+
+A stored record, a message of a queue or a model's answer is checked where it is read, with `@arbol-ai/nube/schemas`:
+`readSchema(Note, stored)` answers it typed or throws, and `checkSchema(Note, stored)` answers `{ success, data }` or
+`{ success, error }`. Both fill the defaults and drop the fields the schema does not name.

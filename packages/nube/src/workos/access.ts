@@ -2,20 +2,18 @@
  * Access decided by WorkOS Fine-Grained Authorization, whose subject is a person's membership of the organization and
  * whose resources are named by the project's own ids.
  */
-import { decisionOf, everyId, recordsOf } from '../access/service';
+import { decisionOf } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
 import type { AccessContext, AccessProvider } from '../core/execution/access';
 import type { Principal } from '../core/identity/principal';
-import { isRecord } from '../core/internal/checks';
-import { activeMembership, isMembershipId, secretText, workosClient } from './api';
-import type { AskWorkos, Secret } from './api';
-
-/** How many resources one page of a search holds, the most WorkOS answers. */
-const PAGE_SIZE = '100';
+import { secretText } from '../core/internal/secrets';
+import type { Secret } from '../core/internal/secrets';
+import { activeMembership, everyRecord, isMembershipId, workosClient } from './api';
+import type { AskWorkos } from './api';
 
 /** How this Worker reaches WorkOS and names what it asks. */
 export interface WorkosAccessOptions<E> {
-  /** The WorkOS API key, a Worker secret or a `storeSecret()`: `(env) => env.WORKOS_API_KEY`. */
+  /** The WorkOS API key, a Worker secret or one of a Secrets Store: `(env) => env.WORKOS_API_KEY`. */
   apiKey: (env: E) => Secret | Promise<Secret>;
   /** The permission an action is, `project:edit` for `edit` on a `project` by default. */
   permission?: (action: string, resource: string) => string;
@@ -108,29 +106,16 @@ export const workosAccess = <E = RegisteredEnv>(
       if (!membership) {
         return [];
       }
-      const query = new URLSearchParams({
-        permission_slug: permission(action.name, type),
-        parent_resource_type_slug: parent.type,
-        parent_resource_external_id: parent.id,
-        limit: PAGE_SIZE,
+      const path = `/authorization/organization_memberships/${encodeURIComponent(membership)}/resources`;
+      const children = await everyRecord(asking(context), path, {
+        mayBeAbsent: true,
+        filters: {
+          permission_slug: permission(action.name, type),
+          parent_resource_type_slug: parent.type,
+          parent_resource_external_id: parent.id,
+        },
       });
-      const ids = await everyId(async (after) => {
-        if (after) {
-          query.set('after', after);
-        }
-        const path = `/authorization/organization_memberships/${encodeURIComponent(membership)}/resources`;
-        const answer = await asking(context)(`${path}?${query}`, { mayBeAbsent: true });
-        if (!answer && after) {
-          throw new Error('WorkOS lost the list between two of its pages.');
-        }
-        const children = answer ? recordsOf(answer.data) : [];
-        const page = answer?.list_metadata;
-        return {
-          ids: children.filter((child) => child.resource_type_slug === type).map(externalId),
-          next: isRecord(page) && typeof page.after === 'string' ? page.after : undefined,
-        };
-      });
-      return ids;
+      return children.filter((child) => child.resource_type_slug === type).map(externalId);
     },
   };
 };
