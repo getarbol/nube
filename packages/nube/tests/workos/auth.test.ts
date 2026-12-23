@@ -259,6 +259,27 @@ describe('people', () => {
     });
   });
 
+  it('admits what a wildcard role covers, up to what the credential allows', async () => {
+    workos.roles = [{ slug: 'member', resource_type_slug: 'organization', permissions: ['notes:*'] }];
+    expect(await admission(await signed({ ...session, permissions: ['notes:*'] }))).toMatchObject({
+      scopes: ['notes:*'],
+    });
+    expect(await admission(await signed({ ...session, permissions: [NOTES_READ] }))).toMatchObject({
+      scopes: [NOTES_READ],
+    });
+    expect(
+      await admission(await signed({ ...consent, aud: API, scope: NOTES_READ }), { scope: NOTES_WRITE })
+    ).toBe('FORBIDDEN');
+  });
+
+  it('reads a group of namespaces only when the service names it', async () => {
+    workos.roles = [{ slug: 'member', resource_type_slug: 'organization', permissions: ['integrations:*'] }];
+    const grouped = await signed({ ...session, permissions: ['integrations:*'] });
+    expect(await admission(grouped, { scope: NOTES_READ })).toBe('FORBIDDEN');
+    const changes = { scopeGroups: ['integrations:notes'] };
+    expect(await admission(grouped, { scope: NOTES_READ, changes })).toMatchObject({ actorId: 'user_ANA' });
+  });
+
   it('counts only a role assigned to this membership in the whole organization', async () => {
     const editor = { role: { slug: 'editor' } };
     workos.assignments = [

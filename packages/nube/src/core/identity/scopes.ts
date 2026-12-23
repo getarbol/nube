@@ -14,13 +14,20 @@ const SCOPE_NAME = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*){2,}$/;
 export const isScopeName = (scope: unknown): scope is string =>
   typeof scope === 'string' && SCOPE_NAME.test(scope);
 
+/** `<namespace>:*` or `<namespace>:<resource>:*`: a grant of every scope under what it names. */
+const SCOPE_WILDCARD = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)*:\*$/;
+
+/** Whether a grant is `scope` itself or a wildcard over it. The colon is part of what a wildcard matches. */
+const covers = (grant: string, scope: string): boolean =>
+  grant === scope || (SCOPE_WILDCARD.test(grant) && scope.startsWith(grant.slice(0, -1)));
+
 /** Whether `scope` is a well-formed scope of the service whose namespace is `namespace`. */
 export const isNamespacedScope = (scope: string, namespace: string): boolean =>
   scope.startsWith(`${namespace}:`) && isScopeName(scope);
 
 /**
  * Whether granted scopes admit a requirement: any one of the required scopes, or all of them with `all`.
- * An empty requirement admits nobody.
+ * A grant may be a wildcard, `notebook:*` or `notebook:notes:*`. An empty requirement admits nobody.
  */
 export const matchesScopes = (
   required: readonly string[],
@@ -30,12 +37,44 @@ export const matchesScopes = (
   if (!required.length) {
     return false;
   }
-  const has = (scope: string) => granted.includes(scope);
+  const has = (scope: string) => granted.some((grant) => covers(grant, scope));
   if (match === 'all') {
     return required.every(has);
   }
   return match === 'any' && required.some(has);
 };
+
+/** The scopes two lists of grants share. Where one holds a wildcard, the narrower grant of the two remains. */
+export const sharedGrants = (left: readonly string[], right: readonly string[]): string[] => [
+  ...new Set(
+    left.flatMap((grant) =>
+      right.flatMap((other) => {
+        if (covers(grant, other)) {
+          return [other];
+        }
+        return covers(other, grant) ? [grant] : [];
+      })
+    )
+  ),
+];
+
+/** What one grant also gives through the group of a `<group>:<namespace>` pair. */
+const groupGrants = (grant: string, pair: string): string[] => {
+  const [group = '', namespace = ''] = pair.split(':');
+  if (grant === `${group}:*`) {
+    return [`${namespace}:*`];
+  }
+  return grant.startsWith(`${pair}:`) ? [grant.slice(group.length + 1)] : [];
+};
+
+/**
+ * The grants with those of a group of namespaces resolved to the namespaces it holds. With the pair
+ * `integrations:notebook`, `integrations:*` also grants `notebook:*`, and `integrations:notebook:notes:read`
+ * also grants `notebook:notes:read`.
+ */
+export const resolveScopeGroups = (granted: readonly string[], groups: readonly string[]): string[] => [
+  ...new Set(granted.flatMap((grant) => [grant, ...groups.flatMap((pair) => groupGrants(grant, pair))])),
+];
 
 /** A scope's name in code: UPPER_SNAKE_CASE, such as `NOTES_READ`. */
 const SCOPE_KEY = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;

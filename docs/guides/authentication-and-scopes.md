@@ -145,8 +145,13 @@ Use the same declaration on `defineHandler` and `defineTool`.
 | No scope     | `permissions: false`                                                    |
 
 Several entries require **all** by default. `scopeMatch` is `'all'` or `'any'` and applies only to
-several entries. Empty and duplicate entries are invalid. A scope matches exactly: there are no
-wildcards. `permissions: false` requires no scope and still requires a verified token.
+several entries. Empty and duplicate entries are invalid. An operation names whole scopes, never a
+wildcard. `permissions: false` requires no scope and still requires a verified token.
+
+A caller may be granted a wildcard: `notebook:*` covers every scope of the namespace and
+`notebook:notes:*` every scope under that resource. A wildcard ends in `:*`; `*`, `notebook:notes*` and
+`notebook:*:read` grant nothing. `auth.hasPermission` reads wildcards, so ask it instead of looking a scope
+up in `auth.permissions`.
 
 Omitting the declaration infers the scope from the file: a route requires
 `<namespace>:<resource>:read` when it reads and `<namespace>:<resource>:write` otherwise, where the

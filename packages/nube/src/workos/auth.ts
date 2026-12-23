@@ -9,6 +9,7 @@ import { namesIssuer, verifyAccessToken } from '../core/identity/access-tokens';
 import type { AccessTokenContext, TokenPolicy } from '../core/identity/admission';
 import { checkCacheTtl, createGrantCache } from '../core/identity/grant-cache';
 import type { Admitted, Claims } from '../core/identity/principal';
+import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
 import { isRecord, refuse } from '../core/internal/checks';
 import { sha256Hex } from '../core/internal/identifiers';
 import { activeMembership, isMembershipId, secretText, workosClient } from './api';
@@ -22,6 +23,7 @@ const USER = /^user_[A-Za-z0-9]+$/;
 const ORGANIZATION = /^org_[A-Za-z0-9]+$/;
 const CLIENT = /^client_[A-Za-z0-9]+$/;
 const API_KEY = /^[A-Za-z0-9_~-]+$/;
+const SCOPE_GROUP = /^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/;
 
 /** Whom a service admits beside machines and API keys, by the WorkOS environment it runs with. */
 export interface WorkosAuthSettings {
@@ -42,6 +44,11 @@ export interface WorkosAuthSettings {
    * applications the HTTP API admits; MCP admits whichever the person allowed.
    */
   connect?: { introspection: Readonly<Record<string, Secret>>; clients?: readonly string[] };
+  /**
+   * Groups a role may grant at once, as `<group>:<namespace>` pairs. With `integrations:notebook`, a role that holds
+   * `integrations:*` or `integrations:notebook:*` reaches the scopes of `notebook`, which keep their names.
+   */
+  scopeGroups?: readonly string[];
   /** Opt in only if a revocation can wait this long, up to 300,000. Zero, the default, asks on every request. */
   cacheTtlMs?: number;
 }
@@ -196,7 +203,11 @@ const assignedRoles = async (ask: AskWorkos, membershipId: string): Promise<stri
   });
 
 /** The caller a person is now: an active member, with what its roles still grant of what the credential allows. */
-const currentMember = async (ask: AskWorkos, person: Person): Promise<Admitted | null> => {
+const currentMember = async (
+  ask: AskWorkos,
+  person: Person,
+  groups: readonly string[]
+): Promise<Admitted | null> => {
   const { userId, organizationId, clientId, membershipId, ceiling, claims } = person;
   const [member, organizationRoles, claimedRoles] = await Promise.all([
     activeMembership(ask, { userId, organizationId }),
@@ -218,7 +229,7 @@ const currentMember = async (ask: AskWorkos, person: Person): Promise<Admitted |
     actorId: userId,
     actorKind: 'user',
     organizationId,
-    scopes: [...new Set(granted)].filter((permission) => ceiling.includes(permission)),
+    scopes: sharedGrants(resolveScopeGroups(granted, groups), resolveScopeGroups(ceiling, groups)),
     clientId,
     claims: { ...claims, sub: userId, org_id: organizationId, organization_membership_id: member.id },
   };
@@ -249,7 +260,11 @@ const currentMachine = async (ask: AskWorkos, claims: Claims): Promise<Admitted 
 };
 
 /** The caller of an API key WorkOS knows: its organization, or a member with what the key still allows. */
-const keyCaller = async (ask: AskWorkos, presented: string): Promise<Admitted | null> => {
+const keyCaller = async (
+  ask: AskWorkos,
+  presented: string,
+  groups: readonly string[]
+): Promise<Admitted | null> => {
   const answer = await ask('/api_keys/validations', { body: { value: presented } });
   const key = answer?.api_key;
   // A key issued to a registered agent acts for someone else, as a delegated token does.
@@ -269,18 +284,22 @@ const keyCaller = async (ask: AskWorkos, presented: string): Promise<Admitted | 
   }
   const isMember = owner.type === 'user' && isId(USER, owner.id) && isId(ORGANIZATION, owner.organization_id);
   return isMember
-    ? await currentMember(ask, {
-        userId: String(owner.id),
-        organizationId: String(owner.organization_id),
-        clientId,
-        ceiling: scopes,
-        claims,
-      })
+    ? await currentMember(
+        ask,
+        {
+          userId: String(owner.id),
+          organizationId: String(owner.organization_id),
+          clientId,
+          ceiling: scopes,
+          claims,
+        },
+        groups
+      )
     : null;
 };
 
 /** Refuses settings that would admit nobody, such as a variable the environment does not have. */
-const checkSettings = ({ sessions, connect, cacheTtlMs = 0 }: WorkosAuthSettings): void => {
+const checkSettings = ({ sessions, connect, scopeGroups, cacheTtlMs = 0 }: WorkosAuthSettings): void => {
   refuse(
     sessions &&
       (!sessions.issuer || !sessions.clients.length || !sessions.clients.every((id) => CLIENT.test(id))),
@@ -289,6 +308,10 @@ const checkSettings = ({ sessions, connect, cacheTtlMs = 0 }: WorkosAuthSettings
   refuse(
     connect && !Object.keys(connect.introspection).length,
     'workosAuth: connect.introspection takes the client secret of a first-party application, by its client id.'
+  );
+  refuse(
+    scopeGroups?.some((pair) => !SCOPE_GROUP.test(pair)),
+    'workosAuth: scopeGroups takes <group>:<namespace> pairs, such as integrations:notebook.'
   );
   checkCacheTtl(cacheTtlMs);
 };
@@ -325,19 +348,19 @@ export const workosAuth = <E = RegisteredEnv>(
         const key = await secretText('workosAuth: apiKey', stated.apiKey);
         return await ask(workosClient(key, AbortSignal.timeout(TIMEOUT_MS)), key);
       });
-    return { ...stated, current };
+    return { ...stated, groups: stated.scopeGroups ?? [], current };
   };
 
   return {
     async accessToken(token, context) {
-      const { sessions, connect, current } = environment(context.env);
+      const { sessions, connect, groups, current } = environment(context.env);
       refuse(
         sessions && connect && sessions.issuer === context.expected?.issuer,
         'workosAuth: sessions.issuer is the iss of a session, never the AuthKit domain that tokens.issuer names.'
       );
       if (sessions && namesIssuer(token, sessions.issuer)) {
         const person = context.surface === 'http' ? await sessionPerson(token, sessions) : null;
-        return person && (await current(token, (workos) => currentMember(workos, person)));
+        return person && (await current(token, (workos) => currentMember(workos, person, groups)));
       }
       if (!context.expected || !namesIssuer(token, context.expected.issuer)) {
         return null;
@@ -355,7 +378,7 @@ export const workosAuth = <E = RegisteredEnv>(
       return await current(token, async (workos) => {
         const [stands, member] = await Promise.all([
           consentStands(token, person.claims, connect.introspection),
-          currentMember(workos, person),
+          currentMember(workos, person, groups),
         ]);
         return stands ? member : null;
       });
@@ -365,9 +388,10 @@ export const workosAuth = <E = RegisteredEnv>(
       if (!API_KEY.test(key)) {
         return null;
       }
-      return await environment(env).current(key, async (workos, own) =>
+      const { groups, current } = environment(env);
+      return await current(key, async (workos, own) =>
         // The Worker's own key opens all of WorkOS: it is never a caller's, whatever WorkOS would answer for it.
-        (await sha256Hex(key)) === (await sha256Hex(own)) ? null : await keyCaller(workos, key)
+        (await sha256Hex(key)) === (await sha256Hex(own)) ? null : await keyCaller(workos, key, groups)
       );
     },
   };
