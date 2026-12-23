@@ -187,10 +187,13 @@ interface ReadOptions<I, O, E> {
   (input: I): ReturnType<typeof readOptions<O, E>>;
   (input: I | SkipToken): ReturnType<typeof waitingOptions<O, E>>;
 }
+/** One more try for a read that failed for a moment: a declared refusal, such as one not found, answers the same twice. */
+const retryOnce = (failures: number, error: unknown): boolean =>
+  failures < 1 && (!(error instanceof ClientError) || error.retryable);
 const readOptions = <O, E>(queryKey: readonly unknown[], ask: (signal: AbortSignal) => Promise<O>) =>
-  queryOptions<O, E>({ queryKey, queryFn: ({ signal }) => ask(signal), retry: false });
+  queryOptions<O, E>({ queryKey, queryFn: ({ signal }) => ask(signal), retry: retryOnce });
 const waitingOptions = <O, E>(queryKey: readonly unknown[]) =>
-  queryOptions<O, E>({ queryKey, queryFn: skipToken, retry: false });
+  queryOptions<O, E>({ queryKey, queryFn: skipToken, retry: retryOnce });
 
 const queries = <I, O, C extends string>(group: string, route: Description, action: Action<I, O>) => ({
   queryOptions: ((input: I | SkipToken) =>
@@ -218,7 +221,7 @@ const queries = <I, O, C extends string>(group: string, route: Description, acti
         const last = list.data.at(-1)?.id;
         return list.hasMore && typeof last === 'string' ? last : undefined;
       },
-      retry: false,
+      retry: retryOnce,
     }),
 });
 
