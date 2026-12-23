@@ -57,8 +57,9 @@ Review `.nube/permissions.md` and `.nube/errors.json` before publishing.
 A named environment's build refuses a shared binding that reaches production's data, and gives
 a Preview the Worker's own Durable Objects instead of the deployed ones. The
 [bindings guide](https://github.com/getarbol/nube/blob/main/docs/guides/bindings.md#bindings-per-environment)
-lists the rules. It cannot judge what the environment itself declares, nor inherited secrets, those
-of `secretsStore` with their value, email and paid providers: review those, and reject explicit reuse of production resources.
+lists the rules. A secret of the account's Secrets Store and a client certificate are production's too: the
+environment declares its own under the same name. The build cannot judge what the environment itself declares, nor the
+value of a Worker secret, email and paid providers: review those, and reject explicit reuse of production resources.
 Named environments need their own triggers. Disable outgoing effects by default in Previews.
 A Service Binding targets a deployed Worker. A token for a Preview alone gets 401 there.
 Never broaden production audiences to make a Preview pass. A Preview deploy dry run that reports

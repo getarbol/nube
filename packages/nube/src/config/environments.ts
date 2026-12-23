@@ -2,6 +2,8 @@
  * The `environments` of `nube.config.ts`: what each one changes over the shared options, by the Vite
  * mode that builds it. Production and development only override.
  */
+import { bindings } from 'cf/config';
+
 import { isKebabCase, isRecord } from '../core/internal/checks';
 import type { EnvironmentOptions, NubeOptions, Phase } from './options';
 
@@ -19,8 +21,9 @@ export const isPreview = ({ name, apart }: Pick<Environment, 'name' | 'apart'>):
 const SHARED_ALONE = ['name', 'namespace', 'environments'] as const;
 
 /**
- * The kinds of binding that name no data of production's, which an environment apart inherits as they are. Any
- * other, and any kind Cloudflare adds, is refused until the environment states its own.
+ * The kinds of binding that name nothing of production's, neither its data nor what it proves itself with, which an
+ * environment apart inherits as they are: a Worker secret has a value of its own in each, and an OIDC token says that a
+ * Preview asked for it. Any other, and any kind Cloudflare adds, is refused until the environment states its own.
  */
 const INHERITED: ReadonlySet<string> = new Set([
   'ai',
@@ -33,13 +36,11 @@ const INHERITED: ReadonlySet<string> = new Set([
   'json',
   'logfwdr',
   'media',
-  'mtls-certificate',
   'oidc-token',
   'otlp',
   'rate-limit',
   'realtime-kit',
   'secret',
-  'secrets-store-secret',
   'send-email',
   'stream',
   'text',
@@ -49,6 +50,16 @@ const INHERITED: ReadonlySet<string> = new Set([
 
 /** The stores a deployment creates for each Worker when the binding names none. */
 const CREATED: ReadonlySet<string> = new Set(['d1', 'kv', 'r2']);
+
+/**
+ * The kinds that carry a credential's one value, whichever environment binds them: a Preview that inherits one acts as
+ * production does. https://developers.cloudflare.com/workers/previews/resources/ (read on 2026-12-23) has a Preview
+ * name another secret and another certificate.
+ */
+const CREDENTIALS: Readonly<Record<string, string>> = {
+  'mtls-certificate': "the shared client certificate, which production's Worker is known by",
+  'secrets-store-secret': "a shared secret of the account's Secrets Store, with the value production reads",
+};
 
 /** Whether a binding reaches a class or an entrypoint this service's own Worker exports. */
 export const reachesOwnExport = (binding: unknown, service: string): boolean => {
@@ -82,7 +93,7 @@ const productionOwns = (binding: unknown, service: string): string | undefined =
   if (kind === 'd1' || kind === 'kv' || kind === 'hyperdrive') {
     return `the shared ${kind} store, which holds production's data`;
   }
-  return `the shared ${kind} binding, which reaches production's`;
+  return CREDENTIALS[kind] ?? `the shared ${kind} binding, which reaches production's`;
 };
 
 /** The options an environment builds with, and how it stands beside production. */
@@ -111,6 +122,33 @@ export const environmentName = (phase: Phase, mode: string | undefined): string 
 const bindingKind = (binding: unknown): string | undefined =>
   isRecord(binding) && typeof binding.type === 'string' ? binding.type : undefined;
 
+/** The options with the secrets they name of the account's Secrets Store among their bindings, each under its own name. */
+const withStoredSecrets = <Stated extends EnvironmentOptions>({
+  secretsStore,
+  ...options
+}: Stated): Omit<Stated, 'secretsStore'> => {
+  if (!secretsStore) {
+    return options;
+  }
+  const { id: storeId, secrets } = secretsStore;
+  const { env = {} } = options;
+  const taken = secrets.find((name) => Object.hasOwn(env, name));
+  if (taken !== undefined) {
+    throw new TypeError(
+      `${taken} is in env and in secretsStore.secrets of nube.config.ts: keep one of them.`
+    );
+  }
+  const stored = secrets.map((secretName) => [
+    secretName,
+    bindings.secretsStoreSecret({ storeId, secretName }),
+  ]);
+  return { ...options, env: { ...env, ...Object.fromEntries(stored) } };
+};
+
+/** An R2 bucket the shared bindings name: production's, which an environment apart names for itself. */
+const isNamedBucket = (binding: unknown): binding is { name: string } =>
+  bindingKind(binding) === 'r2' && typeof (binding as { name?: unknown }).name === 'string';
+
 /**
  * The bindings of an environment apart: its own, and of the shared ones it leaves alone, an R2 bucket under
  * the environment's name (`notes-documents-preview`) and every other binding as it is.
@@ -122,21 +160,22 @@ const bindingsApart = (
   service: string
 ): NubeOptions['env'] => {
   const inherited = Object.entries(sharedEnv ?? {}).filter(([key]) => !Object.hasOwn(own ?? {}, key));
-  const kept = inherited.map(([key, binding]): [string, unknown] => {
-    const r2 = binding as Record<string, unknown>;
-    if (bindingKind(r2) === 'r2' && typeof r2.name === 'string') {
-      return [key, { ...r2, name: `${r2.name}-${environment}` }];
-    }
-    const owned = productionOwns(binding, service);
-    if (owned !== undefined) {
-      throw new TypeError(
-        `environments.${environment}: ${key} is ${owned}. Declare the environment's own ${key} in environments.${environment}.env, or ${key}: false to leave it out.`
-      );
-    }
-    return [key, binding];
+  const refused = inherited.flatMap(([key, binding]) => {
+    const owned = isNamedBucket(binding) ? undefined : productionOwns(binding, service);
+    return owned === undefined
+      ? []
+      : [
+          `environments.${environment}: ${key} is ${owned}. Declare the environment's own ${key} in environments.${environment}.env, or ${key}: false to leave it out.`,
+        ];
   });
-  const keptBindings = Object.fromEntries(kept);
-  return { ...keptBindings, ...own } as NubeOptions['env'];
+  if (refused.length) {
+    throw new TypeError(refused.join('\n'));
+  }
+  const kept = inherited.map(([key, binding]): [string, unknown] => [
+    key,
+    isNamedBucket(binding) ? { ...binding, name: `${binding.name}-${environment}` } : binding,
+  ]);
+  return { ...Object.fromEntries(kept), ...own } as NubeOptions['env'];
 };
 
 /** Refuses an environment whose name no build could take, and an origin stated for the Previews. */
@@ -202,7 +241,7 @@ const inheritedOptions = (stated: NubeOptions): NubeOptions => {
 
 /** The options a build of `name` follows, for the Worker production deploys as `service`. */
 export const resolveEnvironment = (options: NubeOptions, name: string, service: string): Environment => {
-  const { environments = {}, ...sharedOptions } = options;
+  const { environments = {}, ...stated } = options;
   checkEnvironments(environments);
   const apart = name !== 'production' && name !== 'development';
   const own = Object.hasOwn(environments, name) ? environments[name] : undefined;
@@ -212,15 +251,19 @@ export const resolveEnvironment = (options: NubeOptions, name: string, service: 
     );
   }
   if (own === undefined) {
-    return { name, options: sharedOptions, apart: false, ownOrigin: false };
+    return { name, options: withStoredSecrets(stated), apart: false, ownOrigin: false };
   }
   checkStated(name, own);
+  const ownOptions = withStoredSecrets(own);
+  // The secrets an environment names take the place of the shared ones: it reads those alone.
+  const { secretsStore: _secretsStore, ...unstored } = stated;
+  const sharedOptions = own.secretsStore ? unstored : withStoredSecrets(stated);
   const env = apart
-    ? bindingsApart(sharedOptions.env, own.env, name, service)
-    : { ...sharedOptions.env, ...own.env };
+    ? bindingsApart(sharedOptions.env, ownOptions.env, name, service)
+    : { ...sharedOptions.env, ...ownOptions.env };
   const merged: NubeOptions = {
     ...(apart ? inheritedOptions(sharedOptions) : sharedOptions),
-    ...own,
+    ...ownOptions,
     env,
     ...environmentTokens(sharedOptions, own, apart),
   };

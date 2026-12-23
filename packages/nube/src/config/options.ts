@@ -284,30 +284,13 @@ export const developmentToken = (options: NubeOptions): TokenDevelopment | undef
   return development === false ? undefined : { binding: 'DEVELOPMENT_TOKEN', ...development };
 };
 
-/** The secrets of the account's Secrets Store the Worker reads, each bound under its own name. */
-const storedSecrets = ({ env = {}, secretsStore }: NubeOptions): Record<string, unknown> => {
-  if (!secretsStore) {
-    return {};
-  }
-  const { id: storeId, secrets } = secretsStore;
-  const taken = secrets.find((name) => Object.hasOwn(env, name));
-  if (taken !== undefined) {
-    throw new TypeError(
-      `${taken} is in env and in secretsStore.secrets of nube.config.ts: keep one of them.`
-    );
-  }
-  return Object.fromEntries(
-    secrets.map((secretName) => [secretName, bindings.secretsStoreSecret({ storeId, secretName })])
-  );
-};
-
 /**
  * The Worker's bindings in a phase: the declared ones and, under `vp dev` alone, the development token, whose
  * name no declared binding can take.
  */
 const workerEnv = (options: NubeOptions, phase: Phase): Record<string, unknown> => {
   const stated = Object.entries(options.env ?? {}).filter(([, binding]) => binding);
-  const declared = { ...Object.fromEntries(stated), ...storedSecrets(options) };
+  const declared = Object.fromEntries(stated);
   const development = developmentToken(options);
   if (development && Object.hasOwn(declared, development.binding)) {
     throw new TypeError(
