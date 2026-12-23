@@ -2,7 +2,7 @@
  * What `.build()` refuses: every rule an application and each operation keep, each a TypeError whose message
  * names the rule. One valid notes service is changed one field at a time.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';
@@ -201,5 +201,21 @@ describe('defineApp', () => {
 
   it.each([['ListNotes'], ['fetch'], ['then']])('refuses the operation name %s', (name) => {
     expect(() => build({}, {}, name)).toThrow(/use a camelCase name of up to 100 characters/);
+  });
+});
+
+describe('defineApp in the bundle of a build', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('leaves out the checks the build already made, and only those of that bundle', () => {
+    const broken = { origin: 'http://notes.example.test' };
+    vi.stubGlobal('NUBE_APPLICATION_CHECKED', true);
+    expect(Object.keys(build(broken).operations)).toStrictEqual(['listNotes']);
+    vi.stubGlobal('NUBE_APPLICATION_CHECKED', false);
+    expect(() => build(broken)).toThrow('Application origin must use HTTPS.');
+    vi.unstubAllGlobals();
+    expect(() => build(broken)).toThrow('Application origin must use HTTPS.');
   });
 });

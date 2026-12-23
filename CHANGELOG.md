@@ -14,6 +14,11 @@ resource, wherever a caller's scopes are checked. `scopeGroups` in `workosAuth` 
 `integrations:*`, cover several services. An operation still requires whole scopes. See
 [Declare required scopes](docs/guides/authentication-and-scopes.md#declare-required-scopes).
 
+Changed, a Worker does less to start: `vp build` checks every rule of the application, and the Worker it bundles no
+longer checks them again each time it starts. A project of 113 routes started with about 40% less work, measured in
+workerd; the fewer the routes, the smaller the difference. Cloudflare refuses a deployment that takes more than a second
+of CPU to start (error 10021). Nothing to configure, and `vp dev`, `vp test` and `nube check` check as before.
+
 Added, callers who sign in with WorkOS:
 
 - `workosAuth` from `@arbol-ai/nube/workos` is the whole `verifier.ts` of a service whose callers use WorkOS: AuthKit

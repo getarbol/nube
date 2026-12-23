@@ -119,11 +119,19 @@ const admits = (schema: TSchema, value: unknown) => value === undefined || Value
 /** Whether a list names each item once. */
 const distinct = (list: readonly unknown[]) => new Set(list).size === list.length;
 
-/** Checks an application against every rule `.build()` enforces, then hands it back unchanged. */
+/** What Nube's plugin writes into the bundle `vp build` makes of a project's Worker, and nothing else sets. */
+type BuiltWorker = { NUBE_APPLICATION_CHECKED?: boolean };
+
+/**
+ * Checks an application against every rule `.build()` enforces, then hands it back unchanged. A built Worker carries
+ * no checks: its build made them on this very application, and Cloudflare gives it one second of CPU to start.
+ */
 export const defineApp =
   <Env, C>() =>
   <const Ops extends Record<string, OperationShape>>(manifest: AppManifest<Env, C, Ops>) => {
-    checkApplication(manifest);
+    if ((globalThis as BuiltWorker).NUBE_APPLICATION_CHECKED !== true) {
+      checkApplication(manifest);
+    }
     return manifest;
   };
 
