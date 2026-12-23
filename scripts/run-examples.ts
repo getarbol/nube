@@ -114,7 +114,7 @@ try {
     'POST /api/v1/orders',
     'workflow fulfil-order',
     'step book the carrier',
-    'queue notifications',
+    'queue orders-notifications',
     'cron nightly-summary',
     'tools/call get_order',
   ];
