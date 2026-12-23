@@ -5,6 +5,9 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Removed, `credentials` of `@arbol-ai/nube/workers`, which read an organization's credential from a Durable Object of one
+particular shape. Read a credential where the project keeps it, and check the organization it names.
+
 Fixed, `Input<'listNotes'>` of `#nube/client` is what the client's method takes: a field with a default may be left out and
 a path field is text. It was the input the handler receives, where a default is already there.
 
