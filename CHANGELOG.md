@@ -5,6 +5,49 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Breaking, names say what they do. Nothing else changes in them:
+
+| Before                                       | Now                                                      |
+| -------------------------------------------- | -------------------------------------------------------- |
+| `storeSecret()` in `nube.config.ts`          | `accountSecret()`: a secret of the account's store       |
+| `sharedScopes` in `nube.config.ts`           | `externalScopes`: the scopes of other services           |
+| `discovery.references` in `nube.config.ts`   | `discovery.llmsTxt`                                      |
+| `listSeek(query)`                            | `listRange(query)`: which rows a page reads              |
+| `recordScope(kind, id)` of `/client`         | `oneAtATime(kind, id)`: writes of one record, in a queue |
+| `defaultSchema(schema, value)` of `/schemas` | `withDefault(schema, value)`                             |
+| `@arbol-ai/nube/projection`                  | `@arbol-ai/nube/names`                                   |
+| `retryAfterSeconds` of `/body`               | `retryAfterSeconds` of `/fetch`                          |
+| `rawBody`, `text` and `json()` of a webhook  | `body` and `event`                                       |
+
+Breaking, schemas have one way to say each thing: TypeBox's. Gone from `/schemas`: `LiteralUnion` (`t.Enum`), `StripObject`,
+`StrictObject`, `LooseObject` and `ExtendObject` (`t.Object` and its `additionalProperties`), `refineSchema`,
+`inspectSchema` and `urlSchema` (`t.Refine`), `normalizeSchema`, `transformSchema`, `pipeSchema` and `inputSchema`
+(`t.Codec`), and `parseInput`, `parseSchema`, `decodeInput` and `decodeSchema` (`readSchema`, or `checkSchema` to not throw).
+
+Breaking, `credentials` of `@arbol-ai/nube/workers` is gone. It read an organization's credential from a Durable Object of one
+particular shape. Read a credential where the project keeps it, and check the organization it names.
+
+Added, `@arbol-ai/nube/fetch`: `createFetch` is a `fetch` for one service that is not yours. It bounds each call in time and
+size, checks the answer against a schema, never follows a redirect with the credential, and throws an `UpstreamError` that
+callers of the API read as a standard error. See [Call a service that is not yours](docs/guides/calling-services.md).
+
+Added, `@arbol-ai/nube/files`: `privateFiles` signs links that open one file of an R2 bucket until they expire, and serves
+them. See [Private files](docs/guides/files.md).
+
+Added, `webhook` receives senders that do not sign with Standard Webhooks, with `verify`, `verifyHmacSignature` and
+`verifyTimestampedSignature`; checks what an event is, with `event`; and reads a secret that comes later, as a Secrets Store
+binding's does. See [Receive and send webhooks](docs/guides/webhooks.md).
+
+Added, `Timestamp`, `LanguageTag`, `TimeZone`, `Metadata` and `Nullable` to the
+[shared schemas](docs/guides/schemas-and-validation.md#shared-schemas).
+
+Added, the build admits each script written in `index.html` by its hash, in the `script-src` that `public/_headers` states: a
+script that sets the color scheme no longer needs `'unsafe-inline'`.
+
+Added, `forbiddenWords` in `nube.config.ts`: words the contract must never say, such as the name of the provider the service
+runs on. `nube check` refuses a route, an MCP tool or an error that says one. See
+[Keep the provider's name to yourself](docs/guides/provider-integrations.md#keep-the-providers-name-to-yourself).
+
 Added, an API key that `apiKey` does not know counts against the address that sent it, when the project names a
 `rateLimit`: an address that keeps inventing keys waits a minute without the provider being asked. Each invented key used
 to spend a call of the provider's own limit, which every sign-in shares.
@@ -12,19 +55,12 @@ to spend a call of the provider's own limit, which every sign-in shares.
 Added, `operation` in what `accessToken`, `apiKey` and `principal` see: the operation a request reaches, by its name. A rule
 that compares `request.url` misses `/v1/note%73`, which reaches the same operation as `/v1/notes`.
 
-Added, `privateNames` in `nube.config.ts`: names the service keeps to itself, such as the provider it runs on. `nube check`
-refuses a route, an MCP tool or an error whose contract says one. See
-[Keep the provider's name to yourself](docs/guides/provider-integrations.md#keep-the-providers-name-to-yourself).
-
 Changed, the first page of a web app asks for six files however large the app is: React and TanStack, the other packages,
 the app's own code, its styles and two small ones. A dashboard of 53 pages asked for 51. A project that states
 `codeSplitting` keeps its own.
 
 Changed, of the 100 files Cloudflare lets a browser keep without asking, the first page's come first and then those most
 pages share, where the largest came first. In that dashboard, a page opened again asks about some 20 files, not 85.
-
-Removed, `credentials` of `@arbol-ai/nube/workers`, which read an organization's credential from a Durable Object of one
-particular shape. Read a credential where the project keeps it, and check the organization it names.
 
 Fixed, `Input<'listNotes'>` of `#nube/client` is what the client's method takes: a field with a default may be left out and
 a path field is text. It was the input the handler receives, where a default is already there.

@@ -59,7 +59,6 @@ export type {
 export { Type, Type as t } from 'typebox';
 export type { Static, TSchema } from 'typebox';
 export type { SchemaKeywords } from './core/schemas/json-schema';
-export { parseInput, parseSchema } from './core/schemas/validation';
 export { EmptyInput, OrganizationId, Uuid } from './schemas';
 export { defineId } from './core/schemas/ids';
 export type { IdKind, TypeId } from './core/schemas/ids';
@@ -68,18 +67,23 @@ export {
   EmailAddress,
   HexColor,
   HttpsUrl,
+  LanguageTag,
+  Metadata,
   NamedReference,
+  Nullable,
   PhoneNumber,
   PostalAddress,
   SignedUrl,
+  Timestamp,
+  TimeZone,
 } from './core/schemas/fields';
 export type { TDeleted } from './core/schemas/fields';
-export { List, ListQuery, ListLimit, listOf, listSeek, sliceList } from './core/schemas/pagination';
+export { List, ListQuery, ListLimit, listOf, listRange, sliceList } from './core/schemas/pagination';
 export type {
   ListIdSchema,
   ListOrder,
   ListQueryFields,
-  ListSeek,
+  ListRange,
   TList,
   TListQuery,
 } from './core/schemas/pagination';
@@ -140,7 +144,7 @@ export type {
   ResourceName,
 } from './core/execution/access';
 
-// HTTP: the handler and its plain routes. Bounded body readers and safe destinations are in `/body`.
+// HTTP: the handler and its plain routes. Bounded body readers are in `/body`.
 export { createHttpHandler } from './core/http/dispatcher';
 export type { HttpOptions, HttpTransport, HttpRoute, RouteContext } from './core/http/dispatcher';
 

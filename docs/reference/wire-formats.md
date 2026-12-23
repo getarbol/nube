@@ -75,7 +75,7 @@ errors.
 | `/.well-known/oauth-protected-resource/api` | RFC 9728                          | When Nube verifies the API's tokens                |
 | `/mcp/server-card`                          | MCP Server Card (SEP-2127)        | With MCP; `discovery.serverCard: false` stops      |
 | `/oauth/client.json`                        | OAuth Client ID Metadata Document | In a web app; `discovery.oauthClient: false`       |
-| `/api/llms.txt`, `/api/operations/<id>.md`  | Markdown references for agents    | `discovery.references: false` stops                |
+| `/api/llms.txt`, `/api/operations/<id>.md`  | Markdown references for agents    | `discovery.llmsTxt: false` stops                   |
 
 Every one is public. The metadata, the Server Card and the client document are readable from any origin;
 the Markdown references are not. The Server Card and the client document carry

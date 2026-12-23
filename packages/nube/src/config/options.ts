@@ -50,7 +50,7 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   /** The prefix of the project's own scopes; by default, its name. */
   namespace?: string;
   /** Exact scopes issued by another service that the project's routes and tools may require. */
-  sharedScopes?: readonly string[];
+  externalScopes?: readonly string[];
   /** The human name OpenAPI, the MCP server and OAuth discovery show; by default, the name. */
   title?: string;
   /** What the service is for, in a sentence or two, which OpenAPI publishes as `info.description`. */
@@ -69,7 +69,7 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   discovery?: {
     serverCard?: boolean;
     oauthClient?: boolean | { redirectPaths: readonly string[] };
-    references?: boolean;
+    llmsTxt?: boolean;
   };
   /**
    * What each group of routes holds, by the group's name, which OpenAPI publishes as its tag's description:
@@ -82,7 +82,7 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
    * Names the service keeps to itself, such as the provider it runs on: `['acme', 'acme cloud']`. `nube check` refuses a
    * route, a tool or an error whose contract says one.
    */
-  privateNames?: readonly string[];
+  forbiddenWords?: readonly string[];
   /**
    * The production HTTPS origin: the custom domain, route or `workers.dev` subdomain production is served at,
    * and the base of the web app's OAuth redirect URIs. At runtime the Worker names the origin each request
@@ -118,7 +118,7 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
    * editor that attaches to it, such as 9229, or `false` for no debugger. `/__debug` opens it wherever it is.
    */
   inspectorPort?: number | false;
-  /** The account's Secrets Store, by its id: the store `storeSecret()` bindings read their secrets from. */
+  /** The account's Secrets Store, by its id: the store `accountSecret()` bindings read their secrets from. */
   secretsStore?: string;
   /**
    * What each environment changes over these options, by its name, which is the Vite mode that builds it: `vp
@@ -155,14 +155,14 @@ const SERVICE_NAME = { min: 2, max: 63 };
 const NUBE_KEYS = new Set<string>([
   'name',
   'namespace',
-  'sharedScopes',
+  'externalScopes',
   'title',
   'description',
   'icon',
   'discovery',
   'groups',
   'version',
-  'privateNames',
+  'forbiddenWords',
   'origin',
   'tokens',
   'http',
@@ -282,19 +282,19 @@ export const developmentToken = (options: NubeOptions): TokenDevelopment | undef
 
 /**
  * A secret of the account's Secrets Store that names no store of its own: read from `secretsStore`, under
- * its binding's name unless it names another. `storeSecret()` writes such a binding.
+ * its binding's name unless it names another. `accountSecret()` writes such a binding.
  */
-export const storeSecret = (secretName?: string): ReturnType<typeof bindings.secretsStoreSecret> =>
+export const accountSecret = (secretName?: string): ReturnType<typeof bindings.secretsStoreSecret> =>
   bindings.secretsStoreSecret({ storeId: '', secretName: secretName ?? '' });
 
-/** A `storeSecret()` binding with the store and the name it left out; any other binding as it is. */
-const storeSecretBinding = (key: string, binding: unknown, secretsStore: string | undefined): unknown => {
+/** A `accountSecret()` binding with the store and the name it left out; any other binding as it is. */
+const accountSecretBinding = (key: string, binding: unknown, secretsStore: string | undefined): unknown => {
   if (!isRecord(binding) || binding.type !== 'secrets-store-secret' || binding.storeId !== '') {
     return binding;
   }
   if (typeof secretsStore !== 'string' || !secretsStore) {
     throw new TypeError(
-      `${key}: storeSecret() reads the Secrets Store that secretsStore names by its id in nube.config.ts.`
+      `${key}: accountSecret() reads the Secrets Store that secretsStore names by its id in nube.config.ts.`
     );
   }
   const named = typeof binding.secretName === 'string' ? binding.secretName : '';
@@ -309,7 +309,7 @@ const workerEnv = (options: NubeOptions, phase: Phase): Record<string, unknown> 
   const declared = Object.fromEntries(
     Object.entries(options.env ?? {})
       .filter(([, binding]) => binding)
-      .map(([key, binding]) => [key, storeSecretBinding(key, binding, options.secretsStore)])
+      .map(([key, binding]) => [key, accountSecretBinding(key, binding, options.secretsStore)])
   );
   const development = developmentToken(options);
   if (development && Object.hasOwn(declared, development.binding)) {
@@ -385,8 +385,8 @@ const servedPaths = ({ http }: NubeOptions) => ({
 const workerHttp = (root: string, options: NubeOptions): ProjectOptions['worker']['http'] => {
   const { cors, audiences = [] } = options.http ?? {};
   const redirectPaths = oauthClientPaths(root, options.discovery);
-  const { serverCard = true, references = true } = options.discovery ?? {};
-  const discovery = { ...(serverCard ? {} : { serverCard }), ...(references ? {} : { references }) };
+  const { serverCard = true, llmsTxt = true } = options.discovery ?? {};
+  const discovery = { ...(serverCard ? {} : { serverCard }), ...(llmsTxt ? {} : { llmsTxt }) };
   return {
     ...servedPaths(options),
     ...(cors ? { cors } : {}),
@@ -421,7 +421,7 @@ export const projectOptions = (
       namespace: options.namespace ?? name,
       title: options.title ?? name,
       ...defined({
-        sharedScopes: options.sharedScopes,
+        externalScopes: options.externalScopes,
         description: options.description,
         icon,
         groups: options.groups,

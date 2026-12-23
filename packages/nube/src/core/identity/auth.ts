@@ -23,14 +23,14 @@ export type Requirement =
   | { any: readonly string[]; all?: never };
 /** What an operation's `permission` names. */
 export type Permission = Requirement;
-/** The scopes of other services the project accepts: `sharedScopes` in `nube.config.ts`. */
+/** The scopes of other services the project accepts: `externalScopes` in `nube.config.ts`. */
 type SharedScope = NubeRegister extends {
-  application: { sharedScopes: readonly (infer S extends string)[] };
+  application: { externalScopes: readonly (infer S extends string)[] };
 }
   ? S
   : never;
 /**
- * A scope an operation may require: one `auth.ts` names with `defineScopes`, or one `sharedScopes` lists. Any
+ * A scope an operation may require: one `auth.ts` names with `defineScopes`, or one `externalScopes` lists. Any
  * scope when the project registers none, as in a test.
  */
 export type ScopeName = NubeRegister extends { scopes: infer S extends Record<string, string> }

@@ -74,7 +74,7 @@ export interface ProjectOptions {
       cors?: CorsOptions;
       audiences?: readonly string[];
       oauthClient?: { redirectPaths: readonly string[] };
-      discovery?: { serverCard?: boolean; references?: boolean };
+      discovery?: { serverCard?: boolean; llmsTxt?: boolean };
     };
     webApp?: boolean;
     /** The bindings the Worker takes from its own exports, or has not in this environment. */

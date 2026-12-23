@@ -46,7 +46,7 @@ For Drizzle, take column schemas from `createSelectSchema(notes, { title: (title
 of `drizzle-orm/typebox` and build `Note` with `t.Object({ id: NoteId.schema, object: NoteId.object, … }, { $id: 'Note' })`.
 Declare a timestamp as `t.String({ format: 'date-time' })` and answer `toISOString()`: the integration reads it as a `Date`.
 Derive input with `t.Pick`, `t.Omit` and `t.Partial`. Never spread a database row into a response.
-For lists use `ListQuery`, `List` and `listSeek` with `listOf` (or `sliceList` in memory); the
+For lists use `ListQuery`, `List` and `listRange` with `listOf` (or `sliceList` in memory); the
 [API conventions](conventions.md#lists) show the route and the query.
 
 ## Choose the narrowest place to load data
@@ -163,9 +163,10 @@ callback, a landing page. Never put business data there. `defineHandler` outside
 one, stop the build. The folder is the address, below `/api` too: a webhook a provider already calls at
 `/api/webhooks/payments` stays there as `routes/api/webhooks/payments.post.ts`.
 
-For a webhook, export `webhook({ secret, handle })` from `@arbol-ai/nube/webhook`, which speaks Standard Webhooks alone
-and verifies the signature before `handle` runs. For a sender with a scheme of its own, verify the raw bytes with its
-SDK. Read the secret from the environment and validate the verified event before persisting it.
+For a webhook, export `webhook({ secret, event, handle })` from `@arbol-ai/nube/webhook`: it verifies the Standard Webhooks
+signature and checks the body against `event` before `handle` runs. For a sender with a signature of its own, give `verify`
+in place of `secret`, with `verifyHmacSignature` or `verifyTimestampedSignature`. For a private file, export the `serve` of
+`privateFiles` from `@arbol-ai/nube/files`.
 
 ## Review the boundary
 

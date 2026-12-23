@@ -5,7 +5,7 @@
  * previous one. Ids sort by when they were made (`defineId`), so a list ordered by id is ordered by time,
  * and an id keeps its place after its item is deleted: there is no cursor to encode, tamper with or expire.
  *
- * `ListQuery` and `List` are the two schemas of a list route, its input and its output. `listSeek` says which
+ * `ListQuery` and `List` are the two schemas of a list route, its input and its output. `listRange` says which
  * rows to read from a database and `listOf` makes the list from them; `sliceList` cuts the list from items
  * held in memory. Each `List` is a named schema, so an OpenAPI document carries it
  * once as `#/components/schemas/<name>` and every SDK generated from it shares its type.
@@ -25,7 +25,7 @@ import type {
 
 import { refuse } from '../internal/checks';
 import type { IdKind } from './ids';
-import { defaultSchema } from './input';
+import { withDefault } from './input';
 
 /** A public schema name: an SDK type in every language generated from the document. */
 const LIST_ID = /^[A-Z][A-Za-z0-9]{0,127}$/;
@@ -47,7 +47,7 @@ export const ListLimit = (
     !(Number.isInteger(maximum) && Number.isInteger(fallback) && fallback >= 1 && fallback <= maximum),
     'A list limit has an integer default from 1 to its integer maximum.'
   );
-  const limit = defaultSchema(
+  const limit = withDefault(
     Type.Integer({
       minimum: 1,
       maximum,
@@ -175,11 +175,11 @@ export const List = <Item extends TSchema>(item: Item, options: { $id?: string }
   return list;
 };
 
-/** Which rows of a list to read from a store, as `listSeek` states them. */
-export interface ListSeek<Id extends string = string> {
+/** Which rows of a list to read from a store, as `listRange` states them. */
+export interface ListRange<Id extends string = string> {
   /**
    * The bounds on the id: `lt`, `gt`, both, or neither for the first page. It fits Drizzle's and Prisma's
-   * where objects as it is (`where: { organizationId, id: seek.id }`), or `id < $1` and `id > $2` in SQL.
+   * where objects as it is (`where: { organizationId, id: range.id }`), or `id < $1` and `id > $2` in SQL.
    */
   id: { lt?: Id; gt?: Id };
   /** The order to read rows in: the list's own, or its reverse for a page asked with `endingBefore` only. */
@@ -199,18 +199,18 @@ const readsBackward = (query: ListQuery<string>) =>
  * between them. The ids need not belong to a stored item, so a page asked after a deleted item still answers.
  *
  * @example
- * const seek = listSeek(query);
+ * const range = listRange(query);
  * const rows = await db.query.notes.findMany({
- *   where: { organizationId, id: seek.id },
- *   orderBy: { id: seek.order },
- *   limit: seek.limit,
+ *   where: { organizationId, id: range.id },
+ *   orderBy: { id: range.order },
+ *   limit: range.limit,
  * });
  * return listOf(rows, query);
  */
-export const listSeek = <Id extends string>(
+export const listRange = <Id extends string>(
   query: ListQuery<Id>,
   options: { order?: ListOrder } = {}
-): ListSeek<Id> => {
+): ListRange<Id> => {
   const order = options.order ?? 'desc';
   const id: { lt?: Id; gt?: Id } = {};
   if (query.startingAfter !== undefined) {
@@ -225,7 +225,7 @@ export const listSeek = <Id extends string>(
 };
 
 /**
- * The page of a list from the rows read with `listSeek(query)`: at most `limit` of them, in the list's
+ * The page of a list from the rows read with `listRange(query)`: at most `limit` of them, in the list's
  * order, and whether more remain.
  */
 export const listOf = <Item>(rows: readonly Item[], query: ListQuery<string>): List<Item> => {
@@ -240,7 +240,7 @@ export const listOf = <Item>(rows: readonly Item[], query: ListQuery<string>): L
 
 /**
  * A page of a list held whole in memory, such as one a provider answers complete: its items ordered by id,
- * newest first unless `order` is `asc`, then cut as `listSeek` and `listOf` cut a database list. Ids compare
+ * newest first unless `order` is `asc`, then cut as `listRange` and `listOf` cut a database list. Ids compare
  * as text, code unit by code unit, the same in every runtime.
  */
 export const sliceList = <Item extends { readonly id: string }>(
@@ -248,7 +248,7 @@ export const sliceList = <Item extends { readonly id: string }>(
   query: ListQuery<string>,
   options: { order?: ListOrder } = {}
 ): List<Item> => {
-  const { id, order, limit } = listSeek(query, options);
+  const { id, order, limit } = listRange(query, options);
   const sign = order === 'desc' ? -1 : 1;
   const rows = held
     .filter((row) => (id.lt === undefined || row.id < id.lt) && (id.gt === undefined || row.id > id.gt))

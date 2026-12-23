@@ -605,4 +605,4 @@ export const whenAccepted =
   };
 
 /** The queue of writes to one record. */
-export const recordScope = (kind: string, id: string) => ({ id: `${kind}:${id}` });
+export const oneAtATime = (kind: string, id: string) => ({ id: `${kind}:${id}` });

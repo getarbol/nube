@@ -155,8 +155,8 @@ the scopes your identity provider reports. The server still decides.
 - `createClient` takes `getAccessToken` and optionally `origin` (the page's own by default),
   `queryClient`, `fetch`, `signal`, `beforeRequest`, `afterResponse` and `maxResponseBytes`.
 - For a form that keeps its draft on refusal, `submit` and `whenAccepted` in
-  `@arbol-ai/nube/client` update the cache only on acceptance. Use `recordScope` to serialize
-  edits of the same record, and `formIssues` to place field corrections.
+  `@arbol-ai/nube/client` update the cache only on acceptance. `scope: oneAtATime('note', noteId)` queues the
+  writes of one record, and `formIssues` places field corrections.
 
 The client carries the public contract as build metadata and a type-only reference to the Worker, so
 calls need no OpenAPI download. It calls every HTTP route,
@@ -244,7 +244,9 @@ and only to them; the API's responses keep the headers the Worker sets. The star
   X-Frame-Options: DENY
 ```
 
-`/*` carries the security headers of every asset response. The build adds one rule for each file under `/assets/`,
+`/*` carries the security headers of every asset response. A script written in `index.html`, such as the one that sets the
+color scheme before the page is painted, runs under `script-src 'self'`: the build adds its hash to that policy. The build
+also adds one rule for each file under `/assets/`,
 named by its content's hash, so a browser keeps it for a year. `index.html` and `public/` are asked about on every
 visit and answered `304` when they have not changed.
 

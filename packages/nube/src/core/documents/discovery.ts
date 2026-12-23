@@ -49,8 +49,8 @@ export interface OAuthClientOptions {
 export interface DiscoveryOptions {
   /** The web app's OAuth client, published at `/oauth/client.json`; none by default. */
   oauthClient?: OAuthClientOptions;
-  /** `serverCard`: the MCP Server Card, on by default with MCP. `references`: `llms.txt` and pages, on. */
-  discovery?: { serverCard?: boolean; references?: boolean };
+  /** `serverCard`: the MCP Server Card, on by default with MCP. `llmsTxt`: `llms.txt` and its pages, on. */
+  discovery?: { serverCard?: boolean; llmsTxt?: boolean };
 }
 
 /** The media type of an icon, by its file extension. */
@@ -210,7 +210,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
     mcpTransport && options.discovery?.serverCard !== false
       ? `${mcpTransport.path === '/' ? '' : mcpTransport.path}/server-card`
       : null;
-  const servesReferences = options.discovery?.references !== false;
+  const servesReferences = options.discovery?.llmsTxt !== false;
   let document: Record<string, unknown> | undefined;
   // Each text by its format and origin, the oldest dropped first: a Worker reached at many hosts, such as
   // through a wildcard route, keeps a bounded few.

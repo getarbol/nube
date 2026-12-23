@@ -3,7 +3,8 @@
  * and Nube decides what a browser downloads again after a deployment. The app is rendered in the browser alone:
  * Nube does no server-side rendering.
  */
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
@@ -60,6 +61,24 @@ export const immutableRules = (own: string, files: readonly string[]): string =>
     .slice(0, Math.max(0, MAX_HEADER_RULES - stated.length))
     .map((file) => `/${file}\n  Cache-Control: public, max-age=31536000, immutable\n`);
   return rules.length ? `\n${rules.join('')}` : '';
+};
+
+/** A script written in a page, such as the one that sets the color scheme before the page is painted. */
+const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+
+/**
+ * The project's `_headers` with each script written in `index.html` admitted by the hash of its text, where its content
+ * security policy says which scripts may run. Without it such a script needs `'unsafe-inline'`, which admits an attacker's.
+ */
+export const admitInlineScripts = (own: string, html: string): string => {
+  const scripts = [...html.matchAll(INLINE_SCRIPT)].map(
+    ([, code = '']) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`
+  );
+  return scripts.length
+    ? own.replaceAll(/content-security-policy:[^\n]*?\bscript-src(?=\s)/gi, (policy) =>
+        [policy, ...scripts].join(' ')
+      )
+    : own;
 };
 
 /** Whether a pattern of file names puts the content's hash in them. A function's names cannot be known here. */
@@ -175,9 +194,10 @@ const browserBuild = (): Plugin => {
       if (this.environment.name !== 'client' || !names.dir) {
         return;
       }
-      const path = join(names.dir, '_headers');
+      const [path, page] = [join(names.dir, '_headers'), join(names.dir, 'index.html')];
       const own = existsSync(path) ? readFileSync(path, 'utf-8') : '';
-      appendFileSync(path, immutableRules(own, hashedFiles(names, bundle)));
+      const admitted = existsSync(page) ? admitInlineScripts(own, readFileSync(page, 'utf-8')) : own;
+      writeFileSync(path, `${admitted}${immutableRules(own, hashedFiles(names, bundle))}`);
     },
   };
 };

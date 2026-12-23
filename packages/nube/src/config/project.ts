@@ -41,5 +41,5 @@ export const prepareConfiguredProject = async (directory: string, mode = 'produc
     await writeRouteTree(root);
   }
   // The build phase selects .prod files. Report the requested environment to people and JSON clients.
-  return { ...prepared, mode, privateNames: options.privateNames ?? [] };
+  return { ...prepared, mode, forbiddenWords: options.forbiddenWords ?? [] };
 };

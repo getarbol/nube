@@ -128,11 +128,11 @@ requests. [Hyperdrive](https://developers.cloudflare.com/hyperdrive/concepts/con
 pools the upstream connections across requests. A queue consumer or cron can create its own
 `database(env.DATABASE)` and call `await db.$client.end()` when its work finishes.
 
-## List with `listSeek` and `listOf`
+## List with `listRange` and `listOf`
 
 ```ts
 // lib/notes.ts
-import { defineId, listOf, listSeek, t } from '@arbol-ai/nube';
+import { defineId, listOf, listRange, t } from '@arbol-ai/nube';
 import type { List, ListQuery, Static, TypeId } from '@arbol-ai/nube';
 import { createSelectSchema } from 'drizzle-orm/typebox';
 
@@ -184,12 +184,12 @@ export const listNotes = async (
   organizationId: string,
   query: ListQuery<NoteId>
 ): Promise<List<Note>> => {
-  const seek = listSeek(query);
+  const range = listRange(query);
   const rows = await db.query.notes.findMany({
     columns: { id: true, title: true, createdAt: true },
-    where: { organizationId, id: seek.id },
-    orderBy: { id: seek.order },
-    limit: seek.limit,
+    where: { organizationId, id: range.id },
+    orderBy: { id: range.order },
+    limit: range.limit,
   });
   return listOf(rows.map(presentNote), query);
 };

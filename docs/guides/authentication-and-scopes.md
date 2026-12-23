@@ -118,19 +118,19 @@ claim with its limits and an example token; for an issuer that names these in ot
 
 A scope is `<namespace>:<resource>:<action>` in lowercase kebab-case, such as `notebook:notes:read`.
 `namespace` in `nube.config.ts` is the prefix of the project's own scopes; by default, the service's name.
-A scope another service issues is listed exactly in `sharedScopes` before an operation may require it.
+A scope another service issues is listed exactly in `externalScopes` before an operation may require it.
 
 ```ts
 // nube.config.ts
 namespace: 'notebook',
-sharedScopes: ['directory:members:read'],
+externalScopes: ['directory:members:read'],
 ```
 
 Nube keeps no list of scopes and never asks your identity provider for one: a scope exists once an
 operation requires it, and a caller holds it once the issuer puts it in a token. Create the same names
 in your identity provider and grant them there. Changing someone's grants requires no new build.
 [Design scopes](scopes.md) shows how `auth.ts` names them once with `defineScopes`, which `nube
-prepare` registers so `permissions` take only those scopes and the `sharedScopes`, and covers naming the
+prepare` registers so `permissions` take only those scopes and the `externalScopes`, and covers naming the
 actions, constraints such as `:own`, roles, and a set of more than a hundred.
 
 ## Declare required scopes
@@ -379,7 +379,7 @@ the same Worker answers each Preview URL with that URL. Turn one off in `nube.co
 
 ```ts
 // nube.config.ts
-discovery: { oauthClient: false, serverCard: false, references: false },
+discovery: { oauthClient: false, serverCard: false, llmsTxt: false },
 ```
 
 `defineAuth` also takes the code of discovery: `resources`, the documents to serve instead of the

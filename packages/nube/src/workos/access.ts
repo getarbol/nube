@@ -15,7 +15,7 @@ const PAGE_SIZE = '100';
 
 /** How this Worker reaches WorkOS and names what it asks. */
 export interface WorkosAccessOptions<E> {
-  /** The WorkOS API key, a Worker secret or a `storeSecret()`: `(env) => env.WORKOS_API_KEY`. */
+  /** The WorkOS API key, a Worker secret or a `accountSecret()`: `(env) => env.WORKOS_API_KEY`. */
   apiKey: (env: E) => Secret | Promise<Secret>;
   /** The permission an action is, `project:edit` for `edit` on a `project` by default. */
   permission?: (action: string, resource: string) => string;

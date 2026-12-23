@@ -70,24 +70,22 @@ export const Claim = t.Object(
 export type Claim = Static<typeof Claim>;
 ```
 
-The provider module is the only code that knows Acme: one bounded `fetch`, the answer checked
-against Acme's schema, each claim projected field by field. Every outcome that is not a complete
-answer is a failure, never an empty list:
+The provider module is the only code that knows Acme. [`createFetch`](calling-services.md) bounds each call, checks its
+answer against Acme's schema and drops what the schema does not name; the module projects each claim field by field:
 
 ```ts
 // lib/claims/acme.ts
 import { t } from '@arbol-ai/nube';
-import { readJsonResponse } from '@arbol-ai/nube/body';
-import { checkSchema } from '@arbol-ai/nube/schemas';
+import { createFetch } from '@arbol-ai/nube/fetch';
 
 import type { Claim } from './schemas';
 
-/** Acme's answer, as far as this integration reads it; checkSchema drops every other field. */
+/** Acme's answer, as far as this integration reads it. */
 const AcmeClaims = t.Object({
   claims: t.Array(
     t.Object({
       number: t.String({ pattern: '^CLM-[0-9]{10}$' }),
-      state: t.Union([t.Literal('OPEN'), t.Literal('PAID'), t.Literal('DENIED')]),
+      state: t.Enum(['OPEN', 'PAID', 'DENIED']),
       amount_cents: t.Integer({ minimum: 0 }),
       submitted_at: t.String({ format: 'date-time' }),
     }),
@@ -97,41 +95,25 @@ const AcmeClaims = t.Object({
 
 const STATUS = { OPEN: 'open', PAID: 'paid', DENIED: 'denied' } as const;
 
-export type AcmeOutcome =
-  | { ok: true; claims: Claim[] }
-  | { ok: false; code: 'UPSTREAM_UNAVAILABLE' | 'UPSTREAM_TIMEOUT' };
-
 /** Every claim of one member, read with the organization's own Acme key. */
-export const readMemberClaims = async (apiKey: string, memberId: string): Promise<AcmeOutcome> => {
-  const signal = AbortSignal.timeout(5_000);
-  const failed = (): AcmeOutcome => ({
-    ok: false,
-    code: signal.aborted ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_UNAVAILABLE',
+export const readMemberClaims = async (apiKey: string, memberId: string): Promise<Claim[]> => {
+  const acme = createFetch({
+    origin: 'https://api.acme.example',
+    headers: { authorization: `Bearer ${apiKey}` },
   });
-  const response = await fetch(`https://api.acme.example/v2/members/${encodeURIComponent(memberId)}/claims`, {
-    headers: { authorization: `Bearer ${apiKey}`, accept: 'application/json' },
-    signal,
-  }).catch(() => undefined);
-  if (!response?.ok) {
-    void response?.body?.cancel().catch(() => {});
-    return failed();
-  }
-  const body = await readJsonResponse(response, { maxBytes: 1_000_000, signal });
-  const answer = body.ok ? checkSchema(AcmeClaims, body.value) : undefined;
-  if (!answer?.success) {
-    return failed();
-  }
-  const claims = answer.data.claims.map((claim) => ({
+  const { claims } = await acme(`/v2/members/${encodeURIComponent(memberId)}/claims`, { answer: AcmeClaims });
+  return claims.map((claim) => ({
     id: claim.number,
-    object: 'claim' as const,
+    object: 'claim',
     status: STATUS[claim.state],
     amount: claim.amount_cents,
     submittedAt: claim.submitted_at,
   }));
-  const found: AcmeOutcome = { ok: true, claims };
-  return found;
 };
 ```
+
+An outage, a time-out or an answer with an unknown state throws an `UpstreamError`, which callers read as
+`UPSTREAM_UNAVAILABLE` or `UPSTREAM_TIMEOUT`: a failure is never an empty list.
 
 The route is the same list as anywhere else. The organization's Acme key comes from its
 installation (`getIntegration`, in [Integration boundaries](../../.agents/skills/nube/references/integrations.md)),
@@ -163,11 +145,8 @@ export default defineHandler({
     if (!integration) {
       throw errors.INTEGRATION_NOT_INSTALLED();
     }
-    const outcome = await readMemberClaims(integration.apiKey, input.memberId);
-    if (!outcome.ok) {
-      throw errors[outcome.code]();
-    }
-    const matching = outcome.claims.filter((claim) => !input.status || claim.status === input.status);
+    const claims = await readMemberClaims(integration.apiKey, input.memberId);
+    const matching = claims.filter((claim) => !input.status || claim.status === input.status);
     return sliceList(matching, input);
   },
 });
@@ -178,8 +157,7 @@ What makes it pass review, with no table behind it:
 - `sliceList` cuts the page from the whole answer, ordered by id. It fits a provider that answers
   a bounded set at once and whose ids grow with time. When the provider pages itself and takes an
   id to start after, pass `startingAfter` through and answer `hasMore` from its answer.
-- The tool keeps `openWorld` at its default, `true`: it reaches outside the service. A time-out is
-  `UPSTREAM_TIMEOUT` and an outage or unreadable answer `UPSTREAM_UNAVAILABLE`, both retryable.
+- The tool keeps `openWorld` at its default, `true`: it reaches outside the service.
 - `nube check` and the build apply the same rules as for any route: descriptions, strict
   objects, an input every MCP host reads and an output an agent can page.
 - The test serves an invented Acme from `tests/support/`: found, none, refused key, outage,
@@ -203,7 +181,7 @@ Each one is a test, not a sentence in a guide.
   is a declared error, never an empty success.
 - **The provider's name stays inside.** A service that stands in front of a provider can replace it one day, and its
   callers should not notice. Name fields, states and errors for what they are, answer a provider's failure with an error
-  of your own, never its message, and list its names in `privateNames`, as below.
+  of your own, never its message, and list its names in `forbiddenWords`, as below.
 - **No throttle the provider does not ask for.** An organization's normal load can be many reads a
   second. Do not serialize reads or add a rate limit unless the provider documents one.
 
@@ -214,12 +192,12 @@ Each one is a test, not a sentence in a guide.
 export default defineConfig({
   origin: 'https://claims.example.com',
   compatibilityDate: '2026-10-27',
-  privateNames: ['acme', 'acme cloud'],
+  forbiddenWords: ['acme', 'acme cloud'],
 });
 ```
 
 `nube check`, and so `bun run verify`, then refuses a route, an MCP tool or an error that says one, in its description,
-its values, its fields or its code: `routes/v1/claims/$claimId.get.ts: says "acme", one of the project's privateNames.`
+its values, its fields or its code: `routes/v1/claims/$claimId.get.ts: says "acme", one of the project's forbiddenWords.`
 It reads the contract, not what a provider answers at run time: project each answer field by field.
 
 ## Test

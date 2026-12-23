@@ -129,10 +129,10 @@ export default defineHandler({
 });
 ```
 
-`listNotes` in `lib/notes.ts` reads one page with `listSeek` and `listOf`, as the
+`listNotes` in `lib/notes.ts` reads one page with `listRange` and `listOf`, as the
 [database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listseek-and-listof) shows in full:
 
-- `listSeek(query)` answers the id bounds (`{ lt }`, `{ gt }`, both or none), the order, and
+- `listRange(query)` answers the id bounds (`{ lt }`, `{ gt }`, both or none), the order, and
   `limit + 1` rows to read. `listOf(rows, query)` keeps `limit` of them, turns a page read backward
   back into the list's order and sets `hasMore`. The bounds fit Drizzle's and Prisma's where
   objects as they are; in SQL they are `id < $1`, `id > $2` and `ORDER BY id DESC LIMIT $3`.
@@ -140,7 +140,7 @@ export default defineHandler({
 - A list held whole in memory, such as a provider's complete answer, is `sliceList(items, input)`, which orders it by
   id, newest first, and cuts the page. [Workers KV](https://github.com/getarbol/nube/blob/main/docs/guides/bindings.md#keep-a-small-list-in-kv)
   pages its keys this way.
-- `listSeek(query, { order: 'asc' })` lists oldest first, for a thread or a timeline.
+- `listRange(query, { order: 'asc' })` lists oldest first, for a thread or a timeline.
 - Filters are the second argument: `input: ListQuery(NoteId, { status: t.Optional(NoteStatus) })`.
   A filter named `limit`, `startingAfter` or `endingBefore` throws.
 - `ListQuery` takes the id kind, so `startingAfter` and `endingBefore` accept only `note_…` ids, and

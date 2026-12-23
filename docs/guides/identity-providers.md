@@ -151,7 +151,7 @@ Find the project's scopes in:
   `/.well-known/oauth-protected-resource/api` for the HTTP API and in
   `/.well-known/oauth-protected-resource/mcp` for MCP.
 
-A scope in `sharedScopes` belongs to another service's namespace: it is
+A scope in `externalScopes` belongs to another service's namespace: it is
 created once, for that service.
 
 ## Sign people in to the web app
@@ -368,7 +368,7 @@ for a person are refused.
   at once. `cacheTtlMs`, zero by default, keeps an answer for up to 300,000 milliseconds: a revocation can wait that
   long, so set it only where that is acceptable. The signature, the audience and the expiry are checked every
   time, and no answer is kept past the expiry of its token or key.
-- **Secrets** are Worker secrets or `storeSecret()` bindings: pass the binding itself, and Nube reads it.
+- **Secrets** are Worker secrets or `accountSecret()` bindings: pass the binding itself, and Nube reads it.
 
 A handler reads the membership as `claims.organization_membership_id`, whatever credential the person used, and
 [`workosAccess`](access.md#decide-with-workos), from the same entry, decides access to one resource with it. To read

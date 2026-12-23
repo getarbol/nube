@@ -5,7 +5,7 @@
 import type { Plugin } from 'vite';
 import { expect, it } from 'vite-plus/test';
 
-import { hashedFiles, immutableRules, webAppPlugins } from '../../src/config/web-app';
+import { admitInlineScripts, hashedFiles, immutableRules, webAppPlugins } from '../../src/config/web-app';
 
 /** What Nube's plugin adds to one environment of a build. */
 const buildOf = (name: string, build: object = {}) => {
@@ -128,4 +128,16 @@ it('keeps for a year only the files named by their content, those most pages ask
     'assets/index-a1.js'
   );
   expect(hashedFiles({ ...names, chunkFileNames: () => hashed }, bundle)).not.toContain('assets/notes-b2.js');
+});
+
+it('admits the scripts a page is written with by their hash, and no other', () => {
+  const page = '<head><script type="module" src="/assets/a.js"></script><script>paint()</script></head>';
+  const own = "/*\n  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'\n";
+  // `printf 'paint()' | openssl dgst -sha256 -binary | base64`
+  const hash = "'sha256-6Z05mR7jGVRSmyHx7iStJaiOybZYZUjxiGbPhYYXh1o='";
+  expect(admitInlineScripts(own, page)).toBe(own.replace("script-src 'self'", `script-src ${hash} 'self'`));
+  expect(admitInlineScripts(own, '<script src="/assets/a.js"></script>')).toBe(own);
+  expect(admitInlineScripts("/*\n  Content-Security-Policy: frame-ancestors 'self'\n", page)).not.toContain(
+    'sha256'
+  );
 });

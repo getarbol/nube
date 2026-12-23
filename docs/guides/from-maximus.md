@@ -22,18 +22,21 @@ Move one service at a time, starting with the one that has the fewest routes. It
 
 ## Edit
 
-| In Maximus                                                | In Nube                                                                           |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `maximus({ … })` in `vite.config.ts`                      | [`defineConfig({ … })`](../reference/configuration.md) in `nube.config.ts`        |
-| `WORKOS_*` bindings the framework read                    | `tokens.issuer` and [`workosAuth`](identity-providers.md#workos) in `verifier.ts` |
-| `workos-permissions.json`                                 | `defineScopes` in `auth.ts`                                                       |
-| `defineHandler(handler, contract)`                        | `defineHandler({ …contract, handler })`                                           |
-| `permissions: ['NOTES_READ']`                             | `permissions: [Scope.NOTES_READ]`                                                 |
-| `failures: ['NOTE_LOCKED']`, `return fail('NOTE_LOCKED')` | `errors: ['NOTE_LOCKED']`, `throw errors.NOTE_LOCKED()`                           |
-| Published unless `visibility: 'internal'`                 | Published when it says `openapi: true`                                            |
-| `workos` in the handler                                   | `new WorkOS(…)` from `@workos-inc/node` in `context.ts`                           |
-| `pages/status.ts`                                         | `routes/status.get.ts`                                                            |
-| `FailureSchema`, `OrganizationIdSchema`                   | `Failure`, `OrganizationId`: a schema has the name of its type                    |
+| In Maximus                                                                     | In Nube                                                                           |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `maximus({ … })` in `vite.config.ts`                                           | [`defineConfig({ … })`](../reference/configuration.md) in `nube.config.ts`        |
+| `WORKOS_*` bindings the framework read                                         | `tokens.issuer` and [`workosAuth`](identity-providers.md#workos) in `verifier.ts` |
+| `workos-permissions.json`                                                      | `defineScopes` in `auth.ts`                                                       |
+| `defineHandler(handler, contract)`                                             | `defineHandler({ …contract, handler })`                                           |
+| `permissions: ['NOTES_READ']`                                                  | `permissions: [Scope.NOTES_READ]`                                                 |
+| `failures: ['NOTE_LOCKED']`, `return fail('NOTE_LOCKED')`                      | `errors: ['NOTE_LOCKED']`, `throw errors.NOTE_LOCKED()`                           |
+| Published unless `visibility: 'internal'`                                      | Published when it says `openapi: true`                                            |
+| `workos` in the handler                                                        | `new WorkOS(…)` from `@workos-inc/node` in `context.ts`                           |
+| `pages/status.ts`                                                              | `routes/status.get.ts`                                                            |
+| `FailureSchema`, `OrganizationIdSchema`                                        | `Failure`, `OrganizationId`: a schema has the name of its type                    |
+| `LiteralUnion`, `StrictObject`, `refineSchema`, `transformSchema` and the like | TypeBox's own `t.Enum`, `t.Object`, `t.Refine` and `t.Codec`                      |
+| `inputSchema(schema)`                                                          | `schema`                                                                          |
+| `defaultSchema`, `storeSecret()`, `sharedScopes`                               | `withDefault`, `accountSecret()`, `externalScopes`                                |
 
 ## Look at twice
 

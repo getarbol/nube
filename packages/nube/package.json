@@ -70,9 +70,9 @@
       "types": "./dist/http-paths.d.ts",
       "import": "./dist/http-paths.js"
     },
-    "./projection": {
-      "types": "./dist/projection.d.ts",
-      "import": "./dist/projection.js"
+    "./names": {
+      "types": "./dist/names.d.ts",
+      "import": "./dist/names.js"
     },
     "./workers": {
       "types": "./dist/workers/runtime.d.ts",
@@ -137,6 +137,14 @@
     "./cors": {
       "types": "./dist/cors/index.d.ts",
       "import": "./dist/cors/index.js"
+    },
+    "./fetch": {
+      "types": "./dist/fetch/index.d.ts",
+      "import": "./dist/fetch/index.js"
+    },
+    "./files": {
+      "types": "./dist/files/index.d.ts",
+      "import": "./dist/files/index.js"
     },
     "./webhook": {
       "types": "./dist/webhook/index.d.ts",

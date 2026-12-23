@@ -341,7 +341,7 @@ environments: {
 },
 ```
 
-Secrets are inherited by name, `storeSecret()` ones with their value: declare the environment's own to give it
+Secrets are inherited by name, `accountSecret()` ones with their value: declare the environment's own to give it
 other credentials.
 
 A binding to one of the Worker's own classes always targets the deployed Worker, even from its own Preview. So

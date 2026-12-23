@@ -61,7 +61,7 @@ const shown = (name: string, { title, description, http, mcp, input, output }: O
  */
 export const checkProject = async (directory: string, mode: string) => {
   const prepared = await prepareConfiguredProject(directory, mode);
-  const { privateNames } = prepared;
+  const { forbiddenWords } = prepared;
   const { app } = await loadProject(prepared);
   const document = JSON.parse(readFileSync(join(prepared.directory, '.nube/openapi.json'), 'utf-8'));
   await assertValidOpenApi('openapi.json', document);
@@ -87,8 +87,8 @@ export const checkProject = async (directory: string, mode: string) => {
     };
   });
   const refuse = (where: string, contract: unknown) =>
-    namesIn(contract, privateNames).map(
-      (name) => `${where}: says "${name}", one of the project's privateNames.`
+    namesIn(contract, forbiddenWords).map(
+      (name) => `${where}: says "${name}", one of the project's forbiddenWords.`
     );
   const faults = [
     ...operations.flatMap(({ operation, listed }) => {
