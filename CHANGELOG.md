@@ -59,6 +59,11 @@ Added, `forbiddenWords` in `nube.config.ts`: words the contract must never say, 
 runs on. `nube check` refuses a route, an MCP tool or an error that says one. See
 [Keep the provider's name to yourself](docs/guides/provider-integrations.md#keep-the-providers-name-to-yourself).
 
+Added, how to name what the framework does not: a field by what its value is (`dueOn` for a day, `sizeBytes`, `priceMinor`),
+a window of time, and the tables, columns, indexes and constraints behind them. See
+[Fields](.agents/skills/nube/references/conventions.md#fields) and
+[Name tables and columns](docs/guides/database.md#name-tables-and-columns).
+
 Added, an API key that `apiKey` does not know counts against the address that sent it, when the project names a
 `rateLimit`: an address that keeps inventing keys waits a minute without the provider being asked. Each invented key used
 to spend a call of the provider's own limit, which every sign-in shares.
