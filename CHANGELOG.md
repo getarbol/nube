@@ -5,6 +5,13 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Changed, the first page of a web app asks for six files however large the app is: React and TanStack, the other packages,
+the app's own code, its styles and two small ones. A dashboard of 53 pages asked for 51. A project that states
+`codeSplitting` keeps its own.
+
+Changed, of the 100 files Cloudflare lets a browser keep without asking, the first page's come first and then those most
+pages share, where the largest came first. In that dashboard, a page opened again asks about some 20 files, not 85.
+
 Removed, `credentials` of `@arbol-ai/nube/workers`, which read an organization's credential from a Durable Object of one
 particular shape. Read a credential where the project keeps it, and check the organization it names.
 

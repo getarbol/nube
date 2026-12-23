@@ -8,10 +8,12 @@ import { join } from 'node:path';
 
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
-import type { Plugin, PluginOption, Rollup } from 'vite';
+import type { Plugin, PluginOption, Rolldown, Rollup } from 'vite';
 
 /** The packages every page runs on: they change with an update of the project, not with the app. */
 const FRAMEWORK = /node_modules[\\/](?:react|react-dom|scheduler|use-sync-external-store|@tanstack)[\\/]/;
+/** Any other package, which changes with an update too. */
+const PACKAGE = /node_modules[\\/]/;
 /** The images Vite may inline, which `img-src` of the starter's content security policy admits as `data:`. */
 const INLINE_IMAGE = /\.(?:avif|gif|ico|jpe?g|png|svg|webp)$/i;
 /** The most rules Cloudflare reads from one `_headers` file. */
@@ -63,66 +65,122 @@ export const immutableRules = (own: string, files: readonly string[]): string =>
 /** Whether a pattern of file names puts the content's hash in them. A function's names cannot be known here. */
 const hashes = (pattern: unknown) => typeof pattern === 'string' && pattern.includes('[hash');
 
+type OutputFile = Rollup.OutputBundle[string];
+
+/** What a file brings at once: the code it imports, and the styles, fonts and images of that code. */
+const importsOf = (file: OutputFile | undefined): string[] =>
+  file?.type === 'chunk'
+    ? [
+        ...file.imports,
+        ...(file.viteMetadata?.importedCss ?? []),
+        ...(file.viteMetadata?.importedAssets ?? []),
+      ]
+    : [];
+
+/** Everything a page asks for. A set also visits what is added while it is read, so this ends with the last import. */
+const askedBy = (files: ReadonlyMap<string, OutputFile>, page: string): ReadonlySet<string> => {
+  const asked = new Set([page]);
+  for (const name of asked) {
+    for (const imported of importsOf(files.get(name))) {
+      asked.add(imported);
+    }
+  }
+  return asked;
+};
+
+/** How many of the app's pages ask for each file. The first one counts more than all the others: every visit runs it. */
+const pagesAskingFor = (bundle: Rollup.OutputBundle): ReadonlyMap<string, number> => {
+  const files = new Map(Object.values(bundle).map((file) => [file.fileName, file]));
+  const pages = new Map<string, number>();
+  for (const page of files.values()) {
+    const isPage = page.type === 'chunk' && (page.isEntry || page.isDynamicEntry);
+    const weight = page.type === 'chunk' && page.isEntry ? files.size : 1;
+    for (const name of isPage ? askedBy(files, page.fileName) : []) {
+      pages.set(name, (pages.get(name) ?? 0) + weight);
+    }
+  }
+  return pages;
+};
+
 /**
- * The files of a build whose name holds their content's hash, the largest first: past Cloudflare's limit, a file
- * is asked about again, never downloaded again. A source map is read by a developer, not by the app.
+ * The files of a build whose name holds their content's hash, the ones most pages ask for first: past Cloudflare's
+ * limit, a file is asked about again, never downloaded again. A source map is read by a developer, not by the app.
  */
-export const hashedFiles = (names: FileNames, bundle: Rollup.OutputBundle): string[] =>
-  Object.values(bundle)
+export const hashedFiles = (names: FileNames, bundle: Rollup.OutputBundle): string[] => {
+  const pages = pagesAskingFor(bundle);
+  return Object.values(bundle)
     .filter((file) => {
       if (file.type === 'asset') {
         return hashes(names.assetFileNames) && !file.fileName.endsWith('.map');
       }
       return hashes(file.isEntry ? names.entryFileNames : names.chunkFileNames);
     })
-    .map((file) => ({ name: file.fileName, size: (file.type === 'chunk' ? file.code : file.source).length }))
-    .filter(({ name }) => name.startsWith('assets/'))
-    .toSorted((a, b) => b.size - a.size)
+    .filter(({ fileName }) => fileName.startsWith('assets/'))
+    .map((file) => ({
+      name: file.fileName,
+      pages: pages.get(file.fileName) ?? 0,
+      size: (file.type === 'chunk' ? file.code : file.source).length,
+    }))
+    .toSorted((a, b) => b.pages - a.pages || b.size - a.size)
     .map(({ name }) => name);
+};
+
+/**
+ * What the first page runs, in a file for each time it changes: with React or TanStack, with another package, or with
+ * the app. Otherwise the build makes one file per set of pages that share a module, and a large app starts by asking for
+ * dozens. What a single page uses stays with that page.
+ */
+const firstPageFiles = (entries: ReadonlySet<string>): Rolldown.CodeSplittingGroup[] => [
+  { name: 'framework', test: FRAMEWORK, tags: ['$initial'], priority: 2 },
+  { name: 'packages', test: PACKAGE, tags: ['$initial'], priority: 1 },
+  { name: (id) => (entries.has(id) ? null : 'app'), tags: ['$initial'] },
+];
 
 /** What the browser's build adds to Vite's defaults. */
-const browserBuild = (): Plugin => ({
-  name: 'nube:web-app',
-  apply: 'build',
-  configEnvironment(name, { build }) {
-    if (name !== 'client') {
-      return undefined;
-    }
-    const outputs = [build?.rolldownOptions?.output, build?.rollupOptions?.output];
-    const splits = outputs.some(
-      (output) => Array.isArray(output) || SPLITTING.some((option) => Object.hasOwn(output ?? {}, option))
-    );
-    return {
-      build: {
-        // A small font, sound or module inlined as `data:` would be refused by the content security policy.
-        ...(build?.assetsInlineLimit === undefined
-          ? { assetsInlineLimit: (file: string) => (INLINE_IMAGE.test(file) ? undefined : false) }
-          : {}),
-        // One file for React and TanStack, so an edit of the app does not make anyone download them again.
-        // It holds only what the first page runs: what a single page uses stays with that page.
-        ...(splits
-          ? {}
-          : {
-              rolldownOptions: {
-                output: {
-                  codeSplitting: {
-                    groups: [{ name: 'framework', test: FRAMEWORK, tags: ['$initial'] }],
-                  },
-                },
-              },
-            }),
-      },
-    };
-  },
-  writeBundle(names, bundle) {
-    if (this.environment.name !== 'client' || !names.dir) {
-      return;
-    }
-    const path = join(names.dir, '_headers');
-    const own = existsSync(path) ? readFileSync(path, 'utf-8') : '';
-    appendFileSync(path, immutableRules(own, hashedFiles(names, bundle)));
-  },
-});
+const browserBuild = (): Plugin => {
+  /** `index.html` and the module it runs. That one may await a page, whose own imports must not wait for it in turn. */
+  const entries = new Set<string>();
+  return {
+    name: 'nube:web-app',
+    apply: 'build',
+    configEnvironment(name, { build }) {
+      if (name !== 'client') {
+        return undefined;
+      }
+      const outputs = [build?.rolldownOptions?.output, build?.rollupOptions?.output];
+      const splits = outputs.some(
+        (output) => Array.isArray(output) || SPLITTING.some((option) => Object.hasOwn(output ?? {}, option))
+      );
+      return {
+        build: {
+          // A small font, sound or module inlined as `data:` would be refused by the content security policy.
+          ...(build?.assetsInlineLimit === undefined
+            ? { assetsInlineLimit: (file: string) => (INLINE_IMAGE.test(file) ? undefined : false) }
+            : {}),
+          ...(splits
+            ? {}
+            : { rolldownOptions: { output: { codeSplitting: { groups: firstPageFiles(entries) } } } }),
+        },
+      };
+    },
+    buildEnd() {
+      for (const id of this.environment.name === 'client' ? this.getModuleIds() : []) {
+        const { isEntry = false, importedIds = [] } = this.getModuleInfo(id) ?? {};
+        for (const entry of isEntry ? [id, ...importedIds] : []) {
+          entries.add(entry);
+        }
+      }
+    },
+    writeBundle(names, bundle) {
+      if (this.environment.name !== 'client' || !names.dir) {
+        return;
+      }
+      const path = join(names.dir, '_headers');
+      const own = existsSync(path) ? readFileSync(path, 'utf-8') : '';
+      appendFileSync(path, immutableRules(own, hashedFiles(names, bundle)));
+    },
+  };
+};
 
 /** Where TanStack Router reads the pages and writes their tree. */
 const ROUTER = {
