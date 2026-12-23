@@ -55,7 +55,9 @@ templates or the filesystem.
 ## Write a build check
 
 A rule a project can break is checked in `.build()`, so `vp exec nube check`, the build, the local
-server and the tests all refuse it the same way. Follow `checkToolInput` and `checkToolOutput`:
+server and the tests all refuse it the same way. The Worker `vp build` bundles leaves these checks out, because the
+build made them: a check only refuses, and nothing a call needs may come from one. Follow `checkToolInput` and
+`checkToolOutput`:
 
 ```text
 Operation "listNotes": agents cannot use the output of its MCP tool "list_notes" as declared.

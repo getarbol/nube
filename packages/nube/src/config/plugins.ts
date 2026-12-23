@@ -111,11 +111,16 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) =>
     },
     // The Worker's build is minified unless the configuration says otherwise: a smaller upload, and less code
     // for each isolate to parse. Its source map still maps stack traces back to the sources.
-    configEnvironment(name, config) {
-      if (name === 'client' || config.build?.minify !== undefined) {
+    // A build has checked the application before it bundles it, in `generateProject`, so the Worker does not check it
+    // again each time it starts.
+    configEnvironment(name, config, { command }) {
+      if (name === 'client') {
         return undefined;
       }
-      return { build: { minify: true } };
+      return {
+        ...(command === 'build' ? { define: { 'globalThis.NUBE_APPLICATION_CHECKED': 'true' } } : {}),
+        build: { minify: config.build?.minify ?? true },
+      };
     },
     async buildStart() {
       if (started && this.meta.watchMode && this.environment.mode === 'build') {
