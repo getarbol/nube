@@ -46,7 +46,7 @@ export default defineMeter({
 
 That is the whole setup. `features` types every `meter` and `usage.track()` in the project, so a typo fails to
 compile. Declare the key as a secret, `OPENMETER_API_KEY: bindings.secret()` in `env`, as
-[Secrets](bindings.md#secrets-and-plain-values) describes.
+[Secrets](bindings.md#secrets) describes.
 
 | Field          | Default  | What it does                                                                                       |
 | -------------- | -------- | -------------------------------------------------------------------------------------------------- |
@@ -293,7 +293,7 @@ export default defineMeter({
 });
 ```
 
-The key is a [secret](bindings.md#secrets-and-plain-values), and the queue is what retries a `send` that throws:
+The key is a [secret](bindings.md#secrets), and the queue is what retries a `send` that throws:
 
 ```ts
 // nube.config.ts
@@ -321,7 +321,7 @@ When Autumn itself fails on `check`, the work goes on: only an explicit `allowed
   the cause and send the batch again within 24 hours, so Autumn counts only what is missing.
 - **Give each environment its own key**, such as one of Autumn's sandbox, or turn its meter off with
   [`enabled`](#start-with-meterts): one that has production's key spends real balances.
-- **A key in the Secrets Store**, declared with `storeSecret()`, is an object and not a string: read it with
+- **A key in the Secrets Store**, named in [`secretsStore`](bindings.md#secrets), is an object and not a string: read it with
   `await env.AUTUMN_SECRET_KEY.get()`.
 
 ### Stripe, Polar, Orb and your own ledger

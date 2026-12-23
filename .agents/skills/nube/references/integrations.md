@@ -57,7 +57,7 @@ For an **external MCP server**, use `createMcpOAuth` from
 `@arbol-ai/nube/mcp/oauth` with the optional `@modelcontextprotocol/client` dependency.
 Use `authorize`, `complete` and `accessToken`. Give both `authorize` and `complete` the same
 `initiator`, the verified actor or a value in the browser's `HttpOnly` cookie. Restrict outbound destinations including
-discovered endpoints and redirects. Encrypt tenant-scoped storage, consume pending state
+discovered endpoints and redirects. Encrypt tenant-scoped storage with `encrypt`, consume pending state
 atomically and serialize refresh across isolates. Disconnect must wait for an in-flight
 refresh before deleting the grant. Distinguish `AUTHORIZATION_REQUIRED` from `SERVER_UNAVAILABLE`.
 

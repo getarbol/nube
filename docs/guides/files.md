@@ -35,7 +35,7 @@ handler: async ({ auth, env, input, errors }) => {
 
 - **The link is the credential.** Whoever holds it reads the file until it expires: 5 minutes unless `expiresIn` says
   otherwise. Make one when it is asked for, never store it, and never put one in a log.
-- **`secret` is 32 random characters or more**, from a [secret binding](bindings.md#secrets-and-plain-values). Change it and
+- **`secret` is 32 random characters or more**, from a [secret binding](bindings.md#secrets). Change it and
   every link made before stops working.
 - A browser shows PDF, audio, video and common images. Anything else is downloaded and could not run if it were opened,
   so an HTML or SVG file someone uploaded is no page of your site.

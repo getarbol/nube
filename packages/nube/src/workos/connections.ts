@@ -12,11 +12,13 @@ import type { RegisteredEnv } from '../core/application/handler';
 import { standardErrors } from '../core/errors/errors';
 import { isRecord } from '../core/internal/checks';
 import { sha256Hex } from '../core/internal/identifiers';
+import { secretText } from '../core/internal/secrets';
+import type { Secret } from '../core/internal/secrets';
 import { delay } from '../core/internal/wait';
 import type { StaticDecode } from '../core/schemas/json-schema';
 import { checkSchema } from '../core/schemas/validation';
-import { everyRecord, secretText, workosClient } from './api';
-import type { AskWorkos, Secret } from './api';
+import { everyRecord, workosClient } from './api';
+import type { AskWorkos } from './api';
 
 /** The type of the WorkOS resource that stands for a connected account. */
 const RESOURCE_TYPE = 'integration';

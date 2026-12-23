@@ -142,6 +142,10 @@
       "types": "./dist/fetch/index.d.ts",
       "import": "./dist/fetch/index.js"
     },
+    "./encryption": {
+      "types": "./dist/encryption/index.d.ts",
+      "import": "./dist/encryption/index.js"
+    },
     "./files": {
       "types": "./dist/files/index.d.ts",
       "import": "./dist/files/index.js"

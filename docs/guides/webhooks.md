@@ -3,7 +3,7 @@
 `webhook`, from `@arbol-ai/nube/webhook`, verifies a signed POST before it reads what it says. It speaks
 [Standard Webhooks](https://www.standardwebhooks.com/) by itself, and any other signature you check. The file sets the path: `routes/hooks/notes.post.ts` answers
 `POST /hooks/notes`, [outside the API](../../.agents/skills/nube/references/routes.md#answer-a-caller-without-a-token). Declare
-`NOTES_WEBHOOK_SECRET` with [a Worker secret binding](bindings.md#secrets-and-plain-values).
+`NOTES_WEBHOOK_SECRET` with [a Worker secret binding](bindings.md#secrets).
 
 A provider that already calls an address keeps it, below the API's base path too: `routes/api/webhooks/notes.post.ts`
 answers `POST /api/webhooks/notes`. Only `/api` itself, its versions and its documents belong to the API.

@@ -8,18 +8,6 @@ const PAGE_SIZE = '100';
 /** A membership's id, as WorkOS issues it. */
 const MEMBERSHIP = /^om_[A-Za-z0-9]+$/;
 
-/** A secret of the Worker: its text, or the Secrets Store binding that reads it. */
-export type Secret = string | { readonly get: () => Promise<string> };
-
-/** The text of the secret `name` says, refused when it holds none. */
-export const secretText = async (name: string, secret: Secret | undefined): Promise<string> => {
-  const text = typeof secret === 'object' ? await secret.get() : secret;
-  if (!text) {
-    throw new TypeError(`${name} answered no secret.`);
-  }
-  return text;
-};
-
 /** What a request asks beside its path. */
 interface Question {
   /** The JSON of a POST; without one it is a GET. */

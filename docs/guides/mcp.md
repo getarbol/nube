@@ -227,14 +227,14 @@ names the person. When the authorization server redirects to a page of the Worke
 in a `__Host-` cookie with `HttpOnly`, `Secure` and `SameSite=Lax`.
 
 `fetch` must refuse private addresses, since the server's own metadata names the URLs. `storage` holds tokens, client
-secrets and code verifiers: encrypt it and scope it by tenant. `takePending` reads and deletes in one step, and
+secrets and code verifiers: scope it by tenant and [encrypt it](encryption.md). `takePending` reads and deletes in one step, and
 `exclusive` runs one refresh of a connection at a time across isolates. `McpOAuthError` carries a `code`:
 `AUTHORIZATION_REQUIRED` means a person must connect again, and `SERVER_UNAVAILABLE` that the grant still stands.
 
 ## Projecting service names
 
 Pass a service name or its ordered namespace segments to `mcpToolName` from
-`@arbol-ai/nube/projection`. For example, `['integrations', 'acme']` with
+`@arbol-ai/nube/names`. For example, `['integrations', 'acme']` with
 `{ resource: 'affiliations', verb: 'lookup' }` produces `integrations_acme_affiliations_lookup`.
 The complete tool name can contain up to 64 characters, the limit the OpenAI API, Gemini and the
 Claude connector directory share. A host can add its own prefix. Never truncate names or silently

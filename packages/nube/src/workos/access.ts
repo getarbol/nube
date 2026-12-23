@@ -6,8 +6,10 @@ import { decisionOf } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
 import type { AccessContext, AccessProvider } from '../core/execution/access';
 import type { Principal } from '../core/identity/principal';
-import { activeMembership, everyRecord, isMembershipId, secretText, workosClient } from './api';
-import type { AskWorkos, Secret } from './api';
+import { secretText } from '../core/internal/secrets';
+import type { Secret } from '../core/internal/secrets';
+import { activeMembership, everyRecord, isMembershipId, workosClient } from './api';
+import type { AskWorkos } from './api';
 
 /** How this Worker reaches WorkOS and names what it asks. */
 export interface WorkosAccessOptions<E> {

@@ -17,6 +17,7 @@ const entries = {
   'api-key/index': 'src/api-key/index.ts',
   'auth-jwt/index': 'src/auth-jwt/index.ts',
   'cors/index': 'src/cors/index.ts',
+  'encryption/index': 'src/encryption/index.ts',
   'fetch/index': 'src/fetch/index.ts',
   'files/index': 'src/files/index.ts',
   'portal/index': 'src/portal/index.ts',

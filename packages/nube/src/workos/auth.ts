@@ -12,8 +12,10 @@ import type { Admitted, Claims } from '../core/identity/principal';
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
 import { isRecord, refuse } from '../core/internal/checks';
 import { sha256Hex } from '../core/internal/identifiers';
-import { activeMembership, everyRecord, isMembershipId, secretText, workosClient } from './api';
-import type { AskWorkos, Secret } from './api';
+import { secretText } from '../core/internal/secrets';
+import type { Secret } from '../core/internal/secrets';
+import { activeMembership, everyRecord, isMembershipId, workosClient } from './api';
+import type { AskWorkos } from './api';
 
 /** How long WorkOS has to answer about one caller. */
 const TIMEOUT_MS = 5000;

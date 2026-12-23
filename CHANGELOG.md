@@ -42,6 +42,10 @@ Added, `@arbol-ai/nube/fetch`: `createFetch` is a `fetch` for one service that i
 size, checks the answer against a schema, never follows a redirect with the credential, and throws an `UpstreamError` that
 callers of the API read as a standard error. See [Call a service that is not yours](docs/guides/calling-services.md).
 
+Added, `@arbol-ai/nube/encryption`: `encrypt` and `decrypt` keep in your own database the credentials your customers give you,
+as JWE that only your key opens and only for the organization that gave it. See
+[Keep a customer's credential](docs/guides/encryption.md).
+
 Added, `@arbol-ai/nube/files`: `privateFiles` signs links that open one file of an R2 bucket until they expire, and serves
 them. See [Private files](docs/guides/files.md).
 
