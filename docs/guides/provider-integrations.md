@@ -20,8 +20,9 @@ service that owns installations.
 | ----------------- | ---------------------------------------------------------------------------------- |
 | `routes/v1/**`    | One file per operation: contract, scopes and handler                               |
 | `context.ts`      | Admission and per-request dependencies: the installation and the stored login      |
+| `lib/logins.ts`   | [The accounts organizations connected](#the-accounts-an-organization-connected)    |
 | `lib/provider.ts` | The interface the operations use: `probe`, `verify` and each read                  |
-| `lib/portal/`     | The upstream session: sign-in, the requests it makes and sign-out                  |
+| `lib/portal/`     | [The upstream session](#a-website-without-an-api): sign-in and the requests after  |
 | `lib/<resource>/` | The schemas of a resource and the parser of the provider's answers                 |
 | `tests/support/`  | The app in process and an invented provider                                        |
 | `AGENTS.md`       | How this integration is changed and shipped. See [coding agents](coding-agents.md) |
@@ -162,6 +163,114 @@ What makes it pass review, with no table behind it:
   objects, an input every MCP host reads and an output an agent can page.
 - The test serves an invented Acme from `tests/support/`: found, none, refused key, outage,
   time-out and an answer with an unknown state, which must fail rather than drop the claim.
+
+## A website without an API
+
+`portalSession`, from `@arbol-ai/nube/portal`, is a session with a website a person signs in to. It keeps the site's cookies
+as a browser does, reaches only the addresses you admit, and answers each redirect instead of following it, since where a
+sign-in lands is what says whether it worked. Install [`tough-cookie`](https://www.npmjs.com/package/tough-cookie), which
+holds the cookies, in the project: `bun add tough-cookie`.
+
+```ts
+// lib/portal/session.ts
+import { portalSession } from '@arbol-ai/nube/portal';
+
+import { claimsIn, hiddenFields } from './pages';
+
+interface Login {
+  username: string;
+  password: string;
+}
+
+/** The claims of a member, or `null` when the portal refuses the login. */
+export const readClaims = async ({ username, password }: Login, memberId: string) => {
+  const { visit } = portalSession({
+    origin: 'https://portal.acme.example',
+    timeoutMs: 20_000,
+    // Everything together: signing in and reading.
+    signal: AbortSignal.timeout(45_000),
+  });
+  const form = await visit('/login');
+  const signedIn = await visit('/login', {
+    body: new URLSearchParams({ ...hiddenFields(form.text), username, password }),
+  });
+  if (signedIn.redirect?.pathname !== '/home') {
+    return null;
+  }
+  const { text } = await visit(`/claims?${new URLSearchParams({ member: memberId })}`, { follow: 2 });
+  return claimsIn(text);
+};
+```
+
+| Option      | Says                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------ |
+| `admits`    | Which addresses a visit may reach, a followed redirect included. Only those of `origin` by default           |
+| `follow`    | How many redirects a visit follows, each with a `GET`: none by default                                       |
+| `timeoutMs` | How long each request waits: 15 seconds by default. `signal` bounds the whole session                        |
+| `maxBytes`  | How much each request reads: 4 MiB by default                                                                |
+| `cookies`   | The cookies an earlier session left, from its `cookies()`. They open the account: guard them as its password |
+| `fetch`     | What sends the requests, when it is a container or another Worker                                            |
+
+A visit answers whatever status the site gives, as `fetch` does. It throws an [`UpstreamError`](calling-services.md#when-it-fails)
+when no whole answer comes in time or the address is not admitted. It repeats nothing: when a form's answer is lost,
+`isOutcomeUnknown` says the site may have taken it, and a sign-in is then reported, not tried again.
+
+Read a page with a parser, such as [`linkedom`](https://www.npmjs.com/package/linkedom), or with the runtime's own
+`HTMLRewriter`: a pattern over the text breaks on the first page that quotes an attribute differently.
+
+## The accounts an organization connected
+
+A Worker that signs in for an organization needs to know which accounts it connected and with which login. When WorkOS is
+where the organization lives, it holds both: an
+[authorization resource](https://workos.com/docs/fga/resource-types) of the type `integration` for each account, and an
+object of its [Vault](https://workos.com/docs/vault/quick-start) with the login, encrypted. The service where a person connects the
+account writes them, and `workosLogins` reads them:
+
+```ts
+// lib/logins.ts
+import { t } from '@arbol-ai/nube';
+import { workosLogins } from '@arbol-ai/nube/workos';
+
+export const Login = t.Object({
+  username: t.String({ minLength: 1, secret: true }),
+  password: t.String({ minLength: 1, secret: true, format: 'password' }),
+});
+
+export const logins = workosLogins({
+  provider: 'acme',
+  apiKey: (env) => env.WORKOS_API_KEY,
+  cache: (env) => env.CACHE,
+  login: Login,
+  identity: (organizationId, { username }) => ['acme', organizationId, username],
+});
+```
+
+```ts
+// routes/v1/claims.get.ts, with CONNECTION_NOT_FOUND and CONNECTION_REQUIRED in its errors
+input: t.Object({ connectionId: t.Optional(ConnectionId), member: MemberId }),
+async handler({ env, auth, input, errors }) {
+  const own = logins.of(env, auth.organizationId);
+  const connection = await own.choose(input.connectionId, errors);
+  const sealed = await own.login(connection);
+  if (!sealed) {
+    throw errors.CONNECTION_NOT_FOUND();
+  }
+  return await readClaims(sealed.login, input.member);
+},
+```
+
+- **`choose`** answers the account a call names, or the only one. With several and none named it throws
+  `CONNECTION_REQUIRED`, so nobody reads the wrong one. The cache may still hold for a minute an account that was just
+  removed: `current(connection.id)` asks WorkOS before anything that must not go on then.
+- **`login`** answers only a login whose name, organization and account are the ones asked for. Anything else throws and
+  says nothing of what it holds. Its `revision` changes when the login is sealed again: name with it whatever belongs to
+  one password, such as a session or a refused sign-in.
+- **`verified`** and **`VerifiedLogin`** are the answer of `verifyLogin`, which the service that connects accounts seals as
+  it is. `account` is a digest of `identity`, so a new password keeps the account.
+- **`opened`** says which connection a login opens, or the key the service would give it, before anyone connects it.
+- **A provider without a login** needs `workosConnections` alone, with the same `list`, `choose` and `current`.
+
+WorkOS out of reach answers `UPSTREAM_UNAVAILABLE` after three tries, never that nothing is connected.
 
 ## Keep these properties in code
 

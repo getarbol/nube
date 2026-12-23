@@ -3,7 +3,7 @@
  * (Connect), a machine's token (Connect M2M) and an API key. A token says who calls and the most it may do; WorkOS
  * says what is left of that now, so a removed role, membership, consent or application stops working at once.
  */
-import { askService, everyId, recordsOf } from '../access/service';
+import { askService, recordsOf } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
 import { namesIssuer, verifyAccessToken } from '../core/identity/access-tokens';
 import type { AccessTokenContext, TokenPolicy } from '../core/identity/admission';
@@ -12,7 +12,7 @@ import type { Admitted, Claims } from '../core/identity/principal';
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
 import { isRecord, refuse } from '../core/internal/checks';
 import { sha256Hex } from '../core/internal/identifiers';
-import { activeMembership, isMembershipId, secretText, workosClient } from './api';
+import { activeMembership, everyRecord, isMembershipId, secretText, workosClient } from './api';
 import type { AskWorkos, Secret } from './api';
 
 /** How long WorkOS has to answer about one caller. */
@@ -98,6 +98,21 @@ const isPersonal = ({
   profile === 'user' &&
   [claims.sub_type, claims.act, claims.impersonator].every((claim) => claim === undefined);
 
+/** What a caller `workosAuth` admits presents: see `credentialOf`. */
+export type WorkosCredential = 'session' | 'consent' | 'machine' | 'api_key';
+
+/**
+ * What a caller presented, by the claims its handler receives: the session a person signed in to, the token of an
+ * application a person allowed (`consent`), a machine's token or an API key. A role grants the same scopes whichever it
+ * is, so an operation only a person at your own screen may call, such as one that takes a password, asks for a `session`.
+ */
+export const credentialOf = ({ sid, scope, sub, client_id: clientId }: Claims): WorkosCredential => {
+  if (typeof sid === 'string') {
+    return scope === undefined ? 'session' : 'consent';
+  }
+  return typeof clientId === 'string' && clientId === sub ? 'machine' : 'api_key';
+};
+
 /** The person verified claims name, or `null` when they are not a person's own. */
 const personOf = (claims: Claims, ceiling: readonly string[]): Person | null => {
   const {
@@ -182,25 +197,18 @@ const slugsOf = (roles: readonly unknown[]): string[] =>
   roles.flatMap((role) => (isRecord(role) && typeof role.slug === 'string' ? [role.slug] : []));
 
 /** The slugs of the organization roles a membership was assigned, directly or through a group. */
-const assignedRoles = async (ask: AskWorkos, membershipId: string): Promise<string[]> =>
-  await everyId(async (after) => {
-    // Without the type, every note or project shared with the member would be read too.
-    const query = new URLSearchParams({ resource_type_slug: 'organization', limit: '100' });
-    if (after) {
-      query.set('after', after);
-    }
-    const path = `/authorization/organization_memberships/${membershipId}/role_assignments`;
-    const answer = await ask(`${path}?${query}`);
-    const ofOrganization = recordsOf(answer?.data).filter(
-      ({ resource, organization_membership_id: owner }) =>
-        owner === membershipId && isRecord(resource) && resource.resource_type_slug === 'organization'
-    );
-    const page = answer?.list_metadata;
-    return {
-      ids: slugsOf(ofOrganization.map(({ role }) => role)),
-      next: isRecord(page) && typeof page.after === 'string' ? page.after : undefined,
-    };
+const assignedRoles = async (ask: AskWorkos, membershipId: string): Promise<string[]> => {
+  const path = `/authorization/organization_memberships/${membershipId}/role_assignments`;
+  // Without the type, every note or project shared with the member would be read too.
+  const assignments = await everyRecord(ask, path, {
+    filters: { resource_type_slug: 'organization' },
   });
+  const ofOrganization = assignments.filter(
+    ({ resource, organization_membership_id: owner }) =>
+      owner === membershipId && isRecord(resource) && resource.resource_type_slug === 'organization'
+  );
+  return slugsOf(ofOrganization.map(({ role }) => role));
+};
 
 /** The caller a person is now: an active member, with what its roles still grant of what the credential allows. */
 const currentMember = async (

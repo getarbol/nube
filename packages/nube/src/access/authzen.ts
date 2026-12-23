@@ -5,7 +5,7 @@
 import type { RegisteredEnv } from '../core/application/handler';
 import type { AccessProvider } from '../core/execution/access';
 import { isRecord } from '../core/internal/checks';
-import { askService, decisionOf, everyId, recordsOf, serviceUrl } from './service';
+import { askService, decisionOf, everyPage, recordsOf, serviceUrl } from './service';
 
 /** The paths the specification gives each endpoint below the service's URL. */
 const DEFAULT_ENDPOINTS = {
@@ -73,10 +73,10 @@ export const authzenAccess = <E = RegisteredEnv>(options: AuthzenOptions<E>): Re
     },
     async search({ subject, action, resource: { type, parent } }, context) {
       const resource = { type, ...(parent ? { properties: { parent } } : {}) };
-      const ids = await everyId(async (token) => {
+      const ids = await everyPage(async (token) => {
         const question = { subject, action, resource, ...(token ? { page: { token } } : {}) };
         const { results, page } = await post(endpoints.searchResource, question, context);
-        return { ids: resourceIds(results, type), next: nextToken(page) };
+        return { found: resourceIds(results, type), next: nextToken(page) };
       });
       return ids;
     },

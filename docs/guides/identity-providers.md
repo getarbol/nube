@@ -371,9 +371,20 @@ for a person are refused.
 - **Secrets** are Worker secrets or those of `secretsStore`: pass the binding itself, and Nube reads it.
 
 A handler reads the membership as `claims.organization_membership_id`, whatever credential the person used, and
-[`workosAccess`](access.md#decide-with-workos), from the same entry, decides access to one resource with it. To read
-anything else of WorkOS, use its own SDK in `context.ts`. Check [features](features.md#from-the-tokens-claims)
-separately.
+[`workosAccess`](access.md#decide-with-workos), from the same entry, decides access to one resource with it.
+[`workosConnections` and `workosLogins`](provider-integrations.md#the-accounts-an-organization-connected) read the accounts
+an organization connected at another service. To read anything else of WorkOS, use its own SDK in `context.ts`. Check
+[features](features.md#from-the-tokens-claims) separately.
+
+`credentialOf(claims)` says which row of the table a caller came by: `session`, `consent`, `machine` or `api_key`. Roles
+grant the same scopes whichever it is, so an operation for a person at your own screen, such as one that takes a password,
+asks for it:
+
+```ts
+if (credentialOf(claims) !== 'session') {
+  throw errors.FORBIDDEN();
+}
+```
 
 #### Share it between services
 

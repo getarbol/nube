@@ -59,25 +59,25 @@ export const decisionOf = (decision: unknown): boolean => {
   return decision;
 };
 
-/** One page of a search: its ids, and what asks for the next page when there is one. */
-export interface IdsPage {
-  ids: readonly string[];
+/** One page of a list: what it holds, and what asks for the next page when there is one. */
+export interface Page<Found> {
+  found: readonly Found[];
   next: string | undefined;
 }
 
-/** Every id of a search, page by page. A search with more pages than are read throws, never answers a part. */
-export const everyId = async (
-  pageAt: (cursor: string | undefined) => Promise<IdsPage>
-): Promise<string[]> => {
-  const ids: string[] = [];
+/** All a list holds, page by page. A list with more pages than are read throws, never answers a part. */
+export const everyPage = async <Found>(
+  pageAt: (cursor: string | undefined) => Promise<Page<Found>>
+): Promise<Found[]> => {
+  const all: Found[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const found = await pageAt(cursor);
-    ids.push(...found.ids);
-    if (!found.next) {
-      return ids;
+    const { found, next } = await pageAt(cursor);
+    all.push(...found);
+    if (!next) {
+      return all;
     }
-    cursor = found.next;
+    cursor = next;
   }
   throw new RangeError('The service holds more than one list reads: narrow it by its parent.');
 };

@@ -1,7 +1,10 @@
 /** WorkOS's API as identity and access ask it: one bounded JSON request with the environment's key. */
-import { askService, recordsOf } from '../access/service';
+import { askService, everyPage, recordsOf } from '../access/service';
+import { isRecord } from '../core/internal/checks';
 
 const API = 'https://api.workos.com';
+/** How many objects one page of a list holds, the most WorkOS answers. */
+const PAGE_SIZE = '100';
 /** A membership's id, as WorkOS issues it. */
 const MEMBERSHIP = /^om_[A-Za-z0-9]+$/;
 
@@ -45,6 +48,25 @@ export const workosClient =
       },
       mayBeAbsent ? [404] : []
     );
+
+/** Every object of a list WorkOS answers in pages, or none for a list that may be absent and is. */
+export const everyRecord = async (
+  ask: AskWorkos,
+  path: string,
+  { filters, mayBeAbsent = false }: { filters: Readonly<Record<string, string>>; mayBeAbsent?: boolean }
+): Promise<Readonly<Record<string, unknown>>[]> =>
+  await everyPage(async (after) => {
+    const query = new URLSearchParams({ ...filters, limit: PAGE_SIZE, ...(after ? { after } : {}) });
+    const answer = await ask(`${path}?${query}`, { mayBeAbsent });
+    if (!answer && after) {
+      throw new Error('WorkOS lost the list between two of its pages.');
+    }
+    const page = answer?.list_metadata;
+    return {
+      found: answer ? recordsOf(answer.data) : [],
+      next: isRecord(page) && typeof page.after === 'string' ? page.after : undefined,
+    };
+  });
 
 /** Whether a value is a membership's id. */
 export const isMembershipId = (value: unknown): value is string =>

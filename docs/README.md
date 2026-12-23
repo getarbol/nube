@@ -37,7 +37,7 @@ New here? [Build a feature API first](guides/api-first.md) takes one route from 
 - [Worker composition](guides/worker-composition.md), [other Workers](guides/bindings.md#other-workers)
 - [Observability](guides/observability.md), [capture](guides/capture.md), [metering](guides/metering.md)
 - [Call a service that is not yours](guides/calling-services.md), and
-  [build a provider integration](guides/provider-integrations.md)
+  [build a provider integration](guides/provider-integrations.md), also over a website with no API
 - [Private files](guides/files.md) of an R2 bucket
 - [Move a service from Maximus](guides/from-maximus.md), one at a time
 - [Coding agents](guides/coding-agents.md): `AGENTS.md`, skills and where each rule belongs
