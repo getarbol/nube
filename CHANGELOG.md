@@ -5,6 +5,10 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Added, `privateNames` in `nube.config.ts`: names the service keeps to itself, such as the provider it runs on. `nube check`
+refuses a route, an MCP tool or an error whose contract says one. See
+[Keep the provider's name to yourself](docs/guides/provider-integrations.md#keep-the-providers-name-to-yourself).
+
 Changed, the first page of a web app asks for six files however large the app is: React and TanStack, the other packages,
 the app's own code, its styles and two small ones. A dashboard of 53 pages asked for 51. A project that states
 `codeSplitting` keeps its own.

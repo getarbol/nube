@@ -36,6 +36,9 @@ export { default } from './nube.config';
 | `icon`         | A web app's `public/favicon.svg`, png or ico | The icon MCP clients show; a path on the origin or an HTTPS URL; `false` names none                                                                                                                                                                                         |
 | `groups`       | The first path segment after the version     | Each group's description, `{ Notes: "The notes of the caller's organization." }`                                                                                                                                                                                            |
 
+`privateNames` lists names the contract must not say, such as the provider the service runs on: `nube check` refuses a
+route, a tool or an error with [one of them](../guides/provider-integrations.md#keep-the-providers-name-to-yourself).
+
 ## Requests and tokens
 
 | Option                                       | Default                                                                 | What it sets                                                                                                              |

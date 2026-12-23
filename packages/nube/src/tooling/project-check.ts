@@ -32,13 +32,36 @@ const undescribed = ({ description, input, output }: OperationShape): string[] =
   ...undescribedFields(output, 'output'),
 ];
 
+/** Which of `names` a contract says as whole words, in its prose, its values or its fields: `acme` in `acmeId` too. */
+export const namesIn = (contract: unknown, names: readonly string[]): string[] => {
+  const said = JSON.stringify(contract) ?? '';
+  const words = `${said} ${said.replaceAll(/([\p{Ll}\p{N}])(\p{Lu})/gu, '$1 $2')}`;
+  return names.filter((name) => {
+    const text = name.replaceAll(/[\\^$.*+?()[\]{}|]/g, String.raw`\$&`);
+    return new RegExp(`(?<![\\p{L}\\p{N}])${text}(?![\\p{L}\\p{N}])`, 'iu').test(words);
+  });
+};
+
+/** What a caller sees of an operation: how it is reached, what it says of itself, and what it takes and answers. */
+const shown = (name: string, { title, description, http, mcp, input, output }: OperationShape) => ({
+  name,
+  title,
+  description,
+  path: http?.path,
+  tool: mcp,
+  input: wireInput(input),
+  output,
+});
+
 /**
  * `nube check`: prepares the project as a build would, then validates what it generates: the OpenAPI
- * document, and that every operation and public field is described. What only the source shows, such as an
- * unscoped tenant query, is the Nube oxlint preset's to report, in `vp lint`.
+ * document, that every operation and public field is described, and that no contract says a name the project keeps to
+ * itself. What only the source shows, such as an unscoped tenant query, is the Nube oxlint preset's to report, in
+ * `vp lint`.
  */
 export const checkProject = async (directory: string, mode: string) => {
   const prepared = await prepareConfiguredProject(directory, mode);
+  const { privateNames } = prepared;
   const { app } = await loadProject(prepared);
   const document = JSON.parse(readFileSync(join(prepared.directory, '.nube/openapi.json'), 'utf-8'));
   await assertValidOpenApi('openapi.json', document);
@@ -63,10 +86,25 @@ export const checkProject = async (directory: string, mode: string) => {
       },
     };
   });
-  const faults = operations.flatMap(({ operation, listed }) => {
-    const missing = undescribed(operation);
-    return missing.length ? [`${listed.file ?? listed.operationId}: describe ${missing.join(', ')}.`] : [];
-  });
+  const refuse = (where: string, contract: unknown) =>
+    namesIn(contract, privateNames).map(
+      (name) => `${where}: says "${name}", one of the project's privateNames.`
+    );
+  const faults = [
+    ...operations.flatMap(({ operation, listed }) => {
+      const where = listed.file ?? listed.operationId;
+      const missing = undescribed(operation);
+      return [
+        ...(missing.length ? [`${where}: describe ${missing.join(', ')}.`] : []),
+        ...refuse(where, shown(listed.operationId, operation)),
+      ];
+    }),
+    ...Object.values(app.errors.definitions).flatMap((failure) =>
+      refuse(`The error ${failure.code}`, failure)
+    ),
+    ...refuse('What openapi.json says of the service', { info: document.info, tags: document.tags }),
+    ...refuse('What MCP clients read of the service', app.mcp),
+  ];
   if (faults.length) {
     throw new TypeError(faults.join('\n'));
   }

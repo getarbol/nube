@@ -79,6 +79,11 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   /** The version OpenAPI, the MCP server and `/health` report; by default, the package's version. */
   version?: string;
   /**
+   * Names the service keeps to itself, such as the provider it runs on: `['acme', 'acme cloud']`. `nube check` refuses a
+   * route, a tool or an error whose contract says one.
+   */
+  privateNames?: readonly string[];
+  /**
    * The production HTTPS origin: the custom domain, route or `workers.dev` subdomain production is served at,
    * and the base of the web app's OAuth redirect URIs. At runtime the Worker names the origin each request
    * reached in OpenAPI, MCP resources, OAuth discovery and token audiences, so a Worker Preview takes none.
@@ -157,6 +162,7 @@ const NUBE_KEYS = new Set<string>([
   'discovery',
   'groups',
   'version',
+  'privateNames',
   'origin',
   'tokens',
   'http',
