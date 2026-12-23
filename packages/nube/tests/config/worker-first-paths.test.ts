@@ -8,14 +8,22 @@ import { workerFirstPaths } from '../../src/config/options';
 
 const HTTP = { basePath: '/api', healthPath: '/health' };
 
-it('names the API, the liveness path and OAuth discovery, each with what lies below it', () => {
+it('names the API, OAuth discovery and the liveness path, the first two with what lies below them', () => {
   expect(workerFirstPaths(HTTP, { mcp: false, plainRoutes: [] })).toStrictEqual([
     '/api',
     '/api/*',
-    '/health',
     '/.well-known',
     '/.well-known/*',
+    '/health',
   ]);
+});
+
+it('names no path below the API, which Cloudflare refuses beside /api/*', () => {
+  const paths = workerFirstPaths(
+    { basePath: '/api', healthPath: '/api/health' },
+    { mcp: false, plainRoutes: ['/api/webhooks/payments', '/apiary'] }
+  );
+  expect(paths).toStrictEqual(['/api', '/api/*', '/.well-known', '/.well-known/*', '/apiary']);
 });
 
 it('adds MCP when the project serves it, and each plain route once', () => {

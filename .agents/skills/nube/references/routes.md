@@ -160,7 +160,8 @@ Everything HTTP lives in `routes/`, and the version says which kind a file is:
 
 Write one outside the version only for a caller that cannot send a token of yours: a provider's webhook, a sign-in
 callback, a landing page. Never put business data there. `defineHandler` outside a version, and a plain function inside
-one, stop the build.
+one, stop the build. The folder is the address, below `/api` too: a webhook a provider already calls at
+`/api/webhooks/payments` stays there as `routes/api/webhooks/payments.post.ts`.
 
 For a webhook, export `webhook({ secret, handle })` from `@arbol-ai/nube/webhook`, which speaks Standard Webhooks alone
 and verifies the signature before `handle` runs. For a sender with a scheme of its own, verify the raw bytes with its

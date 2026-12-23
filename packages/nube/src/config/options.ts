@@ -228,14 +228,18 @@ export const workerFirstPaths = (
   http: { basePath: string; healthPath: string },
   served: { mcp: boolean; plainRoutes: readonly string[]; oauthClient?: boolean }
 ): string[] => {
+  // Cloudflare refuses a pattern that another one covers, as `/api/*` does every path below the API's.
+  const single = [
+    http.healthPath,
+    ...(served.oauthClient ? [CLIENT_METADATA_PATH] : []),
+    ...served.plainRoutes,
+  ].filter((path) => !path.startsWith(`${http.basePath}/`));
   const paths = [
     ...new Set([
       ...below(http.basePath),
-      http.healthPath,
       ...below('/.well-known'),
       ...(served.mcp ? below('/mcp') : []),
-      ...(served.oauthClient ? [CLIENT_METADATA_PATH] : []),
-      ...served.plainRoutes,
+      ...single,
     ]),
   ];
   if (paths.length > MAX_WORKER_FIRST) {

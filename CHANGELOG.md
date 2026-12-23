@@ -5,6 +5,10 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Changed, a route outside a version may live below the API's base path: `routes/api/webhooks/payments.post.ts` answers
+`POST /api/webhooks/payments`, so a webhook keeps the address its provider already calls. `/api` itself, its versions
+and its documents stay the API's. See [Receive and send webhooks](docs/guides/webhooks.md).
+
 ## 1.0.0 - 2026-12-23
 
 Nube, Spanish for "cloud", is what new services start with. It grew out of Maximus 10.3.0: `@arbol-ai/nube` and

@@ -61,8 +61,18 @@ describe('a route outside a version', () => {
     expect((await request(routes, '/hooks/payments', { method: 'POST', body })).status).toBe(401);
   });
 
+  it("answers below the API's base path too, where the operations still ask for a token", async () => {
+    const routes = { '/api/webhooks/payments': { POST: home } };
+    const received = await request(routes, '/api/webhooks/payments', { method: 'POST' });
+    expect([received.status, await received.text()]).toEqual([200, 'Hello']);
+    expect((await request(routes, '/api/webhooks/payments')).status).toBe(405);
+    expect((await request(routes, '/api/webhooks/refunds', { method: 'POST' })).status).toBe(404);
+  });
+
   it('refuses, as it starts, a path it answers itself and a file that exports no function', async () => {
-    await expect(request({ '/api/hooks': { GET: home } }, '/')).rejects.toThrow('answers /api/hooks itself');
+    for (const path of ['/api', '/api/v1/hooks', '/v1/hooks', '/.well-known/hooks']) {
+      await expect(request({ [path]: { GET: home } }, '/')).rejects.toThrow(`answers ${path} itself`);
+    }
     const contract = { description: 'List notes.' } as never;
     await expect(request({ '/notes': { GET: contract } }, '/')).rejects.toThrow(
       'GET /notes is outside a version, so its file default-exports a function of the request'
