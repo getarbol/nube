@@ -82,7 +82,7 @@ The MCP guide covers this under "Answer what an agent can use".
   `<Item>List`, and the build refuses any other `$id`.
 - **Functions that work on values are camelCase verbs**: `listRange`, `listOf`, `sliceList`,
   `defineId`, `defineScopes`. A name says what happens at the place it is read, to someone who never opened this
-  repository: `accountSecret()`, not `storeSecret()`, which reads as a verb. What TypeBox already does, such as a
+  repository: `externalScopes`, not `sharedScopes`, which says nothing of whose they are. What TypeBox already does, such as a
   codec or a refinement, has no second name here.
 - Operations are camelCase (`listNotes`), MCP tools snake_case (`list_notes`), failure codes
   UPPER_SNAKE (`NOTE_NOT_FOUND`), scope keys UPPER_SNAKE (`Scope.NOTES_READ`) and scope values

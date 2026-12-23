@@ -60,9 +60,9 @@ Worker's triggers follow the files.
 
 ## Consume a queue
 
-A module of `queues/` consumes the queue it is named after, and the Worker sends to it through the binding of the same
-name: `queues/reminders.ts` is `env.REMINDERS`, typed by the messages the module takes. The first deployment creates the
-queue.
+A module of `queues/` consumes one queue, and the Worker sends to it through the binding of the same name:
+`queues/reminders.ts` is `env.REMINDERS`, typed by the messages the module takes. The first deployment creates the queue.
+An account's queues share their names, so each carries its Worker's: in a service named `orders` it is `orders-reminders`.
 
 ```ts
 await env.REMINDERS.send({ organizationId, reminderId });
@@ -74,6 +74,9 @@ import { reportUnexpected } from '@arbol-ai/nube';
 import { checkSchema } from '@arbol-ai/nube/schemas';
 
 import { ReminderMessage, reminderStore } from '#lib/reminders';
+
+/** Ten messages at a time, and five retries before one moves to the dead letter queue. */
+export const consumer = { maxBatchSize: 10, maxRetries: 5, deadLetterQueue: 'reminders-dead' };
 
 /** How long a message waits before its next attempt: 30 seconds, doubled for each attempt made. */
 const retryDelaySeconds = (attempts: number): number => 30 * 2 ** (attempts - 1);
@@ -108,35 +111,11 @@ const consume: ExportedHandlerQueueHandler<Env, unknown> = async (batch, env) =>
 export default consume;
 ```
 
-The Worker hands each batch to the module named after the batch's queue. `queues/reminders.ts` also
-subscribes the Worker to `reminders`, with Cloudflare's defaults for the batch size and the retries. To
-choose them, declare the consumer in `triggers`, and Nube keeps that declaration instead. A binding you state for the
-queue, under any key, is kept too:
-
-```ts
-// nube.config.ts
-import { defineConfig } from '@arbol-ai/nube/config';
-import { bindings, triggers } from 'cf/config';
-
-export default defineConfig({
-  origin: 'https://reminders.example.com',
-  compatibilityDate: '2026-12-21',
-  env: {
-    REMINDER_STATE: bindings.kv(),
-  },
-  // Batches of ten, and five retries before a message moves to the dead letter queue.
-  triggers: [
-    triggers.queue({
-      name: 'reminders',
-      maxBatchSize: 10,
-      maxRetries: 5,
-      deadLetterQueue: 'reminders-dead',
-    }),
-  ],
-});
-```
-
-`triggers.queue` also takes `maxBatchTimeout`, `maxConcurrency`, `retryDelay` and `visibilityTimeoutMs`.
+`consumer` says how the queue delivers, with Cloudflare's own settings: `maxBatchSize`, `maxBatchTimeout`,
+`maxConcurrency`, `maxRetries`, `retryDelay`, `visibilityTimeoutMs` and `deadLetterQueue`, which carries the Worker's name
+too. Nube reads it without running it, so write each value as a literal. A module that exports none gets Cloudflare's
+defaults. A queue that exists under another name is consumed too once `env` binds it under the
+module's: `REMINDERS: bindings.queue({ name: 'old-reminders' })`.
 
 What the consumer above does, every consumer should:
 
@@ -151,11 +130,11 @@ What the consumer above does, every consumer should:
   reminder says, so neither the queue, its retries nor its dead letters ever hold the content.
 
 After `maxRetries` retries, a message moves to the dead letter queue, which keeps it for inspection, or is
-dropped when the consumer names none. A batch from a queue that no module is named after fails, so the queue
-retries it rather than lose it.
+dropped when the consumer names none. A batch from a queue no module consumes fails, so the queue retries it rather than
+lose it.
 
-An environment apart, such as `staging`, sends to and consumes a queue of its own, `reminders-staging`. A Worker Preview
-consumes none, so `env.REMINDERS.send` there throws an error that says so.
+An environment apart, such as `staging`, is a Worker of its own, with a queue of its own: `orders-staging-reminders`. A
+Worker Preview consumes none, so `env.REMINDERS.send` there throws an error that says so.
 
 ## Run a process that takes days
 

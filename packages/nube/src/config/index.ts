@@ -9,7 +9,6 @@ import type { UserConfig, ViteUserConfigFnPromise } from 'vite-plus';
 import type { NubeOptions } from './options';
 import { OPTIONS } from './options-file';
 
-export { accountSecret } from './options';
 export type { EnvironmentOptions, NubeOptions, TokenOptions } from './options';
 
 /** What `nube.config.ts` states: the application, the Worker's settings and what the project adds to Vite+. */

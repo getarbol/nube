@@ -78,7 +78,11 @@ describe('meter queue', () => {
 
   it('refuses a queue module that consumes the meter queue too', () => {
     expect(() =>
-      workerConfig(ROOT, options(), { ...WORKER, queues: ['lookups-usage'], meter: true })
+      workerConfig(ROOT, options(), {
+        ...WORKER,
+        queues: [{ name: 'lookups-usage', consumer: {} }],
+        meter: true,
+      })
     ).toThrow(/keep one of them/);
   });
 });

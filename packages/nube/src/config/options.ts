@@ -14,6 +14,7 @@ import type { CorsOptions } from '../core/http/cors';
 import type { MachineTokenPolicy, TokenDevelopment } from '../core/identity/admission';
 import { isKebabCase, isRecord } from '../core/internal/checks';
 import type { ProjectOptions } from '../tooling/prepare';
+import type { QueueConsumer } from '../tooling/prepare/source';
 import { isPreview, PREVIEWS, reachesOwnExport, resolveEnvironment } from './environments';
 import type { Environment } from './environments';
 import { boundQueues, consumedQueue, ownExports, withFileBindings, workerExports } from './file-bindings';
@@ -118,8 +119,11 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
    * editor that attaches to it, such as 9229, or `false` for no debugger. `/__debug` opens it wherever it is.
    */
   inspectorPort?: number | false;
-  /** The account's Secrets Store, by its id: the store `accountSecret()` bindings read their secrets from. */
-  secretsStore?: string;
+  /**
+   * The account's Secrets Store the Worker reads: its id, and the names of the secrets. Each is a binding of that name,
+   * whose value `await env.PAYMENTS_KEY.get()` reads.
+   */
+  secretsStore?: { id: string; secrets: readonly string[] };
   /**
    * What each environment changes over these options, by its name, which is the Vite mode that builds it: `vp
    * build --mode preview` builds `preview`, the Worker's Previews, which state no `origin`. A shared binding that
@@ -280,25 +284,21 @@ export const developmentToken = (options: NubeOptions): TokenDevelopment | undef
   return development === false ? undefined : { binding: 'DEVELOPMENT_TOKEN', ...development };
 };
 
-/**
- * A secret of the account's Secrets Store that names no store of its own: read from `secretsStore`, under
- * its binding's name unless it names another. `accountSecret()` writes such a binding.
- */
-export const accountSecret = (secretName?: string): ReturnType<typeof bindings.secretsStoreSecret> =>
-  bindings.secretsStoreSecret({ storeId: '', secretName: secretName ?? '' });
-
-/** A `accountSecret()` binding with the store and the name it left out; any other binding as it is. */
-const accountSecretBinding = (key: string, binding: unknown, secretsStore: string | undefined): unknown => {
-  if (!isRecord(binding) || binding.type !== 'secrets-store-secret' || binding.storeId !== '') {
-    return binding;
+/** The secrets of the account's Secrets Store the Worker reads, each bound under its own name. */
+const storedSecrets = ({ env = {}, secretsStore }: NubeOptions): Record<string, unknown> => {
+  if (!secretsStore) {
+    return {};
   }
-  if (typeof secretsStore !== 'string' || !secretsStore) {
+  const { id: storeId, secrets } = secretsStore;
+  const taken = secrets.find((name) => Object.hasOwn(env, name));
+  if (taken !== undefined) {
     throw new TypeError(
-      `${key}: accountSecret() reads the Secrets Store that secretsStore names by its id in nube.config.ts.`
+      `${taken} is in env and in secretsStore.secrets of nube.config.ts: keep one of them.`
     );
   }
-  const named = typeof binding.secretName === 'string' ? binding.secretName : '';
-  return { ...binding, storeId: secretsStore, secretName: named || key };
+  return Object.fromEntries(
+    secrets.map((secretName) => [secretName, bindings.secretsStoreSecret({ storeId, secretName })])
+  );
 };
 
 /**
@@ -306,11 +306,8 @@ const accountSecretBinding = (key: string, binding: unknown, secretsStore: strin
  * name no declared binding can take.
  */
 const workerEnv = (options: NubeOptions, phase: Phase): Record<string, unknown> => {
-  const declared = Object.fromEntries(
-    Object.entries(options.env ?? {})
-      .filter(([, binding]) => binding)
-      .map(([key, binding]) => [key, accountSecretBinding(key, binding, options.secretsStore)])
-  );
+  const stated = Object.entries(options.env ?? {}).filter(([, binding]) => binding);
+  const declared = { ...Object.fromEntries(stated), ...storedSecrets(options) };
   const development = developmentToken(options);
   if (development && Object.hasOwn(declared, development.binding)) {
     throw new TypeError(
@@ -453,7 +450,7 @@ export const projectOptions = (
       ownExports: ownExports(built, options, resolved),
       queues: {
         bound: Object.fromEntries(boundQueues(built, stated)),
-        named: (file) => consumedQueue(file, resolved),
+        named: (file) => consumedQueue(name, file, resolved),
       },
     },
     env: {
@@ -545,8 +542,8 @@ const deployedBindings = (
 export interface DiscoveredWorker {
   /** Each cron module and the schedule it states as a literal. */
   crons: readonly { file: string; cron: string | undefined }[];
-  /** The queues the queue modules consume. */
-  queues: readonly string[];
+  /** The queues the queue modules consume, each with the settings it states as literals. */
+  queues: readonly { name: string; consumer: QueueConsumer }[];
   /** The addresses the email modules are named after. */
   email?: readonly string[];
   /** Each Workflow module and the schedule it states as a literal. */
@@ -591,7 +588,7 @@ const workerTriggers = (
     }
     return cron;
   });
-  if (usage !== undefined && queues.includes(usage)) {
+  if (usage !== undefined && queues.some(({ name }) => name === usage)) {
     throw new TypeError(`queues/${usage} and the meter both consume the queue ${usage}: keep one of them.`);
   }
   // The meter's queue, when meter.ts meters through one: batches of a provider's largest size, retried for about
@@ -612,8 +609,8 @@ const workerTriggers = (
     return [...stated, ...metering];
   }
   const consumers = queues
-    .filter((queue) => !subscribed.has(queue))
-    .map((queue) => triggers.queue({ name: queue }));
+    .filter(({ name }) => !subscribed.has(name))
+    .map(({ name, consumer }) => triggers.queue({ name, ...consumer }));
   // A schedule and an address belong to production alone; an environment apart consumes queues of its own.
   if (environment.apart) {
     return [...stated, ...consumers, ...metering];

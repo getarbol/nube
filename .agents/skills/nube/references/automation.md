@@ -39,10 +39,11 @@ Stopping a schedule leaves already queued and in-flight jobs to reconcile.
 
 ## Queue consumer
 
-`queues/imports.ts` consumes the queue `imports`, and `env.IMPORTS.send(message)` sends to it. Use the native
-`ExportedHandlerQueueHandler<Env, Message>` signature: its message type is what `send` checks. Set batch size, retry
-limits and a dead-letter destination with `triggers.queue({ name: 'imports', … })` in `nube.config.ts`. An environment
-such as `staging` has a queue of its own, `imports-staging`; a Worker Preview consumes none.
+`queues/imports.ts` consumes the queue `<service>-imports`, and `env.IMPORTS.send(message)` sends to it. Use the native
+`ExportedHandlerQueueHandler<Env, Message>` signature: its message type is what `send` checks. Set batch size, retry limits
+and a dead-letter destination in the same file, as literals:
+`export const consumer = { maxBatchSize: 10, maxRetries: 5, deadLetterQueue: 'imports-dead' }`. An environment such as
+`staging` has a queue of its own, `<service>-staging-imports`; a Worker Preview consumes none.
 
 - Validate each message at entry. Prefer a stable job ID over a full provider payload.
   Verify that the job is current, belongs to that tenant and still permits the effect.

@@ -65,7 +65,7 @@ See [Authentication and scopes](../guides/authentication-and-scopes.md).
 | `env`            | None        | The Worker's [bindings](../guides/bindings.md), from `cf/config`'s `bindings`; `Env` is inferred from them                                |
 | `remoteBindings` | `true`      | Whether `vp dev` connects Workers AI and the other bindings that only run on Cloudflare to your account; `false` starts it without one    |
 | `inspectorPort`  | A free port | The port of `vp dev`'s debugger, which `/__debug` opens; name one, such as `9229`, for an editor that attaches to it, or `false` for none |
-| `secretsStore`   | None        | The account's Secrets Store id that `accountSecret()` bindings read from                                                                  |
+| `secretsStore`   | None        | The account's [Secrets Store](../guides/bindings.md#secrets) the Worker reads, `{ id, secrets }`: each secret is a binding of its name    |
 | `containers`     | None        | Container applications from `cf/config`'s `defineContainer`, linked to a class in `exports`                                               |
 | `environments`   | None        | Per Vite mode, what changes: `env` and `tokens` key by key, any other option whole; `preview` states no `origin`                          |
 

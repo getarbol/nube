@@ -97,6 +97,17 @@ const constInitializer = (body: readonly Statement[], name: string): Exported | 
   return declarator?.init;
 };
 
+/** The initializer of a `const` a module of the Worker exports, without its `as` or `satisfies`. */
+const exportedConstant = (root: string, file: string, name: string): Exported | undefined => {
+  const exported = readProjectModule(root, file, 'worker').program.body.filter(
+    (node) => node.type === 'ExportNamedDeclaration'
+  );
+  const initializer = constInitializer(exported, name);
+  return initializer?.type === 'TSAsExpression' || initializer?.type === 'TSSatisfiesExpression'
+    ? initializer.expression
+    : initializer;
+};
+
 /** The name of the local a statement exports as the module's default: `export default x`, `export { x as default }`. */
 const defaultLocal = (node: Statement): string | undefined => {
   if (node.type === 'ExportDefaultDeclaration') {
@@ -234,18 +245,59 @@ export const declarationExports = (
  * configuration declares: it is read, not run, so it is a string literal. Undefined when the module exports none.
  */
 export const cronExpression = (root: string, file: string): string | undefined => {
-  const { body } = readProjectModule(root, file, 'worker').program;
-  const cron = body
-    .filter((node) => node.type === 'ExportNamedDeclaration')
-    .flatMap(constantsOf)
-    .find(({ id }) => id.type === 'Identifier' && id.name === 'cron');
+  const cron = exportedConstant(root, file, 'cron');
   if (!cron) {
     return undefined;
   }
   const shown = relative(root, file);
-  if (cron.init?.type !== 'Literal' || typeof cron.init.value !== 'string') {
+  if (cron.type !== 'Literal' || typeof cron.value !== 'string') {
     throw new TypeError(`${shown}: write the schedule as a string literal, export const cron = '0 8 * * *'.`);
   }
-  checkSchedule(shown, cron.init.value);
-  return cron.init.value;
+  checkSchedule(shown, cron.value);
+  return cron.value;
+};
+
+/** How a queue's consumer takes its messages, as Cloudflare names each setting. */
+export interface QueueConsumer {
+  deadLetterQueue?: string;
+  maxBatchSize?: number;
+  maxBatchTimeout?: number;
+  maxConcurrency?: number;
+  maxRetries?: number;
+  retryDelay?: number;
+  visibilityTimeoutMs?: number;
+}
+const CONSUMER_SETTINGS = [
+  'deadLetterQueue',
+  'maxBatchSize',
+  'maxBatchTimeout',
+  'maxConcurrency',
+  'maxRetries',
+  'retryDelay',
+  'visibilityTimeoutMs',
+] as const satisfies readonly (keyof QueueConsumer)[];
+
+/**
+ * The settings a queue module exports, `export const consumer = { maxBatchSize: 10, maxRetries: 5 }`: they are read, not
+ * run, so each is a literal. Empty when the module exports none, which leaves Cloudflare's defaults.
+ */
+export const queueConsumer = (root: string, file: string): QueueConsumer => {
+  const consumer = exportedConstant(root, file, 'consumer');
+  if (!consumer) {
+    return {};
+  }
+  const refusal = `${relative(root, file)}: write consumer as an object of literals with Cloudflare's settings (${CONSUMER_SETTINGS.join(', ')}), export const consumer = { maxBatchSize: 10 }.`;
+  if (consumer.type !== 'ObjectExpression') {
+    throw new TypeError(refusal);
+  }
+  const settings = consumer.properties.map((property) => {
+    const isPlain = property.type === 'Property' && property.key.type === 'Identifier';
+    const setting =
+      isPlain && CONSUMER_SETTINGS.find((name) => name === (property.key as { name: string }).name);
+    const stated = isPlain && property.value.type === 'Literal' ? property.value.value : undefined;
+    const isRight = typeof stated === (setting === 'deadLetterQueue' ? 'string' : 'number');
+    refuse(!setting || !isRight, refusal);
+    return [setting, stated];
+  });
+  return Object.fromEntries(settings) as QueueConsumer;
 };

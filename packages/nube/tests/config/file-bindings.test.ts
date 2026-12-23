@@ -10,12 +10,13 @@ import { join } from 'node:path';
 import { bindings, exports, triggers } from 'cf/config';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 
+import { queueName } from '../../src/config/file-bindings';
 import { projectOptions, workerConfig } from '../../src/config/options';
 import type { NubeOptions } from '../../src/config/options';
 
 const DISCOVERED = {
   crons: [{ file: 'crons/sweep.ts', cron: '*/15 * * * *' }],
-  queues: ['reminders'],
+  queues: [{ name: 'reminders', consumer: {} }],
   email: ['help@example.test'],
   mcp: false,
   plainRoutes: [],
@@ -52,7 +53,10 @@ const options = (own: Partial<NubeOptions> = {}): NubeOptions => ({
 const deployed = (stated: NubeOptions, environment = 'production') => {
   const root = project();
   const { queues } = projectOptions(root, stated, 'production', environment).worker;
-  const discovered = { ...DISCOVERED, queues: DISCOVERED.queues.map((name) => queues?.named(name) ?? name) };
+  const discovered = {
+    ...DISCOVERED,
+    queues: DISCOVERED.queues.map(({ name, consumer }) => ({ name: queues?.named(name) ?? name, consumer })),
+  };
   const {
     env,
     exports: declared,
@@ -70,7 +74,7 @@ describe('what a file gives its Worker', () => {
     expect(deployed(options())).toEqual({
       env: {
         ORDER_BOOK: bindings.durableObject({ worker: 'orders', exportName: 'OrderBook' }),
-        REMINDERS: bindings.queue({ name: 'reminders' }),
+        REMINDERS: bindings.queue({ name: 'orders-reminders' }),
       },
       exports: {
         OrderBook: exports.durableObject({ storage: 'sqlite' }),
@@ -78,7 +82,7 @@ describe('what a file gives its Worker', () => {
       },
       triggers: [
         triggers.scheduled({ schedule: '*/15 * * * *' }),
-        triggers.queue({ name: 'reminders' }),
+        triggers.queue({ name: 'orders-reminders' }),
         triggers.email({ addresses: ['help@example.test'] }),
       ],
     });
@@ -87,10 +91,10 @@ describe('what a file gives its Worker', () => {
 
   it('leaves what the configuration states as it is', () => {
     const BOOK = bindings.durableObject({ worker: 'orders', exportName: 'OrderBook' });
-    const QUEUE = bindings.queue({ name: 'reminders' });
+    const QUEUE = bindings.queue({ name: 'orders-reminders' });
     const FulfilOrder = exports.workflow({ name: 'fulfilment' });
     const own = [
-      triggers.queue({ name: 'reminders', maxBatchSize: 10 }),
+      triggers.queue({ name: 'orders-reminders', maxBatchSize: 10 }),
       triggers.email({ addresses: ['*@example.test'] }),
     ];
     const stated = deployed(options({ env: { BOOK, QUEUE }, exports: { FulfilOrder }, triggers: own }));
@@ -102,22 +106,42 @@ describe('what a file gives its Worker', () => {
   it('is its own in an environment apart, on no schedule and for no address', () => {
     const expected = {
       exports: { FulfilOrder: exports.workflow({ name: 'orders-staging-fulfil-order' }) },
-      triggers: [triggers.queue({ name: 'reminders-staging' })],
+      triggers: [triggers.queue({ name: 'orders-staging-reminders' })],
     };
     const staged = deployed(options(), 'staging');
     expect(staged).toMatchObject(expected);
     expect(staged.env).toMatchObject({
       ORDER_BOOK: { worker: 'orders-staging' },
-      REMINDERS: { name: 'reminders-staging' },
+      REMINDERS: { name: 'orders-staging-reminders' },
     });
     // A queue the options bind and `queues/` consumes is the environment's own too, under the stated key.
-    const QUEUE = bindings.queue({ name: 'reminders' });
+    const QUEUE = bindings.queue({ name: 'orders-reminders' });
     expect(deployed(options({ env: { QUEUE } }), 'staging').env).toMatchObject({
-      QUEUE: { name: 'reminders-staging' },
+      QUEUE: { name: 'orders-staging-reminders' },
     });
     const NEXT = bindings.queue({ name: 'reminders-next' });
     const environments = { staging: { env: { QUEUE: NEXT } } };
     expect(deployed(options({ env: { QUEUE }, environments }), 'staging').env).toMatchObject({ QUEUE: NEXT });
+  });
+
+  it('gives a queue the settings its file states', () => {
+    const consumer = { maxBatchSize: 10, deadLetterQueue: 'orders-reminders-dead' };
+    const discovered = { ...DISCOVERED, queues: [{ name: 'orders-reminders', consumer }] };
+    const { triggers: events } = workerConfig(project(), options(), discovered);
+    expect(events).toContainEqual(triggers.queue({ name: 'orders-reminders', ...consumer }));
+  });
+
+  it('consumes the queue that env binds under its name, such as one that existed before', () => {
+    const REMINDERS = bindings.queue({ name: 'old-reminders' });
+    expect(deployed(options({ env: { REMINDERS } })).triggers).toContainEqual(
+      triggers.queue({ name: 'old-reminders' })
+    );
+  });
+
+  it('refuses a queue whose name an account cannot take', () => {
+    expect(() => queueName('orders', 'r'.repeat(60), { name: 'production', apart: false })).toThrow(
+      'longer than the 63 characters'
+    );
   });
 
   it("runs no Workflow and consumes no queue in a Worker Preview, which would reach production's", () => {

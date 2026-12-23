@@ -27,7 +27,7 @@ const SCOPE_GROUP = /^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/;
 
 /** Whom a service admits beside machines and API keys, by the WorkOS environment it runs with. */
 export interface WorkosAuthSettings {
-  /** The environment's API key, a Worker secret or a `accountSecret()`: `env.WORKOS_API_KEY`. */
+  /** The environment's API key, a Worker secret or one of a Secrets Store: `env.WORKOS_API_KEY`. */
   apiKey: Secret;
   /**
    * People signed in to the environment's own applications. A session names no resource, so it opens the HTTP API and

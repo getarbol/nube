@@ -181,8 +181,8 @@ Worker's headers or body. See the [resource example](https://github.com/getarbol
   WorkOS FGA and `authzenAccess` any AuthZEN service. Never call either API from a handler, and keep
   the tenant filter in every query. See the
   [access guide](https://github.com/getarbol/nube/blob/main/docs/guides/access.md).
-- The secret an `apiKey` uses to check keys with their issuer is a Worker secret. With Secrets Store, configure `secretsStore`
-  and declare the binding with `accountSecret()` from `@arbol-ai/nube/config` in `env`.
+- The secret an `apiKey` uses to check keys with their issuer is a Worker secret, `bindings.secret()` in `env`. One the
+  account's Secrets Store keeps is named in `secretsStore: { id, secrets }`.
 
 Document the following row for each sensitive action. Record actual eligibility per environment
 and keep assignments, IDs and secret values out of the guide.

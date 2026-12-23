@@ -36,7 +36,8 @@ Move one service at a time, starting with the one that has the fewest routes. It
 | `FailureSchema`, `OrganizationIdSchema`                                        | `Failure`, `OrganizationId`: a schema has the name of its type                    |
 | `LiteralUnion`, `StrictObject`, `refineSchema`, `transformSchema` and the like | TypeBox's own `t.Enum`, `t.Object`, `t.Refine` and `t.Codec`                      |
 | `inputSchema(schema)`                                                          | `schema`                                                                          |
-| `defaultSchema`, `storeSecret()`, `sharedScopes`                               | `withDefault`, `accountSecret()`, `externalScopes`                                |
+| `defaultSchema`, `sharedScopes`                                                | `withDefault`, `externalScopes`                                                   |
+| `secretsStore: id` and `storeSecret()` for each secret                         | `secretsStore: { id, secrets: ['PAYMENTS_KEY'] }`                                 |
 
 ## Look at twice
 

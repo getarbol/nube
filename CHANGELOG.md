@@ -9,7 +9,6 @@ Breaking, names say what they do. Nothing else changes in them:
 
 | Before                                       | Now                                                      |
 | -------------------------------------------- | -------------------------------------------------------- |
-| `storeSecret()` in `nube.config.ts`          | `accountSecret()`: a secret of the account's store       |
 | `sharedScopes` in `nube.config.ts`           | `externalScopes`: the scopes of other services           |
 | `discovery.references` in `nube.config.ts`   | `discovery.llmsTxt`                                      |
 | `listSeek(query)`                            | `listRange(query)`: which rows a page reads              |
@@ -18,6 +17,18 @@ Breaking, names say what they do. Nothing else changes in them:
 | `@arbol-ai/nube/projection`                  | `@arbol-ai/nube/names`                                   |
 | `retryAfterSeconds` of `/body`               | `retryAfterSeconds` of `/fetch`                          |
 | `rawBody`, `text` and `json()` of a webhook  | `body` and `event`                                       |
+
+Breaking, the secrets of the account's store are named once, in `secretsStore: { id, secrets: ['PAYMENTS_KEY'] }` of
+`nube.config.ts`, and each is a binding of that name. It takes the place of `secretsStore: id` with a `storeSecret()` for
+each secret in `env`.
+
+Breaking, a queue carries its Worker's name, as a Workflow does: `queues/reminders.ts` of a service named `orders` consumes
+`orders-reminders`, and `orders-staging-reminders` in an environment named `staging`. Two services of an account no longer
+share a queue because their files have the same name. A queue that exists already keeps its name when `env` binds it:
+`REMINDERS: bindings.queue({ name: 'reminders' })`.
+
+Added, a queue states how it delivers beside the code that consumes it, as a cron states its schedule:
+`export const consumer = { maxBatchSize: 10, maxRetries: 5, deadLetterQueue: 'reminders-dead' }`.
 
 Breaking, schemas have one way to say each thing: TypeBox's. Gone from `/schemas`: `LiteralUnion` (`t.Enum`), `StripObject`,
 `StrictObject`, `LooseObject` and `ExtendObject` (`t.Object` and its `additionalProperties`), `refineSchema`,

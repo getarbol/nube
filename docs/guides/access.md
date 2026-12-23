@@ -120,7 +120,7 @@ resource.
 - **Services are denied.** A client credentials token or an organization API key has no membership. Declare
   `actorKinds: ['user']` on the route so the contract says it, or give services scopes of their own.
 
-Keep `WORKOS_API_KEY` in a Worker secret, declared with `bindings.secret()` or `accountSecret()`. Calls to WorkOS add to the latency of
+Keep `WORKOS_API_KEY` in a Worker secret, declared with `bindings.secret()` or in `secretsStore`. Calls to WorkOS add to the latency of
 the route: check the token's scope first, which Nube always does, and put the membership in the token.
 
 ## Decide with an AuthZEN service
