@@ -162,6 +162,19 @@ const declarationContract = (
   return argument?.type === 'ObjectExpression' ? argument : undefined;
 };
 
+/** The module whose default export a module has as its own, and nothing else: `export { default } from './lookup.get'`. */
+export const reexportedModule = (root: string, file: string): string | undefined => {
+  const [statement, ...others] = readProjectModule(root, file, 'route').program.body;
+  if (others.length || statement?.type !== 'ExportNamedDeclaration' || !statement.source) {
+    return undefined;
+  }
+  const [specifier, ...more] = statement.specifiers;
+  const names = [specifier?.local, specifier?.exported].map((node) =>
+    node?.type === 'Identifier' ? node.name : undefined
+  );
+  return !more.length && names.every((name) => name === 'default') ? statement.source.value : undefined;
+};
+
 /** Whether `defineHandler` was given a function first, as before the handler was a field of its contract. */
 const declaresHandlerFirst = (body: readonly Statement[]): boolean => {
   const call = unwrap(defaultExpression(body));

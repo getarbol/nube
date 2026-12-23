@@ -55,6 +55,9 @@ logins, with WorkOS as the only record. They choose the account a call uses, ask
 refuse a login that is not the account's own. See
 [The accounts an organization connected](docs/guides/provider-integrations.md#the-accounts-an-organization-connected).
 
+Added, a route that changes its method or its path keeps answering where it was: a file at the former address exports the one
+it became, `export { default } from './search.get'`. See [Move a route](docs/guides/api-first.md#move-a-route).
+
 Added to `/workos`, `credentialOf(claims)`: whether a caller came by a person's session, an application they allowed, a machine
 or an API key.
 
