@@ -99,8 +99,7 @@ Declare what a billable call uses in its contract, never by calling a provider f
   refusal answers 402 `USAGE_LIMIT_REACHED`. Keep `onCheckError: 'allow'` unless a provider
   outage must stop paid work.
 - In `send`, try every event before you throw: a batch mixes organizations, and one the provider refuses must not hold
-  back the others. Make the provider's SDK throw when the provider is down, and count usage beyond the balance; the
-  guide's Autumn example does both.
+  back the others. Count usage beyond the balance too, as the guide's Autumn example does.
 - Labels are ids and short codes, never text a person wrote. Usage that must never be lost goes
   to the service's own database in the same transaction.
 - Capture records carry each call's `usage` with the same ids: reconcile billing against the data

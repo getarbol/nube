@@ -173,11 +173,11 @@ usage silently.
 
 ## Send to a provider
 
-`send` is a plain function: it receives one batch of events and the env, and calls the provider with `fetch`
-or the provider's SDK. From the queue, a batch holds up to 100 events, the consumer's `maxBatchSize`; without
-one, a batch is one call's events. Throw when the provider refuses: with a queue, the batch is sent again with
-the same ids, and without one the failure is logged. Read the response body only when you need it; otherwise
-cancel it, so the connection is released.
+`send` is a plain function: it receives one batch of events and the env, and calls the provider with `fetch`.
+From the queue, a batch holds up to 100 events, the consumer's `maxBatchSize`; without one, a batch is one call's
+events. Throw when the provider refuses: with a queue, the batch is sent again with the same ids, and without
+one the failure is logged. Read the response body
+only when you need it; otherwise cancel it, so the connection is released.
 
 ### OpenMeter: CloudEvents as they are
 
@@ -221,47 +221,52 @@ a queue: the queue already retries a batch with the same ids, and two layers of 
 
 ### Autumn: track and check the balance
 
-[Autumn](https://useautumn.com) keeps each customer's balance per feature: `track` spends from it and `check` says
-whether a customer can spend. Its SDK, `autumn-js`, is a dependency of your project (`bun add autumn-js`), never of
-Nube. One client serves the meter and whatever else the service asks of Autumn:
-
-```ts
-// lib/autumn.ts
-import { Autumn } from 'autumn-js';
-import { env } from 'cloudflare:workers';
-
-/** Credits, contracts and payments. A customer's id is its organization's. */
-export const autumn = new Autumn({ secretKey: () => env.AUTUMN_SECRET_KEY.get(), failOpen: false });
-```
+[Autumn](https://useautumn.com) keeps each customer's balance per feature. `balances.track` spends from it and
+`balances.check` says whether a customer can spend. This `meter.ts` tracks each event and guards spending with
+the same balance:
 
 ```ts
 // meter.ts
 import { defineMeter } from '@arbol-ai/nube/meter';
-import { AutumnError } from 'autumn-js';
 
-import { autumn } from '#lib/autumn';
+const AUTUMN = 'https://api.useautumn.com/v1';
+
+/** Autumn's headers: the secret key, from a Worker secret, and the API version these bodies follow. */
+const headers = (env: Env) => ({
+  authorization: `Bearer ${env.AUTUMN_SECRET_KEY}`,
+  'content-type': 'application/json',
+  'x-api-version': '2.8.0',
+});
 
 export default defineMeter({
   features: ['lookups', 'ai_tokens'],
 
-  async send(events) {
+  // One request per event, each with its own idempotency_key.
+  async send(events, env) {
     const failures: unknown[] = [];
     for (const event of events) {
       try {
-        await autumn.track({
-          customerId: event.subject,
-          featureId: event.type,
-          value: event.data.value,
-          properties: event.data.properties,
-          timestamp: Date.parse(event.time),
-          idempotencyKey: `${event.subject}:${event.id}`,
-          overageBehavior: 'overflow',
+        const response = await fetch(`${AUTUMN}/balances.track`, {
+          method: 'POST',
+          headers: headers(env),
+          body: JSON.stringify({
+            customer_id: event.subject,
+            feature_id: event.type,
+            value: event.data.value,
+            properties: event.data.properties,
+            timestamp: Date.parse(event.time),
+            idempotency_key: `${event.subject}:${event.id}`,
+            overage_behavior: 'overflow',
+          }),
+          signal: AbortSignal.timeout(5000),
         });
-      } catch (error) {
+        await response.body?.cancel();
         // 409: Autumn already counted this event, so a retried batch skips it.
-        if (!(error instanceof AutumnError && error.statusCode === 409)) {
-          failures.push(error);
+        if (!response.ok && response.status !== 409) {
+          failures.push(new Error(`Autumn answered ${response.status}.`));
         }
+      } catch (error) {
+        failures.push(error);
       }
     }
     // Thrown after the last event: a batch mixes organizations, and one must not hold back the others.
@@ -270,51 +275,54 @@ export default defineMeter({
     }
   },
 
-  async check({ organizationId, feature, value }) {
-    const { allowed, balance } = await autumn.check(
-      { customerId: organizationId, featureId: feature, requiredBalance: value },
-      { timeoutMs: 2000 }
-    );
-    return { allowed, balance: balance?.remaining };
+  // The wallet: whether the customer's balance covers what the call would spend.
+  async check({ organizationId, feature, value }, env) {
+    const response = await fetch(`${AUTUMN}/balances.check`, {
+      method: 'POST',
+      headers: headers(env),
+      body: JSON.stringify({ customer_id: organizationId, feature_id: feature, required_balance: value }),
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!response.ok) {
+      throw new Error(`Autumn answered ${response.status}.`);
+    }
+    const verdict = (await response.json()) as { allowed: boolean; balance?: { remaining?: number } | null };
+    return { allowed: verdict.allowed, balance: verdict.balance?.remaining };
   },
   onCheckError: 'allow',
 });
 ```
 
-The key is a secret of your account's Secrets Store, and the queue is what retries a `send` that throws:
+The key is a [secret](bindings.md#secrets-and-plain-values), and the queue is what retries a `send` that throws:
 
 ```ts
 // nube.config.ts
-import { defineConfig, storeSecret } from '@arbol-ai/nube/config';
+import { defineConfig } from '@arbol-ai/nube/config';
+import { bindings } from 'cf/config';
 
 export default defineConfig({
   // …
-  secretsStore: '<Secrets Store id>',
-  env: { AUTUMN_SECRET_KEY: storeSecret() },
+  env: { AUTUMN_SECRET_KEY: bindings.secret() },
   meter: { queue: true },
 });
 ```
 
 When Autumn itself fails on `check`, the work goes on: only an explicit `allowed: false` refuses it.
 
-- **Create the customer first**, when the organization is created:
-  `await autumn.customers.getOrCreate({ customerId: organizationId })`. `track` and `check` answer 404 for a customer
-  Autumn does not know. On `check` that is a failure and not a refusal, so the call runs, and its usage is retried
-  until the customer exists or the queue gives up.
-- **`overageBehavior: 'overflow'`** counts all of the usage and lets the balance go below zero. Autumn's default,
+- **Create the customer first**, when the organization is created: `POST` its id as `customer_id` to
+  `customers.get_or_create`. `balances.track` and `balances.check` answer 404 for a customer Autumn does not know. On
+  `check` that is a failure and not a refusal, so the call runs, and its usage is retried until the customer exists
+  or the queue gives up.
+- **`overage_behavior: 'overflow'`** counts all of the usage and lets the balance go below zero. Autumn's default,
   `cap`, stops at zero and loses the rest.
-- **`failOpen: false`** makes a failure throw, so the queue retries it. By default the SDK answers as if all went
-  well when Autumn is down, and the usage is lost.
 - **The idempotency key starts with the organization**, because the whole Autumn account shares its keys. Autumn
   remembers each for 24 hours.
 - **An event Autumn keeps refusing takes its batch to the dead letter queue**, with the events already counted. Fix
   the cause and send the batch again within 24 hours, so Autumn counts only what is missing.
-- **Give each environment its own key.** One that inherits production's spends real balances: declare
-  `AUTUMN_SECRET_KEY: storeSecret('AUTUMN_SANDBOX_KEY')` in the environment's `env`, or turn its meter off with
-  [`enabled`](#start-with-meterts).
-
-`trackTokens`, which prices a model's tokens, drops `idempotencyKey` without a word in `autumn-js` 1.6. Send the key
-as a header: `autumn.trackTokens({ … }, { headers: { 'idempotency-key': key } })`.
+- **Give each environment its own key**, such as one of Autumn's sandbox, or turn its meter off with
+  [`enabled`](#start-with-meterts): one that has production's key spends real balances.
+- **A key in the Secrets Store**, declared with `storeSecret()`, is an object and not a string: read it with
+  `await env.AUTUMN_SECRET_KEY.get()`.
 
 ### Stripe, Polar, Orb and your own ledger
 
