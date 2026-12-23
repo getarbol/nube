@@ -80,7 +80,7 @@ export const declaredPermission = (
 /** Whether granted scopes satisfy a requirement. */
 const hasPermission = (grants: readonly string[], permission: Requirement): boolean => {
   if (typeof permission === 'string') {
-    return grants.includes(permission);
+    return matchesScopes([permission], grants);
   }
   if (permission.any) {
     return matchesScopes(permission.any, grants);

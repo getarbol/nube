@@ -1,7 +1,14 @@
 /** Scope names and matching: the namespaced form a scope takes and which grants admit a requirement. */
 import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
 
-import { defineScopes, isNamespacedScope, isScopeName, matchesScopes } from '../../src/core/identity/scopes';
+import {
+  defineScopes,
+  isNamespacedScope,
+  isScopeName,
+  matchesScopes,
+  resolveScopeGroups,
+  sharedGrants,
+} from '../../src/core/identity/scopes';
 
 describe('isScopeName', () => {
   it.each(['notes:notes:read', 'billing:invoice-lines:write', 'notes:notes:read:own'])(
@@ -60,6 +67,51 @@ describe('matchesScopes', () => {
 
   it('fails closed for a match it does not know', () => {
     expect(matchesScopes([readScope], [readScope], 'none' as never)).toBe(false);
+  });
+
+  it.each(['notes:*', 'notes:notes:*'])('admits every scope under the wildcard %s', (grant) => {
+    expect(matchesScopes([readScope, write], [grant], 'all')).toBe(true);
+    expect(matchesScopes(['notes:notes:read:own'], [grant])).toBe(true);
+    expect(matchesScopes(['notebook:notes:read'], [grant])).toBe(false);
+  });
+
+  it('ends a wildcard at its colon and reads one nowhere else', () => {
+    expect(matchesScopes(['notes:notes-archive:read'], ['notes:notes:*'])).toBe(false);
+    for (const grant of ['*', 'notes*', 'notes:notes*', 'notes:*:read', '*:notes:read', 'notes::*']) {
+      expect(matchesScopes([readScope], [grant])).toBe(false);
+    }
+  });
+
+  it('never takes a wildcard from what is required', () => {
+    expect(matchesScopes(['notes:*'], [readScope])).toBe(false);
+  });
+});
+
+describe('sharedGrants', () => {
+  it('keeps the narrower grant of the two', () => {
+    expect(sharedGrants(['notes:*'], ['notes:notes:read', 'billing:invoices:read'])).toEqual([
+      'notes:notes:read',
+    ]);
+    expect(sharedGrants(['notes:notes:read'], ['notes:*'])).toEqual(['notes:notes:read']);
+    expect(sharedGrants(['notes:*'], ['notes:notes:*', 'notes:*'])).toEqual(['notes:notes:*', 'notes:*']);
+    expect(sharedGrants(['notes:notes:read'], ['notes:notes:write'])).toEqual([]);
+  });
+});
+
+describe('resolveScopeGroups', () => {
+  const groups = ['integrations:notebook'];
+
+  it('adds what a group grants in its namespaces and keeps what was granted', () => {
+    expect(resolveScopeGroups(['integrations:*'], groups)).toEqual(['integrations:*', 'notebook:*']);
+    expect(resolveScopeGroups(['integrations:notebook:notes:*'], groups)).toEqual([
+      'integrations:notebook:notes:*',
+      'notebook:notes:*',
+    ]);
+  });
+
+  it('adds nothing for another namespace of the group or without groups', () => {
+    expect(resolveScopeGroups(['integrations:billing:*'], groups)).toEqual(['integrations:billing:*']);
+    expect(resolveScopeGroups(['integrations:*'], [])).toEqual(['integrations:*']);
   });
 });
 

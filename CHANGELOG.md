@@ -9,6 +9,11 @@ Nube, Spanish for "cloud", is what new services start with. It grew out of Maxim
 `create-nube` start at 11.0.0. `@arbol-ai/maximus` keeps being maintained, and a service moves when it suits its owner:
 [Move a service from Maximus](docs/guides/from-maximus.md) has the steps, and the breaking changes below every detail.
 
+Added, wildcard grants: `notebook:*` covers every scope of a namespace and `notebook:notes:*` every scope of a
+resource, wherever a caller's scopes are checked. `scopeGroups` in `workosAuth` lets one permission, such as
+`integrations:*`, cover several services. An operation still requires whole scopes. See
+[Declare required scopes](docs/guides/authentication-and-scopes.md#declare-required-scopes).
+
 Added, callers who sign in with WorkOS:
 
 - `workosAuth` from `@arbol-ai/nube/workos` is the whole `verifier.ts` of a service whose callers use WorkOS: AuthKit

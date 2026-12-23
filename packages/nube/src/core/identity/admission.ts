@@ -13,7 +13,7 @@ import { httpsIdentifier } from './oauth';
 import type { OAuthResource } from './oauth';
 import { TokenPrincipal } from './principal';
 import type { Admitted, Claims, Principal } from './principal';
-import { matchesScopes } from './scopes';
+import { matchesScopes, sharedGrants } from './scopes';
 import type { ScopeMatch } from './scopes';
 
 export type { Principal, TokenPrincipal } from './principal';
@@ -358,8 +358,7 @@ const narrowMachine = (grant: TokenPrincipal, mapped: TokenPrincipal | null) => 
   ) {
     return null;
   }
-  const signed = new Set(grant.scopes);
-  return { ...mapped, scopes: mapped.scopes.filter((scope) => signed.has(scope)) };
+  return { ...mapped, scopes: sharedGrants(mapped.scopes, grant.scopes) };
 };
 
 /** What a request has to grant to be admitted. */

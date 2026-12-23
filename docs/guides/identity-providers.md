@@ -360,6 +360,9 @@ for a person are refused.
 - **`connect.clients`** holds the HTTP API to the applications it lists. MCP admits any application the person allowed.
 - **Leave out** `sessions` or `connect` to refuse that kind of credential. Machines and API keys are always admitted: a
   route for people alone says `actorKinds: ['user']`.
+- **Wildcards.** A role may hold `notebook:*` or `notebook:notes:*`, which keeps the token of a person with many
+  roles under WorkOS's size limit. `scopeGroups: ['integrations:notebook']` also lets `integrations:*` and
+  `integrations:notebook:*` reach the scopes of `notebook`, so one permission covers a group of services.
 - **Speed.** One request asks WorkOS three to five things. A
   [JWT template](https://workos.com/docs/authkit/jwt-templates) that adds `organization_membership_id` lets them all go
   at once. `cacheTtlMs`, zero by default, keeps an answer for up to 300,000 milliseconds: a revocation can wait that
