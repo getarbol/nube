@@ -169,13 +169,13 @@ export const generateContract = async (prepared: PreparedProject): Promise<void>
     }
   }
   const source = [
-    "import { clientFor, type ClientOptions, type OperationInput, type OperationName, type OperationOutput } from '@arbol-ai/nube/client';",
+    "import { clientFor, type ClientInput, type ClientOptions, type OperationName, type OperationOutput } from '@arbol-ai/nube/client';",
     "import type { app } from './app';",
     `const contract=${JSON.stringify({ groups, problems, base })} as const;`,
     'export const createClient=(options:ClientOptions)=>clientFor<typeof app>()(contract,options);',
     'export type Api=ReturnType<typeof createClient>;',
     '/** What an operation takes, by its name: `Input<"createNote">`. */',
-    'export type Input<N extends OperationName<typeof app>>=OperationInput<typeof app,N>;',
+    'export type Input<N extends OperationName<typeof app>>=ClientInput<typeof app,typeof contract,N>;',
     '/** What an operation answers: `Output<"listNotes">["data"][number]` is one note of the list. */',
     'export type Output<N extends OperationName<typeof app>>=OperationOutput<typeof app,N>;',
     '',

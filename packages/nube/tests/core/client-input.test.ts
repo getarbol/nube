@@ -5,6 +5,7 @@ import { expect, it } from 'vite-plus/test';
 import { defineHandler, nube, standardErrors, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { clientFor } from '../../src/client';
+import type { ClientInput } from '../../src/client';
 import { defineId } from '../../src/schemas';
 
 const NoteId = defineId('note');
@@ -94,4 +95,13 @@ it('gives a query that waits, from skipToken, the key its reads share', () => {
   expect(waiting.queryFn).toBe(skipToken);
   expect(waiting.queryKey).toEqual(['notes', 'getNote']);
   expect(note.queryKey).toEqual([...waiting.queryKey, { noteId: 'note_1' }]);
+});
+
+it('types an input by the name of its operation as its method takes it', () => {
+  type Sent = ClientInput<typeof app, typeof contract, 'moveNote'>;
+  const params: { noteId: string } = { noteId: 'note_1' };
+  const sent: Sent = { ...params, after: 'note_2' };
+  // @ts-expect-error -- only the path field is any text.
+  const refused: Sent = { ...params, after: 'user_2' };
+  expect([sent.after, refused.after]).toEqual(['note_2', 'user_2']);
 });

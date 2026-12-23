@@ -146,6 +146,16 @@ type WireInput<I, D, P> = I extends object ? { [K in keyof WireFields<I, D, P>]:
 type WireFields<I, D, P> = Omit<I, Extract<D | P, keyof I>> &
   Partial<Pick<I, Extract<D, keyof I>>> &
   Record<Extract<P, keyof I>, string>;
+/** The route of a contract that answers an operation. */
+type RouteNamed<C extends Contract, N extends string> = {
+  [G in keyof C['groups']]: Extract<C['groups'][G][keyof C['groups'][G]], { name: N }>;
+}[keyof C['groups']];
+/** What the client's method of an operation takes, by the operation's name: a field with a default may be left out. */
+export type ClientInput<M extends ClientManifest, C extends Contract, N extends OperationName<M>> = Input<
+  M,
+  N,
+  RouteNamed<C, N>
+>;
 type Api<M extends ClientManifest, C extends Contract> = {
   [G in keyof C['groups']]: {
     [K in keyof C['groups'][G]]: C['groups'][G][K] extends infer R extends Description

@@ -5,6 +5,9 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Fixed, `Input<'listNotes'>` of `#nube/client` is what the client's method takes: a field with a default may be left out and
+a path field is text. It was the input the handler receives, where a default is already there.
+
 Changed, a read of `#nube/client` that fails for a moment, such as an outage or a lost connection, is asked once more. A
 declared refusal is not, and neither is a write.
 
