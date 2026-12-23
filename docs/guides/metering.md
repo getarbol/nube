@@ -240,31 +240,38 @@ const headers = (env: Env) => ({
 
 export default defineMeter({
   features: ['lookups', 'ai_tokens'],
-  enabled: (env) => env.ENVIRONMENT === 'production',
 
-  // The organization is Autumn's customer; drop the organizations you never bill.
-  onEvent: (event) => (event.subject === 'org_internal' ? null : event),
-
-  // One request per event: Autumn deduplicates `track` by idempotency_key for 24 hours.
+  // One request per event, each with its own idempotency_key.
   async send(events, env) {
+    const failures: unknown[] = [];
     for (const event of events) {
-      const response = await fetch(`${AUTUMN}/balances.track`, {
-        method: 'POST',
-        headers: headers(env),
-        body: JSON.stringify({
-          customer_id: event.subject,
-          feature_id: event.type,
-          value: event.data.value,
-          properties: event.data.properties,
-          idempotency_key: event.id,
-          timestamp: Date.parse(event.time),
-        }),
-      });
-      await response.body?.cancel();
-      // 409: Autumn already counted this event, so a retried batch skips it.
-      if (!response.ok && response.status !== 409) {
-        throw new Error(`Autumn answered ${response.status}.`);
+      try {
+        const response = await fetch(`${AUTUMN}/balances.track`, {
+          method: 'POST',
+          headers: headers(env),
+          body: JSON.stringify({
+            customer_id: event.subject,
+            feature_id: event.type,
+            value: event.data.value,
+            properties: event.data.properties,
+            timestamp: Date.parse(event.time),
+            idempotency_key: `${event.subject}:${event.id}`,
+            overage_behavior: 'overflow',
+          }),
+          signal: AbortSignal.timeout(5000),
+        });
+        await response.body?.cancel();
+        // 409: Autumn already counted this event, so a retried batch skips it.
+        if (!response.ok && response.status !== 409) {
+          failures.push(new Error(`Autumn answered ${response.status}.`));
+        }
+      } catch (error) {
+        failures.push(error);
       }
+    }
+    // Thrown after the last event: a batch mixes organizations, and one must not hold back the others.
+    if (failures.length) {
+      throw new AggregateError(failures, `Autumn did not count ${failures.length} events.`);
     }
   },
 
@@ -274,21 +281,48 @@ export default defineMeter({
       method: 'POST',
       headers: headers(env),
       body: JSON.stringify({ customer_id: organizationId, feature_id: feature, required_balance: value }),
+      signal: AbortSignal.timeout(2000),
     });
     if (!response.ok) {
       throw new Error(`Autumn answered ${response.status}.`);
     }
-    const verdict = (await response.json()) as { allowed: boolean; balance?: { remaining?: number } };
+    const verdict = (await response.json()) as { allowed: boolean; balance?: { remaining?: number } | null };
     return { allowed: verdict.allowed, balance: verdict.balance?.remaining };
   },
   onCheckError: 'allow',
 });
 ```
 
-Declare the key with `AUTUMN_SECRET_KEY: bindings.secret()` in `env`, as [Secrets](bindings.md#secrets-and-plain-values)
-describes. The example tracks one event per request rather than in a batch, because each `track` has its own
-`idempotency_key`: when a batch fails halfway and is retried, the events Autumn already counted answer 409 and are
-skipped.
+The key is a [secret](bindings.md#secrets-and-plain-values), and the queue is what retries a `send` that throws:
+
+```ts
+// nube.config.ts
+import { defineConfig } from '@arbol-ai/nube/config';
+import { bindings } from 'cf/config';
+
+export default defineConfig({
+  // …
+  env: { AUTUMN_SECRET_KEY: bindings.secret() },
+  meter: { queue: true },
+});
+```
+
+When Autumn itself fails on `check`, the work goes on: only an explicit `allowed: false` refuses it.
+
+- **Create the customer first**, when the organization is created: `POST` its id as `customer_id` to
+  `customers.get_or_create`. `balances.track` and `balances.check` answer 404 for a customer Autumn does not know. On
+  `check` that is a failure and not a refusal, so the call runs, and its usage is retried until the customer exists
+  or the queue gives up.
+- **`overage_behavior: 'overflow'`** counts all of the usage and lets the balance go below zero. Autumn's default,
+  `cap`, stops at zero and loses the rest.
+- **The idempotency key starts with the organization**, because the whole Autumn account shares its keys. Autumn
+  remembers each for 24 hours.
+- **An event Autumn keeps refusing takes its batch to the dead letter queue**, with the events already counted. Fix
+  the cause and send the batch again within 24 hours, so Autumn counts only what is missing.
+- **Give each environment its own key**, such as one of Autumn's sandbox, or turn its meter off with
+  [`enabled`](#start-with-meterts): one that has production's key spends real balances.
+- **A key in the Secrets Store**, declared with `storeSecret()`, is an object and not a string: read it with
+  `await env.AUTUMN_SECRET_KEY.get()`.
 
 ### Stripe, Polar, Orb and your own ledger
 

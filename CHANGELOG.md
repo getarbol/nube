@@ -289,6 +289,8 @@ Added, a faster and clearer web app:
 
 Fixed:
 
+- The Autumn example of the [metering guide](docs/guides/metering.md#autumn-track-and-check-the-balance) lost usage beyond
+  the balance and held back a batch at its first failure. Change a `meter.ts` copied from it.
 - `tokens.development: { organizationId }` was refused for want of a `binding`, with a message that named neither.
 - A `POST` without a body answered 415 under `vp dev`.
 - Two apps started at once, as `vp run -r --parallel dev` does, could claim the same debugger port, and one failed to
