@@ -1,4 +1,4 @@
-# Start a Nube 11 project
+# Start a Nube 1 project
 
 Use [Bun](https://bun.sh), with a Node.js version the generated package declares beside it. Choose a kebab-case name:
 it is the Worker's and the scopes' name too.

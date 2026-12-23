@@ -5,8 +5,10 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+## 1.0.0 - 2026-12-23
+
 Nube, Spanish for "cloud", is what new services start with. It grew out of Maximus 10.3.0: `@arbol-ai/nube` and
-`create-nube` start at 11.0.0. `@arbol-ai/maximus` keeps being maintained, and a service moves when it suits its owner:
+`create-nube` start at 1.0.0. `@arbol-ai/maximus` keeps being maintained, and a service moves when it suits its owner:
 [Move a service from Maximus](docs/guides/from-maximus.md) has the steps, and the breaking changes below every detail.
 
 Added, wildcard grants: `notebook:*` covers every scope of a namespace and `notebook:notes:*` every scope of a
