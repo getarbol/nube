@@ -62,7 +62,7 @@ export const Claim = t.Object(
     id: ClaimId,
     object: t.Literal('claim', { description: 'Always "claim".' }),
     status: ClaimStatus,
-    amount: t.Integer({ minimum: 0, description: 'The billed amount, in cents.' }),
+    billedMinor: t.Integer({ minimum: 0, description: 'The billed amount, in cents.' }),
     submittedAt: t.String({ format: 'date-time', description: 'When the claim was submitted.' }),
   },
   { $id: 'Claim', additionalProperties: false }
@@ -106,7 +106,7 @@ export const readMemberClaims = async (apiKey: string, memberId: string): Promis
     id: claim.number,
     object: 'claim',
     status: STATUS[claim.state],
-    amount: claim.amount_cents,
+    billedMinor: claim.amount_cents,
     submittedAt: claim.submitted_at,
   }));
 };
