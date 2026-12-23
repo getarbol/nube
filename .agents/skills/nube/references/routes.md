@@ -146,6 +146,19 @@ The contract types its handler, so write the contract first and answer plain lit
 
 `vp exec nube check` finds what types cannot, such as a path parameter its input lacks, and names the file.
 
+## Move a route
+
+When a route changes its method or its path, rename its file and leave one at the former address that exports it:
+
+```ts
+// routes/v1/notes/search.post.ts, now search.get.ts
+export { default } from './search.get';
+```
+
+It is the same operation with the same scope, effect and errors, for whoever still calls it there. OpenAPI and MCP name
+only the new address, and traces name this one `searchNotesByPost`. Never copy the contract. Delete the file when nobody
+calls it.
+
 ## Answer a caller without a token
 
 Everything HTTP lives in `routes/`, and the version says which kind a file is:

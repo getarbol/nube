@@ -77,6 +77,19 @@ mapping, correlation and retry behavior. Before removing an entrypoint or bindin
 callers and record the cutover order, backups and rollback across owners. Reconcile revocations
 before traffic resumes.
 
+## A website with no API, and the accounts connected at it
+
+- `portalSession` of `@arbol-ai/nube/portal` holds the session with a website: cookies, forms, redirects, limits. Never write
+  a cookie jar, a redirect loop or a bounded read of your own. It answers a redirect instead of following it: check where a
+  sign-in lands. It never repeats a form, and neither do you.
+- `workosLogins` of `@arbol-ai/nube/workos` reads which accounts an organization connected and their logins, when WorkOS holds
+  them; `workosConnections` does for a provider with no login. Never read the Vault or the resources by hand.
+- `credentialOf(claims)` tells a person at your own screen (`session`) from an application they allowed, a machine and an API
+  key. `verifyLogin` admits only the first.
+
+The [provider integration guide](https://github.com/getarbol/nube/blob/main/docs/guides/provider-integrations.md#a-website-without-an-api)
+shows them together.
+
 ## A read-only integration without a database
 
 Most integrations store nothing: each call reads the provider and answers. They keep the same

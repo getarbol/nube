@@ -3,7 +3,7 @@
  * code that binds them, and writes `.nube/`. Discovery parses application modules and never runs them.
  */
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import { routeName } from '../../core/http/names';
 import type { HttpMethod } from '../../core/http/names';
@@ -13,7 +13,7 @@ import { checkPlainPaths } from '../../project/plain-routes';
 import type { RouteNeighbors } from '../../project/plain-routes';
 import { exportBinding, exportedClass, plainPath, routePath, routeShape } from './files';
 import type { ProjectFile } from './files';
-import { declarationExports, declaresOperation } from './source';
+import { declarationExports, declaresOperation, reexportedModule } from './source';
 
 /** What discovery reads of a project's configuration, whichever contract the project serves. */
 export interface DiscoveredProject {
@@ -101,8 +101,33 @@ const fileMethod = (root: string, { name, file }: ProjectFile): { method: HttpMe
 };
 
 /**
+ * The route a file says it became, when all it does is export that route's own declaration, or undefined for a route
+ * that declares its own. What it exports must be a route file: anything else would hide the contract from discovery.
+ */
+const successorOf = (
+  root: string,
+  file: string,
+  files: readonly ProjectFile[]
+): { method: HttpMethod; path: string } | undefined => {
+  const source = reexportedModule(root, file);
+  if (source === undefined) {
+    return undefined;
+  }
+  const target = resolve(dirname(file), withoutExtension(source));
+  const successor = files.find((route) => withoutExtension(route.file) === target);
+  if (!successor || reexportedModule(root, successor.file) !== undefined) {
+    throw new TypeError(
+      `${relative(root, file)} exports ${source}, which declares no route. A route that moved exports the one it became, as in export { default } from './lookup.get'.`
+    );
+  }
+  const { method, stem } = fileMethod(root, successor);
+  return { method, path: routePath(stem) };
+};
+
+/**
  * The routes `routes/` declares: one `defineHandler` per file, its path and method from the file's name, so
- * `routes/v1/tasks/$taskId.get.ts` answers `GET /v1/tasks/{taskId}`.
+ * `routes/v1/tasks/$taskId.get.ts` answers `GET /v1/tasks/{taskId}`. A file that only exports another route is the
+ * address that one had before.
  */
 export const discoverRoutes = (
   root: string,
@@ -134,15 +159,21 @@ export const discoverRoutes = (
       );
     }
     owners.set(claim, file);
-    mcp = declarationExports(root, file, 'defineHandler').mcp || mcp;
+    const became = successorOf(root, file, files);
+    if (!became) {
+      mcp = declarationExports(root, file, 'defineHandler').mcp || mcp;
+    }
     const identifier = imports.add(`route_${index}`, file);
-    const operation = routeName(method, path);
+    const operation = routeName(became?.method ?? method, became?.path ?? path);
     sources.push({ operation, route: `${method} ${path}`, file: relative(root, file) });
     const middleware = folders.filter((folder) => name.startsWith(folder.prefix)).map((folder) => folder.id);
     const quotedPath = JSON.stringify(path);
     const quotedMethod = JSON.stringify(method);
     const folderMiddleware = middleware.length ? `, middleware: [${middleware.join(', ')}]` : '';
-    return `bindRoute(base, ${identifier}, { method: ${quotedMethod}, path: ${quotedPath}, name: ${JSON.stringify(operation)}${folderMiddleware} })`;
+    const successor = became
+      ? `, became: { method: ${JSON.stringify(became.method)}, path: ${JSON.stringify(became.path)} }`
+      : '';
+    return `bindRoute(base, ${identifier}, { method: ${quotedMethod}, path: ${quotedPath}, name: ${JSON.stringify(operation)}${folderMiddleware}${successor} })`;
   });
   return { modules, mcp, sources };
 };

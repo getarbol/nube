@@ -45,6 +45,22 @@ callers of the API read as a standard error. See [Call a service that is not you
 Added, `@arbol-ai/nube/files`: `privateFiles` signs links that open one file of an R2 bucket until they expire, and serves
 them. See [Private files](docs/guides/files.md).
 
+Added, `@arbol-ai/nube/portal`: `portalSession` is a session with a website that has no API. It keeps the site's cookies as a
+browser does, reaches only the addresses the project admits, answers each redirect, bounds each request in time and size and
+never sends a form twice. It uses `tough-cookie`, an optional dependency. See
+[A website without an API](docs/guides/provider-integrations.md#a-website-without-an-api).
+
+Added to `/workos`, `workosConnections` and `workosLogins`: the accounts an organization connected at another service and their
+logins, with WorkOS as the only record. They choose the account a call uses, ask WorkOS again when it does not answer, and
+refuse a login that is not the account's own. See
+[The accounts an organization connected](docs/guides/provider-integrations.md#the-accounts-an-organization-connected).
+
+Added, a route that changes its method or its path keeps answering where it was: a file at the former address exports the one
+it became, `export { default } from './search.get'`. See [Move a route](docs/guides/api-first.md#move-a-route).
+
+Added to `/workos`, `credentialOf(claims)`: whether a caller came by a person's session, an application they allowed, a machine
+or an API key.
+
 Added, `webhook` receives senders that do not sign with Standard Webhooks, with `verify`, `verifyHmacSignature` and
 `verifyTimestampedSignature`; checks what an event is, with `event`; and reads a secret that comes later, as a Secrets Store
 binding's does. See [Receive and send webhooks](docs/guides/webhooks.md).

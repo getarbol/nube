@@ -140,6 +140,22 @@ one of them.
 - Commit `openapi.json` with `vp exec nube openapi`, and run it with `--check` in CI, so a change to a published
   route shows in the review.
 - Add a field as optional. Rename or remove one in a new version of the path, `/v2/notes`.
+- Leave a route that changes its method or its path [answering where it was](#move-a-route).
 - A caller that cannot send your token, such as a payment provider, gets a file outside the version:
   [`routes/hooks/payments.post.ts`](webhooks.md).
 - Put a rule every caller must meet in the contract or in `lib/`, never in a page or a tool alone.
+
+### Move a route
+
+Callers change later than you do. When a route changes its method or its path, leave a file at its former address that
+exports the one it became:
+
+```ts
+// routes/v1/notes/search.post.ts, now search.get.ts
+export { default } from './search.get';
+```
+
+Whoever still calls `POST /api/v1/notes/search` gets the same operation, with the same scope, effect and errors. Its input
+is read from where that method carries it, a JSON body here. OpenAPI, `llms.txt` and MCP name only the route it became, so
+nobody new starts with the former one. Its own name is `searchNotesByPost`, which says in the traces whether anyone calls it
+still. When nobody does, delete the file.

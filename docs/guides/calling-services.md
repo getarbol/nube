@@ -62,6 +62,9 @@ try {
 | `retryAfter`       | The seconds it asks to wait                                                                            |
 | `isOutcomeUnknown` | A `POST` or a `PATCH` may have been done although nobody said so: look before you repeat it            |
 
+For a website a person signs in to, with cookies and forms, use
+[`portalSession`](provider-integrations.md#a-website-without-an-api).
+
 Nothing is repeated for you: only you know what is safe to repeat. A redirect is a refusal, because following it would carry
 the credential to another address. A path with a `.` or `..` segment throws, so what a caller sends cannot reach another
 part of the service.

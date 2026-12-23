@@ -65,15 +65,19 @@ type RouteEffect<X, M> = X extends { effect: infer E }
       ? 'delete'
       : 'write';
 /** The exposure a bound route keeps: what it declares, its path and method, and its effect. */
-type BoundRoute<X, M extends HttpMethod, P extends string> = Pick<
+type BoundRoute<X, M extends HttpMethod, P extends string, W> = Pick<
   X,
   Extract<keyof X, 'actorKinds' | 'errors'>
 > & {
   http: (X extends { http: infer H } ? H : unknown) & { method: M; path: P };
-  effect: RouteEffect<X, M>;
-} & (X extends { mcp: infer T extends string | object }
-    ? { mcp: (T extends object ? T : unknown) & { name: T extends string ? T : string; idempotent: boolean } }
-    : unknown);
+  effect: RouteEffect<X, W extends Successor ? W['method'] : M>;
+} & (W extends Successor ? unknown : BoundRouteTool<X>);
+/** The MCP tool of a bound route that declares one. */
+type BoundRouteTool<X> = X extends { mcp: infer T extends string | object }
+  ? { mcp: (T extends object ? T : unknown) & { name: T extends string ? T : string; idempotent: boolean } }
+  : unknown;
+/** The name of a route that moved: that of the one it became, and the method it still answers. */
+type FormerName<N extends string, M extends HttpMethod> = `${N}By${Capitalize<Lowercase<M>>}`;
 /** The exposure a bound tool keeps: what it declares, its effect and its MCP tool. */
 type BoundTool<X, F extends string> = Pick<X, Extract<keyof X, 'actorKinds' | 'effect'>> & {
   mcp: { name: ToolMcpName<F>; idempotent: boolean; openWorld?: boolean };
@@ -310,8 +314,19 @@ export const bindContext = <E, D extends object>(
   return contextBuilder;
 };
 
+/** Where a route that moved answers now. */
+export interface Successor {
+  readonly method: HttpMethod;
+  readonly path: string;
+}
+
 /** What a route's filename gives it, or a Worker composed by hand states. */
-export interface RouteBinding<P extends string, M extends HttpMethod, N extends string> {
+export interface RouteBinding<
+  P extends string,
+  M extends HttpMethod,
+  N extends string,
+  W extends Successor | undefined = undefined,
+> {
   method: M;
   /** The versioned path below the API's base path, `/v1/notes/{noteId}`. */
   path: P;
@@ -319,6 +334,11 @@ export interface RouteBinding<P extends string, M extends HttpMethod, N extends 
   name: N;
   /** The middleware of the folders it is in, the outermost first. */
   middleware?: readonly FolderMiddleware[];
+  /**
+   * The route this one became. The same declaration then answers at both addresses, and this one is for whoever still
+   * calls it: no document lists it, no tool reaches it, and its name says the method, `getNoteByPost`.
+   */
+  became?: W;
 }
 
 /** Binds a `defineHandler` declaration to the application, under a method, a path and a name. */
@@ -332,31 +352,36 @@ export const bindRoute = <
   const P extends string,
   const M extends HttpMethod,
   const N extends string,
+  const W extends Successor | undefined = undefined,
 >(
   base: ApplicationBuilder<E, C, Record<never, never>>,
   declaration: HandlerDeclaration<I, O, X, D>,
-  route: RouteBinding<P, M, N>
+  route: RouteBinding<P, M, N, W>
 ) => {
-  const { path, method, name, middleware = [] } = route;
+  const { path, method, name, middleware = [], became } = route;
+  // What an address gives a route, its effect, scope and group, comes from the one it has now.
+  const current: Successor = became ?? route;
   if (!isHandlerDeclaration(declaration)) {
     throw new TypeError(
       `${method} ${path}: a route file's default export must come from defineHandler. A webhook, or another function of the request, lives outside the version: routes/hooks/payments.post.ts.`
     );
   }
   const {
-    operationId,
-    effect = methodEffect(method),
+    operationId = name,
+    effect = methodEffect(current.method),
     permissions: _permissions,
     scopeMatch: _scopeMatch,
     title: declaredTitle,
-    group = routeGroup(path),
+    group = routeGroup(current.path),
     description = '',
     http,
     mcp,
+    openapi,
     requires,
     ...options
   }: HandlerOptions = declaration.options;
-  const resource = routeResource(path);
+  const operation = became ? `${operationId}By${word(method.toLowerCase())}` : operationId;
+  const resource = routeResource(current.path);
   if (!description.trim()) {
     throw new TypeError(`${method} ${path}: a route describes what it does.`);
   }
@@ -366,11 +391,12 @@ export const bindRoute = <
       `${method} ${path}: a DELETE route deletes; its effect is delete or write, never read.`
     );
   }
-  const tool = routeTool(mcp, method, operationId ?? name);
-  type Bound = BoundRoute<X, M, P>;
-  type Name = BoundRouteName<X, N>;
+  const tool = became ? undefined : routeTool(mcp, method, operation);
+  type Bound = BoundRoute<X, M, P, W>;
+  type Name = W extends Successor ? FormerName<BoundRouteName<X, N>, M> : BoundRouteName<X, N>;
   const definition = {
     ...options,
+    ...(openapi === undefined || became ? {} : { openapi }),
     title,
     ...(group === undefined ? {} : { group }),
     description,
@@ -381,7 +407,7 @@ export const bindRoute = <
       resource === undefined
         ? undefined
         : `${base.definition.namespace}:${resource}:${effect === 'read' ? 'read' : 'write'}`,
-      `${method} ${path} (${operationId ?? name})`
+      `${method} ${path} (${operation})`
     ),
     errors: [...new Set([...middleware.flatMap((step) => step.errors ?? []), ...(options.errors ?? [])])],
     input: declaration.input,
@@ -392,7 +418,7 @@ export const bindRoute = <
   const bound = registerOperation<E, C, Record<never, never>, Name, I, O, Bound>(
     base,
     // The declaration's type gave `operationId` its literal type, which `Name` takes when it is declared.
-    (operationId ?? name) as Name,
+    operation as Name,
     // The declaration's fields, which its own type checked, and the derived ones; `.build()` still refuses
     // any field no operation has.
     definition as unknown as OperationDefinition<I, O, Bound> & KnownOperationFields<Bound>,
