@@ -5,6 +5,12 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Fixed, `workosLogins` of `/workos` types its options with the project's own `Env`, as the rest of the entry does. The published
+types had lost it, so `apiKey: (env) => env.WORKOS_API_KEY` did not compile in a project.
+
+Added, `sessions.jwksUri` to `workosAuth`: where WorkOS publishes the keys that sign a session, for a Worker that is not to
+look for them in the issuer's metadata.
+
 ## 2.0.0 - 2026-12-23
 
 Breaking, names say what they do. Nothing else changes in them:

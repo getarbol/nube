@@ -34,9 +34,10 @@ export interface WorkosAuthSettings {
   /**
    * People signed in to the environment's own applications. A session names no resource, so it opens the HTTP API and
    * never MCP. `issuer` is the `iss` of a session, `https://api.workos.com/user_management/<client id>` or the same
-   * path at a custom authentication domain, and `clients` the ids of the applications admitted.
+   * path at a custom authentication domain, and `clients` the ids of the applications admitted. `jwksUri` says where the
+   * signing keys are, `https://api.workos.com/sso/jwks/<client id>`; without it the issuer's metadata does.
    */
-  sessions?: { issuer: string; clients: readonly string[] };
+  sessions?: { issuer: string; clients: readonly string[]; jwksUri?: string };
   /**
    * People who allowed an application, such as an MCP client, whose tokens `tokens.issuer` signs: the AuthKit domain.
    *
@@ -138,9 +139,9 @@ const personOf = (claims: Claims, ceiling: readonly string[]): Person | null => 
 /** The person of a session, whose `permissions` are those of the roles it was signed in with. */
 const sessionPerson = async (
   token: string,
-  { issuer, clients }: NonNullable<WorkosAuthSettings['sessions']>
+  { clients, ...signer }: NonNullable<WorkosAuthSettings['sessions']>
 ): Promise<Person | null> => {
-  const claims = await verifyAccessToken(token, { issuer });
+  const claims = await verifyAccessToken(token, signer);
   const { permissions = [] } = claims ?? {};
   const person = claims && isPermissions(permissions) ? personOf(claims, permissions) : null;
   if (!person || !clients.includes(person.clientId)) {

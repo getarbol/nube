@@ -96,6 +96,20 @@ export default defineMeter({ features: ['greetings'], send: async () => {} });
 export default defineCapture({ send: async () => {} });
 `
   );
+  // The published types hand the project's own Env to what an entry makes, though nothing here names it.
+  writeFileSync(
+    join(cwd, 'logins.ts'),
+    `import { t } from '@arbol-ai/nube';
+import { workosLogins } from '@arbol-ai/nube/workos';
+
+export const logins = workosLogins({
+  provider: 'acme',
+  apiKey: (env) => String(env satisfies Env),
+  login: t.Object({ username: t.String() }),
+  identity: (organizationId, { username }) => ['acme', organizationId, username],
+});
+`
+  );
   const cli = (...args: string[]) =>
     execFileSync('node', ['node_modules/@arbol-ai/nube/bin/nube.js', ...args], { cwd, encoding: 'utf-8' });
   assert.match(cli('prepare', '--mode', 'preview'), /for preview:/);

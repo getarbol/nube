@@ -353,7 +353,8 @@ answers `UPSTREAM_UNAVAILABLE`, never `UNAUTHORIZED`. An impersonated session, a
 for a person are refused.
 
 - **Session issuer.** It is `https://api.workos.com/user_management/<client id>`, or the same path at your custom
-  authentication domain. Decode one session and copy its `iss`. It is not the AuthKit domain.
+  authentication domain. Decode one session and copy its `iss`. It is not the AuthKit domain. Nube finds the signing keys
+  in the issuer's metadata; `sessions.jwksUri` names them instead: `https://api.workos.com/sso/jwks/<client id>`.
 - **Introspection.** List the client secret of one first-party application, by its client id. It answers for every
   application without a secret, as MCP clients are. An application with a secret answers for its own tokens alone, so
   list each of those you admit too. The first one listed must be the first-party one.

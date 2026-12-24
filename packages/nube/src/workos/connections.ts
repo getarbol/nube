@@ -5,7 +5,7 @@
  * with it only reads them.
  */
 import { Type } from 'typebox';
-import type { Static, TSchema } from 'typebox';
+import type { Static, TObject, TSchema } from 'typebox';
 
 import { OperationError } from '../core/application/handler';
 import type { RegisteredEnv } from '../core/application/handler';
@@ -220,6 +220,24 @@ const Account = Type.String({
     'The account the login opens, as a digest. It holds no part of the login, and a new password keeps it.',
 });
 
+/** The logins of one provider. Its type is written out so that a project's own `Env` reaches the options as they are typed. */
+export interface WorkosLogins<E, L extends TSchema> {
+  /** The name its connections are recorded under. */
+  readonly provider: string;
+  /** The output of the operation that proves a login. */
+  readonly VerifiedLogin: TObject<{
+    account: typeof Account;
+    login: ReturnType<typeof Type.With<L, { readonly description: string }>>;
+  }>;
+  /** What that operation answers about a login it has just proven. */
+  readonly verified: (
+    organizationId: string,
+    login: StaticDecode<L>
+  ) => Promise<VerifiedLogin<StaticDecode<L>>>;
+  /** What one organization connected. */
+  readonly of: (env: E, organizationId: string) => OrganizationLogins<StaticDecode<L>>;
+}
+
 /**
  * The logins organizations connected at one provider, which the Vault holds as `<provider>-<organization id>`, with the key
  * of the connection. `VerifiedLogin` is the output of the operation that proves a login, and `verified` its answer: the
@@ -239,7 +257,9 @@ const Account = Type.String({
  * const sealed = await own.login(await own.choose(input.connectionId, errors));
  * ```
  */
-export const workosLogins = <L extends TSchema, E = RegisteredEnv>(options: WorkosLoginsOptions<E, L>) => {
+export const workosLogins = <L extends TSchema, E = RegisteredEnv>(
+  options: WorkosLoginsOptions<E, L>
+): WorkosLogins<E, L> => {
   type Login = StaticDecode<L>;
   const { provider, apiKey, identity } = options;
   const connections = workosConnections(options);
