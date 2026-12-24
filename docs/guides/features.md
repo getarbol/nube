@@ -215,7 +215,8 @@ export default defineHandler({
 ```
 
 `resolve` runs at most once per request, and only when something needs the answer: an operation with
-`requires`, a handler that calls `features.has`, or an MCP `tools/list` where a visible tool has `requires`.
+`requires`, a handler that calls `features.has`, or an MCP `tools/list` where a visible tool has `requires` or `unless`,
+or a `tools/call` of a name with `unless`.
 Every later question of the same request reads the first answer. Without `features.ts`, `features.has`
 answers `false`.
 
@@ -262,6 +263,26 @@ Over MCP, `tools/list` leaves out the tools whose `requires` the organization ha
 is not offered what it cannot run. If `resolve` fails while listing, those tools are left out and the others
 are still listed. `tools/call` selects a tool by its scopes as before, and a call to a tool whose feature is off
 answers `FEATURE_NOT_ENABLED` as a tool error, so the agent learns why.
+
+### Offer one tool or another
+
+`unless` is the opposite of `requires` for a tool: an organization with the feature is not offered it. Two tools may then
+have one name, when one requires the feature and the other states it in `unless`. An agent finds the same `create_booking` in
+every organization, with the input that organization uses:
+
+```ts
+// routes/v1/bookings/index.post.ts
+mcp: { name: 'create_booking', unless: Feature.MULTIPLE_ROOMS },
+
+// routes/v1/rooms/$roomId/bookings.post.ts
+requires: Feature.MULTIPLE_ROOMS,
+mcp: 'create_booking',
+```
+
+`tools/call` chooses as `tools/list` does. When `resolve` fails, neither is listed, and a call to the name answers
+`UPSTREAM_UNAVAILABLE` and runs nothing. The build refuses two tools of one name that an organization could be offered
+together. `unless` says what agents are offered, not what a caller may do: the route still answers over HTTP. In
+`defineTool`, state `unless` beside `openWorld`.
 
 ## The failure
 

@@ -148,16 +148,21 @@ export interface Exposure {
   /** Whether the route is published in the OpenAPI document and the Markdown references for agents. */
   openapi?: boolean;
   /**
-   * The MCP tool: its unique name, whether repeating a call is safe (`idempotentHint`) and whether it reaches
+   * The MCP tool: its name, whether repeating a call is safe (`idempotentHint`) and whether it reaches
    * outside the service (`openWorldHint`, default `true`).
    */
   mcp?: {
-    /** The tool's unique name: a lowercase letter, then up to 63 letters, digits or underscores. */
+    /**
+     * The tool's name: a lowercase letter, then up to 63 letters, digits or underscores. Two operations share one only
+     * when a feature decides which of them an organization is offered: one `requires` it and the other names it in `unless`.
+     */
     name: string;
     /** Whether repeating a call is safe, published as the tool's `idempotentHint`. */
     idempotent: boolean;
     /** Whether the tool reaches outside the service, published as its `openWorldHint`; `true` when absent. */
     openWorld?: boolean;
+    /** The feature whose organizations are not offered the tool, the opposite of `requires`. */
+    unless?: string;
   };
   /** Whether a call that outlasts a short wait may answer a task instead of its result. */
   task?:
@@ -213,6 +218,11 @@ export interface OperationShape extends Exposure {
   maxBodyBytes?: number;
   /** The largest output this operation answers, in bytes. */
   maxOutputBytes?: number;
+  /**
+   * Whether its input and output keep fields without a description on purpose, such as those of a tool whose published
+   * texts must not change. `nube check` refuses such a field in any other operation.
+   */
+  undescribedFields?: true;
   /**
    * The usage a billable call is, sent to the application's meter once the call has answered with its checked
    * output: the feature's name for one unit per call, or `{ feature, when?, value?, properties?, check? }`.

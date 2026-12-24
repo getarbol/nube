@@ -137,6 +137,34 @@ it('publishes the REST API as its own resource at the base path', async () => {
   expect(await root.json()).toMatchObject({ resource: `${ORIGIN}/mcp` });
 });
 
+it("names each of the application's own resources by its title, unless one has a name", async () => {
+  const at = '/.well-known/oauth-protected-resource';
+  const resource = { audience: `${ORIGIN}/api`, authorizationServers: [ISSUER], scopes: [RECORDS_READ] };
+  const dispatch = createHttpHandler(
+    application({
+      issuer: ISSUER,
+      resourceMetadataUrl: `${ORIGIN}${at}`,
+      resources: {
+        [at]: resource,
+        [`${at}/archive`]: { ...resource, audience: `${ORIGIN}/archive`, name: 'Records archive' },
+      },
+    })
+  );
+  const described = await dispatch(new Request(`${ORIGIN}${at}`), {});
+  expect(await described.json()).toStrictEqual({
+    resource: `${ORIGIN}/api`,
+    resource_name: 'Records',
+    authorization_servers: [ISSUER],
+    bearer_methods_supported: ['header'],
+    scopes_supported: [RECORDS_READ],
+  });
+  const archive = await dispatch(new Request(`${ORIGIN}${at}/archive`), {});
+  expect(await archive.json()).toMatchObject({
+    resource: `${ORIGIN}/archive`,
+    resource_name: 'Records archive',
+  });
+});
+
 it('names no authorization server when the application verifies its own tokens', async () => {
   const dispatch = createHttpHandler(application({}), { basePath: '/api' });
   const response = await dispatch(new Request(`${ORIGIN}/.well-known/oauth-protected-resource/api`), {});

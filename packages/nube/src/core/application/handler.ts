@@ -171,6 +171,11 @@ export interface HandlerMcp {
   idempotent?: boolean;
   /** Whether the tool reaches outside the service; `true` unless declared. */
   openWorld?: boolean;
+  /**
+   * The feature whose organizations are not offered this tool, `unless: Feature.CALENDAR_SYNC`: the opposite of
+   * `requires`. Another tool may then have the same name when it requires that feature.
+   */
+  unless?: FeatureName;
 }
 /** A route's contract contains its schemas and options. */
 export interface HandlerOptions {
@@ -229,6 +234,11 @@ export interface HandlerOptions {
   maxBodyBytes?: number;
   /** The largest output it answers, in bytes. By default, the application's limit. */
   maxOutputBytes?: number;
+  /**
+   * Whether its input and output keep fields without a description on purpose, such as those of a tool whose published
+   * texts must not change. `nube check` refuses such a field in any other operation.
+   */
+  undescribedFields?: true;
   /** The usage a billable call is, sent to the application's meter once the call has answered. */
   meter?: OperationMeterInput<never, never, RegisteredMeterFeature>;
 }
@@ -320,6 +330,7 @@ const SHARED_FIELDS = {
   task: true,
   maxBodyBytes: true,
   maxOutputBytes: true,
+  undescribedFields: true,
   meter: true,
 } satisfies Record<keyof HandlerOptions & keyof ToolOptions, true>;
 /** What routes and tools share: one object with the contract and its handler. */
@@ -354,7 +365,7 @@ const CONTRACT_FIELDS = {
     http: true,
     mcp: true,
   } satisfies Record<keyof HandlerOptions, true>,
-  defineTool: { ...SHARED_FIELDS, idempotent: true, openWorld: true } satisfies Record<
+  defineTool: { ...SHARED_FIELDS, idempotent: true, openWorld: true, unless: true } satisfies Record<
     keyof ToolOptions,
     true
   >,
@@ -462,6 +473,11 @@ export interface ToolOptions extends Omit<
   idempotent?: boolean;
   /** Whether the tool reaches outside the service; `true` unless declared. */
   openWorld?: boolean;
+  /**
+   * The feature whose organizations are not offered this tool, `unless: Feature.CALENDAR_SYNC`: the opposite of
+   * `requires`. Another tool may then have the same name when it requires that feature.
+   */
+  unless?: FeatureName;
 }
 
 /** A tool as `defineTool` declares it, before binding names it after its file; `X` and `C` as for a route. */

@@ -9,6 +9,7 @@ import type { TSchema } from 'typebox';
 
 import { BODY_CODES, STANDARD_CODES, isPublishedOperation, operationScopes } from '../application/manifest';
 import type { AppManifest, OperationShape } from '../application/manifest';
+import { correctsFields, MAX_FIELD_ISSUES } from '../errors/errors';
 import type { ErrorDefinition } from '../errors/errors';
 import { STANDARD_ERRORS } from '../errors/standard';
 import { TASK_GROUP, TASK_GROUP_DESCRIPTION } from '../execution/tasks';
@@ -557,11 +558,12 @@ const failureResponse = (
       },
     },
   });
-  const alternatives = failures.map(({ code, message }) => {
+  const alternatives = failures.map((failed) => {
+    const { code, message, dataSchema, publicData } = failed;
     const name = pascalCase(code);
     const correction = {
       type: 'array',
-      maxItems: 10,
+      maxItems: MAX_FIELD_ISSUES,
       items: {
         type: 'object',
         required: ['pointer', 'detail'],
@@ -588,9 +590,11 @@ const failureResponse = (
             type: { const: problemType(namespace, code) },
             status: { const: status },
             code: { const: code },
-            ...(code === 'INVALID_INPUT' ? { errors: correction } : {}),
+            ...(correctsFields(failed) ? { errors: correction } : {}),
+            ...(publicData ? { data: dataSchema } : {}),
             ...(code === STANDARD_ERRORS.featureNotEnabled.code ? { features: missingFeatures } : {}),
           },
+          ...(publicData ? { required: ['data'] } : {}),
         },
       ],
     });
@@ -627,11 +631,17 @@ type DocumentedTokens = Pick<
   'issuer' | 'machine' | 'apiKey' | 'authorizationUrl' | 'tokenUrl'
 >;
 
-/** Each scope that is enough, or all of them together, under each credential the application admits. */
+/**
+ * Each scope that is enough, or all of them together, under each credential the operation admits: a key is of a service, so
+ * one for people alone (`actorKinds: ['user']`) does not list it.
+ */
 const operationSecurity = (op: OperationShape, tokens: DocumentedTokens) => {
   const scopes = [...operationScopes(op)];
   const alternatives = op.scopeMatch === 'all' || !scopes.length ? [scopes] : scopes.map((scope) => [scope]);
-  return alternatives.flatMap((group) => schemeNames(tokens).map((name) => ({ [name]: group })));
+  const admitted = schemeNames(tokens);
+  const isForPeople = op.actorKinds !== undefined && !op.actorKinds.includes('service');
+  const names = isForPeople && admitted.length > 1 ? admitted.filter((name) => name !== 'apiKey') : admitted;
+  return alternatives.flatMap((group) => names.map((name) => ({ [name]: group })));
 };
 
 /**

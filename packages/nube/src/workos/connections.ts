@@ -86,7 +86,7 @@ const persistently =
     const signal = AbortSignal.timeout(RETRY.timeoutMs);
     for (let attempt = 1; ; attempt += 1) {
       try {
-        return await workosClient(await key(), signal)(path, question);
+        return await workosClient(await key(), signal)(path, { ...question, repeat: false });
       } catch {
         if (attempt === RETRY.attempts || signal.aborted) {
           throw new OperationError(standardErrors.upstreamUnavailable.create());
@@ -288,7 +288,8 @@ export const workosLogins = <L extends TSchema, E = RegisteredEnv>(
       context.account === account;
     const revision = [
       String(stored.id),
-      String(version ?? new Date(String(updatedAt)).toISOString()),
+      // An empty version tells no two seals apart, so it is none.
+      typeof version === 'string' && version ? version : new Date(String(updatedAt)).toISOString(),
     ] as const;
     return isOwn ? { account, login: login.data, revision } : undefined;
   };
@@ -309,14 +310,18 @@ export const workosLogins = <L extends TSchema, E = RegisteredEnv>(
       const own = connections.of(env, organizationId);
       const ask = persistently(async () => await secretText('workosLogins: apiKey', await apiKey(env)));
 
-      const login: OrganizationLogins<Login>['login'] = async ({ key }) => {
+      /** What the Vault holds for a connection: `null` for nothing, and no login for one that is not this account's. */
+      const held = async ({ key }: Pick<Connection, 'key'>) => {
         const name = `${provider}-${organizationId}${key}`;
         const stored = await ask(`/vault/v1/kv/name/${encodeURIComponent(name)}`, { mayBeAbsent: true });
-        const sealed = stored && (await ownLogin(stored, name, organizationId));
-        if (stored && !sealed) {
+        return stored && { login: await ownLogin(stored, name, organizationId) };
+      };
+      const login: OrganizationLogins<Login>['login'] = async (connection) => {
+        const sealed = await held(connection);
+        if (sealed && !sealed.login) {
           throw new TypeError(`The Vault holds something other than a login of this ${provider} account.`);
         }
-        return sealed ?? undefined;
+        return sealed?.login;
       };
 
       return {
@@ -326,11 +331,13 @@ export const workosLogins = <L extends TSchema, E = RegisteredEnv>(
           const all = await own.list({ fresh: true });
           const key = `.${account.slice(0, 16)}`;
           const named = all.find((connection) => connection.key === key);
-          // The key of the first connection says nothing of its account, so its login does.
+          // The key of the first connection says nothing of its account, so its login does. One that cannot be read is of
+          // no known account, and stops nobody from connecting another.
           const first = named ? undefined : all.find((connection) => connection.key === '');
-          const sealed = first && (await login(first));
+          const sealed = first && (await held(first));
           return (
-            named ?? (first && sealed?.account === account ? first : { id: null, key: all.length ? key : '' })
+            named ??
+            (first && sealed?.login?.account === account ? first : { id: null, key: all.length ? key : '' })
           );
         },
       };

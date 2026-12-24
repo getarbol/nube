@@ -234,31 +234,27 @@ describe('rateLimit', () => {
     expect(new Set(admitting.keys).size).toBe(1);
   });
 
-  it('makes an address that invents keys wait, and never counts a known one', async () => {
+  /** A service that knows the keys that start by `sk_known`, asked with a key from an address. */
+  const keyed = (allowed: number) => {
     const { app } = application();
-    const asked = vi.fn();
-    const apiKey = async (key: string) => {
-      asked(key);
-      return key === 'sk_known'
-        ? {
-            actorId: 'key_1',
-            actorKind: 'service' as const,
-            organizationId: 'org_acme',
-            scopes: [NOTES_READ],
-          }
-        : null;
-    };
+    const revoked = new Set<string>();
+    const asked = vi.fn((key: string) => key.startsWith('sk_known') && !revoked.has(key));
+    const caller = { actorKind: 'service' as const, organizationId: 'org_acme', scopes: [NOTES_READ] };
+    const apiKey = async (key: string) => (asked(key) ? { ...caller, actorId: key } : null);
     const dispatch = createTestHandler(
       { ...app, tokens: { ...app.tokens, apiKey } },
       { transports: [mcp()] }
     );
-    const { binding, deltas } = limiter(100);
+    const { binding, deltas } = limiter(allowed);
     const from = async (address: string, key: string) => {
-      const request = new Request(`${ORIGIN}/v1/notes`, {
-        headers: { authorization: `Bearer ${key}`, 'cf-connecting-ip': address },
-      });
-      return (await dispatch(request, { LIMITER: binding })).status;
+      const headers = { authorization: `Bearer ${key}`, 'cf-connecting-ip': address };
+      return (await dispatch(new Request(`${ORIGIN}/v1/notes`, { headers }), { LIMITER: binding })).status;
     };
+    return { asked, deltas, from, revoked };
+  };
+
+  it('makes an address that invents keys wait, and never counts a known one', async () => {
+    const { asked, deltas, from } = keyed(6);
     expect(await from('2001:db8:1:2::a', 'sk_known')).toBe(200);
     expect(deltas).toEqual([1]);
     const answers: number[] = [];
@@ -269,6 +265,33 @@ describe('rateLimit', () => {
     expect(answers).toEqual([401, 401, 401, 401, 401, 401, 429, 429]);
     expect(asked).toHaveBeenCalledTimes(7);
     expect(await from('2001:db8:1:3::a', 'sk_known')).toBe(429);
+  });
+
+  it('admits a key it admitted before while its address waits, until the key is refused', async () => {
+    const { asked, from, revoked } = keyed(2);
+    const address = '192.0.2.7';
+    // The caller's own limit has another key than its address, and this limiter counts both together.
+    expect(await from(address, 'sk_known_ana')).toBe(200);
+    expect(await from(address, 'sk_invented_1')).toBe(401);
+    expect(await from(address, 'sk_invented_2')).toBe(401);
+    asked.mockClear();
+    expect(await from(address, 'sk_known_eva')).toBe(429);
+    expect(asked).not.toHaveBeenCalled();
+    await from(address, 'sk_known_ana');
+    expect(asked).toHaveBeenCalledWith('sk_known_ana');
+    revoked.add('sk_known_ana');
+    expect(await from(address, 'sk_known_ana')).toBe(401);
+    expect(await from(address, 'sk_known_ana')).toBe(429);
+  });
+
+  it('never counts nor makes wait the address that Workers of other zones share', async () => {
+    const { deltas, from } = keyed(1);
+    for (const key of ['sk_invented_1', 'sk_invented_2', 'sk_invented_3']) {
+      // oxlint-disable-next-line no-await-in-loop -- one after another, as a gateway forwards them.
+      expect(await from('2a06:98c0:3600::103', key)).toBe(401);
+    }
+    expect(deltas).toEqual([]);
+    expect(await from('2a06:98c0:3600::103', 'sk_known')).toBe(200);
   });
 
   it('names the operation a credential is presented for, however its path is written', async () => {

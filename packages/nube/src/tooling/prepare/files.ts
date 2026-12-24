@@ -183,9 +183,9 @@ const pathSegments = (name: string): string[] => {
 /** Whether a file of `routes/` belongs to the API, which lives below a version: `v1/tasks/index.get`. */
 export const isVersioned = (name: string): boolean => /^v[1-9][0-9]*$/.test(pathSegments(name)[0] ?? '');
 
-/** The path of an API route from its file's name: `v1/tasks/$taskId` is `/v1/tasks/{taskId}`. */
-export const routePath = (name: string): string => {
-  const parts = pathSegments(name).map((segment) => {
+/** A file name's segments as a path template has them: `$taskId` and `[taskId]` are `{taskId}`. */
+const templateSegments = (name: string): string[] =>
+  pathSegments(name).map((segment) => {
     const [, bracketed, dollar] =
       /^(?:\[([a-zA-Z][a-zA-Z0-9_]*)\]|\$([a-zA-Z][a-zA-Z0-9_]*))$/.exec(segment) ?? [];
     const parameter = bracketed ?? dollar;
@@ -197,19 +197,22 @@ export const routePath = (name: string): string => {
     }
     return segment;
   });
+
+/** The path of an API route from its file's name: `v1/tasks/$taskId` is `/v1/tasks/{taskId}`. */
+export const routePath = (name: string): string => {
+  const parts = templateSegments(name);
   if (parts.length < 2 || !isVersioned(name)) {
     throw new TypeError(`An API route lives below routes/v1/ (or another version): ${name}`);
   }
   return `/${parts.join('/')}`;
 };
 
-/** The path of a plain route from its file's name, always a fixed one: `hooks/payments` is `/hooks/payments`. */
+/** The path of a plain route from its file's name: `webhooks/$provider` is `/webhooks/{provider}`. */
 export const plainPath = (name: string): string => {
-  const segments = pathSegments(name);
-  const variable = segments.find((segment) => !/^[a-zA-Z0-9_-]+$/.test(segment));
-  if (variable !== undefined) {
+  const segments = templateSegments(name);
+  if (segments[0]?.startsWith('{')) {
     throw new TypeError(
-      `routes/${name}: a route outside a version answers one fixed path, so ${variable} cannot be part of it. An API route lives below routes/v1/.`
+      `routes/${name}: a route outside a version starts with a fixed segment, such as routes/webhooks/$provider.post.ts. An API route lives below routes/v1/.`
     );
   }
   return `/${segments.join('/')}`;

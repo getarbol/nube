@@ -203,7 +203,8 @@ Only the paths the Worker owns reach it first, listed in `assets.runWorkerFirst`
 - `/.well-known` and everything below it;
 - `/mcp` and everything below it, when the project serves MCP;
 - `/oauth/client.json`, when the Worker publishes the app's OAuth client document;
-- each route outside a version, such as `routes/hooks/payments.post.ts`.
+- each route outside a version, such as `routes/hooks/payments.post.ts`, and everything below the fixed part of one with a
+  parameter, `/webhooks/*` for `routes/webhooks/$provider.post.ts`.
 
 Cloudflare accepts at most 100 patterns. A project that needs more fails the build with a message
 that says to move those routes below one path or to set `assets.runWorkerFirst`.

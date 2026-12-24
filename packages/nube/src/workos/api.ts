@@ -14,6 +14,8 @@ interface Question {
   body?: object;
   /** Whether WorkOS may not know what is asked about: a 404 is then `null`, and an error otherwise. */
   mayBeAbsent?: boolean;
+  /** Whether WorkOS is asked once more when it is out of reach: a GET is, and a POST that says it changes nothing. */
+  repeat?: boolean;
 }
 
 /** The JSON object WorkOS answers at a path, or `null` for what may be absent and is. */
@@ -25,7 +27,7 @@ export type AskWorkos = (
 /** Asks WorkOS as the environment `key` belongs to. */
 export const workosClient =
   (key: string, signal: AbortSignal): AskWorkos =>
-  async (path, { body, mayBeAbsent = false } = {}) =>
+  async (path, { body, mayBeAbsent = false, repeat } = {}) =>
     await askService(
       `${API}${path}`,
       {
@@ -34,7 +36,7 @@ export const workosClient =
         ...(body ? { body: JSON.stringify(body) } : {}),
         signal,
       },
-      mayBeAbsent ? [404] : []
+      { absent: mayBeAbsent ? [404] : [], repeat }
     );
 
 /** Every object of a list WorkOS answers in pages, or none for a list that may be absent and is. */

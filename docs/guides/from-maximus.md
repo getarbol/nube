@@ -15,6 +15,8 @@ Move one service at a time, starting with the one that has the fewest routes. It
 - **Lists keep their shape.** Nube's [house style](../../.agents/skills/nube/references/conventions.md) pages with
   `startingAfter`. A list that
   already pages with a `cursor` keeps its input and output schemas: they are the route's own.
+- **Tools** keep their texts. Where `nube check` asks for descriptions a published tool never had, state
+  `undescribedFields: true` in that operation.
 - **Webhooks** stay at the address each provider calls: `routes/api/webhooks/payments.post.ts` answers
   `POST /api/webhooks/payments`.
 - **Errors** are RFC 9457 problems in both. Clients branch on `code`, which stays. The problem's `type` is now

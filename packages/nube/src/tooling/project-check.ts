@@ -25,12 +25,20 @@ const undescribedFields = (schema: unknown, root: string): string[] => {
   return paths;
 };
 
-/** What a contract leaves undescribed: the operation itself, or fields of its input and output. */
-const undescribed = ({ description, input, output }: OperationShape): string[] => [
-  ...(description?.trim() ? [] : ['the operation']),
-  ...undescribedFields(wireInput(input), 'input'),
-  ...undescribedFields(output, 'output'),
-];
+/** What a contract has to describe: the operation, and each field unless it says that its fields go undescribed. */
+export const undescribed = (operation: OperationShape): string | undefined => {
+  const fields = operation.undescribedFields
+    ? []
+    : [
+        ...undescribedFields(wireInput(operation.input), 'input'),
+        ...undescribedFields(operation.output, 'output'),
+      ];
+  const missing = [...(operation.description?.trim() ? [] : ['the operation']), ...fields];
+  const wayOut = fields.length
+    ? ' A contract whose texts must not change states undescribedFields: true.'
+    : '';
+  return missing.length ? `describe ${missing.join(', ')}.${wayOut}` : undefined;
+};
 
 /** Which of `names` a contract says as whole words, in its prose, its values or its fields: `acme` in `acmeId` too. */
 export const namesIn = (contract: unknown, names: readonly string[]): string[] => {
@@ -95,7 +103,7 @@ export const checkProject = async (directory: string, mode: string) => {
       const where = listed.file ?? listed.operationId;
       const missing = undescribed(operation);
       return [
-        ...(missing.length ? [`${where}: describe ${missing.join(', ')}.`] : []),
+        ...(missing ? [`${where}: ${missing}`] : []),
         ...refuse(where, shown(listed.operationId, operation)),
       ];
     }),

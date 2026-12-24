@@ -6,6 +6,13 @@ import { isRecord } from '../core/internal/checks';
 const MAX_ANSWER_BYTES = 262_144;
 /** The most pages a search reads, so one list never becomes an unbounded number of requests. */
 const MAX_PAGES = 10;
+/** What a service, or whatever stands before it, answers while it is out of reach: nothing was decided. */
+const OUT_OF_REACH: ReadonlySet<number> = new Set([502, 503, 504]);
+
+/** The service did not answer, which passes in a moment as often as not. */
+class OutOfReachError extends Error {
+  override readonly name = 'OutOfReachError';
+}
 
 /** The base of a policy service's API, which must be HTTPS: the credential travels to it. */
 export const serviceUrl = (url: string): string => {
@@ -18,29 +25,69 @@ export const serviceUrl = (url: string): string => {
   return parsed.href.replace(/\/$/, '');
 };
 
-/**
- * The JSON object a service answers with a success, or `null` for a status in `absent`. Any other answer throws: the
- * service did not decide.
- */
-export const askService = async (
+/** A request to a service and the time its answer may take. */
+type ServiceRequest = RequestInit & { signal: AbortSignal };
+/** The JSON object a service answers, or `null` for what it says is not there. */
+type ServiceAnswer = Readonly<Record<string, unknown>> | null;
+
+/** Asks once. A service out of reach throws `OutOfReachError`, unless the time to answer is over. */
+const askOnce = async (
   url: string,
-  init: RequestInit & { signal: AbortSignal },
-  absent: readonly number[] = []
-): Promise<Readonly<Record<string, unknown>> | null> => {
-  const response = await fetch(url, { ...init, redirect: 'manual' });
+  init: ServiceRequest,
+  absent: readonly number[]
+): Promise<ServiceAnswer> => {
+  const { host } = new URL(url);
+  const response = await fetch(url, { ...init, redirect: 'manual' }).catch((error: unknown) => {
+    init.signal.throwIfAborted();
+    throw new OutOfReachError(`${host} did not answer.`, { cause: error });
+  });
   if (absent.includes(response.status)) {
     await response.body?.cancel();
     return null;
   }
   if (!response.ok) {
     await response.body?.cancel();
-    throw new Error(`${new URL(url).host} answered ${response.status}.`);
+    const message = `${host} answered ${response.status}.`;
+    throw OUT_OF_REACH.has(response.status) ? new OutOfReachError(message) : new Error(message);
   }
   const answer = await readJsonResponse(response, { maxBytes: MAX_ANSWER_BYTES, signal: init.signal });
+  if (!answer.ok && answer.error.data?.reason === 'read_failed') {
+    throw new OutOfReachError(`${host} broke off its answer.`);
+  }
   if (!answer.ok || !isRecord(answer.value)) {
-    throw new Error(`${new URL(url).host} answered no JSON object.`);
+    throw new Error(`${host} answered no JSON object.`);
   }
   return answer.value;
+};
+
+/** How a service is asked, beside the request itself. */
+interface Asking {
+  /** The statuses that say there is nothing there, which answer `null`. */
+  absent?: readonly number[];
+  /**
+   * Whether to ask once more, within the same time, when the service is out of reach. A GET is by default. A POST says
+   * so when it changes nothing, and whoever asks again on its own says not to.
+   */
+  repeat?: boolean | undefined;
+}
+
+/**
+ * The JSON object a service answers with a success, or `null` for a status in `absent`. Any other answer throws: the
+ * service did not decide.
+ */
+export const askService = async (
+  url: string,
+  init: ServiceRequest,
+  { absent = [], repeat = (init.method ?? 'GET') === 'GET' }: Asking = {}
+): Promise<ServiceAnswer> => {
+  try {
+    return await askOnce(url, init, absent);
+  } catch (error) {
+    if (repeat && error instanceof OutOfReachError) {
+      return await askOnce(url, init, absent);
+    }
+    throw error;
+  }
 };
 
 /** The objects of a list the service answers, refused when there is no list: none is not the same as unknown. */

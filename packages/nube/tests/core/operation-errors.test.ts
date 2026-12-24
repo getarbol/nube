@@ -4,8 +4,18 @@
  */
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 
-import { defineContext, defineErrors, defineHandler, defineMiddleware, nube, t } from '../../src';
+import {
+  defineContext,
+  defineErrors,
+  defineHandler,
+  defineMiddleware,
+  FieldIssues,
+  nube,
+  t,
+} from '../../src';
 import { bindContext, bindRoute } from '../../src/bind';
+import { createOpenApi } from '../../src/core/documents/openapi';
+import { delay } from '../../src/core/internal/wait';
 import { createTestHandler } from '../../src/testing';
 
 const origin = 'https://notes.example.test';
@@ -15,6 +25,17 @@ const catalog = defineErrors({
     status: 409,
     message: 'Another person is editing this note.',
     dataSchema: t.Object({ minutes: t.Integer() }, { additionalProperties: false }),
+  },
+  NOTE_MOVED: {
+    status: 409,
+    message: 'The note is in another notebook.',
+    dataSchema: t.Object({ notebook: t.String() }, { additionalProperties: false }),
+    publicData: true,
+  },
+  NOTE_INCOMPLETE: {
+    status: 422,
+    message: 'The note is not complete.',
+    dataSchema: t.Object({ issues: FieldIssues }, { additionalProperties: false }),
   },
 });
 const base = nube({
@@ -28,7 +49,10 @@ const base = nube({
 });
 type Handler = Parameters<typeof defineHandler>[0]['handler'];
 /** The codes of this catalog, as a project's generated types register them. */
-type Thrown = Record<'NOTE_NOT_FOUND' | 'FORBIDDEN' | 'NOTE_LOCKED', (details?: object) => Error>;
+type Thrown = Record<
+  'NOTE_INCOMPLETE' | 'NOTE_MOVED' | 'NOTE_NOT_FOUND' | 'FORBIDDEN' | 'NOTE_LOCKED',
+  (details?: object) => Error
+>;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -70,6 +94,69 @@ const call = async (
   const body = (await response.json()) as Record<string, unknown>;
   return { status: response.status, body };
 };
+
+it("lists the fields to correct of an error whose data takes them, and no other error's data", async () => {
+  const incomplete = await call(
+    ({ errors }) => {
+      throw errors.NOTE_INCOMPLETE({
+        issues: [
+          { path: '/title', message: 'A title is required.', code: 'REQUIRED' },
+          { path: '/tags/0', message: 'Too long.' },
+        ],
+      });
+    },
+    { declared: ['NOTE_INCOMPLETE'] }
+  );
+  expect(incomplete.status).toBe(422);
+  expect(incomplete.body).toMatchObject({
+    code: 'NOTE_INCOMPLETE',
+    errors: [
+      { pointer: '/title', detail: 'A title is required.', code: 'REQUIRED' },
+      { pointer: '/tags/0', detail: 'Too long.' },
+    ],
+  });
+  const locked = await call(({ errors }) => {
+    throw errors.NOTE_LOCKED({ minutes: 5 });
+  });
+  expect(locked.body).not.toHaveProperty('errors');
+});
+
+/** The schema the OpenAPI document gives the error whose data the caller receives. */
+const movedProblem = () => {
+  const route = defineHandler({
+    description: 'Open a note.',
+    permissions: false,
+    openapi: true,
+    errors: ['NOTE_MOVED'],
+    output: { opened: t.Boolean({ description: 'Whether it opened.' }) },
+    handler: () => ({ opened: true }),
+  } as never);
+  const bound = bindRoute(base, route as never, { method: 'GET', path: '/v1/notes', name: 'openNote' });
+  const { components } = createOpenApi(base.mount(bound).build()) as {
+    components: { schemas: Record<string, unknown> };
+  };
+  return components.schemas.NoteMovedProblem;
+};
+
+it('sends the data of an error that says so, and of no other', async () => {
+  const moved = await call(
+    ({ errors }) => {
+      throw errors.NOTE_MOVED({ notebook: 'travel' });
+    },
+    { declared: ['NOTE_MOVED'] }
+  );
+  expect(moved).toMatchObject({ status: 409, body: { code: 'NOTE_MOVED', data: { notebook: 'travel' } } });
+  const locked = await call(({ errors }) => {
+    throw errors.NOTE_LOCKED({ minutes: 5 });
+  });
+  expect(locked.body).not.toHaveProperty('data');
+  expect(movedProblem()).toMatchObject({
+    allOf: [{}, { required: ['data'], properties: { data: { required: ['notebook'] } } }],
+  });
+  expect(() => defineErrors({ LOST: { status: 404, message: 'Lost.', publicData: true } })).toThrow(
+    /dataSchema/
+  );
+});
 
 it('answers a thrown error with its status, code and data, however deep it was thrown', async () => {
   const missing = await call(({ errors }) => {
@@ -148,4 +235,57 @@ it('ends the call from a folder middleware or the context, before the handler ru
     { middleware: passes }
   );
   expect(downstream.status).toBe(404);
+});
+
+it('answers the error a folder middleware makes of what failed behind it', async () => {
+  const fails = vi.fn(async () => {
+    throw new Error('connection refused');
+  });
+  const translates = defineMiddleware({
+    async handler({ errors }, next) {
+      try {
+        return await next({});
+      } catch {
+        throw errors.UPSTREAM_UNAVAILABLE();
+      }
+    },
+  });
+  expect(await call(fails, { middleware: translates })).toMatchObject({
+    status: 503,
+    body: { code: 'UPSTREAM_UNAVAILABLE' },
+  });
+  expect(fails).toHaveBeenCalledOnce();
+});
+
+it('refuses a middleware that hides a failure, and one that does not wait, once the handler is done', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const hides = {
+    handler: async (_context: unknown, goOn: (fields: object) => Promise<unknown>) => {
+      await goOn({}).catch(() => undefined);
+    },
+  };
+  const hidden = await call(
+    () => {
+      throw new Error('connection refused');
+    },
+    { middleware: hides }
+  );
+  expect(hidden).toMatchObject({ status: 500, body: { code: 'INTERNAL_ERROR' } });
+  const done = vi.fn();
+  const hurries = {
+    handler: (_context: unknown, goOn: (fields: object) => Promise<unknown>) => {
+      void goOn({});
+    },
+  };
+  const hurried = await call(
+    async () => {
+      await delay(5);
+      done();
+      return { opened: true };
+    },
+    { middleware: hurries }
+  );
+  expect(hurried).toMatchObject({ status: 500, body: { code: 'INTERNAL_ERROR' } });
+  expect(done).toHaveBeenCalledOnce();
 });

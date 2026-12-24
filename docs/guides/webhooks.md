@@ -35,6 +35,31 @@ An invalid signature, or a timestamp more than five minutes away, returns 401. H
 For a rotation, have `secret` return an array of active secrets, and remove the old one as soon as the sender switches. A
 secret of the account's Secrets Store is read as it comes: `secret: (env) => env.NOTES_WEBHOOK_SECRET.get()`.
 
+## One address for each account
+
+A `$name` segment of the file's path takes any value: `routes/webhooks/$provider/$account.post.ts` answers
+`POST /webhooks/<provider>/<account>`. `secret`, `verify` and `handle` read the values from `params` of the context, their last
+argument. Anyone writes them until the signature is checked, and a signature proves only that the sender holds the secret you
+chose by them:
+
+```ts
+// routes/webhooks/$provider/$account.post.ts
+import { verifyHmacSignature, webhook } from '@arbol-ai/nube/webhook';
+
+import { accountSecret } from '#lib/accounts';
+
+export default webhook({
+  async verify({ body, headers }, env, { params }) {
+    const secret = await accountSecret(env, params.provider, params.account);
+    return secret !== null && verifyHmacSignature({ body, secret, signature: headers.get('x-signature') });
+  },
+  handle: ({ event }, env, { params }) => …,
+});
+```
+
+An account you do not know answers 401 with `false`, as a wrong signature does. The first segment of the path is always a
+fixed one, a file with a fixed path wins over it, and the build refuses a path that could reach the API or another file's.
+
 ## Senders with a signature of their own
 
 GitHub, Meta, Stripe and many others sign another way. Say how with `verify` in place of `secret`; the rest is the same:

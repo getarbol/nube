@@ -137,6 +137,9 @@ describe('failures over HTTP', () => {
     const { response, body } = await call('/api/v1/records/far-too-long', 'reader');
     expect(response.status).toBe(400);
     expect(body.errors).toEqual([expect.objectContaining({ pointer: '/recordId' })]);
+    const twice = await call('/api/v1/records/1?page=1&page=2', 'reader');
+    expect(twice.response.status).toBe(400);
+    expect(twice.body.errors).toEqual([{ pointer: '/page', detail: 'must be sent once' }]);
   });
 
   it('reads a POST without a body as the empty input', async () => {

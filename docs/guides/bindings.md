@@ -426,9 +426,12 @@ more for the rest with `limit({ key, delta })`. Either refusal stops the entire 
 are approximate and local to each location. Additional calls may pass before a refusal. Use
 [usage events](metering.md) for accounting.
 
-An API key your `apiKey` does not know counts too, against the address that sent it and as twenty calls. Only whoever
+An API key your `apiKey` does not know counts too, against the address that sent it. Only whoever
 issued a key can refuse it, so each invented one spends a call that provider allows you, which everyone's sign-ins share:
-an address over the limit waits a minute, answered `429` without asking. A known key never counts against its address.
+an address over the limit waits a minute, answered `429` without asking. A known key never counts against its address, and
+one the isolate admitted before still passes while its address waits. Workers of other zones all call from
+[one address](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-connecting-ip-in-worker-subrequests),
+which says nothing of who calls: Nube never counts it nor makes it wait. A gateway that is a Worker limits its own callers.
 
 ## Secrets and plain values
 

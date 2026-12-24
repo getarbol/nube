@@ -209,7 +209,7 @@ export const discoverTools = (root: string, files: readonly ProjectFile[], impor
 };
 
 /**
- * The plain routes `routes/` declares outside a version: native responses at fixed paths, refused at a path the
+ * The plain routes `routes/` declares outside a version: native responses at the paths their files name, refused at one the
  * generated Worker answers otherwise, as it would refuse them when it starts. An API route left out of its version is
  * refused here, before it could answer without a token.
  */
@@ -228,13 +228,13 @@ export const discoverPlainRoutes = (
       );
     }
     const path = plainPath(stem);
-    const owner = owners.get(`${method} ${path}`);
+    const owner = owners.get(`${method} ${routeShape(path)}`);
     if (owner) {
       throw new TypeError(
         `Multiple route files claim ${method} ${path}: ${relative(root, owner)} and ${relative(root, file)}.`
       );
     }
-    owners.set(`${method} ${path}`, file);
+    owners.set(`${method} ${routeShape(path)}`, file);
     return { path, answer: `${method}: ${imports.add(`plain_route_${index}`, file)}` };
   });
   const byPath = Object.groupBy(routes, ({ path }) => path);

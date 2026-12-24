@@ -56,13 +56,16 @@ interface WebhookBase<E, S extends TSchema> {
 export type WebhookOptions<E, S extends TSchema = TSchema> = WebhookBase<E, S> &
   (
     | {
-        /** The signing secret, `whsec_…`, or every active one during a rotation. */
-        secret: (env: E) => string | readonly string[] | Promise<string | readonly string[]>;
+        /** The signing secret, `whsec_…`, or every active one during a rotation; `context.params` has the path's values. */
+        secret: (
+          env: E,
+          context: RouteContext
+        ) => string | readonly string[] | Promise<string | readonly string[]>;
         verify?: never;
       }
     | {
         /** Whether the sender signed it, for one that signs its own way: see `verifyHmacSignature`. */
-        verify: (delivery: SignedDelivery, env: E) => boolean | Promise<boolean>;
+        verify: (delivery: SignedDelivery, env: E, context: RouteContext) => boolean | Promise<boolean>;
         secret?: never;
       }
   );
@@ -106,8 +109,8 @@ export const webhook =
     }
     const delivery = { body: incoming.value, headers: request.headers };
     const isSigned = options.verify
-      ? await options.verify(delivery, env)
-      : await isStandard(delivery, await options.secret(env));
+      ? await options.verify(delivery, env, context)
+      : await isStandard(delivery, await options.secret(env, context));
     if (!isSigned) {
       return new Response(null, { status: 401 });
     }

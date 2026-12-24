@@ -162,7 +162,7 @@ describe('workosConnections', () => {
     const answered = connections.of(env, ACME).list();
     await vi.runAllTimersAsync();
     expect(await answered).toHaveLength(1);
-    failures = [500, 500, 500];
+    failures = [503, 500, 503];
     asked = [];
     const failed = refusal(connections.of(env, ACME).choose(undefined, errors));
     await vi.runAllTimersAsync();
@@ -195,6 +195,15 @@ describe('workosLogins', () => {
       metadata: { context: { organization_id: ACME, account }, updated_at: '2026-12-02T10:00:00.000Z' },
     });
     expect(await own.login({ key: '' })).toMatchObject({ revision: ['object', '2026-12-02T10:00:00.000Z'] });
+    vault.set(`acme-${ACME}`, {
+      ...vault.get(`acme-${ACME}`),
+      metadata: {
+        context: { organization_id: ACME, account },
+        version_id: '',
+        updated_at: '2026-12-03T10:00:00.000Z',
+      },
+    });
+    expect(await own.login({ key: '' })).toMatchObject({ revision: ['object', '2026-12-03T10:00:00.000Z'] });
     expect(await own.login({ key: '.0123456789abcdef' })).toBeUndefined();
   });
 
@@ -235,5 +244,13 @@ describe('workosLogins', () => {
     expect(await own.opened(ben)).toMatchObject({ id: 'resource_2', key });
     resources = [];
     expect(await own.opened(ben)).toEqual({ id: null, key: '' });
+  });
+
+  it('connects another account beside a first one whose login cannot be read', async () => {
+    const own = logins.of(env, ACME);
+    await seal('', 'ana');
+    vault.set(`acme-${ACME}`, { ...vault.get(`acme-${ACME}`), value: 'no login' });
+    const { account } = await logins.verified(ACME, { username: 'ben', password: 'x' });
+    expect(await own.opened(account)).toEqual({ id: null, key: `.${account.slice(0, 16)}` });
   });
 });

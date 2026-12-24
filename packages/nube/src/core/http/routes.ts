@@ -9,6 +9,7 @@ import type { TokenPolicy } from '../identity/admission';
 import type { OAuthResource } from '../identity/oauth';
 import type { SchemaKeywords } from '../schemas/json-schema';
 import type { HttpOptions, HttpRoute, HttpTransport } from './dispatcher';
+import { createHttpRouteResolver, templateParameters } from './paths';
 
 /** The paths an application answers itself, below its base path: discovery and liveness. */
 const NATIVE_PATHS = [
@@ -138,16 +139,54 @@ export const httpTransports = (
   return { byPath, mcp };
 };
 
+/** A path's segments, every version as `v1`: whatever takes one version takes the others. */
+const comparedSegments = (path: string): string[] =>
+  path.split('/').map((segment) => (/^v[1-9][0-9]*$/.test(segment) ? 'v1' : segment));
+
+/**
+ * Whether a plain route's template, `/webhooks/{provider}`, starts with a fixed segment and can match nothing the Worker
+ * answers otherwise: a version, `/.well-known`, a transport or a path of its own.
+ */
+export const isFreeTemplate = <E>(
+  template: string,
+  paths: Pick<NativePaths<E>, 'base' | 'reserved'>,
+  transports: Iterable<string>
+): boolean => {
+  const own = comparedSegments(template);
+  const reaches = (path: string) =>
+    comparedSegments(path).every((segment, index) => own[index] === segment || own[index]?.startsWith('{'));
+  const owners = ['/v1', `${paths.base}/v1`, '/.well-known', ...transports];
+  return (
+    !own[1]?.startsWith('{') &&
+    validPath(template.replaceAll(/\{\w+\}/g, 'name')) &&
+    !owners.some(reaches) &&
+    ![...paths.reserved].some((path) => path.split('/').length === own.length && reaches(path))
+  );
+};
+
+/** The router of plain routes with parameters. Their methods are the route's own to answer, so all share one here. */
+export const createTemplateResolver = <R>(templates: readonly (readonly [string, R])[]) =>
+  createHttpRouteResolver(
+    templates.map(([path, route]) => ({ http: { method: 'GET', path } as const, route })),
+    templateParameters
+  );
+
+/** The plain route a requested path reaches, and the value of each of its parameters. */
+interface PlainRouteMatch<E> {
+  route: HttpRoute<E>;
+  params: Readonly<Record<string, string>>;
+}
+
 /**
  * Checks that every transport and plain route path is well formed and claims nothing the application, an
- * operation route or another of them already owns; answers the plain routes by exact path.
+ * operation route or another of them already owns; answers the plain route a requested path reaches.
  */
 export const composition = <E>(
   paths: NativePaths<E>,
   operations: { ownsPath: (path: string) => boolean },
   transports: Transports,
   hooks: Pick<HttpOptions<E>, 'routes'>
-): { readonly routes: ReadonlyMap<string, HttpRoute<E>> } => {
+): { readonly plainRoute: (path: string) => PlainRouteMatch<E> | null } => {
   /** Whether the application, an operation or a versioned route already owns `path`. */
   const owned = (path: string) => {
     const local = paths.local(path) ?? '';
@@ -163,14 +202,34 @@ export const composition = <E>(
       throw new TypeError(`Transport path is reserved: ${path}`);
     }
   }
-  const routes = new Map(Object.entries(hooks.routes ?? {}));
+  const declared = Object.entries(hooks.routes ?? {});
+  const templates = declared.filter(([path]) => path.includes('{'));
+  const taken = templates.find(([path]) => !isFreeTemplate(path, paths, transportPaths));
+  if (taken) {
+    throw new TypeError(`Route path is reserved or malformed: ${taken[0]}`);
+  }
+  const router = createTemplateResolver(templates);
+  const routes = new Map(declared.filter(([path]) => !path.includes('{')));
   for (const path of routes.keys()) {
     // A transport answers exactly its own path, so an explicit route may sit beneath it.
     if ((path !== '/' && !validPath(path)) || owned(path) || transports.byPath.has(path)) {
       throw new TypeError(`Route path is reserved or malformed: ${path}`);
     }
   }
-  return { routes };
+  const plainRoute = (path: string): PlainRouteMatch<E> | null => {
+    const exact = routes.get(path);
+    if (exact) {
+      return { route: exact, params: {} };
+    }
+    const found = router.match('GET', path);
+    if (!found) {
+      return null;
+    }
+    // `/webhooks/%73tatus` is `/webhooks/status`: a fixed route wins its path however it is written.
+    const fixed = routes.get(decodeURIComponent(path));
+    return fixed ? { route: fixed, params: {} } : { route: found.definition.route, params: found.parameters };
+  };
+  return { plainRoute };
 };
 
 /** The parameter's schema in an object input, or in each member of a union. */

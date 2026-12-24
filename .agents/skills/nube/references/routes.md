@@ -106,6 +106,11 @@ Register `NOTE_NOT_FOUND` in `errors.ts`. The query assumes a registered `notes`
 Middleware runs outermost first. Throw one of its errors or return the result of one `next` call. Add
 only new fields. A missing record and another tenant's private record look the same.
 
+`next` throws what failed behind it unexpectedly, such as a driver's error; an `errors.CODE()` thrown there is already an
+answer. A middleware may catch such a failure and throw one of its errors in its place, which is what the caller reads.
+Nothing logs the failure then, so report it with `reportUnexpected`. One that catches it and returns nothing answers
+`INTERNAL_ERROR`.
+
 ```ts
 // routes/v1/notes/$noteId/index.get.ts
 import { Scope } from '#auth';
@@ -165,7 +170,7 @@ Everything HTTP lives in `routes/`, and the version says which kind a file is:
 
 | | `routes/v1/orders/index.post.ts` | `routes/hooks/payments.post.ts` |
 | --- | --- | --- |
-| Address | `POST /api/v1/orders` | `POST /hooks/payments`, one fixed path |
+| Address | `POST /api/v1/orders` | `POST /hooks/payments`; `$name` segments below the first are in `context.params` |
 | Default export | `defineHandler({ … })` | A function `(request, env, context)` that answers a `Response` |
 | Caller | Verified by Nube before the handler | **Anyone.** Verify it yourself, before anything else |
 | Input and output | Checked against the contract | Whatever the function reads and answers |

@@ -26,6 +26,18 @@ it('names no path below the API, which Cloudflare refuses beside /api/*', () => 
   expect(paths).toStrictEqual(['/api', '/api/*', '/.well-known', '/.well-known/*', '/apiary']);
 });
 
+it('names what lies below the fixed part of a route with a parameter, and nothing it covers', () => {
+  const plainRoutes = [
+    '/webhooks/{provider}/{account}',
+    '/webhooks/{provider}',
+    '/webhooks/acme/{id}',
+    '/webhooks/status',
+    '/api/hooks/{id}',
+  ];
+  const paths = workerFirstPaths(HTTP, { mcp: false, plainRoutes });
+  expect(paths.filter((path) => path.includes('hooks'))).toStrictEqual(['/webhooks/*']);
+});
+
 it('adds MCP when the project serves it, and each plain route once', () => {
   const paths = workerFirstPaths(HTTP, { mcp: true, plainRoutes: ['/status', '/status', '/health'] });
   expect(paths).toContain('/mcp');

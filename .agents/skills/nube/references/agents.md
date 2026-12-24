@@ -41,6 +41,7 @@ renders the title, while the agent can use the ID for a later authorized action.
 | --- | --- | --- |
 | A tool and a browser endpoint | `mcp: 'get_note'` in the GET route | `tools` contains `get_note` and operation `getNote` |
 | Published name with a custom retry hint | `mcp: { name: 'send_note', idempotent: false }` | Same public name, effect from the underlying operation |
+| One name, another input by organization | `mcp: { name: 'send_note', unless: Feature.TEAMS }`, beside a route with `requires: Feature.TEAMS` and `mcp: 'send_note'` | Each organization is offered one of the two |
 | HTTP-only provider behind another service | Omit `mcp` | No tool entry for the provider operation |
 | A tool without a public HTTP operation | `defineTool` under `mcp/tools/find-notes.ts` | Tool `find_notes` and operation `findNotes` |
 
@@ -65,6 +66,7 @@ schema can fail every tool of the server. A tool's result reaches the model whol
 what to write instead, so `vp exec nube check` reports it before any host does. Fix the schema;
 do not work around the check.
 
+- A published tool whose texts must not change states `undescribedFields: true`, and `nube check` stops asking for them.
 - Give every input field a type and a description: no `t.Any()`, `t.Unknown()` or `t.Tuple`, no
   root union with a non-object member. Prefer one object with optional fields when the tool must
   work on hosts with a narrow schema dialect.

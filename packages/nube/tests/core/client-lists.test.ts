@@ -73,6 +73,36 @@ describe('infiniteQueryOptions', () => {
   });
 });
 
+it('gives the fields to correct of any error that lists them', async () => {
+  const problem = {
+    type: 'urn:nube:problem:greetings:incomplete',
+    status: 422,
+    title: 'Not complete.',
+    retryable: false,
+  };
+  // oxlint-disable-next-line typescript/no-explicit-any -- the test stands in for an application's generated types.
+  const api = clientFor<any>()(
+    { ...contract, problems: { GREETING_INCOMPLETE: problem } },
+    {
+      origin: 'https://service.test',
+      getAccessToken: () => Promise.resolve('token'),
+      fetch: async () =>
+        Response.json(
+          {
+            ...problem,
+            code: 'GREETING_INCOMPLETE',
+            errors: [{ pointer: '/text', detail: 'Write one.', code: 'REQUIRED' }],
+          },
+          { status: 422, headers: { 'content-type': 'application/problem+json' } }
+        ),
+    }
+  ) as unknown as { greetings: { list: (input: object) => Promise<unknown> } };
+  await expect(api.greetings.list({})).rejects.toMatchObject({
+    code: 'GREETING_INCOMPLETE',
+    issues: [{ path: ['text'], pointer: '/text', detail: 'Write one.', code: 'REQUIRED' }],
+  });
+});
+
 describe('a read that fails', () => {
   /** How many requests a query makes of a service that always answers this problem. */
   const requests = async (code: string, status: number) => {

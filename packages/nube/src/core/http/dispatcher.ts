@@ -13,8 +13,8 @@ import {
 import type { AppManifest, InvocationAuthority, OperationShape } from '../application/manifest';
 import { createDiscovery, METADATA_PATH } from '../documents/discovery';
 import type { DiscoveryOptions } from '../documents/discovery';
-import { standardErrors } from '../errors/errors';
-import type { Failure } from '../errors/errors';
+import { correctsFields, standardErrors } from '../errors/errors';
+import type { ErrorDefinition, Failure } from '../errors/errors';
 import { err, ok } from '../errors/result';
 import type { Result } from '../errors/result';
 import { acceptsEvents, answerWithEvents } from '../execution/events';
@@ -40,7 +40,7 @@ import type {
 } from '../identity/admission';
 import { httpsIdentifier } from '../identity/oauth';
 import type { Admitted, Claims } from '../identity/principal';
-import { createRefusedKeys } from '../identity/refused-keys';
+import { callerAddress, createRefusedKeys } from '../identity/refused-keys';
 import type { Limiter } from '../identity/refused-keys';
 import { refuse } from '../internal/checks';
 import { sha256Hex } from '../internal/identifiers';
@@ -49,6 +49,7 @@ import type { VerifiedCaller } from '../observability/capture';
 import { inSpan, logAdmission, reportUnexpected } from '../observability/telemetry';
 import type { BackgroundContext } from '../observability/telemetry';
 import { timeOrderedUuid } from '../schemas/ids';
+import { jsonPointer } from '../schemas/issues';
 import type { Attachment } from './attachment';
 import { attachmentResponse, binaryBody } from './binary';
 import { compileCors } from './cors';
@@ -143,6 +144,8 @@ export interface HttpTransport {
 export interface RouteContext {
   /** The request id echoed in `x-request-id`; use it to correlate diagnostics. */
   requestId: string;
+  /** The value of each `{name}` segment of the route's path, decoded: what the caller wrote, not yet trusted. */
+  params: Readonly<Record<string, string>>;
   /**
    * Answers a failure of the application's catalog as the problem, with its status, this request's id and
    * the given headers. A failure outside the catalog throws a TypeError, answered as `INTERNAL_ERROR`.
@@ -186,7 +189,7 @@ export interface HttpOptions<E = unknown> extends DiscoveryOptions {
   annotate?: (call: AnnotatedCall) => void;
   /** Protocol transports served beside the operations, such as `mcp()`. */
   transports?: readonly HttpTransport[];
-  /** Plain routes by exact path: absolute paths of unreserved characters. */
+  /** Plain routes by path: absolute paths of unreserved characters, whose `{name}` segments take any value. */
   routes?: Readonly<Record<string, HttpRoute<E>>>;
   /**
    * The path the operations and the native documents (the index, `/openapi.json` and, by default,
@@ -426,10 +429,18 @@ const createProblems = <E, C, O extends Record<string, OperationShape>>(
 
 /** The RFC 9457 problem of a catalog failure, as a response or an event carries it. */
 const problemBody =
-  <E, C, O extends Record<string, OperationShape>>(manifest: AppManifest<E, C, O>) =>
+  <E, C, O extends Record<string, OperationShape>>(
+    manifest: AppManifest<E, C, O>,
+    definitions = new Map<string, ErrorDefinition>(
+      Object.values(manifest.errors.definitions).map((definition) => [definition.code, definition])
+    )
+  ) =>
   (refusedWith: Failure, requestId: string, detail?: string) => {
     const error = manifest.errors.validate(refusedWith);
+    const definition = definitions.get(error.code);
     const body = problem(manifest.namespace, manifest.errors.status(error.code), error, {
+      correctsFields: definition !== undefined && correctsFields(definition),
+      publicData: definition?.publicData ?? false,
       requestId,
       retryable: error.retryable,
       ...(detail ? { detail } : {}),
@@ -546,6 +557,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     });
     const context: RouteContext = {
       requestId,
+      params: {},
       fail: (error, headers) => failure(error, requestId, resolution(), headers ? { headers } : {}),
       waitUntil: (promise) => {
         if (background) {
@@ -589,16 +601,16 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       return failure(error, requestId, resolution(), { ...refusal, ...(detail ? { detail } : {}) });
     };
 
-    /** A plain route by exact path, or a redirect to one for a GET written with a trailing slash. */
+    /** A plain route by its path, or a redirect to one for a GET written with a trailing slash. */
     const plainRoute = async (): Promise<Response | null> => {
-      const plainHandler = composed.routes.get(url.pathname);
-      if (plainHandler) {
+      const found = composed.plainRoute(url.pathname);
+      if (found) {
         plain = true;
-        return await plainHandler(incoming, env, context);
+        return await found.route(incoming, env, { ...context, params: found.params });
       }
       const slashless = withoutTrailingSlash(url.pathname);
       const reads = incoming.method === 'GET' || incoming.method === 'HEAD';
-      if (!slashless || !reads || !composed.routes.has(slashless)) {
+      if (!slashless || !reads || !composed.plainRoute(slashless)) {
         return null;
       }
       plain = true;
@@ -659,13 +671,18 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     const authenticate = async (requirement: AdmissionRequirement): Promise<Result<Admitted, Failure>> => {
       const token = presentedToken(incoming);
       const limiter = token && manifest.tokens.apiKey && !isJwtShaped(token) ? limiterOf(env) : undefined;
-      const address = limiter && incoming.headers.get('cf-connecting-ip');
-      if (address && refusedKeys.waits(address)) {
+      const address = limiter && callerAddress(incoming);
+      if (!token || !address) {
+        return await authorize(incoming, requirement, resolution());
+      }
+      if (await refusedKeys.waits(address, token)) {
         return err(standardErrors.rateLimited.create());
       }
       const authorized = await authorize(incoming, requirement, resolution());
-      if (address && !authorized.ok && authorized.error.code === 'UNAUTHORIZED') {
-        await refusedKeys.count(address, limiter);
+      if (authorized.ok) {
+        await refusedKeys.admit(token);
+      } else if (authorized.error.code === 'UNAUTHORIZED') {
+        await refusedKeys.refuse(address, token, limiter);
       }
       return authorized;
     };
@@ -1068,6 +1085,12 @@ const jsonBodyInput = (request: Request, bodyText: string): Result<unknown, Fail
   }
 };
 
+/** The refusal of one query field, unless its name is too long to repeat. */
+const refusedField = ({ field, message }: { field: string; message: string }): Failure => {
+  const path = jsonPointer([field]);
+  return standardErrors.invalidInput.create(path.length > 256 ? {} : { issues: [{ path, message }] });
+};
+
 /** An operation's input from its request before the path parameters. */
 const requestInput = (
   route: HttpRouteMatch<ServedRoute>,
@@ -1082,7 +1105,7 @@ const requestInput = (
   if (request.method === 'GET') {
     // Each declared field as its kind; no nested-object parsing or duplicate-key ambiguity.
     const fields = queryInput(query, url.searchParams);
-    return fields ? ok(fields) : err(standardErrors.invalidInput.create());
+    return fields.ok ? fields : err(refusedField(fields.error));
   }
   return jsonBodyInput(request, bodyText);
 };

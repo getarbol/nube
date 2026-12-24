@@ -19,16 +19,19 @@ const RESERVED_HEADERS = new Set(['authorization', 'cookie', 'host', 'content-le
 export const isInputHeaderName = (header: string): boolean =>
   /^[A-Za-z0-9-]+$/u.test(header) && !RESERVED_HEADERS.has(header.toLowerCase());
 
-/**
- * The parameter names of a declared route template, in order.
- * It reads declared templates, never a request's path.
- */
+/** The parameter names of an operation's route template, in order. It reads declared templates, never a request's path. */
 export const operationPathParameters = (path: string): string[] => {
   const segments = path.split('/');
   refuse(
     segments[0] !== '' || !/^v[1-9][0-9]*$/.test(segments[1] ?? '') || segments.length < 3,
     `Operations require a versioned path, such as /v1/tasks: ${path}`
   );
+  return templateParameters(path);
+};
+
+/** The parameter names of a template whose first segment is a fixed one, as every route's is. */
+export const templateParameters = (path: string): string[] => {
+  const segments = path.split('/');
   const parameters: string[] = [];
   for (const segment of segments.slice(2)) {
     const parameter = PARAMETER_SEGMENT.exec(segment)?.[1];
@@ -159,9 +162,13 @@ export interface HttpRouteMatch<D> {
  * The router for a set of definitions: `match(method, path)` finds the one route a request reaches, with its
  * decoded parameters, and `ownsPath(path)` says whether any route answers a path. Construction throws a
  * TypeError for an unsupported method, a malformed template, a duplicate route, or two templates that could
- * match the same path; a fixed route may share its path with a template, and wins it.
+ * match the same path; a fixed route may share its path with a template, and wins it. Every template lies below a
+ * version, unless `parametersOf` reads another kind.
  */
-export const createHttpRouteResolver = <D extends HttpRouteDefinition>(definitions: readonly D[]) => {
+export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
+  definitions: readonly D[],
+  parametersOf = operationPathParameters
+) => {
   const router = createRouter<Route<D>>();
   const fixed = new Set<string>();
   const shapes = new Map<string, Route<D>>();
@@ -172,7 +179,7 @@ export const createHttpRouteResolver = <D extends HttpRouteDefinition>(definitio
     }
     const { method, path } = definition.http;
     refuse(!HTTP_METHODS.has(method), `Operation routes require a supported HTTP method: ${method} ${path}`);
-    const names = operationPathParameters(path);
+    const names = parametersOf(path);
     const segments = path.slice(1).split('/');
     const route: Route<D> = { definition };
     if (names.length === 0) {

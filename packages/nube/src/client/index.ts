@@ -74,11 +74,18 @@ export class ClientError<C extends string = string> extends Error {
   readonly issues: readonly FieldIssue[];
   /** What a developer does next, as the API said it: for logs and the console, never for people. */
   readonly detail: string | undefined;
+  /** What the error's `publicData` sent, as the OpenAPI document declares it; `undefined` for any other error. */
+  readonly data: unknown;
 
   constructor(
     code: C,
     problem: Problem,
-    occurrence: { requestId: string; issues?: readonly FieldIssue[]; detail?: string | undefined }
+    occurrence: {
+      requestId: string;
+      issues?: readonly FieldIssue[];
+      detail?: string | undefined;
+      data?: unknown;
+    }
   ) {
     super(problem.title);
     this.name = 'ClientError';
@@ -87,6 +94,7 @@ export class ClientError<C extends string = string> extends Error {
     this.requestId = occurrence.requestId;
     this.issues = occurrence.issues ?? [];
     this.detail = occurrence.detail;
+    this.data = occurrence.data;
   }
   get status() {
     return this.problem.status;
@@ -425,15 +433,14 @@ const refusal = (response: Response, body: unknown, problems: Contract['problems
       known.type === body.type &&
       typeof body.title === 'string'
     ) {
-      const issues =
-        body.code === 'INVALID_INPUT' && Array.isArray(body.errors)
-          ? body.errors
-              .slice(0, 10)
-              .map(decodeIssue)
-              .filter((part) => part !== null)
-          : [];
+      const issues = Array.isArray(body.errors)
+        ? body.errors
+            .slice(0, 100)
+            .map(decodeIssue)
+            .filter((part) => part !== null)
+        : [];
       const detail = typeof body.detail === 'string' ? body.detail.slice(0, MAX_DETAIL_LENGTH) : undefined;
-      return new ClientError(body.code, known, { requestId, issues, detail });
+      return new ClientError(body.code, known, { requestId, issues, detail, data: body.data });
     }
   }
   const unexpected = new ClientError(

@@ -166,9 +166,9 @@ whose principal names no client, is refused with `FORBIDDEN`. `actorKinds: ['use
 
 OpenAPI, MCP and the generated client carry the same scopes. The OpenAPI document declares the
 credentials the service admits: `oauth2` for the tokens of its issuer, whose flow describes each scope, and `apiKey` when
-`verifier.ts` verifies keys. Each operation lists its scopes under every one, `security: [{ oauth2: [...] }, { apiKey:
-[...] }]`, so an SDK, a gateway or an MCP server built from the document knows who may call it. A service with neither
-declares `bearer`. A generated client method exposes
+`verifier.ts` verifies keys. Each operation lists its scopes under every one that admits it, `security: [{ oauth2: [...] },
+{ apiKey: [...] }]`, so an SDK, a gateway or an MCP server built from the document knows who may call it: one for people
+alone, `actorKinds: ['user']`, lists no key. A service with neither declares `bearer`. A generated client method exposes
 `permissions` and `scopeMatch`. These describe admission, which precedes resource and field checks.
 
 A scope says the caller is allowed; it does not say the organization has the feature. A route that needs a
@@ -384,9 +384,9 @@ discovery: { oauthClient: false, serverCard: false, llmsTxt: false },
 
 `defineAuth` also takes the code of discovery: `resources`, the documents to serve instead of the
 default one, by absolute path at or below `/.well-known/oauth-protected-resource`, each with its
-`audience`, `authorizationServers` and `scopes`; `resourceMetadataUrl`, the URL a 401 challenge names,
-or `null` for a plain `Bearer` challenge; and `challenge(failure, context)`, the `WWW-Authenticate`
-value of a 401 or 403. They change what clients are told, never who is admitted. For MCP clients see
+`audience`, `authorizationServers` and `scopes`, and a `name` when it is not the service's `title`;
+`resourceMetadataUrl`, the URL a 401 challenge names, or `null` for a plain `Bearer` challenge; and
+`challenge(failure, context)`, the `WWW-Authenticate` value of a 401 or 403. They change what clients are told, never who is admitted. For MCP clients see
 [MCP](mcp.md#connect-an-oauth-client).
 
 ## Check one resource

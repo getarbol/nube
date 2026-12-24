@@ -30,7 +30,8 @@ in an existing project. Preserve commit guards and ignore the generated `.vite-h
 - `fmt`: `@arbol-ai/nube/oxfmt`.
 
 Each one applies unless the project sets its own under `vite`: a configuration with its own `vite.lint` keeps
-it, and still receives the `fmt` preset, and the reverse. When oxlint, oxfmt or Ultracite is not installed,
+it, and still receives the `fmt` preset, and the reverse. A `vite.lint` that does not extend the preset drops the guardrails
+below, and every `vp` command says so. When oxlint, oxfmt or Ultracite is not installed,
 Vite+'s own defaults apply instead; a preset that fails to load for any other reason fails the
 configuration, so its guardrails never drop out unnoticed.
 
