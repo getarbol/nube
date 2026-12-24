@@ -5,6 +5,12 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,
+answered as `errors` like those of `INVALID_INPUT`, in the OpenAPI document and in `ClientError.issues`.
+
+Fixed, the OpenAPI document lists an API key only where the operation admits a service. One with `actorKinds: ['user']`
+offered it, and then refused it.
+
 ## 2.1.0 - 2026-12-24
 
 Fixed, `workosLogins` of `/workos` types its options with the project's own `Env`, as the rest of the entry does. The published

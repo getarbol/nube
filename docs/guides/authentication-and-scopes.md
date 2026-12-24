@@ -166,9 +166,9 @@ whose principal names no client, is refused with `FORBIDDEN`. `actorKinds: ['use
 
 OpenAPI, MCP and the generated client carry the same scopes. The OpenAPI document declares the
 credentials the service admits: `oauth2` for the tokens of its issuer, whose flow describes each scope, and `apiKey` when
-`verifier.ts` verifies keys. Each operation lists its scopes under every one, `security: [{ oauth2: [...] }, { apiKey:
-[...] }]`, so an SDK, a gateway or an MCP server built from the document knows who may call it. A service with neither
-declares `bearer`. A generated client method exposes
+`verifier.ts` verifies keys. Each operation lists its scopes under every one that admits it, `security: [{ oauth2: [...] },
+{ apiKey: [...] }]`, so an SDK, a gateway or an MCP server built from the document knows who may call it: one for people
+alone, `actorKinds: ['user']`, lists no key. A service with neither declares `bearer`. A generated client method exposes
 `permissions` and `scopeMatch`. These describe admission, which precedes resource and field checks.
 
 A scope says the caller is allowed; it does not say the organization has the feature. A route that needs a

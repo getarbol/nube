@@ -34,6 +34,30 @@ An invalid parameter, malformed JSON, repeated query key or an input that fails 
 cause `INVALID_INPUT`. When a field can be identified the HTTP problem includes `errors`
 with a JSON Pointer and a safe detail. The client decodes each pointer into path segments.
 
+An error of your own can say the same. Take `FieldIssues` as the `issues` of its `dataSchema`, and what you throw is
+answered as `errors`, declared in the OpenAPI document and read by `ClientError.issues` and `formIssues`:
+
+```ts
+// errors.ts
+import { defineErrors, FieldIssues, t } from '@arbol-ai/nube';
+
+export default defineErrors({
+  INVOICE_INCOMPLETE: {
+    status: 422,
+    message: 'The invoice is not complete.',
+    dataSchema: t.Object({ issues: FieldIssues }, { additionalProperties: false }),
+  },
+});
+```
+
+```ts
+throw errors.INVOICE_INCOMPLETE({
+  issues: [{ path: '/customer/taxId', message: 'A tax id is required.', code: 'REQUIRED' }],
+});
+```
+
+Say where and what was expected, never the value that was sent. Any other data of an error stays in the Worker.
+
 ## Identity and access
 
 A missing, expired or invalid access token gives `UNAUTHORIZED`, as does one signed by another

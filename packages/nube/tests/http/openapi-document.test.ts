@@ -114,6 +114,7 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       description: 'Download a file.',
       effect: 'read',
       openapi: true,
+      actorKinds: ['user'],
       errors: [],
       input: t.Object({ fileId: t.String() }, strict),
       output: Attachment,
@@ -195,6 +196,11 @@ describe('createOpenApi', () => {
       { oauth2: ['notes:notes:read'] },
       { apiKey: ['notes:notes:read'] },
     ]);
+    // A key is of a service: one for people alone does not offer it, unless the application admits nothing else.
+    const forPeople = operations.find(({ operationId }) => operationId === 'downloadFile');
+    expect(forPeople?.security).toEqual([{ oauth2: ['notes:files:read'] }]);
+    const { paths: keyed } = documentOf({ apiKey });
+    expect(keyed['/v1/files/{fileId}']?.get?.security).toEqual([{ apiKey: ['notes:files:read'] }]);
     expect(JSON.stringify(operations)).not.toContain('"x-forge');
   });
 });

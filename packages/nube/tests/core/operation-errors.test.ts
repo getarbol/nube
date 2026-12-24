@@ -4,7 +4,15 @@
  */
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 
-import { defineContext, defineErrors, defineHandler, defineMiddleware, nube, t } from '../../src';
+import {
+  defineContext,
+  defineErrors,
+  defineHandler,
+  defineMiddleware,
+  FieldIssues,
+  nube,
+  t,
+} from '../../src';
 import { bindContext, bindRoute } from '../../src/bind';
 import { createTestHandler } from '../../src/testing';
 
@@ -15,6 +23,11 @@ const catalog = defineErrors({
     status: 409,
     message: 'Another person is editing this note.',
     dataSchema: t.Object({ minutes: t.Integer() }, { additionalProperties: false }),
+  },
+  NOTE_INCOMPLETE: {
+    status: 422,
+    message: 'The note is not complete.',
+    dataSchema: t.Object({ issues: FieldIssues }, { additionalProperties: false }),
   },
 });
 const base = nube({
@@ -28,7 +41,10 @@ const base = nube({
 });
 type Handler = Parameters<typeof defineHandler>[0]['handler'];
 /** The codes of this catalog, as a project's generated types register them. */
-type Thrown = Record<'NOTE_NOT_FOUND' | 'FORBIDDEN' | 'NOTE_LOCKED', (details?: object) => Error>;
+type Thrown = Record<
+  'NOTE_INCOMPLETE' | 'NOTE_NOT_FOUND' | 'FORBIDDEN' | 'NOTE_LOCKED',
+  (details?: object) => Error
+>;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -70,6 +86,32 @@ const call = async (
   const body = (await response.json()) as Record<string, unknown>;
   return { status: response.status, body };
 };
+
+it("lists the fields to correct of an error whose data takes them, and no other error's data", async () => {
+  const incomplete = await call(
+    ({ errors }) => {
+      throw errors.NOTE_INCOMPLETE({
+        issues: [
+          { path: '/title', message: 'A title is required.', code: 'REQUIRED' },
+          { path: '/tags/0', message: 'Too long.' },
+        ],
+      });
+    },
+    { declared: ['NOTE_INCOMPLETE'] }
+  );
+  expect(incomplete.status).toBe(422);
+  expect(incomplete.body).toMatchObject({
+    code: 'NOTE_INCOMPLETE',
+    errors: [
+      { pointer: '/title', detail: 'A title is required.', code: 'REQUIRED' },
+      { pointer: '/tags/0', detail: 'Too long.' },
+    ],
+  });
+  const locked = await call(({ errors }) => {
+    throw errors.NOTE_LOCKED({ minutes: 5 });
+  });
+  expect(locked.body).not.toHaveProperty('errors');
+});
 
 it('answers a thrown error with its status, code and data, however deep it was thrown', async () => {
   const missing = await call(({ errors }) => {

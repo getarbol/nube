@@ -23,7 +23,8 @@ export default defineErrors({
 Declare `errors: ['NOTE_NOT_FOUND']` on the operation or the folder middleware that
 can answer it, and write `throw errors.NOTE_NOT_FOUND()`. Return the resource directly on success.
 An undeclared error of your own, an unexpected exception or invalid output can become
-`INTERNAL_ERROR`. Inspect `.nube/errors.json`. Never interpolate submitted values,
+`INTERNAL_ERROR`. An error that says which fields to correct takes `FieldIssues` as the `issues` of its
+`dataSchema`, and is answered with `errors` as `INVALID_INPUT` is. Inspect `.nube/errors.json`. Never interpolate submitted values,
 identifiers, provider text, cookies or stack traces into a public failure.
 
 | Situation | Caller action |

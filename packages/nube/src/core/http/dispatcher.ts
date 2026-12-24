@@ -13,7 +13,7 @@ import {
 import type { AppManifest, InvocationAuthority, OperationShape } from '../application/manifest';
 import { createDiscovery, METADATA_PATH } from '../documents/discovery';
 import type { DiscoveryOptions } from '../documents/discovery';
-import { standardErrors } from '../errors/errors';
+import { correctsFields, standardErrors } from '../errors/errors';
 import type { Failure } from '../errors/errors';
 import { err, ok } from '../errors/result';
 import type { Result } from '../errors/result';
@@ -426,10 +426,18 @@ const createProblems = <E, C, O extends Record<string, OperationShape>>(
 
 /** The RFC 9457 problem of a catalog failure, as a response or an event carries it. */
 const problemBody =
-  <E, C, O extends Record<string, OperationShape>>(manifest: AppManifest<E, C, O>) =>
+  <E, C, O extends Record<string, OperationShape>>(
+    manifest: AppManifest<E, C, O>,
+    correcting = new Set(
+      Object.values(manifest.errors.definitions)
+        .filter(correctsFields)
+        .map(({ code }) => code)
+    )
+  ) =>
   (refusedWith: Failure, requestId: string, detail?: string) => {
     const error = manifest.errors.validate(refusedWith);
     const body = problem(manifest.namespace, manifest.errors.status(error.code), error, {
+      correctsFields: correcting.has(error.code),
       requestId,
       retryable: error.retryable,
       ...(detail ? { detail } : {}),

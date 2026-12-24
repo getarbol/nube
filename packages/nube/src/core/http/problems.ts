@@ -31,6 +31,8 @@ const NEXT_STEP: Partial<Record<(typeof STANDARD_ERRORS)[keyof typeof STANDARD_E
 
 /** What an answer adds to its failure: the request's id, and a detail of this occurrence when known. */
 export interface ProblemContext {
+  /** The failure's data lists fields to correct. */
+  correctsFields?: boolean;
   requestId: string;
   retryable: boolean;
   detail?: string;
@@ -39,9 +41,9 @@ export interface ProblemContext {
 /**
  * A failure as RFC 9457 problem details: `type`, `status`, `title` (the catalog's fixed message) and `code`,
  * which a client branches on, then `retryable`, the `requestId` the response's `x-request-id` repeats, and a
- * `detail` that tells a developer what to do. Only validated data crosses the HTTP boundary: the corrections
- * of `INVALID_INPUT` as `errors`, and the missing features of `FEATURE_NOT_ENABLED` as `features`. Any other
- * error data stays in native results.
+ * `detail` that tells a developer what to do. Only validated data crosses the HTTP boundary: the fields to
+ * correct as `errors`, and the missing features of `FEATURE_NOT_ENABLED` as `features`. Any other error data
+ * stays in native results.
  */
 export const problem = (namespace: string, status: number, failure: Failure, context: ProblemContext) => {
   const { code, message: title, data } = failure;
@@ -49,7 +51,9 @@ export const problem = (namespace: string, status: number, failure: Failure, con
     issues?: { path: string; message: string; code?: string }[];
     features?: readonly string[];
   };
-  const detail = context.detail ?? NEXT_STEP[code as keyof typeof NEXT_STEP];
+  const corrections = context.correctsFields ? issues : undefined;
+  const step = corrections ? 'INVALID_INPUT' : (code as keyof typeof NEXT_STEP);
+  const detail = context.detail ?? NEXT_STEP[step];
   const base = {
     type: problemType(namespace, code),
     status,
@@ -62,10 +66,10 @@ export const problem = (namespace: string, status: number, failure: Failure, con
   if (code === 'FEATURE_NOT_ENABLED' && features) {
     return { ...base, features: [...features] };
   }
-  if (code !== 'INVALID_INPUT' || !issues) {
+  if (!corrections) {
     return base;
   }
-  const errors = issues.map(({ path: pointer, message: issue, code: rule }) => ({
+  const errors = corrections.map(({ path: pointer, message: issue, code: rule }) => ({
     pointer,
     detail: issue,
     ...(rule ? { code: rule } : {}),

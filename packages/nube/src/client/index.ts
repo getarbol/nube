@@ -425,13 +425,12 @@ const refusal = (response: Response, body: unknown, problems: Contract['problems
       known.type === body.type &&
       typeof body.title === 'string'
     ) {
-      const issues =
-        body.code === 'INVALID_INPUT' && Array.isArray(body.errors)
-          ? body.errors
-              .slice(0, 10)
-              .map(decodeIssue)
-              .filter((part) => part !== null)
-          : [];
+      const issues = Array.isArray(body.errors)
+        ? body.errors
+            .slice(0, 100)
+            .map(decodeIssue)
+            .filter((part) => part !== null)
+        : [];
       const detail = typeof body.detail === 'string' ? body.detail.slice(0, MAX_DETAIL_LENGTH) : undefined;
       return new ClientError(body.code, known, { requestId, issues, detail });
     }
