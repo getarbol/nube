@@ -349,7 +349,7 @@ export default defineAuth(
 
 A signature alone proves what was true when a token was issued. Nube verifies it first and then asks WorkOS about the
 caller, so removing a member, a role, a consent or an application takes effect on the next request. WorkOS out of reach
-is asked once more, within the same five seconds, and then answers `UPSTREAM_UNAVAILABLE`, never `UNAUTHORIZED`. An
+is asked once more, within the five seconds it has for each question, and then answers `UPSTREAM_UNAVAILABLE`, never `UNAUTHORIZED`. An
 answer of WorkOS that says neither yes nor no does the same. An impersonated session, a widget's token and an agent
 acting for a person are refused.
 
@@ -367,7 +367,8 @@ acting for a person are refused.
   `integrations:notebook:*` reach the scopes of `notebook`, so one permission covers a group of services.
 - **Speed.** One request asks WorkOS three to five things. A
   [JWT template](https://workos.com/docs/authkit/jwt-templates) that adds `organization_membership_id` lets them all go
-  at once. `cacheTtlMs`, zero by default, keeps an answer for up to 300,000 milliseconds: a revocation can wait that
+  at once; without it, as with a person's API key, that person's next requests in the same isolate do, because Nube
+  remembers which membership was theirs and still asks whether it is. `cacheTtlMs`, zero by default, keeps an answer for up to 300,000 milliseconds: a revocation can wait that
   long, so set it only where that is acceptable. The signature, the audience and the expiry are checked every
   time, and no answer is kept past the expiry of its token or key.
 - **Secrets** are Worker secrets or those of `secretsStore`: pass the binding itself, and Nube reads it.

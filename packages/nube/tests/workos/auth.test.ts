@@ -88,6 +88,8 @@ const initial = () => ({
   status: 503,
   /** How many requests it answers so, before it answers what it holds again. */
   times: Number.POSITIVE_INFINITY,
+  /** How long it takes to answer, in milliseconds. */
+  delay: 0,
 });
 let workos: ReturnType<typeof initial>;
 /** Every request that reached WorkOS, but for its public metadata and keys. */
@@ -155,6 +157,12 @@ beforeEach(() => {
     const form =
       pathname === '/oauth2/introspection' ? Object.fromEntries(new URLSearchParams(sent)) : undefined;
     asked.push({ path: pathname, ...(form ? { form } : {}) });
+    if (workos.delay) {
+      const { promise, resolve, reject } = Promise.withResolvers<unknown>();
+      setTimeout(resolve, workos.delay);
+      request.signal.addEventListener('abort', () => reject(request.signal.reason));
+      await promise;
+    }
     if (workos.down && pathname.includes(workos.down) && workos.times > 0) {
       workos.times -= 1;
       return new Response(null, { status: workos.status });
@@ -189,13 +197,13 @@ const admission = async (
     surface = 'http' as 'http' | 'mcp',
     changes = {} as Partial<WorkosAuthSettings>,
     scope = false as false | string,
+    auth = workosAuth<typeof env>(() => ({ ...settings, ...changes })),
   } = {}
 ) => {
-  const authorize = createTokenAuthorization(
-    { issuer: AUTHKIT, ...workosAuth<typeof env>(() => ({ ...settings, ...changes })) },
-    undefined,
-    { basePath: '/api', others: [] }
-  );
+  const authorize = createTokenAuthorization({ issuer: AUTHKIT, ...auth }, undefined, {
+    basePath: '/api',
+    others: [],
+  });
   const request = new Request(surface === 'mcp' ? MCP : `${API}/v1/notes`, {
     headers: { authorization: `Bearer ${bearer}` },
   });
@@ -324,6 +332,40 @@ describe('people', () => {
     };
     expect(await formOf(consent.client_id)).toEqual(['client_GATEWAY']);
     expect(await formOf('client_CHAT')).toEqual(['client_CHAT']);
+  });
+
+  it('reads the roles of a key beside the rest once it knows whose membership it is, and never of another', async () => {
+    workos.keys.sk_eva = {
+      id: 'api_key_7',
+      owner: { type: 'user', id: 'user_EVA', organization_id: 'org_ACME' },
+      permissions: [NOTES_READ, NOTES_WRITE],
+    };
+    const memberIs = (id: string, slug: string) => {
+      workos.membership = { ...workos.membership, id, user_id: 'user_EVA' };
+      workos.assignments = [
+        {
+          organization_membership_id: id,
+          role: { slug },
+          resource: { resource_type_slug: 'organization' },
+        },
+      ];
+    };
+    const auth = workosAuth<typeof env>(() => settings);
+    const admitted = async () => {
+      asked = [];
+      const caller = await admission('sk_eva', { auth });
+      const asks = asked.flatMap(({ path }) => /memberships\/(om_\w+)\/role/.exec(path)?.[1] ?? []);
+      return { scopes: typeof caller === 'object' ? caller.scopes : caller, asks };
+    };
+    memberIs('om_EVA', 'editor');
+    expect(await admitted()).toEqual({ scopes: [NOTES_READ, NOTES_WRITE], asks: ['om_EVA'] });
+    expect(await admitted()).toEqual({ scopes: [NOTES_READ, NOTES_WRITE], asks: ['om_EVA'] });
+    // Removed and invited again, she has another membership, and only what that one was assigned.
+    memberIs('om_EVA2', 'member');
+    expect(await admitted()).toEqual({ scopes: [NOTES_READ], asks: ['om_EVA', 'om_EVA2'] });
+    expect(await admitted()).toEqual({ scopes: [NOTES_READ], asks: ['om_EVA2'] });
+    workos.membership = { ...workos.membership, status: 'inactive' };
+    expect((await admitted()).scopes).toBe('UNAUTHORIZED');
   });
 
   it('asks WorkOS once for everything when the token names its membership', async () => {
@@ -547,6 +589,22 @@ describe('what WorkOS does not answer', () => {
       expect(asked.filter(({ path }) => path.includes(down))).toHaveLength(1);
     }
   );
+
+  it('has five seconds for each question, not for all of them', async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => timeout(ms / 20));
+    workos.keys.sk_new = {
+      id: 'api_key_8',
+      owner: { type: 'user', id: 'user_NEW', organization_id: 'org_ACME' },
+      permissions: [NOTES_READ],
+    };
+    workos.membership = { ...workos.membership, id: 'om_NEW', user_id: 'user_NEW' };
+    // Two seconds each: about the key, then about the member, then about their roles.
+    workos.delay = 2000 / 20;
+    expect(await admission('sk_new')).toMatchObject({ actorId: 'user_NEW' });
+    workos.delay = 6000 / 20;
+    expect(await admission('sk_new')).toBe('UPSTREAM_UNAVAILABLE');
+  });
 
   it.each(['memberships', 'roles', 'role_assignments', 'validations'])(
     'is no refusal either when it has no %s to answer about',

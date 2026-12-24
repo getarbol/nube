@@ -17,7 +17,7 @@ import type { Secret } from '../core/internal/secrets';
 import { activeMembership, everyRecord, isMembershipId, workosClient } from './api';
 import type { AskWorkos } from './api';
 
-/** How long WorkOS has to answer about one caller. */
+/** How long WorkOS has to answer each question about a caller, asked once more or not. */
 const TIMEOUT_MS = 5000;
 /** How far ahead of this clock a token may say it was issued. */
 const CLOCK_SKEW_SECONDS = 30;
@@ -214,25 +214,51 @@ const assignedRoles = async (ask: AskWorkos, membershipId: string): Promise<stri
   return slugsOf(ofOrganization.map(({ role }) => role));
 };
 
+/** How many memberships are remembered: past it, the oldest goes. */
+const REMEMBERED = 1024;
+
+/** What the Worker knows about every person, whoever is asked about. */
+interface Known {
+  /** The groups a role may grant at once (`scopeGroups`). */
+  groups: readonly string[];
+  /**
+   * The membership each person had last in each organization, for a credential that names none, as an API key. It
+   * decides nothing: it says whose roles to read beside the rest, and WorkOS still says which membership is theirs.
+   */
+  lastMemberships: Map<string, string>;
+}
+
+const remember = (memberships: Map<string, string>, person: string, membershipId: string): void => {
+  memberships.delete(person);
+  memberships.set(person, membershipId);
+  const [oldest] = memberships.keys();
+  if (oldest !== undefined && memberships.size > REMEMBERED) {
+    memberships.delete(oldest);
+  }
+};
+
 /** The caller a person is now: an active member, with what its roles still grant of what the credential allows. */
 const currentMember = async (
   ask: AskWorkos,
   person: Person,
-  groups: readonly string[]
+  { groups, lastMemberships }: Known
 ): Promise<Admitted | null> => {
   const { userId, organizationId, clientId, membershipId, ceiling, claims } = person;
-  const [member, organizationRoles, claimedRoles] = await Promise.all([
+  const remembered = `${userId}:${organizationId}`;
+  const expected = membershipId ?? lastMemberships.get(remembered);
+  const [member, organizationRoles, expectedRoles] = await Promise.all([
     activeMembership(ask, { userId, organizationId }),
     ask(`/authorization/organizations/${organizationId}/roles`),
-    // Read beside the rest when the token names its membership. A failure here is no answer: the read below decides.
-    membershipId ? assignedRoles(ask, membershipId).catch(() => undefined) : undefined,
+    // Read beside the rest when the membership is known. A failure here is no answer: the read below decides.
+    expected ? assignedRoles(ask, expected).catch(() => undefined) : undefined,
   ]);
   if (!member || (membershipId && member.id !== membershipId)) {
     return null;
   }
+  remember(lastMemberships, remembered, member.id);
   const held = new Set([
     ...slugsOf([member.role, ...(Array.isArray(member.roles) ? member.roles : [])]),
-    ...(claimedRoles ?? (await assignedRoles(ask, member.id))),
+    ...((member.id === expected ? expectedRoles : undefined) ?? (await assignedRoles(ask, member.id))),
   ]);
   const granted = recordsOf(organizationRoles?.data)
     .filter(({ slug, resource_type_slug: type }) => type === 'organization' && held.has(String(slug)))
@@ -272,11 +298,7 @@ const currentMachine = async (ask: AskWorkos, claims: Claims): Promise<Admitted 
 };
 
 /** The caller of an API key WorkOS knows: its organization, or a member with what the key still allows. */
-const keyCaller = async (
-  ask: AskWorkos,
-  presented: string,
-  groups: readonly string[]
-): Promise<Admitted | null> => {
+const keyCaller = async (ask: AskWorkos, presented: string, known: Known): Promise<Admitted | null> => {
   const answer = await ask('/api_keys/validations', { body: { value: presented }, repeat: true });
   const key = answer?.api_key;
   // WorkOS answers `null` for a key it does not know. Without the field, it said nothing of the key.
@@ -312,7 +334,7 @@ const keyCaller = async (
           ceiling: scopes,
           claims,
         },
-        groups
+        known
       )
     : null;
 };
@@ -353,6 +375,7 @@ export const workosAuth = <E = RegisteredEnv>(
   settings: (env: E) => WorkosAuthSettings
 ): Required<Pick<TokenPolicy<E>, 'accessToken' | 'apiKey'>> => {
   const cached = createGrantCache();
+  const lastMemberships = new Map<string, string>();
 
   /** The settings of this environment, and the caller WorkOS answers for a credential while its answer is kept. */
   const environment = (env: E) => {
@@ -365,21 +388,23 @@ export const workosAuth = <E = RegisteredEnv>(
     ) =>
       await cached({ credential, env, cacheTtlMs }, async () => {
         const key = await secretText('workosAuth: apiKey', stated.apiKey);
-        return await ask(workosClient(key, AbortSignal.timeout(TIMEOUT_MS)), key);
+        const workos: AskWorkos = async (path, question) =>
+          await workosClient(key, AbortSignal.timeout(TIMEOUT_MS))(path, question);
+        return await ask(workos, key);
       });
-    return { ...stated, groups: stated.scopeGroups ?? [], current };
+    return { ...stated, known: { groups: stated.scopeGroups ?? [], lastMemberships }, current };
   };
 
   return {
     async accessToken(token, context) {
-      const { sessions, connect, groups, current } = environment(context.env);
+      const { sessions, connect, known, current } = environment(context.env);
       refuse(
         sessions && connect && sessions.issuer === context.expected?.issuer,
         'workosAuth: sessions.issuer is the iss of a session, never the AuthKit domain that tokens.issuer names.'
       );
       if (sessions && namesIssuer(token, sessions.issuer)) {
         const person = context.surface === 'http' ? await sessionPerson(token, sessions) : null;
-        return person && (await current(token, (workos) => currentMember(workos, person, groups)));
+        return person && (await current(token, (workos) => currentMember(workos, person, known)));
       }
       if (!context.expected || !namesIssuer(token, context.expected.issuer)) {
         return null;
@@ -397,7 +422,7 @@ export const workosAuth = <E = RegisteredEnv>(
       return await current(token, async (workos) => {
         const [stands, member] = await Promise.all([
           consentStands(token, person.claims, connect.introspection),
-          currentMember(workos, person, groups),
+          currentMember(workos, person, known),
         ]);
         return stands ? member : null;
       });
@@ -407,10 +432,10 @@ export const workosAuth = <E = RegisteredEnv>(
       if (!API_KEY.test(key)) {
         return null;
       }
-      const { groups, current } = environment(env);
+      const { known, current } = environment(env);
       return await current(key, async (workos, own) =>
         // The Worker's own key opens all of WorkOS: it is never a caller's, whatever WorkOS would answer for it.
-        (await sha256Hex(key)) === (await sha256Hex(own)) ? null : await keyCaller(workos, key, groups)
+        (await sha256Hex(key)) === (await sha256Hex(own)) ? null : await keyCaller(workos, key, known)
       );
     },
   };

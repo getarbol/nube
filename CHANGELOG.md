@@ -5,6 +5,11 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Changed, `workosAuth` asks WorkOS in one round less about a person whose credential does not name their membership, such as
+an API key, from their second request on: it reads the roles of the membership they last had beside the rest, and reads them
+again when it is another by now. WorkOS has five seconds for each question, not for all of them together, so one that
+is slow but answers no longer refuses a person's key.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,
