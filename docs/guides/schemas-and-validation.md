@@ -75,7 +75,8 @@ The package root and `/schemas` export the values services publish alike, each w
 
 A resource's own id is an id kind from `defineId`, never `Uuid`: see [Prefixed ids](ids.md).
 
-`Nullable(schema)` also admits `null`, for a field that is always answered and may hold nothing.
+`Nullable(schema)` also admits `null`, for a field that is always answered and may hold nothing. The schema's description is
+the field's.
 
 ## Defaults, codecs and rules of your own
 

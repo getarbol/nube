@@ -5,7 +5,7 @@
 import { Value } from 'typebox/value';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { defineId, Deleted, ok, PostalAddress, Result, t, Uuid } from '../../src';
+import { defineId, Deleted, Nullable, ok, PostalAddress, Result, t, Uuid } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';
 import { defineErrors } from '../../src/core/errors/errors';
 
@@ -41,6 +41,13 @@ describe('Result', () => {
 });
 
 describe('shared schemas', () => {
+  it('describes a field that may be null by what it holds', () => {
+    const Due = Nullable(t.String({ description: 'When it is due.' }));
+    expect(Value.Check(Due, null)).toBe(true);
+    expect(Due).toMatchObject({ description: 'When it is due.' });
+    expect(Nullable(t.String())).not.toHaveProperty('description');
+  });
+
   it('describe every field, so a public operation that uses them passes the check', () => {
     const fields = Object.values(PostalAddress.properties) as { description?: string }[];
 

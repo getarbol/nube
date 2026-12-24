@@ -92,6 +92,8 @@ Added, `Timestamp`, `LanguageTag`, `TimeZone`, `Metadata` and `Nullable` to the
 Added, the build admits each script written in `index.html` by its hash, in the `script-src` that `public/_headers` states: a
 script that sets the color scheme no longer needs `'unsafe-inline'`.
 
+A field made with `Nullable` is described by the schema it was given, so `nube check` and the OpenAPI document find it.
+
 Added, `forbiddenWords` in `nube.config.ts`: words the contract must never say, such as the name of the provider the service
 runs on. `nube check` refuses a route, an MCP tool or an error that says one. See
 [Keep the provider's name to yourself](docs/guides/provider-integrations.md#keep-the-providers-name-to-yourself).
