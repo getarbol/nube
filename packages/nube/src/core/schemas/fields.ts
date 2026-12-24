@@ -135,9 +135,14 @@ export const Metadata = Type.Record(
 /** The caller's own keys and values on a resource. */
 export type Metadata = Static<typeof Metadata>;
 
-/** A schema that also admits `null`, for a field that is always answered and may hold nothing. */
-export const Nullable = <S extends TSchema>(schema: S): TUnion<[S, TNull]> =>
-  Type.Union([schema, Type.Null()]);
+/**
+ * A schema that also admits `null`, for a field that is always answered and may hold nothing. What the schema says of itself
+ * describes the field too.
+ */
+export const Nullable = <S extends TSchema>(schema: S): TUnion<[S, TNull]> => {
+  const { description } = schema as { description?: string };
+  return Type.Union([schema, Type.Null()], description ? { description } : {});
+};
 
 /** What a delete of an id kind answers: its `id`, its `object` and `deleted: true`. */
 export type TDeleted<Prefix extends string> = TObject<{
