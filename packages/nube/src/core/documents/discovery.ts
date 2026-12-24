@@ -310,7 +310,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
   const resourceAt = (path: string, env: E, origin: string): Response | Failure | null => {
     const resource = paths.resources.get(path);
     if (resource) {
-      return metadataDocument(protectedResourceMetadata(resource, env));
+      return metadataDocument(protectedResourceMetadata(resource, env, manifest.title));
     }
     const describesRest = path === paths.restMetadata;
     const local = localPath(path);

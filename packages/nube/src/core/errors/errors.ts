@@ -40,6 +40,11 @@ export interface ErrorDefinition {
   retryAfter?: number;
   /** The strict object schema of the failure's `data`; without one, its data is the empty object. */
   dataSchema?: TObject<TProperties>;
+  /**
+   * Whether an HTTP answer carries the failure's `data`, declared in the OpenAPI document. Without it, the only data it
+   * carries is the fields to correct of `FieldIssues`. An MCP tool's error always carries its data.
+   */
+  publicData?: true;
 }
 /**
  * Every failure, whatever its code: the shape each catalog's failures narrow, which every service's errors
@@ -54,28 +59,32 @@ export const Failure = Type.Object(
   },
   { $id: 'Failure', additionalProperties: false }
 );
-/** The first field issues of a refused input: where, and what was expected. Never a value. */
-const InputIssues = Type.Object(
-  {
-    issues: Type.Optional(
-      Type.Array(
-        Type.Object(
-          {
-            path: Type.String({
-              maxLength: 256,
-              description: 'RFC 6901 JSON Pointer to the refused field; empty for the whole input.',
-            }),
-            message: Type.String({ maxLength: 256 }),
-            code: Type.Optional(Type.String({ pattern: '^[A-Z][A-Z0-9_]{0,80}$' })),
-          },
-          { $id: 'ValidationIssue', additionalProperties: false }
-        ),
-        { maxItems: 10 }
-      )
-    ),
-  },
-  { additionalProperties: false }
+/** The most fields one failure corrects. */
+export const MAX_FIELD_ISSUES = 100;
+/**
+ * What to correct, field by field: the `issues` of `INVALID_INPUT`, and of an error of the project whose `dataSchema` takes
+ * them. HTTP answers them as `errors`. They say where and what was expected, never a value.
+ */
+export const FieldIssues = Type.Array(
+  Type.Object(
+    {
+      path: Type.String({
+        maxLength: 256,
+        description: 'RFC 6901 JSON Pointer to the refused field; empty for the whole input.',
+      }),
+      message: Type.String({ maxLength: 256, description: 'What was expected, for people.' }),
+      code: Type.Optional(
+        Type.String({ pattern: '^[A-Z][A-Z0-9_]{0,80}$', description: 'The rule it breaks, for a program.' })
+      ),
+    },
+    { $id: 'ValidationIssue', additionalProperties: false }
+  ),
+  { $id: 'FieldIssues', maxItems: MAX_FIELD_ISSUES }
 );
+/** Whether an error says which fields to correct, as `FieldIssues` holds them. */
+export const correctsFields = ({ dataSchema }: ErrorDefinition): boolean =>
+  (dataSchema?.properties.issues as SchemaKeywords | undefined)?.$id === 'FieldIssues';
+const InputIssues = Type.Object({ issues: Type.Optional(FieldIssues) }, { additionalProperties: false });
 /** The features an organization lacks, which `FEATURE_NOT_ENABLED` names: slugs, never input values. */
 const MissingFeatures = Type.Object(
   {
@@ -283,6 +292,10 @@ export const catalog = <const D extends Record<string, ErrorDefinition>>(
         ((definition.dataSchema as SchemaKeywords).type !== 'object' ||
           (definition.dataSchema as SchemaKeywords).additionalProperties !== false),
       'Domain error data must be a strict object schema.'
+    );
+    refuse(
+      definition.publicData !== undefined && (definition.publicData !== true || !definition.dataSchema),
+      `${definition.code}: publicData is true, or absent, and says that the caller receives what dataSchema holds.`
     );
     byCode.set(definition.code, definition);
   }

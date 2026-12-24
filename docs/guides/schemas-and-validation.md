@@ -42,7 +42,8 @@ another field. Nube closes the object in either form. Use `t.Omit` to remove fie
 from a projection. Give a single shape one `$id`. Two conflicting shapes with the same
 name stop the build.
 
-`nube check` reports a missing description on public fields. Input and output are
+`nube check` reports a missing description on public fields. A tool that agents already use may have to keep its published
+texts as they are: `undescribedFields: true` in that operation says that its fields go undescribed on purpose. Input and output are
 checked against the same contracts used to generate OpenAPI. A refused field yields an
 RFC 6901 pointer in `INVALID_INPUT`. Never echo rejected values into that correction.
 

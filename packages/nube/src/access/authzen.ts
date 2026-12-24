@@ -62,7 +62,9 @@ export const authzenAccess = <E = RegisteredEnv>(options: AuthzenOptions<E>): Re
       'x-request-id': principal.requestId,
     };
     const body = JSON.stringify(question);
-    const answer = await askService(`${base}${path}`, { method: 'POST', headers, body, signal });
+    // The specification asks with a POST, and a question changes nothing.
+    const request = { method: 'POST', headers, body, signal };
+    const answer = await askService(`${base}${path}`, request, { repeat: true });
     return answer ?? {};
   };
   return {

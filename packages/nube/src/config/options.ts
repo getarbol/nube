@@ -227,6 +227,9 @@ const oauthClientPaths = (root: string, discovery: NubeOptions['discovery']) => 
 /** A path and everything below it, as `assets.runWorkerFirst` names them: `/api/*` does not match `/api`. */
 const below = (path: string): string[] => [path, `${path}/*`];
 
+/** Whether a path or a pattern lies below a folder. */
+const isBelow = (path: string, folder: string): boolean => path.startsWith(`${folder}/`);
+
 /** The most patterns Cloudflare takes in `assets.runWorkerFirst`. */
 const MAX_WORKER_FIRST = 100;
 
@@ -239,11 +242,20 @@ export const workerFirstPaths = (
   served: { mcp: boolean; plainRoutes: readonly string[]; oauthClient?: boolean }
 ): string[] => {
   // Cloudflare refuses a pattern that another one covers, as `/api/*` does every path below the API's.
+  // A route with a parameter, `/webhooks/{provider}`, takes what lies below its fixed part: `/webhooks/*`.
+  const parents = served.plainRoutes
+    .filter((path) => path.includes('{'))
+    .map((path) => path.split('/{')[0] ?? '');
   const single = [
     http.healthPath,
     ...(served.oauthClient ? [CLIENT_METADATA_PATH] : []),
-    ...served.plainRoutes,
-  ].filter((path) => !path.startsWith(`${http.basePath}/`));
+    ...served.plainRoutes.filter((path) => !path.includes('{')),
+    ...parents.map((parent) => `${parent}/*`),
+  ].filter(
+    (path) =>
+      !isBelow(path, http.basePath) &&
+      !parents.some((parent) => isBelow(path, parent) && path !== `${parent}/*`)
+  );
   const paths = [
     ...new Set([
       ...below(http.basePath),

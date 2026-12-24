@@ -14,9 +14,10 @@ Use `defineHandler({ ...contract, handler })`. A route's method and path come fr
 | `actorKinds`                     | The principal kinds admitted; every kind when omitted                                                                              |
 | `errors`                         | The codes of `errors.ts` the route may answer, combined with its folders'                                                          |
 | `effect`                         | `read`, `write` or `delete`, inferred from the method by default                                                                   |
-| `mcp`                            | The tool's name, such as `'get_note'`, or `{ name, idempotent, openWorld }`                                                        |
+| `mcp`                            | The tool's name, such as `'get_note'`, or `{ name, idempotent, openWorld, unless }`                                                |
 | `openapi`                        | `true` publishes the route in the OpenAPI document and `llms.txt`; off by default                                                  |
 | `maxBodyBytes`, `maxOutputBytes` | The route's own request body and output limits, in bytes                                                                           |
+| `undescribedFields`              | `true` when its fields keep no description on purpose; `nube check` refuses such a field otherwise                                 |
 | `operationId`, `group`, `title`  | Override the derived name, group or title (the first sentence of `description`)                                                    |
 | `http`                           | Binary bodies, input headers, attachment responses and success status                                                              |
 | `events`                         | Event schema for streaming clients                                                                                                 |

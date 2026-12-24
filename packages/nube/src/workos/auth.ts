@@ -3,7 +3,7 @@
  * (Connect), a machine's token (Connect M2M) and an API key. A token says who calls and the most it may do; WorkOS
  * says what is left of that now, so a removed role, membership, consent or application stops working at once.
  */
-import { askService, recordsOf } from '../access/service';
+import { askService, decisionOf, recordsOf } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
 import { namesIssuer, verifyAccessToken } from '../core/identity/access-tokens';
 import type { AccessTokenContext, TokenPolicy } from '../core/identity/admission';
@@ -174,7 +174,7 @@ const consentStands = async (
 ): Promise<boolean> => {
   const [firstParty = ''] = Object.keys(introspection);
   const clientId = typeof client === 'string' && Object.hasOwn(introspection, client) ? client : firstParty;
-  const answer = await askService(`${String(iss)}/oauth2/introspection`, {
+  const request = {
     method: 'POST',
     body: new URLSearchParams({
       client_id: clientId,
@@ -183,10 +183,11 @@ const consentStands = async (
       token_type_hint: 'access_token',
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
+  };
+  const answer = await askService(`${String(iss)}/oauth2/introspection`, request, { repeat: true });
   return (
-    answer?.active === true &&
-    answer.token_type === 'access_token' &&
+    decisionOf(answer?.active) &&
+    answer?.token_type === 'access_token' &&
     answer.iss === iss &&
     answer.sub === sub &&
     answer.org_id === organization &&
@@ -276,10 +277,17 @@ const keyCaller = async (
   presented: string,
   groups: readonly string[]
 ): Promise<Admitted | null> => {
-  const answer = await ask('/api_keys/validations', { body: { value: presented } });
+  const answer = await ask('/api_keys/validations', { body: { value: presented }, repeat: true });
   const key = answer?.api_key;
+  // WorkOS answers `null` for a key it does not know. Without the field, it said nothing of the key.
+  if (key === null) {
+    return null;
+  }
+  if (!isRecord(key)) {
+    throw new TypeError('WorkOS answered neither a key nor that there is none.');
+  }
   // A key issued to a registered agent acts for someone else, as a delegated token does.
-  if (!isRecord(key) || answer?.agent_registration_id || !isRecord(key.owner) || typeof key.id !== 'string') {
+  if (answer?.agent_registration_id || !isRecord(key.owner) || typeof key.id !== 'string') {
     return null;
   }
   const { id: clientId, owner, permissions, expires_at: expiry } = key;

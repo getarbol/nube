@@ -1,6 +1,6 @@
 /**
- * RFC 9457 problems: the `type` that names a failure across locales, and the corrections of an invalid input,
- * the only failure data that crosses the HTTP boundary.
+ * RFC 9457 problems: the `type` that names a failure across locales, and the fields to correct, the only failure
+ * data that crosses the HTTP boundary beside the features an organization lacks.
  */
 import { describe, expect, it } from 'vite-plus/test';
 
@@ -72,7 +72,7 @@ describe('problem', () => {
           ],
         },
       },
-      REQUEST
+      { ...REQUEST, correctsFields: true }
     );
     expect(body).toMatchObject({
       code: 'INVALID_INPUT',

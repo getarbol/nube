@@ -79,6 +79,9 @@ input, then the access, and only then runs the handler, over HTTP and MCP alike.
 | The service failed, or answered no decision                  | `503 UPSTREAM_UNAVAILABLE`, and the log line `nube.access.check_failed` |
 | No answer in three seconds                                   | `504 UPSTREAM_TIMEOUT`                                                  |
 
+A service that answers 502, 503 or 504, or drops the connection, is asked once more within those three seconds. One that
+refuses, with a 401, a 403 or a 429, is not.
+
 A call that runs as a [task](durable-objects.md) asks when it runs, with the claims its caller had. Its result
 stays readable by the person who started it until the task expires, even when their access ends before that. Keep
 `task.ttlMs` short for a sensitive operation.

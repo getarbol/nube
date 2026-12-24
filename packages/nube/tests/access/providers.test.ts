@@ -98,6 +98,58 @@ it('throws for whatever is no decision, whichever the service', async () => {
   expect(() => authzenAccess({ url: 'https://user:key@pdp.example.test' })).toThrow('HTTPS URL');
 });
 
+it('asks once more a service that is out of reach, whichever it is, and never one that refused', async () => {
+  const providers = [
+    authzenAccess<{ KEY: string }>({ url: 'https://pdp.example.test' }),
+    workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY }),
+  ];
+  const broken = () => {
+    const body = new ReadableStream({ pull: (stream) => stream.error(new Error('connection lost')) });
+    return new Response(body, { headers: { 'content-type': 'application/json' } });
+  };
+  const outages = [
+    ...[502, 503, 504].map((status) => async () => new Response(null, { status })),
+    async () => broken(),
+    async () => {
+      throw new TypeError('fetch failed');
+    },
+  ];
+  // oxlint-disable no-await-in-loop -- each question belongs to one outage.
+  for (const provider of providers) {
+    for (const outage of outages) {
+      service.mockReset();
+      service.mockImplementationOnce(outage);
+      service.mockResolvedValueOnce(Response.json({ decision: true, authorized: true }));
+      expect(await provider.evaluate(edit, contextOf())).toBe(true);
+      expect(received(1)).toEqual(received(0));
+      service.mockReset();
+      service.mockImplementation(outage);
+      await expect(provider.evaluate(edit, contextOf())).rejects.toThrow();
+      expect(service).toHaveBeenCalledTimes(2);
+    }
+    for (const status of [401, 403, 429, 500]) {
+      service.mockReset();
+      service.mockImplementation(async () => new Response(null, { status }));
+      await expect(provider.evaluate(edit, contextOf())).rejects.toThrow(`answered ${status}`);
+      expect(service).toHaveBeenCalledTimes(1);
+    }
+  }
+  // oxlint-enable no-await-in-loop
+});
+
+it('asks no more once the time to answer is over', async () => {
+  const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+  const deadline = new AbortController();
+  service.mockImplementation(async () => {
+    deadline.abort(new DOMException('The time is over.', 'TimeoutError'));
+    throw deadline.signal.reason;
+  });
+  await expect(provider.evaluate(edit, { ...contextOf(), signal: deadline.signal })).rejects.toThrow(
+    'The time is over.'
+  );
+  expect(service).toHaveBeenCalledTimes(1);
+});
+
 it('asks WorkOS about the membership the token names, by the project’s own id', async () => {
   const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
   service.mockResolvedValueOnce(Response.json({ authorized: true }));

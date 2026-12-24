@@ -4,6 +4,7 @@ import type { OperationShape } from '../application/manifest';
  * gateway's generated clients write it by, so the two agree without coordinating, and the decoder itself.
  * Browser-safe: no runtime, no schema library.
  */
+import type { Result } from '../errors/result';
 import { isRecord } from '../internal/checks';
 import type { SchemaKeywords } from '../schemas/json-schema';
 import { operationPathParameters } from './paths';
@@ -88,6 +89,15 @@ const READERS: Readonly<Record<QueryKind, (text: string) => unknown>> = {
   list: (text) => (text.split(',').every(Boolean) ? text.split(',') : null),
 };
 
+/** What each kind expects, as a refusal says it. */
+const EXPECTED: Readonly<Record<QueryKind, string>> = {
+  string: 'must be string',
+  integer: 'must be integer',
+  number: 'must be number',
+  boolean: 'must be boolean: true or false',
+  list: 'must be values separated by commas',
+};
+
 /** A GET's query fields and the kind each one is read as: every input field outside the path. */
 export const queryKinds = (op: OperationShape): ReadonlyMap<string, QueryKind> => {
   const path = new Set(op.http ? operationPathParameters(op.http.path) : []);
@@ -101,6 +111,12 @@ export const queryKinds = (op: OperationShape): ReadonlyMap<string, QueryKind> =
   return kinds;
 };
 
+/** Why a query is refused: the field, and what was expected. Never the value. */
+interface RefusedField {
+  field: string;
+  message: string;
+}
+
 /**
  * A GET's input from its query string, each declared field read once as its kind:
  * `?limit=2&active=true&tags=a,b` is `{ limit: 2, active: true, tags: ['a', 'b'] }`.
@@ -108,22 +124,24 @@ export const queryKinds = (op: OperationShape): ReadonlyMap<string, QueryKind> =
 export const queryInput = (
   kinds: ReadonlyMap<string, QueryKind>,
   params: URLSearchParams
-): Record<string, unknown> | null => {
+): Result<Record<string, unknown>, RefusedField> => {
   const keys = [...params.keys()];
-  if (new Set(keys).size !== keys.length) {
-    return null;
+  const repeated = keys.find((key, index) => keys.indexOf(key) !== index);
+  if (repeated !== undefined) {
+    return { ok: false, error: { field: repeated, message: 'must be sent once' } };
   }
   const input: Record<string, unknown> = {};
   for (const [key, text] of params) {
     // Assigning "__proto__" would set the input's prototype rather than a field no schema declares.
     if (key === '__proto__') {
-      return null;
+      return { ok: false, error: { field: key, message: 'must not be present' } };
     }
-    const parsed = READERS[kinds.get(key) ?? 'string'](text);
+    const kind = kinds.get(key) ?? 'string';
+    const parsed = READERS[kind](text);
     if (parsed === null) {
-      return null;
+      return { ok: false, error: { field: key, message: EXPECTED[kind] } };
     }
     input[key] = parsed;
   }
-  return input;
+  return { ok: true, value: input };
 };

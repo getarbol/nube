@@ -14,6 +14,8 @@ export interface OAuthResource<E = unknown> {
    * it.
    */
   audience: string | ((env: E) => string);
+  /** The name a person reads for the resource, its `resource_name`: the application's title by default. */
+  name?: string;
   /**
    * The authorization servers that issue tokens for the resource, HTTPS URLs without a query, or a function
    * of the env that answers them. Publishing them changes nothing about how tokens are verified.
@@ -39,12 +41,13 @@ export const httpsIdentifier = (identifier: string, issuer: boolean): boolean =>
 };
 
 /**
- * The RFC 9728 document of one resource: its `resource`, `authorization_servers`, `bearer_methods_supported`
- * (`header`) and `scopes_supported`, read from configuration and the env, never from the request. It throws a
- * TypeError when the audience or an issuer is not an HTTPS URL without credentials or a fragment (an issuer
- * also without a query), when no issuer is named, or when a scope is malformed.
+ * The RFC 9728 document of one resource: its `resource`, `resource_name` (the application's `title` unless it has a
+ * name), `authorization_servers`, `bearer_methods_supported` (`header`) and `scopes_supported`, read from
+ * configuration and the env, never from the request. It throws a TypeError when the audience or an issuer is not an
+ * HTTPS URL without credentials or a fragment (an issuer also without a query), when no issuer is named, or when a
+ * scope is malformed.
  */
-export const protectedResourceMetadata = <E>(resource: OAuthResource<E>, env: E) => {
+export const protectedResourceMetadata = <E>(resource: OAuthResource<E>, env: E, title: string) => {
   const audience = typeof resource.audience === 'function' ? resource.audience(env) : resource.audience;
   const servers =
     typeof resource.authorizationServers === 'function'
@@ -61,6 +64,7 @@ export const protectedResourceMetadata = <E>(resource: OAuthResource<E>, env: E)
   const scopesSupported = [...new Set(resource.scopes)];
   return {
     resource: audience,
+    resource_name: resource.name ?? title,
     authorization_servers: authorizationServers,
     bearer_methods_supported: ['header'],
     scopes_supported: scopesSupported,

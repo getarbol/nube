@@ -5,6 +5,55 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+## 2.2.0 - 2026-12-24
+
+Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,
+answered as `errors` like those of `INVALID_INPUT`, in the OpenAPI document and in `ClientError.issues`. The document
+says that `errors` has up to 100 fields, not 10; `INVALID_INPUT` still answers the first 10.
+
+Fixed, the OpenAPI document lists an API key only where the operation admits a service. One with `actorKinds: ['user']`
+offered it, and then refused it.
+
+Fixed, a folder middleware that catches what failed behind it and throws one of its errors answers that error. The caller
+read `INTERNAL_ERROR`.
+
+Fixed, `workosAuth`, `workosAccess` and `authzenAccess` ask once more, within the same time, a service that answers 502, 503
+or 504 or drops the connection. One such failure answered `UPSTREAM_UNAVAILABLE` to a caller with a good credential.
+
+Fixed, `workosAuth` answers `UPSTREAM_UNAVAILABLE` when an introspection does not say whether a token is active, or the
+validation of a key does not say whether there is one. The caller read `UNAUTHORIZED`, as if the credential had ended.
+
+Added, `name` to each of the `resources` of `defineAuth`, its `resource_name` (RFC 9728). Without one, the document now has the
+service's title, as the default document does, so a client can tell people what they allow.
+
+Fixed, an API key the service admitted before still passes while its address waits for having sent unknown ones. The address
+that Workers of other zones all call from is never counted nor made to wait, so a gateway's callers do not wait for each other.
+
+Added, a route outside a version takes `$name` segments: `routes/webhooks/$provider/$account.post.ts` answers
+`POST /webhooks/<provider>/<account>`. A route, and the `secret` and `verify` of `webhook`, read the values in `params` of their
+context. See [One address for each account](docs/guides/webhooks.md#one-address-for-each-account).
+
+Added, `unless` to a tool: a feature whose organizations are not offered it, the opposite of `requires`. Two tools may have one
+name when a feature decides which of them an organization is offered, so an agent finds one tool with the input that
+organization uses. See [Offer one tool or another](docs/guides/features.md#offer-one-tool-or-another).
+
+Added, `publicData: true` to an error of the project: its problem carries the `data` of its `dataSchema`, declared in the OpenAPI
+document and read by `ClientError.data`. No other error's data goes in an HTTP answer, as before.
+
+Changed, an unknown API key counts as one call of its address against `rateLimit`, not as twenty. With a limit under twenty,
+one mistaken key made every caller of that address wait a minute.
+
+Added, `undescribedFields: true` to an operation: its input and output keep fields without a description on purpose, as a tool
+whose published texts must not change. `nube check` still refuses them in any other.
+
+Fixed, a query value that is not of its field's kind, such as `?active=yes`, or a field sent twice, names the field in the
+`errors` of `INVALID_INPUT`.
+
+Fixed, `workosLogins` tells one seal of a login from the next by its date when the Vault gives it an empty version, and
+`opened` answers for another account when the login of the first connection cannot be read. It threw.
+
+Added, a warning when `vite.lint` of `nube.config.ts` does not extend Nube's preset, and so drops its guardrails.
+
 ## 2.1.0 - 2026-12-24
 
 Fixed, `workosLogins` of `/workos` types its options with the project's own `Env`, as the rest of the entry does. The published

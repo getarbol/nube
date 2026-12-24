@@ -8,9 +8,9 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { ok, t } from '../../src';
-import { bindRoute } from '../../src/bind';
+import { bindRoute, bindTool } from '../../src/bind';
 import { nube, registerOperation } from '../../src/core/application/builder';
-import { defineHandler } from '../../src/core/application/handler';
+import { defineHandler, defineTool } from '../../src/core/application/handler';
 import type { OperationShape } from '../../src/core/application/manifest';
 import { createOpenApi } from '../../src/core/documents/openapi';
 import { operationDocs } from '../../src/core/documents/operation-docs';
@@ -373,6 +373,138 @@ describe('requires over MCP', () => {
       data: { features: ['calendar-sync'] },
     });
     expect(runs.syncEvents).not.toHaveBeenCalled();
+  });
+});
+
+describe('one tool name for two operations', () => {
+  const Feature = calendarFeatures();
+  const booking = {
+    scope: EVENTS_READ,
+    title: 'Create a booking',
+    description: 'Create a booking.',
+    effect: 'write' as const,
+    output: t.Object({ from: t.String() }, { additionalProperties: false }),
+  };
+  const Room = t.Object(
+    { room: t.String({ maxLength: 20, description: 'The room.' }) },
+    { additionalProperties: false }
+  );
+  const name = 'create_booking';
+  /** An application with one tool for each of these declarations, all of the same name. */
+  const named = (tools: { requires?: string[]; unless?: string }[], features = Feature) => {
+    const base = nube<Record<string, string>>({
+      name: 'calendar',
+      namespace: 'calendar',
+      title: 'Calendar',
+      version: '1',
+      origin: ORIGIN,
+      tokens: { audience: `${ORIGIN}/mcp` },
+      errors: defineErrors({}),
+      features,
+    });
+    let built = base;
+    for (const [index, { requires, unless }] of tools.entries()) {
+      built = registerOperation(
+        built,
+        `book${index}`,
+        {
+          ...booking,
+          input: requires ? Room : Empty,
+          ...(requires ? { requires } : {}),
+          mcp: { name, idempotent: false, ...(unless ? { unless } : {}) },
+        },
+        async () => ok({ from: `book${index}` })
+      ) as unknown as typeof base;
+    }
+    return built.build();
+  };
+  const pair = [{ unless: 'calendar-sync' }, { requires: ['calendar-sync'] }];
+  const served = (tools: typeof pair, features?: typeof Feature) =>
+    createTestHandler(named(tools, features), {
+      transports: [mcp()],
+      verify: async (token) => tokens[token] ?? null,
+    });
+  const outcomeOf = async (dispatch: ReturnType<typeof served>, token: string, args = {}) => {
+    const response = await dispatch(rpc('tools/call', { name, arguments: args }, token), {});
+    return JSON.stringify(await rpcResult(response));
+  };
+
+  it('lists and calls the one each organization is offered', async () => {
+    const dispatch = served(pair);
+    for (const [token, field] of [
+      ['basic-token', undefined],
+      ['plus-token', 'room'],
+    ] as const) {
+      const listed = await rpcResult(await dispatch(rpc('tools/list', {}, token), {}));
+      const [tool, ...others] = listed.tools as { inputSchema: { properties?: object } }[];
+      expect(others).toEqual([]);
+      expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual(field ? [field] : []);
+    }
+    expect(await outcomeOf(dispatch, 'basic-token')).toContain('book0');
+    expect(await outcomeOf(dispatch, 'plus-token', { room: 'A' })).toContain('book1');
+    expect(await outcomeOf(dispatch, 'plus-token')).toContain('INVALID_INPUT');
+  });
+
+  it('offers and runs neither while nobody can say which', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const failing = calendarFeatures(() => {
+      throw new Error('flag service down');
+    });
+    const dispatch = served(pair, failing);
+    expect(toolNames(await rpcResult(await dispatch(rpc('tools/list', {}, 'plus-token'), {})))).toEqual([]);
+    expect(await outcomeOf(dispatch, 'plus-token', { room: 'A' })).toContain('UPSTREAM_UNAVAILABLE');
+  });
+
+  it('does not know a tool its organization is not offered, when no other has its name', async () => {
+    const response = await served([{ unless: 'calendar-sync' }])(
+      rpc('tools/call', { name, arguments: {} }, 'plus-token'),
+      {}
+    );
+    expect(await response.text()).toContain('Tool not found');
+  });
+
+  it('is declared by a route and by a tool alike', () => {
+    const base = nube<Record<string, string>>({
+      name: 'calendar',
+      namespace: 'calendar',
+      title: 'Calendar',
+      version: '1',
+      origin: ORIGIN,
+      tokens: { audience: `${ORIGIN}/mcp` },
+      errors: defineErrors({}),
+      features: Feature,
+    });
+    const contract = { description: 'Create a booking.', handler: () => ({}) };
+    const asRoute = bindRoute(
+      base,
+      defineHandler({ ...contract, permissions: false, mcp: { name, unless: Feature.ANALYTICS } }),
+      { method: 'POST', path: '/v1/bookings', name: 'createBooking' }
+    );
+    const asTool = bindTool(
+      base,
+      defineTool({ ...contract, effect: 'write', unless: Feature.ANALYTICS }),
+      'create-booking'
+    );
+    for (const bound of [asRoute, asTool]) {
+      const [operation] = Object.values<OperationShape>(bound.definition.operations);
+      expect(operation?.mcp).toEqual({ name, idempotent: false, unless: 'analytics' });
+    }
+  });
+
+  it('refuses two tools an organization could be offered together', () => {
+    expect(() => named(pair)).not.toThrow();
+    for (const tools of [
+      [{}, {}],
+      [{}, { requires: ['calendar-sync'] }],
+      [{ unless: 'analytics' }, { requires: ['calendar-sync'] }],
+      [{ unless: 'analytics' }, { unless: 'calendar-sync' }],
+      [...pair, { requires: ['analytics'] }],
+    ]) {
+      expect(() => named(tools)).toThrow('another operation is the MCP tool create_booking');
+    }
+    expect(() => named([{ unless: 'rooms' }])).toThrow('which features.ts does not declare');
+    expect(() => named([{ requires: ['analytics'], unless: 'analytics' }])).toThrow('nobody would be');
   });
 });
 

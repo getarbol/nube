@@ -69,6 +69,61 @@ describe('a route outside a version', () => {
     expect((await request(routes, '/api/webhooks/refunds', { method: 'POST' })).status).toBe(404);
   });
 
+  it('hands the values of its parameters, decoded, to the function that answers it', async () => {
+    const echo: PlainRoute<unknown>['POST'] = async (_request, _env, { params }) =>
+      await Promise.resolve(Response.json(params));
+    const routes = {
+      '/webhooks/{provider}/{account}': { POST: echo },
+      '/webhooks/{provider}': { GET: echo },
+      '/webhooks/status': { GET: home },
+      '/api/webhooks/{account}': { POST: echo },
+    };
+    const sent = await request(routes, '/webhooks/acme/a%20b', { method: 'POST' });
+    expect([sent.status, await sent.json()]).toEqual([200, { provider: 'acme', account: 'a b' }]);
+    const below = await request(routes, '/api/webhooks/a1', { method: 'POST' });
+    expect(await below.json()).toEqual({ account: 'a1' });
+    // A fixed path wins, however it is written.
+    for (const path of ['/webhooks/status', '/webhooks/%73tatus']) {
+      expect(await (await request(routes, path)).text()).toBe('Hello');
+    }
+    const refused = await request(routes, '/webhooks/acme/a1');
+    expect([refused.status, refused.headers.get('allow')]).toEqual([405, 'POST']);
+    expect((await request(routes, '/webhooks/acme/')).status).toBe(308);
+    for (const path of ['/webhooks//a1', '/webhooks/acme/a%2Fb', '/webhooks/acme/a1/more', '/webhooks']) {
+      expect((await request(routes, path, { method: 'POST' })).status).toBe(404);
+    }
+  });
+
+  it('verifies a webhook with the secret of the account its path names', async () => {
+    const receive = webhook<unknown>({
+      secret: (_env, { params }) =>
+        params.account === 'a1' ? SECRET : `whsec_${btoa('another secret here')}`,
+      handle: (_delivery, _env, { params }) => new Response(params.account),
+    });
+    const routes = { '/webhooks/{account}': { POST: receive } };
+    const headers = await signStandardWebhook({ id: 'msg_1', payload: '{}', secret: SECRET });
+    const send = (path: string) => request(routes, path, { method: 'POST', body: '{}', headers });
+    expect(await (await send('/webhooks/a1')).text()).toBe('a1');
+    expect((await send('/webhooks/a2')).status).toBe(401);
+  });
+
+  it('refuses a parameter that could take a path of the API or of another route', async () => {
+    const taken = [
+      '/{page}',
+      '/{page}/more',
+      '/api/{page}',
+      '/api/{version}/hooks',
+      '/v2/{page}',
+      '/.well-known/{page}',
+    ];
+    for (const path of taken) {
+      await expect(request({ [path]: { GET: home } }, '/')).rejects.toThrow(`answers ${path} itself`);
+    }
+    const twice = { '/hooks/{id}': { GET: home }, '/hooks/{name}': { POST: home } };
+    await expect(request(twice, '/')).rejects.toThrow('Ambiguous');
+    await expect(request({ '/hooks/{id}/{id}': { GET: home } }, '/')).rejects.toThrow('unique and safe');
+  });
+
   it('refuses, as it starts, a path it answers itself and a file that exports no function', async () => {
     for (const path of ['/api', '/api/v1/hooks', '/v1/hooks', '/.well-known/hooks']) {
       await expect(request({ [path]: { GET: home } }, '/')).rejects.toThrow(`answers ${path} itself`);

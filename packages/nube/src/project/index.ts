@@ -14,7 +14,7 @@ export type { PlainRoute, PlainRouteMethod } from './plain-routes';
 
 /** The modules a project's Worker composes: its plain routes and its event handlers. */
 export interface ProjectModules<E> extends ProjectEvents<E> {
-  /** The plain routes by their path: fixed paths the API, discovery and the Worker's other routes leave free. */
+  /** The plain routes by their path, `/webhooks/{provider}`: those the API, discovery and the Worker's other routes leave free. */
   plainRoutes?: Readonly<Record<string, PlainRoute<E>>>;
   /** WebSocket handlers verify their own one-use ticket before accepting a connection. */
   upgrades?: Readonly<

@@ -86,6 +86,7 @@ export const workosAccess = <E = RegisteredEnv>(
         `/authorization/organization_memberships/${encodeURIComponent(membership)}/check`,
         {
           mayBeAbsent: true,
+          repeat: true,
           body: {
             permission_slug: permission(action.name, resource.type),
             resource_type_slug: resource.type,

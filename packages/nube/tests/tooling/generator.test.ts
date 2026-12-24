@@ -134,9 +134,10 @@ describe('prepareProject', () => {
     write(root, 'routes/hooks/payments.post.ts', receive);
     write(root, 'routes/hooks/(providers)/payments.get.ts', receive);
     write(root, 'routes/index.get.ts', receive);
+    write(root, 'routes/webhooks/$provider/$account.post.ts', receive);
     const prepared = prepareProject(root, 'production', options());
-    expect(prepared.plainRoutes).toEqual(['/', '/hooks/payments']);
-    expect(prepared.modules).toMatchObject({ routes: 1, plainRoutes: 3 });
+    expect(prepared.plainRoutes).toEqual(['/', '/hooks/payments', '/webhooks/{provider}/{account}']);
+    expect(prepared.modules).toMatchObject({ routes: 1, plainRoutes: 4 });
     expect(generated(root, 'worker.ts')).toMatch(
       /"\/hooks\/payments": \{ GET: plain_route_\d, POST: plain_route_\d \}/
     );
@@ -160,7 +161,18 @@ describe('prepareProject', () => {
       /answers \/health itself/,
     ],
     ["the API's own path", 'routes/api/index.get.ts', 'export default () => {};\n', /answers \/api itself/],
-    ['a parameter', 'routes/hooks/$id.post.ts', 'export default () => {};\n', /answers one fixed path/],
+    [
+      'a parameter in the first segment',
+      'routes/$page.get.ts',
+      'export default () => {};\n',
+      /starts with a fixed segment, such as/,
+    ],
+    [
+      'a parameter that could take a version of the API',
+      'routes/api/$page.get.ts',
+      'export default () => {};\n',
+      /answers \/api\/\{page\} itself/,
+    ],
     [
       'a file without a method',
       'routes/status.ts',

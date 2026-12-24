@@ -355,7 +355,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
                   ],
                   "type": "object",
                 },
-                "maxItems": 10,
+                "maxItems": 100,
                 "type": "array",
               },
               "status": {

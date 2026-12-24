@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { UserConfig } from 'vite-plus';
-import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { defineConfig } from '../../src/config';
 import type { NubeConfig } from '../../src/config';
@@ -54,6 +54,17 @@ describe('defineConfig', () => {
     });
     expect(config.fmt).toStrictEqual({ printWidth: 80 });
     expect(config.server).toStrictEqual({ port: 4000 });
+  });
+
+  it('says when a lint configuration drops the guardrails of the preset', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { lint } = await resolved(OPTIONS);
+    await resolved({ ...OPTIONS, vite: { lint: { extends: [lint ?? {}] } } });
+    await resolved({ ...OPTIONS, vite: { lint: { ...lint } } });
+    expect(warned).not.toHaveBeenCalled();
+    await resolved({ ...OPTIONS, vite: { lint: { rules: { eqeqeq: 'off' } } } });
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('extends: [lint]'));
+    warned.mockRestore();
   });
 });
 

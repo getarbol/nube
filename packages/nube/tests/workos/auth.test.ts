@@ -78,12 +78,16 @@ const initial = () => ({
       permissions: [NOTES_READ],
     },
   } as Record<string, object>,
+  /** What the validation of a key answers in place of the key it holds. */
+  validation: undefined as object | undefined,
   /** What introspection answers beside the token's own claims, and who may ask. */
   consent: { active: true, token_type: 'access_token' } as Record<string, unknown>,
   introspectors: { client_GATEWAY: 'gateway-secret', client_CHAT: 'chat-secret' } as Record<string, string>,
   /** The part of WorkOS that answers `status` in place of what it holds. */
   down: undefined as string | undefined,
   status: 503,
+  /** How many requests it answers so, before it answers what it holds again. */
+  times: Number.POSITIVE_INFINITY,
 });
 let workos: ReturnType<typeof initial>;
 /** Every request that reached WorkOS, but for its public metadata and keys. */
@@ -105,6 +109,9 @@ const answerAt = (path: string, sent: string): unknown => {
   }
   if (path === '/api_keys/validations') {
     const { value } = JSON.parse(sent) as { value: string };
+    if (workos.validation) {
+      return workos.validation;
+    }
     return {
       api_key: workos.keys[value] ?? null,
       ...(value === 'sk_agent' ? { agent_registration_id: 'agent_1' } : {}),
@@ -148,7 +155,8 @@ beforeEach(() => {
     const form =
       pathname === '/oauth2/introspection' ? Object.fromEntries(new URLSearchParams(sent)) : undefined;
     asked.push({ path: pathname, ...(form ? { form } : {}) });
-    if (workos.down && pathname.includes(workos.down)) {
+    if (workos.down && pathname.includes(workos.down) && workos.times > 0) {
+      workos.times -= 1;
       return new Response(null, { status: workos.status });
     }
     if (form) {
@@ -519,6 +527,27 @@ describe('what WorkOS does not answer', () => {
     expect(console.error).toHaveBeenCalled();
   });
 
+  it.each([
+    ['user_management', session, 'http'],
+    ['roles', session, 'http'],
+    ['role_assignments', session, 'http'],
+    ['introspection', consent, 'mcp'],
+    ['applications', machine, 'http'],
+    ['validations', 'sk_ana', 'http'],
+  ] as const)(
+    'is asked for once more, so one failure signs nobody out: %s',
+    async (down, caller, surface) => {
+      const bearer = typeof caller === 'string' ? caller : await signed(caller);
+      Object.assign(workos, { down, times: 1 });
+      expect(await admission(bearer, { surface })).toMatchObject({ organizationId: 'org_ACME' });
+      expect(asked.filter(({ path }) => path.includes(down))).toHaveLength(2);
+      asked = [];
+      Object.assign(workos, { times: 1, status: 429 });
+      await admission(bearer, { surface });
+      expect(asked.filter(({ path }) => path.includes(down))).toHaveLength(1);
+    }
+  );
+
   it.each(['memberships', 'roles', 'role_assignments', 'validations'])(
     'is no refusal either when it has no %s to answer about',
     async (down) => {
@@ -539,11 +568,30 @@ describe('what WorkOS does not answer', () => {
     );
   });
 
+  it.each<[string, Record<string, unknown>]>([
+    ['nothing', { active: undefined }],
+    ['a text', { active: 'true' }],
+    ['a null', { active: null }],
+  ])('refuses no consent whose introspection says %s of whether it is active', async (_name, change) => {
+    workos.consent = { ...workos.consent, ...change };
+    expect(await admission(await signed(consent), { surface: 'mcp' })).toBe('UPSTREAM_UNAVAILABLE');
+  });
+
+  it('refuses a key only when its validation says there is none', async () => {
+    for (const validation of [{}, { error: 'try later' }, { api_key: 'sk_org' }]) {
+      workos.validation = validation;
+      // oxlint-disable-next-line no-await-in-loop -- each one changes what the stand-in answers.
+      expect(await admission('sk_org')).toBe('UPSTREAM_UNAVAILABLE');
+    }
+    workos.validation = { api_key: null };
+    expect(await admission('sk_org')).toBe('UNAUTHORIZED');
+  });
+
   it('is asked again for what it failed to answer ahead, and refuses who is no longer a member', async () => {
     const token = await signed({ ...session, organization_membership_id: 'om_ANA' });
     Object.assign(workos, { down: 'role_assignments' });
     expect(await admission(token)).toBe('UPSTREAM_UNAVAILABLE');
-    expect(asked.filter(({ path }) => path.endsWith('/role_assignments'))).toHaveLength(2);
+    expect(asked.filter(({ path }) => path.endsWith('/role_assignments'))).toHaveLength(4);
     workos.membership.status = 'inactive';
     expect(await admission(token)).toBe('UNAUTHORIZED');
   });

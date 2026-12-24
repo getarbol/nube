@@ -349,8 +349,9 @@ export default defineAuth(
 
 A signature alone proves what was true when a token was issued. Nube verifies it first and then asks WorkOS about the
 caller, so removing a member, a role, a consent or an application takes effect on the next request. WorkOS out of reach
-answers `UPSTREAM_UNAVAILABLE`, never `UNAUTHORIZED`. An impersonated session, a widget's token and an agent acting
-for a person are refused.
+is asked once more, within the same five seconds, and then answers `UPSTREAM_UNAVAILABLE`, never `UNAUTHORIZED`. An
+answer of WorkOS that says neither yes nor no does the same. An impersonated session, a widget's token and an agent
+acting for a person are refused.
 
 - **Session issuer.** It is `https://api.workos.com/user_management/<client id>`, or the same path at your custom
   authentication domain. Decode one session and copy its `iss`. It is not the AuthKit domain. Nube finds the signing keys

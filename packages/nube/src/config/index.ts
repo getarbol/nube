@@ -20,6 +20,18 @@ export interface NubeConfig extends NubeOptions {
   vite?: UserConfig;
 }
 
+/**
+ * Says that a project's own `vite.lint` drops Nube's guardrails, when neither it nor what it extends has the plugin of the
+ * preset. A format of its own drops none, so nothing is said of it.
+ */
+const warnUnguarded = (lint: UserConfig['lint']): void => {
+  if (lint && !JSON.stringify(lint).includes('oxlint-plugin.js')) {
+    console.warn(
+      "nube.config.ts: vite.lint replaces Nube's lint preset, and its guardrails with it. Extend it: import lint from '@arbol-ai/nube/oxlint', then lint: { extends: [lint], … }."
+    );
+  }
+};
+
 /** Nube's lint and format presets, or Vite+'s own defaults in a project without their optional packages. */
 const presets = async (): Promise<Pick<UserConfig, 'fmt' | 'lint'>> => {
   try {
@@ -44,13 +56,16 @@ const presets = async (): Promise<Pick<UserConfig, 'fmt' | 'lint'>> => {
  * without loading any of them.
  */
 export const defineConfig = ({ vite = {}, ...options }: NubeConfig): ViteUserConfigFnPromise =>
-  defineViteConfig(async () => ({
-    ...(await presets()),
-    staged: { '*': 'vp check --fix' },
-    ...vite,
-    plugins: lazyPlugins(async () => {
-      const { nubePlugins } = await import('./plugins');
-      return await nubePlugins(options, vite.plugins);
-    }),
-    [OPTIONS]: options,
-  }));
+  defineViteConfig(async () => {
+    warnUnguarded(vite.lint);
+    return {
+      ...(await presets()),
+      staged: { '*': 'vp check --fix' },
+      ...vite,
+      plugins: lazyPlugins(async () => {
+        const { nubePlugins } = await import('./plugins');
+        return await nubePlugins(options, vite.plugins);
+      }),
+      [OPTIONS]: options,
+    };
+  });

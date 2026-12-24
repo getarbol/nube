@@ -11,6 +11,9 @@ import { MAX_BODY_BYTES_CEILING, mcpOpenWorld, operationMatchesScopes } from '..
 import type { OperationShape } from '../core/application/manifest';
 import { iconOf } from '../core/documents/discovery';
 import { standardErrors } from '../core/errors/errors';
+import type { Failure } from '../core/errors/errors';
+import { err } from '../core/errors/result';
+import { UnansweredError } from '../core/execution/ask';
 import type { FeatureAccess } from '../core/execution/features';
 import type { TransportContext } from '../core/http/dispatcher';
 import { reportUnexpected } from '../core/observability/telemetry';
@@ -76,24 +79,37 @@ const carriedMessages = (body: string): number => {
   }
 };
 
-/**
- * The tools a caller's organization can use: those that require no feature, and those whose features it has
- * all enabled.
- */
+/** Whether a feature decides if an organization is offered a tool. */
+const dependsOnFeatures = ({ requires, mcp }: ToolOperation): boolean =>
+  Boolean(requires?.length) || mcp.unless !== undefined;
+
+/** Whether an organization with these features is offered a tool: it has all the tool requires, and not its `unless`. */
+const isOffered = ({ requires = [], mcp }: ToolOperation, enabled: ReadonlySet<string>): boolean =>
+  requires.every((slug) => enabled.has(slug)) && (mcp.unless === undefined || !enabled.has(mcp.unless));
+
+/** The failure of a question nobody answered, which the call answers. Any other error stays one. */
+const unanswered = (error: unknown): Failure => {
+  if (error instanceof UnansweredError) {
+    return error.failure;
+  }
+  throw error;
+};
+
+/** The tools a caller's organization is offered, by the features it has enabled. */
 const enabledTools = async (
   visible: readonly [string, ToolOperation][],
   features: FeatureAccess
 ): Promise<[string, ToolOperation][]> => {
-  if (!visible.some(([, op]) => op.requires?.length)) {
+  if (!visible.some(([, op]) => dependsOnFeatures(op))) {
     return [...visible];
   }
-  let enabled: ReadonlySet<string> = new Set();
   try {
-    enabled = await features.enabled();
+    const enabled = await features.enabled();
+    return visible.filter(([, op]) => isOffered(op, enabled));
   } catch {
     // `enabled` rejects only when `resolve` failed, which it has logged: list none of the tools that need it.
+    return visible.filter(([, op]) => !dependsOnFeatures(op));
   }
-  return visible.filter(([, op]) => (op.requires ?? []).every((slug) => enabled.has(slug)));
 };
 
 /** Answers one MCP request of an admitted caller. */
@@ -158,9 +174,16 @@ export const handleMcp = async ({
   const skills = application.mcp?.skills ?? [];
   const skillToolName = skills.length ? application.mcp?.skillTool : undefined;
 
-  /** The tool a caller may run under a name; a refusal records what it asked for and tells it nothing more. */
-  const callableTool = (name: string): [string, ToolOperation] => {
-    const selected = visible.find(([, op]) => op.mcp.name === name);
+  /**
+   * The tool a caller may run under a name, which is the one its organization is offered. One it lacks a feature for is
+   * selected too, so the call says which. A refusal records what the caller asked for and tells it nothing more.
+   */
+  const callableTool = async (name: string): Promise<[string, ToolOperation]> => {
+    const named = visible.filter(([, op]) => op.mcp.name === name);
+    const isAsked = named.some(([, op]) => op.mcp.unless !== undefined);
+    const enabled = isAsked ? await features.enabled() : new Set<string>();
+    const selected =
+      named.find(([, op]) => isOffered(op, enabled)) ?? named.find(([, op]) => op.mcp.unless === undefined);
     if (selected) {
       return selected;
     }
@@ -170,17 +193,24 @@ export const handleMcp = async ({
     throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Tool not found');
   };
 
+  /** Refuses a call before its operation runs, as a tool error an agent reads. */
+  const refusedCall = (failure: Failure, name: string | undefined) => {
+    refused(failure, name);
+    return toolResult(err(failure));
+  };
+
   /** Runs a tool, or answers its task to a client that takes one when the call outlasts the wait. */
   const callTool = async (called: string, args: Record<string, unknown>, takesTasks: boolean) => {
     if (skillToolName && called === skillToolName) {
       return readSkill(skills, args);
     }
-    const [name, op] = callableTool(called);
+    const selected = await callableTool(called).catch(unanswered);
+    if ('code' in selected) {
+      return refusedCall(selected, undefined);
+    }
+    const [name, op] = selected;
     if (bodyBytes > bodyLimit(op)) {
-      const failure = standardErrors.tooLarge.create();
-      refused(failure, name);
-      const text = JSON.stringify(failure);
-      return { isError: true, content: [{ type: 'text' as const, text }] };
+      return refusedCall(standardErrors.tooLarge.create(), name);
     }
     const stored = op.task && takesTasks ? await tasks?.start(name, args) : undefined;
     if (stored?.status === 'working') {

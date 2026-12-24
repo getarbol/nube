@@ -62,6 +62,7 @@ const OPERATION_FIELDS: ReadonlySet<string> = new Set(
     output: true,
     maxBodyBytes: true,
     maxOutputBytes: true,
+    undescribedFields: true,
     meter: true,
     execute: true,
     pipeline: true,
@@ -165,9 +166,10 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   }
   for (const [name, op] of Object.entries(operations)) {
     checkRequiredFeatures(name, op.requires, declaredFeatures);
+    checkToolFeature(name, op, declaredFeatures);
     checkAccessRule(name, op, manifest.access);
   }
-  const claimed = { routes: new Set<string>(), tools: new Set<string>() };
+  const claimed = { routes: new Set<string>(), tools: new Map<string, OperationShape[]>() };
   for (const [name, op] of Object.entries(operations)) {
     checkOperation(name, op, { ...manifest, claimed, allowsScope });
   }
@@ -178,6 +180,10 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
     ...Object.values(operations).flatMap((op) => [op.input, op.output]),
     ...Object.values(manifest.errors.definitions).map((definition) => definition.dataSchema),
   ]);
+  const leaking = Object.values(manifest.errors.definitions).find(
+    ({ dataSchema, publicData }) => publicData && dataSchema && holdsSecrets(dataSchema)
+  );
+  refuse(leaking, `${leaking?.code}: the caller receives its data, so it marks nothing secret: true.`);
   const guides = mcp?.guides ?? [];
   const skills = mcp?.skills ?? [];
   refuse(
@@ -304,6 +310,34 @@ const checkRequiredFeatures = (
   );
 };
 
+/** A tool's `unless`: one feature the application declares, and none the operation requires. */
+const checkToolFeature = (
+  name: string,
+  { mcp, requires }: OperationShape,
+  declared: readonly string[] | undefined
+): void => {
+  const unless = mcp?.unless;
+  if (unless === undefined) {
+    return;
+  }
+  refuse(
+    !declared?.includes(unless),
+    `Operation "${name}": its MCP tool names the feature "${unless}" in unless, which features.ts does not declare.`
+  );
+  refuse(
+    requires?.includes(unless),
+    `Operation "${name}" requires "${unless}" and its MCP tool is not offered with it, so nobody would be: keep one of them.`
+  );
+};
+
+/** Whether an organization offered one tool is not offered the other. */
+const hides = ({ requires = [] }: OperationShape, { mcp }: OperationShape): boolean =>
+  mcp?.unless !== undefined && requires.includes(mcp.unless);
+
+/** Whether no organization is offered both tools: a feature one of them requires hides the other. */
+const areAlternatives = (one: OperationShape, other: OperationShape): boolean =>
+  hides(one, other) || hides(other, one);
+
 /** Whether a field is text a handler receives as it was sent: a string, or one of several. */
 const isPlainText = (schema: unknown): boolean => {
   if (!isRecord(schema) || HasCodec(schema as TSchema)) {
@@ -367,7 +401,7 @@ interface OperationApplication {
   errors: ErrorCatalog;
   meter?: { features?: readonly string[]; check?: unknown };
   /** The routes and tool names earlier operations took. */
-  claimed: { routes: Set<string>; tools: Set<string> };
+  claimed: { routes: Set<string>; tools: Map<string, OperationShape[]> };
   /** Whether a scope is one the application may require. */
   allowsScope: (scope: string) => boolean;
 }
@@ -384,6 +418,10 @@ const checkOperation = (name: string, op: OperationShape, application: Operation
     misnamed.length,
     `Operation "${name}": the schema name ${misnamed.map((id) => `"${id}"`).join(', ')} is not PascalCase. A $id names the schema's type in OpenAPI and every SDK: name it as a type, such as { $id: "Note" }, "NoteList" or "CreateNote".`
   );
+  refuse(
+    op.undescribedFields !== undefined && op.undescribedFields !== true,
+    `Operation "${name}": undescribedFields is true, or absent for an operation that describes every field.`
+  );
   checkHttpExposure(name, op, claimed.routes);
   const { conditionalScopes, mcp } = op;
   refuse(
@@ -398,11 +436,12 @@ const checkOperation = (name: string, op: OperationShape, application: Operation
       !isToolName(mcp.name),
       `Operation "${name}": "${mcp.name}" is not a tool name every host takes. Use up to 64 letters, digits and underscores, the first a lowercase letter, such as get_note.`
     );
+    const namesakes = claimed.tools.get(mcp.name) ?? [];
     refuse(
-      claimed.tools.has(mcp.name),
-      `Operation "${name}": another operation is the MCP tool ${mcp.name}.`
+      !namesakes.every((namesake) => areAlternatives(namesake, op)),
+      `Operation "${name}": another operation is the MCP tool ${mcp.name}. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: '${mcp.name}', unless: Feature.… }.`
     );
-    claimed.tools.add(mcp.name);
+    claimed.tools.set(mcp.name, [...namesakes, op]);
     checkToolInput(name, mcp.name, op.input);
     checkToolOutput(name, mcp.name, op.input, op.output);
   }

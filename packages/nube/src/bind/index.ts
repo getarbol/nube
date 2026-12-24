@@ -80,7 +80,7 @@ type BoundRouteTool<X> = X extends { mcp: infer T extends string | object }
 type FormerName<N extends string, M extends HttpMethod> = `${N}By${Capitalize<Lowercase<M>>}`;
 /** The exposure a bound tool keeps: what it declares, its effect and its MCP tool. */
 type BoundTool<X, F extends string> = Pick<X, Extract<keyof X, 'actorKinds' | 'effect'>> & {
-  mcp: { name: ToolMcpName<F>; idempotent: boolean; openWorld?: boolean };
+  mcp: { name: ToolMcpName<F>; idempotent: boolean; openWorld?: boolean; unless?: string };
 };
 
 /** A route's effect when it declares none: GET reads, DELETE deletes and the other methods write. */
@@ -93,6 +93,9 @@ const methodEffect = (method: HttpMethod): 'read' | 'write' | 'delete' => {
 /** The methods HTTP defines as idempotent: the default idempotent hint of a route's tool. */
 const IDEMPOTENT_METHODS: ReadonlySet<HttpMethod> = new Set(['GET', 'PUT', 'DELETE']);
 
+/** What the object form of a route's tool may state. */
+const TOOL_FIELDS: ReadonlySet<string> = new Set(['name', 'idempotent', 'openWorld', 'unless']);
+
 /** Only an explicit tool declaration may add an HTTP operation to agent discovery. */
 const routeTool = (mcp: HandlerOptions['mcp'], method: HttpMethod, operationId: string) => {
   if (mcp === undefined || mcp === false) {
@@ -102,12 +105,9 @@ const routeTool = (mcp: HandlerOptions['mcp'], method: HttpMethod, operationId: 
     const idempotent = IDEMPOTENT_METHODS.has(method);
     return { name: mcp, idempotent };
   }
-  if (
-    typeof mcp?.name !== 'string' ||
-    Object.keys(mcp).some((key) => key !== 'name' && key !== 'idempotent' && key !== 'openWorld')
-  ) {
+  if (typeof mcp?.name !== 'string' || Object.keys(mcp).some((key) => !TOOL_FIELDS.has(key))) {
     throw new TypeError(
-      `${operationId}: name its MCP tool, mcp: 'get_note', or give mcp an object with name, idempotent and openWorld.`
+      `${operationId}: name its MCP tool, mcp: 'get_note', or give mcp an object with name, idempotent, openWorld and unless.`
     );
   }
   if (
@@ -236,9 +236,9 @@ const operationOf = (
       answer = await inSpan('middleware', () => answerOf(() => step.handler(current as never, next)));
     } finally {
       settled = true;
-      if (pending) {
-        await pending;
-      }
+      // The call ends once what the middleware wraps has. Its failure already reached the middleware through `next`,
+      // whose answer to it stands: thrown again here, it would take the place of the error the middleware chose.
+      await pending?.catch(() => undefined);
     }
     if (answer instanceof OperationError) {
       return answer;
@@ -451,6 +451,7 @@ export const bindTool = <E, C, I extends TSchema, O extends TSchema, X, const F 
     title,
     idempotent = effect === 'read',
     openWorld,
+    unless,
     requires,
     ...options
   }: ToolOptions = declaration.options;
@@ -468,7 +469,12 @@ export const bindTool = <E, C, I extends TSchema, O extends TSchema, X, const F 
     ),
     input: declaration.input,
     output: declaration.output,
-    mcp: { name, idempotent, ...(openWorld === undefined ? {} : { openWorld }) },
+    mcp: {
+      name,
+      idempotent,
+      ...(openWorld === undefined ? {} : { openWorld }),
+      ...(unless === undefined ? {} : { unless }),
+    },
   };
   const bound = registerOperation<E, C, Record<never, never>, ToolName<F>, I, O, Bound>(
     base,
