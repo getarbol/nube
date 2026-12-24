@@ -5,11 +5,15 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+## 2.1.0 - 2026-12-24
+
 Fixed, `workosLogins` of `/workos` types its options with the project's own `Env`, as the rest of the entry does. The published
 types had lost it, so `apiKey: (env) => env.WORKOS_API_KEY` did not compile in a project.
 
 Added, `sessions.jwksUri` to `workosAuth`: where WorkOS publishes the keys that sign a session, for a Worker that is not to
 look for them in the issuer's metadata.
+
+Fixed, a field made with `Nullable` is described by the schema it was given, so `nube check` and the OpenAPI document find it.
 
 ## 2.0.0 - 2026-12-23
 
@@ -91,8 +95,6 @@ Added, `Timestamp`, `LanguageTag`, `TimeZone`, `Metadata` and `Nullable` to the
 
 Added, the build admits each script written in `index.html` by its hash, in the `script-src` that `public/_headers` states: a
 script that sets the color scheme no longer needs `'unsafe-inline'`.
-
-A field made with `Nullable` is described by the schema it was given, so `nube check` and the OpenAPI document find it.
 
 Added, `forbiddenWords` in `nube.config.ts`: words the contract must never say, such as the name of the provider the service
 runs on. `nube check` refuses a route, an MCP tool or an error that says one. See
