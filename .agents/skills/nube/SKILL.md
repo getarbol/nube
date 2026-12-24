@@ -1,9 +1,9 @@
 ---
 name: nube
-description: Build, review and migrate @arbol-ai/nube 1 projects on Cloudflare Workers. Use for typed routes, MCP tools, OAuth 2.0 token access and scopes, single-page web apps, Codex and Claude Code hooks, Vite Plus checks and tests, background work and delivery. Use the project's own framework guidance for unrelated Workers.
+description: Build, review and migrate @arbol-ai/nube 2 projects on Cloudflare Workers. Use for typed routes, MCP tools, OAuth 2.0 token access and scopes, single-page web apps, Codex and Claude Code hooks, Vite Plus checks and tests, background work and delivery. Use the project's own framework guidance for unrelated Workers.
 ---
 
-# Nube 1
+# Nube 2
 
 Start at the Worker that owns the operation. Read its instructions, `package.json`, lockfile,
 `nube.config.ts` and a neighboring feature from route to caller. Identify the real consumer,

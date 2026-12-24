@@ -1,4 +1,4 @@
-# Nube 1
+# Nube 2
 
 Build a Cloudflare Worker that serves your API, its MCP tools and a single-page web app.
 [Create a project](getting-started.md) and follow one request through the

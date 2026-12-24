@@ -314,6 +314,9 @@ It reads the contract, not what a provider answers at run time: project each ans
 - Write each page or answer of the provider as an invented fixture in `tests/support/` and write the
   session and the parser against them. Give every outcome a case: found, none, unresolved, refused
   sign-in, uncertain sign-in and outage.
+- Call the API as each kind of caller, with the accounts an organization connected, through `createTestWorkos` of
+  `@arbol-ai/nube/testing`. It stands in for WorkOS with no network, as
+  [Testing](../../.agents/skills/nube/references/testing.md) shows.
 - Pin what other services rely on with a test that reads `/api/openapi.json`, which lists the routes that
   say `openapi: true`: the scopes of each
   operation, the required fields of `verifyLogin` and the fields marked `format: 'password'` or

@@ -79,6 +79,41 @@ Call it as `handler(request, env)` with `authorization: Bearer reader-token` and
 fake bindings. To cover verification itself, sign short-lived tokens with a key pair made in
 the test and stub `fetch` for the issuer's metadata and key set. Never use a real token.
 
+When callers sign in with WorkOS, `createTestWorkos` of the same entry stands in for it. It holds one organization, a token
+of every kind of caller `workosAuth` admits and the accounts the organization connected. The verifier's API keys, the
+choice of an account and its login from the Vault run as they do in production, with no network:
+
+```ts
+import { createTestHandler, createTestWorkos } from '@arbol-ai/nube/testing';
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+
+import { app } from '../.nube/app';
+import { worker } from '../.nube/config';
+import { logins } from '../lib/logins';
+import { acmePortal } from './support/portal';
+
+let workos: ReturnType<typeof createTestWorkos>;
+beforeEach(() => {
+  workos = createTestWorkos({ permissions: ['acme:orders:read'] });
+  // WorkOS answers its own requests, and the invented portal every other.
+  vi.stubGlobal('fetch', workos.fetch(acmePortal));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+it('asks which account when the organization connected two', async () => {
+  await workos.connect(logins, { username: 'ana', password: 'invented' });
+  await workos.connect(logins, { username: 'eva', password: 'invented' });
+  const handler = createTestHandler(app, { ...worker.http, verify: workos.verify });
+  const request = new Request('https://acme.example.com/api/v1/orders', {
+    headers: { authorization: `Bearer ${workos.tokens.session}` },
+  });
+  expect((await handler(request, { WORKOS_API_KEY: 'sk_test' })).status).toBe(409);
+});
+```
+
+`workos.tokens` has a `session`, a `consent`, a `machine`, an `organizationKey` and a `userKey`. `workos.asked` lists what
+WorkOS was asked, and `workos.outage.isDown = true` makes it stop answering.
+
 ## Choose a command when tests are allowed
 
 | Goal | Command |
