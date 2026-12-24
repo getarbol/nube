@@ -17,5 +17,6 @@ export type {
   SealedLogin,
   VerifiedLogin,
   WorkosConnectionsOptions,
+  WorkosLogins,
   WorkosLoginsOptions,
 } from './connections';

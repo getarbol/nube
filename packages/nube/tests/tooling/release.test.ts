@@ -16,7 +16,7 @@ describe('release planning', () => {
       '## 1.0.0 - date\n\n## Earlier releases\nOld.',
       '## 1.0.0-beta.1 - date\nBeta.',
     ]) {
-      expect((await releasePlan(packages, text, lookup)).missing).toEqual([]);
+      expect(await releasePlan(packages, text, lookup)).toMatchObject({ hasNotes: false, missing: [] });
     }
     expect(lookup).not.toHaveBeenCalled();
   });
@@ -31,7 +31,7 @@ describe('release planning', () => {
       .fn()
       .mockResolvedValueOnce(Response.json(framework))
       .mockResolvedValueOnce(Response.json(starter));
-    expect((await releasePlan(packages, notes, both)).missing).toEqual([]);
+    expect(await releasePlan(packages, notes, both)).toMatchObject({ hasNotes: true, missing: [] });
   });
 
   it('stops on version disagreement, an unavailable registry or unexpected metadata', async () => {

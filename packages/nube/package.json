@@ -1,6 +1,6 @@
 {
   "name": "@arbol-ai/nube",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Build a typed API, MCP tools and a single-page app on one Cloudflare Worker.",
   "keywords": [
     "api",

@@ -1,4 +1,7 @@
-/** Plan a release only after its changelog entry is ready. Registry errors never authorize a publish. */
+/**
+ * Plan a release only after its changelog entry is ready: `hasNotes` says so, and `missing` is what npm does not have yet.
+ * Registry errors never authorize a publish.
+ */
 export const releasePlan = async <T extends { name: string; version: string }>(
   packages: readonly T[],
   changelog: string,
@@ -14,7 +17,7 @@ export const releasePlan = async <T extends { name: string; version: string }>(
     .slice(1)
     .find((entry) => entry.startsWith(`${version} - `));
   if (!section?.split('\n').slice(1).join('\n').trim()) {
-    return { version, missing };
+    return { version, hasNotes: false, missing };
   }
   for (const pkg of packages) {
     const response = await lookup(`https://registry.npmjs.org/${encodeURIComponent(pkg.name)}/${version}`);
@@ -37,5 +40,5 @@ export const releasePlan = async <T extends { name: string; version: string }>(
       throw new Error(`Unexpected registry response for ${pkg.name}@${version}.`);
     }
   }
-  return { version, missing };
+  return { version, hasNotes: true, missing };
 };

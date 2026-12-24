@@ -24,9 +24,10 @@ const manifests = ['nube', 'create-nube'].map((name) => {
   };
   return { cwd, ...manifest };
 });
-const { version, missing } = await releasePlan(manifests, readFileSync('CHANGELOG.md', 'utf-8'));
+const { version, hasNotes, missing } = await releasePlan(manifests, readFileSync('CHANGELOG.md', 'utf-8'));
 if (action === '--plan') {
   console.info(`version=${version}`);
+  console.info(`release=${hasNotes}`);
   console.info(`publish=${missing.length > 0}`);
 } else if (missing.length) {
   const directory = mkdtempSync(join(tmpdir(), 'nube-release-'));

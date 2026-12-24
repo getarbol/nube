@@ -421,6 +421,27 @@ describe('people', () => {
     });
   });
 
+  it('reads the keys of a session where its settings say, over HTTPS', async () => {
+    const token = await signed({
+      ...session,
+      iss: 'https://unlisted.example.test/user_management/client_APP',
+    });
+    const at = (jwksUri: string) => ({
+      sessions: {
+        issuer: 'https://unlisted.example.test/user_management/client_APP',
+        clients: ['client_APP'],
+        jwksUri,
+      },
+    });
+    // The stand-in's metadata names another issuer, so the keys could not be found there.
+    expect(await admission(token, { changes: at(`${SESSIONS}/jwks`) })).toMatchObject({
+      actorId: 'user_ANA',
+    });
+    expect(await admission(token, { changes: at('http://keys.example.test/jwks') })).toBe(
+      'UPSTREAM_UNAVAILABLE'
+    );
+  });
+
   it('refuses the kinds of token its settings leave out', async () => {
     const only = { apiKey: 'sk_environment' };
     const authorize = createTokenAuthorization({ issuer: AUTHKIT, ...workosAuth<typeof env>(() => only) });
