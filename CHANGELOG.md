@@ -5,6 +5,8 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+## 2.0.0 - 2026-12-23
+
 Breaking, names say what they do. Nothing else changes in them:
 
 | Before                                       | Now                                                      |
@@ -63,6 +65,10 @@ Added to `/workos`, `workosConnections` and `workosLogins`: the accounts an orga
 logins, with WorkOS as the only record. They choose the account a call uses, ask WorkOS again when it does not answer, and
 refuse a login that is not the account's own. See
 [The accounts an organization connected](docs/guides/provider-integrations.md#the-accounts-an-organization-connected).
+
+Added to `/testing`, `createTestWorkos`: a stand-in for WorkOS with every kind of caller and the accounts an organization
+connected, so a project tests its verifier, the choice of an account and its login with no network. See
+[Testing](.agents/skills/nube/references/testing.md).
 
 Added, a route that changes its method or its path keeps answering where it was: a file at the former address exports the one
 it became, `export { default } from './search.get'`. See [Move a route](docs/guides/api-first.md#move-a-route).

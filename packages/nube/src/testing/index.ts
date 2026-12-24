@@ -7,6 +7,8 @@ import type { Claims } from '../core/identity/principal';
 import type { BackgroundContext } from '../core/observability/telemetry';
 
 export { operationMatchesScopes, operationScopes } from '../core/application/manifest';
+export { createTestWorkos } from './workos';
+export type { TestLogins, TestWorkosOptions } from './workos';
 
 /** What `createTestHandler` takes: the handler's options, and the stand-in for the issuer. */
 export interface TestHandlerOptions<E> extends HttpOptions<E> {

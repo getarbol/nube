@@ -274,7 +274,14 @@ export const workosLogins = <L extends TSchema, E = RegisteredEnv>(options: Work
   };
 
   return {
-    VerifiedLogin: Type.Object({ account: Account, login: options.login }, { additionalProperties: false }),
+    provider,
+    VerifiedLogin: Type.Object(
+      {
+        account: Account,
+        login: Type.With(options.login, { description: 'The login that was proven, as it is to be sealed.' }),
+      },
+      { additionalProperties: false }
+    ),
     async verified(organizationId: string, login: Login): Promise<VerifiedLogin<Login>> {
       return { account: await digest(organizationId, login), login };
     },
