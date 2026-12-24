@@ -41,6 +41,17 @@ describe('the bindings of an environment apart', () => {
     ['a Vectorize index', bindings.vectorize({ name: 'notes' }), /the shared vectorize binding/],
     ['a pipeline', bindings.pipeline({ streamId: 'capture' }), /the shared pipeline binding/],
     ['a private network service', bindings.vpcService({ id: 'db' }), /the shared vpc-service binding/],
+    ['a private network', bindings.vpcNetwork({ tunnelId: 'site' }), /the shared vpc-network binding/],
+    [
+      "a secret of the account's store",
+      bindings.secretsStoreSecret({ storeId: 'store', secretName: 'PAYMENTS_KEY' }),
+      /a shared secret of the account's Secrets Store, with the value production reads/,
+    ],
+    [
+      'a client certificate',
+      bindings.mtlsCertificate({ id: 'certificate' }),
+      /the shared client certificate, which production's Worker is known by/,
+    ],
     [
       'an analytics dataset',
       bindings.analyticsEngineDataset({ name: 'usage' }),
@@ -75,10 +86,22 @@ describe('the bindings of an environment apart', () => {
     expect(deployed(options({ SHARED: binding }), 'production')).toEqual({ SHARED: binding });
   });
 
-  it('inherits what names no data, and the stores a deployment creates', () => {
+  it('names every binding it refuses in one error', () => {
+    const env: Env = {
+      DATABASE: bindings.hyperdrive({ id: 'hd' }),
+      EMAILS: bindings.queue({ name: 'emails' }),
+    };
+    expect(() => deployed(options(env), 'preview')).toThrow(
+      /preview: DATABASE is the shared hyperdrive store.*\nenvironments\.preview: EMAILS is the shared queue/
+    );
+  });
+
+  it('inherits what names nothing of production, and the stores a deployment creates', () => {
     const env: Env = {
       AI: bindings.ai(),
       NAME: bindings.text('Lookups'),
+      SESSION_KEY: bindings.secret(),
+      IDENTITY: bindings.oidcToken({ audience: 'https://records.example.test' }),
       CACHE: bindings.kv(),
       PRICING: bindings.worker({ worker: 'pricing' }),
       FILES: bindings.r2({ name: 'lookups-files' }),

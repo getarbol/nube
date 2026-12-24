@@ -35,10 +35,32 @@ describe('secretsStore', () => {
     });
   });
 
-  it('is shared with an environment until it states its own', () => {
-    const environments = { preview: {}, staging: { secretsStore: { id: 'trial', secrets: ['EMAIL_KEY'] } } };
-    expect(deployed({ environments }, 'preview')).toHaveProperty('PAYMENTS_KEY');
-    expect(deployed({ environments }, 'staging')).toEqual({ EMAIL_KEY: stored('trial', 'EMAIL_KEY') });
+  it('stays with production: an environment apart declares its own under each name, or leaves it out', () => {
+    const refusal = (name: string) =>
+      `environments.preview: ${name} is a shared secret of the account's Secrets Store, with the value production reads. Declare the environment's own ${name} in environments.preview.env, or ${name}: false to leave it out.`;
+    expect(() => deployed({ environments: { preview: {} } }, 'preview')).toThrow(
+      `${refusal('PAYMENTS_KEY')}\n${refusal('EMAIL_KEY')}`
+    );
+    const env = { PAYMENTS_KEY: stored('store', 'PAYMENTS_KEY_PREVIEW'), EMAIL_KEY: false } as const;
+    expect(deployed({ environments: { preview: { env } } }, 'preview')).toEqual({
+      PAYMENTS_KEY: stored('store', 'PAYMENTS_KEY_PREVIEW'),
+    });
+  });
+
+  it('gives an environment that names its own secrets those alone', () => {
+    const secretsStore = { id: 'store', secrets: ['TRIAL_KEY'] };
+    for (const environment of ['production', 'staging']) {
+      const environments = { [environment]: { secretsStore } };
+      expect(deployed({ environments }, environment)).toEqual({ TRIAL_KEY: stored('store', 'TRIAL_KEY') });
+    }
+  });
+
+  it('gives way to a binding of the same name that an environment declares', () => {
+    const EMAIL_KEY = bindings.secret();
+    expect(deployed({ environments: { production: { env: { EMAIL_KEY } } } })).toEqual({
+      PAYMENTS_KEY: stored('store', 'PAYMENTS_KEY'),
+      EMAIL_KEY,
+    });
   });
 
   it('refuses a name that env already binds', () => {

@@ -22,6 +22,11 @@ Breaking, the secrets of the account's store are named once, in `secretsStore: {
 `nube.config.ts`, and each is a binding of that name. It takes the place of `secretsStore: id` with a `storeSecret()` for
 each secret in `env`.
 
+Breaking, an environment apart, such as `preview` or `staging`, no longer inherits a secret of the account's Secrets Store nor
+a client certificate: they have one value, so a Preview that read production's acted as production does. Its build names each
+one until `environments.<name>.env` declares the environment's own, or `false` to leave it out, as with a database. One error
+now names every binding to declare. See [Bindings per environment](docs/guides/bindings.md#bindings-per-environment).
+
 Breaking, a queue carries its Worker's name, as a Workflow does: `queues/reminders.ts` of a service named `orders` consumes
 `orders-reminders`, and `orders-staging-reminders` in an environment named `staging`. Two services of an account no longer
 share a queue because their files have the same name. A queue that exists already keeps its name when `env` binds it:

@@ -344,14 +344,15 @@ binding reaches it on your machine.
 An environment under `environments`, such as `preview` or `staging`, starts from the shared `env`. Its build
 refuses a shared binding that would reach production's data, and names the key to declare:
 
-| Shared binding                                                                             | In the environment                                                                                  |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| KV, D1 or R2 without an id or a name                                                       | Kept: the deployment creates one for that environment.                                              |
-| R2 with a name                                                                             | Kept as `<name>-<environment>`.                                                                     |
-| One of the Worker's own Durable Object classes or entrypoints                              | Kept: it reaches the environment's own.                                                             |
-| Another Worker's `fetch`                                                                   | Kept: that Worker checks the token's audience.                                                      |
-| Secrets, plain values, rate limiters, Workers AI, Browser Run and others that hold no data | Kept as they are.                                                                                   |
-| Any other: a KV, D1 or Hyperdrive id, a queue, a Workflow, another Worker's entrypoint     | Refused until `environments.<name>.env` declares the environment's own, or `false` to leave it out. |
+| Shared binding                                                                         | In the environment                                                                                  |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| KV, D1 or R2 without an id or a name                                                   | Kept: the deployment creates one for that environment.                                              |
+| R2 with a name                                                                         | Kept as `<name>-<environment>`.                                                                     |
+| One of the Worker's own Durable Object classes or entrypoints                          | Kept: it reaches the environment's own.                                                             |
+| Another Worker's `fetch`                                                               | Kept: that Worker checks the token's audience.                                                      |
+| Worker secrets, plain values, rate limiters, Workers AI and others that hold no data   | Kept as they are.                                                                                   |
+| A secret of the account's Secrets Store, a client certificate, a private network       | Refused, as below: each is production's, whoever binds it.                                          |
+| Any other: a KV, D1 or Hyperdrive id, a queue, a Workflow, another Worker's entrypoint | Refused until `environments.<name>.env` declares the environment's own, or `false` to leave it out. |
 
 ```ts
 environments: {
@@ -364,8 +365,21 @@ environments: {
 },
 ```
 
-A Worker secret is inherited by name, with a value of its own. The secrets of `secretsStore` are inherited with their value:
-an environment that states its own `secretsStore` reads only those, from the same store or another.
+A Worker secret is inherited by name, with a value of its own. A secret of the account's Secrets Store has one value, which
+production reads, so an environment declares its own under each name of `secretsStore`:
+
+```ts
+environments: {
+  preview: {
+    env: {
+      PAYMENTS_KEY: bindings.secretsStoreSecret({ storeId: '<store id>', secretName: 'PAYMENTS_KEY_PREVIEW' }),
+      EMAIL_KEY: false,
+    },
+  },
+},
+```
+
+An environment that states a `secretsStore` of its own reads only the secrets that one names.
 
 A binding to one of the Worker's own classes always targets the deployed Worker, even from its own Preview. So
 in a Preview Nube takes those classes from the Worker's own exports and hands them over under the same names in
