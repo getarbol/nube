@@ -7,6 +7,7 @@ import { existsSync, lstatSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import type { ApplicationConfiguration } from '../../core/application/builder';
+import type { AuthOptions } from '../../core/application/handler';
 import type { CorsOptions } from '../../core/http/cors';
 import type { TokenPolicy } from '../../core/identity/admission';
 import type { OwnExports } from '../../workers/runtime';
@@ -53,7 +54,7 @@ export interface ProjectOptions {
     ApplicationConfiguration<unknown>,
     'errors' | 'tokens' | 'telemetry' | 'capture' | 'mcp' | 'rateLimit' | 'meter' | 'features' | 'access'
   > & {
-    tokens: Omit<TokenPolicy, 'principal' | 'apiKey' | 'challenge' | 'resources' | 'resourceMetadataUrl'>;
+    tokens: Omit<TokenPolicy, keyof AuthOptions>;
     /** The rate limiting binding's name, which the generated application checks against `Env`. */
     rateLimit?: { binding: string; retryAfter?: number };
     /**

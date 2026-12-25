@@ -141,6 +141,11 @@ Added, `apiKey` receives `context.expected`, as `accessToken` does: the issuer a
 opaque access token whose own service says for whom it was issued. Code that calls the `apiKey` of an entry itself hands it the whole
 `context`. See [Admit an API key](docs/guides/authentication-and-scopes.md#admit-an-api-key).
 
+Added, `issuerScopes` in `defineAuth`: scopes of the issuer's own that a client has to ask for beside yours, such as one that puts the
+organization in its token. The protected-resource metadata and every challenge name them, since an MCP client asks for what those name
+and for nothing else, and no caller needs to hold one. Before, that took a `challenge` and `resources` of your own. See
+[OAuth discovery](docs/guides/authentication-and-scopes.md#oauth-discovery).
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

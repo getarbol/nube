@@ -13,7 +13,7 @@ import type { BackgroundContext } from '../observability/telemetry';
 import { refuseMismatch } from '../schemas/issues';
 import { checkAccessToken, isJwtShaped, namesIssuer, principalOf } from './access-tokens';
 import type { AccessTokenPolicy } from './access-tokens';
-import { httpsIdentifier } from './oauth';
+import { httpsIdentifier, isScopeToken } from './oauth';
 import type { OAuthResource } from './oauth';
 import { Refused, TokenPrincipal, isRefused, takesCredential } from './principal';
 import type { Admitted, Claims, Credential, Principal } from './principal';
@@ -128,6 +128,11 @@ export interface TokenPolicy<E = unknown> {
     context: AccessTokenContext<E>
   ) => Admitted | Refused | null | Promise<Admitted | Refused | null>;
   /**
+   * Scopes of the issuer's own that a client asks for beside the operations', such as the one that puts the organization in
+   * its token. The metadata and the challenges name them. No caller needs to hold one: that is what an operation's scopes say.
+   */
+  issuerScopes?: readonly string[];
+  /**
    * The protected-resource metadata URL a 401 challenge names, `WWW-Authenticate: Bearer
    * resource_metadata="…"`, when it is not the default document below the base path: a URL, a function of the
    * request that answers one, or `null` for a plain `Bearer` challenge. Set it when the API and its OAuth
@@ -175,7 +180,7 @@ const checkMachinePolicy = (machine: MachineTokenPolicy, issuer: string | undefi
  * set address that is no HTTPS URL, or a malformed development token.
  */
 export const checkTokenPolicy = (policy: TokenPolicy<never>): void => {
-  const { audience, issuer, jwksUri, development, machine } = policy;
+  const { audience, issuer, jwksUri, development, machine, issuerScopes = [] } = policy;
   if (machine !== undefined) {
     checkMachinePolicy(machine, issuer);
   }
@@ -186,6 +191,20 @@ export const checkTokenPolicy = (policy: TokenPolicy<never>): void => {
   refuse(
     policy.accessToken && (policy.principal || machine),
     'accessToken answers who calls by itself: leave out principal and tokens.machine.'
+  );
+  refuse(
+    !Array.isArray(issuerScopes) || !issuerScopes.every(isScopeToken),
+    'issuerScopes lists scopes of who issues the tokens, such as profile, each one without spaces or quotes.'
+  );
+  // A resource should not name it: a refresh token is between the client and the issuer
+  // (modelcontextprotocol.io/specification/2026-07-28/basic/authorization, read 2026-12-25).
+  refuse(
+    issuerScopes.includes('offline_access'),
+    'issuerScopes takes no offline_access: a client asks for it by itself, when the issuer offers it.'
+  );
+  refuse(
+    issuerScopes.length && !issuer && !policy.resources,
+    `No client knows whom to ask for ${issuerScopes.join(', ')}, of issuerScopes: state tokens.issuer in nube.config.ts.`
   );
   refuse(
     audience !== undefined && !isHttpsUrl(audience),

@@ -37,16 +37,18 @@ OAuth discovery.
 ### Extend verification in code
 
 Code lives in `verifier.ts` at the project root. Its default export is
-`defineAuth({ principal?, apiKey?, challenge?, resourceMetadataUrl?, resources? })`.
+`defineAuth({ principal?, accessToken?, apiKey?, issuerScopes?, challenge?, resourceMetadataUrl?, resources? })`.
 The issuer, its keys and the audience stay in `nube.config.ts`: naming one here throws.
 
 | Need | Use | What still runs |
 | --- | --- | --- |
 | The issuer names its organization, scopes or client in claims of its own | `principal(claims, context)` returns a `TokenPrincipal`, or refuses | Signature, issuer, audience and expiry, before your mapping |
 | A credential that is not a JWT: an API key, an opaque token another service introspects | `apiKey(key, context)` returns a `TokenPrincipal` with optional `claims`, or refuses | Scope admission. A JWT never reaches it, and the issuer still verifies every JWT |
+| Tokens of several issuers, or a provider that must be asked about each one | `accessToken(token, context)` answers as `apiKey` does | Scope admission. It replaces the whole check, `principal` and `tokens.machine` |
 
 Each refuses with `null`, or with `{ refused: 'tenant' }` to say why in the log alone: a lowercase name you write, never
-the value of a claim.
+the value of a claim. When the issuer has a scope of its own that a token needs, such as one that puts the organization in
+it, name it in `issuerScopes`: an MCP client asks for the scopes your metadata and challenges name and for no other.
 
 For opaque keys, `apiKey({ prefix, verify })` from `@arbol-ai/nube/api-key` adapts
 `verify(key, env)` to this callback. Caching is off unless you set `cacheTtlMs`.
@@ -63,7 +65,8 @@ empty and an operation with `conditionalScopes` or `credentials` answers `FORBID
 `apiKey` answers the caller, or refuses a key it does not know (401); a throw answers 503
 `UPSTREAM_UNAVAILABLE`, since the service that knows the key did not answer. It owns the key's
 whole policy: check it with the service that issued it or against a digest you keep, and check
-expiry and tenant yourself. For an opaque access token, also refuse an audience that is not in `context.expected.audience`. The key is never forwarded as `authority.token`. Every credential
+expiry and tenant yourself. For an opaque access token, also refuse an audience that is not in
+`context.expected.audience`. The key is never forwarded as `authority.token`. Every credential
 arrives as `Authorization: Bearer`. The [authentication guide](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#admit-an-api-key)
 has both `defineAuth` examples, and
 [Connect your identity provider](https://github.com/getarbol/nube/blob/main/docs/guides/identity-providers.md#provider-notes) shows `principal` and

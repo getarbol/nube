@@ -252,7 +252,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
     const text = format === 'json' ? JSON.stringify(contract(origin)) : yamlText(contract(origin));
     return keepLatest(texts, CONTRACT_TEXTS_KEPT, key, text);
   };
-  /** RFC 9728 metadata of one resource at an origin: the scopes of the operations it serves, and the transports'. */
+  /** RFC 9728 metadata of one resource at an origin: the scopes of the operations it serves, the transports' and the issuer's. */
   const metadata = (
     origin: string,
     resource: string,
@@ -267,6 +267,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
       ...new Set([
         ...operations.filter(([, op]) => served(op)).flatMap(([, op]) => operationScopes(op)),
         ...extra,
+        ...(manifest.tokens.issuerScopes ?? []),
       ]),
     ],
     ...resourceDocumentation(origin),

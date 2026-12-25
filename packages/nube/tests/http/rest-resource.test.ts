@@ -24,6 +24,7 @@ import { authJwt } from '../../src/auth-jwt';
 import { bindRoute } from '../../src/bind';
 import { registerOperation } from '../../src/core/application/builder';
 import { isJwtShaped } from '../../src/core/identity/access-tokens';
+import { mcp } from '../../src/mcp';
 import { createTestHandler } from '../../src/testing';
 
 const ORIGIN = 'https://records.example.test';
@@ -352,6 +353,47 @@ it("points a REST route's challenge at the REST resource", async () => {
   expect(plain.headers.get('www-authenticate')).toBe(
     `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource", scope="${RECORDS_READ}"`
   );
+});
+
+it("names the issuer's own scopes to whoever asks for a token, and asks no caller for them", async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const verifier = defineAuth({ issuerScopes: ['organization'], principal: presenting });
+  const tokens = { issuer: ISSUER, ...verifier };
+  const dispatch = createHttpHandler(application(tokens, null, ['consent']), {
+    basePath: '/api',
+    transports: [mcp({ scope: false })],
+  });
+  const metadata = `${ORIGIN}/.well-known/oauth-protected-resource`;
+  for (const url of [metadata, `${metadata}/mcp`, `${metadata}/api`]) {
+    const described = (await (await dispatch(new Request(url), {})).json()) as { scopes_supported: string[] };
+    expect(described.scopes_supported).toEqual([RECORDS_READ, 'organization']);
+  }
+  const without = async (path: string) =>
+    (await dispatch(new Request(`${ORIGIN}${path}`), {})).headers.get('www-authenticate');
+  expect(await without('/api/v1/records')).toMatch(/, scope="records:records:read organization"$/);
+  // An MCP server that needs no scope of its own still says what its client asks the issuer for.
+  expect(await without('/mcp')).toMatch(/, scope="organization"$/);
+  const presented = async (claims: Claims) => await call(await accessToken(claims), dispatch);
+  const lacking = await presented({ came_by: 'consent', scope: 'openid' });
+  expect(lacking.status).toBe(403);
+  expect(lacking.headers.get('www-authenticate')).toMatch(
+    /^Bearer error="insufficient_scope", scope="records:records:read organization", /
+  );
+  expect(await lacking.text()).not.toContain('organization');
+  // No scope would admit it, so the answer names none.
+  expect((await presented({ came_by: 'session' })).headers.get('www-authenticate')).toBeNull();
+  expect((await presented({ came_by: 'consent' })).status).toBe(200);
+});
+
+it("refuses an issuer's scope that no challenge can name, or that is the client's own matter, or nobody's", () => {
+  const stating = (issuerScopes: unknown) => () =>
+    application({ issuer: ISSUER, issuerScopes: issuerScopes as string[] });
+  expect(stating(['openid profile'])).toThrow(/^issuerScopes lists scopes of who issues the tokens/);
+  expect(stating(['a"b'])).toThrow(TypeError);
+  expect(stating('profile')).toThrow(/^issuerScopes lists scopes/);
+  expect(stating(['profile', 'offline_access'])).toThrow(/^issuerScopes takes no offline_access/);
+  expect(stating([])).not.toThrow();
+  expect(() => application({ issuerScopes: ['organization'] })).toThrow(/state tokens\.issuer/);
 });
 
 it('admits a token for the REST resource or a configured audience, and no other', async () => {

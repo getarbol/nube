@@ -390,10 +390,11 @@ const createProblems = <E, C, O extends Record<string, OperationShape>>(
       return policyChallenge;
     }
     const metadata = metadataUrl(context);
-    const scopePart = scopes?.length ? `scope="${scopes.join(' ')}"` : undefined;
-    if (status === 403 && scopePart) {
+    // A client asks for what a challenge names and nothing else, so it names the issuer's own scopes too.
+    const asked = [...(scopes ?? []), ...(manifest.tokens.issuerScopes ?? [])].join(' ');
+    if (status === 403 && scopes?.length) {
       const metadataPart = metadata === null ? '' : `, resource_metadata="${metadata}"`;
-      return `Bearer error="insufficient_scope", ${scopePart}${metadataPart}`;
+      return `Bearer error="insufficient_scope", scope="${asked}"${metadataPart}`;
     }
     if (status !== 401) {
       return undefined;
@@ -401,7 +402,7 @@ const createProblems = <E, C, O extends Record<string, OperationShape>>(
     const parts = [
       ...(context.request.headers.has('authorization') ? ['error="invalid_token"'] : []),
       ...(metadata === null ? [] : [`resource_metadata="${metadata}"`]),
-      ...(scopePart ? [scopePart] : []),
+      ...(asked ? [`scope="${asked}"`] : []),
     ];
     return parts.length ? `Bearer ${parts.join(', ')}` : 'Bearer';
   };

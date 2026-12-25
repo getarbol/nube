@@ -434,7 +434,7 @@ The Worker publishes RFC 9728 protected-resource metadata, which names `authoriz
   as its resource, the same authorization server and the scopes of the HTTP operations, and a 401 or
   `insufficient_scope` 403 on a route names it in `resource_metadata`.
 - A 401 or `insufficient_scope` 403 also names, in `scope`, the scopes the operation requires, so a
-  client asks for those first (RFC 6750 and MCP's scope challenge).
+  client asks for those first (RFC 6750 and MCP's scope challenge). With `issuerScopes`, below, it names those too.
 - A web app publishes its own OAuth client as a Client ID Metadata Document at `/oauth/client.json`:
   `client_id` is that URL at the origin the request reached, a public client with PKCE
   (`token_endpoint_auth_method: none`) whose `redirect_uris` are `<origin>/callback`, or each of
@@ -457,6 +457,19 @@ default one, by absolute path at or below `/.well-known/oauth-protected-resource
 `resourceMetadataUrl`, the URL a 401 challenge names, or `null` for a plain `Bearer` challenge; and
 `challenge(failure, context)`, the `WWW-Authenticate` value of a 401 or 403. They change what clients are told, never who is admitted. For MCP clients see
 [MCP](mcp.md#connect-an-oauth-client).
+
+An MCP client asks the issuer for the scopes your service names and for no other. When the issuer has a scope of its own that the
+token needs, such as one that puts the organization in it, name it in `issuerScopes`:
+
+```ts
+// verifier.ts
+import { defineAuth } from '@arbol-ai/nube';
+
+export default defineAuth({ issuerScopes: ['organization'] });
+```
+
+The metadata and every challenge list it after the scopes of the operations, and no caller needs to hold it. The documents of
+`resources` list what each one states. The build refuses `offline_access` there: a client asks for it by itself.
 
 ## Check one resource
 
