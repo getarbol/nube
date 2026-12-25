@@ -393,7 +393,7 @@ describe('answers that decide nothing', () => {
 describe('the credential', () => {
   const tokensAsked = () => auth0.asked.filter((question) => question === 'POST /oauth/token').length;
 
-  it('is asked for again before it expires, and after a failure', async () => {
+  it('is asked for again before it expires, and after it was refused', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const provider = providerOf();
     const ask = async () => await provider.evaluate(asking('edit', atlas), contextOf());
@@ -409,6 +409,23 @@ describe('the credential', () => {
     instead = () => undefined;
     await ask();
     expect(tokensAsked()).toBe(3);
+  });
+
+  it.each([
+    [400, 1],
+    [429, 1],
+    [500, 1],
+    [401, 2],
+    [403, 2],
+  ])('is let go of when a store answers %i to it, or kept: %i asked for', async (status, count) => {
+    const provider = providerOf();
+    const ask = async () => await provider.evaluate(asking('edit', atlas), contextOf());
+    await ask();
+    instead = (url) => (url.endsWith('/batch-check') ? new Response(null, { status }) : undefined);
+    await expect(ask()).rejects.toThrow(String(status));
+    instead = () => undefined;
+    await ask();
+    expect(tokensAsked()).toBe(count);
   });
 
   it('is a key for an OpenFGA server of your own, or none for one on this machine', async () => {

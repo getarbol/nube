@@ -112,21 +112,19 @@ export const createFgaClient = () => {
         body: JSON.stringify({ ...body, ...commonOf(asked, modelId) }),
       };
       const url = `${base}/stores/${encodeURIComponent(storeId)}/${path}`;
-      try {
-        // A question changes nothing, and a write ends the same when it is repeated.
-        const asking = { absent: [400], repeat: true };
-        const answer = await askService(url, { ...sent, headers, signal }, asking);
-        if (!answer) {
-          throw new ProjectError(
-            `${new URL(base).host} answered 400 to ${asked}. The authorization model declares user, or service for a machine that calls, and each type of access.ts with organization, its actions and its roles as relations.`
-          );
-        }
-        return answer;
-      } catch (error) {
-        // Whatever was wrong, the next request asks with a token of its own.
-        tokens.delete(`${base} ${clientId}`);
-        throw error;
+      // A question changes nothing, and a write ends the same when it is repeated.
+      const answer = await askService(
+        url,
+        { ...sent, headers, signal },
+        // Any other failure says nothing of the token, which every other request asks with too.
+        { absent: [400], repeat: true, onCredentialRefused: () => tokens.delete(`${base} ${clientId}`) }
+      );
+      if (!answer) {
+        throw new ProjectError(
+          `${new URL(base).host} answered 400 to ${asked}. The authorization model declares user, or service for a machine that calls, and each type of access.ts with organization, its actions and its roles as relations.`
+        );
       }
+      return answer;
     };
   };
 };

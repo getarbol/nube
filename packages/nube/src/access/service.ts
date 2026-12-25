@@ -53,11 +53,24 @@ const refusalOf = (host: string, status: number): Error => {
   return new ProjectError(`${message}${advice}`);
 };
 
+/** How a service is asked, beside the request itself. */
+interface Asking {
+  /** The statuses that say there is nothing there, which answer `null`. */
+  absent?: readonly number[];
+  /**
+   * Whether to ask once more, within the same time, when the service is out of reach. A GET is by default. A POST says
+   * so when it changes nothing, and whoever asks again on its own says not to.
+   */
+  repeat?: boolean | undefined;
+  /** Told that the service does not take the credential, for whoever keeps one to let go of it. */
+  onCredentialRefused?: () => void;
+}
+
 /** Asks once. A service out of reach throws `OutOfReachError`, unless the time to answer is over. */
 const askOnce = async (
   url: string,
   init: ServiceRequest,
-  absent: readonly number[]
+  { absent = [], onCredentialRefused }: Asking
 ): Promise<ServiceAnswer> => {
   const { host } = new URL(url);
   const response = await fetch(url, { ...init, redirect: 'manual' }).catch((error: unknown) => {
@@ -70,6 +83,9 @@ const askOnce = async (
   }
   if (!response.ok) {
     await response.body?.cancel();
+    if (REFUSES_CREDENTIAL.has(response.status)) {
+      onCredentialRefused?.();
+    }
     throw refusalOf(host, response.status);
   }
   if (response.status === 204) {
@@ -88,17 +104,6 @@ const askOnce = async (
   return answer.value;
 };
 
-/** How a service is asked, beside the request itself. */
-interface Asking {
-  /** The statuses that say there is nothing there, which answer `null`. */
-  absent?: readonly number[];
-  /**
-   * Whether to ask once more, within the same time, when the service is out of reach. A GET is by default. A POST says
-   * so when it changes nothing, and whoever asks again on its own says not to.
-   */
-  repeat?: boolean | undefined;
-}
-
 /**
  * The JSON object a service answers with a success, or `null` for a status in `absent`. Any other answer throws: the
  * service did not decide.
@@ -106,13 +111,13 @@ interface Asking {
 export const askService = async (
   url: string,
   init: ServiceRequest,
-  { absent = [], repeat = (init.method ?? 'GET') === 'GET' }: Asking = {}
+  { repeat = (init.method ?? 'GET') === 'GET', ...asking }: Asking = {}
 ): Promise<ServiceAnswer> => {
   try {
-    return await askOnce(url, init, absent);
+    return await askOnce(url, init, asking);
   } catch (error) {
     if (repeat && error instanceof OutOfReachError) {
-      return await askOnce(url, init, absent);
+      return await askOnce(url, init, asking);
     }
     throw error;
   }
