@@ -113,5 +113,7 @@ handler: async ({ auth, env, input, errors }) => {
   every link made before stops working.
 - A browser shows PDF, audio, video and common images. Anything else is downloaded and could not run if it were opened,
   so an HTML or SVG file someone uploaded is no page of your site.
+- A browser keeps the file for a minute, and no cache shared with others keeps it, whatever `Cache-Control` was stored with it.
+  One that asks again while the link works and has the current file gets a `304`.
 - A player gets the part it asks for (`Range`), and `HEAD` answers the headers alone.
 - The bucket needs no public address. Do not turn one on.

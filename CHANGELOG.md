@@ -387,6 +387,9 @@ Fixed, the build of a web app no longer prints a warning about `output.codeSplit
 Fixed, the MCP server card and the OAuth client document answer `304` to a caller that has the current copy when its tag is weak, as
 Cloudflare makes it when it compresses an answer, or comes in a list. They compared it as text.
 
+Changed, a file that `privateFiles` serves always answers `Cache-Control: private, max-age=60`, whatever was stored with it, and a
+browser that asks again and has the current file gets a `304`. See [Link to a private file](docs/guides/files.md#link-to-a-private-file).
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

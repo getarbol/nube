@@ -6,6 +6,7 @@
 import { jwtVerify, SignJWT } from 'jose';
 
 import type { RegisteredEnv } from '../core/application/handler';
+import { hasCurrentCopy } from '../core/http/entity-tags';
 import { mediaType } from '../core/http/json';
 import { ProjectError } from '../core/internal/checks';
 import type { SignedUrl } from '../core/schemas/fields';
@@ -56,16 +57,18 @@ const partOf = (
   return { start, end: Math.min(start + (range.length ?? size - start), size) - 1 };
 };
 
-/** The headers of a file: its own, and those that keep it from running, being cached by others or leaking its link. */
+/**
+ * The headers of a file: those stored with it, and over them the ones that keep it from running, being cached by others or
+ * leaking its link.
+ */
 const headersOf = (stored: R2Object): Headers => {
-  const headers = new Headers({
-    'accept-ranges': 'bytes',
-    'cache-control': 'private, max-age=60',
-    etag: stored.httpEtag,
-    'referrer-policy': 'no-referrer',
-    'x-content-type-options': 'nosniff',
-  });
+  const headers = new Headers();
   stored.writeHttpMetadata(headers);
+  headers.set('accept-ranges', 'bytes');
+  headers.set('cache-control', 'private, max-age=60');
+  headers.set('etag', stored.httpEtag);
+  headers.set('referrer-policy', 'no-referrer');
+  headers.set('x-content-type-options', 'nosniff');
   if (!SHOWN.test(mediaType(headers.get('content-type')) ?? '')) {
     headers.set('content-disposition', 'attachment');
     headers.set('content-security-policy', "default-src 'none'; sandbox");
@@ -135,6 +138,10 @@ export const privateFiles = <E = RegisteredEnv>({
         return new Response(null, { status: 404 });
       }
       const headers = headersOf(stored);
+      if (hasCurrentCopy(request, stored.httpEtag)) {
+        await opened?.body.cancel();
+        return new Response(null, { headers, status: 304 });
+      }
       const part = opened ? partOf(opened, request.headers.get('range')) : undefined;
       headers.set('content-length', String(part ? part.end - part.start + 1 : stored.size));
       if (part) {

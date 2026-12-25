@@ -7,14 +7,19 @@ import { privateFiles } from '../../src/files';
 const SECRET = 'a-secret-of-at-least-32-characters';
 
 /** A bucket in memory, answering a range as R2 does. */
-const bucketOf = (stored: Record<string, { type: string; text: string }>) => {
+const bucketOf = (stored: Record<string, { type: string; text: string; caching?: string }>) => {
   const describeFile = (key: string) => {
     const file = stored[key];
     return (
       file && {
         httpEtag: '"etag"',
         size: file.text.length,
-        writeHttpMetadata: (headers: Headers) => headers.set('content-type', file.type),
+        writeHttpMetadata: (headers: Headers) => {
+          headers.set('content-type', file.type);
+          if (file.caching) {
+            headers.set('cache-control', file.caching);
+          }
+        },
       }
     );
   };
@@ -28,7 +33,7 @@ const bucketOf = (stored: Record<string, { type: string; text: string }>) => {
       const asked = from ? { offset: Number(from), length: last - Number(from) + 1 } : { suffix: Number(to) };
       const part = from || to ? asked : { offset: 0, length: size };
       const start = from || !to ? Number(from) : size - Number(to);
-      const body = file?.text.slice(start, from && to ? last + 1 : size);
+      const { body } = new Response(file?.text.slice(start, from && to ? last + 1 : size));
       return Promise.resolve(file ? { ...describeFile(key), body, range: part } : null);
     },
   } as unknown as R2Bucket;
@@ -37,6 +42,7 @@ const bucketOf = (stored: Record<string, { type: string; text: string }>) => {
 const media = bucketOf({
   'org_1/photo': { type: 'image/png', text: '0123456789' },
   'org_1/page': { type: 'text/html', text: '<script>' },
+  'org_1/scan': { type: 'application/pdf', text: '%PDF', caching: 'public, max-age=31536000' },
 });
 const files = privateFiles<undefined>({
   buckets: () => ({ media }),
@@ -81,6 +87,30 @@ describe('privateFiles', () => {
     const head = await open(url, { method: 'HEAD' });
     expect([head.status, head.headers.get('content-length'), await head.text()]).toEqual([200, '10', '']);
     expect((await open(url, { method: 'POST' })).status).toBe(405);
+  });
+
+  it('answers a file as private, whatever was stored with it', async () => {
+    const { url } = await files.link(undefined, { bucket: 'media', key: 'org_1/scan' });
+    for (const method of ['GET', 'HEAD']) {
+      expect((await open(url, { method })).headers.get('cache-control')).toBe('private, max-age=60');
+    }
+  });
+
+  it('answers 304 to a browser that has the file, while its link works', async () => {
+    const { expiresAt, url } = await files.link(undefined, { bucket: 'media', key: 'org_1/scan' });
+    const held = { 'if-none-match': 'W/"etag"' };
+    for (const init of [
+      { headers: held },
+      { headers: held, method: 'HEAD' },
+      { headers: { ...held, range: 'bytes=0-1' } },
+    ]) {
+      const again = await open(url, init);
+      expect([again.status, again.headers.get('etag'), await again.text()]).toEqual([304, '"etag"', '']);
+      expect(again.headers.get('cache-control')).toBe('private, max-age=60');
+    }
+    expect((await open(url, { headers: { 'if-none-match': '"older"' } })).status).toBe(200);
+    vi.useFakeTimers({ now: new Date(expiresAt).getTime() + 1000 });
+    expect((await open(url, { headers: held })).status).toBe(404);
   });
 
   it('downloads what a browser would run', async () => {
