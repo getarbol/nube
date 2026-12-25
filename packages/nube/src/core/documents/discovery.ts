@@ -301,7 +301,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
       return metadataDocument(protectedResourceMetadata(resource, env, manifest.title));
     }
     const describesRest = path === paths.restMetadata;
-    const local = localPath(path);
+    const local = belowBase(path);
     if (!describesRest && local !== METADATA_PATH && local !== `${METADATA_PATH}/mcp`) {
       return null;
     }
@@ -318,7 +318,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
   };
 
   /** `path` below the base path: discovery answers at the origin's root and keeps its own. */
-  const localPath = (path: string): string | null =>
+  const belowBase = (path: string): string | null =>
     path.startsWith('/.well-known/') ? path : paths.local(path);
 
   /** One of the Markdown references for agents, or null when `local` names none this Worker serves. */
@@ -351,7 +351,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
   /** One of the API's GET documents by its absolute path, at the origin the request reached. */
   const documentAt = (path: string, env: E, origin: string): Response | Failure | null => {
     const resource = resourceAt(path, env, origin);
-    const local = localPath(path);
+    const local = belowBase(path);
     if (resource || local === null) {
       return resource;
     }
