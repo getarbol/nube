@@ -35,6 +35,8 @@ const SCHEMA_SLOTS = [...SCHEMA_LISTS, 'items', 'prefixItems', 'additionalProper
 const SCHEMA_KEYWORDS: ReadonlySet<string> = new Set([...Object.keys(SCHEMA_MAPS), ...SCHEMA_SLOTS]);
 /** The keywords that hold data, never schemas: a `secret` inside one is the data's own. */
 const DATA_KEYWORDS: ReadonlySet<string> = new Set(['const', 'default', 'enum', 'example', 'examples']);
+/** Whether a keyword holds data: one of those, or a note of the project. What is below it is no schema, whatever it is called. */
+export const holdsData = (keyword: string): boolean => DATA_KEYWORDS.has(keyword) || keyword.startsWith('x-');
 
 /** The pattern of a key that is any text. TypeBox writes `^.*$`, which leaves out a key with a line break. */
 export const ANY_KEY = '';
@@ -169,7 +171,23 @@ const standardMap = (node: JsonSchema): JsonSchema => {
 };
 
 /**
- * A copy of a schema or a document as its readers get it: without the `secret` keyword, and each map as the standard
+ * A tuple as the standard writes one: a schema for each position in `prefixItems`, and in `items` what follows them.
+ * TypeBox writes them in `items` and `additionalItems`, which JSON Schema 2020-12 has not.
+ */
+const standardTuple = (node: JsonSchema): JsonSchema => {
+  if (!Array.isArray(node.items)) {
+    return node;
+  }
+  const { items: positions, additionalItems, ...rest } = node;
+  return {
+    ...rest,
+    ...(positions.length ? { prefixItems: positions } : {}),
+    ...(additionalItems === undefined ? {} : { items: additionalItems }),
+  };
+};
+
+/**
+ * A copy of a schema or a document as its readers get it: without the `secret` keyword, and each map and tuple as the standard
  * writes one. `named` is whether the keys are the names of schemas, one of which may be `secret`.
  */
 const published = (node: unknown, named = false): unknown => {
@@ -183,14 +201,9 @@ const published = (node: unknown, named = false): unknown => {
     return Object.fromEntries(Object.entries(node).map(([name, schema]) => [name, published(schema)]));
   }
   return Object.fromEntries(
-    Object.entries(standardMap(node))
+    Object.entries(standardTuple(standardMap(node)))
       .filter(([key, held]) => !(key === 'secret' && held === true))
-      .map(([key, held]) => [
-        key,
-        DATA_KEYWORDS.has(key) || key.startsWith('x-')
-          ? held
-          : published(held, Object.hasOwn(SCHEMA_MAPS, key)),
-      ])
+      .map(([key, held]) => [key, holdsData(key) ? held : published(held, Object.hasOwn(SCHEMA_MAPS, key))])
   );
 };
 
@@ -299,7 +312,9 @@ const replaceReferences = (value: unknown, replace: (reference: string) => strin
  * document is a local `#/components/schemas/<name>` pointer.
  */
 export const bundleSchemas = (
-  sources: readonly unknown[]
+  sources: readonly unknown[],
+  /** What each source is, for a refusal to name: `the output of "getNote"`. */
+  names: readonly string[] = []
 ): {
   values: unknown[];
   components: Record<string, unknown>;
@@ -307,8 +322,10 @@ export const bundleSchemas = (
   const schemas = sources.map((source) => published(source));
   const ids = schemaIds(schemas);
   const components: Record<string, unknown> = {};
-  /** The one shape each `$id` names, as canonical JSON. */
-  const shapes = new Map<string, string>();
+  /** The one shape each `$id` names, as canonical JSON, and the source it was first found in. */
+  const shapes = new Map<string, { shape: string; source: number }>();
+  /** The source being rewritten. */
+  let source = 0;
   /** Whether a reference waits for every definition to be known. Most schemas hold none, and are copied once. */
   let awaitsDefinition = false;
 
@@ -333,14 +350,15 @@ export const bundleSchemas = (
     const shaped = rewrite(constraints, new Map([...scope, [id, self]]));
     const shape = canonical(shaped);
     const known = shapes.get(id);
-    if (known !== undefined && known !== shape) {
+    if (known !== undefined && known.shape !== shape) {
+      const places = [...new Set([names[known.source], names[source]])].filter(Boolean).join(' and in ');
       throw new TypeError(
-        `Two different schemas are named "${id}", and a $id is one type of OpenAPI and every SDK. Share one schema, or name the other after what it is, such as { $id: "${id}Summary" }.`
+        `Two different schemas are named "${id}"${places && `, in ${places}`}, and a $id is one type of OpenAPI and every SDK. Share one schema, or name the other after what it is, such as { $id: "${id}Summary" }.`
       );
     }
     const target = `#/components/schemas/${id}`;
     if (known === undefined) {
-      shapes.set(id, shape);
+      shapes.set(id, { shape, source });
       components[id] = replaceReferences(shaped, (reference) => (reference === self ? target : reference));
     }
     // JSON Schema 2020-12 and OpenAPI 3.1 allow annotations beside a reference.
@@ -381,7 +399,10 @@ export const bundleSchemas = (
     return rewrittenRecord;
   };
 
-  const rewritten = schemas.map((source) => rewrite(source, new Map()));
+  const rewritten = schemas.map((schema, index) => {
+    source = index;
+    return rewrite(schema, new Map());
+  });
   /**
    * A pending reference as the one component its name has once every variant is known; refused when the name
    * has several shapes or none.

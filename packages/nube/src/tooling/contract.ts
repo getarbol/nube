@@ -16,6 +16,7 @@ import type { ErrorDefinition } from '../core/errors/errors';
 import { clientMethod } from '../core/http/names';
 import { problemType } from '../core/http/problems';
 import { isRecord } from '../core/internal/checks';
+import { holdsData } from '../core/schemas/bundle';
 import { wireInput } from '../core/schemas/input';
 import { workersStandIn } from './create';
 import { messagesModule } from './messages';
@@ -162,7 +163,7 @@ export const inputRules = (schema: unknown): unknown => {
       .map(([keyword, value]) =>
         NAMED.has(keyword) && isRecord(value)
           ? [keyword, Object.fromEntries(Object.entries(value).map(([name, one]) => [name, inputRules(one)]))]
-          : [keyword, inputRules(value)]
+          : [keyword, holdsData(keyword) ? value : inputRules(value)]
       )
   );
 };

@@ -200,13 +200,21 @@ it('gives the browser the rules of an input without the words about them', () =>
   const input = t.Object({
     title: t.String({ description: 'The title readers see.', examples: ['Groceries'], maxLength: 120 }),
     tags: t.Array(t.String({ title: 'Tag', pattern: '^[a-z]+$' }), { description: 'Its tags.' }),
+    // The default is data, whose fields may have the name of a word about a schema.
+    look: t.Object({ title: t.String() }, { default: { title: 'Untitled' } }),
   });
   expect(inputRules(input)).toStrictEqual({
     type: 'object',
-    required: ['title', 'tags'],
+    required: ['title', 'tags', 'look'],
     properties: {
       title: { type: 'string', maxLength: 120 },
       tags: { type: 'array', items: { type: 'string', pattern: '^[a-z]+$' } },
+      look: {
+        type: 'object',
+        required: ['title'],
+        properties: { title: { type: 'string' } },
+        default: { title: 'Untitled' },
+      },
     },
   });
 });

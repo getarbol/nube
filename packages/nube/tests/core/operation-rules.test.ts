@@ -261,10 +261,12 @@ describe('the schemas of an operation', () => {
 
   it('refuses two different schemas of one name, across operations, errors and events', () => {
     const other = t.Object({ title: t.String() }, { $id: 'Note' });
-    const sentence =
-      'Two different schemas are named "Note", and a $id is one type of OpenAPI and every SDK. Share one schema, or name the other after what it is, such as { $id: "NoteSummary" }.';
-    expect(() => buildPost({ output: { note: Note, other } })).toThrow(sentence);
-    expect(() => buildPost({ output: { note: Note }, events: { note: other } })).toThrow(sentence);
+    const sentence = (places: string) =>
+      `Two different schemas are named "Note", in ${places}, and a $id is one type of OpenAPI and every SDK. Share one schema, or name the other after what it is, such as { $id: "NoteSummary" }.`;
+    expect(() => buildPost({ output: { note: Note, other } })).toThrow(sentence(`the output of "listNotes"`));
+    expect(() => buildPost({ output: { note: Note }, events: { note: other } })).toThrow(
+      sentence(`the output of "listNotes" and in the events of "listNotes"`)
+    );
   });
 });
 

@@ -158,10 +158,18 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   // Compiling the router refuses ambiguous or overlapping path templates.
   createHttpRouteResolver(Object.values(operations));
   // A schema reference (TypeBox `Ref` or `Cyclic`) resolves, when the document bundles them, to one definition.
-  bundleSchemas([
-    ...Object.values(operations).flatMap((op) => [op.input, op.output, op.events]),
-    ...Object.values(errors.definitions).map((definition) => definition.dataSchema),
-  ]);
+  const schemas = [
+    ...Object.entries(operations).flatMap(([name, op]) =>
+      (['input', 'output', 'events'] as const).map((part) => [`the ${part} of "${name}"`, op[part]] as const)
+    ),
+    ...Object.values(errors.definitions).map(
+      (error) => [`the data of ${error.code}`, error.dataSchema] as const
+    ),
+  ];
+  bundleSchemas(
+    schemas.map(([, schema]) => schema),
+    schemas.map(([name]) => name)
+  );
   const leaking = Object.values(errors.definitions).find(
     ({ dataSchema, publicData }) => publicData && dataSchema && holdsSecrets(dataSchema)
   );
