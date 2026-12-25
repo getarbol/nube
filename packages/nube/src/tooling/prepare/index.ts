@@ -6,6 +6,8 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
+import { normalizePath } from 'vite';
+
 import type { ApplicationConfiguration } from '../../core/application/builder';
 import type { AuthOptions } from '../../core/application/handler';
 import type { CorsOptions } from '../../core/http/cors';
@@ -100,6 +102,8 @@ export interface PreparedProject {
   mode: string;
   /** Whether any generated module changed. */
   changed: boolean;
+  /** Each generated module of `.nube/`, by its path as Vite writes it: what the files say until another command prepares them. */
+  generated: ReadonlyMap<string, string>;
   /** The Durable Object modules, whose classes the Worker exports. */
   durableObjects: string[];
   /** The Workflow modules, whose classes the Worker exports, each with the schedule it states as a literal. */
@@ -348,6 +352,9 @@ export const prepareProject = (directory: string, mode: string, project: Project
     basePath: project.worker.http.basePath,
     mode,
     changed,
+    generated: new Map(
+      Object.entries(generated).map(([name, text]) => [normalizePath(join(output, name)), text])
+    ),
     durableObjects: files['durable-objects'].map(({ file }) => file),
     workflows: files.workflows.map(({ name, file }) => ({ name, file, cron: cronExpression(root, file) })),
     entrypoints: files.entrypoints.map(({ file }) => file),

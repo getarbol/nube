@@ -36,6 +36,11 @@ const emit = (root: string, name: string, content: string) => {
 
 /** An application of any project. */
 type Application = AppManifest<unknown, unknown, Record<string, OperationShape>>;
+/** What evaluating a project answers: its application, and the project's own files it is made of. */
+export interface LoadedProject {
+  app: Application;
+  files: readonly string[];
+}
 /** What loading an application needs of its preparation. */
 type LoadedFrom = Pick<PreparedProject, 'directory' | 'operations'>;
 
@@ -67,8 +72,8 @@ const located = (error: unknown, { directory, operations }: LoadedFrom): unknown
   return refusal;
 };
 
-/** The code of a project's modules as one, which imports the packages they import. */
-const bundled = async (entry: string, options: InlineConfig): Promise<string> => {
+/** A project's modules as one, which imports the packages they import. */
+const bundled = async (entry: string, options: InlineConfig): Promise<Rolldown.OutputChunk> => {
   // As `runnerImport` reads them: for development, unless the process says otherwise, and with no `.env` file.
   process.env.NODE_ENV ??= 'development';
   const built = await build({
@@ -83,8 +88,8 @@ const bundled = async (entry: string, options: InlineConfig): Promise<string> =>
       rolldownOptions: { treeshake: false, output: { codeSplitting: false } },
     },
   });
-  const [{ code }] = (built as Rolldown.RolldownOutput).output;
-  return code;
+  const [chunk] = (built as Rolldown.RolldownOutput).output;
+  return chunk;
 };
 
 /**
@@ -92,7 +97,7 @@ const bundled = async (entry: string, options: InlineConfig): Promise<string> =>
  * Vite answers one module at a time, which for a thousand routes takes several times what evaluating them does. When that
  * fails they are evaluated one by one, which says the file and the line of what is wrong.
  */
-export const loadProject = async (prepared: LoadedFrom): Promise<Application> => {
+export const loadProject = async (prepared: LoadedFrom): Promise<LoadedProject> => {
   const { directory: root } = prepared;
   const options: InlineConfig = {
     root,
@@ -102,32 +107,37 @@ export const loadProject = async (prepared: LoadedFrom): Promise<Application> =>
       alias: { 'cloudflare:workers': workersStandIn() },
     },
   };
-  const evaluate = async (module: string, plugins: Plugin[] = []): Promise<Application> => {
-    const loaded = await runnerImport<{ app: Application }>(module, { ...options, plugins });
-    return loaded.module.app;
+  const evaluate = async (file: string, plugins: Plugin[] = []): Promise<LoadedProject> => {
+    const { module, dependencies } = await runnerImport<{ app: Application }>(file, { ...options, plugins });
+    return { app: module.app, files: dependencies };
   };
   const entry = join(root, '.nube/app.ts');
   const whole = normalizePath(join(root, '.nube/application.mjs'));
   let failure: unknown;
   try {
     // Nobody reads the lines of this module, so it says that it has no source map: making one takes a tenth of the time.
-    const source = { code: await bundled(entry, options), map: { mappings: '' } as const };
-    return await evaluate(whole, [
-      { name: 'nube:application', load: (id) => (id === whole ? source : undefined) },
+    const { code, moduleIds } = await bundled(entry, options);
+    const { app } = await evaluate(whole, [
+      {
+        name: 'nube:application',
+        load: (id) => (id === whole ? { code, map: { mappings: '' } } : undefined),
+      },
     ]);
+    // A module read as text, `lib/terms.md?raw`, is the file without its query.
+    return { app, files: moduleIds.map((id) => id.replace(/\?.*$/, '')) };
   } catch (error) {
     failure = error;
   }
   // A stack says the lines of the source while source maps are on, and Vite turns off those it turned on before this reads it.
   process.setSourceMapsEnabled(true);
-  const app = await evaluate(entry).catch((error: unknown) => {
+  const loaded = await evaluate(entry).catch((error: unknown) => {
     throw located(error, prepared);
   });
   const reason = failure instanceof Error ? failure.message : String(failure);
   console.warn(
     `nube: the application takes longer to load, module by module, because as one it fails: ${reason}`
   );
-  return app;
+  return loaded;
 };
 
 /** The keywords that explain a schema to people and agents, which no rule of a form reads. */
@@ -208,12 +218,13 @@ const clientModule = (contract: string, routes: readonly CalledRoute[]): string 
 };
 
 /**
- * Writes what follows from the application of a project, and answers the application. The emitted modules contain only
+ * Writes what follows from the application of a project, and answers what it evaluated. The emitted modules contain only
  * public contract data and type-only imports of the Worker.
  */
-export const generateContract = async (prepared: PreparedProject): Promise<Application> => {
+export const generateContract = async (prepared: PreparedProject): Promise<LoadedProject> => {
   const { directory: root, basePath: base, webApp: web } = prepared;
-  const app = await loadProject(prepared);
+  const loaded = await loadProject(prepared);
+  const { app } = loaded;
   const document = createOpenApi(base ? { ...app, origin: `${app.origin}${base}` } : app);
   emit(root, 'openapi.json', `${JSON.stringify(document, null, 2)}\n`);
   // Every route, published or not: the project's own reference, which the Worker never serves.
@@ -231,7 +242,7 @@ export const generateContract = async (prepared: PreparedProject): Promise<Appli
   );
   emit(root, 'errors.ts', `export const messages = ${JSON.stringify(messages)} as const;\n`);
   if (!web) {
-    return app;
+    return loaded;
   }
   const files = new Map(prepared.operations.map(({ route, file }) => [route, file]));
   const routes: CalledRoute[] = [];
@@ -280,5 +291,5 @@ export const generateContract = async (prepared: PreparedProject): Promise<Appli
     }
   }
   emit(root, 'client.ts', clientModule(JSON.stringify({ groups, problems, base }), routes));
-  return app;
+  return loaded;
 };

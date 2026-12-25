@@ -229,6 +229,15 @@ of the code Vite makes of it, some lines below.
 Fixed, a page can call `api.operationTasks.get` and `api.operationTasks.cancel`, the routes Nube adds to an application with a `task`.
 They were served, and typed as `never`.
 
+Fixed, `vp dev` goes on admitting the development token while another command prepares the project: after a `nube check` or a
+`vp build` beside it, every call answered 401 until a file of the project changed. Each command now loads the modules it prepared
+itself, and `.nube/` holds what the last one wrote.
+
+Fixed, `vp dev` writes the typed client again when what a contract imports changes, such as a schema of `lib/`. The Worker had the
+change, and the client kept the types and rules of before until a route changed.
+
+Fixed, a new route that is refused under `vp dev` leaves the others answering. Every call answered 500.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

@@ -3,7 +3,7 @@
  * API, the Durable Object, the Workflow, the other Worker, R2, the queue, the cron and the traces. No account needed.
  */
 import { strict as assert } from 'node:assert';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -71,6 +71,8 @@ try {
   });
   assert.equal(placed.status, 201);
   const { id } = (await placed.json()) as { id: string };
+  // It prepares the project for production beside the server, which goes on admitting the development token.
+  execFileSync('bun', ['x', 'nube', 'check'], { cwd: ORDERS.directory, stdio: 'pipe' });
   assert.equal((await call(`/api/v1/orders/${id}/receipt`)).status, 409);
 
   const payload = JSON.stringify({ orderId: id, reference: 'pay_1' });

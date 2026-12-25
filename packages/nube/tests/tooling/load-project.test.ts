@@ -122,9 +122,11 @@ it('evaluates a project as one module, with its packages: of either kind, and of
   const warn = vi.spyOn(console, 'warn');
   const lines = `import { title } from 'titles';
 import { longest } from 'limits';
-import { order } from 'shipping/contract';`;
+import { order } from 'shipping/contract';
+import '../../../lib/terms.md?raw';`;
   const prepared = project({
     ...notes(lines, '\n  title: title(order.name).slice(0, longest),'),
+    'lib/terms.md': '# Terms\n',
     'node_modules/titles/package.json': '{"type":"module","exports":"./index.js"}',
     'node_modules/titles/index.js': 'export const title = (text) => text.trim();\n',
     'node_modules/limits/package.json': '{"main":"index.cjs"}',
@@ -133,17 +135,22 @@ import { order } from 'shipping/contract';`;
     'packages/shipping/contract.ts': "export const order: { name: string } = { name: ' Orders ' };\n",
   });
   symlinkSync('../packages/shipping', join(prepared.directory, 'node_modules/shipping'), 'dir');
-  const { operations } = await loadProject(prepared);
-  expect(operations.getNote?.title).toBe('Order');
+  const { app, files } = await loadProject(prepared);
+  expect(app.operations.getNote?.title).toBe('Order');
+  expect(files).toEqual(
+    expect.arrayContaining([ROUTE, 'lib/terms.md'].map((file) => join(prepared.directory, file)))
+  );
   expect(warn).not.toHaveBeenCalled();
 });
 
 it('evaluates module by module a project it cannot as one, and says why', async () => {
   const warn = vi.spyOn(console, 'warn').mockReturnValue();
-  const { operations } = await loadProject(
-    project(notes("import { subtitle } from '#lib/titles';\nexport const late = () => subtitle;"))
+  const prepared = project(
+    notes("import { subtitle } from '#lib/titles';\nexport const late = () => subtitle;")
   );
-  expect(operations.getNote?.title).toBe('Read a note');
+  const { app, files } = await loadProject(prepared);
+  expect(app.operations.getNote?.title).toBe('Read a note');
+  expect(files).toContain(join(prepared.directory, 'lib/titles.ts'));
   expect(warn).toHaveBeenCalledExactlyOnceWith(
     expect.stringMatching(/module by module, because as one it fails: .*"subtitle" is not exported by/s)
   );

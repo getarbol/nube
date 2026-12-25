@@ -37,6 +37,15 @@ Give each [recovery](../.agents/skills/nube/references/operations.md) its own er
    failure inventories, and the data the browser client needs. Vite bundles server and
    browser separately, with one configuration and one instance of each plugin.
 
+## Under `vp dev`
+
+The same steps run again when a file the application is made of changes: one of the directories Nube reads, a root module such as
+`errors.ts`, or what these import, such as a schema of `lib/`. A new route is served, and the typed client changes, once
+the contract passes.
+
+Each command loads the modules of `.nube/` that it prepared itself, from memory: the files hold what the last command
+wrote. `nube check` beside `vp dev` writes the ones of production, which admit no development token.
+
 ## During a call
 
 HTTP and MCP require a bearer access token, which Nube verifies against the keys its
