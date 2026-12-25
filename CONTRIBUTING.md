@@ -92,6 +92,8 @@ why.
 - Diagnostics carry no request or response bodies, credentials, cookies or error text, and never an
   invented trace id.
 - Failures never become successful empty data.
+- A project costs in proportion to its size. A page pays for the types of the routes it names, never for all of them, and
+  a command evaluates the application once: `verify` counts both in a project that grows to 60 pages.
 - Readability comes before deduplication: keep named functions and clear folders rather than
   indirect registries.
 - Defaults, fixtures, tests and documentation contain no customer data, credentials, private

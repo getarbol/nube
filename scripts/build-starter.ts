@@ -1,13 +1,15 @@
 /**
  * Checks the package being released as whoever installs it: its exports and declarations, then what `create-nube`
  * creates against it, a workspace with an app and one that joined it, and a project on its own, with its Worker,
- * browser, generated contracts and the routes `nube gen` writes.
+ * browser, generated contracts, the routes `nube gen` writes and what it costs when it grows. `--keep` leaves them all.
  */
 import { strict as assert } from 'node:assert';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+
+import { checkGrowth } from './check-growth';
 
 const directory = mkdtempSync(join(tmpdir(), 'nube-build-'));
 const workspace = join(directory, 'workspace');
@@ -221,6 +223,11 @@ export const logins = workosLogins({
   // `tsc --init` turns this on in a project that adopts Nube, whose generated modules nobody there can correct.
   typecheck('--exactOptionalPropertyTypes');
   execFileSync(join(cwd, 'node_modules/.bin/vp'), ['check'], { cwd, stdio: 'inherit' });
+  checkGrowth(cwd);
 } finally {
-  rmSync(directory, { recursive: true, force: true });
+  if (process.argv.includes('--keep')) {
+    console.info(`The projects are in ${directory}.`);
+  } else {
+    rmSync(directory, { recursive: true, force: true });
+  }
 }

@@ -31,7 +31,8 @@ mechanism. Every line we write is ours to maintain.
   provider's SDK lives only in its entry. Runtime code never imports the CLI, `process`,
   templates or filesystem code.
 - The starter lives in `packages/nube/templates/`: a Bun and Vite+ workspace with its first app.
-  `bun scripts/build-starter.ts` generates and builds it from the packed framework.
+  `bun scripts/build-starter.ts` generates and builds it from the packed framework, and refuses a change that makes a page
+  cost more in a larger project.
 - The canonical skill is `.agents/skills/nube/`, linked from `.claude/skills`. The build copies
   it into `packages/nube/skills/` with `docs/` inside, which is what an agent reads in a project; never edit that copy. `.agents/skills/nube-contributing/`
   is the skill for changing the framework itself: where a change goes, build checks, naming,
