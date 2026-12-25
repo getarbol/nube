@@ -207,6 +207,8 @@ const browserBuild = (): Plugin => {
 const ROUTER = {
   target: 'react',
   autoCodeSplitting: true,
+  // No linter or formatter reads the file, and formatting it takes longer than writing it.
+  enableRouteTreeFormatting: false,
   routesDirectory: 'app/routes',
   generatedRouteTree: 'app/routeTree.gen.ts',
 } as const;

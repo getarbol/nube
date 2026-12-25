@@ -189,6 +189,9 @@ Added, `createTestIssuer`, of `/testing`: it stands in for who issues tokens in 
 you write with a key of its own and publishes that key where Nube looks for it, so `tokens.issuer` and `verifier.ts` run as in
 production, with no network. See [Testing](.agents/skills/nube/references/testing.md).
 
+Changed, `app/routeTree.gen.ts` stays as TanStack Router writes it, unformatted: formatting it took longer than writing it, in
+`nube prepare`, in each build and each time `vp dev` found a page. The committed file changes once, the next time it is written.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

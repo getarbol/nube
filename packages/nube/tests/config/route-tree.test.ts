@@ -1,5 +1,5 @@
 /** The pages' route tree, as `nube check` and `nube prepare` write it without a server or a build. */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -29,4 +29,14 @@ it('lists every page in the route tree without a server or a build, and edits no
   expect(tree).toContain("from './routes/notes'");
   expect(tree).toContain("'/notes'");
   expect(readFileSync(join(root, 'app/routes/notes.tsx'), 'utf-8')).toBe(notes);
+});
+
+it('leaves as it is the tree a new project commits', async () => {
+  const template = join(import.meta.dirname, '../../templates/web/app');
+  for (const name of readdirSync(join(template, 'routes'))) {
+    page(name.replace('.template', ''), readFileSync(join(template, 'routes', name), 'utf-8'));
+  }
+  await writeRouteTree(root);
+  const committed = readFileSync(join(template, 'routeTree.gen.ts.template'), 'utf-8');
+  expect(readFileSync(join(root, 'app/routeTree.gen.ts'), 'utf-8')).toBe(committed);
 });
