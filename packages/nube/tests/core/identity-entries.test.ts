@@ -109,6 +109,11 @@ it('refuses an option no verifier has, and keeps the type of those it is given',
   // @ts-expect-error -- a caller has an actorId.
   defineAuth({ principal: () => ({ ...caller, actorId: undefined }) });
   expect(defineAuth({ principal: () => caller }).principal()).toBe(caller);
+  const { resourceMetadataUrl } = defineAuth({
+    // Its parameters are typed, though the field takes a text too.
+    resourceMetadataUrl: ({ request, surface }) => new URL(surface, request.url).href,
+  });
+  expect(resourceMetadataUrl).toBeTypeOf('function');
 });
 
 it('takes a reason written in the code, never a text read from a claim', () => {

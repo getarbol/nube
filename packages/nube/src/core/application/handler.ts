@@ -692,7 +692,7 @@ const AUTH_FIELDS: ReadonlySet<string> = new Set([
  * that several projects share names the environment it reads: `defineAuth<IdentityEnv>(…)`.
  */
 export const defineAuth = <E = RegisteredEnv, const A extends AuthOptions<E> = AuthOptions<E>>(
-  auth: A & AuthOptions<E> & OnlyFieldsOf<AuthOptions, A>
+  auth: A & OnlyFieldsOf<AuthOptions, A>
 ): A => {
   refuseUnknownFields(
     'defineAuth',
