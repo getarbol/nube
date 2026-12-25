@@ -408,7 +408,7 @@ type project
   [up to 20 seconds](https://docs.fga.dev/writing-data/consistency-modes), and Nube asks it to use none. Another region can take a moment
   to know what this one wrote.
 - **A list is whole, or an error.** FGA ends one of resources at 10,000 of a type and one of people at 250, or after three seconds,
-  without saying that there are more. Nube throws at that number.
+  without saying that there are more, and an OpenFGA server ends both at 1,000. Nube throws at exactly any of those numbers.
 - **An id with a space, a colon or a `#`** fits in no store. `defineId` makes none. Such an id is denied, and `register` refuses it.
 
 | A handler asks or says   | Requests to Auth0 FGA                                                                                                                                            |
