@@ -93,6 +93,29 @@ The MCP guide covers this under "Answer what an agent can use".
 - Comments say what a thing is and why, in full sentences. Names describe the domain, never
   `data`, `info`, `item` or `handle`.
 
+## Write the words an editor shows
+
+A person and their agent read them on hover and while they write, more often than any guide. They belong to every name a
+project imports and to every field it writes or reads, those of what `nube prepare` generates included:
+
+- **A comment**, one sentence, with what the type does not say: what happens without it, its unit, who decides. None that
+  repeats the name, and none for a field or a parameter that no project sees.
+- **On the parameter itself** when a project calls the function with two or more positional ones:
+  `(/** The kind of id, such as \`note\`. */ prefix: string)`. During the call an editor shows no `@param`, since our
+  functions are `const`. The package has no `@param`, `@returns` or `@throws`, and an overload has words once.
+- **`@default`** when the default is a value, `@default 15_000`. When leaving it out means a behavior, a sentence.
+- **`@example`** on each `define*` and on what a project calls with a contract or options. It compiles.
+- **`@see`**, one, on each of those, to its guide:
+  `@see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md)`. A person clicks it, and an
+  agent finds the same path in the installed skill.
+
+A generic that infers what it is given shows that, and not the words of the type it extends. Ask for both,
+`contract: C & Contract`, and hover it in a project.
+
+A mistake the compiler can see is refused there too, with the sentence the build says: `Mistake<'Name each action in lowercase, such
+as read'>` of `core/internal/checks.ts`, and `OnlyFieldsOf` for a field that a type does not know. Test it with
+`// @ts-expect-error`.
+
 ## Write code a reader follows once
 
 The framework is read far more than it is written, by people and by agents. Keep each function easy
