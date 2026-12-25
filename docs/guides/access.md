@@ -374,7 +374,66 @@ writes the row: then there is no order to keep.
 
 ## Check it
 
-Test three callers: one with the grant, one without it and one of another organization with the same id. Revoke the
-grant and call again. In a test, name a provider of your own, such as `{ evaluate: async () => false }`. The
-framework's own tests run against stand-ins for both services. Verify the real one in
-[an isolated environment](staging.md).
+Test three callers: one with the role, one without it and one of another organization. When WorkOS decides, `createTestWorkos`
+holds what the test says and answers as WorkOS does, so your own `verifier.ts`, `access.ts` and handlers run as in production:
+
+```ts
+// tests/people.test.ts
+import { mcp } from '@arbol-ai/nube/mcp';
+import { createTestHandler, createTestWorkos } from '@arbol-ai/nube/testing';
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+
+import { app } from '../.nube/app';
+import { application, worker } from '../.nube/config';
+import { Scope } from '../auth';
+import { ProjectId } from '../lib/projects';
+
+const { origin, tokens } = application;
+const handler = createTestHandler(app, {
+  ...worker.http,
+  // When the project serves MCP.
+  transports: [mcp({ scope: false })],
+});
+const id = ProjectId.create();
+
+let workos: ReturnType<typeof createTestWorkos>;
+beforeEach(() => {
+  workos = createTestWorkos({
+    issuer: tokens.issuer,
+    origin,
+    permissions: [Scope.PROJECTS_READ],
+    // As your WorkOS Dashboard has them.
+    roles: { 'project-owner': ['project:read', 'project:share'], 'project-viewer': ['project:read'] },
+  });
+  workos.register('project', id);
+  workos.grant('project', id, { user: 'user_ANA', role: 'project-owner' });
+  workos.grant('project', id, { user: 'user_LUIS', role: 'project-viewer' });
+  vi.stubGlobal('fetch', workos.fetch());
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** The status that somebody who asks for the people of the project gets. */
+const statusFor = async (session: string) => {
+  const headers = { authorization: `Bearer ${session}` };
+  const request = new Request(`${origin}/api/v1/projects/${id}/people`, { headers });
+  return (await handler(request, workos.env)).status;
+};
+
+it('says who has access to a project only to whoever may share it', async () => {
+  expect(await statusFor(workos.sessionOf('user_ANA'))).toBe(200);
+  expect(await statusFor(workos.sessionOf('user_LUIS'))).toBe(403);
+  expect(await statusFor(workos.sessionOf('user_ANA', { organizationId: 'org_OTHER' }))).toBe(403);
+});
+```
+
+- **`permissions`** are the scopes of everybody, through the role `member`. `workos.sessionOf('user_EVA', { role })` gives one
+  person another role in the whole organization.
+- **What your handlers write counts at once**: share a project as Ana and open it as Luis, then take his role back and open it
+  again.
+- **A group** exists only in WorkOS, so the test makes it: `workos.group('Sales', ['user_LUIS'])` answers the id to grant.
+- **`workos.outage.isDown = true`** makes WorkOS stop answering, and each route then answers `UPSTREAM_UNAVAILABLE`.
+
+With another provider, name one of your own in the test, such as `{ evaluate: async () => false }`. No stand-in knows the roles
+of your Dashboard: try them in [an isolated environment](staging.md).

@@ -129,22 +129,25 @@ it.each([
 header, such as `{ typ: 'JWT' }`. A project that states `tokens.jwksUri` passes it on: `createTestIssuer(issuer, { jwksUri })`. A
 service that `verifier.ts` asks about a credential answers in the test too: `issuer.fetch(keyService)`.
 
-When callers sign in with WorkOS, `createTestWorkos` of the same entry stands in for it. It holds one organization, a token
-of every kind of caller `workosAuth` admits and the accounts the organization connected. The verifier's API keys, the
-choice of an account and its login from the Vault run as they do in production, with no network:
+When callers sign in with WorkOS, `createTestWorkos` of the same entry stands in for it, over signed tokens. It holds an
+organization, a token of every kind of caller `workosAuth` admits, who has which role on what, and the accounts the organization
+connected. Your own `verifier.ts` and `access.ts`, the choice of an account and its login from the Vault run as they do in
+production, with no network:
 
 ```ts
 import { createTestHandler, createTestWorkos } from '@arbol-ai/nube/testing';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
 import { app } from '../.nube/app';
-import { worker } from '../.nube/config';
+import { application, worker } from '../.nube/config';
 import { logins } from '../lib/logins';
 import { acmePortal } from './support/portal';
 
+const { origin, tokens } = application;
+const handler = createTestHandler(app, worker.http);
 let workos: ReturnType<typeof createTestWorkos>;
 beforeEach(() => {
-  workos = createTestWorkos({ permissions: ['acme:orders:read'] });
+  workos = createTestWorkos({ issuer: tokens.issuer, origin, permissions: ['acme:orders:read'] });
   // WorkOS answers its own requests, and the invented portal every other.
   vi.stubGlobal('fetch', workos.fetch(acmePortal));
 });
@@ -153,16 +156,18 @@ afterEach(() => vi.unstubAllGlobals());
 it('asks which account when the organization connected two', async () => {
   await workos.connect(logins, { username: 'ana', password: 'invented' });
   await workos.connect(logins, { username: 'eva', password: 'invented' });
-  const handler = createTestHandler(app, { ...worker.http, verify: workos.verify });
-  const request = new Request('https://acme.example.com/api/v1/orders', {
-    headers: { authorization: `Bearer ${workos.tokens.session}` },
-  });
-  expect((await handler(request, { WORKOS_API_KEY: 'sk_test' })).status).toBe(409);
+  const headers = { authorization: `Bearer ${workos.tokens.session}` };
+  const request = new Request(`${origin}/api/v1/orders`, { headers });
+  expect((await handler(request, workos.env)).status).toBe(409);
 });
 ```
 
-`workos.tokens` has a `session`, a `consent`, a `machine`, an `organizationKey` and a `userKey`. `workos.asked` lists what
-WorkOS was asked, and `workos.outage.isDown = true` makes it stop answering.
+`workos.tokens` has a `session`, a `consent`, a `machine`, an `organizationKey` and a `userKey`. A consent is for the HTTP API,
+unless you name another `audience`, such as `${origin}/mcp`. `workos.sessionOf('user_ANA')` is the session of anybody else, and
+`roles`, `workos.register` and `workos.grant` say what each may open, as
+[Check it](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#check-it) shows. `workos.asked` lists what WorkOS was
+asked, and `workos.outage.isDown = true` makes it stop answering. For a test in which who calls does not matter, give the handler
+`verify: workos.verify` and leave `issuer` and `origin` out.
 
 When callers sign in with Clerk, `createTestClerk` stands in for it, over signed tokens: a `session`, a `consent` and an
 `organizationKey`, all with the scopes you give it, and `clerk.env` with the secret key `verifier.ts` reads. A session lives a

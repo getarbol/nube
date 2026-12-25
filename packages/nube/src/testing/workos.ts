@@ -1,18 +1,25 @@
 /**
- * WorkOS for a project's tests: one organization, every kind of caller `workosAuth` admits and the accounts the
- * organization connected, answered from memory in the shapes `/workos` reads.
+ * WorkOS for a project's tests: an organization, every kind of caller `workosAuth` admits, what Fine-Grained Authorization
+ * decides about its people and the accounts it connected. The project's own `verifier.ts` and `access.ts` decide about each,
+ * over signed tokens: what is invented is what WorkOS holds.
  */
-import { base64url } from 'jose';
-
+import type { ResourceName } from '../core/execution/access';
+import type { AccessHolder } from '../core/execution/access-check';
 import type { Claims } from '../core/identity/principal';
+import type { WorkosAuthSettings } from '../workos/auth';
 import type { VerifiedLogin } from '../workos/connections';
-import { fetchOf } from './issuer';
+import { createTestIssuer, fetchOf } from './issuer';
+import type { TestAnswer } from './issuer';
+import { MEMBER, createTestAuthorization } from './workos-access';
+import type { TestRoutes } from './workos-access';
 
 /** Where `/workos` asks. */
 const API = 'https://api.workos.com';
-/** The claims of the synthetic callers: a person at the web app, and a machine, whose subject is its client. */
-const PERSON = { sub: 'user_TEST', client_id: 'client_APP' };
-const MACHINE = { sub: 'client_ROBOT', client_id: 'client_ROBOT' };
+/** The person at the web app, who allowed an application and has a key of their own, and a machine of the organization. */
+const PERSON = 'user_TEST';
+const MACHINE = 'client_ROBOT';
+/** The web app they sign in to, for a `verifier.ts` that reads which one of the environment. */
+const WEB_APP = 'client_APP';
 
 /** How many records a page holds when nobody says how many. */
 const DEFAULT_LIMIT = 10;
@@ -30,17 +37,50 @@ export const pageOf = (records: readonly { id: string }[], query: URLSearchParam
   return { data: records.slice(start, end), list_metadata: { before: null, after: null, [next]: cursor } };
 };
 
-/** What the claims of a caller look like once WorkOS signed them. Nothing here is signed: `verify` knows it by heart. */
-const tokenOf = (claims: Claims): string =>
-  [{ alg: 'RS256', typ: 'JWT' }, claims, 'unsigned']
-    .map((part) => base64url.encode(JSON.stringify(part)))
-    .join('.');
-
-/** What a test says of the organization. */
+/** What a test says of the project, and of the organization whose callers reach it. */
 export interface TestWorkosOptions {
-  /** What every caller is granted. */
+  /**
+   * The scopes everyone has: what the role `member` grants, which every person has until the test says another, what they
+   * allowed the application, and what the machine and the keys were given.
+   */
   permissions: readonly string[];
+  /**
+   * `tokens.issuer` of `nube.config.ts`, the AuthKit domain, which signs the tokens of applications and machines. State it
+   * whenever your own `verifier.ts` decides: it admits no other.
+   *
+   * @default 'https://auth.example.test'
+   */
+  issuer?: string;
+  /** Where the test calls the project: `origin` of `nube.config.ts`. State it with `issuer`: a consent names a resource of it. */
+  origin?: string;
+  /**
+   * The organization every caller acts in, unless the test says another.
+   *
+   * @default 'org_TEST'
+   */
   organizationId?: string;
+  /**
+   * The application the person allowed, for a `verifier.ts` that lists some in `connect.clients`.
+   *
+   * @default 'client_TEST'
+   */
+  clientId?: string;
+  /**
+   * What that application may call. WorkOS signs each token for one resource, so name `${origin}/mcp` to call the MCP server
+   * with it. Left out, the HTTP API below `/api` of `origin`.
+   */
+  audience?: string;
+  /**
+   * The `sessions` of a `verifier.ts` that writes them itself. Left out, those that `env` names, for one that reads them
+   * there. People sign in to the first of `clients`.
+   */
+  sessions?: NonNullable<WorkosAuthSettings['sessions']>;
+  /**
+   * The permissions of each role, as your WorkOS Dashboard has them: `{ 'project-owner': ['project:read', 'project:edit'] }`.
+   * A role lets whoever has it do that to the resource it was given on and to all that is in it. Left out, there is no role
+   * but `member`.
+   */
+  roles?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** The part of `workosLogins` that names an account and seals its login. */
@@ -49,159 +89,273 @@ export interface TestLogins<Login> {
   readonly verified: (organizationId: string, login: Login) => Promise<VerifiedLogin<Login>>;
 }
 
-/** An account the organization connected: its WorkOS resource and the object of the Vault that holds its login. */
-interface TestConnection {
-  readonly id: string;
-  readonly externalId: string;
-  readonly vaultName: string;
+/** The object of the Vault that holds the login of an account the organization connected. */
+interface TestSecret {
+  /** The resource that stands for the account. */
+  readonly connectionId: string;
+  readonly name: string;
   readonly proof: VerifiedLogin<unknown>;
   /** How many times its login was sealed. */
   readonly version: number;
 }
 
+/** What answers at an address, with the parts of it that the route names, or undefined when no route is there. */
+const routeAt = (routes: TestRoutes, address: string) => {
+  for (const [route, answer] of Object.entries(routes)) {
+    const named = new RegExp(`^${route.replaceAll(/\{(\w+)\}/g, '(?<$1>[^/]+)')}$`).exec(address);
+    if (named) {
+      const parts = Object.entries(named.groups ?? {});
+      return {
+        answer,
+        parts: Object.fromEntries(parts.map(([name, part]) => [name, decodeURIComponent(part)])),
+      };
+    }
+  }
+  return undefined;
+};
+
+/** The claims that every token of a person who signed in has. */
+const signedIn = (userId: string) => ({ sub: userId, auth_time: Math.floor(Date.now() / 1000) });
+
+/** What a request sends: its JSON, or the form that AuthKit's introspection takes. */
+const sentIn = async (request: Request): Promise<Readonly<Record<string, string>>> => {
+  const text = await request.text();
+  const isForm = request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded');
+  return isForm ? Object.fromEntries(new URLSearchParams(text)) : JSON.parse(text || '{}');
+};
+
 /**
- * Stands in for WorkOS in a test of a project that uses `/workos`. The verifier's API key path, the choice of an account
- * and the Vault run as in production; only a JWT's signature is taken for granted, as `verify` does.
+ * Stands in for WorkOS in a test of a project whose callers sign in there. The project's own `verifier.ts` and `access.ts`
+ * decide, as in production. Give `createTestHandler` the stand-in's `verify` to leave `verifier.ts` out of the test.
  *
+ * @example
  * ```ts
- * const workos = createTestWorkos({ permissions: ['acme:orders:read'] });
- * await workos.connect(logins, { username: 'ana', password: 'secret' });
- * vi.stubGlobal('fetch', workos.fetch(acmePortal));
- * const handler = createTestHandler(app, { ...worker.http, verify: workos.verify });
+ * const { origin, tokens } = application;
+ * const workos = createTestWorkos({ issuer: tokens.issuer, origin, permissions: [Scope.NOTES_READ] });
+ * vi.stubGlobal('fetch', workos.fetch());
+ *
  * const headers = { authorization: `Bearer ${workos.tokens.session}` };
+ * const response = await handler(new Request(`${origin}/api/v1/notes`, { headers }), workos.env);
  * ```
+ * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#check-it)
  */
-export const createTestWorkos = ({ permissions, organizationId = 'org_TEST' }: TestWorkosOptions) => {
-  const connections = new Map<string, TestConnection>();
-  const asked: string[] = [];
-  const outage = { isDown: false };
+export const createTestWorkos = ({
+  permissions,
+  issuer = 'https://auth.example.test',
+  origin,
+  organizationId = 'org_TEST',
+  clientId = 'client_TEST',
+  audience = origin && `${origin}/api`,
+  sessions = { issuer: `${API}/user_management/${WEB_APP}`, clients: [WEB_APP] },
+  roles = {},
+}: TestWorkosOptions) => {
+  const { issuer: sessionIssuer, clients, ...signer } = sessions;
+  const [webApp = WEB_APP] = clients;
+  const app = createTestIssuer(sessionIssuer, signer);
+  // Where WorkOS publishes the keys of an AuthKit domain, which `tokens.jwksUri` may name.
+  const authkit = createTestIssuer(issuer, { jwksUri: `${issuer}/oauth2/jwks` });
+  const authorization = createTestAuthorization({ [MEMBER]: permissions, ...roles }, organizationId);
+
+  /** The claims of every token signed here. */
+  const signed = new Map<string, Claims>();
+  const sign = (by: typeof app, claims: Claims): string => {
+    const token = by.sign(claims);
+    signed.set(token, claims);
+    return token;
+  };
+  const sessionOf = (userId: string, org_id = organizationId, role?: string): string => {
+    const membership = authorization.signIn(userId, org_id, role);
+    return sign(app, { ...signedIn(userId), org_id, client_id: webApp, sid: 'session_TEST', ...membership });
+  };
+  // The person is a member before any token of theirs is read, since a key of theirs needs none.
+  authorization.signIn(PERSON);
+
   const scope = permissions.join(' ');
-  const callers = {
-    session: { ...PERSON, org_id: organizationId, sid: 'session_TEST', permissions: [...permissions] },
-    consent: { ...PERSON, org_id: organizationId, sid: 'app_consent_TEST', scope },
-    machine: { ...MACHINE, org_id: organizationId, scope },
-  };
-  const owners: Readonly<Record<string, object>> = {
-    sk_test_organization: { type: 'organization', id: organizationId },
-    sk_test_user: { type: 'user', id: PERSON.sub, organization_id: organizationId },
-  };
-  /** The bearer token of each kind of caller. */
-  const tokens = {
-    session: tokenOf(callers.session),
-    consent: tokenOf(callers.consent),
-    machine: tokenOf(callers.machine),
-    organizationKey: 'sk_test_organization',
-    userKey: 'sk_test_user',
-  };
-  const signed = new Map<string, Claims>([
-    [tokens.session, callers.session],
-    [tokens.consent, callers.consent],
-    [tokens.machine, callers.machine],
+  const [organizationKey, userKey] = [`sk_${organizationId}`, `sk_${organizationId}_${PERSON}`];
+  const owners = new Map([
+    [organizationKey, { type: 'organization', id: organizationId }],
+    [userKey, { type: 'user', id: PERSON, organization_id: organizationId }],
   ]);
-
-  const resourceOf = ({ id, externalId }: TestConnection) => ({
-    id,
-    external_id: externalId,
-    organization_id: organizationId,
-    resource_type_slug: 'integration',
-    updated_at: '2026-01-01T00:00:00.000Z',
-  });
-
-  const vaultObject = (name: string): object | undefined => {
-    const connection = [...connections.values()].find(({ vaultName }) => vaultName === name);
-    return (
-      connection && {
-        id: `secret_${connection.id}`,
-        name,
-        value: JSON.stringify(connection.proof),
-        metadata: {
-          context: { organization_id: organizationId, account: connection.proof.account },
-          version_id: `version_${connection.version}`,
-          updated_at: '2026-01-01T00:00:00.000Z',
-        },
-      }
-    );
+  const vault = new Map<string, TestSecret>();
+  const asked: string[] = [];
+  const outage = {
+    /** Whether WorkOS answers 503 to everything. Its keys stay, as a Worker keeps them. */
+    isDown: false,
   };
 
-  const validated = ({ value }: { value?: string }): object => {
-    const owner = owners[value ?? ''];
-    return { api_key: owner ? { id: 'api_key_TEST', owner, permissions: [...permissions] } : null };
+  const routes: TestRoutes = {
+    ...authorization.routes,
+    'POST /api_keys/validations': ({ value = '' }) => {
+      const owner = owners.get(value);
+      return { api_key: owner ? { id: 'api_key_TEST', owner, permissions } : null };
+    },
+    'GET /connect/applications/{client}': ({ client }) =>
+      client === MACHINE
+        ? {
+            application_type: 'm2m',
+            client_id: MACHINE,
+            organization_id: organizationId,
+            scopes: permissions,
+          }
+        : undefined,
+    'GET /vault/v1/kv/name/{name}': ({ name = '' }) => {
+      const secret = vault.get(name);
+      return (
+        secret && {
+          id: `secret_${secret.connectionId}`,
+          name,
+          value: JSON.stringify(secret.proof),
+          metadata: {
+            context: { organization_id: organizationId, account: secret.proof.account },
+            version_id: `version_${secret.version}`,
+            updated_at: '2026-01-01T00:00:00.000Z',
+          },
+        }
+      );
+    },
+    [`POST ${issuer}/oauth2/introspection`]: ({ token = '' }) => {
+      const claims = signed.get(token);
+      return claims
+        ? { active: true, token_type: 'access_token', iss: issuer, ...claims }
+        : { active: false };
+    },
   };
 
-  /** What WorkOS holds at a path of its API, or undefined for nothing. */
-  const heldAt = ({ pathname: path, searchParams: query }: URL, sent: string): object | undefined => {
-    if (path.startsWith('/vault/v1/kv/name/')) {
-      return vaultObject(decodeURIComponent(path.slice('/vault/v1/kv/name/'.length)));
+  /** What WorkOS answers a request, its keys included, or undefined for one that `/workos` does not send. */
+  const answer: TestAnswer = async (request) => {
+    const { origin: host, pathname, searchParams } = new URL(request.url);
+    const route = routeAt(routes, `${request.method} ${host === API ? '' : host}${pathname}`);
+    if (!route) {
+      return (await app.answer(request)) ?? (await authkit.answer(request));
     }
-    if (path.endsWith('/role_assignments')) {
-      return pageOf([], query);
-    }
-    const membership = {
-      id: 'om_TEST',
-      user_id: PERSON.sub,
-      organization_id: organizationId,
-      status: 'active',
-      role: { slug: 'member' },
-    };
-    const role = { slug: 'member', resource_type_slug: 'organization', permissions: [...permissions] };
-    const answers: Readonly<Record<string, () => object>> = {
-      '/authorization/resources': () => pageOf([...connections.values()].map(resourceOf).toReversed(), query),
-      '/api_keys/validations': () => validated(JSON.parse(sent)),
-      '/user_management/organization_memberships': () => pageOf([membership], query),
-      // WorkOS answers this list whole.
-      [`/authorization/organizations/${organizationId}/roles`]: () => ({ data: [role] }),
-    };
-    return answers[path]?.();
-  };
-
-  /** What WorkOS answers a request, or undefined for a request to anyone else. */
-  const answer = async (request: Request): Promise<Response | undefined> => {
-    const url = new URL(request.url);
-    if (url.origin !== API) {
-      return undefined;
-    }
-    asked.push(`${request.method} ${url.pathname}`);
+    asked.push(`${request.method} ${pathname}`);
     if (outage.isDown) {
       return new Response(null, { status: 503 });
     }
-    const held = heldAt(url, await request.text());
-    return held ? Response.json(held) : new Response(null, { status: 404 });
+    const sent = await sentIn(request);
+    const held = route.answer({ ...Object.fromEntries(searchParams), ...sent, ...route.parts }, sent);
+    if (Array.isArray(held)) {
+      return Response.json(pageOf(held.toReversed(), searchParams));
+    }
+    return typeof held === 'object' ? Response.json(held) : new Response(null, { status: held ?? 404 });
   };
 
   return {
+    /** The organization every caller acts in, unless the test says another. */
     organizationId,
-    tokens,
-    /** Every question WorkOS was asked, as `GET /authorization/resources`. */
-    asked,
-    /** `outage.isDown = true` makes WorkOS answer 503 until it is false again. */
-    outage,
-    /** For `createTestHandler`: the claims of a session, a consent or a machine. */
+    /**
+     * What `verifier.ts` and `access.ts` read of the environment, by the names of the guide. Add the bindings the operation
+     * reads: `{ ...workos.env, DB }`.
+     */
+    env: {
+      /** The key this Worker asks WorkOS with, which is no caller's. */
+      WORKOS_API_KEY: 'sk_ENVIRONMENT',
+      /** The `iss` of a session. */
+      WORKOS_SESSION_ISSUER: sessionIssuer,
+      /** The application people sign in to. */
+      WORKOS_CLIENT_ID: webApp,
+      /** The application that says whether a consent stands. */
+      WORKOS_CONNECT_CLIENT_ID: 'client_GATEWAY',
+      /** The secret of that one. */
+      WORKOS_CONNECT_CLIENT_SECRET: 'secret_GATEWAY',
+    },
+    /** The bearer token of each kind of caller. The first three are signed when you read them. */
+    tokens: {
+      /** The person at the project's own web app, which the HTTP API alone admits. */
+      get session(): string {
+        return sessionOf(PERSON);
+      },
+      /** An application the person allowed, such as an MCP client, for the resource that `audience` names. */
+      get consent(): string {
+        const consent = { org_id: organizationId, client_id: clientId, sid: 'app_consent_TEST', scope };
+        return sign(authkit, { ...signedIn(PERSON), ...consent, aud: audience });
+      },
+      /** A machine of the organization, with client credentials. */
+      get machine(): string {
+        const machine = { sub: MACHINE, client_id: MACHINE, org_id: organizationId, scope };
+        return sign(authkit, { ...machine, aud: webApp });
+      },
+      /** A service with the organization's API key. */
+      organizationKey,
+      /** The person, with an API key of their own. */
+      userKey,
+    },
+    /** For a `createTestHandler` that leaves `verifier.ts` out: the claims of a session, a consent or a machine. */
     verify: (token: string): Promise<Claims | null> => Promise.resolve(signed.get(token) ?? null),
+    /** Every question WorkOS was asked, such as `GET /authorization/resources`. */
+    asked,
+    /** Makes WorkOS stop answering, and answer again. */
+    outage,
+    /**
+     * The token of a session of anybody, for a test of what one person may do and another may not. They are a member of the
+     * organization from then on, with the role they had there: `member`, until the test says another.
+     */
+    sessionOf: (
+      /** Their id as WorkOS writes it, such as `user_ANA`: the `principal.actorId` of a handler. */
+      userId: string,
+      /** Another organization, such as another customer's, or their role in it: one of `roles`. */
+      { organizationId: organization, role }: { organizationId?: string; role?: string } = {}
+    ): string => sessionOf(userId, organization, role),
+    /** Registers a resource that is there before the test starts, or moves one, as `access.register` does. */
+    register: (
+      /** Its type, as `access.ts` names it. */
+      resource: ResourceName,
+      /** The project's own id of it. */
+      id: string,
+      /** What it is in, which is the organization itself when it is left out, and its name. */
+      placement: { parent?: { type: ResourceName; id: string }; name?: string } = {}
+    ): void => {
+      authorization.register(resource, id, placement);
+    },
+    /** Gives a person or a group its one role on a resource before the test starts, as `access.grant` does. */
+    grant: (
+      /** The type of the resource, as `access.ts` names it. */
+      resource: ResourceName,
+      /** The project's own id of the resource. */
+      id: string,
+      /** Who is given the role, `{ user }` or `{ group }`, and which of `roles`. A person is a member from then on. */
+      grant: AccessHolder & { role: string }
+    ): void => {
+      authorization.grant(resource, id, grant);
+    },
+    /** Makes a group of the organization, which only WorkOS can do, and answers the id that `access.grant` takes. */
+    group: (
+      /** What it is called, as `access.listPeople` tells it. */
+      name: string,
+      /** The ids of its people, who are members of the organization from then on. */
+      people: readonly string[]
+    ): string => authorization.group(name, people),
     /**
      * Connects an account as the service where a person does it, and answers the connection's id. Connecting it again seals
      * the new login over the old one.
      */
-    async connect<Login>({ provider, verified }: TestLogins<Login>, login: Login): Promise<string> {
+    connect: async <Login>(
+      /** The project's own `workosLogins`. */
+      { provider, verified }: TestLogins<Login>,
+      /** The login of the account, invented. */
+      login: Login
+    ): Promise<string> => {
       const proof = await verified(organizationId, login);
-      const known = [...connections.values()].find(
-        ({ externalId, proof: { account } }) => externalId.startsWith(provider) && account === proof.account
-      );
-      const isFirst = ![...connections.values()].some(({ externalId }) => externalId === provider);
+      const own = [...vault.values()].filter(({ name }) => name.startsWith(`${provider}-`));
+      const known = own.find(({ proof: { account } }) => account === proof.account);
+      const isFirst = !vault.has(`${provider}-${organizationId}`);
       const key = isFirst ? '' : `.${proof.account.slice(0, 16)}`;
-      const connection = known ?? {
-        id: `resource_${crypto.randomUUID().replaceAll('-', '')}`,
-        externalId: `${provider}${key}`,
-        vaultName: `${provider}-${organizationId}${key}`,
+      const { name, connectionId, version } = known ?? {
+        name: `${provider}-${organizationId}${key}`,
+        connectionId: authorization.register('integration', `${provider}${key}`),
         version: 0,
       };
-      connections.set(connection.id, { ...connection, proof, version: connection.version + 1 });
-      return connection.id;
+      vault.set(name, { name, connectionId, proof, version: version + 1 });
+      return connectionId;
     },
-    /** Removes the account a connection's id names, and its login. */
-    disconnect: (connectionId: string): boolean => connections.delete(connectionId),
+    /** Removes the account a connection's id names, and its login. It says whether there was one. */
+    disconnect: (connectionId: string): boolean => {
+      const secret = [...vault.values()].find((other) => other.connectionId === connectionId);
+      return secret !== undefined && vault.delete(secret.name) && authorization.forget(connectionId);
+    },
     /**
-     * The `fetch` of a test: WorkOS answers its own requests and `others` every other. Without `others`, a request to anyone
-     * else fails as it does without a network.
+     * The `fetch` of a test: WorkOS answers what `/workos` asks, and `others` everything else, what your own code asks WorkOS
+     * too. Without `others`, that fails as it does without a network.
      */
     fetch: fetchOf(answer),
   };

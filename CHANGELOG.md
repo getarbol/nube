@@ -170,6 +170,15 @@ is. It said that the service answered no JSON object.
 Changed, the log lines of `access.ts` say which question was asked, in `verb`. A write that had no answer is
 `nube.access.write_failed`.
 
+Added to `createTestWorkos`, who has access to what. `roles` says what each role lets people do, `register`, `grant` and `group` what
+there was before the test, and `sessionOf('user_ANA')` is the session of anybody, in another organization too. It answers whatever
+`access.ts` asks and writes, so a test shares a project as one person and opens it as another. See
+[Check it](docs/guides/access.md#check-it).
+
+Changed, `createTestWorkos` signs its tokens, so a test proves whom your own `verifier.ts` admits: state the `issuer` and the `origin`
+of `nube.config.ts`, hand the calls `workos.env` and leave `verify` out. A test that has it goes on as it was. What your own code asks
+WorkOS, and `/workos` does not, goes to the function you give `workos.fetch`. It was answered 404.
+
 Fixed, `workosAuth` says when `connect.clients` holds a client id nobody set, as when the environment lacks the variable:
 `workosAuth: connect.clients takes the client ids of the applications the HTTP API admits.` It refused that application over HTTP,
 and nothing said why.
