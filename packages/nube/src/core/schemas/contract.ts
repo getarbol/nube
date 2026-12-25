@@ -14,10 +14,11 @@ import type { JsonSchema } from './bundle';
 const SHAPES = ['type', 'enum', 'const', '$ref', 'anyOf', 'oneOf', 'allOf'] as const;
 /**
  * A TypeBox type, by what one shows: TypeScript refuses what shows none of it, such as a text, a function that was not
- * called or fields with no `t.Object`. All of it is optional, so a helper that is generic in its fields compiles.
+ * called or fields with no `t.Object`. All of it is optional, so a helper that is generic in its fields compiles. It leaves
+ * `enum` out: with any type of it here, the compiler reads the values of a `t.Enum` written in the contract as any text.
  */
 export interface TypeBoxType extends Partial<
-  Record<Exclude<(typeof SHAPES)[number], 'const'>, string | readonly unknown[]>
+  Record<Exclude<(typeof SHAPES)[number], 'const' | 'enum'>, string | readonly unknown[]>
 > {
   readonly '~kind'?: string;
   readonly '~unsafe'?: unknown;

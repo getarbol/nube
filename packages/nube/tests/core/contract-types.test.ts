@@ -59,6 +59,25 @@ it('types what a handler answers with its output, so a literal needs no `as cons
   ).toBe(true);
 });
 
+it('types a choice written in the contract itself by the values it lists', () => {
+  const choice = defineHandler({
+    ...contract,
+    input: { state: t.Enum(['open', 'done']), size: t.Optional(t.Enum([1, 2])) },
+    output: { state: t.Enum(['open', 'done']) },
+    handler: ({ input }) => {
+      const chosen: { state: 'open' | 'done'; size?: 1 | 2 } = input;
+      return { state: chosen.state };
+    },
+  });
+  const wrong = defineHandler({
+    ...contract,
+    output: { state: t.Enum(['open', 'done']) },
+    // @ts-expect-error -- `closed` is not one of the states.
+    handler: () => ({ state: 'closed' }),
+  });
+  expect([choice, wrong].every(({ handler }) => typeof handler === 'function')).toBe(true);
+});
+
 it('refuses an answer its output does not declare, which would be a 500', () => {
   const wrong = defineHandler({
     ...contract,
