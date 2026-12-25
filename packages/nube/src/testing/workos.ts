@@ -85,7 +85,9 @@ export interface TestWorkosOptions {
 
 /** The part of `workosLogins` that names an account and seals its login. */
 export interface TestLogins<Login> {
+  /** The name its connections are recorded under. */
   readonly provider: string;
+  /** The account a login opens, which the test seals as the service that connects it would. */
   readonly verified: (organizationId: string, login: Login) => Promise<VerifiedLogin<Login>>;
 }
 
@@ -291,8 +293,15 @@ export const createTestWorkos = ({
     sessionOf: (
       /** Their id as WorkOS writes it, such as `user_ANA`: the `principal.actorId` of a handler. */
       userId: string,
-      /** Another organization, such as another customer's, or their role in it: one of `roles`. */
-      { organizationId: organization, role }: { organizationId?: string; role?: string } = {}
+      {
+        organizationId: organization,
+        role,
+      }: {
+        /** Another organization, such as another customer's. */
+        organizationId?: string;
+        /** Their role in it: one of `roles`. Without it, the one they had there. */
+        role?: string;
+      } = {}
     ): string => sessionOf(userId, organization, role),
     /** Registers a resource that is there before the test starts, or moves one, as `access.register` does. */
     register: (
@@ -300,8 +309,17 @@ export const createTestWorkos = ({
       resource: ResourceName,
       /** The project's own id of it. */
       id: string,
-      /** What it is in, which is the organization itself when it is left out, and its name. */
-      placement: { parent?: { type: ResourceName; id: string }; name?: string } = {}
+      placement: {
+        /** What it is in: the organization itself without it. */
+        parent?: {
+          /** The type of that resource, as `access.ts` names it. */
+          type: ResourceName;
+          /** The project's own id of it. */
+          id: string;
+        };
+        /** What people call it. */
+        name?: string;
+      } = {}
     ): void => {
       authorization.register(resource, id, placement);
     },
@@ -311,8 +329,11 @@ export const createTestWorkos = ({
       resource: ResourceName,
       /** The project's own id of the resource. */
       id: string,
-      /** Who is given the role, `{ user }` or `{ group }`, and which of `roles`. A person is a member from then on. */
-      grant: AccessHolder & { role: string }
+      /** Who is given the role, `{ user }` or `{ group }`. A person is a member from then on. */
+      grant: AccessHolder & {
+        /** Which of `roles`. */
+        role: string;
+      }
     ): void => {
       authorization.grant(resource, id, grant);
     },

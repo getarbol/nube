@@ -44,6 +44,7 @@ export interface UsageData {
  * `time` when the usage happened and `data` how much of it.
  */
 export interface UsageEvent<Feature extends string = MeterFeature> {
+  /** The version of CloudEvents it follows. */
   specversion: '1.0';
   /** A UUIDv7 generated once per event, shared by capture and every queue delivery. */
   id: string;
@@ -55,13 +56,17 @@ export interface UsageEvent<Feature extends string = MeterFeature> {
   subject: string;
   /** When the usage happened, an RFC 3339 instant: when it was recorded, never when it was sent. */
   time: string;
+  /** How `data` travels, as CloudEvents asks an event to say. */
   datacontenttype: 'application/json';
+  /** How much was used, by what operation and in which request. */
   data: UsageData;
 }
 
 /** What the meter's `check` is asked: whether an organization can spend `value` units of a feature. */
 export interface UsageRequest<Feature extends string = MeterFeature> {
+  /** The organization that would pay: the verified caller's. */
   organizationId: string;
+  /** What the call would use, by the name the billing provider gives it. */
   feature: Feature;
   /** The units the call would spend: 1 unless the operation or the handler says how many. */
   value: number;
@@ -71,7 +76,12 @@ export interface UsageRequest<Feature extends string = MeterFeature> {
 
 /** What a check answers: whether to go on and, when the provider said, the balance left. */
 export interface UsageVerdict {
+  /**
+   * `false` answers `USAGE_LIMIT_REACHED`, and the handler of an operation that asked with `meter.check` never
+   * runs.
+   */
   allowed: boolean;
+  /** The units left, when the provider says. Nube reads nothing in it: it is for the handler that asked. */
   balance?: number | undefined;
 }
 
@@ -88,7 +98,11 @@ export type UsageSender<E = unknown, Feature extends string = MeterFeature> = (
 export interface MeterConfig<E = unknown, Feature extends string = string> {
   /** The features routes and handlers may name; any name when omitted. */
   features?: readonly Feature[];
-  /** Whether usage is metered, or a function that decides per env; on by default. */
+  /**
+   * Whether usage is metered, or a function that decides it by the environment.
+   *
+   * @default true
+   */
   enabled?: boolean | ((env: E) => boolean);
   /** Forwards a batch of usage events to the billing provider, such as with `fetch`. */
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a meter typed by its features fits.
@@ -109,15 +123,22 @@ export interface MeterConfig<E = unknown, Feature extends string = string> {
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a meter typed by its features fits.
   check?(request: UsageRequest<Feature>, env: E): UsageVerdict | Promise<UsageVerdict>;
   /**
-   * What a call does when `check` throws or takes longer than three seconds: `allow`, the default, lets it run
-   * and logs `nube.meter.check_failed`; `deny` answers `USAGE_LIMIT_REACHED`.
+   * What a call does when `check` throws or takes longer than three seconds: `allow` lets it run and logs
+   * `nube.meter.check_failed`; `deny` answers `USAGE_LIMIT_REACHED`.
+   *
+   * @default 'allow'
    */
   onCheckError?: 'allow' | 'deny';
   /**
    * The Queue usage goes through instead of being sent after the response: its producer binding, and its
    * name, which this Worker consumes.
    */
-  queue?: { binding: string; name: string };
+  queue?: {
+    /** The producer binding in `env`. */
+    binding: string;
+    /** The queue's name in Cloudflare, by which this Worker tells its batches from those of its other queues. */
+    name: string;
+  };
 }
 
 /**
@@ -145,8 +166,19 @@ export type OperationMeterInput<Output = never, Input = never, Feature extends s
   | Feature
   | OperationMeter<Output, Input, Feature>;
 
-/** What `usage.track()` takes beside the feature: how many units, 1 when omitted, and the event's labels. */
-export type TrackedUsage = number | { value?: number; properties?: Readonly<Record<string, string>> };
+/** What `usage.track()` takes beside the feature: how many units, or those and the event's labels. */
+export type TrackedUsage =
+  | number
+  | {
+      /**
+       * The feature's units, never a price.
+       *
+       * @default 1
+       */
+      value?: number;
+      /** The event's labels: ids and short codes, never text a person wrote. Up to 32, or `track` throws. */
+      properties?: Readonly<Record<string, string>>;
+    };
 
 /** What a handler records usage with, beside the operation's declared `meter`. */
 export interface UsageTracker<Feature extends string = MeterFeature> {
@@ -196,13 +228,18 @@ interface UsageQueue {
 
 /** One message of a queue batch, as the consumer settles it. */
 export interface UsageMessage {
+  /** One usage event, as the queue kept it. It is checked before it is sent. */
   readonly body: unknown;
+  /** Says that it was sent, so the queue forgets it. */
   ack: () => void;
+  /** Leaves it for a later batch. */
   retry: () => void;
 }
 /** A batch the usage queue delivers. */
 export interface UsageBatch {
+  /** The queue it comes from, by its name in Cloudflare. */
   readonly queue: string;
+  /** The events it brings, each acknowledged by itself. */
   readonly messages: readonly UsageMessage[];
 }
 

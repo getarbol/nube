@@ -30,14 +30,27 @@ export interface PrivateFilesOptions<E> {
 
 /** One file: its bucket, by the name `buckets` gives it, and its key. */
 export interface FileLocation {
+  /** The name `buckets` gives it, not the one Cloudflare knows it by. */
   bucket: string;
+  /** The object's key. The link shows it, so it holds nothing private. */
   key: string;
 }
 
 /** The links to private files, and the route that serves them. */
 export interface PrivateFiles<E> {
-  /** A link to one file, which works for `expiresIn` seconds: 300 unless it says otherwise. */
-  link: (env: E, file: FileLocation, options?: { expiresIn?: number }) => Promise<SignedUrl>;
+  /** A link to one file, which whoever holds it can open until it expires. */
+  link: (
+    env: E,
+    file: FileLocation,
+    options?: {
+      /**
+       * How long it works, in seconds.
+       *
+       * @default 300
+       */
+      expiresIn?: number;
+    }
+  ) => Promise<SignedUrl>;
   /** Answers a link. Export it as the default of a route outside a version, `routes/files.get.ts`. */
   serve: (request: Request, env: E) => Promise<Response>;
 }

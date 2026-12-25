@@ -105,7 +105,7 @@ export const isPublishedOperation = (declaration: {
 }): boolean => declaration.openapi === true && declaration.http !== undefined;
 
 /** The permissions a caller needs for an operation. */
-export const operationScopes = (declaration: { scope: OperationScope }): readonly string[] => {
+export const operationScopes = (declaration: Pick<OperationShape, 'scope'>): readonly string[] => {
   if (declaration.scope === false) {
     return [];
   }
@@ -116,7 +116,7 @@ export const operationScopes = (declaration: { scope: OperationScope }): readonl
  * Whether granted scopes admit an operation: any one of its scopes, or every one under `scopeMatch: 'all'`.
  */
 export const operationMatchesScopes = (
-  declaration: { scope: OperationScope; scopeMatch?: ScopeMatch },
+  declaration: Pick<OperationShape, 'scope' | 'scopeMatch'>,
   granted: readonly string[]
 ): boolean =>
   declaration.scope === false || matchesScopes(operationScopes(declaration), granted, declaration.scopeMatch);
@@ -166,7 +166,11 @@ export interface Exposure {
     headers?: Readonly<Record<string, string>>;
     /** `attachment`: the operation answers a file. A route whose output is `Attachment` need not say it. HTTP-only. */
     response?: 'attachment';
-    /** The status of a successful answer; 200 by default. */
+    /**
+     * The status of a successful answer.
+     *
+     * @default 200
+     */
     successStatus?: 200 | 201 | 202;
   };
   /** Whether the route is published in the OpenAPI document and the Markdown references for agents. */
@@ -183,7 +187,11 @@ export interface Exposure {
     name: string;
     /** Whether repeating a call is safe, published as the tool's `idempotentHint`. */
     idempotent: boolean;
-    /** Whether the tool reaches outside the service, published as its `openWorldHint`; `true` when absent. */
+    /**
+     * Whether the tool reaches outside the service, published as its `openWorldHint`.
+     *
+     * @default true
+     */
     openWorld?: boolean;
     /** The feature whose organizations are not offered the tool, the opposite of `requires`. */
     unless?: string;
@@ -202,7 +210,11 @@ export interface Exposure {
 export interface OperationShape extends Exposure {
   /** The scope a caller needs, `<namespace>:<resource>:<action>`. */
   scope: OperationScope;
-  /** How several scopes admit a caller: `any` (the default) needs one of them, `all` needs every one. */
+  /**
+   * How several scopes admit a caller: `any` needs one of them, `all` needs every one.
+   *
+   * @default 'any'
+   */
   scopeMatch?: ScopeMatch;
   /** The schema of one event the operation may send while it works: a strict object or a union of them. */
   events?: TSchema;
@@ -440,12 +452,20 @@ interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationSha
   rateLimit?: {
     /** The name of the rate limiting binding in the env. */
     binding: keyof Env;
-    /** The `Retry-After` seconds a refusal sends; 60 by default. */
+    /**
+     * The `Retry-After` seconds a refusal sends.
+     *
+     * @default 60
+     */
     retryAfter?: number;
   };
   /** The request body limit, in bytes, of every operation that sets none. */
   maxBodyBytes?: number;
-  /** The output limit, in bytes, of every operation that sets none: 256 KiB by default, at most 16 MiB. */
+  /**
+   * The output limit, in bytes, of every operation that sets none: 256 KiB, and at most 16 MiB.
+   *
+   * @default 262_144
+   */
   maxOutputBytes?: number;
   /** The MCP server's instructions, guides and skills; setting it requires the MCP transport. */
   mcp?: McpConfiguration;

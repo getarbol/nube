@@ -180,7 +180,19 @@ export interface AnnotatedCall {
   /** What the call is, as a span names it: `POST /api/v1/notes/{noteId}`, or `tools/call <tool>` over MCP. */
   name: string;
   /** Set once the call has answered. */
-  outcome?: { ok: true } | { ok: false; code: string; status: number };
+  outcome?:
+    | {
+        /** Whether it answered its output. */
+        ok: true;
+      }
+    | {
+        /** Whether it answered its output. */
+        ok: false;
+        /** The code of the error it answered, `NOTE_NOT_FOUND`. */
+        code: string;
+        /** The HTTP status of that error, over MCP too. */
+        status: number;
+      };
   /** How long it ran, set with its outcome. */
   durationMs?: number;
 }
@@ -314,7 +326,9 @@ const spanName = ({ transport, name, op }: Invoked, basePath: string): string =>
 
 /** Serves an application over HTTP as one function, `(request, env, background?) => Promise<Response>`. */
 export const createHttpHandler = <E, C, O extends Record<string, OperationShape>>(
+  /** What `.build()` answered. */
   manifest: AppManifest<E, C, O>,
+  /** The origins it answers and what it serves beside the operations. */
   options: HttpOptions<E> = {}
 ) => createRequestDispatcher(manifest, options);
 

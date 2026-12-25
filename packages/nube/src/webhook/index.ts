@@ -30,7 +30,9 @@ const DEFAULT_MAX_BYTES = 1_048_576;
 
 /** What a sender signed: its bytes and its headers. */
 export interface SignedDelivery {
+  /** The bytes as they came: a signature covers them, not the JSON they hold. */
   readonly body: Uint8Array<ArrayBuffer>;
+  /** Where the sender puts its signature. */
   readonly headers: Headers;
 }
 
@@ -46,7 +48,11 @@ export interface VerifiedWebhook<Event = unknown> extends SignedDelivery {
 interface WebhookBase<E, S extends TSchema> {
   /** What an event is. A body that is not one answers 400 and never reaches `handle`; other fields are dropped. */
   event?: S;
-  /** The largest body it reads, in bytes: 1 MiB by default. */
+  /**
+   * The largest body it reads, in bytes: 1 MiB.
+   *
+   * @default 1_048_576
+   */
   maxBytes?: number;
   /** Answers a verified delivery. */
   handle: (

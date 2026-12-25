@@ -1,11 +1,47 @@
 /** A serializable policy shared by the Vite project and a hand-built handler. */
 export type CorsOptions = (
-  | { origin: readonly string[]; credentials?: boolean }
-  | { origin: '*'; allowAnyOrigin: true; credentials?: false }
+  | {
+      /** The web apps whose pages may read an answer, each exactly as the browser sends it: `https://app.example.com`. */
+      origin: readonly string[];
+      /**
+       * Whether a page may send its cookies. An access token in `Authorization` needs none.
+       *
+       * @default false
+       */
+      credentials?: boolean;
+    }
+  | {
+      /** Every website, for an API whose answers anyone may read. */
+      origin: '*';
+      /** Says it on purpose: `'*'` is refused without it. */
+      allowAnyOrigin: true;
+      /** Browsers refuse cookies with `'*'`. */
+      credentials?: false;
+    }
 ) & {
+  /**
+   * The methods a page may call.
+   *
+   * @default ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']
+   */
   methods?: readonly string[];
+  /**
+   * The headers a page may send. A list replaces the default, so name those of it you still need.
+   *
+   * @default ['authorization', 'content-type', 'idempotency-key']
+   */
   headers?: readonly string[];
+  /**
+   * The headers of an answer a page may read, beside those every browser shows.
+   *
+   * @default ['x-request-id', 'retry-after']
+   */
   exposeHeaders?: readonly string[];
+  /**
+   * How long a browser may remember what it was allowed before it asks again, in seconds.
+   *
+   * @default 600
+   */
   maxAge?: number;
 };
 

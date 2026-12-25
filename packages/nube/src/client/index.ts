@@ -14,8 +14,13 @@ import type { Static, TSchema } from '../schemas';
 
 /** A caller can cancel a request before its deadline, including while its response is streaming. */
 export interface CallOptions {
-  /** Override the 30-second deadline for this call only. Does not retry a timed-out request. */
+  /**
+   * The longest this call waits, in milliseconds, its answer included. It is not repeated.
+   *
+   * @default 30_000
+   */
   timeoutMs?: number;
+  /** Aborting it stops the call, which then throws the signal's own reason. */
   signal?: AbortSignal;
 }
 /** Options of one call to a byte operation: the bytes and the transfer's two moments. */
@@ -28,23 +33,35 @@ export interface BinaryCallOptions extends CallOptions {
 
 /** One field of the input to correct: where it is, as the API points at it and as a path, and what was expected. */
 interface FieldIssue {
+  /** The field as the API names it, an RFC 6901 pointer into the input: `/address/city`. */
   pointer: string;
+  /** What was expected, in English and without the value: for a developer. */
   detail: string;
+  /** The rule it breaks, when the API says it: what a form translates. */
   code?: string;
+  /** The same field as a form library takes it: `['address', 'city']`. */
   path: readonly string[];
 }
 /** What a problem says of its kind, the same in every occurrence. */
 interface Problem {
+  /** The URI that identifies it, which may be a page a developer can read. */
   type: string;
+  /** The error's message, for the person who called. */
   title: string;
+  /** Its HTTP status. */
   status: number;
+  /** Whether the same call may succeed later. */
   retryable: boolean;
 }
 /** What a call throws when the API answers a problem: branch on its `code`, and show its message or its translation. */
 export class ClientError<C extends string = string> extends Error {
+  /** What to branch on: it never changes with the message. */
   readonly code: C;
+  /** What the contract says of that code. */
   readonly problem: Problem;
+  /** The call in the service's logs: show it to whoever asks for help. */
   readonly requestId: string;
+  /** The fields to correct, of an `INVALID_INPUT`; empty for any other error. */
   readonly issues: readonly FieldIssue[];
   /** What a developer does next, as the API said it: for logs and the console, never for people. */
   readonly detail: string | undefined;
@@ -54,12 +71,8 @@ export class ClientError<C extends string = string> extends Error {
   constructor(
     code: C,
     problem: Problem,
-    occurrence: {
-      requestId: string;
-      issues?: readonly FieldIssue[];
-      detail?: string | undefined;
-      data?: unknown;
-    }
+    /** What this one answer said. */
+    occurrence: Pick<ClientError, 'requestId'> & Partial<Pick<ClientError, 'issues' | 'detail' | 'data'>>
   ) {
     super(problem.title);
     this.name = 'ClientError';
@@ -70,23 +83,33 @@ export class ClientError<C extends string = string> extends Error {
     this.detail = occurrence.detail;
     this.data = occurrence.data;
   }
+  /** The HTTP status it answered. */
   get status() {
     return this.problem.status;
   }
+  /** Whether the same call may succeed later. A query already asked once more. */
   get retryable() {
     return this.problem.retryable;
   }
 }
 /** What a page gives the client: who calls, and how its requests travel. */
 export interface ClientOptions {
+  /** Where the API answers: without it, the origin that served the page. */
   origin?: string;
   /**
    * The access token of the person signed in, or null when nobody is: the call fails with `UNAUTHORIZED` and sends
-   * nothing. `forceRefresh` is true after the API refused the token the page holds: with a new one the call is sent
-   * once more, and with null or the same one it stays refused.
+   * nothing.
    */
-  getAccessToken: (request: { forceRefresh: boolean }) => Promise<string | null>;
+  getAccessToken: (request: {
+    /**
+     * True after the API refused the token the page holds: with a new one the call is sent once more, and with null or
+     * the same one it stays refused.
+     */
+    forceRefresh: boolean;
+  }) => Promise<string | null>;
+  /** The cache a write refreshes. Without it, that of the `QueryClientProvider` the mutation runs under. */
   queryClient?: QueryClient;
+  /** Asked at each call: aborting what it answered stops every call since, as when the person signs out. */
   signal?: () => AbortSignal;
   /** The fetch every request goes through: the global one, or a test's Worker. */
   fetch?: typeof fetch;
@@ -94,33 +117,54 @@ export interface ClientOptions {
   beforeRequest?: (request: Request) => void | Promise<void>;
   /** Hears each answer, a refused token's too, before the client reads it. */
   afterResponse?: (response: Response, request: Request) => void | Promise<void>;
-  /** The largest operation response read: 1 MiB unless set. */
+  /**
+   * The largest JSON answer read, in bytes: 1 MiB. An attachment may have 16 MiB.
+   *
+   * @default 1_048_576
+   */
   maxResponseBytes?: number;
 }
 /** What the generated contract says of one route. */
 interface Description {
+  /** The scopes a caller needs; none for an operation any signed-in caller may call. */
   permissions?: readonly string[];
+  /** Whether it needs all of them or any. */
   scopeMatch?: 'any' | 'all';
+  /** Its method in the client, `getNote`. */
   name: string;
+  /** Its HTTP method. */
   method: string;
+  /** Its path below the base, `/v1/notes/{noteId}`. */
   path: string;
+  /** The JSON Schema of its input, by which each field goes to the path, the query, a header or the body. */
   input: unknown;
+  /** `bytes` when the body is a file and not JSON. */
   body?: string;
+  /** The input fields a header carries, with the header's name. */
   headers?: Readonly<Record<string, string>>;
+  /** `attachment` when it answers a file. */
   response?: string;
+  /** The groups whose reads its success makes old, besides its own. */
   invalidates: readonly string[];
+  /** The codes it may answer, besides the standard ones. */
   errors: readonly string[];
+  /** `read` for what a query asks; anything else is a mutation. */
   effect: string;
 }
 /** The generated contract: the routes by group and method name, the problems by code, and where the API is served. */
 interface Contract {
+  /** The operations, by group and method name. */
   groups: Readonly<Record<string, Readonly<Record<string, Description>>>>;
+  /** Every error the API answers, by code. */
   problems: Readonly<Record<string, Problem>>;
+  /** The path the API is served under. */
   base: string;
 }
 /** What the client's types read of a route: its schemas, as the file that declares it exports them. */
 interface DeclaredRoute {
+  /** The schema of what it takes. */
   readonly input: TSchema;
+  /** The schema of what it answers. */
   readonly output: TSchema;
 }
 /** The routes no file of the project declares: those Nube adds to read and to cancel a task. */
@@ -156,9 +200,11 @@ type WireFields<I, D, P> = Omit<I, Extract<D | P, keyof I>> &
 type Method<I, O, R extends Description> = (R extends { body: 'bytes' }
   ? (input: I, options: BinaryCallOptions) => Promise<O>
   : (input: I, options?: CallOptions) => Promise<O>) & {
+  /** Its JSON Schema, for a form that builds itself. */
   input: R['input'];
   /** Organization scopes only. A resource check or a conditional field can still refuse a call. */
   readonly permissions: R extends { permissions: infer S } ? S : readonly string[];
+  /** Whether it needs all of them or any. */
   readonly scopeMatch: R extends { scopeMatch: infer Match } ? Match : 'any' | 'all';
 } & (R['effect'] extends 'read'
     ? Pick<ReturnType<typeof queries<I, O, R['errors'][number]>>, 'queryOptions'> &
@@ -418,7 +464,12 @@ const refusal = (response: Response, body: unknown, problems: Contract['problems
 };
 
 /** Registered fields alone can receive a correction. Everything else remains in the form summary. */
-export const formIssues = (error: ClientError, registered: ReadonlySet<string>) => {
+export const formIssues = (
+  /** What the call threw. */
+  error: ClientError,
+  /** The fields the form shows, by the names it gives them: `address.city`. */
+  registered: ReadonlySet<string>
+) => {
   const fields: Record<string, string> = Object.create(null);
   const summary: string[] = [];
   for (const issue of error.issues) {
@@ -587,10 +638,25 @@ export const clientOf = <Api>(contract: Contract, options: ClientOptions): Api =
 };
 
 /** Why the API did not answer what a page asked: its HTTP status (0 when unreachable) and its stable code. */
-export type ClientProblem = { status: number; code: string };
+export type ClientProblem = {
+  /** The HTTP status, or 0 when no answer came. */
+  status: number;
+  /** What to branch on; `UNREACHABLE` when no answer came. */
+  code: string;
+};
 
 /** An API read: its data, or the problem that stopped it. A page shows the problem, never an empty result. */
-export type Outcome<T> = { data: T; problem: null } | { data: null; problem: ClientProblem };
+export type Outcome<T> =
+  | {
+      /** What it answered. */
+      data: T;
+      problem: null;
+    }
+  | {
+      data: null;
+      /** Why there is no data. */
+      problem: ClientProblem;
+    };
 
 /** An inline form or a recording control must show a refusal without losing the user's edits or audio. */
 export const submit = async <T>(action: Promise<T>): Promise<Outcome<T>> => {
@@ -621,7 +687,14 @@ export const whenAccepted =
   };
 
 /** The queue of writes to one record. */
-export const oneAtATime = (kind: string, id: string) => ({ id: `${kind}:${id}` });
+export const oneAtATime = (
+  /** What the record is, `note`. */
+  kind: string,
+  /** Its id. */
+  id: string
+) => ({
+  id: `${kind}:${id}`,
+});
 
 // The page of this site that an address from outside names, such as the one a sign-in returns to.
 export { localPath } from '../core/http/local-path';

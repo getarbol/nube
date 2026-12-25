@@ -73,7 +73,15 @@ type BoundRoute<X, O, M extends HttpMethod, P extends string, W> = Pick<
   X,
   Extract<keyof X, 'actorKinds' | 'credentials' | 'errors'>
 > & {
-  http: (X extends { http: infer H } ? H : unknown) & FileAnswer<O> & { method: M; path: P };
+  /** Its method and path, what it answers, and the HTTP options its contract states. */
+  http: (X extends { http: infer H } ? H : unknown) &
+    FileAnswer<O> & {
+      /** The method its file ends with. */
+      method: M;
+      /** Its path below the API's base path, `/v1/notes/{noteId}`. */
+      path: P;
+    };
+  /** What the contract states, or what the method means: GET reads, DELETE deletes and the rest write. */
   effect: RouteEffect<X, W extends Successor ? W['method'] : M>;
 } & (W extends Successor ? unknown : BoundRouteTool<X>);
 /** The MCP tool of a bound route that declares one. */
@@ -84,7 +92,17 @@ type BoundRouteTool<X> = X extends { mcp: infer T extends string | object }
 type FormerName<N extends string, M extends HttpMethod> = `${N}By${Capitalize<Lowercase<M>>}`;
 /** The exposure a bound tool keeps: what it declares, its effect and its MCP tool. */
 type BoundTool<X, F extends string> = Pick<X, Extract<keyof X, 'actorKinds' | 'credentials' | 'effect'>> & {
-  mcp: { name: ToolMcpName<F>; idempotent: boolean; openWorld?: boolean; unless?: string };
+  /** The tool as MCP lists it. */
+  mcp: {
+    /** Its file's name in snake_case. */
+    name: ToolMcpName<F>;
+    /** Whether a call may be repeated: what its contract states, or else whether it only reads. */
+    idempotent: boolean;
+    /** Whether it reaches outside the service, when its contract says so. */
+    openWorld?: boolean;
+    /** The feature whose organizations are not offered it, when its contract names one. */
+    unless?: string;
+  };
 };
 
 /** A route's effect when it declares none: GET reads, DELETE deletes and the other methods write. */
@@ -269,7 +287,9 @@ export const bindContext = <E, D extends object>(
 
 /** Where a route that moved answers now. */
 export interface Successor {
+  /** The method it answers now, which also decides the effect and the default scope at the former address. */
   readonly method: HttpMethod;
+  /** The path it answers now, below the API's base path. */
   readonly path: string;
 }
 
@@ -280,6 +300,7 @@ export interface RouteBinding<
   N extends string,
   W extends Successor | undefined = undefined,
 > {
+  /** The method its file ends with, `index.get.ts`. */
   method: M;
   /** The versioned path below the API's base path, `/v1/notes/{noteId}`. */
   path: P;

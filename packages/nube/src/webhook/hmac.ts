@@ -31,6 +31,16 @@ const isSignedBy = async (secret: string, message: BufferSource, signature: stri
   return await crypto.subtle.verify('HMAC', key, digest, message);
 };
 
+/** What a sender signed and how it says so. */
+interface HmacSignature {
+  /** The bytes as they came: parsed and written again, JSON no longer matches. */
+  body: Uint8Array<ArrayBuffer>;
+  /** The secret shared with the sender. An empty one throws, so a missing binding is never a valid signature. */
+  secret: string;
+  /** The header as `headers.get()` answers it; null, for a request without it, is refused. */
+  signature: string | null;
+}
+
 /**
  * Whether a header holds the HMAC-SHA256 of the body in hexadecimal, alone or after `sha256=`: how GitHub, Meta and
  * Shopify-like senders sign. Nothing in it says when it was signed, so keep the ids you have handled.
@@ -39,20 +49,12 @@ const isSignedBy = async (secret: string, message: BufferSource, signature: stri
  * verify: ({ body, headers }, env) =>
  *   verifyHmacSignature({ body, secret: env.GITHUB_SECRET, signature: headers.get('x-hub-signature-256') }),
  */
-export const verifyHmacSignature = async ({
-  body,
-  secret,
-  signature,
-}: {
-  body: Uint8Array<ArrayBuffer>;
-  secret: string;
-  signature: string | null;
-}): Promise<boolean> =>
+export const verifyHmacSignature = async ({ body, secret, signature }: HmacSignature): Promise<boolean> =>
   signature !== null && (await isSignedBy(secret, body, signature.replace(/^sha256=/, '')));
 
 /**
- * Whether a header such as `t=1767225600,v1=5257a8…` holds the HMAC-SHA256 of `<t>.<body>` under `label`, signed at most
- * `toleranceSeconds` ago: 300 by default. It is how Stripe signs, and others with a label of their own.
+ * Whether a header such as `t=1767225600,v1=5257a8…` holds the HMAC-SHA256 of `<t>.<body>` under `label`, signed a short
+ * while ago. It is how Stripe signs, and others with a label of their own.
  *
  * @example
  * verify: ({ body, headers }, env) =>
@@ -64,11 +66,14 @@ export const verifyTimestampedSignature = async ({
   secret,
   signature,
   toleranceSeconds = DEFAULT_TOLERANCE_SECONDS,
-}: {
-  body: Uint8Array<ArrayBuffer>;
+}: HmacSignature & {
+  /** What names the signature in the header: `v1` in Stripe's. */
   label: string;
-  secret: string;
-  signature: string | null;
+  /**
+   * How long ago it may have been signed, in seconds: what stops a copied delivery from being sent again later.
+   *
+   * @default 300
+   */
   toleranceSeconds?: number;
 }): Promise<boolean> => {
   const parts = (signature ?? '').split(',').map((part) => part.trim().split('='));

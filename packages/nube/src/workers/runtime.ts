@@ -43,9 +43,16 @@ type WorkerEventHandler<E> = (
 export type OwnExports = Readonly<
   Record<
     string,
-    | { exportName: string; props?: Readonly<Record<string, unknown>> }
-    /** Why this environment has no such binding, which using it then says. */
-    | { missing: string }
+    | {
+        /** The class or entrypoint the Worker exports, or `default`. */
+        exportName: string;
+        /** What the entrypoint reads as `this.ctx.props`. */
+        props?: Readonly<Record<string, unknown>>;
+      }
+    | {
+        /** Why this environment has no such binding, which using it then says. */
+        missing: string;
+      }
   >
 >;
 
@@ -68,7 +75,12 @@ export interface WorkerOptions<E> {
    * The bindings `env` takes from the Worker's own `exports`, of `cloudflare:workers`. In a Worker Preview a
    * binding by the Worker's name would reach what production deployed.
    */
-  own?: { exports: object; bindings: OwnExports };
+  own?: {
+    /** `exports`, as `cloudflare:workers` gives it. */
+    exports: object;
+    /** Which of them each binding is. */
+    bindings: OwnExports;
+  };
   /**
    * Whether this is `vp dev`, which prints a line for everything that runs and each error whole, its message included.
    * The generated Worker says so there alone: never in a Worker you deploy.
@@ -139,7 +151,9 @@ const eventSpan = (event: string, payload: unknown): SpanAnnotation & { name: st
  * platform to retry and to record with its stack, as it would be without Nube.
  */
 export const createWorker = <E, C, O extends Record<string, OperationShape>>(
+  /** What `.build()` answered. */
   application: AppManifest<E, C, O>,
+  /** What it serves beside the operations. */
   options: WorkerOptions<E> = {}
 ): WorkerRuntime<E> => {
   // Log lines and capture records carry the trace id of the span Workers traces.

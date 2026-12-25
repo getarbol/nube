@@ -171,7 +171,12 @@ export const checkAccessToken = async (
  * its `iss`, its `aud` when the policy names any, its expiry and that it names a subject. It throws when the
  * issuer's metadata or keys cannot be read, which is an unavailable dependency and never a refusal.
  */
-export const verifyAccessToken = async (token: string, policy: AccessTokenPolicy): Promise<Claims | null> => {
+export const verifyAccessToken = async (
+  /** The bearer, without `Bearer `. */
+  token: string,
+  /** Who may have signed it, and for whom. */
+  policy: AccessTokenPolicy
+): Promise<Claims | null> => {
   const checked = await checkAccessToken(token, policy);
   return checked.ok ? checked.value : null;
 };

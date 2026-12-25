@@ -12,7 +12,11 @@ export interface StandardError {
   readonly status: number;
   /** A fixed message for people; it never carries request data. */
   readonly message: string;
-  /** Whether the same request may succeed later; false when absent. */
+  /**
+   * Whether the same request may succeed later.
+   *
+   * @default false
+   */
   readonly retryable?: boolean;
   /** The seconds a client waits before retrying, sent as `Retry-After`. */
   readonly retryAfter?: number;

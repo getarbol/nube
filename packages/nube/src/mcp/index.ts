@@ -6,7 +6,21 @@
 import type { HttpTransport } from '../core/http/dispatcher';
 
 /** The MCP transport, for `createWorker(app, { transports: [mcp()] })`. */
-export const mcp = (options: { path?: string; scope?: false | string } = {}): HttpTransport => ({
+export const mcp = (
+  options: {
+    /**
+     * Where the server answers, on every origin of the Worker: what a person gives their MCP client.
+     *
+     * @default '/mcp'
+     */
+    path?: string;
+    /**
+     * The scope a caller needs to connect, beside that of each tool: `<namespace>:mcp:use`. `false` admits every verified
+     * caller, who then sees the tools their scopes allow.
+     */
+    scope?: false | string;
+  } = {}
+): HttpTransport => ({
   protocol: 'mcp',
   path: options.path ?? '/mcp',
   scope: (namespace) => options.scope ?? `${namespace}:mcp:use`,

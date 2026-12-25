@@ -33,15 +33,39 @@ const LIST_ID = /^[A-Z][A-Za-z0-9]{0,127}$/;
 /** `desc` lists the greatest id, the newest item, first; `asc` the oldest first. */
 export type ListOrder = 'asc' | 'desc';
 
+/** How many items a list gives at once. */
+interface ListLimitOptions {
+  /**
+   * The most items a caller may ask for.
+   *
+   * @default 100
+   */
+  maximum?: number;
+  /** How many a caller that says nothing gets: 10, or the maximum when it is lower. */
+  default?: number;
+}
+/** How the ids of a list go. */
+interface ListOrderOptions {
+  /**
+   * `desc` has the newest first, since an id of `defineId` begins with its time.
+   *
+   * @default 'desc'
+   */
+  order?: ListOrder;
+}
+/** What names a schema that OpenAPI publishes by itself. */
+export interface SchemaName {
+  /** Its PascalCase name. Without it, the name follows from that of the schema it is made of. */
+  $id?: string;
+}
+
 /**
  * A list's `limit`: an integer from 1 to `maximum` (100), `default` (10, or the maximum when it is lower)
  * when the caller sends none. A list whose items are costly lowers the maximum:
  * `ListQuery(NoteId, {}, { maximum: 20 })`. A default outside 1 to the maximum, or a value that is not an integer,
  * throws a TypeError.
  */
-export const ListLimit = (
-  options: { maximum?: number; default?: number } = {}
-): TInteger & { default: number } => {
+export const ListLimit = (options: ListLimitOptions = {}): ListQueryFields['limit'] => {
   const { maximum = 100, default: fallback = Math.min(10, maximum) } = options;
   refuse(
     !(Number.isInteger(maximum) && Number.isInteger(fallback) && fallback >= 1 && fallback <= maximum),
@@ -61,8 +85,14 @@ export const ListLimit = (
 /** The query fields every list takes, whose item ids match `Id`. */
 // oxlint-disable-next-line typescript/consistent-type-definitions -- a type alias keeps the index signature that TypeBox's TProperties asks for.
 export type ListQueryFields<Id extends TSchema = TString> = {
-  limit: TInteger & { default: number };
+  /** How many items a page holds. Its default makes it optional for the caller and a number for the handler. */
+  limit: TInteger & {
+    /** How many a caller that says nothing gets. */
+    default: number;
+  };
+  /** The id the next page follows: that of the last item of the page before. */
   startingAfter: TOptional<Id>;
+  /** The id the previous page ends at: that of the first item of the page after. */
   endingBefore: TOptional<Id>;
 };
 
@@ -101,9 +131,12 @@ export const ListQuery = <
   Id extends IdKind<string> | TSchema,
   Filters extends TProperties = Record<never, never>,
 >(
+  /** What `defineId` made for the items. */
   id: Id,
+  /** The list's own query fields, each optional. */
   filters?: Filters,
-  options: { maximum?: number; default?: number } = {}
+  /** The bounds of `limit`. */
+  options: ListLimitOptions = {}
 ): TListQuery<ListIdSchema<Id> & TSchema, Filters> => {
   const taken = LIST_FIELDS.find((field) => Object.hasOwn(filters ?? {}, field));
   refuse(taken !== undefined, `ListQuery: "${taken}" is a list field. Name the filter for what it filters.`);
@@ -135,7 +168,10 @@ export type TList<Item extends TSchema> = TObject<{
   object: TLiteral<'list'>;
   data: TArray<Item>;
   hasMore: TBoolean;
-}> & { readonly $id: string };
+}> & {
+  /** The name OpenAPI gives it, `NoteList`. */
+  readonly $id: string;
+};
 /** One page of a list, as a handler returns it. */
 export interface List<Item> {
   /** Always `list`, the discriminator of a list response. */
@@ -155,7 +191,11 @@ export interface List<Item> {
  * @example
  * output: List(Note), // NoteList
  */
-export const List = <Item extends TSchema>(item: Item, options: { $id?: string } = {}): TList<Item> => {
+export const List = <Item extends TSchema>(
+  /** The schema of one item, which has a name of its own. */
+  item: Item,
+  options: SchemaName = {}
+): TList<Item> => {
   const itemId = (item as { $id?: unknown }).$id;
   const name = options.$id ?? (typeof itemId === 'string' ? `${itemId}List` : '');
   refuse(
@@ -181,7 +221,12 @@ export interface ListRange<Id extends string = string> {
    * The bounds on the id: `lt`, `gt`, both, or neither for the first page. It fits Drizzle's and Prisma's
    * where objects as it is (`where: { organizationId, id: range.id }`), or `id < $1` and `id > $2` in SQL.
    */
-  id: { lt?: Id; gt?: Id };
+  id: {
+    /** Read the ids below this one: the page after it, in a list that has the newest first. */
+    lt?: Id;
+    /** Read the ids above this one: the page before it, in a list that has the newest first. */
+    gt?: Id;
+  };
   /** The order to read rows in: the list's own, or its reverse for a page asked with `endingBefore` only. */
   order: ListOrder;
   /** How many rows to read: one more than the page, so `listOf` can tell whether more remain. */
@@ -208,8 +253,9 @@ const readsBackward = (query: ListQuery<string>) =>
  * return listOf(rows, query);
  */
 export const listRange = <Id extends string>(
+  /** What the caller asked, as the handler received it. */
   query: ListQuery<Id>,
-  options: { order?: ListOrder } = {}
+  options: ListOrderOptions = {}
 ): ListRange<Id> => {
   const order = options.order ?? 'desc';
   const id: { lt?: Id; gt?: Id } = {};
@@ -228,7 +274,12 @@ export const listRange = <Id extends string>(
  * The page of a list from the rows read with `listRange(query)`: at most `limit` of them, in the list's
  * order, and whether more remain.
  */
-export const listOf = <Item>(rows: readonly Item[], query: ListQuery<string>): List<Item> => {
+export const listOf = <Item>(
+  /** What the store answered to `listRange`: up to one more than the page. */
+  rows: readonly Item[],
+  /** The same query `listRange` was given. */
+  query: ListQuery<string>
+): List<Item> => {
   const page = rows.slice(0, query.limit);
   const ordered = readsBackward(query) ? page.toReversed() : page;
   return {
@@ -244,9 +295,11 @@ export const listOf = <Item>(rows: readonly Item[], query: ListQuery<string>): L
  * as text, code unit by code unit, the same in every runtime.
  */
 export const sliceList = <Item extends { readonly id: string }>(
+  /** All the items the caller may see, in any order. */
   held: readonly Item[],
+  /** What the caller asked, as the handler received it. */
   query: ListQuery<string>,
-  options: { order?: ListOrder } = {}
+  options: ListOrderOptions = {}
 ): List<Item> => {
   const { id, order, limit } = listRange(query, options);
   const sign = order === 'desc' ? -1 : 1;

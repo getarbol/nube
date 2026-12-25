@@ -31,6 +31,7 @@ export interface TestHandlerOptions<E> extends HttpOptions<E> {
  * instead of the issuer's keys, and every other check runs as in production.
  */
 export const createTestHandler = <E, C, O extends Record<string, OperationShape>>(
+  /** The project's `application`, or what `.build()` answered. */
   manifest: AppManifest<E, C, O>,
   { verify, ...options }: TestHandlerOptions<E> = {}
 ) => {
@@ -42,7 +43,12 @@ export const createTestHandler = <E, C, O extends Record<string, OperationShape>
  * One deployed contract smoke for a Worker that publishes routes (`openapi: true`): its JSON and YAML
  * documents agree, and the paths and operations they list.
  */
-export const verifyContract = async (fetch: (request: Request) => Promise<Response>, origin: string) => {
+export const verifyContract = async (
+  /** Answers a request as the Worker does. */
+  fetch: (request: Request) => Promise<Response>,
+  /** Where the Worker says it is. */
+  origin: string
+) => {
   const json = await fetch(new Request(`${origin}/openapi.json`));
   const yaml = await fetch(new Request(`${origin}/openapi.yaml`));
   if (json.status === 404) {

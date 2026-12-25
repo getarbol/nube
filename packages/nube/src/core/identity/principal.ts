@@ -89,7 +89,10 @@ export type Claims = Readonly<Record<string, unknown>>;
  * An admitted caller: its principal and the claims handlers read, those of a token the issuer signed or the ones an
  * `apiKey` or `accessToken` of `verifier.ts` answers with it.
  */
-export type Admitted = TokenPrincipal & { claims?: Claims };
+export type Admitted = TokenPrincipal & {
+  /** What a handler reads as `claims`, and `features.ts` and `access.ts` decide by; empty for a caller without them. */
+  claims?: Claims;
+};
 /**
  * A credential refused, and why: the name of the claim that is wrong, such as `azp`, or of the rule it breaks. For the log
  * alone: whoever presents the credential learns only that it is refused. The type takes a name written in the code, never a

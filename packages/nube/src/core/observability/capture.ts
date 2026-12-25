@@ -56,13 +56,19 @@ export interface CaptureInvocation<E, C = AnyContext> {
 export type CaptureDimensions = Readonly<Record<string, string | null | undefined>>;
 /** What a project's `capture.ts` declares, and what `nube()` takes as `capture`. */
 export interface CaptureConfig<E = unknown, C = AnyContext> {
-  /** Whether calls are captured: a boolean, or a function that decides for each env; on by default. */
+  /**
+   * Whether calls are captured, or a function that decides it by the environment.
+   *
+   * @default true
+   */
   enabled?: boolean | ((env: E) => boolean);
   /** Keeps the records of one call, such as `env.CALLS.send(records)` on a Pipelines binding. */
   send: (records: CaptureRecord[], env: E) => Promise<unknown>;
   /**
    * `all` also records each decoded input, checked output and failure data, without what their schemas mark
-   * `secret: true`; `none`, the default, records the metadata alone.
+   * `secret: true`; `none` records the metadata alone.
+   *
+   * @default 'none'
    */
   payloads?: 'all' | 'none';
   /** What the call is about, as `record.dimensions`. */

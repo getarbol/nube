@@ -45,14 +45,21 @@ export const TASK_GROUP_DESCRIPTION =
 export interface TaskState {
   /** The id its caller reads it by: the application's namespace, a dot and a UUID. */
   taskId: string;
+  /** Only `working` changes: a task that completed, failed or was cancelled stays so until it expires. */
   status: 'working' | 'completed' | 'failed' | 'cancelled';
   /** What a person may read about the state, such as why a task was cancelled. */
   statusMessage?: string;
+  /** When the call started it, from which `ttlMs` counts. */
   createdAt: number;
+  /** When its status last changed. */
   lastUpdatedAt: number;
   /** How long after `createdAt` the task and its result are kept. */
   ttlMs: number;
-  /** How often to ask for a task that is still working: every two seconds by default. */
+  /**
+   * How often to ask for a task that is still working.
+   *
+   * @default 2000
+   */
   pollIntervalMs?: number;
   /** How the operation ended, which a `completed` or `failed` task always has. */
   result?: Result<unknown, Failure>;
@@ -61,7 +68,9 @@ export interface TaskState {
 export interface TaskRecord extends TaskState {
   /** The application's namespace, a dot, and a time-ordered UUID. */
   taskId: string;
+  /** The name of the operation it runs. */
   operation: string;
+  /** Who started it: nobody else reads or cancels it. */
   principal: Principal;
   /** The verified authority of the call, without its bearer token, which is never stored. */
   authority?: Omit<InvocationAuthority, 'token'>;
@@ -70,6 +79,7 @@ export interface TaskRecord extends TaskState {
 }
 /** What a task runs with, which stays in the memory of its object and is never stored. */
 export interface TaskCall {
+  /** What the caller sent, checked again before the operation runs. */
   readonly input: unknown;
   /** The claims of the caller's token, which `features.ts` and `access.ts` may decide by. */
   readonly claims: Claims;
@@ -78,7 +88,9 @@ export interface TaskCall {
 export interface TaskStore {
   /** Keeps the task, runs it as `call` says and answers it once settled or after `waitMs`. */
   run: (task: TaskRecord, call: TaskCall, waitMs: number) => Promise<TaskRecord>;
+  /** The task, or undefined when it expired or another caller started it. */
   get: (taskId: string, principal: Principal) => Promise<TaskRecord | undefined>;
+  /** Cancels a task that has not started running; one that has runs to its end. Answers it as `get` does. */
   cancel: (taskId: string, principal: Principal) => Promise<TaskRecord | undefined>;
   /** The task, once it settles or after `waitMs`. */
   settled: (taskId: string, principal: Principal, waitMs: number) => Promise<TaskRecord | undefined>;
@@ -108,7 +120,9 @@ interface TaskCaller<E = unknown> {
 }
 /** The application as its tasks read it. */
 interface TaskApplication {
+  /** What the ids of its tasks start with: an id of another application names none. */
   namespace: string;
+  /** Its operations by name, of which a task runs one. */
   operations: Record<string, OperationShape>;
 }
 /** How long an operation keeps its tasks: its `task.ttlMs`, or an hour. */
@@ -318,13 +332,19 @@ export const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks';
 
 /** A task as an MCP client reads it, a JSON-RPC result. A failed operation completes the task with a tool error. */
 export type McpTask = {
+  /** What `tasks/get` and `tasks/cancel` name it by. */
   taskId: string;
+  /** A failed operation is `completed` too: its `result` is a tool error. */
   status: 'working' | 'completed' | 'cancelled';
+  /** When the call started it, an RFC 3339 instant. */
   createdAt: string;
+  /** When its status last changed, an RFC 3339 instant. */
   lastUpdatedAt: string;
-  /** Null for a task that never expires. */
+  /** How long after `createdAt` it is kept; null for a task that never expires. */
   ttlMs: number | null;
+  /** How long the client waits before it asks again. */
   pollIntervalMs: number;
+  /** What a person may read about the state, such as why a task was cancelled. */
   statusMessage?: string;
   /** The tool call's result, once completed. */
   result?: CallToolResult;

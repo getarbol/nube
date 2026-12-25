@@ -104,7 +104,14 @@ export const isPathParameterValue = (value: unknown): value is string => {
 /** What the router reads of a definition: its method and path template. */
 export interface HttpRouteDefinition {
   /** The method and versioned path template to route, such as `GET /v1/notes/{noteId}`. */
-  http?: { method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; path: string } | undefined;
+  http?:
+    | {
+        /** Two definitions may share a path under two methods, never both. */
+        method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+        /** The path with its parameters in braces, `/v1/notes/{noteId}`. */
+        path: string;
+      }
+    | undefined;
 }
 /** The methods an operation route may use. */
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);

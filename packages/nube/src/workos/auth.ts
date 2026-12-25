@@ -36,26 +36,43 @@ export interface WorkosAuthSettings {
   apiKey: Secret;
   /**
    * People signed in to the environment's own applications. A session names no resource, so it opens the HTTP API and
-   * never MCP. `issuer` is the `iss` of a session, `https://api.workos.com/user_management/<client id>` or the same
-   * path at a custom authentication domain, and `clients` the ids of the applications admitted. `jwksUri` says where the
-   * signing keys are, `https://api.workos.com/sso/jwks/<client id>`; without it the issuer's metadata does.
+   * never MCP. Without it, no session is admitted.
    */
-  sessions?: { issuer: string; clients: readonly string[]; jwksUri?: string };
+  sessions?: {
+    /**
+     * The `iss` of a session: `https://api.workos.com/user_management/<client id>`, or the same path at a custom
+     * authentication domain.
+     */
+    issuer: string;
+    /** The ids of the applications admitted, `client_…`: another one of the same environment is refused. */
+    clients: readonly string[];
+    /** Where the signing keys are, `https://api.workos.com/sso/jwks/<client id>`; without it the issuer's metadata says. */
+    jwksUri?: string;
+  };
   /**
    * People who allowed an application, such as an MCP client, whose tokens `tokens.issuer` signs: the AuthKit domain.
-   *
-   * `introspection` holds the client secret of each application that can say whether a consent still stands, by client
-   * id. The first is one of your own (first-party) and answers for every client without a secret, as MCP clients are.
-   * An application with a secret answers for itself alone, so list it too. `clients`, when given, are the only
-   * applications the HTTP API admits; MCP admits whichever the person allowed.
+   * Without it, no consent is admitted, and so no MCP client.
    */
-  connect?: { introspection: Readonly<Record<string, Secret>>; clients?: readonly string[] };
+  connect?: {
+    /**
+     * The client secret of each application that can say whether a consent still stands, by client id. The first is one
+     * of your own (first-party) and answers for every client without a secret, as MCP clients are. An application with a
+     * secret answers for itself alone, so list it too.
+     */
+    introspection: Readonly<Record<string, Secret>>;
+    /** The only applications the HTTP API admits, when given. MCP admits whichever the person allowed. */
+    clients?: readonly string[];
+  };
   /**
    * Groups a role may grant at once, as `<group>:<namespace>` pairs. With `integrations:notebook`, a role that holds
    * `integrations:*` or `integrations:notebook:*` reaches the scopes of `notebook`, which keep their names.
    */
   scopeGroups?: readonly string[];
-  /** Opt in only if a revocation can wait this long, up to 300,000. Zero, the default, asks on every request. */
+  /**
+   * How long an admitted caller is not asked about again, up to 300,000 ms: a revocation takes that much longer.
+   *
+   * @default 0
+   */
   cacheTtlMs?: number;
 }
 

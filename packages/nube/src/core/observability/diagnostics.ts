@@ -29,7 +29,12 @@ export interface ErrorDescription {
   /** How many entries its `issues` array holds, or its direct cause's; absent when neither has one. */
   issueCount?: number;
   /** Line and column numbers of up to eight stack frames, without file names; absent when there are none. */
-  locations?: { line: number; column: number }[];
+  locations?: {
+    /** The line in the file that runs: the bundle in a deployed Worker, which its source map reads. */
+    line: number;
+    /** The column of that line, by which a source map finds the source in a bundle of few lines. */
+    column: number;
+  }[];
 }
 
 /**
@@ -140,7 +145,12 @@ const stackLocations = (error: Error): ErrorDescription['locations'] => {
 };
 
 /** The error's safe description: its name, up to three cause names, its issue count and stack locations. */
-export const describeError = (error: unknown, known: readonly string[] = []): ErrorDescription => {
+export const describeError = (
+  /** What was caught. */
+  error: unknown,
+  /** Names of errors of yours that do not end in `Error`, which are safe to log: any other is `UnknownError`. */
+  known: readonly string[] = []
+): ErrorDescription => {
   if (!(error instanceof Error)) {
     const nonError: ErrorDescription = { name: 'NonError' };
     return nonError;

@@ -123,7 +123,12 @@ interface TaskSubscriptionOptions {
   /** The request's signal, aborted when the client leaves. */
   signal: AbortSignal;
   /** The server, as the subscription's last message names it. */
-  serverInfo?: { name: string; version: string };
+  serverInfo?: {
+    /** The service's name, the same as in `initialize`. */
+    name: string;
+    /** The version it runs. */
+    version: string;
+  };
   /** Told of the failure that ended a subscription, or kept it from starting; the client reads a generic one. */
   onerror?: (error: unknown) => void;
 }

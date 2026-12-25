@@ -34,8 +34,11 @@ export type ApplicationConfiguration<E> = Omit<
 >;
 /** What `.mount()` reads of a module: a builder of an application with the same bindings. */
 interface ResourceModule<E> {
+  /** What the builder has collected so far. */
   readonly definition: {
+    /** What its operations receive, which stays its own when another application mounts it. */
     readonly context: (invocation: Invocation<E>) => unknown;
+    /** Its operations by name, which must not repeat one of the application that mounts it. */
     readonly operations: Record<string, OperationShape>;
   };
 }

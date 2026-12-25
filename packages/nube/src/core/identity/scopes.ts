@@ -31,8 +31,11 @@ export const isNamespacedScope = (scope: string, namespace: string): boolean =>
  * A grant may be a wildcard, `notebook:*` or `notebook:notes:*`. An empty requirement admits nobody.
  */
 export const matchesScopes = (
+  /** What an operation asks. None is never met. */
   required: readonly string[],
+  /** What a token holds, wildcards included. */
   granted: readonly string[],
+  /** Whether one of `required` is enough, or all are needed. */
   match: ScopeMatch = 'any'
 ): boolean => {
   if (!required.length) {
@@ -189,7 +192,9 @@ export const defineScopes = <
   const N extends string,
   const T extends Record<string, string | readonly string[]>,
 >(
+  /** What every scope starts with: the service's name, or its `namespace`. */
   namespace: N,
+  /** The actions of each resource: `{ notes: ['read', 'write'] }`. */
   scopes: T & CheckedScopes<T>
 ): Scopes<N, T> => {
   refuse(

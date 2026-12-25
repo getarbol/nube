@@ -59,7 +59,13 @@ export const fetchOf =
  * const token = issuer.sign({ sub: 'user_1', client_id: 'client_web', aud: 'https://notes.example.test/api' });
  * ```
  */
-export const createTestIssuer = (issuer: string, options: { jwksUri?: string } = {}) => {
+export const createTestIssuer = (
+  issuer: string,
+  options: {
+    /** Where it publishes its keys: `<issuer>/.well-known/jwks.json` without it. */
+    jwksUri?: string;
+  } = {}
+) => {
   const { publicKey, privateKey } = keyPairOf(issuer);
   const { origin, pathname } = new URL(issuer);
   const path = pathname.replace(/\/$/, '');

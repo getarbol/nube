@@ -73,8 +73,15 @@ export interface WorkosConnectionsOptions<E> {
 
 /** The connections of one organization. What WorkOS does not answer throws `UPSTREAM_UNAVAILABLE`. */
 export interface OrganizationConnections {
-  /** All of them. `fresh` asks WorkOS whatever the cache holds. */
-  readonly list: (options?: { fresh?: boolean }) => Promise<Connection[]>;
+  /** All of them. */
+  readonly list: (options?: {
+    /**
+     * Asks WorkOS whatever the cache holds, as a page does right after the person connected an account.
+     *
+     * @default false
+     */
+    fresh?: boolean;
+  }) => Promise<Connection[]>;
   /** The one a call uses: the one it names, or the only one. The cache may still hold one that was just removed. */
   readonly choose: (connectionId: string | undefined, errors: ConnectionErrors) => Promise<Connection>;
   /** The one with this id if it is connected now, never from the cache. */
@@ -202,12 +209,15 @@ export interface WorkosLoginsOptions<E, L extends TSchema> extends WorkosConnect
 
 /** A login and the account it opens, as a digest that a new password keeps. */
 export interface VerifiedLogin<Login> {
+  /** The digest of what `identity` answers: the same for the same account, whatever its password. */
   readonly account: string;
+  /** The login itself, a secret: only the service that seals it receives it. */
   readonly login: Login;
 }
 
 /** A login the Vault holds, with its object and version, which change whenever it is sealed again. */
 export interface SealedLogin<Login> extends VerifiedLogin<Login> {
+  /** The Vault's object and its version. A session kept under them ends when the login is sealed again. */
   readonly revision: readonly [object: string, version: string];
 }
 
@@ -216,7 +226,12 @@ export interface OrganizationLogins<Login> extends OrganizationConnections {
   /** The login of a connection, or undefined when the Vault holds none. One that is not this very account's throws. */
   readonly login: (connection: Pick<Connection, 'key'>) => Promise<SealedLogin<Login> | undefined>;
   /** The connection an account has or, with no id, the one that connecting it would make. */
-  readonly opened: (account: string) => Promise<Pick<Connection, 'key'> & { readonly id: string | null }>;
+  readonly opened: (account: string) => Promise<
+    Pick<Connection, 'key'> & {
+      /** The connection's id, or null when the account is not connected. */
+      readonly id: string | null;
+    }
+  >;
 }
 
 /** The digest that stands for an account wherever its login is not needed. */

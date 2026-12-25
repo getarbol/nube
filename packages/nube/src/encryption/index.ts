@@ -56,7 +56,11 @@ const keyOf = async (secret: Secret): Promise<CryptoKey> => {
  * @example
  * const token = await encrypt(input.token, { key: env.CREDENTIALS_KEY, owner: auth.organizationId });
  */
-export const encrypt = async (credential: string, { key, owner }: EncryptionOptions): Promise<string> =>
+export const encrypt = async (
+  /** The text to keep, such as an account's token. */
+  credential: string,
+  { key, owner }: EncryptionOptions
+): Promise<string> =>
   await new EncryptJWT({ credential })
     .setProtectedHeader(HEADER)
     .setSubject(owner)
@@ -70,6 +74,7 @@ export const encrypt = async (credential: string, { key, owner }: EncryptionOpti
  * const token = await decrypt(connection.token, { key: env.CREDENTIALS_KEY, owner: connection.organizationId });
  */
 export const decrypt = async (
+  /** What `encrypt` answered, as it was stored. */
   encrypted: string,
   { key, formerKeys = [], owner }: DecryptionOptions
 ): Promise<string> => {

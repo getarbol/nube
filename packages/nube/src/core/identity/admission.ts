@@ -52,7 +52,12 @@ export interface AccessTokenContext<E = unknown> extends TokenResolutionContext<
    * `tokens` and the resources this request's token may name, which the service that knows an opaque token answers of it
    * (RFC 7662). Undefined when the configuration names no issuer.
    */
-  readonly expected: (AccessTokenPolicy & { audience: readonly string[] }) | undefined;
+  readonly expected:
+    | (AccessTokenPolicy & {
+        /** The resources the token may be for: its `aud` names one of them, or another service got it. */
+        audience: readonly string[];
+      })
+    | undefined;
 }
 /** The token a developer uses while `vp dev` runs, instead of one the issuer signed. */
 export interface TokenDevelopment {
@@ -61,7 +66,11 @@ export interface TokenDevelopment {
    * declares in development alone; at least 32 characters, or it never matches.
    */
   binding: string;
-  /** The organization the developer acts in; `local-development` by default. */
+  /**
+   * The organization the developer acts in, by letters, digits, `_` and `-`.
+   *
+   * @default 'local-development'
+   */
   organizationId?: string;
 }
 /** An organization the development caller may act in. */
@@ -69,11 +78,22 @@ const LOCAL_ORGANIZATION = /^[a-zA-Z0-9_-]+$/;
 
 /** Explicitly trusted service clients from a separate client-credentials issuer. */
 export interface MachineTokenPolicy {
+  /**
+   * The `iss` of its tokens. It is another one than `tokens.issuer`, so no person's token is ever read as a
+   * machine's.
+   */
   issuer: string;
+  /** Where the issuer publishes its signing keys, when its metadata does not name it. */
   jwksUri?: string;
+  /** What `aud` names in the tokens it issues for this service. */
   audience: string;
   /** Each allowed application and the single organization it acts for. */
-  clients: readonly { clientId: string; organizationId: string }[];
+  clients: readonly {
+    /** The `client_id` of the application, which its tokens carry. A client this list lacks is refused. */
+    clientId: string;
+    /** The organization every call of the client acts in, whatever its token says. */
+    organizationId: string;
+  }[];
 }
 
 /**
@@ -97,6 +117,7 @@ export interface TokenPolicy<E = unknown> {
   tokenUrl?: string;
   /** Only for scoped HTTP operations that explicitly include the service actor kind. */
   machine?: MachineTokenPolicy;
+  /** The token `vp dev` admits in place of a signed one. The generated Worker carries it in development alone. */
   development?: TokenDevelopment;
   /**
    * Reads the caller from the claims of a token the issuer signed, in place of `principalOf`, for an issuer

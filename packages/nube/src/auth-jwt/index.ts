@@ -5,8 +5,23 @@ import type { Claims, TokenPrincipal } from '../core/identity/principal';
 export { verifyAccessToken, principalOf } from '../core/identity/access-tokens';
 export type { AccessTokenPolicy } from '../core/identity/access-tokens';
 
-/** Require an explicit tenant or restrict the OAuth clients that may invoke this service. */
-export const authJwt = (options: { requireOrganization?: boolean; clients?: readonly string[] } = {}) => {
+/** What a token has to say beside what every one does. */
+interface AuthJwtOptions {
+  /**
+   * Whether a token without `org_id` is refused. Otherwise its caller has the organization their own id names.
+   *
+   * @default false
+   */
+  requireOrganization?: boolean;
+  /** The only applications admitted, by the `client_id` or `azp` of their tokens: without it, any of the issuer. */
+  clients?: readonly string[];
+}
+
+/**
+ * The `principal` of a `verifier.ts` whose tokens name the person, the organization and the scopes by their usual claims:
+ * it refuses those of another application, or without an organization.
+ */
+export const authJwt = (options: AuthJwtOptions = {}) => {
   const clients = options.clients && new Set(options.clients);
   const principal = (claims: Claims): TokenPrincipal | null => {
     if (options.requireOrganization && (typeof claims.org_id !== 'string' || !claims.org_id.trim())) {

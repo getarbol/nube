@@ -51,8 +51,21 @@ export interface OAuthClientOptions {
 export interface DiscoveryOptions {
   /** The web app's OAuth client, published at `/oauth/client.json`; none by default. */
   oauthClient?: OAuthClientOptions;
-  /** `serverCard`: the MCP Server Card, on by default with MCP. `llmsTxt`: `llms.txt` and its pages, on. */
-  discovery?: { serverCard?: boolean; llmsTxt?: boolean };
+  /** The other documents, each on where it applies. */
+  discovery?: {
+    /**
+     * The MCP Server Card at `/mcp/server-card`, when the handler serves MCP.
+     *
+     * @default true
+     */
+    serverCard?: boolean;
+    /**
+     * `/llms.txt` and the pages it lists, which tell an agent how to call the API.
+     *
+     * @default true
+     */
+    llmsTxt?: boolean;
+  };
 }
 
 /** The media type of an icon, by its file extension. */

@@ -64,13 +64,36 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   icon?: string | false;
   /**
    * Which standard discovery documents the Worker serves besides OAuth protected-resource metadata; each is
-   * on by default where it applies, and `false` turns it off. - `serverCard`: the MCP Server Card at
-   * `/mcp/server-card`, when the project serves MCP. - `oauthClient`: the web app's OAuth Client ID Metadata
-   * Document at `/oauth/client.json`, whose URL is its `client_id`.
+   * on by default where it applies, and `false` turns it off.
    */
   discovery?: {
+    /**
+     * The MCP Server Card at `/mcp/server-card`, when the project serves MCP.
+     *
+     * @default true
+     */
     serverCard?: boolean;
-    oauthClient?: boolean | { redirectPaths: readonly string[] };
+    /**
+     * The web app's OAuth Client ID Metadata Document at `/oauth/client.json`, whose URL is its `client_id`. Only a
+     * project with a web app has one.
+     *
+     * @default true
+     */
+    oauthClient?:
+      | boolean
+      | {
+          /**
+           * The paths the authorization server may send the person back to.
+           *
+           * @default ['/callback']
+           */
+          redirectPaths: readonly string[];
+        };
+    /**
+     * `/llms.txt` and the pages it lists, which tell an agent how to call the API.
+     *
+     * @default true
+     */
     llmsTxt?: boolean;
   };
   /**
@@ -99,26 +122,70 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   problemTypes?: ProblemTypes;
   /** The issuer of the API's access tokens, and the development token of `vp dev`. */
   tokens?: TokenOptions;
+  /** Where the API answers, and to whom. */
+  http?: {
+    /**
+     * What every operation's path starts with, before its version. It is part of the audience of an access token.
+     *
+     * @default '/api'
+     */
+    basePath?: string;
+    /**
+     * Where the Worker says that it runs, which asks no dependency and needs no token.
+     *
+     * @default '/health'
+     */
+    healthPath?: string;
+    /** The web apps at other origins that may call the API from a browser: none without it. */
+    cors?: CorsOptions;
+    /**
+     * What an access token may be for besides `<request origin><basePath>`, such as the origin of a proxy that serves
+     * the API too.
+     */
+    audiences?: readonly string[];
+  };
   /**
-   * Where the API and the health check answer, `/api` and `/health` by default, and the audiences besides
-   * `<request origin><basePath>` its access tokens may carry, such as a proxy's origin that serves the API too.
+   * The request body limit of every operation that sets none, in bytes: 32 KiB.
+   *
+   * @default 32_768
    */
-  http?: { basePath?: string; healthPath?: string; cors?: CorsOptions; audiences?: readonly string[] };
-  /** The request body limit of every operation that sets none, in bytes: 32 KiB by default. */
   maxBodyBytes?: number;
-  /** The output limit of every operation that sets none, in bytes: 256 KiB by default. */
+  /**
+   * The output limit of every operation that sets none, in bytes: 256 KiB.
+   *
+   * @default 262_144
+   */
   maxOutputBytes?: number;
   /** A rate limiting binding every HTTP and MCP call passes, per organization and actor. */
-  rateLimit?: { binding: string; retryAfter?: number };
+  rateLimit?: {
+    /** The name of the binding in `env`, `'RATE_LIMITER'`, whose limit and period `env` states. */
+    binding: string;
+    /**
+     * The seconds a refused caller is told to wait, in `Retry-After`: the period of the limit.
+     *
+     * @default 60
+     */
+    retryAfter?: number;
+  };
   /** How usage reaches the billing provider. */
-  meter?: { queue?: boolean };
+  meter?: {
+    /**
+     * Whether usage waits in a Queue that Nube declares, which sends it again while the provider is down. Without it,
+     * usage is sent once, after the response.
+     *
+     * @default false
+     */
+    queue?: boolean;
+  };
   /** The Container applications the Worker's Durable Objects run, from `cf/config`'s `defineContainer`. */
   containers?: ContainerConfig[];
   /** The Worker's bindings, from `cf/config`'s `bindings`; the generated `Env` is inferred from them. */
   env?: WorkerConfig['env'];
   /**
    * Whether `vp dev` connects the bindings that only run on Cloudflare, such as Workers AI, to the account you are
-   * logged in to: true by default. With `false` it starts without an account, and calling one fails.
+   * logged in to. With `false` it starts without an account, and calling one fails.
+   *
+   * @default true
    */
   remoteBindings?: boolean;
   /**
@@ -126,11 +193,13 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
    * editor that attaches to it, such as 9229, or `false` for no debugger. `/__debug` opens it wherever it is.
    */
   inspectorPort?: number | false;
-  /**
-   * The account's Secrets Store the Worker reads: its id, and the names of the secrets. Each is a binding of that name,
-   * whose value `await env.PAYMENTS_KEY.get()` reads.
-   */
-  secretsStore?: { id: string; secrets: readonly string[] };
+  /** The account's Secrets Store the Worker reads. */
+  secretsStore?: {
+    /** The store's id, as the Cloudflare dashboard shows it. It is no secret. */
+    id: string;
+    /** The names of the secrets. Each is a binding of that name, whose value `await env.PAYMENTS_KEY.get()` reads. */
+    secrets: readonly string[];
+  };
   /**
    * What each environment changes over these options, by its name, which is the Vite mode that builds it: `vp
    * build --mode preview` builds `preview`, the Worker's Previews, which state no `origin`. A shared binding that

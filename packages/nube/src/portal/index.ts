@@ -27,9 +27,17 @@ export interface PortalOptions {
   admits?: (url: URL) => boolean;
   /** What every request sends, such as its `user-agent`. */
   headers?: HeadersInit;
-  /** The longest each request waits for its whole answer, in milliseconds: 15 seconds by default. */
+  /**
+   * The longest each request waits for its whole answer, in milliseconds.
+   *
+   * @default 15_000
+   */
   timeoutMs?: number;
-  /** The largest answer a request reads, in bytes: 4 MiB by default. */
+  /**
+   * The largest answer a request reads, in bytes: 4 MiB.
+   *
+   * @default 4_194_304
+   */
   maxBytes?: number;
   /** Ends the session: `AbortSignal.timeout(45_000)` gives all its visits that long together. */
   signal?: AbortSignal;
@@ -45,15 +53,21 @@ export interface VisitOptions extends Pick<PortalOptions, 'headers' | 'maxBytes'
   body?: BodyInit;
   /** The method, when the body does not say it. */
   method?: 'GET' | 'POST';
-  /** How many redirects it follows, each with a `GET` that sends only the session's headers: none by default. */
+  /**
+   * How many redirects it follows, each with a `GET` that sends only the session's headers.
+   *
+   * @default 0
+   */
   follow?: number;
 }
 
 /** What the website answered, whatever its status. */
 export interface Page {
+  /** What it answered: a 404 or a 500 is a page too, and throws nothing. */
   readonly status: number;
   /** The address that answered, after the redirects the visit followed. */
   readonly url: URL;
+  /** Those of the last answer. The session has kept its cookies. */
   readonly headers: Headers;
   /** Where it sends the browser, when the visit did not go there. */
   readonly redirect: URL | undefined;

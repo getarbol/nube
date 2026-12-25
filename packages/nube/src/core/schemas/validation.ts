@@ -127,15 +127,32 @@ export const admitInput = <Schema extends TSchema>(schema: Schema, input: unknow
  * TypeBox codec), or the error that lists its first issues.
  */
 export type Checked<S extends TSchema> =
-  | { success: true; data: StaticDecode<S>; error?: never }
-  | { success: false; error: SchemaValidationError; data?: never };
+  | {
+      /** Tells the two answers apart: test it before you read `data`. */
+      success: true;
+      /** The value as its type says: defaults filled in, unknown keys dropped, codecs decoded. */
+      data: StaticDecode<S>;
+      error?: never;
+    }
+  | {
+      /** Tells the two answers apart: test it before you read `data`. */
+      success: false;
+      /** Its `issues` name the fields and the rules they break, never a value. */
+      error: SchemaValidationError;
+      data?: never;
+    };
 
 /**
  * Reads untrusted data — a stored record, a provider or model answer — through its schema: unknown keys
  * dropped from every object that does not admit them, defaults applied, refinements and codecs run. A refusal
  * carries its first ten issues with their paths; nothing is coerced. A codec that fails throws what it threw.
  */
-export const checkSchema = <S extends TSchema>(schema: S, input: unknown): Checked<S> => {
+export const checkSchema = <S extends TSchema>(
+  /** What it should be. */
+  schema: S,
+  /** What came, of any type. */
+  input: unknown
+): Checked<S> => {
   try {
     const { value } = admitSchema(schema, input, true);
     return { success: true, data: value };
@@ -150,7 +167,12 @@ export const checkSchema = <S extends TSchema>(schema: S, input: unknown): Check
 };
 
 /** `checkSchema`, throwing its SchemaValidationError on refusal. */
-export const readSchema = <S extends TSchema>(schema: S, input: unknown): StaticDecode<S> => {
+export const readSchema = <S extends TSchema>(
+  /** What it should be. */
+  schema: S,
+  /** What came, of any type. */
+  input: unknown
+): StaticDecode<S> => {
   const checked = checkSchema(schema, input);
   if (!checked.success) {
     throw checked.error;

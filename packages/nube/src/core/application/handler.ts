@@ -71,7 +71,12 @@ export class OperationError<Code extends string = string> extends Error {
   readonly code: Code;
   /** What the call answers. */
   readonly failure: Failure;
-  constructor(failure: Failure & { code: Code }) {
+  constructor(
+    failure: Failure & {
+      /** The code `code` then has. */
+      code: Code;
+    }
+  ) {
     super(failure.message);
     this.name = 'OperationError';
     this.code = failure.code;
@@ -201,7 +206,11 @@ export interface HandlerMcp {
   name: string;
   /** Whether repeating a call is safe; by default, as its HTTP method is (GET, PUT and DELETE are). */
   idempotent?: boolean;
-  /** Whether the tool reaches outside the service; `true` unless declared. */
+  /**
+   * Whether the tool reaches outside the service.
+   *
+   * @default true
+   */
   openWorld?: boolean;
   /**
    * The feature whose organizations are not offered this tool, `unless: Feature.CALENDAR_SYNC`: the opposite of
@@ -329,7 +338,10 @@ interface TypedContract<I, O, F, Handler> {
   /** The usage a billable call is, sent to the application's meter once the call has answered. */
   meter?: ContractMeter<I, O>;
   /** The access the caller must have to the resource an input field identifies. */
-  access?: AccessRule & { readonly id: AnyKey<Static<SchemaOf<I>>> };
+  access?: AccessRule & {
+    /** The input field that holds the id of the resource: `'noteId'`. */
+    readonly id: AnyKey<Static<SchemaOf<I>>>;
+  };
   /** Answers one call: its output, or a thrown `errors.CODE()`. */
   handler: Handler & OnlyDeclaredFields<Handler, O>;
 }
@@ -517,7 +529,9 @@ export type MiddlewareData<M> = M extends { handler: (...args: never[]) => infer
 
 /** A continuation is opaque to the operation. Its type carries the fields added by the folder. */
 interface Continued<D extends object> {
+  /** What `next` was given, which the handler receives. */
   readonly fields: D;
+  /** What the operation answered, which middleware may not read: its type depends on the route. */
   readonly value: unknown;
 }
 /** What `defineMiddleware` takes. */
@@ -527,7 +541,9 @@ export interface FolderMiddleware<C = RegisteredContext> {
   /** Runs around each call under its folder: it adds fields to what the handler receives, `next({ … })`, or throws an error. */
   handler: (
     context: Omit<C, 'input'> & {
+      /** The call's checked input. Read only the parameters of the folder's path, which every route below it takes. */
       input: Readonly<Record<string, string>>;
+      /** The errors of `errors.ts`, to throw one `errors` lists, and the standard ones a handler may answer. */
       errors: OperationErrors<DomainCode>;
     },
     next: <D extends object>(fields: D) => Promise<Continued<D>>
@@ -583,7 +599,11 @@ export interface ToolOptions extends Omit<
   effect: OperationShape['effect'];
   /** Whether repeating a call is safe; by default, only a read is. */
   idempotent?: boolean;
-  /** Whether the tool reaches outside the service; `true` unless declared. */
+  /**
+   * Whether the tool reaches outside the service.
+   *
+   * @default true
+   */
   openWorld?: boolean;
   /**
    * The feature whose organizations are not offered this tool, `unless: Feature.CALENDAR_SYNC`: the opposite of

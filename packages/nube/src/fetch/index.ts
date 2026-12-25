@@ -36,9 +36,17 @@ const REPEATABLE: ReadonlySet<string> = new Set(['GET', 'PUT', 'DELETE']);
 
 /** What `UpstreamError` holds beside its fault. */
 interface UpstreamDetail {
+  /**
+   * The method of the call, by which `isOutcomeUnknown` is decided.
+   *
+   * @default 'GET'
+   */
   method?: string;
+  /** The status the service answered, when it did. */
   status?: number | undefined;
+  /** The JSON of its refusal. */
   refusal?: unknown;
+  /** The seconds it asks to wait. */
   retryAfter?: number | undefined;
 }
 
@@ -92,9 +100,17 @@ export interface ServiceOptions {
   origin: string;
   /** What every call sends, such as the credential. A function is asked before each call. */
   headers?: HeadersInit | (() => HeadersInit | Promise<HeadersInit>);
-  /** The longest a call waits for its whole answer, in milliseconds: 15 seconds by default. */
+  /**
+   * The longest a call waits for its whole answer, in milliseconds.
+   *
+   * @default 15_000
+   */
   timeoutMs?: number;
-  /** The largest answer a call reads, in bytes: 4 MiB by default. */
+  /**
+   * The largest answer a call reads, in bytes: 4 MiB.
+   *
+   * @default 4_194_304
+   */
   maxBytes?: number;
 }
 
@@ -103,7 +119,12 @@ type Expected = TSchema | 'bytes' | 'response' | undefined;
 
 /** What a call answers, by the `answer` it states. */
 export type Answer<A> = A extends 'bytes'
-  ? { bytes: Uint8Array<ArrayBuffer>; type: string }
+  ? {
+      /** The whole file, up to `maxBytes`. */
+      bytes: Uint8Array<ArrayBuffer>;
+      /** Its media type, as the service says it: it proves nothing of what the bytes are. */
+      type: string;
+    }
   : A extends 'response'
     ? Response
     : A extends undefined
@@ -117,12 +138,19 @@ export interface CallOptions<A extends Expected = undefined> extends Pick<
   ServiceOptions,
   'maxBytes' | 'timeoutMs'
 > {
+  /**
+   * Nothing is repeated, whatever the method.
+   *
+   * @default 'GET'
+   */
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** What follows `?`, encoded for you: write no value into the path. */
   query?: Readonly<Record<string, QueryValue | readonly QueryValue[]>>;
   /** Sent as JSON. */
   json?: unknown;
   /** Sent as it is: a form or a file. */
   body?: BodyInit;
+  /** Added to those of the service; one of the same name replaces it. */
   headers?: HeadersInit;
   /**
    * What the call reads. A schema: the JSON it describes, without the fields it does not name. `'bytes'`: a file, and its

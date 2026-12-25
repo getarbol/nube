@@ -166,7 +166,14 @@ export const logUnexpected = (error: unknown, call: LogFields & { surface: strin
  * Logs an unexpected error, `nube.unexpected`: the error with its stack, which opens or joins an issue in Workers
  * Issues, and a line with its surface, the request's id and the error's safe description.
  */
-export const reportUnexpected = (error: unknown, surface = 'application', requestId?: string): void => {
+export const reportUnexpected = (
+  /** What was caught. Its message is withheld, since it may quote data. */
+  error: unknown,
+  /** Where it happened, a constant name such as `billing-sync`. */
+  surface = 'application',
+  /** The call it belongs to, `principal.requestId` in a handler. */
+  requestId?: string
+): void => {
   logUnexpected(error, { surface, requestId });
 };
 
@@ -238,7 +245,12 @@ export interface DurableCorrelation {
  * The correlation to persist with durable work: a valid request id and, when it parses, the originating
  * `traceparent`. A request id that is not one throws a TypeError.
  */
-export const durableCorrelation = (requestId: string, originTraceParent?: string): DurableCorrelation => {
+export const durableCorrelation = (
+  /** The call that starts the work, `principal.requestId` in a handler. */
+  requestId: string,
+  /** Its `traceparent`, which ties the later trace to this one. */
+  originTraceParent?: string
+): DurableCorrelation => {
   if (!isRequestId(requestId)) {
     throw new TypeError('Invalid correlation id');
   }

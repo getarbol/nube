@@ -10,7 +10,9 @@ import type { ScopeMatch } from './scopes';
 
 /** The caller as a handler reads it. A service call has no person to credit as author. */
 export interface Auth {
+  /** The person's id at the identity provider, or null when a service calls. */
   readonly userId: string | null;
+  /** The organization the verified credential acts in: scope every query by it, never by one the input names. */
   readonly organizationId: string;
   /** The scopes the caller's verified token grants. */
   readonly permissions: readonly string[];
@@ -19,8 +21,16 @@ export interface Auth {
 /** One scope, or a combination of scopes: every one of `all`, or any one of `any`. */
 export type Requirement =
   | string
-  | { all: readonly string[]; any?: never }
-  | { any: readonly string[]; all?: never };
+  | {
+      /** The caller needs every one of them. */
+      all: readonly string[];
+      any?: never;
+    }
+  | {
+      /** The caller needs one of them, whichever. */
+      any: readonly string[];
+      all?: never;
+    };
 /** What an operation's `permission` names. */
 export type Permission = Requirement;
 /** The scopes of other services the project accepts: `externalScopes` in `nube.config.ts`. */

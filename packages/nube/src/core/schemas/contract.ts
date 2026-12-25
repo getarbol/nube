@@ -22,6 +22,7 @@ export interface TypeBoxType extends Partial<
 > {
   readonly '~kind'?: string;
   readonly '~unsafe'?: unknown;
+  /** The one value a `t.Literal` takes, whatever its type. */
   readonly const?: unknown;
   /** What another library's schema shows. */
   readonly '~standard'?: never;

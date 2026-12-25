@@ -281,7 +281,12 @@ const visit = (schemas: readonly unknown[], value: unknown, tree: SchemaTree): u
  * A copy of a value without every field its schema marks with `secret: true`, at any depth: through objects,
  * records, arrays, tuples, unions, intersections, optional fields and references.
  */
-export const withoutSecrets = (schema: TSchema, value: unknown): unknown => {
+export const withoutSecrets = (
+  /** Whose fields with `secret: true` are left out. */
+  schema: TSchema,
+  /** What the schema describes. It is copied, never changed. */
+  value: unknown
+): unknown => {
   const kept = visit([schema], value, treeOf(schema));
   return kept === REMOVED ? undefined : kept;
 };

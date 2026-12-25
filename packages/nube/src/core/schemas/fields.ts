@@ -9,6 +9,7 @@ import { Type } from 'typebox';
 import type { Static, TLiteral, TNull, TObject, TSchema, TString, TUnion } from 'typebox';
 
 import type { IdKind } from './ids';
+import type { SchemaName } from './pagination';
 
 /** The input of an operation that takes none: an empty strict object. */
 export const EmptyInput = Type.Object({}, { additionalProperties: false });
@@ -149,7 +150,10 @@ export type TDeleted<Prefix extends string> = TObject<{
   id: IdKind<Prefix>['schema'];
   object: TLiteral<Prefix>;
   deleted: TLiteral<true>;
-}> & { readonly $id: string };
+}> & {
+  /** The name OpenAPI gives it, `DeletedNote`. */
+  readonly $id: string;
+};
 
 /** The PascalCase name of an id prefix: `note` is `Note`, `care_plan` is `CarePlan`. */
 const pascalName = (prefix: string): string => {
@@ -163,8 +167,9 @@ const pascalName = (prefix: string): string => {
  * `{ id: 'note_…', object: 'note', deleted: true }`. Pass `{ $id }` to name it otherwise.
  */
 export const Deleted = <Prefix extends string>(
+  /** What `defineId` made for the resource. */
   id: IdKind<Prefix>,
-  options: { $id?: string } = {}
+  options: SchemaName = {}
 ): TDeleted<Prefix> => {
   const name = options.$id ?? `Deleted${pascalName(id.prefix)}`;
   const deleted = Type.Object(

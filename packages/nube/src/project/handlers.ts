@@ -8,15 +8,19 @@ type Handlers<E> = Omit<ExportedHandler<E>, 'fetch'>;
 export interface ProjectCron<E> {
   /** The module's name, which its span takes: `sweep` for `crons/sweep.ts`. */
   name: string;
+  /** The expression, in UTC. Two modules may share one: both run. */
   cron: string;
+  /** What runs. When it throws, the run is recorded as failed and Cloudflare does not repeat it. */
   handler: NonNullable<Handlers<E>['scheduled']>;
 }
 
 /** Optional background modules discovered at build time. Keys are physical queue names and recipients. */
 export interface ProjectEvents<E> {
+  /** The files of `crons/`. */
   crons?: readonly ProjectCron<E>[];
   /** Each consumer reads messages of its own type, so none is assumed here. */
   queues?: Readonly<Record<string, ExportedHandlerQueueHandler<E, never>>>;
+  /** The files of `email/`, by the address they receive; `_default` receives the rest. */
   email?: Readonly<Record<string, NonNullable<Handlers<E>['email']>>>;
 }
 

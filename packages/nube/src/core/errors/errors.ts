@@ -48,7 +48,11 @@ export interface ErrorDefinition {
   message: string;
   /** The message in each language, by its code: `{ en, es }`. */
   messages?: Readonly<Record<string, string>>;
-  /** Whether the same request may succeed later; false when absent. */
+  /**
+   * Whether the same request may succeed later.
+   *
+   * @default false
+   */
   retryable?: boolean;
   /** The seconds a client waits before retrying, sent as `Retry-After`. */
   retryAfter?: number;
@@ -209,8 +213,11 @@ type TCatalog<Definitions extends Record<string, ErrorDefinition>> = TUnion<
 /** A catalog over a set of definitions: a factory per name, and the members of `ErrorCatalog`. */
 type Catalog<Definitions extends Record<string, ErrorDefinition>> = Factories<Definitions> &
   Pick<ErrorCatalog, 'status' | 'retryAfter'> & {
+    /** One schema that takes any failure of the catalog, for an answer another service passes on. */
     schema: TCatalog<Definitions>;
+    /** What `errors.ts` says of each error, with the standard ones, by name. */
     definitions: Definitions;
+    /** The value as one of the catalog's failures; throws a TypeError when it is none of them. */
     validate: (error: unknown) => Static<TCatalog<Definitions>>;
   };
 /** What `defineErrors` returns for an application's own definitions `D`. */
@@ -243,9 +250,10 @@ const CATALOG_MEMBERS = {
  */
 export interface ErrorLanguages {}
 /** A message in English and each language `ErrorLanguages` declares, and any other the project adds. */
-type Translated = { readonly en: string } & { readonly [L in keyof ErrorLanguages]: string } & Readonly<
-    Record<string, string>
-  >;
+type Translated = {
+  /** The English one, which is what a call answers. The others are for the messages of `#nube/errors`. */
+  readonly en: string;
+} & { readonly [L in keyof ErrorLanguages]: string } & Readonly<Record<string, string>>;
 /** One error as `defineErrors` takes it. */
 interface Localized extends Omit<ErrorDefinition, 'code' | 'status' | 'message' | 'messages' | 'dataSchema'> {
   /** The HTTP status that answers it: one of 4xx or 5xx that HTTP registers, such as 404 or 409. */

@@ -38,7 +38,12 @@ export type SchemaInput<S extends TSchema, Depth extends unknown[] = []> = Depth
  * @example
  * status: withDefault(NoteStatus, 'open'),
  */
-export const withDefault = <S extends TSchema, const D>(schema: S, value: D): S & { default: D } =>
+export const withDefault = <S extends TSchema, const D>(
+  /** The field's schema. */
+  schema: S,
+  /** What the handler receives when the caller leaves the field out. */
+  value: D
+): S & { default: D } =>
   // Memory keeps what TypeBox hides on a schema, such as a refinement or a codec.
   Memory.Update(schema, {}, { default: value }) as S & { default: D };
 
