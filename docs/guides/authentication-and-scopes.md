@@ -204,6 +204,9 @@ A caller that presents another is answered `FORBIDDEN`, over HTTP and MCP and wh
 `tools/list` does not show it the tool. The log gives the reason, `credential`. The answer names no scope to ask for, since
 none would admit it. A handler that serves several reads `authority.credential`.
 
+An agent knows it before it calls: `/api/llms.txt`, the operation's page and `.nube/permissions.md` say it in words beside the
+scopes, `Only a person signed in to this service's own app`. They do for `actorKinds` too, so a description need not.
+
 Who verifies the caller says what it presented:
 
 - [`workosAuth`](identity-providers.md#workos) says it of every caller.

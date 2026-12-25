@@ -79,7 +79,7 @@ neither. Each operation's `security` has one alternative for each, with the scop
 single error code references a reusable response. Multiple codes for a status use `oneOf`.
 
 `/api/llms.txt` links to `/api/operations/<operationId>.md`. The build writes the same
-documents under `.nube/` with `permissions.md`, the scopes each operation requires, and
+documents under `.nube/` with `permissions.md`, the scopes each operation requires and who may call it, and
 `errors.json`. MCP uses Streamable HTTP at `/mcp`, and a failure is a
 [tool error](../guides/mcp.md#answer-what-an-agent-can-use).
 

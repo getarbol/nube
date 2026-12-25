@@ -243,6 +243,9 @@ Fixed, `vp dev` writes the typed client again when what a contract imports chang
 change, and the client kept the types and rules of before until a route changed.
 
 Fixed, a new route that is refused under `vp dev` leaves the others answering. Every call answered 500.
+Added, `llms.txt`, the page of each operation and `.nube/permissions.md` say who may call, when a contract states `credentials` or
+`actorKinds`: `Only a person signed in to this service's own app may call it.` An agent read the scopes, called with them and was
+answered `FORBIDDEN`.
 
 ## 2.2.0 - 2026-12-24
 
