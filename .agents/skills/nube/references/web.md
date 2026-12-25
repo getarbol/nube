@@ -76,7 +76,8 @@ provider: it knows only the developer of `vp dev`, and signs nobody in once it i
   Worker.
 - Keep the API below a base path, `/api` by default; a web app refuses an empty or `/` base path.
 - Import images, fonts and styles from `app/assets/`, so the build hashes them. Keep `public/` for
-  addresses that must not change, such as `robots.txt`. Load a heavy component with React's `lazy`.
+  addresses that must not change, such as `robots.txt`: one that is missing there answers `index.html`
+  with a 200. Load a heavy component with React's `lazy`.
 - Give no `max-age` to `/assets/*` in `public/_headers`: the build writes a rule per file and refuses that one, which would
   also keep the HTML that answers for a file of another version.
 - The app's headers come from `public/_headers`, which applies to asset responses only. Add your

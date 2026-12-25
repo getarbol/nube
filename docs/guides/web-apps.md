@@ -264,6 +264,24 @@ import logo from '../assets/logo.svg';
 <img src={logo} alt="Notebook" />;
 ```
 
+A font is asked for once the styles that name it arrive. To ask for it with the page, write its path in `index.html`, which the
+build replaces:
+
+```html
+<link rel="preload" href="/app/assets/body.woff2" as="font" type="font/woff2" crossorigin />
+```
+
+An address with no file in `public/` answers the app's `index.html` with a `200`: a crawler that asks for `/robots.txt` reads a page
+until you add one. A browser asks about the files of `public/` on every visit. To let it keep one for a day, name it in
+`public/_headers`:
+
+```text
+/favicon.svg
+  Cache-Control: public, max-age=86400
+```
+
+`vite.build.sourcemap` writes the source maps of the browser's code beside its files, where anybody can read your source.
+
 The build minifies the browser's code and the Worker's. Beyond Vite's defaults, Nube:
 
 - loads each page when it is needed, and before that when a person points at its link (`defaultPreload: 'intent'`).

@@ -119,7 +119,7 @@ it('gives the first page one file for each time its code changes, and inlines im
         groups: [
           { name: 'framework', tags: ['$initial'], priority: 2 },
           { name: 'packages', tags: ['$initial'], priority: 1 },
-          { tags: ['$initial'] },
+          { debugName: 'app', tags: ['$initial'] },
         ],
       },
     },

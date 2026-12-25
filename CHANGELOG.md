@@ -382,6 +382,8 @@ with `script-src-elem`, with several policies in a header, in a report-only one,
 Windows. The build looked for `script-src` alone, and the script was refused. A policy that states `'unsafe-inline'` stays as it is
 written: the hash turned it off.
 
+Fixed, the build of a web app no longer prints a warning about `output.codeSplitting.groups[2]`, which was Nube's own.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

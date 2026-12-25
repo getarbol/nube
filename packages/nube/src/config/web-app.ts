@@ -230,7 +230,7 @@ export const hashedFiles = (names: FileNames, bundle: Rollup.OutputBundle): stri
 const firstPageFiles = (entries: ReadonlySet<string>): Rolldown.CodeSplittingGroup[] => [
   { name: 'framework', test: FRAMEWORK, tags: ['$initial'], priority: 2 },
   { name: 'packages', test: PACKAGE, tags: ['$initial'], priority: 1 },
-  { name: (id) => (entries.has(id) ? null : 'app'), tags: ['$initial'] },
+  { name: (id) => (entries.has(id) ? null : 'app'), debugName: 'app', tags: ['$initial'] },
 ];
 
 /** What the browser's build adds to Vite's defaults. */
