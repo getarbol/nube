@@ -387,7 +387,7 @@ production, with no network. See [Testing](.agents/skills/nube/references/testin
 Changed, `app/routeTree.gen.ts` stays as TanStack Router writes it, unformatted: formatting it took longer than writing it, in
 `nube prepare`, in each build and each time `vp dev` found a page. The committed file changes once, the next time it is written.
 
-Changed, a Worker starts sooner: about 60 ms with 1,000 operations and 5 ms with 100, of the second of CPU Cloudflare gives it. It
+Changed, a Worker with 1,000 operations starts with some 20 ms less, of the second of CPU Cloudflare gives it. It
 built its router twice, the second time to look for a WebSocket at the address of a route in a project with none, and compared the
 templates of its routes in a slower way. What `.build()` checks takes half the time, 230 ms in place of 460 with 1,000 operations: in
 `nube check`, each time the Worker of `vp dev` starts, and in each file of tests.
@@ -406,7 +406,7 @@ less than twice the memory. In a project that exists, copy the script and the tw
 
 Changed, `nube prepare`, `nube check`, `vp dev` and `vp build` evaluate the modules of an application as one, and each command once.
 Vite answered them one at a time, `nube check` evaluated them twice and a build three times. With 100 pages and as many routes
-`nube check` takes 1.5 seconds in place of 2.9, and `vp build` 3.2 in place of 5.9. A project that throws only when it is evaluated
+`nube check` takes 1.3 seconds in place of 2.4, and `vp build` 2.6 in place of 4.6. A project that throws only when it is evaluated
 as one is evaluated module by module, and a warning says why.
 
 Changed, `vp build` builds the browser and the Worker with one configuration, Vite's `builder.sharedConfigBuild`, so a plugin in
@@ -416,8 +416,8 @@ Changed, `vp build` builds the browser and the Worker with one configuration, Vi
 has instances of its own, and prepares the project again.
 
 Changed, the web client types each route from the file that declares it, where it read the type of the whole application for each
-one: the type check no longer grows with the square of the project. With 1,000 pages and as many routes `tsc` takes 13 seconds in
-place of 19, and after an edit `tsc --incremental` takes 1.6 in place of 6.6. `createClient`, `Api`, `Input` and `Output` of
+one: the type check no longer grows with the square of the project. With 1,000 pages and as many routes `tsc` takes 12 seconds in
+place of 24, and after an edit `tsc --incremental` takes 1.5 in place of 5. With 100 it takes the same. `createClient`, `Api`, `Input` and `Output` of
 `#nube/client` are used as before.
 
 Breaking, `/client` no longer exports `clientFor`, `ClientInput`, `ClientManifest`, `OperationName`, `ReadOperationName`,
@@ -441,9 +441,11 @@ Fixed, `vp dev` goes on admitting the development token while another command pr
 itself, for the browser as for the Worker, and `.nube/` holds what the last one wrote.
 
 Fixed, `vp dev` writes the typed client again when what a contract imports changes, such as a schema of `lib/`. The Worker had the
-change, and the client kept the types and rules of before until a route changed.
+change, and the client kept the types and rules of before until a route changed. The client has a changed contract sooner, in 0.3
+seconds in place of 0.7 with 100 pages, and the Worker later, in 0.7 in place of 0.3: it waits until the contract is accepted.
 
 Fixed, a new route that is refused under `vp dev` leaves the others answering. Every call answered 500.
+
 Added, `llms.txt`, the page of each operation and `.nube/permissions.md` say who may call, when a contract states `credentials` or
 `actorKinds`: `Only a person signed in to this service's own app may call it.` An agent read the scopes, called with them and was
 answered `FORBIDDEN`.
