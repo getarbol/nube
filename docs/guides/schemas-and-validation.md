@@ -63,6 +63,10 @@ the same for `input`, `output`, `events` and the `dataSchema` of an error:
   `'fields the output does not declare': "note.ownerEmail"`; past it, the call answers `INTERNAL_ERROR` and
   [the log says where](observability.md).
 
+What the type check cannot name is a field kept in a JSON column, whose `$type` nothing checks. One written while the schema was
+another, or while the object admitted any field, fails the call that answers it, and the whole list it is in. Read such a column
+with `readSchema`, which drops it: see [Read what you did not write](#read-what-you-did-not-write).
+
 An object that admits other fields says so with `additionalProperties`: `true`, or the schema of their values. The compiler
 does not see that option, so answer such an object as its `Static` type. One whose keys are the caller's own is a map,
 `t.Record(t.String(), value)`: every value is checked, and OpenAPI and tools say in `additionalProperties` what each key holds.
@@ -120,6 +124,6 @@ handler reads in another shape. All three run wherever a schema is read.
 
 ## Read what you did not write
 
-A stored record, a message of a queue or a model's answer is checked where it is read, with `@arbol-ai/nube/schemas`:
-`readSchema(Note, stored)` answers it typed or throws, and `checkSchema(Note, stored)` answers `{ success, data }` or
-`{ success, error }`. Both fill the defaults and drop the fields the schema does not name.
+A JSON column, a stored record, a message of a queue or a model's answer is checked where it is read, with
+`@arbol-ai/nube/schemas`: `readSchema(Note, stored)` answers it typed or throws, and `checkSchema(Note, stored)` answers
+`{ success, data }` or `{ success, error }`. Both fill the defaults and drop the fields the schema does not name, at any depth.

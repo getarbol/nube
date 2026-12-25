@@ -55,6 +55,29 @@ describe('schemas read', () => {
     const Loose = t.Object({ title: t.String() }, { additionalProperties: true });
     expect(readSchema(Loose, { title: 'a', extra: 1 })).toStrictEqual({ title: 'a', extra: 1 });
   });
+
+  it('drops at any depth what an older version left in a stored record, and changes nothing in it', () => {
+    const Limits = t.Partial(t.Object({ perHour: t.Integer(), perDay: t.Integer() }));
+    const Settings = t.Object({
+      limits: Nullable(Limits),
+      byChannel: t.Record(t.String(), Limits),
+      notices: t.Array(t.Object({ kind: t.String() })),
+    });
+    const stored = {
+      limits: { perHour: 3, hourly: 9 },
+      byChannel: { voice: { perDay: 1, daily: 2 } },
+      notices: [{ kind: 'mail', to: 'desk' }],
+      theme: 'dark',
+    };
+    const before = structuredClone(stored);
+    expect(readSchema(Settings, stored)).toStrictEqual({
+      limits: { perHour: 3 },
+      byChannel: { voice: { perDay: 1 } },
+      notices: [{ kind: 'mail' }],
+    });
+    expect(stored).toStrictEqual(before);
+    expect(readSchema(Settings, { ...stored, limits: null }).limits).toBeNull();
+  });
 });
 
 describe('the issues of a refused value', () => {

@@ -42,7 +42,9 @@ secret, a service's answer or a webhook's event that its schema does not describ
 
 Breaking, every object of a contract admits the fields it declares and no other, at any depth, as its root did. A column nobody
 declared inside `note`, or in the rows of a list, reached the caller with a 200; now the type check names it, `note.ownerEmail`,
-and the call answers `INTERNAL_ERROR`. A caller's undeclared field there answers `INVALID_INPUT`. No contract writes
+and the call answers `INTERNAL_ERROR`. The type check does not see what a JSON column holds: before an upgrade, read each one you
+answer with `readSchema`, which drops what its schema does not name. An object made with `t.Partial`, `t.Pick` or `t.Omit` from a
+closed one was open too. A caller's undeclared field there answers `INVALID_INPUT`. No contract writes
 `additionalProperties: false` any more; one that admits other fields says `additionalProperties: true`. An intersection closes as a
 whole, so the OpenAPI document writes a named schema in place where it is a part of one. See
 [What an object admits](docs/guides/schemas-and-validation.md#what-an-object-admits).

@@ -45,7 +45,8 @@ the same shape. Mark credentials `secret: true` and exclude them from result pro
 For Drizzle, take column schemas from `createSelectSchema(notes, { title: (title) => t.String({ ...title, description }) })`
 of `drizzle-orm/typebox` and build `Note` with `t.Object({ id: NoteId.schema, object: NoteId.object, … }, { $id: 'Note' })`.
 Declare a timestamp as `t.String({ format: 'date-time' })` and answer `toISOString()`: the integration reads it as a `Date`.
-Derive input with `t.Pick`, `t.Omit` and `t.Partial`. Never spread a database row into a response.
+Derive input with `t.Pick`, `t.Omit` and `t.Partial`. Never spread a database row into a response, and read a JSON column with
+`readSchema`, which drops the fields its schema does not name: one left there by an older version fails the answer.
 For lists use `ListQuery`, `List` and `listRange` with `listOf` (or `sliceList` in memory); the
 [API conventions](conventions.md#lists) show the route and the query.
 
