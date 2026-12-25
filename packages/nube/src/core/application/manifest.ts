@@ -85,7 +85,7 @@ export interface Invocation<Env> {
    * it: `await access.check('read', 'note', noteId)`, or `access.list('read', 'note')` for a query to filter by.
    */
   readonly access: AccessCheck;
-  /** The name of the operation being called, which the builder sets; never taken from caller input. */
+  /** The operation's own name, at a former address of its route too: `createNote`. Never taken from caller input. */
   readonly operation?: string;
   /** What the operation does, as it declares: `read`, `write` or `delete`. */
   readonly effect?: 'read' | 'write' | 'delete';
@@ -119,6 +119,13 @@ export const operationMatchesScopes = (
   granted: readonly string[]
 ): boolean =>
   declaration.scope === false || matchesScopes(operationScopes(declaration), granted, declaration.scopeMatch);
+
+/**
+ * The name every rule of a project knows an operation by, given the one it is declared under: its own, at a former address
+ * of its route too. Its log lines, spans and records keep the declared one, which says who still calls that address.
+ */
+export const ownName = (name: string, declaration: Pick<OperationShape, 'became'> | undefined): string =>
+  declaration?.became ?? name;
 
 /** Where and to whom an operation is reachable. */
 export interface Exposure {
@@ -236,6 +243,8 @@ export interface OperationShape extends Exposure {
    * output: the feature's name for one unit per call, or `{ feature, when?, value?, properties?, check? }`.
    */
   meter?: OperationMeterInput;
+  /** At a former address of its route, the name of the operation it became, which its binding gives it. */
+  became?: string;
   /** The handler: it receives the prepared context and the decoded input and returns a `Result`. */
   execute: (context: never, input: never) => unknown;
   /**

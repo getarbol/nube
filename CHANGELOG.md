@@ -186,6 +186,11 @@ Added, `defineAuth<IdentityEnv>(…)` names the environment a verifier reads, fo
 no environment of its own, so the compiler refused the verifier there. See
 [Share it between services](docs/guides/identity-providers.md#share-it-between-services).
 
+Changed, an operation keeps its own name for every rule at its former address too; its traces keep the former one. `operation` is
+`getNotesSearch` in `verifier.ts`, `context.ts`, a middleware, `meter.ts` and `dimensions`, and the log, the spans and the records of
+capture say `getNotesSearchByPost`. A rule that names `getNotesSearchByPost` names `getNotesSearch` instead. See
+[Move a route](docs/guides/api-first.md#move-a-route).
+
 Added, `createTestIssuer`, of `/testing`: it stands in for who issues tokens in a test of whom a project admits. It signs the claims
 you write with a key of its own and publishes that key where Nube looks for it, so `tokens.issuer` and `verifier.ts` run as in
 production, with no network. See [Testing](.agents/skills/nube/references/testing.md).

@@ -167,9 +167,9 @@ When a route changes its method or its path, rename its file and leave one at th
 export { default } from './search.get';
 ```
 
-It is the same operation with the same scope, effect and errors, for whoever still calls it there. OpenAPI and MCP name
-only the new address, and traces name this one `searchNotesByPost`. Never copy the contract. Delete the file when nobody
-calls it.
+It is the same operation with the same scope, effect and errors, for whoever still calls it there, and every rule reads its
+own name, `getNotesSearch`. OpenAPI and MCP name only the new address, and traces name this one `getNotesSearchByPost`. Never
+copy the contract. Delete the file when nobody calls it.
 
 ## Answer a caller without a token
 

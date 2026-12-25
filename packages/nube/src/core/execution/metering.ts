@@ -2,6 +2,7 @@
  * Metering's hook in the core. A billable call becomes usage events in the CloudEvents 1.0 format: the
  * declared `meter` of an operation once it has answered, and `usage.track()` from its handler.
  */
+import { ownName } from '../application/manifest';
 import type { OperationShape } from '../application/manifest';
 import { standardErrors } from '../errors/errors';
 import type { Failure } from '../errors/errors';
@@ -30,7 +31,7 @@ const FEATURE = /^[A-Za-z][\w.:-]{0,63}$/;
 export interface UsageData {
   /** How many of the feature's units the call used; never a price, which the provider's plan decides. */
   value: number;
-  /** The operation that used them. */
+  /** The operation that used them, by its own name, at a former address of its route too. */
   operation: string;
   /** The id of the request, which the service's logs carry. */
   requestId: string;
@@ -64,7 +65,7 @@ export interface UsageRequest<Feature extends string = MeterFeature> {
   feature: Feature;
   /** The units the call would spend: 1 unless the operation or the handler says how many. */
   value: number;
-  /** The operation asking. */
+  /** The operation asking, by its own name, at a former address of its route too. */
   operation: string;
 }
 
@@ -160,7 +161,7 @@ export interface UsageTracker<Feature extends string = MeterFeature> {
 
 /** One call that answered, as a transport hands it to `recordMeter`. */
 export interface MeteredCall {
-  /** The operation's name. */
+  /** The name the operation is declared under. */
   operation: string;
   /** The verified caller, whose organization the usage belongs to. */
   principal: Principal;
@@ -365,10 +366,15 @@ const buildUsage = (application: MeterApplication<unknown>, metered: MeteredCall
     return [];
   }
   const { operation, principal, result, call } = metered;
-  const declared = Object.hasOwn(application.operations, operation)
-    ? operationMeter(application.operations[operation]?.meter)
+  const called = Object.hasOwn(application.operations, operation)
+    ? application.operations[operation]
     : undefined;
-  const origin: UsageOrigin = { source: application.origin, principal, operation };
+  const declared = operationMeter(called?.meter);
+  const origin: UsageOrigin = {
+    source: application.origin,
+    principal,
+    operation: ownName(operation, called),
+  };
   const events: UsageEvent<string>[] = [];
   if (declared && result.ok) {
     const time = new Date().toISOString();
@@ -485,12 +491,12 @@ export const recordMeter = <E>(
   scheduleDelivery({ meter, env, background, fields }, () => callUsage(application, metered));
 };
 
-/** The meter's answer to one request: allowed without a `check` or while the meter is off. */
+/** The meter's answer to one request: allowed without a `check` or while the meter is off. `fields` name the call in a log line. */
 const verdict = async <E>(
   meter: MeterConfig<E>,
   env: E,
   request: UsageRequest<string>,
-  requestId: string
+  fields: LogFields
 ) => {
   if (!meter.check || !switchedOn(meter.enabled, env, 'nube.meter.switch_failed')) {
     return { allowed: true };
@@ -507,12 +513,12 @@ const verdict = async <E>(
         : {};
     return { allowed: answer.allowed, ...balance };
   } catch (error) {
-    logFailure('nube.meter.check_failed', { operation: request.operation, requestId }, error);
+    logFailure('nube.meter.check_failed', fields, error);
     return { allowed: meter.onCheckError !== 'deny' };
   }
 };
 
-/** The name the application gives an operation, by identity. */
+/** The name the application declares an operation under, by identity. */
 export const operationName = (
   operations: Readonly<Record<string, OperationShape>>,
   operation: OperationShape
@@ -534,6 +540,7 @@ export const refusedUsage = async <E>(
     return undefined;
   }
   const units = checkUnits(declared.check === true ? 1 : declared.check(input as never));
+  const name = operationName(application.operations, operation);
   const answer = await verdict(
     meter,
     env,
@@ -541,9 +548,9 @@ export const refusedUsage = async <E>(
       organizationId: principal.organizationId,
       feature: checkFeature(meter as MeterConfig<unknown>, declared.feature),
       value: units,
-      operation: operationName(application.operations, operation),
+      operation: ownName(name, operation),
     },
-    principal.requestId
+    { operation: name, requestId: principal.requestId }
   );
   if (answer.allowed) {
     return undefined;
@@ -583,6 +590,8 @@ export const usageTracker = <E>(
     return UNMETERED;
   }
   const untyped = meter as MeterConfig<unknown>;
+  const named = ownName(operation, application.operations[operation]);
+  const fields = { operation, requestId: principal.requestId };
   const tracker: UsageTracker<string> = Object.freeze({
     track(feature: string, usage?: TrackedUsage) {
       const tracked: TrackedEvent = {
@@ -596,8 +605,7 @@ export const usageTracker = <E>(
         return;
       }
       if (background) {
-        const fields = { operation, requestId: principal.requestId };
-        const origin: UsageOrigin = { source: application.origin, principal, operation };
+        const origin: UsageOrigin = { source: application.origin, principal, operation: named };
         scheduleDelivery({ meter, env, background, fields }, () => [
           usageEvent(origin, tracked, tracked.time),
         ]);
@@ -611,9 +619,9 @@ export const usageTracker = <E>(
           organizationId: principal.organizationId,
           feature: checkFeature(untyped, feature),
           value: checkUnits(units),
-          operation,
+          operation: named,
         },
-        principal.requestId
+        fields
       );
       return usageVerdict;
     },

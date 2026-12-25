@@ -157,5 +157,8 @@ export { default } from './search.get';
 
 Whoever still calls `POST /api/v1/notes/search` gets the same operation, with the same scope, effect and errors. Its input
 is read from where that method carries it, a JSON body here. OpenAPI, `llms.txt` and MCP name only the route it became, so
-nobody new starts with the former one. Its own name is `searchNotesByPost`, which says in the traces whether anyone calls it
-still. When nobody does, delete the file.
+nobody new starts with the former one.
+
+The operation keeps its own name, `getNotesSearch`, for every rule of yours at the former address too: in `verifier.ts`,
+`context.ts`, a middleware, `meter.ts` and the `dimensions` of `capture.ts`. Its log lines, spans and capture records name that
+address `getNotesSearchByPost`, which says whether anyone calls it still. When nobody does, delete the file.

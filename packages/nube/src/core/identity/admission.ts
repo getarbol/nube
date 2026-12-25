@@ -30,8 +30,9 @@ export interface TokenResolutionContext<E = unknown> {
   /** Where the request arrived: `mcp` at a transport's path, such as `/mcp`, else `http`. */
   readonly surface: 'http' | 'mcp';
   /**
-   * The operation an HTTP request reaches, by its name, such as `createNote`; a transport's messages name theirs. A
-   * rule about one operation compares this, never `request.url`: a path may be written in several ways.
+   * The operation an HTTP request reaches, by its own name, at a former address of its route too, such as `createNote`; a
+   * transport's messages name theirs. A rule about one operation compares this, never `request.url`: a path may be written
+   * in several ways.
    */
   readonly operation?: string;
   /**

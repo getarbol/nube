@@ -185,6 +185,7 @@ export const operationFields = () =>
     maxBodyBytes: byteLimit(),
     maxOutputBytes: byteLimit(),
     undescribedFields: t.Optional(t.Literal(true, { description: 'true, or nothing' })),
+    became: t.Unknown(),
     execute: t.Unknown(),
     pipeline: t.Unknown(),
   }) satisfies Record<keyof OperationShape, TSchema>;

@@ -9,6 +9,7 @@ import {
   operationMatchesScopes,
   operationOutputLimit,
   operationScopes,
+  ownName,
 } from '../application/manifest';
 import type { AppManifest, InvocationAuthority, OperationShape } from '../application/manifest';
 import { createDiscovery, METADATA_PATH } from '../documents/discovery';
@@ -569,7 +570,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       env,
       request: incoming,
       surface,
-      ...(operation ? { operation } : {}),
+      ...(operation ? { operation: ownName(operation, manifest.operations[operation]) } : {}),
       applicationScopes,
       ...(background ? { background } : {}),
     });

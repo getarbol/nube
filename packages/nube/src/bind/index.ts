@@ -362,7 +362,7 @@ export const bindRoute = <
       method,
       path,
     },
-    ...(became ? {} : routeTool(mcp, method)),
+    ...(became ? { became: operationId } : routeTool(mcp, method)),
   };
   const bound = registerOperation<E, C, Record<never, never>, Name, I, O, Bound>(
     base,

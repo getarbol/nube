@@ -2,7 +2,7 @@
  * Capture: one complete record of every operation call and refusal, built and handed to the project's own
  * `send` as background work, so it always states what the caller received and never changes it.
  */
-import { operationScopes } from '../application/manifest';
+import { operationScopes, ownName } from '../application/manifest';
 import type { InvocationAuthority, OperationShape } from '../application/manifest';
 import type { ErrorCatalog, Failure } from '../errors/errors';
 import type { Result } from '../errors/result';
@@ -34,7 +34,10 @@ export type AnyContext = Record<string, any>;
 export interface CaptureInvocation<E, C = AnyContext> {
   /** The Worker's bindings. */
   readonly env: E;
-  /** The operation's name; null when a refusal names none. */
+  /**
+   * The operation's own name, at a former address of its route too, whose record keeps the name of that address; null
+   * when a refusal names none.
+   */
   readonly operation: string | null;
   /** The transport that admitted the call. */
   readonly surface: CaptureRecord['surface'];
@@ -165,7 +168,7 @@ const recordedDimensions = <E>(
     const { operation, surface, principal, verified, call } = captured;
     const named = dimensions({
       env,
-      operation,
+      operation: operation && ownName(operation, declaredOperation(application, operation)),
       surface,
       principal,
       ...(verified?.clientId

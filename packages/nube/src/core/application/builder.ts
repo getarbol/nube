@@ -12,7 +12,7 @@ import { withTaskOperations } from '../execution/tasks';
 import type { WithTaskOperations } from '../execution/tasks';
 import { refuse } from '../internal/checks';
 import { defineApp } from './define-app';
-import { composeOperations } from './manifest';
+import { composeOperations, ownName } from './manifest';
 import type {
   AppManifest,
   Invocation,
@@ -195,7 +195,8 @@ export const registerOperation = <
       ...definition,
       execute: operationHandler,
       pipeline: {
-        context: (invocation: Invocation<E>) => base.definition.context({ ...invocation, operation: name }),
+        context: (invocation: Invocation<E>) =>
+          base.definition.context({ ...invocation, operation: ownName(name, definition) }),
         middleware: base.definition.middleware ?? [],
       },
     },

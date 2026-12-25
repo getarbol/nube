@@ -97,7 +97,7 @@ call never reached it.
 
 | `id` | This record and no other: a UUIDv7, so ids sort by time. A `send` that retries keeps it; a consumer deduplicates on it. |
 | `service` | The application's name. |
-| `operation` | The operation's name; `null` when a refusal names none. A requested path never travels. |
+| `operation` | The operation's name, such as `getNotesSearchByPost` at the [former address](api-first.md#move-a-route) of its route; `null` when a refusal names none. A requested path never travels. |
 | `organizationId` | The verified caller's organization; `null` before verification. |
 | `actorId` | The verified caller, as its token states it. |
 | `actorKind` | `user` or `service`. |
