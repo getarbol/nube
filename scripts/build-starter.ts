@@ -5,7 +5,7 @@
  */
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -56,6 +56,13 @@ try {
     assert.ok(!code.some((text) => text.includes(developmentToken)));
   };
   checkSignIn('Nobody can sign in yet');
+  // The first test the skill gives a project runs as it is, and its command generates what it imports.
+  cpSync(
+    resolve('.agents/skills/nube/assets/greetings.test.ts.template'),
+    join(cwd, 'tests/greetings.test.ts')
+  );
+  rmSync(join(cwd, '.nube'), { recursive: true });
+  execFileSync('bun', ['run', 'test'], { cwd, stdio: 'inherit' });
 
   // Resolve the published subpaths in a consuming project, outside the source workspace.
   execFileSync(

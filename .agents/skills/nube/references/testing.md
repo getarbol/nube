@@ -27,9 +27,10 @@ the operation and grant when copying to another service. Use an unused destinati
 # Only on an eligible change in a project that wants a suite
 mkdir -p tests
 cp -n .agents/skills/nube/assets/greetings.test.ts.template tests/greetings.test.ts
-vp exec nube prepare
 vp test run tests/greetings.test.ts
 ```
+
+`vp test` generates `.nube/` before it runs, as `vp dev` does, so nothing prepares it first.
 
 Keep tests in `tests/` outside file-based route discovery. Include that directory in
 `tsconfig.json` to typecheck test files. Import `it`, `expect` and `vi` from `vite-plus/test`.

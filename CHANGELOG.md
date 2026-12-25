@@ -200,6 +200,10 @@ templates of its routes in a slower way. What `.build()` checks takes half the t
 Changed, the lint preset and a new workspace no longer say `options: { typeAware: false }`, which is what oxlint does when nobody
 says anything. A project that repeats it in a `lint` of its own can take it out.
 
+Changed, the `test` script of a new project is `vp test run --passWithNoTests`. It ran `nube prepare` first, which `vp test` does by
+itself: write yours the same way, and each run saves one to two seconds, or five with 400 operations. `typecheck` still prepares,
+since `tsc` generates nothing.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

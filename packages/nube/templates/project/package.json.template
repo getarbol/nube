@@ -16,7 +16,7 @@
     "typecheck": "nube prepare && tsc",
     "check": "nube check && vp check",
     "fix": "vp check --fix",
-    "test": "nube prepare && vp test run --passWithNoTests",
+    "test": "vp test run --passWithNoTests",
     "verify": "nube check && tsc && vp check && vp build",
     "deploy:check": "cf deploy --prebuilt --mode production --dry-run",
     "deploy": "vp run verify && cf deploy --prebuilt --mode production"
