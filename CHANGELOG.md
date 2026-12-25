@@ -142,6 +142,11 @@ Fixed, a project with `exactOptionalPropertyTypes` in its `tsconfig.json`, which
 Fixed, `createFetch` refuses a path with a `.` or `..` segment wherever the path ends: before a query or a fragment too, as its guide
 says.
 
+Fixed, `access.list` with `workosAccess` answers what `access.check` allows. It could leave out what a person may do by a role further up
+than the parent, such as an administrator of the organization who lists the projects of a workspace: WorkOS documents that it does not
+list those yet. It asks first whether the caller may do it on the parent, which means on all that is in it, so a list makes three
+requests instead of one.
+
 Fixed, `access.list` with `workosAccess`, and `workosConnections`, read every page WorkOS has, up to a thousand records. Both ended
 at the first hundred and said nothing of the rest: when a question states no order, WorkOS has the next page in `before`, not in
 `after`. `createTestWorkos` pages its lists the same way.

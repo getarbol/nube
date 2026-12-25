@@ -125,6 +125,10 @@ resource.
   counts only when the token's `sub` and `org_id` are this caller's. Without the claim, Nube looks up the active
   membership once per request. A service whose callers [sign in with WorkOS](identity-providers.md#workos) has the claim
   for every person, whatever their credential.
+- **A list answers what `check` allows**, also to a person whose role is on something further up, such as an administrator of
+  the organization. WorkOS documents that it [does not list those yet](https://workos.com/docs/fga/resource-discovery), so Nube asks
+  first whether the caller may do it on the parent, which means on all that is in it. That is three requests, and one more for
+  each hundred resources after the first.
 - **Services are denied.** A client credentials token or an organization API key has no membership. Declare
   `actorKinds: ['user']` on the route so the contract says it, or give services scopes of their own.
 

@@ -4,7 +4,7 @@
  */
 import { decisionOf } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
-import type { AccessContext, AccessProvider } from '../core/execution/access-provider';
+import type { AccessContext, AccessEntity, AccessProvider } from '../core/execution/access-provider';
 import type { Principal } from '../core/identity/principal';
 import { ProjectError } from '../core/internal/checks';
 import { secretText } from '../core/internal/secrets';
@@ -24,6 +24,9 @@ export interface WorkosAccessOptions<E> {
    */
   membershipClaim?: string;
 }
+
+/** A resource as a question names it, by the project's own id. */
+type Resource = Pick<AccessEntity, 'type' | 'id'>;
 
 /** The project's own id of a resource, which it was registered with: one without it could not be filtered by. */
 const externalId = ({
@@ -77,26 +80,52 @@ export const workosAccess = <E = RegisteredEnv>(
     return await pending;
   };
 
+  /**
+   * Whether a membership has a permission on a resource, whichever of its roles gives it. The permission may be one of what
+   * the resource holds: WorkOS then answers for all of it
+   * (https://workos.com/docs/reference/fga/access-check/list-effective-permissions-by-external-id).
+   */
+  const isAuthorized = async (
+    { membership, slug, resource }: { membership: string; slug: string; resource: Resource },
+    context: AccessContext<E>
+  ): Promise<boolean> => {
+    const answer = await asking(context)(
+      `/authorization/organization_memberships/${encodeURIComponent(membership)}/check`,
+      {
+        mayBeAbsent: true,
+        repeat: true,
+        body: {
+          permission_slug: slug,
+          resource_type_slug: resource.type,
+          resource_external_id: resource.id,
+        },
+      }
+    );
+    // A resource WorkOS does not know is denied like any other, so an answer never says which ids exist.
+    return answer ? decisionOf(answer.authorized) : false;
+  };
+
+  /** The id WorkOS gave a resource of the caller's organization, or undefined for one it does not hold. */
+  const resourceIdOf = async (
+    { type, id }: Resource,
+    context: AccessContext<E>
+  ): Promise<string | undefined> => {
+    const { organizationId } = context.principal;
+    const found = await everyRecord(asking(context), '/authorization/resources', {
+      filters: { organization_id: organizationId, resource_type_slug: type, resource_external_id: id },
+    });
+    const resource = found.find(
+      ({ organization_id: owner, resource_type_slug: slug, external_id: known }) =>
+        owner === organizationId && slug === type && known === id
+    );
+    return resource && String(resource.id);
+  };
+
   return {
     async evaluate({ action, resource }, context) {
       const membership = await membershipOf(context);
-      if (!membership) {
-        return false;
-      }
-      const answer = await asking(context)(
-        `/authorization/organization_memberships/${encodeURIComponent(membership)}/check`,
-        {
-          mayBeAbsent: true,
-          repeat: true,
-          body: {
-            permission_slug: permission(action.name, resource.type),
-            resource_type_slug: resource.type,
-            resource_external_id: resource.id,
-          },
-        }
-      );
-      // A resource WorkOS does not know is denied like any other, so an answer never says which ids exist.
-      return answer ? decisionOf(answer.authorized) : false;
+      const slug = permission(action.name, resource.type);
+      return membership ? await isAuthorized({ membership, slug, resource }, context) : false;
     },
     async search({ action, resource: { type, parent } }, context) {
       if (!parent) {
@@ -108,16 +137,32 @@ export const workosAccess = <E = RegisteredEnv>(
       if (!membership) {
         return [];
       }
-      const path = `/authorization/organization_memberships/${encodeURIComponent(membership)}/resources`;
+      const slug = permission(action.name, type);
+      const [mayOnAll, parentId] = await Promise.all([
+        isAuthorized({ membership, slug, resource: parent }, context),
+        resourceIdOf(parent, context),
+      ]);
+      if (!parentId) {
+        return [];
+      }
+      // What WorkOS lists for a member leaves out what a role further up than the parent gives
+      // (https://workos.com/docs/fga/resource-discovery), so whoever may do it on the parent is given all that is in it.
+      const [path, asked] = mayOnAll
+        ? [
+            '/authorization/resources',
+            { organization_id: context.principal.organizationId, resource_type_slug: type },
+          ]
+        : [
+            `/authorization/organization_memberships/${encodeURIComponent(membership)}/resources`,
+            { permission_slug: slug },
+          ];
       const children = await everyRecord(asking(context), path, {
         mayBeAbsent: true,
-        filters: {
-          permission_slug: permission(action.name, type),
-          parent_resource_type_slug: parent.type,
-          parent_resource_external_id: parent.id,
-        },
+        filters: { ...asked, parent_resource_id: parentId },
       });
-      return children.filter((child) => child.resource_type_slug === type).map(externalId);
+      return children
+        .filter((child) => child.resource_type_slug === type && child.parent_resource_id === parentId)
+        .map(externalId);
     },
   };
 };
