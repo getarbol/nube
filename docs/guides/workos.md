@@ -93,7 +93,7 @@ export default defineAuth(
 | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | A person's [session](https://workos.com/docs/authkit/sessions)                                                 | `sessions.clients` lists its application. HTTP only: a session names no resource | What the session's `permissions` and the person's roles now both grant    |
 | The token of an [application a person allowed](https://workos.com/docs/authkit/connect), such as an MCP client | Its `aud` is this service, and WorkOS says that it still stands                  | What the person allowed the application and their roles now both grant    |
-| A [machine's token](https://workos.com/docs/authkit/connect/m2m)                                               | Its application still exists for the same organization                           | What the application is granted now. The caller is a service              |
+| A [machine's token](https://workos.com/docs/authkit/connect/m2m)                                               | Its application still exists for the same organization                           | What its `scope` says and the application is granted now. It is a service |
 | An [API key](https://workos.com/docs/authkit/api-keys)                                                         | WorkOS says that it still stands                                                 | Its `permissions`; for a person's key, only those their roles still grant |
 
 Each is a [credential](authentication-and-scopes.md#choose-what-a-caller-may-present) of a contract: `session`, `consent`, `machine`
@@ -111,7 +111,8 @@ caller, so a member, a role, a consent or an application that you remove stops c
   a password, says `credentials: ['session']`.
 - **Wildcards.** A role may hold `notebook:*` or `notebook:notes:*`, which keeps the token of a person with many roles under
   [WorkOS's size limit](https://workos.com/docs/authkit/sessions#token-size-limits). `scopeGroups: ['integrations:notebook']` also
-  lets `integrations:*` and `integrations:notebook:*` reach the scopes of `notebook`, so one permission covers a group of services.
+  lets `integrations:*` and `integrations:notebook:*` reach the scopes of `notebook`, so one permission of a role, a machine or an API
+  key covers a group of services.
 - **How often WorkOS is asked.** Three to five things on every request. They all go at once when the token names the membership, which
   this [JWT template](https://workos.com/docs/authkit/jwt-templates) adds:
   `{ "organization_membership_id": {{ organization_membership.id }} }`. `cacheTtlMs`, zero by default, keeps an answer for up to 300,000
@@ -334,7 +335,7 @@ WorkOS's own:
 | Reason                                           | What it means                                                                                                                                                                                                                         | What to do                                                                                                                              |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `iss`                                            | The token is of another environment, or a session of an issuer that `sessions` does not name                                                                                                                                          | Compare `tokens.issuer` and `sessions.issuer` with [what WorkOS publishes](#set-it-up)                                                  |
-| `aud`                                            | The token is for another service or for the other surface, or names none. A session at `/mcp` too                                                                                                                                     | Add the address as a [resource indicator](https://workos.com/docs/authkit/mcp#configure-mcp-server-url), and have the client ask for it |
+| `aud`                                            | The token is for another service or for the other surface, or names none. A session at `/mcp` too, or one whose JWT template names neither this API nor its application                                                               | Add the address as a [resource indicator](https://workos.com/docs/authkit/mcp#configure-mcp-server-url), and have the client ask for it |
 | `client_id`                                      | `sessions.clients` or `connect.clients` does not list the application                                                                                                                                                                 | Add it, if the HTTP API should admit it                                                                                                 |
 | `org_id`                                         | The person signed in, or allowed the application, without an organization                                                                                                                                                             | Make them a member of one, and have them sign in again                                                                                  |
 | `membership`                                     | The person is no longer an active member of the organization                                                                                                                                                                          | Add them again, if they should be                                                                                                       |
@@ -348,4 +349,7 @@ WorkOS's own:
 | `sub_type`, `sub_profile`, `act`, `impersonator` | A widget, an agent, another application or somebody of your team acts in the person's place                                                                                                                                           | Nothing: only the person may                                                                                                            |
 
 A 403 with the reason `scope` is a role without the permission, or a session signed before the role had it, which has it once the SDK
-renews the token. Of an application, it is also a scope that the person did not allow.
+renews the token. Of an application, it is also a scope that the person did not allow, and of a machine one that its token does not say.
+When every session gets it, read a token: WorkOS's support can
+[take `permissions` out of the sessions](https://workos.com/docs/authkit/sessions#token-size-limits) of an environment, and Nube then finds
+none to grant. Ask them to put it back.

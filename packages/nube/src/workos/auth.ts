@@ -64,8 +64,8 @@ export interface WorkosAuthSettings {
     clients?: readonly string[];
   };
   /**
-   * Groups a role may grant at once, as `<group>:<namespace>` pairs. With `integrations:notebook`, a role that holds
-   * `integrations:*` or `integrations:notebook:*` reaches the scopes of `notebook`, which keep their names.
+   * Groups a permission may grant at once, as `<group>:<namespace>` pairs. With `integrations:notebook`, a role, a machine or
+   * an API key that holds `integrations:*` or `integrations:notebook:*` reaches the scopes of `notebook`, which keep their names.
    */
   scopeGroups?: readonly string[];
   /**
@@ -93,7 +93,7 @@ interface Person {
 
 /** What a request expects of the token a person brings. */
 interface Expected {
-  /** The resources it may be for. A session names none. */
+  /** The resources it may be for. A session names one only when a JWT template adds it. */
   audience: readonly string[];
   /** The only applications admitted, or undefined for whichever the person allowed. */
   clients: readonly string[] | undefined;
@@ -150,8 +150,13 @@ const CHECKS: Readonly<Record<'session' | 'consent', ClaimChecks>> = {
     ...PERSONAL,
     // The mark of a consent, which is never a session.
     ['scope', ({ scope }) => scope === undefined],
-    // It is for its own application alone.
-    ['aud', ({ aud, client_id: own }) => aud === undefined || aud === own],
+    // WorkOS adds no `aud`. One of a JWT template is this service's, or the application's own id.
+    [
+      'aud',
+      ({ aud, client_id: own }, { audience }) =>
+        aud === undefined ||
+        [aud].flat().some((named) => typeof named === 'string' && [own, ...audience].includes(named)),
+    ],
     ['permissions', ({ permissions = [] }) => isPermissions(permissions)],
   ],
   consent: [
@@ -276,31 +281,41 @@ const currentMember = async (
   return caller;
 };
 
-/** The machine a token names, with what its application is granted now rather than when the token was signed. */
-const currentMachine = async (ask: AskWorkos, claims: Claims): Promise<Admitted | Refused> => {
-  const { sub: clientId, org_id: organizationId } = claims;
+/** The machine a token names, with what its application is granted now of the `scope` that the token was signed with. */
+const currentMachine = async (
+  ask: AskWorkos,
+  claims: Claims,
+  groups: readonly string[]
+): Promise<Admitted | Refused> => {
+  const { sub: clientId, org_id: organizationId, scope } = claims;
   if (!isId(CLIENT, clientId)) {
     return { refused: 'sub' };
   }
   if (!isId(ORGANIZATION, organizationId)) {
     return { refused: 'org_id' };
   }
+  if (scope !== undefined && typeof scope !== 'string') {
+    return { refused: 'scope' };
+  }
   const application = await ask(`/connect/applications/${clientId}`, { mayBeAbsent: true });
   const isItself =
     application?.application_type === 'm2m' &&
     application.client_id === clientId &&
     application.organization_id === organizationId;
-  return isItself
-    ? {
-        actorId: clientId,
-        actorKind: 'service',
-        organizationId,
-        scopes: answeredPermissions(application.scopes),
-        clientId,
-        credential: 'machine',
-        claims,
-      }
-    : { refused: 'revoked' };
+  if (!isItself) {
+    return { refused: 'revoked' };
+  }
+  const granted = resolveScopeGroups(answeredPermissions(application.scopes), groups);
+  return {
+    actorId: clientId,
+    actorKind: 'service',
+    organizationId,
+    scopes:
+      scope === undefined ? granted : sharedGrants(granted, resolveScopeGroups(scope.split(' '), groups)),
+    clientId,
+    credential: 'machine',
+    claims,
+  };
 };
 
 /** The caller of an API key WorkOS knows: its organization, or a member with what the key still allows. */
@@ -336,7 +351,7 @@ const keyCaller = async (
       actorId: owner.id,
       actorKind: 'service',
       organizationId: owner.id,
-      scopes,
+      scopes: resolveScopeGroups(scopes, groups),
       clientId,
       credential,
       claims,
@@ -374,9 +389,9 @@ const checkSettings = (stated: WorkosAuthSettings): void => {
     connect && !Object.keys(connect.introspection).length,
     'workosAuth: connect.introspection takes the client secret of a first-party application, by its client id.'
   );
-  // An empty list closes the HTTP API to every application. One with no id in it is a variable nobody set.
+  // An empty list closes the HTTP API to every application. One with no id in it, or no list, is a variable nobody set.
   refuseMistake(
-    connect?.clients?.some((id) => !id),
+    connect && 'clients' in connect && (connect.clients?.some((id) => !id) ?? true),
     'workosAuth: connect.clients takes the client ids of the applications the HTTP API admits.'
   );
   refuseMistake(
@@ -426,7 +441,11 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
   const sessionCaller = async (
     token: string,
     surface: Surface,
-    { clients, ...signer }: NonNullable<WorkosAuthSettings['sessions']>,
+    {
+      clients,
+      audience,
+      ...signer
+    }: NonNullable<WorkosAuthSettings['sessions']> & Pick<Expected, 'audience'>,
     { groups, current }: ReturnType<typeof environment>
   ) => {
     const verified = await checkAccessToken(token, signer);
@@ -437,7 +456,7 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
     if (surface !== 'http') {
       return { refused: 'aud' as const };
     }
-    const person = personOf('session', verified.value, { audience: [], clients });
+    const person = personOf('session', verified.value, { audience, clients });
     return isRefused(person)
       ? person
       : await current(token, (workos) => currentMember(workos, person, groups));
@@ -457,7 +476,7 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
     }
     const claims = verified.value;
     if (claims.sub === claims.client_id) {
-      return await current(token, (workos) => currentMachine(workos, claims));
+      return await current(token, (workos) => currentMachine(workos, claims, groups));
     }
     // A person chooses their own MCP client, so the list holds the HTTP API alone.
     const clients = surface === 'http' ? connect?.clients : undefined;
@@ -486,7 +505,12 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
         'workosAuth: sessions.issuer is the iss of a session, never the AuthKit domain that tokens.issuer names.'
       );
       if (sessions && namesIssuer(token, sessions.issuer)) {
-        return await sessionCaller(token, surface, sessions, stated);
+        return await sessionCaller(
+          token,
+          surface,
+          { ...sessions, audience: expected?.audience ?? [] },
+          stated
+        );
       }
       if (expected && namesIssuer(token, expected.issuer)) {
         return await applicationCaller(token, surface, expected, stated);

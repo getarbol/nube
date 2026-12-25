@@ -60,7 +60,8 @@ export interface TestWorkosOptions {
    */
   organizationId?: string;
   /**
-   * The application the person allowed, for a `verifier.ts` that lists some in `connect.clients`.
+   * The application the person allowed, for a `verifier.ts` that lists some in `connect.clients`, or in `introspection` with
+   * the secret of `env`.
    *
    * @default 'client_TEST'
    */
@@ -178,6 +179,18 @@ export const createTestWorkos = ({
     [organizationKey, { type: 'organization', id: organizationId }],
     [userKey, { type: 'user', id: PERSON, organization_id: organizationId }],
   ]);
+  const env = {
+    /** The key this Worker asks WorkOS with, which is no caller's. */
+    WORKOS_API_KEY: 'sk_ENVIRONMENT',
+    /** The `iss` of a session. */
+    WORKOS_SESSION_ISSUER: sessionIssuer,
+    /** The application people sign in to. */
+    WORKOS_CLIENT_ID: webApp,
+    /** The application that says whether a consent stands. */
+    WORKOS_CONNECT_CLIENT_ID: 'client_GATEWAY',
+    /** The secret of that one. */
+    WORKOS_CONNECT_CLIENT_SECRET: 'secret_GATEWAY',
+  };
   const vault = new Map<string, TestSecret>();
   const asked: string[] = [];
   const outage = {
@@ -215,7 +228,18 @@ export const createTestWorkos = ({
         }
       );
     },
-    [`POST ${issuer}/oauth2/introspection`]: ({ token = '' }) => {
+    [`POST ${issuer}/oauth2/introspection`]: ({
+      token = '',
+      client_id: asking = '',
+      client_secret: secret,
+    }) => {
+      // An application with a secret of its own answers for itself.
+      if (
+        ![env.WORKOS_CONNECT_CLIENT_ID, clientId].includes(asking) ||
+        secret !== env.WORKOS_CONNECT_CLIENT_SECRET
+      ) {
+        return 401;
+      }
       const claims = signed.get(token);
       return claims
         ? { active: true, token_type: 'access_token', iss: issuer, ...claims }
@@ -234,6 +258,9 @@ export const createTestWorkos = ({
     if (outage.isDown) {
       return new Response(null, { status: 503 });
     }
+    if (host === API && request.headers.get('authorization') !== `Bearer ${env.WORKOS_API_KEY}`) {
+      return new Response(null, { status: 401 });
+    }
     const sent = await sentIn(request);
     const held = route.answer({ ...Object.fromEntries(searchParams), ...sent, ...route.parts }, sent);
     if (Array.isArray(held)) {
@@ -246,21 +273,10 @@ export const createTestWorkos = ({
     /** The organization every caller acts in, unless the test says another. */
     organizationId,
     /**
-     * What `verifier.ts` and `access.ts` read of the environment, by the names of the guide. Add the bindings the operation
-     * reads: `{ ...workos.env, DB }`.
+     * What `verifier.ts` and `access.ts` read of the environment, by the names of the guide. WorkOS answers 401 to any other
+     * key or secret. Add the bindings the operation reads: `{ ...workos.env, DB }`.
      */
-    env: {
-      /** The key this Worker asks WorkOS with, which is no caller's. */
-      WORKOS_API_KEY: 'sk_ENVIRONMENT',
-      /** The `iss` of a session. */
-      WORKOS_SESSION_ISSUER: sessionIssuer,
-      /** The application people sign in to. */
-      WORKOS_CLIENT_ID: webApp,
-      /** The application that says whether a consent stands. */
-      WORKOS_CONNECT_CLIENT_ID: 'client_GATEWAY',
-      /** The secret of that one. */
-      WORKOS_CONNECT_CLIENT_SECRET: 'secret_GATEWAY',
-    },
+    env,
     /** The bearer token of each kind of caller. The first three are signed when you read them. */
     tokens: {
       /** The person at the project's own web app, which the HTTP API alone admits. */

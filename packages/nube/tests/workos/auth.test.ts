@@ -323,6 +323,32 @@ describe('people', () => {
     expect(await admission(grouped, { scope: NOTES_READ })).toBe('FORBIDDEN (scope)');
     const changes = { scopeGroups: ['integrations:notes'] };
     expect(await admission(grouped, { scope: NOTES_READ, changes })).toMatchObject({ actorId: 'user_ANA' });
+
+    const [application] = Object.values(workos.applications);
+    workos.applications = { client_ROBOT: { ...application, scopes: ['integrations:*'] } };
+    workos.keys = Object.fromEntries(
+      Object.entries(workos.keys).map(([key, held]) => [key, { ...held, permissions: ['integrations:*'] }])
+    );
+    const robot = await signed({ ...machine, scope: 'integrations:notes:notes:read' });
+    for (const bearer of ['sk_org', 'sk_ana', robot, await signed(machine)]) {
+      // oxlint-disable-next-line no-await-in-loop -- one caller at a time, so a failure says whose it is
+      expect(await admission(bearer, { scope: NOTES_READ })).toBe('FORBIDDEN (scope)');
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      expect(await admission(bearer, { scope: NOTES_READ, changes })).toMatchObject({
+        scopes: expect.any(Array),
+      });
+    }
+    expect(await admission(robot, { scope: NOTES_WRITE, changes })).toBe('FORBIDDEN (scope)');
+  });
+
+  it('admits a session whose JWT template adds an audience, when it is this API or its application', async () => {
+    for (const aud of [API, 'client_APP', ['https://other.example.test/api', API]]) {
+      // oxlint-disable-next-line no-await-in-loop -- one audience at a time, so a failure says which
+      expect(await admission(await signed({ ...session, aud }))).toMatchObject({ actorId: 'user_ANA' });
+    }
+    expect(await admission(await signed({ ...session, aud: MCP }), { surface: 'mcp' })).toBe(
+      'UNAUTHORIZED (aud)'
+    );
   });
 
   it('counts only a role assigned to this membership in the whole organization', async () => {
@@ -376,7 +402,8 @@ describe('people', () => {
     ['an application that is not listed', 'client_id', { client_id: 'client_OTHER' }],
     ['another issuer', 'iss', { iss: 'https://evil.example.test' }],
     ['an expired session', 'exp', { exp: 1 }],
-    ['an audience that is not its own application', 'aud', { aud: 'client_CLI' }],
+    ['the audience of another application', 'aud', { aud: 'client_CLI' }],
+    ['the audience of another service', 'aud', { aud: ['https://other.example.test/api', MCP] }],
     ['a consent', 'scope', { scope: NOTES_READ }],
     ['an impersonator', 'act', { act: { sub: 'support@example.test' } }],
     [
@@ -514,7 +541,16 @@ describe('people', () => {
 });
 
 describe('services', () => {
-  it('admits a machine with what its application is granted now', async () => {
+  it('admits a machine with what its token says and its application is granted now', async () => {
+    const [application] = Object.values(workos.applications);
+    workos.applications = { client_ROBOT: { ...application, scopes: [NOTES_READ, NOTES_WRITE] } };
+    const reader = await signed({ ...machine, scope: NOTES_READ });
+    expect(await admission(reader)).toMatchObject({ scopes: [NOTES_READ] });
+    expect(await admission(reader, { scope: NOTES_WRITE })).toBe('FORBIDDEN (scope)');
+    // One whose token says nothing of it has what the application has.
+    expect(await admission(await signed(machine))).toMatchObject({ scopes: [NOTES_READ, NOTES_WRITE] });
+
+    workos.applications = { client_ROBOT: { ...application, scopes: [NOTES_READ] } };
     const token = await signed({ ...machine, scope: `${NOTES_READ} ${NOTES_WRITE}` });
     expect(await admission(token)).toMatchObject({
       actorId: 'client_ROBOT',
@@ -536,10 +572,11 @@ describe('services', () => {
     expect(await admission(await signed(machine))).toBe('UNAUTHORIZED (revoked)');
   });
 
-  it('refuses a machine whose token names no application or no organization, without asking WorkOS', async () => {
+  it('refuses a machine whose token is not as WorkOS writes it, without asking WorkOS', async () => {
     const other = { sub: 'robot', client_id: 'robot' };
     expect(await admission(await signed({ ...machine, ...other }))).toBe('UNAUTHORIZED (sub)');
     expect(await admission(await signed({ ...machine, org_id: undefined }))).toBe('UNAUTHORIZED (org_id)');
+    expect(await admission(await signed({ ...machine, scope: [NOTES_READ] }))).toBe('UNAUTHORIZED (scope)');
     expect(asked).toEqual([]);
   });
 
@@ -679,6 +716,11 @@ describe('what WorkOS does not answer', () => {
       ],
       [
         { connect: { introspection: { client_GATEWAY: 'gateway-secret' }, clients: ['client_CHAT', unset] } },
+        'connect.clients takes the client ids of the applications the HTTP API admits.',
+      ],
+      [
+        // The compiler refuses it, unless whoever wrote it said otherwise.
+        { connect: { introspection: { client_GATEWAY: 'gateway-secret' }, clients: undefined as never } },
         'connect.clients takes the client ids of the applications the HTTP API admits.',
       ],
       [

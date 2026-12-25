@@ -203,7 +203,7 @@ describe('the callers of createTestWorkos', () => {
     const some = handlerOf(
       applicationOf((env) => ({
         apiKey: env.WORKOS_API_KEY,
-        connect: { introspection: { client_GATEWAY: 'secret' }, clients: ['client_LISTED'] },
+        connect: { introspection: { client_GATEWAY: 'secret_GATEWAY' }, clients: ['client_LISTED'] },
       }))
     );
     expect(await call(workos.tokens.consent, '/v1/me', some)).toBe('401 UNAUTHORIZED');
@@ -266,6 +266,39 @@ describe('the callers of createTestWorkos', () => {
     expect(await call(organizationKey)).toMatchObject({ caller: CALLERS.organizationKey });
     expect(await call(userKey)).toMatchObject({ caller: CALLERS.userKey });
     expect(await call(consent)).toBe('401 UNAUTHORIZED');
+  });
+
+  it('answers nobody who asks with another key or another secret', async () => {
+    const { session, consent, organizationKey } = workos.tokens;
+    const wrong = [
+      { ...workos.env, WORKOS_API_KEY: 'sk_OTHER' },
+      { ...workos.env, WORKOS_CONNECT_CLIENT_SECRET: 'secret_OTHER' },
+      { ...workos.env, WORKOS_CONNECT_CLIENT_ID: 'client_OTHER' },
+    ];
+    const answers = wrong.map(async (env) => {
+      const app = applicationOf(() => ({
+        apiKey: env.WORKOS_API_KEY,
+        sessions: { issuer: env.WORKOS_SESSION_ISSUER, clients: [env.WORKOS_CLIENT_ID] },
+        connect: { introspection: { [env.WORKOS_CONNECT_CLIENT_ID]: env.WORKOS_CONNECT_CLIENT_SECRET } },
+      }));
+      const asking = [session, consent, organizationKey].map(async (token) => {
+        const answer = await call(token, '/v1/me', handlerOf(app));
+        return typeof answer === 'string' ? answer : 'admitted';
+      });
+      return await Promise.all(asking);
+    });
+    const unavailable = '503 UPSTREAM_UNAVAILABLE';
+    expect(await Promise.all(answers)).toEqual([
+      [unavailable, unavailable, unavailable],
+      ['admitted', unavailable, 'admitted'],
+      ['admitted', unavailable, 'admitted'],
+    ]);
+    // An application with a secret answers for its own tokens.
+    const own = applicationOf((env) => ({
+      apiKey: env.WORKOS_API_KEY,
+      connect: { introspection: { client_TEST: env.WORKOS_CONNECT_CLIENT_SECRET } },
+    }));
+    expect(await call(consent, '/v1/me', handlerOf(own))).toMatchObject({ caller: CALLERS.consent });
   });
 
   it('says what WorkOS was asked, and stops answering when the test says so', async () => {
@@ -447,7 +480,9 @@ describe('the accounts of createTestWorkos', () => {
     const page = async (query: string) => {
       const connected =
         'https://api.workos.com/authorization/resources?resource_type_slug=integration&limit=2';
-      const answer = await workos.fetch()(`${connected}${query}`);
+      const answer = await workos.fetch()(`${connected}${query}`, {
+        headers: { authorization: `Bearer ${workos.env.WORKOS_API_KEY}` },
+      });
       const { data, list_metadata: cursors } = (await answer.json()) as {
         data: { id: string }[];
         list_metadata: object;

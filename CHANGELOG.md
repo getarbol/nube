@@ -227,9 +227,19 @@ Added to `workosAuth`, why it refuses a credential, for the log alone: `401 UNAU
 organization, `(client_id)` of an application you do not list. [One table](docs/guides/workos.md#when-a-caller-is-refused) says what
 each reason means and what to do. A key that WorkOS answers without its id is now `UPSTREAM_UNAVAILABLE`, not a refusal.
 
-Fixed, `workosAuth` says when `connect.clients` holds a client id nobody set, as when the environment lacks the variable:
-`workosAuth: connect.clients takes the client ids of the applications the HTTP API admits.` It refused that application over HTTP,
-and nothing said why.
+Fixed, `workosAuth` says when `connect.clients` holds a client id nobody set, or is itself unset, as when the environment lacks the
+variable: `workosAuth: connect.clients takes the client ids of the applications the HTTP API admits.` To admit whichever application a
+person allowed, leave the key out.
+
+Changed, with `workosAuth` a machine has the scopes that its token's `scope` says and its application is granted now. Have it ask for each
+one it needs. A token without a `scope` has all that the application is granted.
+
+Changed, `scopeGroups` of `workosAuth` counts for machines and the API keys of an organization too, as for people.
+
+Fixed, `workosAuth` admits a session whose JWT template adds an `aud`, when it names the project's HTTP API.
+
+Changed, `createTestWorkos` answers 401 to a key or a client secret that is not one of `workos.env`, as WorkOS does, so a test shows when
+`verifier.ts` or `access.ts` reads the wrong variable.
 
 Fixed, `access.check` and `access.list` with `workosAccess` answer about the organization itself also when it has an external id of its
 own in WorkOS. They asked by the organization's id, which WorkOS then does not know, so everybody was denied. Its resource is found by
