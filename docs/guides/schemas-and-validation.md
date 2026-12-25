@@ -62,8 +62,8 @@ the same for `input`, `output`, `events` and the `dataSchema` of an error:
   [the log says where](observability.md).
 
 An object that admits other fields says so with `additionalProperties`: `true`, or the schema of their values. The compiler
-does not see that option, so answer such an object as its `Static` type. One whose keys are the caller's own is a
-`t.Record(t.String(), value)`.
+does not see that option, so answer such an object as its `Static` type. One whose keys are the caller's own is a map,
+`t.Record(t.String(), value)`: every value is checked, and OpenAPI and tools say in `additionalProperties` what each key holds.
 
 ## What is a schema
 

@@ -285,29 +285,3 @@ export const withoutSecrets = (schema: TSchema, value: unknown): unknown => {
   const kept = visit([schema], value, treeOf(schema));
   return kept === REMOVED ? undefined : kept;
 };
-
-/** Keywords whose values are data, never schemas: `secret` inside one is the data's own. */
-const DATA_KEYWORDS: ReadonlySet<string> = new Set(['const', 'default', 'enum', 'example', 'examples']);
-/** Keywords whose values are named schemas: `secret` directly inside one is a field's name. */
-const NAMED_SCHEMAS: ReadonlySet<string> = new Set(['properties', 'patternProperties', '$defs']);
-
-/** A copy of a published schema or document without the `secret` keyword. */
-export const withoutSecretKeyword = (node: unknown, named = false): unknown => {
-  if (Array.isArray(node)) {
-    return node.map((element) => withoutSecretKeyword(element));
-  }
-  if (!isRecord(node)) {
-    return node;
-  }
-  const kept: [string, unknown][] = [];
-  for (const [key, child] of Object.entries(node)) {
-    if (named) {
-      kept.push([key, withoutSecretKeyword(child)]);
-    } else if (DATA_KEYWORDS.has(key) || key.startsWith('x-')) {
-      kept.push([key, child]);
-    } else if (!(key === 'secret' && child === true)) {
-      kept.push([key, withoutSecretKeyword(child, NAMED_SCHEMAS.has(key))]);
-    }
-  }
-  return Object.fromEntries(kept);
-};

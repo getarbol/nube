@@ -87,7 +87,7 @@ Every call is still checked against the operation's exact input.
 | A union of strict objects as the input                       | One object with every member's fields, required when every member requires |
 | `t.Literal('email')`                                         | `{ "type": "string", "enum": ["email"] }`                                  |
 | `t.Union([t.Literal('a'), t.Literal('b')])` or `t.Enum(...)` | `{ "type": "string", "enum": ["a", "b"] }`                                 |
-| `t.Record(t.String(), t.String())`                           | An object with its key pattern and empty `properties`                      |
+| `t.Record(t.String(), t.String())`                           | An object whose `additionalProperties` says what each key holds            |
 | A recursive input written with `t.Cyclic`                    | The definition at the root, and `$defs` for the references below it        |
 
 `.build()` refuses what no rewrite keeps:

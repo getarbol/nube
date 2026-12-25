@@ -5,6 +5,7 @@
 import { Type } from 'typebox';
 import { describe, expect, it } from 'vite-plus/test';
 
+import { schemaOf } from '../../src/core/schemas/contract';
 import { checkToolInput, toolInputFaults, toolInputSchema } from '../../src/core/tools/input';
 import { withDefault, t } from '../../src/schemas';
 
@@ -33,6 +34,34 @@ describe('MCP tool inputs', () => {
       toolInputSchema(strict({ kind: t.Union([t.Literal('a'), t.Literal('b')]) })).properties
     ).toStrictEqual({
       kind: { type: 'string', enum: ['a', 'b'] },
+    });
+  });
+
+  it('lists a map by what each of its keys holds, which hosts read, and the pattern of its keys apart', () => {
+    const Counts = t.Record(t.String(), t.Integer(), { description: 'How many of each.' });
+    const Labels = t.Record(t.String({ pattern: '^[a-z]+$' }), t.String());
+    const labels = {
+      type: 'object',
+      properties: {},
+      propertyNames: { type: 'string', pattern: '^[a-z]+$' },
+      additionalProperties: { type: 'string' },
+    };
+    const listing = toolInputSchema(schemaOf({ counts: Counts, labels: Labels }));
+    expect(listing.properties).toStrictEqual({
+      counts: {
+        type: 'object',
+        properties: {},
+        additionalProperties: { type: 'integer' },
+        description: 'How many of each.',
+      },
+      labels,
+    });
+    expect(toolInputFaults(listing)).toStrictEqual([]);
+    const merged = toolInputSchema(schemaOf(t.Union([t.Object({ id: t.String() }), Labels])));
+    expect(merged).toStrictEqual({
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      additionalProperties: { type: 'string' },
     });
   });
 

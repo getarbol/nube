@@ -77,6 +77,9 @@ Move one service at a time, starting with the one that has the fewest routes. It
 
 1. `nube check` and `tsc` name what is left, file by file.
 2. Compare `.nube/openapi.json` with the document the service publishes today: its paths, `operationId`s, scopes,
-   inputs and outputs are equal.
+   inputs and outputs are equal. Two things are written another way and are the same in a call: a file a route answers is
+   `*/*`, where it was `application/octet-stream`, and a map holds its values in `additionalProperties`, where it was
+   `patternProperties`. Every object says `additionalProperties: false`:
+   [it admits the fields it declares](schemas-and-validation.md#what-an-object-admits) and no other.
 3. Generate the SDK and the CLI from the joined document with the new one in it, before deploying.
 4. Deploy it to an [environment apart](staging.md), and call it with each credential it must admit and one it must not.

@@ -610,9 +610,16 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
           "summary": {
             "type": "string",
           },
+          "words": {
+            "additionalProperties": {
+              "type": "integer",
+            },
+            "type": "object",
+          },
         },
         "required": [
           "summary",
+          "words",
         ],
         "type": "object",
       },

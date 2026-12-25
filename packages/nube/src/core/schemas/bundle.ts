@@ -2,8 +2,9 @@
  * Schema bundling: named schemas (`$id`) become shared components for an OpenAPI document, or are written
  * in place for a reader without components, such as an MCP tool listing.
  */
+import { StringKey } from 'typebox';
+
 import { isRecord } from '../internal/checks';
-import { withoutSecretKeyword } from './secrets';
 
 /** A JSON Schema node, as a reader of a published schema sees it. */
 export type JsonSchema = Record<string, unknown>;
@@ -32,6 +33,8 @@ const SCHEMA_SLOTS = [...SCHEMA_LISTS, 'items', 'prefixItems', 'additionalProper
 
 /** Every keyword that holds schemas. */
 const SCHEMA_KEYWORDS: ReadonlySet<string> = new Set([...Object.keys(SCHEMA_MAPS), ...SCHEMA_SLOTS]);
+/** The keywords that hold data, never schemas: a `secret` inside one is the data's own. */
+const DATA_KEYWORDS: ReadonlySet<string> = new Set(['const', 'default', 'enum', 'example', 'examples']);
 
 /** The pattern of a key that is any text. TypeBox writes `^.*$`, which leaves out a key with a line break. */
 export const ANY_KEY = '';
@@ -163,6 +166,48 @@ export const walkSchema = (
   walk(listing, root);
 };
 
+/**
+ * A map as the standard writes one: what each key holds in `additionalProperties`, and the pattern of its keys, when they
+ * have one, in `propertyNames`. TypeBox writes both in `patternProperties`, which several generators and hosts do not read:
+ * they take the map for an object of anything, or of nothing.
+ */
+const standardMap = (node: JsonSchema): JsonSchema => {
+  const { patternProperties: _patterns, additionalProperties, ...rest } = node;
+  const [pattern, held] = mapOf(node) ?? [];
+  if (pattern === ANY_KEY || pattern === StringKey) {
+    return { ...rest, additionalProperties: held };
+  }
+  return pattern !== undefined && additionalProperties === false
+    ? { ...rest, propertyNames: { type: 'string', pattern }, additionalProperties: held }
+    : node;
+};
+
+/**
+ * A copy of a schema or a document as its readers get it: without the `secret` keyword, and each map as the standard
+ * writes one. `named` is whether the keys are the names of schemas, one of which may be `secret`.
+ */
+const published = (node: unknown, named = false): unknown => {
+  if (Array.isArray(node)) {
+    return node.map((element) => published(element));
+  }
+  if (!isRecord(node)) {
+    return node;
+  }
+  if (named) {
+    return Object.fromEntries(Object.entries(node).map(([name, schema]) => [name, published(schema)]));
+  }
+  return Object.fromEntries(
+    Object.entries(standardMap(node))
+      .filter(([key, held]) => !(key === 'secret' && held === true))
+      .map(([key, held]) => [
+        key,
+        DATA_KEYWORDS.has(key) || key.startsWith('x-')
+          ? held
+          : published(held, Object.hasOwn(SCHEMA_MAPS, key)),
+      ])
+  );
+};
+
 /** Plain identifiers TypeBox uses for Cyclic/Ref schemas; URLs and pointers are left untouched. */
 const SCHEMA_ID = /^[A-Za-z][A-Za-z0-9_.-]{0,127}$/;
 /** Use-site annotations: they describe one occurrence and do not change which values validate. */
@@ -273,8 +318,8 @@ export const bundleSchemas = (
   values: unknown[];
   components: Record<string, unknown>;
 } => {
-  const published = sources.map((source) => withoutSecretKeyword(source));
-  const ids = schemaIds(published);
+  const schemas = sources.map((source) => published(source));
+  const ids = schemaIds(schemas);
   const components: Record<string, unknown> = {};
   /** The one shape each `$id` names, as canonical JSON. */
   const shapes = new Map<string, string>();
@@ -350,7 +395,7 @@ export const bundleSchemas = (
     return rewrittenRecord;
   };
 
-  const rewritten = published.map((source) => rewrite(source, new Map()));
+  const rewritten = schemas.map((source) => rewrite(source, new Map()));
   /**
    * A pending reference as the one component its name has once every variant is known; refused when the name
    * has several shapes or none.

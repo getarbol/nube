@@ -47,6 +47,10 @@ and the call answers `INTERNAL_ERROR`. A caller's undeclared field there answers
 whole, so the OpenAPI document writes a named schema in place where it is a part of one. See
 [What an object admits](docs/guides/schemas-and-validation.md#what-an-object-admits).
 
+Changed, OpenAPI and tools write a map, `t.Record`, as the standard does: what each key holds is in `additionalProperties`, and the
+pattern of its keys, when they have one, in `propertyNames`. Both were in `patternProperties`, which several generators and hosts do
+not read: a client took a map of numbers for one of anything. The value under a key with a line break is checked as any other; it was not.
+
 Added, an error's `dataSchema` takes its fields alone, as `input` and `output` do: `dataSchema: { issues: FieldIssues }`.
 
 Fixed, `nube check` reads the `events` of an operation as it reads its input and output: it asks for the description of each

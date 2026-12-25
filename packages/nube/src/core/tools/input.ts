@@ -104,25 +104,20 @@ const fields = (member: JsonSchema): Record<string, JsonSchema> =>
   (member.properties ?? {}) as Record<string, JsonSchema>;
 
 /**
- * A union of objects as one object: every member's fields and key patterns, a field required when every
- * member requires it, and a field the members declare differently as their choices.
+ * A union of objects as one object: every member's fields, a field required when every member requires it, and a field
+ * the members declare differently as their choices. A member that is a map says what any other key holds.
  */
 const mergedMembers = (root: JsonSchema, members: readonly JsonSchema[]): JsonSchema => {
   const names = [...new Set(members.flatMap((member) => Object.keys(fields(member))))];
-  // A record member admits keys by pattern: its patterns join the listing, as its fields would.
-  const patterns = new Map<string, JsonSchema[]>();
-  for (const member of members) {
-    for (const [pattern, keys] of Object.entries(
-      (member.patternProperties ?? {}) as Record<string, JsonSchema>
-    )) {
-      const declared = patterns.get(pattern) ?? [];
-      declared.push(keys);
-      patterns.set(pattern, declared);
-    }
-  }
   const required = names.filter((name) =>
     members.every((member) => Array.isArray(member.required) && member.required.includes(name))
   );
+  const others = members.flatMap(({ patternProperties, additionalProperties }) =>
+    [...Object.values(isRecord(patternProperties) ? patternProperties : {}), additionalProperties].filter(
+      isRecord
+    )
+  );
+  const isClosed = members.every((member) => member.additionalProperties === false);
   const merged: JsonSchema = {
     type: 'object',
     ...root,
@@ -134,17 +129,9 @@ const mergedMembers = (root: JsonSchema, members: readonly JsonSchema[]): JsonSc
         ),
       ])
     ),
-    ...(patterns.size
-      ? {
-          patternProperties: Object.fromEntries(
-            [...patterns].map(([pattern, schemas]) => [pattern, fieldChoices(schemas)])
-          ),
-        }
-      : {}),
     ...(required.length ? { required } : {}),
-    ...(members.every((member) => member.additionalProperties === false)
-      ? { additionalProperties: false }
-      : {}),
+    ...(isClosed ? { additionalProperties: false } : {}),
+    ...(others.length ? { additionalProperties: fieldChoices(others) } : {}),
   };
   return merged;
 };

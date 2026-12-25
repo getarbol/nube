@@ -137,11 +137,11 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       group: 'notes',
       errors: [],
       input: t.Object({}, strict),
-      output: t.Object({ summary: t.String() }, strict),
+      output: t.Object({ summary: t.String(), words: t.Record(t.String(), t.Integer()) }, strict),
       events: t.Object({ step: t.String() }, strict),
       http: { method: 'POST', path: '/v1/notes/summary', successStatus: 202 },
     },
-    async () => ok({ summary: '' })
+    async () => ok({ summary: '', words: {} })
   );
   const withHiddenNote = registerOperation(
     withSummarizeNotes,
