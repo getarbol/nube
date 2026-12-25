@@ -10,10 +10,11 @@
     "build": "bun scripts/prepare-package.ts && vp run --filter './packages/*' build",
     "typecheck": "bun scripts/check-comments.ts && vp run --filter './packages/*' typecheck && tsc -p scripts",
     "check": "vp run typecheck && vp check",
+    "check:words": "oxlint -c scripts/lint-declarations.json --no-ignore packages/nube/dist",
     "fix": "vp check --fix",
     "test": "vp run -r test",
     "examples": "vp run --filter './examples/*' verify && bun scripts/run-examples.ts",
-    "verify": "bun run build && bun run check && bun run examples && bun scripts/build-starter.ts"
+    "verify": "bun run build && bun run check:words && bun run check && bun run examples && bun scripts/build-starter.ts"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.6",

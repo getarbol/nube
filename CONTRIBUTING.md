@@ -106,6 +106,9 @@ why.
 - Each module, test and script opens with a comment saying what it owns or covers. In the package's
   `src/`, each declaration, exported or not, has a doc comment saying what it is.
   A comment inside a function says why, never what the next line does.
+- An editor shows those comments, so each field a developer writes or reads has one too: what its type does not say, such as
+  what happens without it. `verify` refuses a field without words, an `@example` that does not compile and an `@see` that
+  leads nowhere. An example that needs another name of a project declares it in `packages/nube/tests/types/examples.ts`.
 - A change in behavior updates the guide or reference page that describes it in the same pull
   request. Prose in `docs/` is not formatted automatically; keep lines near 100 characters.
 - Edit the skill only in `.agents/skills/nube/`, never the generated copy.
