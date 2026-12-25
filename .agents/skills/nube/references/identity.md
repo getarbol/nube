@@ -192,7 +192,7 @@ Worker's headers or body. See the [resource example](https://github.com/getarbol
   absent when no HTTP or MCP admission verified the call, and for a token that names no client.
 - Declare `credentials: ['session']` for an operation only a person at your own screen may call,
   such as one that takes a password: the same scopes may come by the consent an application was given, a
-  machine's token or an API key. `workosAuth` and `clerkAuth` say which it was; with a `principal` of your own,
+  machine's token or an API key. `workosAuth`, `auth0Auth` and `clerkAuth` say which it was; with a `principal` of your own,
   state `credential` in its answer first, since a caller of whom nobody says it is refused. Never
   infer it from claims in a handler. The
   [guide](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#choose-what-a-caller-may-present)

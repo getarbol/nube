@@ -45,9 +45,13 @@ In the project:
 ```ts
 // nube.config.ts
 import { defineConfig } from '@arbol-ai/nube/config';
+import { bindings } from 'cf/config';
 
 export default defineConfig({
   origin: 'https://notebook.example.com',
+  compatibilityDate: '2026-12-21',
+  // The client id of the web app, which is no secret.
+  env: { AUTH0_CLIENT_ID: bindings.text('YOUR_CLIENT_ID') },
   tokens: {
     // As Auth0 writes it, with the final slash.
     issuer: 'https://auth.example.com/',
@@ -63,36 +67,46 @@ app's settings. A Preview's address is new each time: sign in at an environment 
 
 ## Admit callers
 
-Auth0 issues no API keys for your API: every credential is a JWT, so no `apiKey` is needed.
-
-- `permissions` holds the caller's permissions only when the API enables RBAC and **Add Permissions
-  in the Access Token**. Name those permissions as Nube scopes, such as `notebook:notes:read`.
-- `org_id` names the organization only when the user signed in through Auth0 Organizations. Without
-  it the caller is its own organization.
-- A client credentials token's `sub` is `<client_id>@clients`, never its `azp`, so `principalOf`
-  reads a person. Mark it a service in `principal`: the Auth0 token profile says
-  `gty: "client-credentials"`, and the RFC 9068 profile, which has no `gty`, keeps the suffix.
-
 ```ts
 // verifier.ts
-import { defineAuth, principalOf } from '@arbol-ai/nube';
+import { defineAuth } from '@arbol-ai/nube';
+import { auth0Auth } from '@arbol-ai/nube/auth0';
 
-export default defineAuth({
-  principal(claims) {
-    const caller = principalOf(claims);
-    if (!caller) {
-      return null;
-    }
-    // A client-credentials token names the client as `<client>@clients`, never equal to `azp`.
-    // The RFC 9068 profile carries no `gty`, so the suffix tells it too.
-    const isMachine = claims.gty === 'client-credentials' || caller.actorId.endsWith('@clients');
-    if (!isMachine) {
-      return caller;
-    }
-    return { ...caller, actorKind: 'service' as const, credential: 'machine' as const };
-  },
-});
+export default defineAuth(
+  auth0Auth((env) => ({ sessions: { clients: [env.AUTH0_CLIENT_ID] }, connect: {} }))
+);
 ```
+
+| Credential                                                                                                                                                   | Admitted when                                       | May do                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------------- |
+| The token of a person at your own application, a `session`                                                                                                   | `sessions.clients` lists the application. HTTP only | What their roles grant, the token's `permissions`                                 |
+| The token of an [application a person allowed](https://auth0.com/docs/get-started/applications/third-party-applications), such as an MCP client, a `consent` | Its `aud` is the API or the MCP server it calls     | What the person allowed it and their roles grant, both: `scope` and `permissions` |
+| A [machine's token](https://auth0.com/docs/get-started/authentication-and-authorization-flow/client-credentials-flow), a `machine`                           | Its `sub` is its own client                         | What its application was granted, the token's `scope`. The caller is a service    |
+
+Each names its organization in `org_id`. In a handler `authority.clientId` is the application, and `principal.actorId` the person,
+`auth0|…`, or the client id of the machine.
+
+- **`sessions`** opens the HTTP API to people at the applications it lists, which are your own. It refuses the id of a third party,
+  which starts with `tpc_` or is a URL.
+- **`connect`** opens MCP and the HTTP API to applications that people allowed. `connect: { clients: ['…'] }` holds the HTTP API to the
+  ones it lists. MCP admits whichever the person allowed, your own web app among them.
+- **Leave out** either to refuse that kind of credential. Machines are always admitted: a route for people alone says
+  `actorKinds: ['user']`.
+- **`organizationId`** is for a service whose tenant has no Auth0 Organizations: `organizationId: 'acme'` makes everybody of that one,
+  and refuses a token that names another. Everyone who can sign in then belongs to it, so turn on **Disable Sign Ups** in each
+  database connection, unless anybody may join.
+- **A lost access counts until the token expires.** Auth0 has no endpoint that says whether a token still stands, and
+  [cannot revoke one](https://auth0.com/docs/secure/tokens/access-tokens/management-api-access-tokens). The lifetime of the API's tokens is
+  how long somebody keeps what you took from them.
+- **Always refused**: a visitor, an [AI agent](https://auth0.com/docs/ai-agents-mcp/agent-as-principal/agent-identity-in-tokens), whether
+  it acts for itself or for a person, and a token
+  [bound to a key](https://auth0.com/docs/secure/sender-constraining/demonstrating-proof-of-possession-dpop), whose proof Nube does
+  not check.
+- **A mistake in the settings.** The compiler refuses a setting that does not exist, where you write it. What only the environment
+  shows, such as a client id it does not have, answers `UNAUTHORIZED` to everybody, and the log says what to correct.
+
+A project that copied the `principal` this page showed before replaces it with `auth0Auth`. A machine's `principal.actorId` is then its
+client id, without the `@clients` that Auth0 adds, so change the rows that kept it.
 
 ## Sign people in to the web app
 
@@ -139,3 +153,97 @@ connect-src 'self' https://auth.example.com; frame-src https://auth.example.com;
 | "Callback URL mismatch", on Auth0's page                           | The address in **Allowed Callback URLs**                                                                       |
 | Ten blank seconds at each reload, then a trip through Auth0's page | `frame-src`, which the browser's console names, or the address in **Allowed Web Origins**, which nothing names |
 | "We could not sign you in", right after signing in                 | `connect-src`. For any other reason, the console holds what Auth0 answered                                     |
+
+## Let MCP clients connect
+
+At Auth0, [for the MCP server](https://auth0.com/ai/docs/mcp/get-started/authorization-for-your-mcp-server):
+
+1. **The address the client asks for.** Under **Settings**, **Advanced**, turn on
+   [**Resource Parameter Compatibility Profile**](https://auth0.com/ai/docs/mcp/guides/resource-param-compatibility-profile) and
+   **Include Issuer in Authorization Responses**. The identifier of the API is `https://notebook.example.com/mcp`, letter for letter.
+2. **What a client may ask for.** In the settings of that API, choose the scopes in
+   [**Default Permissions for Third Party Apps**](https://auth0.com/docs/get-started/applications/third-party-applications/configure-third-party-applications#default-permissions-for-all-third-party-applications).
+   Without them an application of somebody else is refused.
+3. **How a client registers.** It needs a
+   [Client ID Metadata Document](https://auth0.com/docs/get-started/auth0-overview/create-applications/cimd-overview), which you import by
+   its URL, or [Dynamic Client Registration](https://auth0.com/docs/get-started/applications/dynamic-client-registration), which starts
+   off.
+4. **How people sign in there.** Such an application takes only connections
+   [at the domain level](https://auth0.com/docs/authenticate/identity-providers/promote-connections-to-domain-level).
+5. **The organization.** In each organization, turn on
+   [**Allow Third-Party Application Access**](https://auth0.com/docs/manage-users/organizations/configure-organizations/enable-third-party-application-access),
+   and in the application choose **Prompt for Organization** or **Prompt for Credentials**. Without one of the two, its tokens name no
+   organization and are refused.
+
+A tool the person does not see needs a scope that they did not allow or that their roles do not grant.
+
+An application that calls the HTTP API asks for `https://notebook.example.com/api`. A token has
+[one API at most](https://auth0.com/docs/secure/tokens/access-tokens), so none opens both.
+
+## Let machines call
+
+Create an application of the type **Machine to Machine**, and
+[grant it the API](https://auth0.com/docs/get-started/applications/application-access-to-apis-client-grants) with the scopes it needs. It
+gets its token with the client id and the secret:
+
+```sh
+curl https://auth.example.com/oauth/token -H 'content-type: application/json' -d '{
+  "grant_type": "client_credentials",
+  "client_id": "…",
+  "client_secret": "…",
+  "audience": "https://notebook.example.com/api",
+  "organization": "org_…"
+}'
+```
+
+Only [some plans](https://auth0.com/docs/manage-users/organizations/organizations-for-m2m-applications) give a machine an
+organization. On any other, write the organization in the metadata of the application, which only your tenant changes, and have an
+[Action](https://auth0.com/docs/customize/actions/explore-triggers/machine-to-machine-trigger) of the **Machine to Machine** trigger
+sign it:
+
+```js
+exports.onExecuteCredentialsExchange = async (event, api) => {
+  api.accessToken.setCustomClaim(
+    'https://notebook.example.com/organization',
+    event.client.metadata.organization
+  );
+};
+```
+
+Then read it where the token names none:
+
+```ts
+// verifier.ts
+import { defineAuth } from '@arbol-ai/nube';
+import { auth0Auth } from '@arbol-ai/nube/auth0';
+
+const auth0 = auth0Auth((env) => ({ sessions: { clients: [env.AUTH0_CLIENT_ID] }, connect: {} }));
+
+export default defineAuth({
+  principal(claims, context) {
+    const signed = claims['https://notebook.example.com/organization'];
+    return auth0.principal({ ...claims, org_id: claims.org_id ?? signed }, context);
+  },
+});
+```
+
+## When a caller is refused
+
+The caller gets the same 401 for every reason. The log says [which one it was](identity-providers.md#troubleshooting), and these are
+Auth0's own:
+
+| Reason               | What it means                                                                                             | What to do                                                                                                                     |
+| -------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `org_id`             | The token names no organization, or names one where the settings state `organizationId`                   | Have the application prompt for an organization, or sign a [machine's](#let-machines-call) own                                 |
+| `connect`            | The person came by an application, and the settings leave out `connect`. `sessions` may not list your own | List your own application in `sessions.clients`, or state `connect`, if it should be admitted                                  |
+| `client_id`          | `connect.clients` does not list the application, or the token names none                                  | Add it, if the HTTP API should admit it                                                                                        |
+| `opaque`             | It is no JWT: whoever asked for it named no API                                                           | Ask with `audience`, or turn on the [compatibility profile](#let-mcp-clients-connect) for one that sends `resource`            |
+| `aud`                | The token is for the other API, such as one for the MCP server at `/api`                                  | Ask for the address that is called                                                                                             |
+| `iss`                | It was asked for at another domain of the tenant, or `tokens.issuer` lacks the final slash                | Use one domain everywhere, and write it as Auth0 does                                                                          |
+| `sub`, `sub_profile` | A visitor, an AI agent or a guest of one                                                                  | Nothing: they are not callers of this service                                                                                  |
+| `act`                | Somebody else, such as an AI agent, acts in the person's place                                            | Nothing: only the person may                                                                                                   |
+| `cnf`                | The token is bound to a key                                                                               | Leave the API's [sender constraining](https://auth0.com/docs/secure/sender-constraining/configure-sender-constraining) at none |
+| `caller`             | A setting is wrong, and the log says which                                                                | Correct it in `verifier.ts`, or give the environment its variable                                                              |
+
+A 403 with the reason `scope` is a role without the permission, a consent without the scope, or an API without **Add Permissions in the
+Access Token**, whose tokens grant a person nothing.

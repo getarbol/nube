@@ -5,6 +5,12 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Added, `auth0Auth` of `/auth0`: who signs callers in is Auth0, in one line of `verifier.ts`. It admits people at your own applications
+with what their roles grant, applications that people allowed, such as an MCP client, with no more than they allowed, and machines.
+Replace with it the `verifier.ts` that the guide showed for Auth0, if you copied that one. A machine's `principal.actorId` is then its
+client id, without `@clients`, and a token without an organization is refused unless the settings state the one `organizationId` of the
+service. See [Auth0](docs/guides/auth0.md#admit-callers).
+
 Changed, `authzenAccess` also takes the address of a service on this machine over HTTP, such as `http://localhost:8080`.
 
 Changed, `authzenAccess` refuses an address below `auth0.com` or `fga.dev`: Auth0 FGA does not speak AuthZEN, and `auth0Access` asks

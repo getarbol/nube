@@ -6,6 +6,7 @@
 import type { AccessCheck } from '../../src';
 import { defineAccess, defineHandler, t } from '../../src';
 import { authzenAccess } from '../../src/access/authzen';
+import { auth0Auth } from '../../src/auth0';
 import { workosAccess } from '../../src/workos';
 
 const access = defineAccess({
@@ -42,6 +43,24 @@ export const authzen = [
   authzenAccess(async () => ({ url: 'https://pdp.example.test', header: {} })),
   // @ts-expect-error -- no endpoint has the name `search`.
   authzenAccess(() => ({ url: 'https://pdp.example.test', endpoints: { search: '/search' } })),
+];
+
+/** Whom Auth0 signs in. */
+export const callers = [
+  auth0Auth(() => ({})),
+  auth0Auth(() => ({
+    sessions: { clients: ['APP'] },
+    connect: { clients: ['tpc_1'] },
+    organizationId: 'acme',
+  })),
+  // @ts-expect-error -- the environment has no binding of this name.
+  auth0Auth((env) => ({ sessions: { clients: [env.AUTH0_CLIENT] } })),
+  // @ts-expect-error -- `clients` is a list.
+  auth0Auth(() => ({ sessions: { clients: 'APP' } })),
+  // @ts-expect-error -- no setting has the name `organisationId`.
+  auth0Auth(() => ({ organisationId: 'acme' })),
+  // @ts-expect-error -- `sessions` of Auth0 names clients, and no origins.
+  auth0Auth(() => ({ sessions: { clients: ['APP'], origins: [] } })),
 ];
 
 /** What a handler may write. */

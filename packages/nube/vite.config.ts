@@ -16,6 +16,7 @@ const entries = {
 
   'api-key/index': 'src/api-key/index.ts',
   'auth-jwt/index': 'src/auth-jwt/index.ts',
+  'auth0/index': 'src/auth0/index.ts',
   'auth0/react': 'src/auth0/react.ts',
   'clerk/index': 'src/clerk/index.ts',
   'clerk/react': 'src/clerk/react.ts',

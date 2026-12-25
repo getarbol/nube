@@ -134,6 +134,10 @@
       "types": "./dist/auth-jwt/index.d.ts",
       "import": "./dist/auth-jwt/index.js"
     },
+    "./auth0": {
+      "types": "./dist/auth0/index.d.ts",
+      "import": "./dist/auth0/index.js"
+    },
     "./auth0/react": {
       "types": "./dist/auth0/react.d.ts",
       "import": "./dist/auth0/react.js"
