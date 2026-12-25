@@ -3,7 +3,7 @@
  * a year of caching for exactly the files the build holds.
  */
 import type { Plugin } from 'vite';
-import { expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vite-plus/test';
 
 import { admitInlineScripts, hashedFiles, immutableRules, webAppPlugins } from '../../src/config/web-app';
 
@@ -182,14 +182,56 @@ it('keeps for a year only the files named by their content, those most pages ask
   expect(hashedFiles({ ...names, chunkFileNames: () => hashed }, bundle)).not.toContain('assets/notes-b2.js');
 });
 
-it('admits the scripts a page is written with by their hash, and no other', () => {
+describe('admitInlineScripts', () => {
   const page = '<head><script type="module" src="/assets/a.js"></script><script>paint()</script></head>';
-  const own = "/*\n  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'\n";
   // `printf 'paint()' | openssl dgst -sha256 -binary | base64`
   const hash = "'sha256-6Z05mR7jGVRSmyHx7iStJaiOybZYZUjxiGbPhYYXh1o='";
-  expect(admitInlineScripts(own, page)).toBe(own.replace("script-src 'self'", `script-src ${hash} 'self'`));
-  expect(admitInlineScripts(own, '<script src="/assets/a.js"></script>')).toBe(own);
-  expect(admitInlineScripts("/*\n  Content-Security-Policy: frame-ancestors 'self'\n", page)).not.toContain(
-    'sha256'
-  );
+  /** What a rule says after a build of a page with one inline script. */
+  const built = (header: string) => admitInlineScripts(`/*\n  ${header}\n`, page).trim().split('\n  ')[1];
+
+  it('admits the scripts a page is written with by their hash, in the directive that governs them', () => {
+    for (const [stated, expected] of [
+      [
+        "default-src 'self'; script-src 'self'; img-src *",
+        `default-src 'self'; script-src 'self' ${hash}; img-src *`,
+      ],
+      // Without a directive of their own, scripts follow `default-src`, and so do styles, which keep it as it is.
+      ["default-src 'self'; style-src *", `default-src 'self'; script-src 'self' ${hash}; style-src *`],
+      ["Default-Src 'self';", `Default-Src 'self'; script-src 'self' ${hash}; `],
+      ["script-src 'self'; script-src-elem 'self'", `script-src 'self'; script-src-elem 'self' ${hash}`],
+      // A page obeys each policy of a header.
+      [
+        "default-src 'self', script-src 'self'",
+        `default-src 'self'; script-src 'self' ${hash}, script-src 'self' ${hash}`,
+      ],
+      // `'unsafe-inline'` beside a hash admits nothing, so the page's script needs its own.
+      ["script-src 'unsafe-inline' 'sha256-AA=='", `script-src 'unsafe-inline' 'sha256-AA==' ${hash}`],
+    ] as const) {
+      expect(built(`Content-Security-Policy: ${stated}`)).toBe(`Content-Security-Policy: ${expected}`.trim());
+      expect(built(`content-security-policy-report-only: ${stated}`)).toContain(hash);
+    }
+  });
+
+  it('leaves a policy that admits every inline script, or says nothing of them, as it is written', () => {
+    for (const policy of [
+      "default-src 'self'; script-src 'self' 'unsafe-inline'",
+      "default-src 'self' 'unsafe-inline'",
+      "frame-ancestors 'none'; style-src 'self'",
+    ]) {
+      expect(built(`Content-Security-Policy: ${policy}`)).toBe(`Content-Security-Policy: ${policy}`);
+    }
+    const own = "/*\n  Content-Security-Policy: script-src 'self'\n  X-Script-Src: script-src 'self'\n";
+    expect(admitInlineScripts(own, '<script src="/assets/a.js"></script>')).toBe(own);
+    expect(admitInlineScripts(own, page)).toContain("\n  X-Script-Src: script-src 'self'\n");
+  });
+
+  it('takes the hash of a script as a browser does, with the line endings of HTML', () => {
+    const own = "/*\n  Content-Security-Policy: script-src 'self'\n";
+    const [unix, windows] = ['\n', '\r\n'].map((end) =>
+      admitInlineScripts(own, `<script>${end}paint();${end}</script${end}>`)
+    );
+    expect(windows).toBe(unix);
+    // `printf '\npaint();\n' | openssl dgst -sha256 -binary | base64`
+    expect(unix).toContain("script-src 'self' 'sha256-dpeGMdFBaEf3CexufhzyW8WoX83eyURq1jvzTJEGcfo='");
+  });
 });

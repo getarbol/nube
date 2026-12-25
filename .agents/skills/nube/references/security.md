@@ -29,7 +29,8 @@ evidence for each decision. A lint rule or a role name alone proves little about
   concurrency and retries. Set cost limits before contacting external providers. Reject
   arbitrary destinations. Validate any redirect target and keep secrets on the intended origin.
 - For a web app, state the response headers in `public/_headers` and keep its content
-  security policy as narrow as the starter's. Cloudflare applies that file to asset
+  security policy as narrow as the starter's: the build admits a script written in `index.html` by its
+  hash, so none needs `'unsafe-inline'`. Cloudflare applies that file to asset
   responses only. A `VITE_` variable ships in the bundle: never put a secret in one.
 - Redact tokens, sensitive identifiers, cookies, payloads and query strings in both Worker
   logs and platform diagnostics. Check that failed validation cannot echo a submitted secret.

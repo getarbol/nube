@@ -377,6 +377,11 @@ limit share a rule that lets a browser use its copy at once and ask about it aft
 files, a `public/assets/` folder or a file named without a hash keeps the rules it had. See
 [Response headers](docs/guides/web-apps.md#response-headers).
 
+Fixed, a script written in `index.html` runs however `public/_headers` states its content security policy: with `default-src` alone,
+with `script-src-elem`, with several policies in a header, in a report-only one, or with an `index.html` that has the line endings of
+Windows. The build looked for `script-src` alone, and the script was refused. A policy that states `'unsafe-inline'` stays as it is
+written: the hash turned it off.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

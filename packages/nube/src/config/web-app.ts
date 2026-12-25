@@ -104,19 +104,56 @@ export const immutableRules = (own: string, files: readonly string[], nothingEls
 };
 
 /** A script written in a page, such as the one that sets the color scheme before the page is painted. */
-const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script\s*>/gi;
+/** What says which scripts of a page may run: a browser follows the first of these that a policy states. */
+const SCRIPT_DIRECTIVES = ['script-src-elem', 'script-src', 'default-src'];
+/** What makes a browser ignore `'unsafe-inline'`: a directive that names a script admits the ones it names alone. */
+const NAMES_A_SCRIPT = /'(?:nonce-|sha(?:256|384|512)-|strict-dynamic')/i;
+
+/** The name of a directive: `script-src` of `script-src 'self'`. */
+const directiveName = (directive: string): string => directive.replace(/\s[\s\S]*/, '').toLowerCase();
 
 /**
- * The project's `_headers` with each script written in `index.html` admitted by the hash of its text, where its content
- * security policy says which scripts may run. Without it such a script needs `'unsafe-inline'`, which admits an attacker's.
+ * A content security policy with these scripts admitted, by https://www.w3.org/TR/CSP3/ (6.7.3.2 and 6.8.3). One that says
+ * nothing of scripts, or lets every inline one run, stays as it is.
+ */
+const admitScripts = (policy: string, scripts: readonly string[]): string => {
+  const directives = policy.split(';').map((directive) => directive.trim());
+  const [governing] = SCRIPT_DIRECTIVES.flatMap(
+    (name) => directives.find((directive) => directiveName(directive) === name) ?? []
+  );
+  if (!governing || (/'unsafe-inline'/i.test(governing) && !NAMES_A_SCRIPT.test(governing))) {
+    return policy;
+  }
+  const admitting = [governing, ...scripts].join(' ');
+  // `default-src` governs styles and images too, so the scripts get a directive of their own beside it.
+  const written =
+    directiveName(governing) === 'default-src'
+      ? `${governing}; ${admitting.replace(/^default-src/i, 'script-src')}`
+      : admitting;
+  return directives.with(directives.indexOf(governing), written).join('; ');
+};
+
+/** The hash of a script's text, which a browser takes with the line endings of HTML, whatever the file has. */
+const hashOf = (code: string): string =>
+  `'sha256-${createHash('sha256').update(code.replaceAll(/\r\n?/g, '\n')).digest('base64')}'`;
+
+/**
+ * The project's `_headers` with each script written in `index.html` admitted by its hash, in every policy that says which
+ * scripts may run. Without it such a script needs `'unsafe-inline'`, which admits an attacker's.
  */
 export const admitInlineScripts = (own: string, html: string): string => {
-  const scripts = [...html.matchAll(INLINE_SCRIPT)].map(
-    ([, code = '']) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`
-  );
+  const scripts = [...html.matchAll(INLINE_SCRIPT)].map(([, code = '']) => hashOf(code));
+  // One header may carry several policies, with a comma between them, and a page obeys them all.
   return scripts.length
-    ? own.replaceAll(/content-security-policy:[^\n]*?\bscript-src(?=\s)/gi, (policy) =>
-        [policy, ...scripts].join(' ')
+    ? own.replaceAll(
+        /^(\s*content-security-policy(?:-report-only)?:\s*)(.+)$/gim,
+        (_, header: string, policies: string) =>
+          header +
+          policies
+            .split(',')
+            .map((policy) => admitScripts(policy.trim(), scripts))
+            .join(', ')
       )
     : own;
 };

@@ -330,10 +330,10 @@ and only to them; the API's responses keep the headers the Worker sets. The star
 ```
 
 `/*` carries the security headers of every asset response. A script written in `index.html`, such as the one that sets the
-color scheme before the page is painted, runs under `script-src 'self'`: the build adds its hash to that policy. The build
-also adds one rule for each file under `/assets/`,
-named by its content's hash, so a browser keeps it for a year. `index.html` and `public/` are asked about on every
-visit and answered `304` when they have not changed.
+color scheme before the page is painted, needs no `'unsafe-inline'`: the build adds its hash to the directive that governs scripts,
+`script-src` or, without one, `default-src`. The build also adds one rule for each file under `/assets/`, named by its content's
+hash, so a browser keeps it for a year. `index.html` and `public/` are asked about on every visit and answered `304` when they have
+not changed.
 
 The build refuses a rule that keeps every file there, such as `/assets/*` with a `max-age` or `immutable`. A page left open
 during a deployment asks for a file the new version does not have, and Cloudflare answers `index.html` in its place, with the
