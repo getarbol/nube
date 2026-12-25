@@ -14,8 +14,21 @@ const API = 'https://api.workos.com';
 const PERSON = { sub: 'user_TEST', client_id: 'client_APP' };
 const MACHINE = { sub: 'client_ROBOT', client_id: 'client_ROBOT' };
 
-/** A list as WorkOS answers it, in one page. */
-const list = (records: object[]) => ({ data: records, list_metadata: { after: null } });
+/** How many records a page holds when nobody says how many. */
+const DEFAULT_LIMIT = 10;
+
+/**
+ * One page of a list, whose records go from the newest, as WorkOS answers it. The next page is in `after` when `order` is
+ * `desc`. `normal`, the order of a list whose question states none, has it in `before`
+ * (https://workos.com/docs/reference/fga/access-check/list-resources).
+ */
+export const pageOf = (records: readonly { id: string }[], query: URLSearchParams): object => {
+  const next = (query.get('order') ?? 'normal') === 'normal' ? 'before' : 'after';
+  const start = records.findIndex(({ id }) => id === query.get(next)) + 1;
+  const end = start + Number(query.get('limit') ?? DEFAULT_LIMIT);
+  const cursor = end < records.length ? records[end - 1]?.id : null;
+  return { data: records.slice(start, end), list_metadata: { before: null, after: null, [next]: cursor } };
+};
 
 /** What the claims of a caller look like once WorkOS signed them. Nothing here is signed: `verify` knows it by heart. */
 const tokenOf = (claims: Claims): string =>
@@ -116,43 +129,42 @@ export const createTestWorkos = ({ permissions, organizationId = 'org_TEST' }: T
   };
 
   /** What WorkOS holds at a path of its API, or undefined for nothing. */
-  const heldAt = (path: string, sent: string): object | undefined => {
+  const heldAt = ({ pathname: path, searchParams: query }: URL, sent: string): object | undefined => {
     if (path.startsWith('/vault/v1/kv/name/')) {
       return vaultObject(decodeURIComponent(path.slice('/vault/v1/kv/name/'.length)));
     }
     if (path.endsWith('/role_assignments')) {
-      return list([]);
+      return pageOf([], query);
     }
+    const membership = {
+      id: 'om_TEST',
+      user_id: PERSON.sub,
+      organization_id: organizationId,
+      status: 'active',
+      role: { slug: 'member' },
+    };
+    const role = { slug: 'member', resource_type_slug: 'organization', permissions: [...permissions] };
     const answers: Readonly<Record<string, () => object>> = {
-      '/authorization/resources': () => list([...connections.values()].map(resourceOf)),
+      '/authorization/resources': () => pageOf([...connections.values()].map(resourceOf).toReversed(), query),
       '/api_keys/validations': () => validated(JSON.parse(sent)),
-      '/user_management/organization_memberships': () =>
-        list([
-          {
-            id: 'om_TEST',
-            user_id: PERSON.sub,
-            organization_id: organizationId,
-            status: 'active',
-            role: { slug: 'member' },
-          },
-        ]),
-      [`/authorization/organizations/${organizationId}/roles`]: () =>
-        list([{ slug: 'member', resource_type_slug: 'organization', permissions: [...permissions] }]),
+      '/user_management/organization_memberships': () => pageOf([membership], query),
+      // WorkOS answers this list whole.
+      [`/authorization/organizations/${organizationId}/roles`]: () => ({ data: [role] }),
     };
     return answers[path]?.();
   };
 
   /** What WorkOS answers a request, or undefined for a request to anyone else. */
   const answer = async (request: Request): Promise<Response | undefined> => {
-    const { origin, pathname } = new URL(request.url);
-    if (origin !== API) {
+    const url = new URL(request.url);
+    if (url.origin !== API) {
       return undefined;
     }
-    asked.push(`${request.method} ${pathname}`);
+    asked.push(`${request.method} ${url.pathname}`);
     if (outage.isDown) {
       return new Response(null, { status: 503 });
     }
-    const held = heldAt(pathname, await request.text());
+    const held = heldAt(url, await request.text());
     return held ? Response.json(held) : new Response(null, { status: 404 });
   };
 

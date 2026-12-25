@@ -40,14 +40,23 @@ export const workosClient =
       { absent: mayBeAbsent ? [404] : [], repeat }
     );
 
-/** Every object of a list WorkOS answers in pages, or none for a list that may be absent and is. */
+/**
+ * Every object of a list WorkOS answers in pages, or none for a list that may be absent and is. The order is stated, since
+ * the default one, `normal`, has the next page in `before`, and a list that follows `after` ends at its first page
+ * (https://workos.com/docs/reference/fga/access-check/list-resources).
+ */
 export const everyRecord = async (
   ask: AskWorkos,
   path: string,
   { filters, mayBeAbsent = false }: { filters: Readonly<Record<string, string>>; mayBeAbsent?: boolean }
 ): Promise<Readonly<Record<string, unknown>>[]> =>
   await everyPage(async (after) => {
-    const query = new URLSearchParams({ ...filters, limit: PAGE_SIZE, ...(after ? { after } : {}) });
+    const query = new URLSearchParams({
+      ...filters,
+      order: 'desc',
+      limit: PAGE_SIZE,
+      ...(after ? { after } : {}),
+    });
     const answer = await ask(`${path}?${query}`, { mayBeAbsent });
     if (!answer && after) {
       throw new ProjectError('WorkOS lost the list between two of its pages.');

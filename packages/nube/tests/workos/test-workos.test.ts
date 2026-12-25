@@ -141,6 +141,27 @@ describe('createTestWorkos', () => {
     expect(await refused).toBe('503 UPSTREAM_UNAVAILABLE');
   });
 
+  it('pages a list as WorkOS does, whose next page is in `after` only when the question states the order', async () => {
+    const connect = async (username: string) =>
+      await workos.connect(logins, { username, password: 'secret' });
+    const [ana, eva, luis] = [await connect('ana'), await connect('eva'), await connect('luis')];
+    const page = async (query: string) => {
+      const answer = await workos.fetch()(`https://api.workos.com/authorization/resources?limit=2${query}`);
+      const { data, list_metadata: cursors } = (await answer.json()) as {
+        data: { id: string }[];
+        list_metadata: object;
+      };
+      return { ids: data.map(({ id }) => id), cursors };
+    };
+    expect(await page('&order=desc')).toEqual({ ids: [luis, eva], cursors: { before: null, after: eva } });
+    expect(await page(`&order=desc&after=${eva}`)).toEqual({
+      ids: [ana],
+      cursors: { before: null, after: null },
+    });
+    expect(await page('')).toEqual({ ids: [luis, eva], cursors: { before: eva, after: null } });
+    expect(await page(`&before=${eva}`)).toEqual({ ids: [ana], cursors: { before: null, after: null } });
+  });
+
   it('refuses a request nobody answers, as a missing network does', async () => {
     const alone = workos.fetch();
     await expect(alone('https://portal.example.test/')).rejects.toThrow(TypeError);

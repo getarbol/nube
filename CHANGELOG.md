@@ -142,6 +142,10 @@ Fixed, a project with `exactOptionalPropertyTypes` in its `tsconfig.json`, which
 Fixed, `createFetch` refuses a path with a `.` or `..` segment wherever the path ends: before a query or a fragment too, as its guide
 says.
 
+Fixed, `access.list` with `workosAccess`, and `workosConnections`, read every page WorkOS has, up to a thousand records. Both ended
+at the first hundred and said nothing of the rest: when a question states no order, WorkOS has the next page in `before`, not in
+`after`. `createTestWorkos` pages its lists the same way.
+
 Fixed, the log says which service of `access.ts` or `/workos` gave no answer, and its status: `api.workos.com answered 401. Check
 the credential this Worker sends it.` A deployed Worker withheld that message, and `workosConnections` and `workosLogins` logged
 nothing.

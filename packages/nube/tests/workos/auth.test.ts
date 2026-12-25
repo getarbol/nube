@@ -6,6 +6,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { createTokenAuthorization } from '../../src/core/identity/admission';
+import { pageOf } from '../../src/testing/workos';
 import { workosAuth } from '../../src/workos';
 import type { WorkosAuthSettings } from '../../src/workos';
 
@@ -96,8 +97,8 @@ let asked: { path: string; form?: Record<string, string> }[];
 const claimsOf = (token: string): Record<string, unknown> =>
   JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString());
 
-/** The answer of the stand-in at one path of WorkOS's API. */
-const answerAt = (path: string, sent: string): unknown => {
+/** The answer of the stand-in to one question of WorkOS's API. */
+const answerAt = ({ pathname: path, searchParams: query }: URL, sent: string): unknown => {
   if (path === '/user_management/organization_memberships') {
     return { data: [workos.membership] };
   }
@@ -105,7 +106,11 @@ const answerAt = (path: string, sent: string): unknown => {
     return { data: workos.roles };
   }
   if (path.endsWith('/role_assignments')) {
-    return { data: workos.assignments, list_metadata: { after: null } };
+    const assignments = workos.assignments.map((assignment, index) => ({
+      id: `role_${index}`,
+      ...assignment,
+    }));
+    return pageOf(assignments, query);
   }
   if (path === '/api_keys/validations') {
     const { value } = JSON.parse(sent) as { value: string };
@@ -166,7 +171,7 @@ beforeEach(() => {
       expect(new URL(request.url).searchParams.get('resource_type_slug')).toBe('organization');
     }
     expect(request.headers.get('authorization')).toBe('Bearer sk_environment');
-    const answer = answerAt(pathname, sent);
+    const answer = answerAt(new URL(request.url), sent);
     return answer ? Response.json(answer) : new Response(null, { status: 404 });
   });
 });

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import type { AccessContext } from '../../src';
 import { authzenAccess } from '../../src/access/authzen';
 import { reportableError } from '../../src/core/observability/diagnostics';
+import { pageOf } from '../../src/testing/workos';
 import { workosAccess } from '../../src/workos';
 
 const service = vi.fn<typeof fetch>();
@@ -252,28 +253,30 @@ it('denies a caller WorkOS has no membership for, and a service, without a check
   expect(service).toHaveBeenCalledTimes(1);
 });
 
-it('lists the resources of a parent in WorkOS, page by page and of the type asked', async () => {
+it('lists every resource of a parent in WorkOS, page by page and of the type asked', async () => {
   const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
   const within = { type: 'workspace', id: 'workspace_1' };
   const search = { subject, action: { name: 'read' }, resource: { type: 'project', parent: within } };
-  const child = (id: string, type = 'project') => ({ external_id: id, resource_type_slug: type });
-  service.mockResolvedValueOnce(
-    Response.json({
-      data: [child('project_1'), child('folder_1', 'folder')],
-      list_metadata: { after: 'r_1' },
-    })
+  const child = (id: string, type = 'project') => ({
+    id: `resource_${id}`,
+    external_id: id,
+    resource_type_slug: type,
+  });
+  const projects = Array.from({ length: 230 }, (_, index) => `project_${index}`);
+  const children = [child('folder_1', 'folder'), ...projects.map((id) => child(id))];
+  service.mockImplementation(async (input) =>
+    Response.json(pageOf(children, new URL(String(input)).searchParams))
   );
-  service.mockResolvedValueOnce(
-    Response.json({ data: [child('project_2')], list_metadata: { after: null } })
-  );
-  expect(await provider.search(search, contextOf())).toEqual(['project_1', 'project_2']);
+  expect(await provider.search(search, contextOf())).toEqual(projects);
+  expect(service).toHaveBeenCalledTimes(3);
   const { searchParams } = new URL(received(1).url);
   expect(Object.fromEntries(searchParams)).toEqual({
     permission_slug: 'project:read',
     parent_resource_type_slug: 'workspace',
     parent_resource_external_id: 'workspace_1',
+    order: 'desc',
     limit: '100',
-    after: 'r_1',
+    after: 'resource_project_98',
   });
   await expect(provider.search({ ...search, resource: { type: 'project' } }, contextOf())).rejects.toThrow(
     'name it, such as its workspace'
