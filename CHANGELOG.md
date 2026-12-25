@@ -254,6 +254,10 @@ guide showed for Clerk, if you copied that one. An API key then acts as its orga
 `authority.clientId`; and a machine calls with one of those, since Clerk's own machine tokens name no organization. See
 [Clerk](docs/guides/clerk.md).
 
+Added, `createTestClerk` of `/testing`: a stand-in for your Clerk instance, with a person at your web app, an application they allowed
+and an organization's API key. Your own `verifier.ts` decides about each, over signed tokens, so its test takes no `verify`. See
+[Test it](docs/guides/clerk.md#test-it).
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

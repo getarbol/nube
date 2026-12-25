@@ -11,7 +11,7 @@ before adding tests. Report static evidence separately.
 | Does the contract compile? | `vp run typecheck` and `vp exec nube check --json` | Generated application, tool names, effects and resolved grants |
 | Can the app ship? | `vp run verify` on the starter | Static checks plus a Worker and browser build where applicable |
 | Does a pure decision behave correctly? | `vp test run tests/permissions.test.ts` | Allowed and refused inputs, boundary cases, deterministic results |
-| Does `verifier.ts` admit who it should? | `createTestHandler` over `createTestIssuer`, without `verify` | The status each kind of caller gets, on tokens really signed |
+| Does `verifier.ts` admit who it should? | `createTestHandler` over `createTestIssuer`, or your provider's own stand-in, without `verify` | The status each kind of caller gets, on tokens really signed |
 | Does the Worker behave correctly? | A separately authorized local exercise in [the local workflow](local.md) | A request, response and observed effect with isolated bindings |
 | Who can discover a tool? | Authorized local MCP client with two synthetic callers | `tools/list` and `tools/call` agree with the actual access policy |
 
@@ -163,6 +163,11 @@ it('asks which account when the organization connected two', async () => {
 
 `workos.tokens` has a `session`, a `consent`, a `machine`, an `organizationKey` and a `userKey`. `workos.asked` lists what
 WorkOS was asked, and `workos.outage.isDown = true` makes it stop answering.
+
+When callers sign in with Clerk, `createTestClerk` stands in for it, over signed tokens: a `session`, a `consent` and an
+`organizationKey`, all with the scopes you give it, and `clerk.env` with the secret key `verifier.ts` reads. A session lives a
+minute, so write `clerk.tokens.session` where the test sends it, never once for the whole file. The whole test is in
+[Clerk](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md#test-it).
 
 ## Choose a command when tests are allowed
 

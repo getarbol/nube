@@ -19,7 +19,7 @@ import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
 import { refuseUnknownSettings } from '../core/internal/settings';
 import type { OnlySettingsOf } from '../core/internal/settings';
-import { clerkClient } from './api';
+import { clerkClient, isDevelopment } from './api';
 import type { AskClerk } from './api';
 import { scopesOf, sessionPermissions } from './permissions';
 
@@ -29,8 +29,6 @@ const TIMEOUT_MS = 5000;
 const MAX_SESSION_SECONDS = 300;
 /** The scope that puts the organization a person chose in an application's token. */
 const ORGANIZATION_SCOPE = 'user:org:read';
-/** The host of a development instance, `lcl.dev` in the oldest. */
-const DEVELOPMENT_ISSUER = /\.(?:accounts|lcl)\.dev$/;
 const USER = /^user_\w+$/;
 const ORGANIZATION = /^org_\w+$/;
 const API_KEY = /^ak_[\w-]+$/;
@@ -264,7 +262,7 @@ const secretKeyOf = async (secret: Secret, issuer: string): Promise<string> => {
     'clerkAuth: secretKey takes the secret key of the instance, sk_…, never its publishable key or the key of a machine.'
   );
   refuseMistake(
-    /^(?:sk_)?test_/.test(key) !== DEVELOPMENT_ISSUER.test(issuer),
+    /^(?:sk_)?test_/.test(key) !== isDevelopment(issuer),
     'clerkAuth: secretKey and tokens.issuer are of two Clerk instances, one of development and one of production.'
   );
   return key;

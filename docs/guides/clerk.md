@@ -192,6 +192,58 @@ Clerk says what a role may do in the whole organization, not who may open one pr
 table of grants, or a service that speaks OpenID AuthZEN, as [Decide access to one resource](access.md) shows. AuthZEN is a standard for
 asking who may do what. It is not Auth0, the company, whose entry is `/auth0`.
 
+## Test it
+
+`createTestClerk` stands in for your instance, so a test proves whom your own `verifier.ts` admits, without a network or an account:
+
+```ts
+// tests/callers.test.ts
+import { mcp } from '@arbol-ai/nube/mcp';
+import { createTestClerk, createTestHandler } from '@arbol-ai/nube/testing';
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+
+import { app } from '../.nube/app';
+import { application, worker } from '../.nube/config';
+import { Scope } from '../auth';
+
+const { origin, tokens } = application;
+const clerk = createTestClerk({ issuer: tokens.issuer, origin, permissions: [Scope.NOTES_READ] });
+const handler = createTestHandler(app, {
+  ...worker.http,
+  // When the project serves MCP.
+  transports: [mcp({ scope: false })],
+});
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', clerk.fetch());
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+it.each([
+  ['session', 200],
+  ['consent', 200],
+  ['organizationKey', 200],
+] as const)('answers the notes to a caller with a %s', async (kind, status) => {
+  const headers = { authorization: `Bearer ${clerk.tokens[kind]}` };
+  const response = await handler(new Request(`${origin}/api/v1/notes`, { headers }), clerk.env);
+  expect(response.status).toBe(status);
+});
+```
+
+- **`permissions`** are the scopes that all three have. With `[]`, each is a caller who may do nothing.
+- **A second stand-in** is somebody else, over the same `fetch`: with `organizationId: 'org_OTHER'` a session of another customer, who
+  must not read the first one's notes, and with another `origin` a session of another site. Only its own `fetch` knows its application
+  and its key, so stub that one to send them.
+- **`clientId`** names the application, for a `verifier.ts` that lists some in `connect.clients`. **`audience`** names what it may call,
+  for an API that does not answer below `/api`.
+- **`clerk.asked`** lists what Clerk was asked, and `clerk.outage.isDown = true` makes its API stop answering.
+- **Give `fetch` a function** when your own code asks Clerk or anyone else: `clerk.fetch((request) => …)` answers the rest.
+
+A test says nothing of your instance. Before you ship, sign in to a Preview, and check the MCP server
+[with Clerk's CLI](#let-mcp-clients-connect).
+
 ## When a caller is refused
 
 The caller gets the same 401 for every reason. The log says [which one it was](identity-providers.md#troubleshooting), and these are

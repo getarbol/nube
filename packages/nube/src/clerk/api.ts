@@ -6,6 +6,9 @@ const API = 'https://api.clerk.com/v1';
 /** The version whose answers this entry reads: a later one changes nothing under a service in production. */
 const API_VERSION = '2026-11-18';
 
+/** Whether an issuer is a development instance, whose Frontend API is at a host of Clerk's: `lcl.dev` in the oldest. */
+export const isDevelopment = (issuer: string): boolean => /\.(?:accounts|lcl)\.dev$/.test(issuer);
+
 /** The JSON object Clerk answers at a path, or `null` for what it does not know. With a `body` it is a POST. */
 export type AskClerk = (path: string, body?: object) => Promise<Readonly<Record<string, unknown>> | null>;
 

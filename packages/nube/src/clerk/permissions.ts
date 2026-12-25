@@ -45,7 +45,7 @@ const comparable = (permission: string): string => permission.replaceAll('-', '_
  * The permission a scope is. Clerk's name a feature and an action, and no service: `notebook:care-plans:read` is
  * `org:care_plans:read`, and `notebook:tasks:read:own` is `org:tasks:read_own`.
  */
-const permissionOf = (scope: string): string => {
+export const permissionOf = (scope: string): string => {
   const [, feature = '', ...action] = scope.split(':');
   return comparable(`org:${feature}:${action.join('_')}`);
 };
