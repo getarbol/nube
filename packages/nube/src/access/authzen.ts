@@ -4,7 +4,7 @@
  */
 import type { RegisteredEnv } from '../core/application/handler';
 import type { AccessProvider } from '../core/execution/access';
-import { isRecord } from '../core/internal/checks';
+import { ProjectError, isRecord } from '../core/internal/checks';
 import { askService, decisionOf, everyPage, recordsOf, serviceUrl } from './service';
 
 /** The paths the specification gives each endpoint below the service's URL. */
@@ -27,7 +27,7 @@ export interface AuthzenOptions<E> {
 const resourceIds = (results: unknown, type: string): string[] =>
   recordsOf(results).map((found) => {
     if (found.type !== type || typeof found.id !== 'string') {
-      throw new TypeError(`The policy service answered something other than a ${type}.`);
+      throw new ProjectError(`The policy service answered something other than a ${type}.`);
     }
     return found.id;
   });
@@ -36,7 +36,7 @@ const resourceIds = (results: unknown, type: string): string[] =>
 const nextToken = (page: unknown): string | undefined => {
   const token = isRecord(page) ? page.next_token : undefined;
   if (token !== undefined && token !== null && typeof token !== 'string') {
-    throw new TypeError('The policy service answered a page token that is no text.');
+    throw new ProjectError('The policy service answered a page token that is no text.');
   }
   return token || undefined;
 };

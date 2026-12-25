@@ -130,11 +130,9 @@ export const schemaMistake = (
 ): ProjectError => {
   const { code, message = 'does not match', path = [] } = issue ?? {};
   const say = (pointer: string, rule: string) => `${opening}: ${pointer || 'the whole value'} ${rule}.`;
-  return new ProjectError(
-    say(jsonPointer(path), message),
-    // A refinement's message is the project's own text, which may quote the value it refused.
-    say(declaredPointer(schema, path), code === 'custom' ? 'breaks a rule of its own' : message)
-  );
+  // A refinement's message is the project's own text, which may quote the value it refused.
+  const logged = say(declaredPointer(schema, path), code === 'custom' ? 'breaks a rule of its own' : message);
+  return new ProjectError(say(jsonPointer(path), message), { logged });
 };
 
 /** Throws the mistake of a value the project's own code gave, when its schema refuses it. */

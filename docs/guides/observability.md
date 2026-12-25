@@ -115,6 +115,7 @@ ProjectError: Operation "getOrder" answered what its output does not declare: /l
 ProjectError: Operation "getOrder" answered ORDER_LOCKED, which its errors do not list. Write errors: ['ORDER_LOCKED'], beside the others it answers.
 ProjectError: A service answered what its call does not declare: /claims/*/id must be string.
 ProjectError: A webhook answered no signing secret: check the binding that holds it.
+ProjectError: api.workos.com answered 401. Check the credential this Worker sends it.
 ```
 
 `*` stands for an index, or for a key that no schema declares, which may be data. `vp dev` shows it as it came.

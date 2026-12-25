@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
 import type { AccessContext } from '../../src';
 import { authzenAccess } from '../../src/access/authzen';
+import { reportableError } from '../../src/core/observability/diagnostics';
 import { workosAccess } from '../../src/workos';
 
 const service = vi.fn<typeof fetch>();
@@ -135,6 +136,28 @@ it('asks once more a service that is out of reach, whichever it is, and never on
     }
   }
   // oxlint-enable no-await-in-loop
+});
+
+it('tells the log of a deployed Worker which service gave no decision, and what to look at', async () => {
+  const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+  const logged = async (answer: () => Response): Promise<string> => {
+    service.mockImplementation(async () => answer());
+    const asked = async () => await provider.evaluate(edit, contextOf());
+    const failed = await asked().catch((error: unknown) => error);
+    return String(reportableError(failed, 'nube.access.check_failed'));
+  };
+  expect(await logged(() => new Response(null, { status: 401 }))).toBe(
+    'ProjectError: api.workos.com answered 401. Check the credential this Worker sends it.'
+  );
+  expect(await logged(() => new Response(null, { status: 422 }))).toBe(
+    'ProjectError: api.workos.com answered 422.'
+  );
+  expect(await logged(() => new Response(null, { status: 503 }))).toBe(
+    'OutOfReachError: api.workos.com answered 503.'
+  );
+  expect(await logged(() => Response.json({ authorized: 'yes' }))).toBe(
+    'ProjectError: The service answered no decision.'
+  );
 });
 
 it('asks no more once the time to answer is over', async () => {

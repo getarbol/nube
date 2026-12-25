@@ -1,6 +1,6 @@
 /** WorkOS's API as identity and access ask it: one bounded JSON request with the environment's key. */
 import { askService, everyPage, recordsOf } from '../access/service';
-import { isRecord } from '../core/internal/checks';
+import { ProjectError, isRecord } from '../core/internal/checks';
 
 /** Where WorkOS answers. */
 const API = 'https://api.workos.com';
@@ -50,7 +50,7 @@ export const everyRecord = async (
     const query = new URLSearchParams({ ...filters, limit: PAGE_SIZE, ...(after ? { after } : {}) });
     const answer = await ask(`${path}?${query}`, { mayBeAbsent });
     if (!answer && after) {
-      throw new Error('WorkOS lost the list between two of its pages.');
+      throw new ProjectError('WorkOS lost the list between two of its pages.');
     }
     const page = answer?.list_metadata;
     return {

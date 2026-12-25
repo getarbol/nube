@@ -68,6 +68,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -158,17 +159,23 @@ describe('workosConnections', () => {
   });
 
   it('asks again what WorkOS did not answer, and never reads an outage as nothing connected', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     failures = [503, 429];
     const answered = connections.of(env, ACME).list();
     await vi.runAllTimersAsync();
     expect(await answered).toHaveLength(1);
-    failures = [503, 500, 503];
+    expect(logged).not.toHaveBeenCalled();
+    failures = [503, 500, 401];
     asked = [];
     const failed = refusal(connections.of(env, ACME).choose(undefined, errors));
     await vi.runAllTimersAsync();
     expect(await failed).toBeInstanceOf(OperationError);
     expect(await failed).toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
     expect(asked).toHaveLength(3);
+    // Its caller learns only that a service is unavailable: the log says which, and what to look at.
+    expect(logged.mock.calls.map(String)).toEqual([
+      'ProjectError: api.workos.com answered 401. Check the credential this Worker sends it.',
+    ]);
   });
 });
 

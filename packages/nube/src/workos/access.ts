@@ -6,6 +6,7 @@ import { decisionOf } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
 import type { AccessContext, AccessProvider } from '../core/execution/access';
 import type { Principal } from '../core/identity/principal';
+import { ProjectError } from '../core/internal/checks';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
 import { activeMembership, everyRecord, isMembershipId, workosClient } from './api';
@@ -30,7 +31,7 @@ const externalId = ({
   resource_type_slug: type,
 }: Readonly<Record<string, unknown>>): string => {
   if (typeof id !== 'string' || !id) {
-    throw new TypeError(`WorkOS holds a ${String(type)} registered without an external id.`);
+    throw new ProjectError(`WorkOS holds a ${String(type)} registered without an external id.`);
   }
   return id;
 };
@@ -99,7 +100,7 @@ export const workosAccess = <E = RegisteredEnv>(
     },
     async search({ action, resource: { type, parent } }, context) {
       if (!parent) {
-        throw new TypeError(
+        throw new ProjectError(
           `WorkOS lists the ${type} resources of a parent: name it, such as its workspace.`
         );
       }

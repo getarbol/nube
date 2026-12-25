@@ -693,5 +693,6 @@ deployed Worker writes it as the `reason` of the request's `nube.admission.rejec
 | 503 `UPSTREAM_UNAVAILABLE` |             | Keys unreachable: no metadata names `tokens.issuer` exactly, it answers slowly or not at all, or `jwks_uri` is not HTTPS                             | Fix the issuer or the metadata, or set `tokens.jwksUri`             |
 
 A 503 answers every token while the keys cannot be read, before its signature is checked, and the
-next request tries again. The error in the log says which issuer has no keys. An answer of `principal`, `apiKey` or
-`accessToken` that is no caller, and what they throw, is logged too, with the field that is wrong.
+next request tries again. The error in the log says which issuer has no keys, or which status WorkOS answered
+`workosAuth`. An answer of `principal`, `apiKey` or `accessToken` that is no caller, and what they throw, is logged too,
+with the field that is wrong.

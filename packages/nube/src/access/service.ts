@@ -1,6 +1,6 @@
 /** What a provider's entry asks its service with: one bounded JSON request that never follows a redirect. */
 import { readJsonResponse } from '../core/http/json';
-import { isRecord } from '../core/internal/checks';
+import { ProjectError, isRecord } from '../core/internal/checks';
 
 /** The largest answer read from a policy service. */
 const MAX_ANSWER_BYTES = 262_144;
@@ -9,8 +9,11 @@ const MAX_PAGES = 10;
 /** What a service, or whatever stands before it, answers while it is out of reach: nothing was decided. */
 const OUT_OF_REACH: ReadonlySet<number> = new Set([502, 503, 504]);
 
-/** The service did not answer, which passes in a moment as often as not. */
-class OutOfReachError extends Error {
+/** What a service answers a request whose credential it does not take, or that lacks a permission. */
+const REFUSES_CREDENTIAL: ReadonlySet<number> = new Set([401, 403]);
+
+/** The service did not answer, which passes in a moment as often as not. Its message names nothing but the service. */
+class OutOfReachError extends ProjectError {
   override readonly name = 'OutOfReachError';
 }
 
@@ -30,6 +33,16 @@ type ServiceRequest = RequestInit & { signal: AbortSignal };
 /** The JSON object a service answers, or `null` for what it says is not there. */
 type ServiceAnswer = Readonly<Record<string, unknown>> | null;
 
+/** The error of a status that decides nothing, whose message a log may hold: the service, its status and what to look at. */
+const refusalOf = (host: string, status: number): Error => {
+  const message = `${host} answered ${status}.`;
+  if (OUT_OF_REACH.has(status)) {
+    return new OutOfReachError(message);
+  }
+  const advice = REFUSES_CREDENTIAL.has(status) ? ' Check the credential this Worker sends it.' : '';
+  return new ProjectError(`${message}${advice}`);
+};
+
 /** Asks once. A service out of reach throws `OutOfReachError`, unless the time to answer is over. */
 const askOnce = async (
   url: string,
@@ -47,15 +60,14 @@ const askOnce = async (
   }
   if (!response.ok) {
     await response.body?.cancel();
-    const message = `${host} answered ${response.status}.`;
-    throw OUT_OF_REACH.has(response.status) ? new OutOfReachError(message) : new Error(message);
+    throw refusalOf(host, response.status);
   }
   const answer = await readJsonResponse(response, { maxBytes: MAX_ANSWER_BYTES, signal: init.signal });
   if (!answer.ok && answer.error.data?.reason === 'read_failed') {
     throw new OutOfReachError(`${host} broke off its answer.`);
   }
   if (!answer.ok || !isRecord(answer.value)) {
-    throw new Error(`${host} answered no JSON object.`);
+    throw new ProjectError(`${host} answered no JSON object.`);
   }
   return answer.value;
 };
@@ -93,7 +105,7 @@ export const askService = async (
 /** The objects of a list the service answers, refused when there is no list: none is not the same as unknown. */
 export const recordsOf = (list: unknown): Readonly<Record<string, unknown>>[] => {
   if (!Array.isArray(list) || !list.every(isRecord)) {
-    throw new TypeError('The service answered no list.');
+    throw new ProjectError('The service answered no list.');
   }
   return list;
 };
@@ -101,7 +113,7 @@ export const recordsOf = (list: unknown): Readonly<Record<string, unknown>>[] =>
 /** A decision, refused when it is anything but `true` or `false`. */
 export const decisionOf = (decision: unknown): boolean => {
   if (typeof decision !== 'boolean') {
-    throw new TypeError('The service answered no decision.');
+    throw new ProjectError('The service answered no decision.');
   }
   return decision;
 };
@@ -126,5 +138,5 @@ export const everyPage = async <Found>(
     }
     cursor = next;
   }
-  throw new RangeError('The service holds more than one list reads: narrow it by its parent.');
+  throw new ProjectError('The service holds more than one list reads: narrow it by its parent.');
 };

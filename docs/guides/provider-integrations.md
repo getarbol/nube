@@ -270,7 +270,8 @@ async handler({ env, auth, input, errors }) {
 - **`opened`** says which connection a login opens, or the key the service would give it, before anyone connects it.
 - **A provider without a login** needs `workosConnections` alone, with the same `list`, `choose` and `current`.
 
-WorkOS out of reach answers `UPSTREAM_UNAVAILABLE` after three tries, never that nothing is connected.
+WorkOS out of reach answers `UPSTREAM_UNAVAILABLE` after three tries, never that nothing is connected. The log says which
+status it answered.
 
 ## Keep these properties in code
 

@@ -80,7 +80,8 @@ input, then the access, and only then runs the handler, over HTTP and MCP alike.
 | No answer in three seconds                                   | `504 UPSTREAM_TIMEOUT`                                                  |
 
 A service that answers 502, 503 or 504, or drops the connection, is asked once more within those three seconds. One that
-refuses, with a 401, a 403 or a 429, is not.
+refuses, with a 401, a 403 or a 429, is not. The error beside the log line says which service it was and its status:
+`ProjectError: api.workos.com answered 401. Check the credential this Worker sends it.`
 
 A call that runs as a [task](durable-objects.md) asks when it runs, with the claims its caller had. Its result
 stays readable by the person who started it until the task expires, even when their access ends before that. Keep

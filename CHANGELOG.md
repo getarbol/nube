@@ -95,6 +95,10 @@ refused it as two shapes under one `$id`.
 Fixed, an issuer whose keys cannot be read, and an answer of `principal`, `apiKey` or `accessToken` that is no caller, are logged.
 Every request answered 503 or 401 and nothing said why.
 
+Fixed, the log says which service of `access.ts` or `/workos` gave no answer, and its status: `api.workos.com answered 401. Check
+the credential this Worker sends it.` A deployed Worker withheld that message, and `workosConnections` and `workosLogins` logged
+nothing.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

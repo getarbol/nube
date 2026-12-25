@@ -10,11 +10,12 @@ import type { Static, TObject, TSchema } from 'typebox';
 import { OperationError } from '../core/application/handler';
 import type { RegisteredEnv } from '../core/application/handler';
 import { standardErrors } from '../core/errors/errors';
-import { isRecord } from '../core/internal/checks';
+import { ProjectError, isRecord } from '../core/internal/checks';
 import { sha256Hex } from '../core/internal/identifiers';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
 import { delay } from '../core/internal/wait';
+import { reportUnexpected } from '../core/observability/telemetry';
 import type { StaticDecode } from '../core/schemas/json-schema';
 import { checkSchema } from '../core/schemas/validation';
 import { everyRecord, workosClient } from './api';
@@ -80,7 +81,10 @@ export interface OrganizationConnections {
   readonly current: (connectionId: string) => Promise<Connection | undefined>;
 }
 
-/** Asks again what WorkOS did not answer, as its own SDK does: every question here only reads. */
+/**
+ * Asks again what WorkOS did not answer, as its own SDK does: every question here only reads. The caller learns only that a
+ * service is unavailable, so the log says why.
+ */
 const persistently =
   (key: () => Promise<string>): AskWorkos =>
   async (path, question) => {
@@ -88,8 +92,9 @@ const persistently =
     for (let attempt = 1; ; attempt += 1) {
       try {
         return await workosClient(await key(), signal)(path, { ...question, repeat: false });
-      } catch {
+      } catch (error) {
         if (attempt === RETRY.attempts || signal.aborted) {
+          reportUnexpected(error, 'workos');
           throw new OperationError(standardErrors.upstreamUnavailable.create());
         }
         await delay(attempt * RETRY.waitMs, signal);
@@ -320,7 +325,7 @@ export const workosLogins = <L extends TSchema, E = RegisteredEnv>(
       const login: OrganizationLogins<Login>['login'] = async (connection) => {
         const sealed = await held(connection);
         if (sealed && !sealed.login) {
-          throw new TypeError(`The Vault holds something other than a login of this ${provider} account.`);
+          throw new ProjectError(`The Vault holds something other than a login of this ${provider} account.`);
         }
         return sealed?.login;
       };

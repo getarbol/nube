@@ -10,7 +10,7 @@ import type { AccessTokenContext, TokenPolicy } from '../core/identity/admission
 import { checkCacheTtl, createGrantCache } from '../core/identity/grant-cache';
 import type { Admitted, Claims } from '../core/identity/principal';
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
-import { isRecord, refuse } from '../core/internal/checks';
+import { ProjectError, isRecord, refuse } from '../core/internal/checks';
 import { sha256Hex } from '../core/internal/identifiers';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
@@ -77,7 +77,7 @@ const isPermissions = (list: unknown): list is string[] =>
 /** The permissions WorkOS answers, refused when they are none: a malformed answer decides nothing. */
 const answeredPermissions = (list: unknown): string[] => {
   if (!isPermissions(list)) {
-    throw new TypeError('WorkOS answered no list of permissions.');
+    throw new ProjectError('WorkOS answered no list of permissions.');
   }
   return list;
 };
@@ -284,7 +284,7 @@ const keyCaller = async (
     return null;
   }
   if (!isRecord(key)) {
-    throw new TypeError('WorkOS answered neither a key nor that there is none.');
+    throw new ProjectError('WorkOS answered neither a key nor that there is none.');
   }
   // A key issued to a registered agent acts for someone else, as a delegated token does.
   if (answer?.agent_registration_id || !isRecord(key.owner) || typeof key.id !== 'string') {
