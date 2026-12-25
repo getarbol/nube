@@ -125,6 +125,9 @@ it.each([
 });
 ```
 
+These claims do not say what a person presented either. Where an operation states `credentials`, the `principal` of your
+`verifier.ts` says it, or the entry of your provider, which its own stand-in tests.
+
 `sign` fills `iss`, `iat` and an `exp` an hour away, unless the claims say otherwise. Its second argument does the same to the
 header, such as `{ typ: 'JWT' }`. A project that states `tokens.jwksUri` passes it on: `createTestIssuer(issuer, { jwksUri })`. A
 service that `verifier.ts` asks about a credential answers in the test too: `issuer.fetch(keyService)`.
@@ -166,8 +169,8 @@ it('asks which account when the organization connected two', async () => {
 unless you name another `audience`, such as `${origin}/mcp`. `workos.sessionOf('user_ANA')` is the session of anybody else, and
 `roles`, `workos.register` and `workos.grant` say what each may open, as
 [Check it](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#check-it) shows. `workos.asked` lists what WorkOS was
-asked, and `workos.outage.isDown = true` makes it stop answering. For a test in which who calls does not matter, give the handler
-`verify: workos.verify` and leave `issuer` and `origin` out.
+asked, who calls included, and `workos.outage.isDown = true` makes it stop answering. Its handler takes no `verify`: a session is
+admitted as one only by your own `verifier.ts`.
 
 When callers sign in with Clerk, `createTestClerk` stands in for it, over signed tokens: a `session`, a `consent` and an
 `organizationKey`, all with the scopes you give it, and `clerk.env` with the secret key `verifier.ts` reads. A session lives a

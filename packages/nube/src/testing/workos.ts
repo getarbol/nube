@@ -45,13 +45,13 @@ export interface TestWorkosOptions {
    */
   permissions: readonly string[];
   /**
-   * `tokens.issuer` of `nube.config.ts`, the AuthKit domain, which signs the tokens of applications and machines. State it
-   * whenever your own `verifier.ts` decides: it admits no other.
+   * `tokens.issuer` of `nube.config.ts`, the AuthKit domain, which signs the tokens of applications and machines: the
+   * project admits those of no other. A test of sessions and API keys alone may leave it out.
    *
    * @default 'https://auth.example.test'
    */
   issuer?: string;
-  /** Where the test calls the project: `origin` of `nube.config.ts`. State it with `issuer`: a consent names a resource of it. */
+  /** Where the test calls the project: `origin` of `nube.config.ts`. State it with `issuer`: a consent is for a resource of it. */
   origin?: string;
   /**
    * The organization every caller acts in, unless the test says another.
@@ -126,7 +126,7 @@ const sentIn = async (request: Request): Promise<Readonly<Record<string, string>
 
 /**
  * Stands in for WorkOS in a test of a project whose callers sign in there. The project's own `verifier.ts` and `access.ts`
- * decide, as in production. Give `createTestHandler` the stand-in's `verify` to leave `verifier.ts` out of the test.
+ * decide, as in production, so its `createTestHandler` takes no `verify`.
  *
  * @example
  * ```ts
@@ -280,9 +280,7 @@ export const createTestWorkos = ({
       /** The person, with an API key of their own. */
       userKey,
     },
-    /** For a `createTestHandler` that leaves `verifier.ts` out: the claims of a session, a consent or a machine. */
-    verify: (token: string): Promise<Claims | null> => Promise.resolve(signed.get(token) ?? null),
-    /** Every question WorkOS was asked, such as `GET /authorization/resources`. */
+    /** Every question WorkOS was asked, who calls included, such as `GET /authorization/resources`. */
     asked,
     /** Makes WorkOS stop answering, and answer again. */
     outage,

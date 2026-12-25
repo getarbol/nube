@@ -321,7 +321,7 @@ it.each([
   first one's notes. `role` gives them a role of `roles` in the whole organization.
 - **Who may open one project** is in [Check it](access.md#check-it), with the same stand-in, and the accounts an organization connected are
   in [Test it](provider-integrations.md#test-it).
-- **`workos.asked`** lists what WorkOS was asked, and `workos.outage.isDown = true` makes it stop answering.
+- **`workos.asked`** lists what WorkOS was asked, who calls included, and `workos.outage.isDown = true` makes it stop answering.
 - **Give `fetch` a function** when your own code asks WorkOS or anyone else: `workos.fetch((request) => …)` answers the rest.
 
 A test says nothing of your Dashboard. Before you ship, sign in at an environment that uses WorkOS's staging, and connect an MCP client to it.

@@ -130,8 +130,8 @@ const holding = (options: Partial<TestWorkosOptions> = {}) => {
   vi.stubGlobal('fetch', workos.fetch(portal));
   return workos;
 };
-const handlerOf = (app: typeof everyone, options = {}) =>
-  createTestHandler(app, { basePath: '/api', transports: [mcp({ scope: false })], ...options });
+const handlerOf = (app: typeof everyone) =>
+  createTestHandler(app, { basePath: '/api', transports: [mcp({ scope: false })] });
 
 /** What the HTTP API answers a caller: a body, or its refusal. */
 const call = async (token: string, path = '/v1/me', handler = handlerOf(everyone)) => {
@@ -258,19 +258,14 @@ describe('the callers of createTestWorkos', () => {
     }
   });
 
-  it('knows the claims of what it signed, for a test that leaves verifier.ts out', async () => {
-    // What such a test states: nothing of the issuer, nor of the address.
+  it('needs neither the issuer nor the address for a test of sessions and API keys', async () => {
     workos = createTestWorkos({ permissions: [ORDERS_READ] });
     vi.stubGlobal('fetch', workos.fetch());
-    const handler = handlerOf(everyone, { verify: workos.verify });
-    const { session, consent, machine, userKey } = workos.tokens;
-    expect(await call(session, '/v1/me', handler)).toMatchObject({ scopes: ORDERS_READ });
-    expect(await call(consent, '/v1/me', handler)).toMatchObject({ scopes: ORDERS_READ });
-    expect(await call(machine, '/v1/me', handler)).toMatchObject({ caller: CALLERS.machine });
-    expect(await call(userKey, '/v1/me', handler)).toMatchObject({ caller: CALLERS.userKey });
-    expect(
-      await call(createTestWorkos({ permissions: [ORDERS_READ] }).tokens.session, '/v1/me', handler)
-    ).toBe('401 UNAUTHORIZED');
+    const { session, organizationKey, userKey, consent } = workos.tokens;
+    expect(await call(session)).toMatchObject({ caller: CALLERS.session });
+    expect(await call(organizationKey)).toMatchObject({ caller: CALLERS.organizationKey });
+    expect(await call(userKey)).toMatchObject({ caller: CALLERS.userKey });
+    expect(await call(consent)).toBe('401 UNAUTHORIZED');
   });
 
   it('says what WorkOS was asked, and stops answering when the test says so', async () => {
@@ -434,10 +429,15 @@ describe('the accounts of createTestWorkos', () => {
     expect(await list(session)).toEqual({ signedInAs: 'ana:changed' });
   });
 
-  it('asks WorkOS and the Vault for one, and nothing more when `verify` answers who calls', async () => {
+  it('asks WorkOS and the Vault for one, after who calls', async () => {
     await workos.connect(logins, { username: 'ana', password: 'first' });
-    await call(workos.tokens.session, '/v1/orders', handlerOf(everyone, { verify: workos.verify }));
-    expect(workos.asked).toEqual(['GET /authorization/resources', 'GET /vault/v1/kv/name/acme-org_TEST']);
+    await call(workos.tokens.session);
+    const whoCalls = workos.asked.splice(0).length;
+    await call(workos.tokens.session, '/v1/orders');
+    expect(workos.asked.slice(whoCalls)).toEqual([
+      'GET /authorization/resources',
+      'GET /vault/v1/kv/name/acme-org_TEST',
+    ]);
   });
 
   it('pages a list as WorkOS does, whose next page is in `after` only when the question states the order', async () => {

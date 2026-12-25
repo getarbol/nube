@@ -15,7 +15,12 @@ export type { TestLogins, TestWorkosOptions } from './workos';
 
 /** What `createTestHandler` takes: the handler's options, and the stand-in for the issuer. */
 export interface TestHandlerOptions<E> extends HttpOptions<E> {
-  /** Stands in for the issuer's signature check. */
+  /**
+   * Stands in for the issuer's signature check, and for the `accessToken` of `verifier.ts`: the claims of a token, or `null`
+   * to refuse it. No claim says what a person presented, so an operation that states `credentials` refuses them, unless the
+   * `principal` of `verifier.ts` says it. Test that operation without `verify`: over your provider's stand-in, such as
+   * `createTestWorkos`, or over `createTestIssuer` when that `principal` is your own. Left out, `verifier.ts` decides.
+   */
   verify?: (token: string) => Promise<Claims | null>;
 }
 

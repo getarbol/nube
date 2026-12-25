@@ -186,8 +186,13 @@ there was before the test, and `sessionOf('user_ANA')` is the session of anybody
 [Check it](docs/guides/access.md#check-it).
 
 Changed, `createTestWorkos` signs its tokens, so a test proves whom your own `verifier.ts` admits: state the `issuer` and the `origin`
-of `nube.config.ts`, hand the calls `workos.env` and leave `verify` out. A test that has it goes on as it was. What your own code asks
-WorkOS, and `/workos` does not, goes to the function you give `workos.fetch`. It was answered 404.
+of `nube.config.ts` and hand the calls `workos.env`. What your own code asks WorkOS, and `/workos` does not, goes to the function you
+give `workos.fetch`. It was answered 404.
+
+Breaking, `createTestWorkos` has no `verify`. Take `verify: workos.verify` out of `createTestHandler`, and your own `verifier.ts` admits
+the callers: state `issuer` and `origin` as above and hand the calls `{ ...workos.env, DB }`, under the names your `verifier.ts` reads. A
+session is then one for an operation with `credentials: ['session']`, which claims alone do not say. `workos.asked` also holds what
+`workosAuth` asked about the caller, so compare what comes after it, or look for the one question with `toContain`.
 
 Changed, with `workosAuth` a handler reads in `claims.role` and `claims.roles` the roles the person has now, whatever credential they
 presented. They were those of the moment a session was signed, and a consent or a person's API key had none.
