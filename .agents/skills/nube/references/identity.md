@@ -63,7 +63,7 @@ empty and an operation with `conditionalScopes` or `credentials` answers `FORBID
 `apiKey` answers the caller, or refuses a key it does not know (401); a throw answers 503
 `UPSTREAM_UNAVAILABLE`, since the service that knows the key did not answer. It owns the key's
 whole policy: check it with the service that issued it or against a digest you keep, and check
-expiry and tenant yourself. The key is never forwarded as `authority.token`. Every credential
+expiry and tenant yourself. For an opaque access token, also refuse an audience that is not in `context.expected.audience`. The key is never forwarded as `authority.token`. Every credential
 arrives as `Authorization: Bearer`. The [authentication guide](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#admit-an-api-key)
 has both `defineAuth` examples, and
 [Connect your identity provider](https://github.com/getarbol/nube/blob/main/docs/guides/identity-providers.md#provider-notes) shows `principal` and

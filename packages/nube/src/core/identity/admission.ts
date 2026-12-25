@@ -43,11 +43,12 @@ export interface TokenResolutionContext<E = unknown> {
   /** Keeps work running after the response, such as the Worker's `ExecutionContext`. */
   readonly background?: BackgroundContext;
 }
-/** What `accessToken` sees beside the token: the request, and what the configuration expects of its tokens. */
+/** What `accessToken` and `apiKey` see beside the credential: the request, and what the configuration expects of its tokens. */
 export interface AccessTokenContext<E = unknown> extends TokenResolutionContext<E> {
   /**
    * The check Nube makes itself without an `accessToken`, `verifyAccessToken(token, context.expected)`: the issuer of
-   * `tokens` and the resources this request's token may name. Undefined when the configuration names no issuer.
+   * `tokens` and the resources this request's token may name, which the service that knows an opaque token answers of it
+   * (RFC 7662). Undefined when the configuration names no issuer.
    */
   readonly expected: (AccessTokenPolicy & { audience: readonly string[] }) | undefined;
 }
@@ -124,7 +125,7 @@ export interface TokenPolicy<E = unknown> {
    */
   apiKey?: (
     key: string,
-    context: TokenResolutionContext<E>
+    context: AccessTokenContext<E>
   ) => Admitted | Refused | null | Promise<Admitted | Refused | null>;
   /**
    * The protected-resource metadata URL a 401 challenge names, `WWW-Authenticate: Bearer
@@ -486,11 +487,22 @@ export const createTokenAuthorization = <E>(
     return developer;
   };
 
+  /** What the configuration expects of the token of a request, or undefined when it names no issuer. */
+  const expectedOf = ({ request, surface }: TokenResolutionContext<E>): AccessTokenContext<E>['expected'] => {
+    const { issuer, jwksUri } = policy;
+    return issuer
+      ? {
+          issuer,
+          audience: [expectedAudiences(policy, http, request, surface)].flat(),
+          ...(jwksUri ? { jwksUri } : {}),
+        }
+      : undefined;
+  };
+
   /** The claims of a token its issuer signed for this service, or what a token it refuses fails. */
   const verifiedClaims = async (
     token: string,
     machine: MachineTokenPolicy | undefined,
-    request: Request,
     context: TokenResolutionContext<E>
   ): Promise<Result<Claims, string>> => {
     if (verify) {
@@ -500,16 +512,8 @@ export const createTokenAuthorization = <E>(
     if (machine) {
       return await checkAccessToken(token, machine);
     }
-    const { issuer, jwksUri } = policy;
-    if (!issuer) {
-      return err('iss');
-    }
-    const checked = await checkAccessToken(token, {
-      issuer,
-      audience: expectedAudiences(policy, http, request, context.surface),
-      ...(jwksUri ? { jwksUri } : {}),
-    });
-    return checked;
+    const expected = expectedOf(context);
+    return expected ? await checkAccessToken(token, expected) : err('iss');
   };
 
   /** The caller verified claims name, by the project's mapping or the standard one, or their refusal. */
@@ -535,16 +539,8 @@ export const createTokenAuthorization = <E>(
     requirement: AdmissionRequirement,
     context: TokenResolutionContext<E>
   ): Promise<Result<Admitted, Failure>> => {
-    const { issuer, jwksUri } = policy;
-    const expected = issuer
-      ? {
-          issuer,
-          audience: [expectedAudiences(policy, http, context.request, context.surface)].flat(),
-          ...(jwksUri ? { jwksUri } : {}),
-        }
-      : undefined;
     const admission = await admitAnswered(
-      () => verifier(token, { ...context, expected }),
+      () => verifier(token, { ...context, expected: expectedOf(context) }),
       strictAdmission(requirement)
     );
     if (admission.ok) {
@@ -556,7 +552,6 @@ export const createTokenAuthorization = <E>(
   /** Admits a token its issuer signed, as the caller its claims name. */
   const admitSigned = async (
     token: string,
-    request: Request,
     requirement: AdmissionRequirement,
     context: TokenResolutionContext<E>
   ): Promise<Result<Admitted, Failure>> => {
@@ -567,7 +562,7 @@ export const createTokenAuthorization = <E>(
     }
     let checked: Result<Claims, string>;
     try {
-      checked = await verifiedClaims(token, machine, request, context);
+      checked = await verifiedClaims(token, machine, context);
     } catch (error) {
       // The issuer's keys could not be read, for every token alike.
       reportUnexpected(error, 'admission');
@@ -615,11 +610,11 @@ export const createTokenAuthorization = <E>(
     if (signed) {
       return policy.accessToken && !verify
         ? await admitVerified(policy.accessToken, token, requirement, context)
-        : await admitSigned(token, request, requirement, context);
+        : await admitSigned(token, requirement, context);
     }
     if (!apiKey) {
       return refused('opaque');
     }
-    return await admitAnswered(() => apiKey(token, context), admit);
+    return await admitAnswered(() => apiKey(token, { ...context, expected: expectedOf(context) }), admit);
   };
 };

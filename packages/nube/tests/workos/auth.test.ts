@@ -649,7 +649,8 @@ it('never keeps an answer past the expiry of its key', async () => {
   try {
     Object.assign(workos.keys.sk_org ?? {}, { expires_at: '2026-12-22T12:00:05.000Z' });
     const { apiKey } = workosAuth<typeof env>(() => ({ ...settings, cacheTtlMs: 300_000 }));
-    const context = { env, request: new Request(API), surface: 'http' as const, applicationScopes: [] };
+    const request = new Request(API);
+    const context = { env, request, surface: 'http' as const, applicationScopes: [], expected: undefined };
     expect(await apiKey('sk_org', context)).toMatchObject({ actorId: 'org_ACME' });
     vi.advanceTimersByTime(4000);
     expect(await apiKey('sk_org', context)).toMatchObject({ actorId: 'org_ACME' });

@@ -349,7 +349,9 @@ export default defineAuth({
 
 `apiKey(key, context)` answers the caller, `null` or a refusal, and owns the key's whole policy: check it with the
 service that issued it, or against a digest you keep, and check expiry and tenant yourself. `context`
-carries the same `env`, `request`, `surface`, `operation` and `applicationScopes` as for `principal`.
+carries the same `env`, `request`, `surface`, `operation` and `applicationScopes` as for `principal`, and
+[`expected`](#verify-a-token-yourself). An opaque access token was issued for one service, and only who issued it says which:
+refuse one whose audience is not in `expected.audience`.
 
 - The answer is a `TokenPrincipal`, as strict as [above](#map-another-issuers-claims), with an
   optional `claims` record. Those claims reach the handler's `claims` and `authority.claims`.

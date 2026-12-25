@@ -559,7 +559,11 @@ it('admits the caller apiKey answers for an opaque key, with the claims it retur
     organization: 'org_1',
     subject: 'key_1',
   });
-  expect(apiKey.mock.calls[0]?.[1]).toMatchObject({ surface: 'http' });
+  // An opaque token's own service says for whom it is, which the check compares with what this one expects.
+  expect(apiKey.mock.calls[0]?.[1]).toMatchObject({
+    surface: 'http',
+    expected: { issuer: ISSUER, audience: [`${ORIGIN}/api`] },
+  });
   // A key apiKey does not know is refused.
   expect((await call('nbk_unknown', dispatch)).status).toBe(401);
 });

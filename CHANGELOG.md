@@ -137,6 +137,10 @@ Code that calls the `accessToken` or the `apiKey` of an entry itself passes a re
 `if (!caller || 'refused' in caller) { return caller; }`. See
 [Map another issuer's claims](docs/guides/authentication-and-scopes.md#map-another-issuers-claims).
 
+Added, `apiKey` receives `context.expected`, as `accessToken` does: the issuer and the resources the configuration expects, for an
+opaque access token whose own service says for whom it was issued. Code that calls the `apiKey` of an entry itself hands it the whole
+`context`. See [Admit an API key](docs/guides/authentication-and-scopes.md#admit-an-api-key).
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,
