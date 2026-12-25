@@ -170,9 +170,9 @@ secret, which uses the authorization code grant with PKCE (S256).
   app's client, so the API refuses it. The token's lifetime and its renewal belong to the
   provider's SDK; the Worker checks `exp` on every call.
 
-`app/auth.tsx` is the only file of the app that knows the provider. It gives `defineSession` an object over the
-provider's browser SDK, and exports `Authenticated`, `getAccessToken` and `useSession`.
-[Sign people in](web-apps.md#sign-people-in) says what each one does. Under
+`app/auth.tsx` is the only file of the app that knows the provider. It calls the provider's entry, such as `auth0Session`, which
+works over the provider's browser SDK, and exports `Authenticated`, `getAccessToken` and `useSession`.
+[Sign people in](web-apps.md#sign-people-in) says what each one does, and what to write for a provider without an entry. Under
 `vp dev` the development token still answers, and no build carries it; remove `VITE_DEVELOPMENT_TOKEN` from
 `.env.development.local` to sign in for real there.
 

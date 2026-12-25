@@ -133,8 +133,10 @@ export const { Authenticated, getAccessToken, useSession } = defineSession({
 `.env.development.local` as `VITE_DEVELOPMENT_TOKEN`, for the app. Git ignores both files, no build carries the token, and
 the Worker admits it only on localhost under `vp dev`.
 
-To sign real people in, give it a `provider`, such as [Auth0's](auth0.md#sign-people-in-to-the-web-app), and add the provider's
-origin to the [response headers](#response-headers). What comes next is the same for every provider, and Nube does it:
+To sign real people in, call your provider's entry there instead, with its settings, such as
+[`auth0Session`](auth0.md#sign-people-in-to-the-web-app), and add the provider's origin to the
+[response headers](#response-headers). The file stays that short, because what comes next is the same for every provider and
+Nube does it:
 
 - **The app is for one person in one organization.** Another tab can sign somebody else in, or change the organization. The app
   then starts again, before a call carries their token.
@@ -149,12 +151,13 @@ origin to the [response headers](#response-headers). What comes next is the same
 | `developmentToken` | The token of the local developer. Keep `import.meta.env.DEV &&` before it, which leaves it out of a build |
 | `failed`           | Your own page for a sign-in that failed. It receives `signIn`, which tries again                          |
 | `loading`          | What a person sees until the app can be shown: nothing, unless you say otherwise                          |
-| `provider`         | How your identity provider signs people in                                                                |
+| `provider`         | How to sign people in with a provider that has no entry                                                   |
 
 ### Another provider
 
-For another provider, `provider` is a function that makes one object over the provider's own browser SDK, which owns the
-session, the sign-in screen and the redirect. The object is a `SessionProvider` of `@arbol-ai/nube/react`:
+For a provider without an entry, `provider` is a function that makes one object over the provider's own browser SDK, which owns
+the session, the sign-in screen and the redirect. The object is a `SessionProvider` of `@arbol-ai/nube/react`, as
+[Auth0's](../../packages/nube/src/auth0/react.ts) is:
 
 | Function   | What it does                                                                                                                                                                                    |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

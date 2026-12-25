@@ -10,13 +10,14 @@ it. OpenID AuthZEN is a standard for asking who may do what. It is not Auth0, th
 [One table](docs/guides/access.md#name-the-resources-and-who-decides) says what to use with WorkOS, Auth0, Clerk or any AuthZEN
 service.
 
-Added, [a guide for Auth0](docs/guides/auth0.md): what to create there, and the provider that signs people in to the web app. It renews
-a token in a hidden frame and keeps none where another script could read it.
+Added, `@arbol-ai/nube/auth0/react`: `auth0Session` signs people in to the web app with Auth0, from the few settings that
+`app/auth.tsx` holds. It works over Auth0's own SDK, `@auth0/auth0-spa-js`, an optional peer, which renews a token in a hidden frame
+and keeps none in the browser's storage. [The guide for Auth0](docs/guides/auth0.md) says what to create there.
 
 Added, `@arbol-ai/nube/react`: `defineSession` answers who uses a web app, the same for every identity provider. It starts the sign-in
 once, shows a page with a button when one fails, and starts the app again when another tab signs somebody else in. When a person comes
 back to the page with Back, it is as they left it, with what they were writing, once the provider answers a new token for them. A
-provider is [an object with four functions](docs/guides/web-apps.md#another-provider) over its browser SDK.
+provider without an entry is [an object with four functions](docs/guides/web-apps.md#another-provider) over its browser SDK.
 
 Changed, the starter signs people in from one file, `app/auth.tsx`. It exports `Authenticated`, `getAccessToken` and `useSession`,
 the same three for every identity provider, so a project changes provider there and no page notices. `app/main.tsx` makes the client,

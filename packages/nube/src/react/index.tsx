@@ -88,8 +88,8 @@ export interface DefinedSession {
 }
 
 /**
- * Who uses the app, for `app/auth.tsx`: `provider` says how your identity provider signs a person in. Nothing begins before
- * the app asks for somebody.
+ * Who uses the app, for `app/auth.tsx`. The entry of a provider calls it with its own, such as `auth0Session` of
+ * `/auth0/react`; for any other one, write its `provider`. Nothing begins before the app asks for somebody.
  *
  * @see [docs/guides/web-apps.md](https://github.com/getarbol/nube/blob/main/docs/guides/web-apps.md)
  * @example

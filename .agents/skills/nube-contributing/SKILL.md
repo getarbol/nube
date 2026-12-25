@@ -43,7 +43,7 @@ three before your first change.
 | Tokens and scopes | `src/core/identity/` | `tests/core/scopes.test.ts`, `tests/http/` |
 | Features and `requires` | `src/core/execution/features.ts`, `src/mcp/server.ts` | `tests/core/features.test.ts` |
 | A root module (`auth.ts`, `features.ts`, `meter.ts`, …) | `src/config/plugins.ts` (`ROOT_MODULE`), `src/tooling/prepare/index.ts` | `tests/tooling/generator.test.ts` |
-| How people sign in to a web app | `src/react/`, the same for every provider | `tests/react/`, then a browser |
+| How people sign in to a web app | `src/react/`, the same for every provider; a provider is a `SessionProvider` in `src/<provider>/react.ts` | `tests/react/`, `tests/<provider>/`, then a browser |
 | An optional capability | a new `src/<entry>/`, an `exports` entry in `packages/nube/package.json`, `docs/reference/exports.md` | `tests/core/<entry>.test.ts` |
 | What a file of `workflows/`, `queues/`, … gives the Worker | `src/config/file-bindings.ts`, `src/tooling/prepare/` | `tests/config/file-bindings.test.ts` |
 | `nube prepare`, `nube check`, `nube gen` and `nube init` | `src/tooling/` | `tests/tooling/` |

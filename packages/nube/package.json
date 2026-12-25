@@ -134,6 +134,10 @@
       "types": "./dist/auth-jwt/index.d.ts",
       "import": "./dist/auth-jwt/index.js"
     },
+    "./auth0/react": {
+      "types": "./dist/auth0/react.d.ts",
+      "import": "./dist/auth0/react.js"
+    },
     "./cors": {
       "types": "./dist/cors/index.d.ts",
       "import": "./dist/cors/index.js"
@@ -187,6 +191,7 @@
     "typebox": "^1.4.10"
   },
   "devDependencies": {
+    "@auth0/auth0-spa-js": "2.32.0",
     "@cloudflare/vite-plugin": "2.2.2",
     "@modelcontextprotocol/client": "2.6.0",
     "@tanstack/react-query": "5.108.9",
@@ -201,6 +206,7 @@
     "vite-plus": "1.11.1"
   },
   "peerDependencies": {
+    "@auth0/auth0-spa-js": "^2.32.0",
     "@cloudflare/vite-plugin": "^2.2.2",
     "@modelcontextprotocol/client": "^2.4.0",
     "@tanstack/react-query": "^5.108.7",
@@ -214,6 +220,9 @@
     "vite-plus": "^1.11.0"
   },
   "peerDependenciesMeta": {
+    "@auth0/auth0-spa-js": {
+      "optional": true
+    },
     "@cloudflare/vite-plugin": {
       "optional": true
     },

@@ -63,7 +63,7 @@ mechanism. Every line we write is ours to maintain.
   translated in an entry of its own, such as `/workos`, without its SDK.
 - Who uses a web app is asked by `defineSession`, of `/react`, the same for every identity provider: one person in one
   organization, and the app starts again for anybody else. A provider is a `SessionProvider`, an object over its own
-  browser SDK. React is an optional peer, which no Worker loads.
+  browser SDK, in an entry such as `/auth0/react`. React and that SDK are optional peers, which no Worker loads.
 - Failures are RFC 9457 problem details with a stable `code`, `retryable` and `requestId`. A
   failure never becomes a successful empty answer, and an unexpected error's message is never
   sent.

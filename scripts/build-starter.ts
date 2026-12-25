@@ -34,9 +34,11 @@ try {
       writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
     }
   };
+  const developmentToken = 'a-developer-is-somebody-under-vp-dev-alone';
+  const env = { ...process.env, VITE_DEVELOPMENT_TOKEN: developmentToken };
   const verify = (project: string) => {
     execFileSync('bun', ['install', '--ignore-scripts'], { cwd: project, stdio: 'inherit' });
-    execFileSync('bun', ['run', 'verify'], { cwd: project, stdio: 'inherit' });
+    execFileSync('bun', ['run', 'verify'], { cwd: project, stdio: 'inherit', env });
   };
   create(workspace, [workspace, join(workspace, 'apps/workspace')]);
   const billing = join(workspace, 'apps/billing');
@@ -44,6 +46,16 @@ try {
   verify(workspace);
   create(cwd, [cwd], '--no-monorepo');
   verify(cwd);
+  const built = join(cwd, '.cloudflare/output/v1');
+  /** Reads the last build: `app/auth.tsx` is in it, and whatever its environment holds, it signs nobody in as the developer. */
+  const checkSignIn = (written: string) => {
+    const code = readdirSync(built, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.js'))
+      .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf-8'));
+    assert.ok(code.some((text) => text.includes(written)));
+    assert.ok(!code.some((text) => text.includes(developmentToken)));
+  };
+  checkSignIn('Nobody can sign in yet');
 
   // Resolve the published subpaths in a consuming project, outside the source workspace.
   execFileSync(
@@ -118,26 +130,29 @@ export const logins = workosLogins({
   const contract = readFileSync(join(cwd, 'openapi.json'), 'utf-8');
   assert.equal(contract, readFileSync(join(cwd, '.nube/openapi.json'), 'utf-8'));
   assert.deepEqual(JSON.parse(contract).servers, [{ url: 'https://starter.example.test/api' }]);
+  /** Signs people in as the guide of an identity provider says: with the SDK it installs and the `app/auth.tsx` it shows. */
+  const signInWith = (provider: string) => {
+    const guide = readFileSync(resolve(`docs/guides/${provider}.md`), 'utf-8');
+    const [, sdk] = /^bun add (\S+)$/m.exec(guide) ?? [];
+    const [, file] = /^```tsx\n(\/\/ app\/auth\.tsx\n.+?)^```$/ms.exec(guide) ?? [];
+    assert.ok(sdk && file, `docs/guides/${provider}.md: no "bun add" line, or no app/auth.tsx`);
+    execFileSync('bun', ['add', '--ignore-scripts', sdk], { cwd, stdio: 'inherit' });
+    writeFileSync(join(cwd, 'app/auth.tsx'), file);
+  };
+  signInWith('auth0');
   // Preview omits the Queue. Type-check the files as generated, without regenerating the default mode.
   const typecheck = (...flags: string[]) =>
     execFileSync(join(cwd, 'node_modules/.bin/tsc'), ['-p', '.', ...flags], { cwd, stdio: 'inherit' });
   typecheck();
-  const developmentToken = 'a-developer-is-somebody-under-vp-dev-alone';
   execFileSync(join(cwd, 'node_modules/.bin/vp'), ['build', '--mode', 'preview'], {
     cwd,
     stdio: 'inherit',
-    env: { ...process.env, CLOUDFLARE_PREVIEW_BUILD: 'true', VITE_DEVELOPMENT_TOKEN: developmentToken },
+    env: { ...env, CLOUDFLARE_PREVIEW_BUILD: 'true' },
   });
-  const built = join(cwd, '.cloudflare/output/v1');
   const output = JSON.parse(readFileSync(join(built, 'config.json'), 'utf-8'));
   assert.equal(output.buildContext.isPreview, true);
   assert.equal(output.buildContext.mode, 'preview');
-  // A build signs nobody in as the local developer, whatever its environment holds.
-  const assets = readdirSync(built, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.js'))
-    .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf-8'));
-  assert.ok(assets.some((text) => text.includes('Nobody can sign in yet')));
-  assert.ok(!assets.some((text) => text.includes(developmentToken)));
+  checkSignIn('YOUR_CLIENT_ID');
   // What a person starts a resource from compiles, passes the lint and the formatter, and describes itself, as it is.
   const taskList = '/v1/task-lists/$listId';
   for (const [method, path] of [

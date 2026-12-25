@@ -64,75 +64,27 @@ app's settings. A Preview's address is new each time: sign in at an environment 
 
 ## Sign people in to the web app
 
-Add `@auth0/auth0-spa-js` to the project, and put this in place of the starter's `app/auth.tsx`. The rest of the app stays as it is,
-since `app/main.tsx` and the pages know only [its three names](web-apps.md#sign-people-in):
+Add [Auth0's SDK for browsers](https://github.com/auth0/auth0-spa-js) to the project, and call `auth0Session`, which works over it,
+in `app/auth.tsx`:
+
+```sh
+bun add @auth0/auth0-spa-js@2.32.0
+```
 
 ```tsx
 // app/auth.tsx
-import { defineSession } from '@arbol-ai/nube/react';
-import type { SessionProvider } from '@arbol-ai/nube/react';
-import { Auth0Client, GenericError } from '@auth0/auth0-spa-js';
+import { auth0Session } from '@arbol-ai/nube/auth0/react';
 
-/** Where Auth0 sends the browser back: one of the application's Allowed Callback URLs. */
-const CALLBACK = '/callback';
-/** What Auth0 answers when only the person can go on, on its own page. Any other error is a failure, never a sign-out. */
-const NEEDS_THE_PERSON = new Set(['login_required', 'consent_required', 'interaction_required']);
-
-const connect = (): SessionProvider => {
-  const auth0 = new Auth0Client({
-    domain: 'auth.example.com',
-    clientId: 'YOUR_CLIENT_ID',
-    authorizationParams: {
-      // The API at the origin that serves the app, so a Preview asks for its own.
-      audience: `${location.origin}/api`,
-      redirect_uri: `${location.origin}${CALLBACK}`,
-    },
-    // A frame that never answers is an address missing at Auth0 or in `_headers`: the SDK would wait a minute for it.
-    authorizeTimeoutInSeconds: 10,
-  });
-  /** Whose tokens the SDK holds, or null when it holds none. */
-  const readPerson = async () => {
-    const claims = await auth0.getIdTokenClaims();
-    return claims ? { userId: claims.sub, organizationId: claims.org_id ?? null } : null;
-  };
-  return {
-    start: async () => {
-      if (location.pathname !== CALLBACK) {
-        return undefined;
-      }
-      const { appState } = await auth0.handleRedirectCallback<string>();
-      return appState ?? '/';
-    },
-    getToken: async ({ forceRefresh }) => {
-      if (!(await readPerson())) {
-        // Asks Auth0 in the hidden frame, and only where somebody signed in before.
-        await auth0.checkSession();
-      }
-      if (!(await readPerson())) {
-        return null;
-      }
-      try {
-        const token = await auth0.getTokenSilently({ cacheMode: forceRefresh ? 'off' : 'on' });
-        const person = await readPerson();
-        return token && person ? { token, ...person } : null;
-      } catch (error) {
-        if (error instanceof GenericError && NEEDS_THE_PERSON.has(error.error)) {
-          return null;
-        }
-        throw error;
-      }
-    },
-    signIn: (page) => auth0.loginWithRedirect({ appState: page }),
-    signOut: () => auth0.logout({ logoutParams: { returnTo: location.origin } }),
-  };
-};
-
-export const { Authenticated, getAccessToken, useSession } = defineSession({
-  provider: connect,
+export const { Authenticated, getAccessToken, useSession } = auth0Session({
+  domain: 'auth.example.com',
+  clientId: 'YOUR_CLIENT_ID',
   // Under `vp dev` everybody is the local developer. No build carries the token.
   developmentToken: import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN,
 });
 ```
+
+The rest of the app stays as it is, since `app/main.tsx` and the pages know only [these three names](web-apps.md#sign-people-in).
+What the app does when a sign-in fails, when another tab signs somebody else in and on Back is the same for every provider.
 
 Let the app reach Auth0, and hold its frame, in the policy of `public/_headers`:
 
@@ -141,8 +93,8 @@ connect-src 'self' https://auth.example.com; frame-src https://auth.example.com;
 ```
 
 - **The domain and the client id are no secret**: whoever opens the app reads both. The app has no client secret to keep.
-- **Leave refresh tokens off**, as they are by default. The SDK keeps them in a worker of its own, which the starter's
-  `script-src 'self'` refuses, and then the app stays blank.
+- **The tokens stay in the page's memory**, never in the browser's storage. A reload asks Auth0 for others in the hidden frame,
+  and so does the app when one expires.
 - **Offer a reload on a page that failed with `UNAUTHORIZED`.** The person signs in and comes back to the same address.
 - **Under `vp dev`** nobody signs in: the development token answers. To try the real thing, remove `VITE_DEVELOPMENT_TOKEN` from
   `.env.development.local`, create the API `http://localhost:5173/api`, and add `http://localhost:5173/callback` and
