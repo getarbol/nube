@@ -110,8 +110,9 @@ const rows = await db.query.projects.findMany({
 ```
 
 The third argument is the parent they are in. WorkOS requires it, unless `access.ts` says that the type is
-[directly in the organization](#say-what-exists-and-who-has-a-role). A list reads up to ten pages of the provider and
-fails beyond them, never answering a part: narrow it by a closer parent, or join your own grants.
+[directly in the organization](#say-what-exists-and-who-has-a-role). Auth0 FGA lists the whole organization without it. A
+list reads up to ten pages of the provider and fails beyond them, never answering a part: narrow it by a closer parent, or
+join your own grants.
 
 ## Say what exists and who has a role
 
@@ -335,6 +336,98 @@ membership in the token. With it there:
 
 Keep `WORKOS_API_KEY` in a Worker secret, declared with `bindings.secret()` or in `secretsStore`.
 
+## Decide with Auth0 FGA
+
+```ts
+provider: auth0Access((env) => ({
+  url: env.FGA_API_URL, // https://api.us1.fga.dev, or that of your region.
+  storeId: env.FGA_STORE_ID,
+  clientId: env.FGA_CLIENT_ID,
+  clientSecret: env.FGA_CLIENT_SECRET,
+})),
+```
+
+[Auth0 FGA](https://docs.fga.dev) shows the four [when you create a client](https://docs.fga.dev/integration/getting-your-api-keys).
+Keep the secret in a Worker secret, declared with `bindings.secret()` or in `secretsStore`. The store takes
+[an authorization model](https://docs.fga.dev/modeling), which says what each role lets people do. For the `access.ts`
+[above](#say-what-exists-and-who-has-a-role):
+
+```text
+model
+  schema 1.1
+
+type user
+
+type organization
+  relations
+    define member: [user]
+
+type group
+  relations
+    define organization: [organization]
+    define member: [user]
+
+type workspace
+  relations
+    define organization: [organization]
+    define workspace-admin: [user, group#member]
+    define read: workspace-admin
+    define create-project: workspace-admin
+
+type project
+  relations
+    define workspace: [workspace]
+    define organization: organization from workspace
+    define project-owner: [user, group#member]
+    define project-editor: [user, group#member]
+    define project-viewer: [user, group#member]
+    define share: project-owner or workspace-admin from workspace
+    define delete: share
+    define edit: share or project-editor
+    define read: edit or project-viewer
+```
+
+- **Every type declares `organization`.** A store holds the resources of all your customers, and people may be in several. So each
+  question also asks whether the resource is of the caller's organization, and denies one that is not, whatever role they have on it.
+- **What a type is in** is a relation with the name of its `parent`, which `register` writes: `workspace`, or `organization` for a type
+  that states none.
+- **A role** is a relation by its name in `access.ts`, which `grant` and `revoke` write. A role that `access.ts` does not declare stays.
+- **An action** is a relation by its name too, which nobody writes. The setting `relation` names them otherwise:
+  `` relation: (action) => `can_${action}` ``. One the model lacks fails with `UPSTREAM_UNAVAILABLE`, and the log says so.
+- **Who is in an organization** the store has to be told, as `user:<id> member organization:<org_id>`. Without it, `access.grant` answers
+  `NOT_IN_ORGANIZATION` for anybody but the caller, whose token says it.
+  [Auth0 Relationship Sync](https://docs.fga.dev/relationship-sync/use-cases/b2b-organizations) writes exactly that when people join and
+  leave, and is in Early Access. Without it, write it yourself, with FGA's SDK, where your project adds a member. Somebody who left
+  keeps no access here once their token expires, since each question is about the organization of the token.
+- **A group** is an object of the type `group` with its `organization` and its `member`s, written the same way. Its id is what
+  `access.grant` takes and all that `access.listPeople` knows of it, so its `name` is the id. People have no name or email there either.
+- **A machine** is `service:<client id>`. Add `type service` to the model and to the roles it may have, and write its role yourself:
+  `access.grant` gives them to people and groups.
+- **`modelId`** holds the Worker to one model, so that a new one takes effect with a deployment. Left out, the store's latest decides.
+- **A change holds from the next question on.** FGA keeps answers for
+  [up to 20 seconds](https://docs.fga.dev/writing-data/consistency-modes), and Nube asks it to use none. Another region can take a moment
+  to know what this one wrote.
+- **A list is whole, or an error.** FGA ends one of resources at 10,000 of a type and one of people at 250, or after three seconds,
+  without saying that there are more. Nube throws at that number.
+- **An id with a space, a colon or a `#`** fits in no store. `defineId` makes none. Such an id is denied, and `register` refuses it.
+
+| A handler asks or says   | Requests to Auth0 FGA                                                                                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check` or `listActions` | 1, which counts as one check for each action and one more                                                                                                        |
+| `list`                   | 2: two lists without a parent, and one list directly in the organization. 3 in any other parent, one of them a list. 1 more for each hundred that a parent holds |
+| `listPeople`             | 3, one of them a list, and 1 more list for each group that has a role on it                                                                                      |
+| `register`               | 3                                                                                                                                                                |
+| `grant` or `revoke`      | 2, or 3 to grant another person or a group                                                                                                                       |
+| `unregister`             | 4 for a resource with nothing in it, and 2 or more for each one that it holds                                                                                    |
+
+The [free trial](https://docs.fga.dev/subscription-plans) allows 20 checks a second and 10 lists of each kind a minute, and is not for
+production. `unregister` stops after three seconds or at a limit, with what is left still in its place: say it again to go on. When a
+resource holds hundreds, unregister them in parts first, from a [task](background-work.md).
+
+[OpenFGA](https://openfga.dev), the open source server that Auth0 FGA runs, takes the same model on your machine or on a server of your
+own. Name its `url` and its `storeId`, and give the key it asks for as `apiToken` in place of the client. HTTP is admitted on
+`localhost` alone. Try the model with [`fga model test`](https://docs.fga.dev/modeling/testing) before a store takes it.
+
 ## Decide with an AuthZEN service
 
 ```ts
@@ -435,5 +528,12 @@ it('says who has access to a project only to whoever may share it', async () => 
 - **A group** exists only in WorkOS, so the test makes it: `workos.group('Sales', ['user_LUIS'])` answers the id to grant.
 - **`workos.outage.isDown = true`** makes WorkOS stop answering, and each route then answers `UPSTREAM_UNAVAILABLE`.
 
+When Auth0 FGA decides, `createTestAuth0` takes the same place, with the same names: `roles`, `register`, `grant`, `group`, `sessionOf`
+and `outage`. Three things differ:
+
+- **People** have the ids of Auth0: `auth0.sessionOf('auth0|ANA')`. Whoever the test names is a member of the organization from then on.
+- **`auth0.group('sales', ['auth0|LUIS'])`** takes the id of the group, which is all that a store knows of it.
+- **`permissions`** are the scopes of everybody. `auth0.sessionOf('auth0|EVA', { permissions })` gives one person others.
+
 With another provider, name one of your own in the test, such as `{ evaluate: async () => false }`. No stand-in knows the roles
-of your Dashboard: try them in [an isolated environment](staging.md).
+of your Dashboard or your authorization model: try them in [an isolated environment](staging.md).

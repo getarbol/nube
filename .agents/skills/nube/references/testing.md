@@ -172,6 +172,12 @@ unless you name another `audience`, such as `${origin}/mcp`. `workos.sessionOf('
 asked, who calls included, and `workos.outage.isDown = true` makes it stop answering. Its handler takes no `verify`: a session is
 admitted as one only by your own `verifier.ts`.
 
+When callers sign in with Auth0, `createTestAuth0` stands in for it and for Auth0 FGA, over signed tokens: a `session`, a `consent`
+and a `machine`, and `auth0.env` with what `verifier.ts` and `access.ts` read. `auth0.sessionOf('auth0|ANA')` is the session of
+anybody else, and `roles`, `auth0.register` and `auth0.grant` say what each may open. It does not read your authorization model:
+`roles` states what each role lets people do. The whole test is in
+[Auth0](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md#test-it).
+
 When callers sign in with Clerk, `createTestClerk` stands in for it, over signed tokens: a `session`, a `consent` and an
 `organizationKey`, all with the scopes you give it, and `clerk.env` with the secret key `verifier.ts` reads. A session lives a
 minute, so write `clerk.tokens.session` where the test sends it, never once for the whole file. The whole test is in

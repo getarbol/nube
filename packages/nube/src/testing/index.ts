@@ -7,6 +7,8 @@ import type { Claims } from '../core/identity/principal';
 import type { BackgroundContext } from '../core/observability/telemetry';
 
 export { operationMatchesScopes, operationScopes } from '../core/application/manifest';
+export { createTestAuth0 } from './auth0';
+export type { TestAuth0Options } from './auth0';
 export { createTestClerk } from './clerk';
 export type { TestClerkOptions } from './clerk';
 export { createTestIssuer } from './issuer';

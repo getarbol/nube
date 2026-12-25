@@ -81,7 +81,7 @@ export interface AccessContext<E = RegisteredEnv> {
   readonly signal: AbortSignal;
 }
 /**
- * Who decides: a policy service, through `/access/authzen` or `/workos`, or the project's own code. A
+ * Who decides: a policy service, through `/workos`, `/auth0` or `/access/authzen`, or the project's own code. A
  * throw means it could not decide, which fails the call with `UPSTREAM_UNAVAILABLE` and is never a denial.
  *
  * `evaluate` is all a route's `access` needs. Each of the others is what one more verb of a handler's `access` asks. A

@@ -80,7 +80,7 @@ export interface AccessConfig<
 > {
   /** The types access is decided on one by one, each with its actions: a rule or a question about any other does not compile. */
   resources: R;
-  /** Who decides: `workosAccess`, `authzenAccess` or an object of your own with `evaluate`. */
+  /** Who decides: `workosAccess`, `auth0Access`, `authzenAccess` or an object of your own with `evaluate`. */
   provider: P;
 }
 
@@ -159,7 +159,7 @@ export const defineAccess = <
   }
   refuse(
     typeof access.provider?.evaluate !== 'function',
-    'access.ts: provider says who decides: workosAccess, authzenAccess or an object with evaluate.'
+    'access.ts: provider says who decides: workosAccess, auth0Access, authzenAccess or an object with evaluate.'
   );
   return Object.freeze(access);
 };

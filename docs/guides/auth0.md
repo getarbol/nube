@@ -227,6 +227,66 @@ export default defineAuth({
 });
 ```
 
+## Decide access to one resource
+
+[Auth0 FGA](https://docs.fga.dev) says who may open one project, and `auth0Access` of the same entry asks it for `access.ts`. It is a
+product and an account of its own. [Decide with Auth0 FGA](access.md#decide-with-auth0-fga) has the model to give it.
+
+It does not speak AuthZEN, which is a standard for asking who may do what, and not Auth0, the company.
+
+## Test it
+
+`createTestAuth0` stands in for your tenant, so a test proves whom your own `verifier.ts` admits, without a network or an account:
+
+```ts
+// tests/callers.test.ts
+import { mcp } from '@arbol-ai/nube/mcp';
+import { createTestAuth0, createTestHandler } from '@arbol-ai/nube/testing';
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+
+import { app } from '../.nube/app';
+import { application, worker } from '../.nube/config';
+import { Scope } from '../auth';
+
+const { origin, tokens } = application;
+const auth0 = createTestAuth0({ issuer: tokens.issuer, origin, permissions: [Scope.NOTES_READ] });
+const handler = createTestHandler(app, {
+  ...worker.http,
+  // When the project serves MCP.
+  transports: [mcp({ scope: false })],
+});
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', auth0.fetch());
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+it.each([
+  ['session', 200],
+  ['consent', 200],
+  ['machine', 200],
+] as const)('answers the notes to a caller with a %s', async (kind, status) => {
+  const headers = { authorization: `Bearer ${auth0.tokens[kind]}` };
+  const response = await handler(new Request(`${origin}/api/v1/notes`, { headers }), auth0.env);
+  expect(response.status).toBe(status);
+});
+```
+
+- **`permissions`** are the scopes that all three have. With `[]`, each is a caller who may do nothing.
+- **`auth0.sessionOf('auth0|ANA')`** is the session of anybody else. Its second argument gives them other `permissions`, or another
+  `organizationId`, such as `org_OTHER`, who must not read the first one's notes.
+- **`namesOrganization: false`** is for a `verifier.ts` that states `organizationId`: no token names one. State the same
+  `organizationId` in the test.
+- **`clientId`** names the application, for a `verifier.ts` that lists some in `connect.clients`. **`audience`** names what it may
+  call, such as `${origin}/mcp`: a token opens one of the two.
+- **`roles`**, `auth0.register` and `auth0.grant` say what each person may open, when `access.ts` asks Auth0 FGA. See
+  [Check it](access.md#check-it).
+- **Give `fetch` a function** when your own code asks Auth0 or anyone else: `auth0.fetch((request) => …)` answers the rest.
+
+A test says nothing of your tenant. Before you ship, sign in at [an isolated environment](staging.md).
+
 ## When a caller is refused
 
 The caller gets the same 401 for every reason. The log says [which one it was](identity-providers.md#troubleshooting), and these are

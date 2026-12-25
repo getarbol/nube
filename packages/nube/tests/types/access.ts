@@ -6,7 +6,7 @@
 import type { AccessCheck } from '../../src';
 import { defineAccess, defineHandler, t } from '../../src';
 import { authzenAccess } from '../../src/access/authzen';
-import { auth0Auth } from '../../src/auth0';
+import { auth0Access, auth0Auth } from '../../src/auth0';
 import { workosAccess } from '../../src/workos';
 
 const access = defineAccess({
@@ -45,6 +45,18 @@ export const authzen = [
   authzenAccess(() => ({ url: 'https://pdp.example.test', endpoints: { search: '/search' } })),
 ];
 
+/** The store of Auth0 FGA, or an OpenFGA server, whose key may be in a Secrets Store. */
+export const auth0 = [
+  auth0Access(() => ({
+    url: 'https://fga.example.test',
+    storeId: 'store_1',
+    apiToken: { get: async () => 'key' },
+  })),
+  // @ts-expect-error -- no setting has the name `store`.
+  auth0Access(() => ({ url: 'https://fga.example.test', storeId: 'store_1', store: 'notes' })),
+  // @ts-expect-error -- a store has an id.
+  auth0Access(() => ({ url: 'https://fga.example.test' })),
+];
 /** Whom Auth0 signs in. */
 export const callers = [
   auth0Auth(() => ({})),

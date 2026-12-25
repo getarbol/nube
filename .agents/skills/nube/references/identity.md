@@ -207,7 +207,8 @@ Worker's headers or body. See the [resource example](https://github.com/getarbol
   the input does not name, and `access.list` once for a list, never per row. `workosAccess` asks
   WorkOS FGA, `auth0Access` Auth0 FGA, and `authzenAccess` any service that speaks OpenID AuthZEN.
   AuthZEN is a standard for asking who may do what. It is not Auth0, the company, whose entry is
-  `/auth0`. Never call such a service from a handler, and keep the tenant filter in every query. See the
+  `/auth0`. With Auth0 FGA, every type of the authorization model declares `organization`, and the store is told who is a
+  member of each. Never call such a service from a handler, and keep the tenant filter in every query. See the
   [access guide](https://github.com/getarbol/nube/blob/main/docs/guides/access.md).
 - A handler also writes that access, for a type that `access.ts` states as `{ parent, actions, roles }`:
   `access.register(type, id, { parent })`, `access.grant(type, id, { user, role })`, or `{ group, role }`, and

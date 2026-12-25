@@ -11,6 +11,14 @@ Replace with it the `verifier.ts` that the guide showed for Auth0, if you copied
 client id, without `@clients`, and a token without an organization is refused unless the settings state the one `organizationId` of the
 service. See [Auth0](docs/guides/auth0.md#admit-callers).
 
+Added, `auth0Access` of `/auth0`: Auth0 FGA decides access to one resource, or an OpenFGA server of your own. It answers every verb of a
+handler's `access`. The authorization model declares `organization` in each type, and a resource of another organization is denied
+whatever the model says. See [Decide with Auth0 FGA](docs/guides/access.md#decide-with-auth0-fga).
+
+Added, `createTestAuth0` of `/testing`: a stand-in for your Auth0 tenant and your Auth0 FGA store, with a person at your web app, an
+application they allowed and a machine. Your own `verifier.ts` and `access.ts` decide about each, over signed tokens. See
+[Test it](docs/guides/auth0.md#test-it).
+
 Changed, `authzenAccess` also takes the address of a service on this machine over HTTP, such as `http://localhost:8080`.
 
 Changed, `authzenAccess` refuses an address below `auth0.com` or `fga.dev`: Auth0 FGA does not speak AuthZEN, and `auth0Access` asks
