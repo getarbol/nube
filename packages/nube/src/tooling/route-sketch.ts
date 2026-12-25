@@ -75,6 +75,20 @@ const resourceOf = (segments: readonly string[]): Resource | undefined => {
   return { module: words.join('-'), prefix, schema: pascalCase(one), id, parents };
 };
 
+/** The schema of a resource, named by its `$id`, as the formatter writes it. */
+const schemaOf = (schema: string): string[] => {
+  const fields = [`id: ${schema}Id.schema`, `object: ${schema}Id.object`];
+  const line = `export const ${schema} = t.Object({ ${fields.join(', ')} }, { $id: '${schema}' });`;
+  return line.length <= PRINT_WIDTH
+    ? [line]
+    : [
+        `export const ${schema} = t.Object(`,
+        ...braces('  ', '', fields, ','),
+        `  { $id: '${schema}' }`,
+        ');',
+      ];
+};
+
 /** The module every route and tool of a resource shares: its id and its schema. */
 const resourceModule = ({ prefix, schema }: Resource): string =>
   [
@@ -85,10 +99,7 @@ const resourceModule = ({ prefix, schema }: Resource): string =>
     `export const ${schema}Id = defineId('${prefix}');`,
     '',
     '/** What every route and tool answers. Add its fields here, each with a description. */',
-    `export const ${schema} = t.Object(`,
-    `  { id: ${schema}Id.schema, object: ${schema}Id.object },`,
-    `  { $id: '${schema}' }`,
-    ');',
+    ...schemaOf(schema),
     `export type ${schema} = Static<typeof ${schema}>;`,
     '',
   ].join('\n');

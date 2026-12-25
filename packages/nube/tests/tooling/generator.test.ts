@@ -481,6 +481,24 @@ describe('nube gen route', () => {
     expect([readFileSync(join(root, 'lib/task-lists.ts'), 'utf-8'), ...texts].join('\n')).toMatchSnapshot();
   });
 
+  it('writes the schema of a resource as the formatter does, whatever the length of its name', () => {
+    const root = temporaryDirectory();
+    write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
+    generateRoute(root, 'get', '/v1/notes');
+    generateRoute(root, 'get', '/v1/appointment-reminders');
+    expect(readFileSync(join(root, 'lib/notes.ts'), 'utf-8')).toContain(
+      "export const Note = t.Object({ id: NoteId.schema, object: NoteId.object }, { $id: 'Note' });\n"
+    );
+    expect(readFileSync(join(root, 'lib/appointment-reminders.ts'), 'utf-8')).toContain(
+      [
+        'export const AppointmentReminder = t.Object(',
+        '  { id: AppointmentReminderId.schema, object: AppointmentReminderId.object },',
+        "  { $id: 'AppointmentReminder' }",
+        ');\n',
+      ].join('\n')
+    );
+  });
+
   it("leaves alone a module of lib/ that is not the resource's, and a path about none", () => {
     const root = temporaryDirectory();
     write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');

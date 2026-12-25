@@ -8,10 +8,7 @@ import type { Static } from '@arbol-ai/nube';
 export const TaskListId = defineId('task_list');
 
 /** What every route and tool answers. Add its fields here, each with a description. */
-export const TaskList = t.Object(
-  { id: TaskListId.schema, object: TaskListId.object },
-  { $id: 'TaskList' }
-);
+export const TaskList = t.Object({ id: TaskListId.schema, object: TaskListId.object }, { $id: 'TaskList' });
 export type TaskList = Static<typeof TaskList>;
 
 import { defineHandler, List, ListQuery } from '@arbol-ai/nube';
