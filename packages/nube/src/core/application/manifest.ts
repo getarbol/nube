@@ -12,6 +12,7 @@ import type { EventSink } from '../execution/events';
 import type { DefinedFeatures, FeatureCheck } from '../execution/features';
 import type { MeterConfig, OperationMeterInput, UsageTracker } from '../execution/metering';
 import type { BinaryBody } from '../http/binary';
+import type { ProblemTypes } from '../http/problems';
 import type { Principal, TokenPolicy } from '../identity/admission';
 import type { Authorized } from '../identity/auth';
 import type { Claims } from '../identity/principal';
@@ -383,6 +384,8 @@ interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationSha
   requestOrigin?: boolean;
   /** The catalog `defineErrors()` returns; every failure a call answers is validated against it. */
   errors: ErrorCatalog;
+  /** What the `type` of a failure's problem details starts with, for the standard errors and for the catalog's own. */
+  problemTypes?: ProblemTypes;
   /** The middleware `.use()` added, in the order it runs. */
   middleware?: readonly OperationMiddleware<C>[];
   /** Prepares a call's context from its invocation with what each `.derive()` adds. */

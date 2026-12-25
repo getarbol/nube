@@ -13,11 +13,23 @@ const STANDARD_CODES: ReadonlySet<string> = new Set(
 /** An error's message in every language it states, English at least. */
 export const translations = (definition: ErrorDefinition) =>
   definition.messages ?? { en: definition.message };
-/** The URI that names a failure: Nube's own for a standard error, the application's for its errors. */
-export const problemType = (namespace: string, code: string) => {
-  const owner = STANDARD_CODES.has(code) ? 'nube' : namespace;
-  const slug = code.toLowerCase().replaceAll('_', '-');
-  return `urn:nube:problem:${owner}:${slug}`;
+/** What the `type` of a problem starts with, before its code in kebab case. */
+export interface ProblemTypes {
+  /** For the standard errors; `urn:nube:problem:nube:` by default. */
+  standard?: string;
+  /** For the errors of `errors.ts`; `urn:nube:problem:<namespace>:` by default. */
+  project?: string;
+}
+/** What an application names its problems by. */
+export interface ProblemOwner {
+  namespace: string;
+  problemTypes?: ProblemTypes;
+}
+/** The URI that names a failure, the identifier RFC 9457 has a client read: the start its owner states, and its code. */
+export const problemType = ({ namespace, problemTypes = {} }: ProblemOwner, code: string): string => {
+  const { standard = 'urn:nube:problem:nube:', project = `urn:nube:problem:${namespace}:` } = problemTypes;
+  const start = STANDARD_CODES.has(code) ? standard : project;
+  return `${start}${code.toLowerCase().replaceAll('_', '-')}`;
 };
 /** What a developer does next about a failure that lists fields to correct. */
 const CORRECT_FIELDS = 'Correct the fields `errors` lists; the OpenAPI document describes each one.';
@@ -55,7 +67,12 @@ export interface ProblemContext {
  * correct as `errors`, and the missing features of `FEATURE_NOT_ENABLED` as `features`. An
  * error of the project sends its data only when it says `publicData`; any other stays in native results.
  */
-export const problem = (namespace: string, status: number, failure: Failure, context: ProblemContext) => {
+export const problem = (
+  application: ProblemOwner,
+  status: number,
+  failure: Failure,
+  context: ProblemContext
+) => {
   const { code, message: title, data } = failure;
   const { issues, features } = data as {
     issues?: { path: string; message: string; code?: string }[];
@@ -65,7 +82,7 @@ export const problem = (namespace: string, status: number, failure: Failure, con
   const nextStep = corrections ? CORRECT_FIELDS : NEXT_STEP[code as keyof typeof NEXT_STEP];
   const detail = context.detail ?? nextStep;
   const base = {
-    type: problemType(namespace, code),
+    type: problemType(application, code),
     status,
     title,
     code,

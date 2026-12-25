@@ -19,8 +19,16 @@ Move one service at a time, starting with the one that has the fewest routes. It
   `undescribedFields: true` in that operation.
 - **Webhooks** stay at the address each provider calls: `routes/api/webhooks/payments.post.ts` answers
   `POST /api/webhooks/payments`.
-- **Errors** are RFC 9457 problems in both. Clients branch on `code`, which stays. The problem's `type` is now
-  `urn:nube:problem:…`, for a client that read it.
+- **Errors** are RFC 9457 problems in both, with the same `code`. A client generated from the OpenAPI document may know them
+  by their `type`, which Nube starts with a URN. Keep the addresses your installed clients have:
+
+  ```ts
+  // nube.config.ts
+  problemTypes: {
+    standard: 'https://docs.example.com/problems/maximus/',
+    project: 'https://docs.example.com/problems/notebook/',
+  },
+  ```
 
 ## Edit
 

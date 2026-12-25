@@ -11,6 +11,7 @@ import type { ContainerConfig, WorkerConfig } from 'cf/config';
 
 import { CLIENT_METADATA_PATH } from '../core/documents/discovery';
 import type { CorsOptions } from '../core/http/cors';
+import type { ProblemTypes } from '../core/http/problems';
 import type { MachineTokenPolicy, TokenDevelopment } from '../core/identity/admission';
 import { isKebabCase, isRecord } from '../core/internal/checks';
 import type { ProjectOptions } from '../tooling/prepare';
@@ -90,6 +91,12 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
    * reached in OpenAPI, MCP resources, OAuth discovery and token audiences, so a Worker Preview takes none.
    */
   origin: string;
+  /**
+   * What the `type` of a problem starts with, before its code in kebab case. With `{ project:
+   * 'https://docs.example.com/problems/' }`, `NOTE_LOCKED` answers `https://docs.example.com/problems/note-locked`, a page
+   * its reader can open; by default it is a URN of Nube's. `standard` does the same for the standard errors.
+   */
+  problemTypes?: ProblemTypes;
   /** The issuer of the API's access tokens, and the development token of `vp dev`. */
   tokens?: TokenOptions;
   /**
@@ -168,6 +175,7 @@ const NUBE_KEYS = new Set<string>([
   'version',
   'forbiddenWords',
   'origin',
+  'problemTypes',
   'tokens',
   'http',
   'maxBodyBytes',
@@ -417,6 +425,7 @@ export const projectOptions = (
         description: options.description,
         icon,
         groups: options.groups,
+        problemTypes: options.problemTypes,
         maxBodyBytes: options.maxBodyBytes,
         maxOutputBytes: options.maxOutputBytes,
         rateLimit: options.rateLimit,

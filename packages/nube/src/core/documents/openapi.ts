@@ -15,6 +15,7 @@ import { STANDARD_ERRORS } from '../errors/standard';
 import { TASK_GROUP, TASK_GROUP_DESCRIPTION } from '../execution/tasks';
 import { operationPathParameters } from '../http/paths';
 import { problemType } from '../http/problems';
+import type { ProblemOwner } from '../http/problems';
 import { queryFields, readsSingleFields } from '../http/query';
 import { pathParameterSchemas, routeGroup } from '../http/routes';
 import type { TokenPolicy } from '../identity/admission';
@@ -215,7 +216,7 @@ const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
   const components = new ComponentSchemas();
   const responses: Record<string, FailureResponse> = {};
   const parts: SharedParts = {
-    namespace: manifest.namespace,
+    application: manifest,
     tokens: manifest.tokens,
     components,
     responses,
@@ -459,7 +460,7 @@ type FailureResponse = {
 };
 /** What every operation of a document writes to: its components and its failures' responses, by name. */
 interface SharedParts {
-  namespace: string;
+  application: ProblemOwner;
   tokens: DocumentedTokens;
   components: ComponentSchemas;
   responses: Record<string, FailureResponse>;
@@ -510,7 +511,7 @@ export const documentsFailure = (op: OperationShape, sendsBody: boolean, code: s
 const failureResponse = (
   status: number,
   failures: ErrorDefinition[],
-  { namespace, components, responses }: SharedParts
+  { application, components, responses }: SharedParts
 ) => {
   const headers: Record<string, unknown> = { 'X-Request-Id': headerReference('RequestId') };
   if (status === 429 || failures.some((failure) => failure.retryAfter)) {
@@ -574,7 +575,7 @@ const failureResponse = (
         {
           type: 'object',
           properties: {
-            type: { const: problemType(namespace, code) },
+            type: { const: problemType(application, code) },
             status: { const: status },
             code: { const: code },
             ...(correctsFields(failed) ? { errors: correction } : {}),

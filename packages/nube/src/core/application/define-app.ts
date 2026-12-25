@@ -31,6 +31,18 @@ const isIcon = (icon: string): boolean => {
   return !hash && !username && !password;
 };
 
+/** What the `type` of a problem may start with: an absolute URI its code can follow. */
+const problemStart = () =>
+  t.Optional(
+    t.Refine(
+      t.String({
+        description:
+          'an address or a URN that a code can follow, ending in /, # or :, such as https://docs.example.com/problems/',
+      }),
+      (start) => /^\S+[/#:]$/.test(start) && URL.canParse(start)
+    )
+  );
+
 /** What `nube.config.ts` states of an application, besides its tokens. */
 const configurationFields = () => ({
   name: t.String({
@@ -57,6 +69,12 @@ const configurationFields = () => ({
       uniqueItems: true,
       description: "a list of other services' scopes, each once, such as ['directory:members:read']",
     })
+  ),
+  problemTypes: t.Optional(
+    t.Object(
+      { standard: problemStart(), project: problemStart() },
+      { description: "an object such as { project: 'https://docs.example.com/problems/' }" }
+    )
   ),
   maxBodyBytes: byteLimit(),
   maxOutputBytes: byteLimit(),
@@ -171,12 +189,10 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
 };
 
 /** What `nube.config.ts` states of the application, each field what it takes. */
-const checkConfiguration = (
-  manifest: Partial<Record<keyof ReturnType<typeof configurationFields>, unknown>>
-): void => {
-  const { name, namespace, origin, icon, externalScopes, maxBodyBytes, maxOutputBytes } = manifest;
-  const configured = { name, namespace, origin, icon, externalScopes, maxBodyBytes, maxOutputBytes };
-  refuseWrongFields('nube.config.ts', configured, configurationFields());
+const checkConfiguration = (manifest: object): void => {
+  const fields = configurationFields();
+  const stated = Object.entries(manifest).filter(([field]) => Object.hasOwn(fields, field));
+  refuseWrongFields('nube.config.ts', Object.fromEntries(stated), fields);
 };
 
 /** The slugs `features.ts` declares with `defineFeatures`, or undefined for an application without features. */

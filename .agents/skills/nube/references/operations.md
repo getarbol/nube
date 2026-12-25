@@ -41,7 +41,8 @@ identifiers, provider text, cookies or stack traces into a public failure.
 
 Document the code, status, user-visible meaning, recovery and retry safety for each operation.
 Distinguish a confirmed empty result from a failed lookup. HTTP problems have
-`application/problem+json`, a stable `code` and an English title. The app can use
+`application/problem+json`, a stable `code` and an English title, and a `type` that starts with what `problemTypes` of
+`nube.config.ts` states, such as the page that documents your errors. The app can use
 `messages[error.code][locale]` from `#nube/errors`. Use the response's `X-Request-Id`
 for support. Translate at the presentation boundary.
 

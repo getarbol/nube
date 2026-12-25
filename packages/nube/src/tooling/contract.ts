@@ -132,7 +132,7 @@ export const generateContract = async (prepared: PreparedProject): Promise<void>
     definitions.map((definition) => [
       definition.code,
       {
-        type: problemType(app.namespace, definition.code),
+        type: problemType(app, definition.code),
         status: definition.status,
         retryable: definition.retryable ?? false,
         title: definition.message,

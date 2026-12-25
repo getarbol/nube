@@ -34,7 +34,7 @@ status.
 | ----------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `code`      | The front end | Stable across releases: branch on it, and look up its translation in `#nube/errors`.                                                 |
 | `title`     | People        | The catalog's fixed message, in English. It never contains input values.                                                             |
-| `type`      | Clients       | A URI that names the failure whatever the language. Standard errors sit under `nube`.                                                |
+| `type`      | Clients       | A URI that names the failure whatever the language: [its address](#the-address-of-a-problem).                                        |
 | `retryable` | Clients       | Whether repeating the same request may succeed. Respect `Retry-After` when present.                                                  |
 | `requestId` | Support       | The id `X-Request-Id` repeats, and the one the service's logs and traces carry.                                                      |
 | `detail`    | Developers    | What to do next, when the framework knows: send a token, the scope a token lacks, the methods a route allows. Never shown to people. |
@@ -53,6 +53,19 @@ and what a caller does about it.
 In the browser, `createClient` throws a `ClientError` with `code` (typed: the operation's own
 failures and the standard ones), `status`, `retryable`, `requestId`, `issues` for a form and
 `detail` for the console.
+
+### The address of a problem
+
+RFC 9457 has a client tell failures apart by their `type`, and encourages one it can open. By default it is a URN: `urn:nube:problem:nube:`
+and the code of a standard error in kebab case, or `urn:nube:problem:<namespace>:` and the code of an error of `errors.ts`.
+`problemTypes` in `nube.config.ts` starts either with an address of your own, such as the page that documents your errors:
+
+```ts
+problemTypes: { project: 'https://docs.example.com/notebook/errors#' },
+```
+
+`NOTE_NOT_FOUND` then answers `https://docs.example.com/notebook/errors#note-not-found`. The OpenAPI document and the typed
+client say the same. Choose it before the first client is installed: one generated from the document knows a failure by it.
 
 ## Contracts
 

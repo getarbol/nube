@@ -49,6 +49,10 @@ whole, so the OpenAPI document writes a named schema in place where it is a part
 
 Added, an error's `dataSchema` takes its fields alone, as `input` and `output` do: `dataSchema: { issues: FieldIssues }`.
 
+Added, `problemTypes` in `nube.config.ts`: what the `type` of a problem starts with, such as the page that documents your errors.
+A service that moves from Maximus keeps the addresses its installed clients know its failures by. See
+[The address of a problem](docs/reference/wire-formats.md#the-address-of-a-problem).
+
 Breaking, for the build alone: what is no schema in a contract stops it, and the editor marks it: fields nested without
 `t.Object`, `'string'`, `String`, an undefined name, another library's schema. Such a field admitted any value or failed every
 call, and the OpenAPI document did not say what it holds. See

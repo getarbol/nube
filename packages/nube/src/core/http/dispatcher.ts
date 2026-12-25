@@ -442,7 +442,7 @@ const problemBody =
   (refusedWith: Failure, requestId: string, detail?: string) => {
     const error = manifest.errors.validate(refusedWith);
     const definition = definitions.get(error.code);
-    const body = problem(manifest.namespace, manifest.errors.status(error.code), error, {
+    const body = problem(manifest, manifest.errors.status(error.code), error, {
       correctsFields: definition !== undefined && correctsFields(definition),
       publicData: definition?.publicData ?? false,
       requestId,
