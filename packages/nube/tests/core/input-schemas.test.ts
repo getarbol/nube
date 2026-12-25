@@ -34,6 +34,35 @@ describe('schemas read', () => {
     expect(wireInput(t.Object({ q: t.String() }))).toStrictEqual(t.Object({ q: t.String() }));
   });
 
+  it('fills the defaults of what a list, a map, a tuple, a union and an intersection hold', () => {
+    const Share = t.Object({ share: withDefault(t.Integer(), 100) });
+    const Shelf = t.Object({
+      owners: t.Record(t.String(), Share),
+      byNote: withDefault(t.Record(t.String({ pattern: '^note_' }), Share), { note_1: {} }),
+      list: t.Array(Share),
+      pair: t.Tuple([t.Integer(), Share]),
+      either: t.Union([t.Null(), Share]),
+      both: t.Intersect([Share, t.Object({ tall: t.Integer() })]),
+    });
+    const full = { share: 100 };
+    expect(
+      decodeInput(schemaOf(Shelf), {
+        owners: { ana: {} },
+        list: [{}],
+        pair: [1, {}],
+        either: {},
+        both: { tall: 2 },
+      }).value
+    ).toStrictEqual({
+      owners: { ana: full },
+      byNote: { note_1: full },
+      list: [full],
+      pair: [1, full],
+      either: full,
+      both: { tall: 2, ...full },
+    });
+  });
+
   it('fills the defaults around a map whose keys follow a pattern, whichever other keys come', () => {
     const Positions = t.Record(t.String({ pattern: '^note_' }), t.Integer(), { additionalProperties: false });
     const Page = t.Object({ size: withDefault(t.Integer(), 10) }, { additionalProperties: true });

@@ -5,6 +5,20 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Fixed, a `t.Tuple` is published as JSON Schema 2020-12 and OpenAPI 3.1 write it, with `prefixItems`, in the OpenAPI document and in
+the output of an MCP tool. It had the form of an earlier version, which a client that validates the document refused.
+
+Fixed, the browser client's types let a page leave out a field with a default wherever it is: in an object below the input, a list,
+a map, a tuple, an intersection or a choice of a union, as the published contract said already. Only a schema that refers to itself,
+`t.Cyclic`, still asks for each. In a map, the Worker now fills them in too: it refused `{ owners: { ana: {} } }` where each owner has a
+`share` with a default.
+
+Fixed, a default keeps its fields called `title`, `description` or `examples` in the rules that a form reads from the browser client,
+such as `api.notes.create.input`.
+
+Changed, two refusals say where to look. Two routes that match one path are named by their files, with the path both match, and two
+schemas with one `$id` by the operations that hold them.
+
 Breaking, for a call that asks `access` something and never awaits the answer: it answers `INTERNAL_ERROR`, and the log names the
 verb, the action and the type, with the stack of the line. A promise is always true, so `if (!access.check(…))` refuses nobody, and an
 `access.grant` that nobody awaits fails unseen. The new lint rule `nube/await-access` says so before the code runs. Awaited later, in a
@@ -329,9 +343,11 @@ completes, which `nube prepare` lists in `.nube/names.d.ts`; at a former address
 several services share reads it as text: `const name: string | undefined = operation`.
 
 Breaking, for the build alone: a schema with a rule that nothing keeps stops it, and it names the field. `maxLenght: 80`, a
-`maximum` on a text, `format: 'datetime'` and `secret: 'yes'` did nothing, and nobody said so; a pattern that is no regular expression
-failed every call, and a default the schema itself refuses failed each one that left the field out. Write what the refusal
-says. It takes every keyword of JSON Schema 2020-12 and of OpenAPI 3.1, and the formats you register with TypeBox. A keyword of
+`maximum` on a text, `format: 'datetime'` and `secret: 'yes'` did nothing, and nobody said so; a pattern that is no regular expression,
+of a text or of the keys of a map, failed every call, and a default the schema itself refuses failed each one that left the field out. Write what the refusal
+says. The same stops what no value could meet: a type JSON does not have, such as that of `t.BigInt()`, `t.Undefined()` or
+`{ type: 'strin' }`, an empty `t.Enum([])`, a `minimum` over its `maximum`, a negative `minLength` and a required field that is not
+declared. It takes every keyword of JSON Schema 2020-12 and of OpenAPI 3.1, and the formats you register with TypeBox. A keyword of
 your own keeps its place with `x-` before its name: `order: 1` is `'x-order': 1`, where the code that reads it says so too. See
 [What is a schema](docs/guides/schemas-and-validation.md#what-is-a-schema).
 

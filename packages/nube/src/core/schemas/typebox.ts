@@ -41,8 +41,8 @@ for (const [name, check] of Format.Entries()) {
 /** Each schema as `Value.Default` takes it, copied once. */
 const fillable = new WeakMap<object, unknown>();
 /**
- * A schema as `Value.Default` takes it: it reads what a map's other keys hold as a schema, and throws where a boolean says
- * whether there may be any, which only the check has to know.
+ * A schema as `Value.Default` takes it. Of a map it fills in only a value that has a default itself, not the fields of one, so
+ * a map is here an object whose every key holds that value. Where other keys are open, it throws at the boolean that says so.
  */
 const toFill = (schema: unknown): unknown => {
   if (!isRecord(schema)) {
@@ -52,11 +52,25 @@ const toFill = (schema: unknown): unknown => {
   if (known) {
     return known;
   }
-  const { additionalProperties: others } = schema;
-  const isStated = mapOf(schema) !== undefined && typeof others === 'boolean';
+  const { additionalProperties: others, patternProperties: _patterns, ...rules } = schema;
+  const map = mapOf(schema);
+  if (map && others === false) {
+    const [pattern, held] = map;
+    // A union is filled in as the first of its choices that takes the value, so this one still refuses the keys the map does.
+    const filled = Type.Object(
+      {},
+      {
+        ...rules,
+        propertyNames: Type.String({ pattern }),
+        additionalProperties: toFill(held) as TSchema,
+      }
+    );
+    fillable.set(schema, filled);
+    return filled;
+  }
   const changes = {
     ...schemasIn(schema, toFill),
-    ...(isStated ? { additionalProperties: others ? Type.Unknown() : Type.Never() } : {}),
+    ...(map && others === true ? { additionalProperties: Type.Unknown() } : {}),
   };
   const copy = Object.keys(changes).length ? Type.With(schema as TSchema, changes) : schema;
   fillable.set(schema, copy);

@@ -39,7 +39,7 @@ const FILES: Record<string, string> = {
 export default defineHandler({
   description: 'Rename a note.',
   permissions: ['notes:notes:write'],
-  input: { noteId: t.String(), title: t.String() },
+  input: { noteId: t.String(), title: t.String(), look: t.Object({ color: t.String({ default: 'red' }) }) },
   output: { title: t.String() },
   handler: ({ auth, input }) => ({ title: auth.organizationId + input.title }),
 });
@@ -58,6 +58,7 @@ export const app = base
 `,
   [PAGE]: `import type { Api } from '../.nube/client';
 
+export const rename = (api: Api) => api.notes.update({ noteId: 'note_1', title: 'Milk', look: {} });
 export const save = (api: Api) => api.notes.update.mutationOptions();
 `,
 };
@@ -153,6 +154,7 @@ it('says what a contract takes and what its handler receives', async () => {
 it('says what a page calls, by names it can read', async () => {
   expect(await hover(PAGE, 'api.notes')).toContain('NotesClient\n');
   const update = await hover(PAGE, 'notes.update');
+  expect(update).toMatch(/\(input: \{\s+noteId: string;\s+title: string;\s+look: \{\s+color\?: string/);
   expect(update).toContain('Rename a note.');
   expect(update).toContain('`PATCH /api/v1/notes/{noteId}`, with `notes:notes:write`.');
   expect(update).toContain(ROUTE);

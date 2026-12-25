@@ -1,6 +1,7 @@
 /** Public, build-time metadata feeds the browser without loading Worker modules. */
 import { queryOptions, infiniteQueryOptions, mutationOptions, skipToken } from '@tanstack/react-query';
 import type { InfiniteData, MutationFunctionContext, QueryClient, SkipToken } from '@tanstack/react-query';
+import type { Static, TArray, TIntersect, TObject, TRecord, TSchema, TTuple, TUnion } from 'typebox';
 
 import type { StandardCode } from '../core/errors/standard';
 import type { TaskOperations } from '../core/execution/tasks';
@@ -10,7 +11,6 @@ import { isRecord } from '../core/internal/checks';
 import { isRequestId } from '../core/internal/identifiers';
 import { untilAborted } from '../core/internal/wait';
 import { pointerSegments } from '../core/schemas/json-schema';
-import type { Static, TSchema } from '../schemas';
 
 /** A caller can cancel a request before its deadline, including while its response is streaming. */
 export interface CallOptions {
@@ -175,27 +175,87 @@ export type AddedRoutes = TaskOperations;
  */
 export interface ClientRoute<D extends DeclaredRoute, R extends Description> {
   /** What it takes, as the app sends it: a field with a default may be left out, and one of the path is text. */
-  input: WireInput<Static<D['input']>, DefaultField<R['input']>, PathField<R['path']>>;
+  input: WireInput<D['input'], R['input'], PathField<R['path']>>;
   /** What it answers: its output, or the Response of an attachment. */
   output: R extends { response: 'attachment' } ? Response : Static<D['output']>;
   /** The method that calls it. */
   method: Method<ClientRoute<D, R>['input'], ClientRoute<D, R>['output'], R>;
 }
-/** The fields of an input whose schema has a default. */
-type DefaultField<S> = S extends { properties: infer Fields extends Record<string, unknown> }
-  ? { [K in keyof Fields]: Fields[K] extends { default: unknown } ? K : never }[keyof Fields]
-  : never;
 /** The fields a path carries: `noteId` in `/v1/notes/{noteId}`. */
 type PathField<P> = P extends `${string}{${infer Name}}${infer Rest}` ? Name | PathField<Rest> : never;
+/** The JSON Schema of a value that holds others, any of which may have a default. */
+type HoldsSchemas =
+  | Record<'properties', unknown>
+  | Record<'anyOf', unknown>
+  | Record<'allOf', unknown>
+  | Record<'items', unknown>
+  | Record<'patternProperties', unknown>;
 /**
- * An input whose defaulted fields `D` are optional and whose path fields `P` are text, as the browser's address
- * gives them: the Worker checks an id against its schema, and answers INVALID_INPUT for one that is not.
+ * What a schema `T` takes as the browser sends it. Its JSON Schema `S`, which the contract carries, says the defaults that the
+ * type of `T` does not, so both are read together. The path fields `P` are text, as an address gives them: the Worker checks
+ * an id against its schema, and answers INVALID_INPUT for one that is not. Fields are listed here, and not in a type with a name,
+ * so that an editor and an error show an object.
  */
-type WireInput<I, D, P> = I extends object ? { [K in keyof WireFields<I, D, P>]: WireFields<I, D, P>[K] } : I;
-/** The fields of a `WireInput`, which lists them one by one so that an editor and an error show an object. */
-type WireFields<I, D, P> = Omit<I, Extract<D | P, keyof I>> &
-  Partial<Pick<I, Extract<D, keyof I>>> &
-  Record<Extract<P, keyof I>, string>;
+type WireInput<T extends TSchema, S, P extends string = never> = S extends HoldsSchemas
+  ? T extends TObject<infer Schemas>
+    ? S extends { properties: infer Fields }
+      ? {
+          [K in keyof WireFields<Static<T>, Schemas, Fields, P>]: WireFields<
+            Static<T>,
+            Schemas,
+            Fields,
+            P
+          >[K];
+        }
+      : Static<T>
+    : T extends TUnion<infer Choices>
+      ? S extends { anyOf: infer Written }
+        ? WireEach<Choices, Written, P>[number]
+        : Static<T>
+      : T extends TTuple<infer Positions>
+        ? S extends { items: infer Written }
+          ? WireEach<Positions, Written>
+          : Static<T>
+        : T extends TArray<infer Item>
+          ? S extends { items: infer Written }
+            ? Static<T> extends infer List
+              ? { [K in keyof List]: WireInput<Item, Written> }
+              : never
+            : Static<T>
+          : T extends TRecord<string, infer Held>
+            ? S extends { patternProperties: infer Written }
+              ? { [K in keyof Static<T>]: WireInput<Held, Written[keyof Written]> }
+              : Static<T>
+            : T extends TIntersect<infer Parts>
+              ? S extends { allOf: infer Written }
+                ? AllOf<WireEach<Parts, Written>>
+                : Static<T>
+              : Static<T>
+  : Static<T>;
+/** A value that is every one of a list. */
+type AllOf<Parts> = Parts extends [infer Part, ...infer Rest] ? Part & AllOf<Rest> : unknown;
+/** What each schema of a list takes. */
+type WireEach<Schemas extends TSchema[], Written, P extends string = never> = {
+  [N in keyof Schemas]: WireInput<Schemas[N], N extends keyof Written ? Written[N] : unknown, P>;
+};
+/** The fields of an object: those that keep what they say of being left out, and those with a default. */
+type WireFields<I, Schemas, Written, P extends string> = {
+  [K in keyof I as K extends DefaultField<Written> ? never : K]: WireField<I, Schemas, Written, P, K>;
+} & {
+  [K in keyof I as K extends DefaultField<Written> ? K : never]?: WireField<I, Schemas, Written, P, K>;
+};
+/** The fields whose schema has a default. */
+type DefaultField<Written> = {
+  [K in keyof Written]: Written[K] extends { default: unknown } ? K : never;
+}[keyof Written];
+/** One field: text in the path, what its schema takes when it holds others, or the value it is. */
+type WireField<I, Schemas, Written, P extends string, K extends keyof I> = K extends P
+  ? string
+  : K extends keyof Schemas & keyof Written
+    ? Written[K] extends HoldsSchemas
+      ? WireInput<Extract<Schemas[K], TSchema>, Written[K]>
+      : I[K]
+    : I[K];
 /** One route as the page calls it, with what TanStack Query takes: a read's query, or a write's mutation. */
 type Method<I, O, R extends Description> = (R extends { body: 'bytes' }
   ? (input: I, options: BinaryCallOptions) => Promise<O>
