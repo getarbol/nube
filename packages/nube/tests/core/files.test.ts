@@ -6,7 +6,7 @@ import { privateFiles } from '../../src/files';
 
 const SECRET = 'a-secret-of-at-least-32-characters';
 
-/** A bucket in memory, answering a range as the runtime does: with every field, those it does not use as `undefined`. */
+/** A bucket in memory. As R2 does, it says which bytes it answers, of the whole file too, and throws at a range it has none of. */
 const bucketOf = (stored: Record<string, { type: string; text: string; caching?: string }>) => {
   const describeFile = (key: string) => {
     const file = stored[key];
@@ -25,24 +25,27 @@ const bucketOf = (stored: Record<string, { type: string; text: string; caching?:
   };
   return {
     head: (key: string) => Promise.resolve(describeFile(key) ?? null),
-    get: (key: string, { range }: { range: Headers }) => {
+    get: async (key: string, { range }: { range: Headers }) => {
       const file = stored[key];
-      const [, from = '', to = ''] = /^bytes=(\d*)-(\d*)$/.exec(range.get('range') ?? '') ?? [];
-      const size = file?.text.length ?? 0;
-      const last = to ? Math.min(Number(to), size - 1) : size - 1;
-      const asked = from
-        ? { offset: Number(from), length: last - Number(from) + 1, suffix: undefined }
-        : { offset: undefined, length: undefined, suffix: Number(to) };
-      const part = from || to ? asked : { offset: 0, length: size, suffix: undefined };
-      const start = from || !to ? Number(from) : size - Number(to);
-      const { body } = new Response(file?.text.slice(start, from && to ? last + 1 : size));
-      return Promise.resolve(file ? { ...describeFile(key), body, range: part } : null);
+      if (!file) {
+        return await Promise.resolve(null);
+      }
+      const size = file.text.length;
+      const [asked, from = '', to = ''] = /^bytes=(\d*)-(\d*)$/.exec(range.get('range') ?? '') ?? [];
+      const offset = from ? Number(from) : Math.max(size - Number(to || size), 0);
+      const end = from && to ? Math.min(Number(to) + 1, size) : size;
+      if (asked && offset >= end) {
+        throw new Error('get: The requested range is not satisfiable (10039)');
+      }
+      const { body } = new Response(file.text.slice(offset, end));
+      return { ...describeFile(key), body, range: { offset, length: end - offset } };
     },
   } as unknown as R2Bucket;
 };
 
 const media = bucketOf({
   'org_1/photo': { type: 'image/png', text: '0123456789' },
+  'org_1/empty': { type: 'audio/mpeg', text: '' },
   'org_1/page': { type: 'text/html', text: '<script>' },
   'org_1/scan': { type: 'application/pdf', text: '%PDF', caching: 'public, max-age=31536000' },
 });
@@ -78,17 +81,69 @@ describe('privateFiles', () => {
 
   it('answers the part a player asks for, and only the headers of a HEAD', async () => {
     const { url } = await files.link(undefined, { bucket: 'media', key: 'org_1/photo' });
-    const part = await open(url, { headers: { range: 'bytes=2-4' } });
-    expect([part.status, part.headers.get('content-range'), await part.text()]).toEqual([
-      206,
-      'bytes 2-4/10',
-      '234',
-    ]);
-    const tail = await open(url, { headers: { range: 'bytes=-3' } });
-    expect([tail.headers.get('content-range'), await tail.text()]).toEqual(['bytes 7-9/10', '789']);
-    const head = await open(url, { method: 'HEAD' });
+    for (const [range, status, part, text] of [
+      ['bytes=2-4', 206, 'bytes 2-4/10', '234'],
+      ['bytes=-3', 206, 'bytes 7-9/10', '789'],
+      ['bytes=5-99', 206, 'bytes 5-9/10', '56789'],
+      ['bytes=0-', 206, 'bytes 0-9/10', '0123456789'],
+      ['bytes=0-1,4-5', 200, null, '0123456789'],
+      ['bytes=10-', 416, 'bytes */10', ''],
+      ['bytes=20-30', 416, 'bytes */10', ''],
+    ] as const) {
+      const answer = await open(url, { headers: { range } });
+      expect([answer.status, answer.headers.get('content-range'), await answer.text()]).toEqual([
+        status,
+        part,
+        text,
+      ]);
+    }
+    const head = await open(url, { method: 'HEAD', headers: { range: 'bytes=2-4' } });
     expect([head.status, head.headers.get('content-length'), await head.text()]).toEqual([200, '10', '']);
     expect((await open(url, { method: 'POST' })).status).toBe(405);
+  });
+
+  it('answers the whole file to a caller that holds a part of another one', async () => {
+    const { url } = await files.link(undefined, { bucket: 'media', key: 'org_1/photo' });
+    for (const [held, range, status, text] of [
+      ['"etag"', 'bytes=2-4', 206, '234'],
+      ['"older"', 'bytes=2-4', 200, '0123456789'],
+      ['"older"', 'bytes=0-', 200, '0123456789'],
+      ['"older"', 'bytes=20-', 200, '0123456789'],
+    ] as const) {
+      const answer = await open(url, { headers: { 'if-range': held, range } });
+      expect([answer.status, await answer.text()]).toEqual([status, text]);
+    }
+  });
+
+  it('answers an empty file, which has no part', async () => {
+    const { url } = await files.link(undefined, { bucket: 'media', key: 'org_1/empty' });
+    const whole = await open(url);
+    expect([whole.status, whole.headers.get('content-length')]).toEqual([200, '0']);
+    const part = await open(url, { headers: { range: 'bytes=0-' } });
+    expect([part.status, part.headers.get('content-range')]).toEqual([416, 'bytes */0']);
+  });
+
+  it('sends the bytes as they are stored, so workerd compresses no file twice', async () => {
+    const { url } = await files.link(undefined, { bucket: 'media', key: 'org_1/photo' });
+    const made = vi.spyOn(globalThis, 'Response');
+    await open(url);
+    expect(made).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ encodeBody: 'manual' })
+    );
+    made.mockRestore();
+  });
+
+  it('fails when R2 does, and says nothing of a range', async () => {
+    const broken = privateFiles<undefined>({
+      buckets: () => ({
+        media: { get: () => Promise.reject(new Error('get: Internal error (10001)')) } as unknown as R2Bucket,
+      }),
+      secret: () => SECRET,
+      url: () => 'https://notebook.example.com/files',
+    });
+    const { url } = await broken.link(undefined, { bucket: 'media', key: 'k' });
+    await expect(broken.serve(new Request(url), undefined)).rejects.toThrow('10001');
   });
 
   it('answers a file as private, whatever was stored with it', async () => {

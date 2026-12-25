@@ -119,5 +119,7 @@ handler: async ({ auth, env, input, errors }) => {
   so an HTML or SVG file someone uploaded is no page of your site.
 - A browser keeps the file for a minute, and no cache shared with others keeps it, whatever `Cache-Control` was stored with it.
   One that asks again while the link works and has the current file gets a `304`.
-- A player gets the part it asks for (`Range`), and `HEAD` answers the headers alone.
+- A player gets the part it asks for (`Range`), and `416` past the end of the file. A download that goes on (`If-Range`) gets the
+  whole file when it has changed. `HEAD` answers the headers alone.
+- A file stored compressed, with its `contentEncoding`, is sent as it is.
 - The bucket needs no public address. Do not turn one on.

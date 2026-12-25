@@ -36,6 +36,12 @@ export interface FileLocation {
   key: string;
 }
 
+/** What a link that still works opens. */
+interface OpenedLink {
+  bucket: R2Bucket;
+  key: string;
+}
+
 /** The links to private files, and the route that serves them. */
 export interface PrivateFiles<E> {
   /** A link to one file, which whoever holds it can open until it expires. */
@@ -55,19 +61,31 @@ export interface PrivateFiles<E> {
   serve: (request: Request, env: E) => Promise<Response>;
 }
 
-/** The bytes a partial answer holds, or undefined for the whole file: R2 also answers a range nobody asked for. */
-const partOf = (
-  { range, size }: R2Object,
-  asked: string | null
-): { end: number; start: number } | undefined => {
-  if (!range || !/^bytes=(?:\d+-\d*|-\d+)$/.test(asked?.trim() ?? '')) {
-    return undefined;
-  }
-  // The runtime states every field, those it does not use as `undefined`, so `in` finds them all:
-  // https://developers.cloudflare.com/workers/configuration/compatibility-flags/#enable-fast-jsg-struct-optimization
-  const { length, offset = 0, suffix }: { length?: number; offset?: number; suffix?: number } = range;
-  const start = suffix === undefined ? offset : Math.max(size - suffix, 0);
-  return { start, end: Math.min(start + (length ?? size - start), size) - 1 };
+/** The range a caller asks for, or null for the whole file: also when the part it already holds is of another one. */
+const rangeOf = async ({ headers }: Request, { bucket, key }: OpenedLink): Promise<string | null> => {
+  const held = headers.get('if-range');
+  const current = held === null ? null : await bucket.head(key);
+  return held === null || held === current?.httpEtag ? headers.get('range') : null;
+};
+
+/**
+ * The file with the bytes of a range, or undefined when it has none of them:
+ * https://developers.cloudflare.com/r2/api/workers/workers-api-usage/#handle-range-requests
+ */
+const readBytes = async ({ bucket, key }: OpenedLink, range: string | null) =>
+  await bucket.get(key, { range: new Headers(range === null ? {} : { range }) }).catch((error: unknown) => {
+    if (error instanceof Error && error.message.endsWith('(10039)')) {
+      return undefined;
+    }
+    throw error;
+  });
+
+/** How many bytes an answer holds, and which, when it is a part. R2 says the same of a range it did not follow as of no range. */
+const extentOf = ({ range, size }: R2Object, asked: string | null): { length: number; part?: string } => {
+  const { length = size, offset = 0 }: { length?: number; offset?: number; suffix?: number } = range ?? {};
+  // A player that asks for a file from its first byte expects a part, though it is the whole.
+  const isPart = length < size || (size > 0 && /^bytes=0+-\d*$/.test(asked ?? ''));
+  return { length, ...(isPart && { part: `bytes ${offset}-${offset + length - 1}/${size}` }) };
 };
 
 /**
@@ -120,7 +138,7 @@ export const privateFiles = <E = RegisteredEnv>({
     return new TextEncoder().encode(text);
   };
   /** The file a link names, when it is one of ours and still works. */
-  const located = async (env: E, token: string): Promise<{ bucket: R2Bucket; key: string } | undefined> => {
+  const located = async (env: E, token: string): Promise<OpenedLink | undefined> => {
     const verified = await jwtVerify(token, await keyOf(env), {
       algorithms: ['HS256'],
       audience: AUDIENCE,
@@ -147,9 +165,13 @@ export const privateFiles = <E = RegisteredEnv>({
         return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
       }
       const file = await located(env, new URL(request.url).searchParams.get('token') ?? '');
-      const opened =
-        request.method === 'GET' ? await file?.bucket.get(file.key, { range: request.headers }) : undefined;
-      const stored = opened ?? (request.method === 'HEAD' ? await file?.bucket.head(file.key) : undefined);
+      if (!file) {
+        return new Response(null, { status: 404 });
+      }
+      const isRead = request.method === 'GET';
+      const asked = isRead ? await rangeOf(request, file) : null;
+      const opened = isRead ? await readBytes(file, asked) : undefined;
+      const stored = opened === undefined ? await file.bucket.head(file.key) : opened;
       if (!stored) {
         return new Response(null, { status: 404 });
       }
@@ -158,12 +180,17 @@ export const privateFiles = <E = RegisteredEnv>({
         await opened?.body.cancel();
         return new Response(null, { headers, status: 304 });
       }
-      const part = opened ? partOf(opened, request.headers.get('range')) : undefined;
-      headers.set('content-length', String(part ? part.end - part.start + 1 : stored.size));
-      if (part) {
-        headers.set('content-range', `bytes ${part.start}-${part.end}/${stored.size}`);
+      if (isRead && !opened) {
+        headers.set('content-range', `bytes */${stored.size}`);
+        return new Response(null, { headers, status: 416 });
       }
-      return new Response(opened?.body ?? null, { headers, status: part ? 206 : 200 });
+      const { length, part } = extentOf(stored, asked);
+      headers.set('content-length', String(length));
+      if (part) {
+        headers.set('content-range', part);
+      }
+      // The bytes go as they are stored: a file kept compressed is not compressed again.
+      return new Response(opened?.body ?? null, { encodeBody: 'manual', headers, status: part ? 206 : 200 });
     },
   };
 };

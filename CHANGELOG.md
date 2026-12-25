@@ -460,7 +460,8 @@ Changed, a file that `privateFiles` serves answers `Cache-Control: private, max-
 browser that asks again and has the current file. See [Link to a private file](docs/guides/files.md#link-to-a-private-file).
 
 Fixed, a part of a file that `privateFiles` serves says which bytes it holds, with any `compatibilityDate`, so a browser plays its audio
-and video and moves inside them.
+and video and moves inside them. A range past the end answers `416`, and a download that goes on after the file has changed gets the
+whole of the new one. A file stored with a `contentEncoding` is sent as it is stored: it was compressed again.
 
 Added, `localPath` in `@arbol-ai/nube/client`: the page of this site that an address names, and `/` when it names none. Follow through
 it the `returnTo` of a sign-in, or any other address your code did not write. See
