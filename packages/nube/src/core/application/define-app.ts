@@ -12,6 +12,7 @@ import { createHttpRouteResolver } from '../http/paths';
 import { checkTokenPolicy } from '../identity/admission';
 import { isNamespacedScope, isScopeName } from '../identity/scopes';
 import { isHttpsOrigin, isToolName, refuse } from '../internal/checks';
+import type { BuiltWorker } from '../internal/checks';
 import { bundleSchemas } from '../schemas/bundle';
 import { refuseWrongFields } from '../schemas/declaration';
 import { holdsSecrets } from '../schemas/secrets';
@@ -114,9 +115,6 @@ const Skill = t.Object({
 const admits = (schema: TSchema, value: unknown) => value === undefined || Value.Check(schema, value);
 /** Whether a list names each item once. */
 const distinct = (list: readonly unknown[]) => new Set(list).size === list.length;
-
-/** What Nube's plugin writes into the bundle `vp build` makes of a project's Worker, and nothing else sets. */
-type BuiltWorker = { NUBE_APPLICATION_CHECKED?: boolean };
 
 /**
  * Checks an application against every rule `.build()` enforces, then hands it back unchanged. A built Worker carries

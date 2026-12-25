@@ -2,7 +2,8 @@
  * The Worker's bundle says that its application is checked, so it starts without checking it again. Only a build says
  * so, and only of the Worker: `vp dev` and the browser's code keep every check they have.
  */
-import type { Plugin } from 'vite';
+import { build as bundle } from 'vite';
+import type { Plugin, Rollup } from 'vite';
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 
 import { nubePlugins } from '../../src/config/plugins';
@@ -29,6 +30,32 @@ it('marks the application of a built Worker as checked', async () => {
     define: { 'globalThis.NUBE_APPLICATION_CHECKED': 'true' },
     build: { minify: true },
   });
+});
+
+it('leaves out of the bundle of a built Worker what only refuses a declaration', async () => {
+  const bundled = async (command: 'build' | 'serve') => {
+    const { define = {} } = (await environment('notes', command)) ?? {};
+    const output = await bundle({
+      configFile: false,
+      logLevel: 'silent',
+      define,
+      ssr: { noExternal: true },
+      build: { write: false, minify: true, ssr: 'src/index.ts' },
+    });
+    const { output: files } = output as Rollup.RollupOutput;
+    return files.map((file) => (file.type === 'chunk' ? file.code : '')).join('\n');
+  };
+  const [built, served] = await Promise.all([bundled('build'), bundled('serve')]);
+  for (const refusal of [
+    'the HTTPS address the service answers at',
+    'the name of an operation is camelCase',
+    'capitals joined by underscores',
+    'another error has this code',
+    'are no schemas',
+  ]) {
+    expect(served, refusal).toContain(refusal);
+    expect(built.includes(refusal), refusal).toBe(false);
+  }
 });
 
 it('keeps the checks under vp dev, and says nothing to the browser build', async () => {

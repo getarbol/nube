@@ -3,6 +3,13 @@
  * takes, and the refusal of a declaration that breaks a rule, a TypeError whose message names the rule.
  */
 
+/**
+ * What Nube's plugin writes into the bundle `vp build` makes of a project's Worker, and nothing else sets: the build made
+ * every check of a declaration on this very application. Compare it in the `if` around a check, never through a function:
+ * the bundler then drops the check from the Worker.
+ */
+export type BuiltWorker = { NUBE_APPLICATION_CHECKED?: boolean };
+
 /** Throws the rule's TypeError when it is broken. */
 export const refuse = (broken: unknown, message: string): void => {
   if (broken) {

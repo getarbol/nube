@@ -30,6 +30,9 @@ const SCHEMA_LISTS = ['anyOf', 'oneOf', 'allOf'] as const;
 /** The keywords that hold one schema, or a list of them. */
 const SCHEMA_SLOTS = [...SCHEMA_LISTS, 'items', 'prefixItems', 'additionalProperties', 'not'] as const;
 
+/** Every keyword that holds schemas. */
+const SCHEMA_KEYWORDS: ReadonlySet<string> = new Set([...Object.keys(SCHEMA_MAPS), ...SCHEMA_SLOTS]);
+
 /** The pattern of a key that is any text. TypeBox writes `^.*$`, which leaves out a key with a line break. */
 export const ANY_KEY = '';
 
@@ -60,9 +63,8 @@ export const schemasIn = (
   node: JsonSchema,
   change: (schema: unknown, keyword: string, name?: string) => unknown
 ): JsonSchema => {
-  const changed = [...Object.keys(SCHEMA_MAPS), ...SCHEMA_SLOTS].flatMap((keyword) => {
-    const held = node[keyword];
-    if (!isRecord(held) && !Array.isArray(held)) {
+  const changed = Object.entries(node).flatMap(([keyword, held]) => {
+    if (!SCHEMA_KEYWORDS.has(keyword) || (!isRecord(held) && !Array.isArray(held))) {
       return [];
     }
     const holdsSeveral = Array.isArray(held) || keyword in SCHEMA_MAPS;

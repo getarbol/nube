@@ -7,6 +7,7 @@ import { Type } from 'typebox';
 import type { Static, TLiteral, TSchema, TObject, TProperties, TUnion } from 'typebox';
 
 import { isRecord, refuse, refuseMistake, refuseUnknownFields } from '../internal/checks';
+import type { BuiltWorker } from '../internal/checks';
 import { refuseMisplaced, schemaOf } from '../schemas/contract';
 import type { SchemaOf } from '../schemas/contract';
 import { refuseWrongFields } from '../schemas/declaration';
@@ -257,49 +258,65 @@ type Named<D extends Record<string, Localized>> = {
     : never;
 };
 
-/** What each field of a definition takes. The one with no words is what `defineErrors` makes of its message. */
-const DEFINITION = {
-  code: Type.String({
-    pattern: ERROR_CODE.source,
-    description: 'capitals joined by underscores, such as NOTE_NOT_FOUND',
-  }),
-  status: Type.Integer({
-    minimum: 400,
-    maximum: 599,
-    description: 'the HTTP status of a failure, from 400 to 599',
-  }),
-  message: Type.String({ pattern: '\\S', description: 'a sentence for people' }),
-  messages: Type.Unknown(),
-  retryable: Type.Optional(
-    Type.Boolean({ description: 'true when the same request may succeed later, or false' })
-  ),
-  retryAfter: Type.Optional(
-    Type.Number({ minimum: 0, description: 'the seconds a client waits before it tries again' })
-  ),
-  dataSchema: Type.Optional(
-    Type.Unknown({ description: 'the fields of its data, such as { minutes: t.Integer() }' })
-  ),
-  publicData: Type.Optional(Type.Literal(true, { description: 'true, to answer its data over HTTP too' })),
-} satisfies Record<keyof ErrorDefinition, TSchema>;
+/**
+ * What each field of a definition takes. The one with no words is what `defineErrors` makes of its message. It is a
+ * function so that a deployed Worker, which checks nothing, never builds it.
+ */
+const definitionFields = () =>
+  ({
+    code: Type.String({
+      pattern: ERROR_CODE.source,
+      description: 'capitals joined by underscores, such as NOTE_NOT_FOUND',
+    }),
+    status: Type.Integer({
+      minimum: 400,
+      maximum: 599,
+      description: 'the HTTP status of a failure, from 400 to 599',
+    }),
+    message: Type.String({ pattern: '\\S', description: 'a sentence for people' }),
+    messages: Type.Unknown(),
+    retryable: Type.Optional(
+      Type.Boolean({ description: 'true when the same request may succeed later, or false' })
+    ),
+    retryAfter: Type.Optional(
+      Type.Number({ minimum: 0, description: 'the seconds a client waits before it tries again' })
+    ),
+    dataSchema: Type.Optional(
+      Type.Unknown({ description: 'the fields of its data, such as { minutes: t.Integer() }' })
+    ),
+    publicData: Type.Optional(Type.Literal(true, { description: 'true, to answer its data over HTTP too' })),
+  }) satisfies Record<keyof ErrorDefinition, TSchema>;
 
-/** What a project states of an error: all but its code, which is its name, and the translations of its message. */
-const LOCALIZED_FIELDS = Object.keys(DEFINITION).filter((field) => field !== 'code' && field !== 'messages');
+/** What a message says in each language: a text alone is English. */
+const translated = (message: unknown): Readonly<Record<string, unknown>> =>
+  isRecord(message) ? message : { en: message };
 
 /** Whether a message says something. */
 const isSentence = (message: unknown): boolean => typeof message === 'string' && message.trim() !== '';
+
+/** Refuses a field a project does not state of an error, and a message that says nothing in one of its languages. */
+const checkStated = (dictionary: Readonly<Record<string, Localized>>): void => {
+  // Its code is its name, and its translations are part of its message.
+  const fields = Object.keys(definitionFields()).filter((field) => field !== 'code' && field !== 'messages');
+  for (const [code, stated] of Object.entries(dictionary)) {
+    refuseUnknownFields(code, stated, fields);
+    const messages = translated(stated.message);
+    refuse(
+      !Object.hasOwn(messages, 'en') || !Object.values(messages).every(isSentence),
+      `${code}: message takes a sentence for people, or { en, … } with the same one in each language.`
+    );
+  }
+};
 
 /** A catalog of the application's own errors besides the standard ones, by code. */
 export const defineErrors = <const D extends Record<string, Localized>>(
   dictionary: D & WithoutReservedNames<D> & { readonly [K in keyof D]: OnlyLocalized<D[K]> }
 ): DefinedErrors<Named<D>> => {
-  const entries = Object.entries<Localized>(dictionary).map(([code, stated]) => {
-    refuseUnknownFields(code, stated, LOCALIZED_FIELDS);
-    const { message, ...options } = stated;
-    const messages: Readonly<Record<string, unknown>> = isRecord(message) ? message : { en: message };
-    refuse(
-      !Object.hasOwn(messages, 'en') || !Object.values(messages).every(isSentence),
-      `${code}: message takes a sentence for people, or { en, … } with the same one in each language.`
-    );
+  if ((globalThis as BuiltWorker).NUBE_APPLICATION_CHECKED !== true) {
+    checkStated(dictionary);
+  }
+  const entries = Object.entries<Localized>(dictionary).map(([code, { message, ...options }]) => {
+    const messages = translated(message);
     return [code, { ...options, code, message: messages.en, messages }] as const;
   });
   return catalog(Object.fromEntries(entries) as unknown as WithoutReservedNames<Named<D>>);
@@ -308,7 +325,7 @@ export const defineErrors = <const D extends Record<string, Localized>>(
 /** Refuses a definition no caller could be answered with. */
 const checkDefinition = (definition: ErrorDefinition): void => {
   const { code, dataSchema, publicData } = definition;
-  refuseWrongFields(code, definition, DEFINITION);
+  refuseWrongFields(code, definition, definitionFields());
   refuse(publicData && !dataSchema, `${code}: publicData answers what dataSchema holds, and it has none.`);
   if (!dataSchema) {
     return;
@@ -319,6 +336,25 @@ const checkDefinition = (definition: ErrorDefinition): void => {
     type !== 'object' || additionalProperties !== false,
     `${code}: dataSchema is an object that admits the fields it declares alone, such as { minutes: t.Integer() }.`
   );
+};
+
+/** Refuses a name that is taken, a definition no caller could be answered with and a code another error has. */
+const checkCatalog = (names: readonly string[], definitions: readonly ErrorDefinition[]): void => {
+  // The type refuses these names already; a caller without types, or one that casts, is refused here.
+  const reserved = names.find(
+    (name) => Object.hasOwn(STANDARD, name) || Object.hasOwn(CATALOG_MEMBERS, name)
+  );
+  refuse(reserved, `${reserved} is a name of the standard errors or of the catalog itself. Use another.`);
+  const codes = new Set<string>();
+  for (const definition of definitions) {
+    const { code } = definition;
+    checkDefinition(definition);
+    refuse(
+      codes.has(code),
+      `${code}: another error has this code, a standard one or yours. Give it one of its own, such as NOTE_${code}.`
+    );
+    codes.add(code);
+  }
 };
 
 /** A definition whose data admits what it declares and nothing else, as every object of a contract does. */
@@ -336,23 +372,13 @@ export const catalog = <const D extends Record<string, ErrorDefinition>>(
   domain: WithoutReservedNames<D>,
   standard: StandardDefinitions = STANDARD
 ): DefinedErrors<D> => {
-  // The type refuses these names already; a caller without types, or one that casts, is refused here.
-  const reserved = Object.keys(domain).find(
-    (name) => Object.hasOwn(STANDARD, name) || Object.hasOwn(CATALOG_MEMBERS, name)
-  );
-  refuse(reserved, `${reserved} is a name of the standard errors or of the catalog itself. Use another.`);
-  const stated = Object.entries(domain as D).map(([name, definition]) => [name, closedData(definition)]);
-  const definitions = { ...standard, ...(Object.fromEntries(stated) as D) };
-  const byCode = new Map<string, ErrorDefinition>();
-  for (const definition of Object.values<ErrorDefinition>(definitions)) {
-    const { code } = definition;
-    checkDefinition(definition);
-    refuse(
-      byCode.has(code),
-      `${code}: another error has this code, a standard one or yours. Give it one of its own, such as NOTE_${code}.`
-    );
-    byCode.set(code, definition);
+  const own = Object.entries(domain as D).map(([name, definition]) => [name, closedData(definition)]);
+  const definitions = { ...standard, ...(Object.fromEntries(own) as D) };
+  const listed = Object.values<ErrorDefinition>(definitions);
+  if ((globalThis as BuiltWorker).NUBE_APPLICATION_CHECKED !== true) {
+    checkCatalog(Object.keys(domain), listed);
   }
+  const byCode = new Map(listed.map((definition) => [definition.code, definition]));
   const factories = Object.fromEntries(
     Object.entries(definitions).map(([name, value]) => [name, factory(value)])
   ) as unknown as Factories<typeof STANDARD & D>;

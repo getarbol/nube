@@ -1,8 +1,12 @@
 /** `defineErrors`: a project's own errors, with a message in English and, when it wants, its translations. */
-import { describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { t } from '../../src';
 import { defineErrors } from '../../src/core/errors/errors';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('defineErrors', () => {
   it('takes a plain English message', () => {
@@ -74,6 +78,19 @@ describe('defineErrors', () => {
     expect(() => defineErrors({ notFound: gone } as never)).toThrow(
       'notFound is a name of the standard errors or of the catalog itself. Use another.'
     );
+  });
+
+  it('checks nothing again in a built Worker, and still closes the data of an error', () => {
+    const define = () =>
+      defineErrors({
+        noteLocked: { status: 409, message: 'The note is locked.', dataSchema: { minutes: t.Integer() } },
+      });
+    vi.stubGlobal('NUBE_APPLICATION_CHECKED', true);
+    const { noteLocked, status } = define();
+    expect(status('noteLocked')).toBe(409);
+    expect(() => noteLocked.create({ minutes: 5, by: 'Ana' } as never)).toThrow(/by must not be present/);
+    vi.unstubAllGlobals();
+    expect(define).toThrow(/^noteLocked: code takes capitals/);
   });
 
   it('takes the fields of its data as a route takes those of its output, and admits no other', () => {

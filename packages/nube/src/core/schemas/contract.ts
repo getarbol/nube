@@ -148,7 +148,11 @@ const closed = (schema: unknown, partial?: readonly string[]): unknown => {
  * neither, such as a text, stays as it is for `refuseMisplaced` to name.
  */
 export const schemaOf = (declared: SchemaOrFields): TSchema =>
-  closed(isSchema(declared) || !isRecord(declared) ? declared : Type.Object(declared)) as TSchema;
+  closed(
+    isSchema(declared) || !isRecord(declared)
+      ? declared
+      : Type.Object(declared, { additionalProperties: false })
+  ) as TSchema;
 
 /**
  * The paths of what is no schema in one. JSON Schema that a project writes itself below a `t.Unsafe` need say nothing, nor

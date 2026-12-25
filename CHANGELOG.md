@@ -85,6 +85,8 @@ Operation "listNotes": openapi takes true, to publish the route, or false.` It r
 without a description or an `effect`, `http: { sucessStatus: 201 }`, `retriable` in `defineErrors`, a `defineMiddleware` without
 its handler.
 
+Changed, a built Worker does not check its errors again each time it starts: its build did, as it did the rest of the application.
+
 Fixed, a tool may be named `fetch`, as ChatGPT looks for one, or `queue`, `then` or any other name the build kept for itself.
 
 Fixed, a schema that says nothing of other fields can be the output of one route and the row of another's list. The build
