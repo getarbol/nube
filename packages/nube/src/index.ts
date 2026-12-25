@@ -132,17 +132,15 @@ export type {
 
 // Access to one resource, which an operation's `access` states and a handler asks with `access.check`.
 export { defineAccess } from './core/execution/access';
+export type { AccessConfig, AccessRule, ResourceName } from './core/execution/access';
+export type { AccessCheck } from './core/execution/access-check';
 export type {
-  AccessCheck,
-  AccessConfig,
   AccessContext,
   AccessEntity,
   AccessProvider,
   AccessRequest,
-  AccessRule,
   AccessSearch,
-  ResourceName,
-} from './core/execution/access';
+} from './core/execution/access-provider';
 
 // Streamed answers: what a handler sends the events its contract declares with.
 export type { EventSink } from './core/execution/events';

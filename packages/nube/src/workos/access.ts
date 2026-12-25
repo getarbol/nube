@@ -4,7 +4,7 @@
  */
 import { decisionOf } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
-import type { AccessContext, AccessProvider } from '../core/execution/access';
+import type { AccessContext, AccessProvider } from '../core/execution/access-provider';
 import type { Principal } from '../core/identity/principal';
 import { ProjectError } from '../core/internal/checks';
 import { secretText } from '../core/internal/secrets';

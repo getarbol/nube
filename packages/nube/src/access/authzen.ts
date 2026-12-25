@@ -4,7 +4,7 @@
  * asking who may do what. It is not Auth0, the company, whose entry is `/auth0`.
  */
 import type { RegisteredEnv } from '../core/application/handler';
-import type { AccessProvider } from '../core/execution/access';
+import type { AccessProvider } from '../core/execution/access-provider';
 import { ProjectError, isRecord } from '../core/internal/checks';
 import { askService, decisionOf, everyPage, recordsOf, serviceUrl } from './service';
 
