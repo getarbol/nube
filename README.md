@@ -101,8 +101,8 @@ re-exports it, because Vite+ looks for that name. [Every option](docs/reference/
   Worker; bindings are declared in `nube.config.ts` and their `Env` is inferred.
 - **Standard OAuth 2.0, any issuer.** Set `tokens: { issuer }` and the Worker verifies JWT access tokens
   against the keys that issuer publishes, and publishes its own protected-resource metadata (RFC 9728).
-  No identity provider is bundled. Nube tells a JWT from an API key itself: an API key or an opaque token goes to an
-  `apiKey` function in `verifier.ts`.
+  No identity provider is bundled. [WorkOS, Auth0 and Clerk](docs/guides/identity-providers.md) have an entry each, for one line of
+  `verifier.ts`. Nube tells a JWT from an API key itself: an API key or an opaque token goes to an `apiKey` function there.
 - **Access per resource.** A route states `access: { action: 'edit', resource: 'project', id: 'projectId' }` and
   `access.ts` says who decides: WorkOS, Auth0 FGA, any service that speaks OpenID AuthZEN, or your own code. HTTP and MCP
   ask the same question before the handler runs. AuthZEN is a standard for asking who may do what. It is not Auth0, the

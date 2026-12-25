@@ -38,7 +38,7 @@ fixture, pack it from `packages/nube` with `bun pm pack` and install the archive
 ## Verify issued grants
 
 Use a dedicated identity sandbox. Match the workspace, project and client ID against the issuer
-and signing keys configured on both Workers. In [WorkOS](identity-providers.md#workos), the
+and signing keys configured on both Workers. In [WorkOS](workos.md), the
 [JWT template](https://workos.com/docs/authkit/jwt-templates), flag targeting, test user and
 [resource type](https://workos.com/docs/fga/resource-types) must belong to the environment
 that issues the session. Two environments can share a name. Check the client ID before writing.

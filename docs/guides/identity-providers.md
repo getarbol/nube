@@ -1,14 +1,74 @@
 # Connect your identity provider
 
-A Nube Worker verifies the access tokens your identity provider issues. It calls the provider
-only to read its metadata and signing keys: sign-in, organizations, membership and the scopes each
-caller holds are configured at the provider. This guide lists what to set there so the Worker admits
-its tokens. It applies to any OAuth 2.0 or OpenID Connect provider. Each provider names these
-settings in its own words, so the guide uses the names the standards give them.
+A Nube Worker admits the callers your identity provider signs in. Sign-in, organizations, membership and the scopes each caller holds
+are configured there, and the Worker verifies the access tokens it issues. With WorkOS, Auth0 or Clerk, start at
+[the page of your provider](#provider-notes). This page holds what every provider has in common, which is all that any other OAuth 2.0
+or OpenID Connect provider needs. It uses the names the standards give, which yours may call otherwise.
 
 The examples use the origin `https://notebook.example.com`, the issuer `https://auth.example.com`
 and the namespace `notebook`. [Authentication and scopes](authentication-and-scopes.md) describes
 what the Worker does with a token.
+
+## Provider notes
+
+Each of these three has an entry of Nube, for `verifier.ts`, and a page: what to create at the provider, what to write, and what to do
+when a caller is refused. The pages have the same headings in the same order.
+
+|                                       | [WorkOS](workos.md)                                                         | [Auth0](auth0.md)                                   | [Clerk](clerk.md)                                                                    |
+| ------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| The entry                             | `workosAuth`, of `/workos`                                                  | `auth0Auth`, of `/auth0`                            | `clerkAuth`, of `/clerk`                                                             |
+| Secrets the Worker keeps              | An API key and, to admit applications, the client secret of one of your own | None                                                | The secret key of the instance                                                       |
+| Each request asks it about            | Every caller                                                                | Nobody: the token says it all                       | An application or an API key, never a session                                        |
+| A role somebody loses counts until    | Their next request                                                          | Their token expires, which you set to a few minutes | Their next request, or up to a minute later in your own web app                      |
+| Your own web app is known by          | Its client, in `sessions.clients`                                           | Its client, in `sessions.clients`                   | The origin of its pages: the project's own, and `sessions.origins`                   |
+| A machine presents                    | A token of its own, or an API key                                           | A token of its own                                  | An API key of the organization                                                       |
+| An API key belongs to                 | An organization or a person                                                 | Auth0 issues none                                   | An organization                                                                      |
+| The scope `notebook:notes:read` is    | A permission of that name                                                   | A permission of that name, in each API              | The permission `org:notes:read` and, for an application, an OAuth scope of that name |
+| [One resource](access.md) is asked of | `workosAccess`                                                              | `auth0Access`                                       | Your own table, or any service that speaks OpenID AuthZEN                            |
+| A test stands in for it with          | `createTestWorkos`                                                          | `createTestAuth0`                                   | `createTestClerk`                                                                    |
+
+Two settings mean the same in the three entries. `sessions` admits people signed in to your own web app, over the HTTP API alone.
+`connect` admits people who allowed an application, such as an MCP client, and never beyond what they allowed. Leave one out and those
+callers are refused.
+
+AuthZEN is a standard for asking who may do what. It is not Auth0, the company, whose entry is `/auth0`.
+
+### WorkOS
+
+[WorkOS](workos.md) has its own page, with `workosAuth` of `/workos`.
+
+### Auth0
+
+[Auth0](auth0.md) has its own page, with `auth0Auth` of `/auth0`.
+
+### Clerk
+
+[Clerk](clerk.md) has its own page, with `clerkAuth` of `/clerk`.
+
+## Change provider
+
+No route knows who signs its callers in, so none changes. Set the new provider up first, as its page says and with the same scopes.
+Then change the files that know the old one:
+
+| File                         | What changes                                                                            |
+| ---------------------------- | --------------------------------------------------------------------------------------- |
+| `verifier.ts`                | The entry, and whom it admits                                                           |
+| `nube.config.ts`             | `tokens`, which names the issuer and its endpoints, and the secret that the entry reads |
+| `app/auth.tsx`               | How people sign in to the web app                                                       |
+| `public/_headers`            | The provider's addresses that a page may reach                                          |
+| `access.ts`, if there is one | Who decides access to one resource                                                      |
+| The tests                    | The stand-in, such as `createTestClerk`. What a test reads of it has the same names     |
+
+Then look for what still speaks of the old one:
+
+- **Ids.** `auth.organizationId` and `auth.userId` are the new provider's. Nobody finds a record kept under an old id, so rewrite the
+  ids in the same release.
+- **Claims.** Each provider names its own, so what reads `claims` changes, such as `features.ts`.
+- **`credentials: ['machine']`.** A machine presents an API key at Clerk, and a token at Auth0. `actorKinds: ['service']` admits it with
+  any provider.
+
+From that release on everybody signs in again, each MCP client connects again and each machine needs a new credential. Try the whole
+change first in [an environment of its own](#configure-each-environment).
 
 ## What the provider must do
 
@@ -291,90 +351,10 @@ Routes that omit `actorKinds`, require users alone or set `permissions: false` r
 credential. MCP keeps its resource URL. When forwarding a machine token through a Service Binding,
 configure both receivers independently. A user operation still needs the original user's grant.
 
-## Provider notes
+## Share it between services
 
-Each provider below issues JWT access tokens that the Worker verifies against `tokens.issuer`, and some
-also issue opaque credentials that only their own API can check. Nube tells the two apart by shape:
-a JWT goes to the issuer's verification and `principal`, anything else to `apiKey`. WorkOS and Clerk have entries of their own,
-which ask the provider what is left of a grant. The examples
-were compiled in a generated project against this version of Nube. The request and answer
-shapes come from each provider's published reference, as of December 2026: WorkOS's API reference,
-Clerk's Backend API OpenAPI document and Auth0's access token profiles. Verify the grants
-against your own provider in an [isolated environment](staging.md).
-
-### WorkOS
-
-`workosAuth` from `@arbol-ai/nube/workos` admits every credential WorkOS issues. Name the AuthKit domain as the
-issuer, and say in `verifier.ts` whom the service admits:
-
-```ts
-// nube.config.ts
-tokens: { issuer: 'https://auth.example.com' },
-```
-
-```ts
-// verifier.ts
-import { defineAuth } from '@arbol-ai/nube';
-import { workosAuth } from '@arbol-ai/nube/workos';
-
-export default defineAuth(
-  workosAuth((env) => ({
-    apiKey: env.WORKOS_API_KEY,
-    sessions: { issuer: env.WORKOS_SESSION_ISSUER, clients: [env.WORKOS_CLIENT_ID] },
-    connect: { introspection: { [env.WORKOS_CONNECT_CLIENT_ID]: env.WORKOS_CONNECT_CLIENT_SECRET } },
-  }))
-);
-```
-
-| Credential                                                                                                     | Admitted when                                                                    | May do                                                                    |
-| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| A person's [AuthKit session](https://workos.com/docs/authkit/sessions)                                         | `sessions.clients` lists its application. HTTP only: a session names no resource | What the session's `permissions` and the person's roles now both grant    |
-| The token of an [application a person allowed](https://workos.com/docs/authkit/connect), such as an MCP client | Its `aud` is this service, and introspection says the consent still stands       | What the token's `scope` and the person's roles now both grant            |
-| A [machine's token](https://workos.com/docs/authkit/connect/m2m)                                               | Its application still exists for the same organization                           | What the application is granted now. The caller is a service              |
-| An [API key](https://workos.com/docs/reference/api-keys)                                                       | WorkOS validates it                                                              | Its `permissions`; for a person's key, only those their roles still grant |
-
-A signature alone proves what was true when a token was issued. Nube verifies it first and then asks WorkOS about the
-caller, so removing a member, a role, a consent or an application takes effect on the next request. WorkOS out of reach
-is asked once more, within the same five seconds, and then answers `UPSTREAM_UNAVAILABLE`, never `UNAUTHORIZED`. An
-answer of WorkOS that says neither yes nor no does the same. An impersonated session, a widget's token and an agent
-acting for a person are refused.
-
-- **Session issuer.** It is `https://api.workos.com/user_management/<client id>`, or the same path at your custom
-  authentication domain. Decode one session and copy its `iss`. It is not the AuthKit domain. Nube finds the signing keys
-  in the issuer's metadata; `sessions.jwksUri` names them instead: `https://api.workos.com/sso/jwks/<client id>`.
-- **Introspection.** List the client secret of one first-party application, by its client id. It answers for every
-  application without a secret, as MCP clients are. An application with a secret answers for its own tokens alone, so
-  list each of those you admit too. The first one listed must be the first-party one.
-- **`connect.clients`** holds the HTTP API to the applications it lists. MCP admits any application the person allowed.
-- **Leave out** `sessions` or `connect` to refuse that kind of credential. Machines and API keys are always admitted: a
-  route for people alone says `actorKinds: ['user']`.
-- **Wildcards.** A role may hold `notebook:*` or `notebook:notes:*`, which keeps the token of a person with many
-  roles under WorkOS's size limit. `scopeGroups: ['integrations:notebook']` also lets `integrations:*` and
-  `integrations:notebook:*` reach the scopes of `notebook`, so one permission covers a group of services.
-- **Speed.** One request asks WorkOS three to five things. A
-  [JWT template](https://workos.com/docs/authkit/jwt-templates) that adds `organization_membership_id` lets them all go
-  at once. `cacheTtlMs`, zero by default, keeps an answer for up to 300,000 milliseconds: a revocation can wait that
-  long, so set it only where that is acceptable. The signature, the audience and the expiry are checked every
-  time, and no answer is kept past the expiry of its token or key.
-- **Secrets** are Worker secrets or those of `secretsStore`: pass the binding itself, and Nube reads it.
-- **A mistake in the settings.** The compiler refuses a setting that does not exist, where you write it. What only the
-  environment shows, such as a variable it does not have, answers every caller `UPSTREAM_UNAVAILABLE`, and the log says what
-  to correct:
-  `ProjectError: workosAuth: sessions takes the issuer of a session and the client ids of the applications it admits.`
-
-A handler reads the membership as `claims.organization_membership_id`, whatever credential the person used, and
-[`workosAccess`](access.md#decide-with-workos), from the same entry, decides access to one resource with it.
-[`workosConnections` and `workosLogins`](provider-integrations.md#the-accounts-an-organization-connected) read the accounts
-an organization connected at another service. To read anything else of WorkOS, use its own SDK in `context.ts`. Check
-[features](features.md#from-the-tokens-claims) separately.
-
-Each row of the table is a [credential](authentication-and-scopes.md#choose-what-a-caller-may-present): `session`, `consent`,
-`machine` and `api_key`. Roles grant the same scopes whichever it is, so an operation for a person at your own screen, such as
-one that takes a password, says `credentials: ['session']` in its contract.
-
-#### Share it between services
-
-Services of one organization admit the same callers. In a workspace, write the verifier once, in a package of your own:
+Services of one organization admit the same callers. In a workspace, write the verifier once, in a package of your own, here with
+WorkOS:
 
 ```ts
 // packages/identity/index.ts
@@ -409,46 +389,6 @@ export { default } from '@acme/identity';
 `defineAuth<IdentityEnv>` gives `env` its type, since a package has no environment of its own. Name it there and not on
 `workosAuth`, where the compiler would then miss a misspelled setting. A service that lacks one of those bindings does not
 compile, and the error names it.
-
-### Auth0
-
-[Auth0](auth0.md) says what to create there, and signs people in to the web app. This is whom the Worker admits.
-
-Auth0 issues no API keys for your API: every credential is a JWT, so no `apiKey` is needed.
-
-- `permissions` holds the caller's permissions only when the API enables RBAC and **Add Permissions
-  in the Access Token**. Name those permissions as Nube scopes, such as `notebook:notes:read`.
-- `org_id` names the organization only when the user signed in through Auth0 Organizations. Without
-  it the caller is its own organization.
-- A client credentials token's `sub` is `<client_id>@clients`, never its `azp`, so `principalOf`
-  reads a person. Mark it a service in `principal`: the Auth0 token profile says
-  `gty: "client-credentials"`, and the RFC 9068 profile, which has no `gty`, keeps the suffix.
-
-```ts
-// verifier.ts
-import { defineAuth, principalOf } from '@arbol-ai/nube';
-
-export default defineAuth({
-  principal(claims) {
-    const caller = principalOf(claims);
-    if (!caller) {
-      return null;
-    }
-    // A client-credentials token names the client as `<client>@clients`, never equal to `azp`.
-    // The RFC 9068 profile carries no `gty`, so the suffix tells it too.
-    const isMachine = claims.gty === 'client-credentials' || caller.actorId.endsWith('@clients');
-    if (!isMachine) {
-      return caller;
-    }
-    return { ...caller, actorKind: 'service' as const, credential: 'machine' as const };
-  },
-});
-```
-
-### Clerk
-
-`clerkAuth` from `@arbol-ai/nube/clerk` admits Clerk's sessions, the applications that people allow and organizations' API keys. See
-[Clerk](clerk.md).
 
 ## Configure each environment
 
@@ -519,7 +459,8 @@ protected-resource metadata in `WWW-Authenticate`, and a 403 for a missing scope
 
 Its log does tell you: `vp dev` prints the reason beside the code, `GET /api/v1/notes  401 UNAUTHORIZED (aud)  3 ms`, and a
 deployed Worker writes it as the `reason` of the request's `nube.admission.rejected` line and the `nube.reason` of the call's
-[span](observability.md#the-spans-of-a-call).
+[span](observability.md#the-spans-of-a-call). The entry of a provider has reasons of its own too, which
+[the provider's page](#provider-notes) lists.
 
 | Answer                     | Reason       | Usual cause                                                                                                                                          | Change                                                              |
 | -------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
@@ -538,6 +479,6 @@ deployed Worker writes it as the `reason` of the request's `nube.admission.rejec
 | 503 `UPSTREAM_UNAVAILABLE` |              | Keys unreachable: no metadata names `tokens.issuer` exactly, it answers slowly or not at all, or `jwks_uri` is not HTTPS                             | Fix the issuer or the metadata, or set `tokens.jwksUri`             |
 
 A 503 answers every token while the keys cannot be read, before its signature is checked, and the
-next request tries again. The error in the log says which issuer has no keys, which status WorkOS answered `workosAuth`, or
-which of its settings is wrong. An answer of `principal`, `apiKey` or `accessToken` that is neither a caller nor
+next request tries again. The error in the log says which issuer has no keys, which status the provider answered, or
+which setting of its entry is wrong. An answer of `principal`, `apiKey` or `accessToken` that is neither a caller nor
 a refusal, and what they throw, is logged too, with the field that is wrong.

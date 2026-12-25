@@ -2,8 +2,7 @@
 
 What to create at [Auth0](https://auth0.com/docs), and what to write, when it signs in the people who use your project. Here the
 project is served at `https://notebook.example.com` and Auth0 at `https://auth.example.com`.
-[Connect your identity provider](identity-providers.md) holds what every provider has in common, and
-[whom the Worker admits](identity-providers.md#auth0) with a token of Auth0.
+[Connect your identity provider](identity-providers.md) holds what every provider has in common.
 
 ## Set it up
 
@@ -61,6 +60,39 @@ export default defineConfig({
 Auth0 [signs with the domain it was asked at](https://auth0.com/docs/customize/custom-domains), so the issuer and the domain of
 `app/auth.tsx` are the same one. Each address that serves the project, such as staging, needs APIs of its own and a place in the web
 app's settings. A Preview's address is new each time: sign in at an environment with an `origin` of its own.
+
+## Admit callers
+
+Auth0 issues no API keys for your API: every credential is a JWT, so no `apiKey` is needed.
+
+- `permissions` holds the caller's permissions only when the API enables RBAC and **Add Permissions
+  in the Access Token**. Name those permissions as Nube scopes, such as `notebook:notes:read`.
+- `org_id` names the organization only when the user signed in through Auth0 Organizations. Without
+  it the caller is its own organization.
+- A client credentials token's `sub` is `<client_id>@clients`, never its `azp`, so `principalOf`
+  reads a person. Mark it a service in `principal`: the Auth0 token profile says
+  `gty: "client-credentials"`, and the RFC 9068 profile, which has no `gty`, keeps the suffix.
+
+```ts
+// verifier.ts
+import { defineAuth, principalOf } from '@arbol-ai/nube';
+
+export default defineAuth({
+  principal(claims) {
+    const caller = principalOf(claims);
+    if (!caller) {
+      return null;
+    }
+    // A client-credentials token names the client as `<client>@clients`, never equal to `azp`.
+    // The RFC 9068 profile carries no `gty`, so the suffix tells it too.
+    const isMachine = claims.gty === 'client-credentials' || caller.actorId.endsWith('@clients');
+    if (!isMachine) {
+      return caller;
+    }
+    return { ...caller, actorKind: 'service' as const, credential: 'machine' as const };
+  },
+});
+```
 
 ## Sign people in to the web app
 

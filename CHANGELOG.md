@@ -258,6 +258,12 @@ Added, `createTestClerk` of `/testing`: a stand-in for your Clerk instance, with
 and an organization's API key. Your own `verifier.ts` decides about each, over signed tokens, so its test takes no `verify`. See
 [Test it](docs/guides/clerk.md#test-it).
 
+Changed, WorkOS, Auth0 and Clerk have a page each, with the same headings: [WorkOS](docs/guides/workos.md),
+[Auth0](docs/guides/auth0.md) and [Clerk](docs/guides/clerk.md). [Connect your identity provider](docs/guides/identity-providers.md)
+keeps what every provider has in common. It compares the three, and says
+[what to change to move from one to another](docs/guides/identity-providers.md#change-provider): no route. Links to its `#workos`,
+`#auth0` and `#clerk` still work.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

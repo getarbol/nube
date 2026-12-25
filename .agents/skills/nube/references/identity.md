@@ -68,14 +68,21 @@ whole policy: check it with the service that issued it or against a digest you k
 expiry and tenant yourself. For an opaque access token, also refuse an audience that is not in
 `context.expected.audience`. The key is never forwarded as `authority.token`. Every credential
 arrives as `Authorization: Bearer`. The [authentication guide](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#admit-an-api-key)
-has both `defineAuth` examples, and
-[Connect your identity provider](https://github.com/getarbol/nube/blob/main/docs/guides/identity-providers.md#provider-notes) shows `principal`
-for Auth0. With WorkOS, write `defineAuth(workosAuth((env) => …))` from
-`@arbol-ai/nube/workos`: it admits its sessions, Connect tokens, machines and API keys, and asks WorkOS what is left of
-each grant. With Clerk, write `defineAuth(clerkAuth((env) => …))` from `@arbol-ai/nube/clerk`: it admits its sessions, the
-applications people allow and organizations' API keys, as [its page](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md)
-says. Never write either check by hand. In a package that several services share, `defineAuth<IdentityEnv>(…)` names the
-environment it reads.
+has both `defineAuth` examples.
+
+With WorkOS, Auth0 or Clerk, never write that check by hand. Read the provider's page and give `defineAuth` its entry:
+
+| Provider | In `verifier.ts` | Its page |
+| --- | --- | --- |
+| WorkOS | `defineAuth(workosAuth((env) => …))`, of `@arbol-ai/nube/workos` | [WorkOS](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md) |
+| Auth0 | `defineAuth(auth0Auth((env) => …))`, of `@arbol-ai/nube/auth0` | [Auth0](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md) |
+| Clerk | `defineAuth(clerkAuth((env) => …))`, of `@arbol-ai/nube/clerk` | [Clerk](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md) |
+
+State `sessions` only when people use your own web app, and `connect` only when the service admits applications that people allow,
+such as MCP clients. Machines and API keys are admitted without a setting, so a route for people alone says `actorKinds: ['user']`.
+Keep routes and `lib/` free of the provider's names, claims and id formats: then
+[changing it](https://github.com/getarbol/nube/blob/main/docs/guides/identity-providers.md#change-provider) touches no route. In a package that several services share,
+`defineAuth<IdentityEnv>(…)` names the environment it reads.
 
 Keep client secrets at the calling service and send only the resulting token over HTTPS.
 Never replace verification with a JWT decoder that skips the signature, a header carrying

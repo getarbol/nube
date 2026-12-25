@@ -12,7 +12,8 @@ New here? [Build a feature API first](guides/api-first.md) takes one route from 
 
 1. Set the [issuer of your access tokens](guides/authentication-and-scopes.md),
    [design the scopes](guides/scopes.md) each operation requires and
-   [connect your identity provider](guides/identity-providers.md), such as [Auth0](guides/auth0.md). Turn
+   [connect your identity provider](guides/identity-providers.md): [WorkOS](guides/workos.md),
+   [Auth0](guides/auth0.md), [Clerk](guides/clerk.md) or any other. Turn
    [features on per organization](guides/features.md) when a route needs a plan, flag or connected
    integration, and [decide access to one resource](guides/access.md) when a scope is not enough.
 2. [Choose where data lives](guides/bindings.md#choose-where-data-lives), such as

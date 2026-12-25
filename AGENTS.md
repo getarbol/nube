@@ -51,8 +51,9 @@ mechanism. Every line we write is ours to maintain.
   envelopes. Never replace a check with a cast or a trust flag.
 - The framework verifies JWT access tokens against `tokens.issuer` and bundles no identity
   provider's code in its core. Custom verification belongs to the project's `defineAuth`, with
-  cryptographic validation and strict claim parsing. Middleware cannot bypass authentication and
-  annotations are not authorization.
+  cryptographic validation and strict claim parsing. What one provider needs is an entry of its own, such as
+  `/clerk`: it answers what a project could write there, without the provider's SDK. Middleware cannot bypass
+  authentication and annotations are not authorization.
 - Scopes are `<namespace>:<resource>:<action>`. The issuer grants them; the framework keeps no list
   of them. Projects name them with `defineScopes` as an UPPER_SNAKE_CASE enum.
 - Whether an organization has a feature (a plan entitlement, a flag, a connected integration) is not a
