@@ -369,7 +369,7 @@ describe('what a tool can be', () => {
       )
     );
     expect(() => buildTool({ events: { step: t.String() } })).toThrow(
-      refusal('only a route with a JSON answer sends events, and this is an MCP tool. Remove events.')
+      'defineTool does not take events. It takes input,'
     );
   });
 

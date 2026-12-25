@@ -144,6 +144,9 @@ export type {
   ResourceName,
 } from './core/execution/access';
 
+// Streamed answers: what a handler sends the events its contract declares with.
+export type { EventSink } from './core/execution/events';
+
 // HTTP: the handler and its plain routes. Bounded body readers are in `/body`.
 export { createHttpHandler } from './core/http/dispatcher';
 export type { HttpOptions, HttpTransport, HttpRoute, RouteContext } from './core/http/dispatcher';

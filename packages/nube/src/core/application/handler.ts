@@ -10,6 +10,7 @@ import type { Static, TObject, TSchema } from 'typebox';
 import type { CreateArguments, ErrorDefinition, Failure, standardErrors } from '../errors/errors';
 import type { STANDARD_ERRORS } from '../errors/standard';
 import type { AccessRule } from '../execution/access';
+import type { EventSink } from '../execution/events';
 import type { FeatureName } from '../execution/features';
 import type { MeterFeature, OperationMeterInput } from '../execution/metering';
 import type { TokenPolicy } from '../identity/admission';
@@ -97,7 +98,8 @@ export type OperationErrors<Codes extends string> = {
 /** A field a declaration names, or none when it leaves the field out (its type parameter stays `never`). */
 type Field<K extends string, T> = [T] extends [never] ? unknown : Record<K, T>;
 /** The fields of a declaration its types depend on, as it names them. */
-type DeclaredFields<F, H, M, E, N> = Field<'errors', F> &
+type DeclaredFields<F, H, M, E, N, V = never> = Field<'errors', F> &
+  Field<'events', V> &
   Field<'http', H> &
   Field<'mcp', M> &
   Field<'effect', E> &
@@ -109,13 +111,30 @@ export interface RouteBody {
   read: () => Promise<Uint8Array<ArrayBuffer>>;
 }
 
-/** What a handler receives: the prepared context, its decoded input, `errors` and, for a byte body, its reader. */
-export type HandlerArguments<C, I extends TSchema, X> = Omit<C, 'input' | 'body'> & {
+/** The `events` of a context, when they are the call's own: `context.ts` may prepare something else by that name. */
+type CallEvents<C> = C extends { readonly events?: infer Held }
+  ? EventSink extends Held
+    ? 'events'
+    : never
+  : never;
+/** Where a handler sends the events its contract declares. */
+type DeclaredEvents<X> = X extends { events: infer Event }
+  ? {
+      /** Sends an event to a caller that asked for them, and is undefined for any other: `events?.send({ … })`. */
+      readonly events?: EventSink<Static<SchemaOf<Event>>>;
+    }
+  : unknown;
+/**
+ * What a handler receives: the prepared context, its decoded input, `errors` and what its contract declares, a byte body or
+ * events.
+ */
+export type HandlerArguments<C, I extends TSchema, X> = Omit<C, 'input' | 'body' | CallEvents<C>> & {
   /** The input, decoded against its schema. */
   readonly input: StaticDecode<I>;
   /** The errors it may answer, by code: `throw errors.TASK_NOT_FOUND()`. */
   readonly errors: OperationErrors<AllowedCode<X>>;
-} & (X extends { http: { body: 'bytes' } } ? { readonly body: RouteBody } : unknown);
+} & (X extends { http: { body: 'bytes' } } ? { readonly body: RouteBody } : unknown) &
+  DeclaredEvents<X>;
 /** What a handler answers: its output, at once or as a promise. */
 export type HandlerAnswer<O extends TSchema> = Static<O> | Promise<Static<O>>;
 /** The empty strict object a route answers when it declares no output. */
@@ -279,9 +298,12 @@ interface TypedContract<I, O, F, Handler> {
   handler: Handler & OnlyDeclaredFields<Handler, O>;
 }
 /** What `defineHandler` takes: the route's contract and its handler. */
-interface RouteContract<I, O, F, H, M, E, N, Handler>
+interface RouteContract<I, O, F, H, M, E, N, V, Handler>
   extends
-    Omit<HandlerOptions, keyof TypedContract<I, O, F, Handler> | 'http' | 'mcp' | 'effect' | 'operationId'>,
+    Omit<
+      HandlerOptions,
+      keyof TypedContract<I, O, F, Handler> | 'http' | 'mcp' | 'effect' | 'operationId' | 'events'
+    >,
     TypedContract<I, O, F, Handler> {
   /** What the route does, for people and agents. */
   description: string;
@@ -289,6 +311,8 @@ interface RouteContract<I, O, F, H, M, E, N, Handler>
   mcp?: M & OnlyFieldsOf<HandlerMcp, M>;
   effect?: E;
   operationId?: N;
+  /** The schema of one event the route may send while it works, through `events?.send(event)`, or its fields. */
+  events?: V;
 }
 
 /** What a route or tool declares, once its types were checked. */
@@ -304,7 +328,6 @@ const SHARED_FIELDS = {
   permissions: true,
   scopeMatch: true,
   invalidates: true,
-  events: true,
   conditionalScopes: true,
   requires: true,
   access: true,
@@ -355,6 +378,7 @@ const CONTRACT_FIELDS = {
     openapi: true,
     http: true,
     mcp: true,
+    events: true,
   } satisfies Record<keyof HandlerOptions, true>,
   defineTool: { ...SHARED_FIELDS, idempotent: true, openWorld: true, unless: true } satisfies Record<
     keyof ToolOptions,
@@ -431,14 +455,15 @@ export type DeclareRoute<C> = <
   const M extends string | HandlerMcp | false = never,
   const E extends OperationShape['effect'] = never,
   const N extends string = never,
-  Handler extends RouteHandler<C, I, O, DeclaredFields<F, H, M, E, N>> = RouteHandler<
+  V extends SchemaOrFields = never,
+  Handler extends RouteHandler<C, I, O, DeclaredFields<F, H, M, E, N, V>> = RouteHandler<
     C,
     I,
     O,
-    DeclaredFields<F, H, M, E, N>
+    DeclaredFields<F, H, M, E, N, V>
   >,
 >(
-  contract: RouteContract<I, O, F, H, M, E, N, Handler>
+  contract: RouteContract<I, O, F, H, M, E, N, V, Handler>
 ) => HandlerDeclaration<SchemaOf<I>, OutputSchema<O>, DeclaredFields<F, H, M, E, N>, C>;
 
 /** The fields a folder's middleware adds to what its handlers receive, read from what it passes to `next`. */
@@ -506,7 +531,7 @@ export const defineHandler: DeclareRoute<RegisteredContext> = routeDeclarations<
  */
 export interface ToolOptions extends Omit<
   HandlerOptions,
-  'description' | 'effect' | 'operationId' | 'http' | 'mcp' | 'openapi'
+  'description' | 'effect' | 'operationId' | 'http' | 'mcp' | 'openapi' | 'events'
 > {
   /** What the tool does, for the agents that choose it. */
   description: string;

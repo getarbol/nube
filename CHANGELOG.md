@@ -207,6 +207,13 @@ your own keeps its place with `x-` before its name: `order: 1` is `'x-order': 1`
 Breaking, for the build alone: it refuses a `compatibilityDate` that is no date, such as `'25-12-2026'`, which reached Cloudflare as it
 was. Write the year, the month and the day: `'2026-12-25'`.
 
+Breaking, for the type check alone: `events?.send(event)` takes what the contract's `events` declares, and no longer anything. An
+event with another field or value was refused only at run time, where it failed the call; now it stops the type check, which names
+the field. A handler whose contract declares no `events` has none to send, for they reached nobody: declare them in the contract,
+`events: { step: t.String() }`. A helper that sends them says which with the type `EventSink`:
+`(events: EventSink<{ step: string }> | undefined) => events?.send({ step: 'read' })`. See
+[Send events while it works](docs/reference/operations.md#send-events-while-it-works).
+
 Added, `createTestIssuer`, of `/testing`: it stands in for who issues tokens in a test of whom a project admits. It signs the claims
 you write with a key of its own and publishes that key where Nube looks for it, so `tokens.issuer` and `verifier.ts` run as in
 production, with no network. See [Testing](.agents/skills/nube/references/testing.md).

@@ -5,7 +5,9 @@
 import type { TObject, TProperties } from 'typebox';
 import { expect, it } from 'vite-plus/test';
 
+import { routeDeclarations } from '../../src/core/application/handler';
 import { defineHandler, defineTool, List, Nullable, t } from '../../src/index';
+import type { EventSink, Invocation } from '../../src/index';
 
 const Note = t.Object(
   { id: t.String(), object: t.Literal('note'), title: t.String(), pinned: t.Optional(t.Boolean()) },
@@ -311,4 +313,93 @@ it('refuses what a contract leaves out, misspells or never declared', () => {
   });
   const declarations = [misspelledHint, misplaced, undeclared, unlisted];
   expect(declarations.every((declaration) => typeof declaration.handler === 'function')).toBe(true);
+});
+
+it('types the events a handler sends with those its contract declares', () => {
+  const progress = defineHandler({
+    ...contract,
+    output: Note,
+    events: {
+      step: t.Union([t.Literal('read'), t.Literal('sent')]),
+      color: t.Optional(t.Enum(['red', 'blue'])),
+    },
+    handler: ({ input, events }) => {
+      events?.send({ step: 'read' });
+      events?.send({ step: 'sent', color: 'blue' });
+      const stopped: boolean | undefined = events?.signal.aborted;
+      return { id: input.noteId, object: 'note', title: String(stopped) };
+    },
+  });
+  const either = defineHandler({
+    ...contract,
+    events: t.Union([t.Object({ read: t.Integer() }), t.Object({ sent: t.Integer() })]),
+    handler: async ({ events }) => {
+      events?.send({ read: 1 });
+      events?.send(await Promise.resolve({ sent: 1 }));
+      return {};
+    },
+  });
+  const mistaken = defineHandler({
+    ...contract,
+    events: {
+      step: t.Union([t.Literal('read'), t.Literal('sent')]),
+      color: t.Optional(t.Enum(['red', 'blue'])),
+    },
+    handler: ({ events }) => {
+      // @ts-expect-error -- `events` declares no step 'stopped'.
+      events?.send({ step: 'stopped' });
+      // @ts-expect-error -- nor a color 'green'.
+      events?.send({ step: 'read', color: 'green' });
+      // @ts-expect-error -- nor the field `stop`.
+      events?.send({ step: 'read', stop: 1 });
+      // @ts-expect-error -- the caller may have asked for no events, and then there is nowhere to send them.
+      events.send({ step: 'read' });
+      return {};
+    },
+  });
+  const undeclared = defineHandler({
+    ...contract,
+    handler: (args) => {
+      // @ts-expect-error -- the contract declares no events, so nobody would read one.
+      args.events?.send({ step: 'read' });
+      return {};
+    },
+  });
+  const tool = () =>
+    defineTool({
+      ...contract,
+      effect: 'read',
+      // @ts-expect-error -- only a route sends events.
+      events: { step: t.String() },
+      handler: () => ({}),
+    });
+  expect(tool).toThrow('defineTool does not take events.');
+  const declarations = [progress, either, mistaken, undeclared];
+  expect(declarations.every((declaration) => typeof declaration.handler === 'function')).toBe(true);
+});
+
+it("leaves alone what context.ts prepares under the name `events`, which is a project's own", () => {
+  const withCalendar = routeDeclarations<{ events: { listOf: (day: string) => string[] } }>();
+  const agenda = withCalendar({
+    ...contract,
+    handler: ({ events }) => {
+      const names: string[] = events.listOf('2026-12-24');
+      return names.length > 0 ? {} : {};
+    },
+  });
+  expect(typeof agenda.handler).toBe('function');
+});
+
+it('hands the events of a handler to a helper of the project, by their own type or with the whole call', () => {
+  const send = (events: EventSink<{ step: string }> | undefined) => events?.send({ step: 'read' });
+  const audit = (call: Invocation<unknown>) => call.principal.organizationId;
+  const progress = defineHandler({
+    ...contract,
+    events: { step: t.String() },
+    handler: (args) => {
+      send(args.events);
+      return audit(args) ? {} : {};
+    },
+  });
+  expect(typeof progress.handler).toBe('function');
 });

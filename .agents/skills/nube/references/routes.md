@@ -202,8 +202,9 @@ and typecheck. Nube enforces the operation result once. Validate untrusted provi
 stored rows and independently callable entrypoints where they enter. Keep protocol parsing out
 of the public schema. For an upload set `http.body` to `'bytes'` and call `body.read()`,
 and for a download state `output: Attachment`: see
-[files](https://github.com/getarbol/nube/blob/main/docs/guides/files.md). Declare `events` for a stream and
-`task` for asynchronous work.
+[files](https://github.com/getarbol/nube/blob/main/docs/guides/files.md). For a stream declare in `events` what one event is,
+and send each with `events?.send(event)`: it is undefined for a caller that asked for the answer alone. Declare `task` for
+asynchronous work.
 
 For a WebSocket use a file such as `routes/v1/notes/$noteId/live.upgrade.ts`.
 Export a function taking `(request, env, params)` and returning the upgrade response.

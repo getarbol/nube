@@ -11,13 +11,14 @@ import { refuseMistake } from '../internal/checks';
 import type { BackgroundContext } from '../observability/telemetry';
 import { refuseMismatch } from '../schemas/issues';
 
-/** Where a handler sends the events of a call whose caller asked for them. */
-export interface EventSink {
+/** Where a handler sends the events of a call whose caller asked for them, each as its contract's `events` describes it. */
+export interface EventSink<Event = unknown> {
   /**
    * Sends one event to the caller. It is checked against the operation's `events` schema and its size limit, and
    * one the schema refuses throws, as an invalid output does. Once the caller has gone it does nothing.
    */
-  send: (event: unknown) => void;
+  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a helper that takes any call takes this one.
+  send(event: Event): void;
   /** Aborted when the caller stops reading, for work that need not finish without a reader. */
   readonly signal: AbortSignal;
 }

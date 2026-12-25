@@ -21,7 +21,7 @@ Use `defineHandler({ ...contract, handler })`. A route's method and path come fr
 | `undescribedFields`              | `true` when its fields keep no description on purpose; `nube check` refuses such a field otherwise                                 |
 | `operationId`, `group`, `title`  | Override the derived name, group or title (the first sentence of `description`)                                                    |
 | `http`                           | `body: 'bytes'` for [a file it takes](../guides/files.md#take-a-file), the `headers` that fill its fields, and `successStatus`     |
-| `events`                         | Event schema for streaming clients                                                                                                 |
+| `events`                         | The schema of one [event](#send-events-while-it-works) the route may send while it works, or its fields                            |
 | `task`                           | Answer a [task](../guides/mcp.md#answer-a-task) when the work outlasts the call                                                    |
 | `invalidates`                    | Additional generated resource groups refreshed by a successful mutation                                                            |
 | `meter`                          | The usage one billable call is: a feature's name, or `{ feature, value, when, properties, check }`                                 |
@@ -38,7 +38,7 @@ states its `effect`, and `idempotent`, `openWorld` and `unless` beside it.
 
 The handler receives a single object containing validated `input`, `principal`, `auth`,
 `claims`, `authority`, `env`, `features`, `access`, `errors` and the project's context. A declared byte upload adds `body`,
-a metered route `usage`, and a route with `events` its `events` stream.
+a metered route `usage`, and a route with `events` the [`events`](#send-events-while-it-works) it sends them with.
 Return the public resource, or throw one of its errors: `throw errors.NOTE_NOT_FOUND()`. A route without an output schema answers `{}`.
 
 A route with `requires` answers `FEATURE_NOT_ENABLED` to an organization that has not enabled one of its
@@ -52,3 +52,30 @@ Without `permissions`, an operation requires the scope its path names,
 The input of an operation with `mcp` keeps to
 [what every host reads](../guides/mcp.md#write-an-input-every-host-reads): `.build()` refuses
 `t.Any()`, `t.Unknown()`, tuples and the other shapes listed there, and names the field.
+
+## Send events while it works
+
+A route whose answer takes a while can say how it goes. Its contract declares what one event is, and its handler sends each
+with `events?.send(event)`:
+
+```ts
+export default defineHandler({
+  description: 'Summarize the notes of an organization.',
+  output: { summary: t.String({ description: 'The summary.' }) },
+  events: {
+    step: t.Union([t.Literal('read'), t.Literal('write')], {
+      description: 'What the summary is waiting for.',
+    }),
+  },
+  handler: async ({ events, env }) => {
+    events?.send({ step: 'read' });
+    const notes = await readNotes(env);
+    events?.send({ step: 'write' });
+    return { summary: await summarize(notes) };
+  },
+});
+```
+
+`events` is undefined for a caller that asked for the answer alone, so it takes the `?.`. One that sends
+`Accept: text/event-stream` reads each event as a message, and the answer as the last one, named `result` or `error`. An event that
+is not what the contract declares stops the type check, and fails the call where the compiler could not see it.
