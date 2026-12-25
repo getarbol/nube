@@ -63,6 +63,9 @@ By default each bearer token is verified as a JWT access token (RFC 9068):
 - its `aud`, which must name the surface it was presented to;
 - its expiry, and that it names a subject.
 
+The API and `/mcp` read no cookie, so a page of another site cannot make a browser call them in somebody's name. See
+[when a cookie is the answer](mcp.md#tie-a-redirect-to-the-browser-that-started-it).
+
 | Call                                        | The token's `aud` must name                                                             |
 | ------------------------------------------- | --------------------------------------------------------------------------------------- |
 | MCP                                         | `<origin>/mcp`                                                                          |
