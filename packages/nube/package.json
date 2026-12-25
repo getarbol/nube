@@ -177,6 +177,10 @@
     "./workos": {
       "types": "./dist/workos/index.d.ts",
       "import": "./dist/workos/index.js"
+    },
+    "./workos/react": {
+      "types": "./dist/workos/react.d.ts",
+      "import": "./dist/workos/react.js"
     }
   },
   "publishConfig": {
@@ -206,6 +210,7 @@
     "@tanstack/react-query": "5.108.9",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@workos-inc/authkit-js": "0.20.5",
     "cf": "1.3.0",
     "happy-dom": "21.0.4",
     "react": "19.3.1",
@@ -220,6 +225,7 @@
     "@cloudflare/vite-plugin": "^2.2.2",
     "@modelcontextprotocol/client": "^2.4.0",
     "@tanstack/react-query": "^5.108.7",
+    "@workos-inc/authkit-js": "^0.20.5",
     "cf": "^1.3.0",
     "oxfmt": ">=0.71.0 <1",
     "oxlint": "^1.86.0",
@@ -240,6 +246,9 @@
       "optional": true
     },
     "@modelcontextprotocol/client": {
+      "optional": true
+    },
+    "@workos-inc/authkit-js": {
       "optional": true
     },
     "cf": {

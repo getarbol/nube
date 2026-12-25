@@ -76,6 +76,74 @@ Each row of the table is a [credential](authentication-and-scopes.md#choose-what
 `machine` and `api_key`. Roles grant the same scopes whichever it is, so an operation for a person at your own screen, such as
 one that takes a password, says `credentials: ['session']` in its contract.
 
+## Sign people in to the web app
+
+Add [WorkOS's SDK for browsers](https://github.com/workos/authkit-js) to the project, and call `workosSession`, which works over it,
+in `app/auth.tsx`:
+
+```sh
+bun add @workos-inc/authkit-js@0.20.5
+```
+
+```tsx
+// app/auth.tsx
+import { workosSession } from '@arbol-ai/nube/workos/react';
+
+export const { Authenticated, getAccessToken, useSession } = workosSession({
+  // The domain of the Authentication API, not the AuthKit one.
+  domain: 'auth-api.example.com',
+  clientId: 'YOUR_CLIENT_ID',
+  // Under `vp dev` everybody is the local developer. No build carries the token.
+  developmentToken: import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN,
+});
+```
+
+The rest of the app stays as it is, since `app/main.tsx` and the pages know only [these three names](web-apps.md#sign-people-in).
+What the app does when a sign-in fails, when another tab signs somebody else in and on Back is the same for every provider.
+
+In the Dashboard, [let the app use WorkOS](https://workos.com/docs/authkit/react#configure-a-redirect-uri):
+
+| Where                                         | Setting            | Value                                   |
+| --------------------------------------------- | ------------------ | --------------------------------------- |
+| **Applications**, your web app, **Redirects** | Redirect URI       | `https://notebook.example.com/callback` |
+|                                               | Sign-out URI       | `https://notebook.example.com`          |
+|                                               | Initiate login URI | `https://notebook.example.com`          |
+| **Authentication**, **Configure CORS**        | Allowed web origin | `https://notebook.example.com`          |
+
+And let it reach WorkOS in the policy of `public/_headers`:
+
+```text
+connect-src 'self' https://auth-api.example.com;
+```
+
+- **Set the domain before the first real person signs in.** On the site of your app, what renews a session is a cookie that no script
+  reads. Without a domain, WorkOS has the SDK
+  [keep it in local storage](https://workos.com/docs/authkit/react#wrap-your-app-with-the-authkit-provider), where any script of the page
+  reads it and can go on as that person.
+- **`domain: false` is for invented people.** WorkOS's staging takes no domain, so an app that uses it says so, and its policy names
+  `https://api.workos.com`. When one app is built for both, let the build say which:
+
+  ```tsx
+  const isProduction = import.meta.env.MODE === 'production';
+  const domain = isProduction && 'auth-api.example.com';
+  const clientId = isProduction ? 'YOUR_CLIENT_ID' : 'YOUR_STAGING_CLIENT_ID';
+  ```
+
+- **The domain and the client id are no secret**: whoever opens the app reads both. Never give a browser an API key or a client secret.
+- **Offer a reload on a page that failed with `UNAUTHORIZED`.** The person signs in and comes back to the same address.
+- **A Preview's address is new each time**, and WorkOS takes a
+  [wildcard](https://workos.com/docs/sso/redirect-uris/wildcard-characters) only below a domain of your own. Sign in at an environment with
+  an `origin` of its own, or give Previews such a domain.
+- **Under `vp dev`** nobody signs in: the development token answers. To try the real thing, remove `VITE_DEVELOPMENT_TOKEN` from
+  `.env.development.local`, use `domain: false` and the client id of WorkOS's staging, and write `http://localhost:5173` in the table's
+  addresses there.
+
+| What a person sees                                    | What is missing                                                                                               |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| WorkOS's page says that the redirect URI is not valid | The address with `/callback` in **Redirects**                                                                 |
+| "We could not sign you in", right after signing in    | The origin in **Configure CORS**, or `connect-src`. The browser's console says which, or what WorkOS answered |
+| A trip through WorkOS's page at each reload           | A `domain` on the site of the app: the browser keeps no cookie of another site                                |
+
 ## When a caller is refused
 
 The caller gets the same 401 for every reason. The log says [which one it was](identity-providers.md#troubleshooting), and these are

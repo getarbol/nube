@@ -192,20 +192,22 @@ export const logins = workosLogins({
     execFileSync('bun', ['add', '--ignore-scripts', sdk], { cwd, stdio: 'inherit' });
     writeFileSync(join(cwd, 'app/auth.tsx'), file);
   };
-  signInWith('auth0');
   // Preview omits the Queue. Type-check the files as generated, without regenerating the default mode.
   const typecheck = (...flags: string[]) =>
     execFileSync(join(cwd, 'node_modules/.bin/tsc'), ['-p', '.', ...flags], { cwd, stdio: 'inherit' });
-  typecheck();
-  execFileSync(join(cwd, 'node_modules/.bin/vp'), ['build', '--mode', 'preview'], {
-    cwd,
-    stdio: 'inherit',
-    env: { ...env, CLOUDFLARE_PREVIEW_BUILD: 'true' },
-  });
+  for (const provider of ['workos', 'auth0']) {
+    signInWith(provider);
+    typecheck();
+    execFileSync(join(cwd, 'node_modules/.bin/vp'), ['build', '--mode', 'preview'], {
+      cwd,
+      stdio: 'inherit',
+      env: { ...env, CLOUDFLARE_PREVIEW_BUILD: 'true' },
+    });
+    checkSignIn('YOUR_CLIENT_ID');
+  }
   const output = JSON.parse(readFileSync(join(built, 'config.json'), 'utf-8'));
   assert.equal(output.buildContext.isPreview, true);
   assert.equal(output.buildContext.mode, 'preview');
-  checkSignIn('YOUR_CLIENT_ID');
   // The types and the lint below read this one.
   signInWith('clerk');
   // What a person starts a resource from compiles, passes the lint and the formatter, and describes itself, as it is.

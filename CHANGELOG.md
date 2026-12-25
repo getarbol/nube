@@ -19,6 +19,11 @@ Added, `@arbol-ai/nube/clerk/react`: `clerkSession` signs people in to the web a
 sends whoever still has to choose an organization to do it. [The guide for Clerk](docs/guides/clerk.md#sign-people-in-to-the-web-app)
 says what to allow in `public/_headers`.
 
+Added, `@arbol-ai/nube/workos/react`: `workosSession` does the same with WorkOS, over its own SDK, `@workos-inc/authkit-js`, an optional
+peer. `domain` is that of WorkOS's Authentication API, so that what renews a session is a cookie no script reads. `false` says that there
+is none, as in WorkOS's staging, and the browser's storage then keeps it.
+[Set the domain before the first real person signs in](docs/guides/workos.md#sign-people-in-to-the-web-app).
+
 Added, `@arbol-ai/nube/react`: `defineSession` answers who uses a web app, the same for every identity provider. It starts the sign-in
 once, shows a page with a button when one fails, and starts the app again when another tab signs somebody else in. When a person comes
 back to the page with Back, it is as they left it, with what they were writing, once the provider answers a new token for them. A

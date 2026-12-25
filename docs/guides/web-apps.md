@@ -133,10 +133,10 @@ export const { Authenticated, getAccessToken, useSession } = defineSession({
 `.env.development.local` as `VITE_DEVELOPMENT_TOKEN`, for the app. Git ignores both files, no build carries the token, and
 the Worker admits it only on localhost under `vp dev`.
 
-To sign real people in, call your provider's entry there instead, with its settings,
-[`auth0Session`](auth0.md#sign-people-in-to-the-web-app) or [`clerkSession`](clerk.md#sign-people-in-to-the-web-app), and add the
-provider's origin to the
-[response headers](#response-headers). The file stays that short, because what comes next is the same for every provider and
+To sign real people in, call your provider's entry there instead, with its settings:
+[`auth0Session`](auth0.md#sign-people-in-to-the-web-app), [`clerkSession`](clerk.md#sign-people-in-to-the-web-app) or
+[`workosSession`](workos.md#sign-people-in-to-the-web-app). Add the provider's origin to the
+[response headers](#response-headers) too. The file stays that short, because what comes next is the same for every provider and
 Nube does it:
 
 - **The app is for one person in one organization.** Another tab can sign somebody else in, or change the organization. The app

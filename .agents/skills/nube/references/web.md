@@ -47,11 +47,14 @@ decisions:
 
 `app/auth.tsx` is the only file that knows the identity provider, and exports `Authenticated`,
 `getAccessToken` and `useSession` for all of them. To add or change the provider, call its entry there with its
-settings, `auth0Session` of `@arbol-ai/nube/auth0/react` or `clerkSession` of `@arbol-ai/nube/clerk/react`, as the guide of
-[Auth0](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md) or
-[Clerk](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md) shows, and leave the pages alone: they
-read who is signed in from `useSession`. The starter calls `defineSession` of `@arbol-ai/nube/react` without a
-provider: it knows only the developer of `vp dev`, and signs nobody in once it is built.
+settings, as its page shows, and leave the pages alone: they read who is signed in from `useSession`.
+[Auth0's](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md) is `auth0Session` of
+`@arbol-ai/nube/auth0/react`, [Clerk's](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md)
+`clerkSession` of `@arbol-ai/nube/clerk/react`, and
+[WorkOS's](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md) `workosSession` of
+`@arbol-ai/nube/workos/react`, whose `domain` is set before the first real person signs in. The starter calls
+`defineSession` of `@arbol-ai/nube/react` without a provider: it knows only the developer of `vp dev`, and
+signs nobody in once it is built.
 
 - Keep that file to settings. Nube starts the sign-in once, shows a failed one with a button, starts the app
   again for another person or organization, and hides a page that comes back with Back until its token is

@@ -72,6 +72,7 @@
         "@tanstack/react-query": "5.108.9",
         "@types/react": "19.3.4",
         "@types/react-dom": "19.3.0",
+        "@workos-inc/authkit-js": "0.20.5",
         "cf": "1.3.0",
         "happy-dom": "21.0.4",
         "react": "19.3.1",
@@ -86,6 +87,7 @@
         "@cloudflare/vite-plugin": "^2.2.2",
         "@modelcontextprotocol/client": "^2.4.0",
         "@tanstack/react-query": "^5.108.7",
+        "@workos-inc/authkit-js": "^0.20.5",
         "cf": "^1.3.0",
         "oxfmt": ">=0.71.0 <1",
         "oxlint": "^1.86.0",
@@ -101,6 +103,7 @@
         "@cloudflare/vite-plugin",
         "@modelcontextprotocol/client",
         "@tanstack/react-query",
+        "@workos-inc/authkit-js",
         "cf",
         "oxfmt",
         "oxlint",
@@ -525,6 +528,8 @@
     "@voidzero-dev/vite-plus-win32-arm64-msvc": ["@voidzero-dev/vite-plus-win32-arm64-msvc@1.11.1", "", { "os": "win32", "cpu": "arm64" }, "sha512-wRZ+4v8XxGVLI5Qsh6+mgg5nRD5t9K2yLLvMzUMYjQAurZky/q8/xdmlHsFimZV+vvBozZ5BYXhGGWwMOIPI8w=="],
 
     "@voidzero-dev/vite-plus-win32-x64-msvc": ["@voidzero-dev/vite-plus-win32-x64-msvc@1.11.1", "", { "os": "win32", "cpu": "x64" }, "sha512-4r/6Bz5SAjww8fNr/PNHyBurFuhbezbfGTcBnYDDOIOGfc0MjO7n9QXNoLlsuaDBQIhcwOuOVcN2HZ+E1ghfMw=="],
+
+    "@workos-inc/authkit-js": ["@workos-inc/authkit-js@0.20.5", "", {}, "sha512-5e3C0xTMMlnDlaVAIOCk/G91W83lpb9ChPolCxTOQCkCuwn3w5qfuJze+5UNOIX1RRZv6rnzyb2FRfPdSThDkw=="],
 
     "@yuku-toolchain/darwin-arm64": ["@yuku-toolchain/darwin-arm64@0.30.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-Z5HPRP/iE8PX60dhwCchXBrlX8uHEVKQoBGt9kpJhy0e0iuA00B4vvMabbiL3/DH17wVJoasEFnXGdH30T0/Qw=="],
 
