@@ -118,6 +118,18 @@ it('says which setting of an AuthZEN service is wrong, before it is asked', asyn
   expect(service).not.toHaveBeenCalled();
 });
 
+it('asks a service on this machine over HTTP, and no other', async () => {
+  service.mockImplementation(async () => Response.json({ decision: true }));
+  for (const url of ['http://localhost:8080', 'http://127.0.0.1:8080']) {
+    const provider = authzenAccess((_env: { KEY: string }) => ({ url }));
+    // oxlint-disable-next-line no-await-in-loop -- each address belongs to one provider.
+    expect(await provider.evaluate(edit, contextOf())).toBe(true);
+  }
+  expect(service).toHaveBeenCalledTimes(2);
+  const elsewhere = authzenAccess((_env: { KEY: string }) => ({ url: 'http://localhost.example.test' }));
+  await expect(elsewhere.evaluate(edit, contextOf())).rejects.toThrow('HTTP one on this machine');
+});
+
 it('takes no address of Auth0 for an AuthZEN service, and says what asks Auth0 FGA', async () => {
   const ask = async (url: string) =>
     await authzenAccess((_env: { KEY: string }) => ({ url })).evaluate(edit, contextOf());

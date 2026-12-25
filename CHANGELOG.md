@@ -5,6 +5,8 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Changed, `authzenAccess` also takes the address of a service on this machine over HTTP, such as `http://localhost:8080`.
+
 Changed, `authzenAccess` refuses an address below `auth0.com` or `fga.dev`: Auth0 FGA does not speak AuthZEN, and `auth0Access` asks
 it. OpenID AuthZEN is a standard for asking who may do what. It is not Auth0, the company, whose entry is `/auth0`.
 [One table](docs/guides/access.md#name-the-resources-and-who-decides) says what to use with WorkOS, Auth0, Clerk or any AuthZEN

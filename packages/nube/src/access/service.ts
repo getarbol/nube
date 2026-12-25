@@ -1,5 +1,6 @@
 /** What a provider's entry asks its service with: one bounded JSON request that never follows a redirect. */
 import { readJsonResponse } from '../core/http/json';
+import { LOOPBACK_HOSTS } from '../core/http/origin';
 import { ProjectError, isRecord } from '../core/internal/checks';
 
 /** The largest answer read from a policy service: a page of a hundred people, each with all that it knows of them. */
@@ -17,12 +18,20 @@ class OutOfReachError extends ProjectError {
   override readonly name = 'OutOfReachError';
 }
 
-/** The base of a policy service's API, which must be HTTPS: the credential travels to it. */
+/** The base of a policy service's API, which is HTTPS unless it is on this machine: the credential travels to it. */
 export const serviceUrl = (url: string): string => {
   const parsed = URL.parse(url);
-  if (parsed?.protocol !== 'https:' || parsed.search || parsed.hash || parsed.username || parsed.password) {
+  const isLocal = parsed?.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname);
+  if (
+    !parsed ||
+    !(parsed.protocol === 'https:' || isLocal) ||
+    parsed.search ||
+    parsed.hash ||
+    parsed.username ||
+    parsed.password
+  ) {
     throw new ProjectError(
-      'A policy service is reached at an HTTPS URL without credentials, a query or a fragment.'
+      'A policy service is reached at an HTTPS URL without credentials, a query or a fragment, or at an HTTP one on this machine.'
     );
   }
   return parsed.href.replace(/\/$/, '');
