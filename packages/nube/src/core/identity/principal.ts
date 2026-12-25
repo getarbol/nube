@@ -29,6 +29,20 @@ export const CREDENTIALS = ['session', 'consent', 'machine', 'api_key'] as const
  * MCP client, the token of a `machine`, or an `api_key`. The same scopes may come by any of them.
  */
 export type Credential = (typeof CREDENTIALS)[number];
+/** What a caller of each kind presents: a person signs in or allows an application, a machine is a service, a key is either's. */
+const PRESENTED: Readonly<Record<Principal['actorKind'], readonly Credential[]>> = {
+  user: ['session', 'consent', 'api_key'],
+  service: ['machine', 'api_key'],
+};
+/** The credentials an operation can be called with: those it takes, of any when it states none, that its kinds of caller present. */
+export const usableCredentials = ({
+  credentials = CREDENTIALS,
+  actorKinds = ['user', 'service'],
+}: {
+  credentials?: readonly Credential[] | undefined;
+  actorKinds?: readonly Principal['actorKind'][] | undefined;
+}): Credential[] =>
+  credentials.filter((credential) => actorKinds.some((kind) => PRESENTED[kind].includes(credential)));
 /**
  * What a verified token grants: the principal without a request id, its scopes, for an OAuth token the client it was issued
  * to and, when who verified it can tell, what it is. Whether the caller is a person or a service is `actorKind` alone. A

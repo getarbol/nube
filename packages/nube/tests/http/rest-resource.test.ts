@@ -758,7 +758,7 @@ it('knows a bound machine for one, whatever the project maps', async () => {
     credential: 'session',
   });
   const statusOf = async (credentials: readonly Credential[]) => {
-    const app = application({ issuer: ISSUER, machine, principal }, ['service'], credentials);
+    const app = application({ issuer: ISSUER, machine, principal }, ['user', 'service'], credentials);
     return (await call(await accessToken(machineClaims), createHttpHandler(app, { basePath: '/api' })))
       .status;
   };

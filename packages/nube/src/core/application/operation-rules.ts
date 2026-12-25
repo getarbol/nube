@@ -12,7 +12,7 @@ import { isAttachmentSchema } from '../http/binary';
 import { isInputHeaderName, operationPathParameters } from '../http/paths';
 import { checkQueryFields, readsSingleFields } from '../http/query';
 import { pathParameterSchemas } from '../http/routes';
-import { CREDENTIALS } from '../identity/principal';
+import { CREDENTIALS, usableCredentials } from '../identity/principal';
 import { isRecord, isToolName, refuse } from '../internal/checks';
 import { schemaIds } from '../schemas/bundle';
 import { refuseMisplaced } from '../schemas/contract';
@@ -261,6 +261,18 @@ const checkScopes = (
   );
 };
 
+/** Who may call: a caller of the kinds an operation admits presents one of the credentials it takes. */
+const checkCallers = (name: string, op: OperationShape): void => {
+  // Both kinds together present every credential, so what nobody can call admits one of them alone.
+  const [whose, admitted, theirs] = op.actorKinds?.includes('service')
+    ? ["a person's", 'services', "'machine' or 'api_key'"]
+    : ["a service's", 'people', "'session', 'consent' or 'api_key'"];
+  refuse(
+    !usableCredentials(op).length,
+    `Operation "${name}": its credentials are ${whose} and its actorKinds admit ${admitted} alone, so nobody could call it. Remove actorKinds, since its credentials already say who calls, or list ${theirs} in credentials.`
+  );
+};
+
 /** An operation's `errors`: domain codes of the catalog. */
 const checkFailures = (name: string, op: OperationShape, errors: ErrorCatalog): void => {
   const definitions = Object.values(errors.definitions);
@@ -475,7 +487,7 @@ const checkTool = (name: string, op: OperationShape, { claimed, errors }: Operat
   // An MCP client sends only a token issued for this very server, which a session in a web app is not: "Token Handling",
   // https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization (read on 2026-12-25).
   refuse(
-    op.credentials?.every((credential) => credential === 'session'),
+    usableCredentials(op).every((credential) => credential === 'session'),
     `Operation "${name}": no MCP client presents a session, so nobody could call the tool ${mcp.name}. Add 'consent' to its credentials, for the applications a person allowed, or keep it on a route without mcp.`
   );
   checkToolInput(name, mcp.name, op.input);
@@ -526,6 +538,7 @@ export const checkOperation = (name: string, op: OperationShape, application: Op
   checkBinary(name, op);
   checkSchemas(name, op);
   checkScopes(name, op, application);
+  checkCallers(name, op);
   checkFailures(name, op, errors);
   checkFeatures(name, op, features);
   checkAccessRule(name, op, access);

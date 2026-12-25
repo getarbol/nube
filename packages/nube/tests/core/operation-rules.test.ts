@@ -332,6 +332,35 @@ describe('what a route can carry', () => {
   });
 });
 
+describe('who may call', () => {
+  it.each<[string, Fields, string]>([
+    [
+      'services with what a person presents',
+      { actorKinds: ['service'], credentials: ['session', 'consent'] },
+      "its credentials are a person's and its actorKinds admit services alone, so nobody could call it. Remove actorKinds, since its credentials already say who calls, or list 'machine' or 'api_key' in credentials.",
+    ],
+    [
+      'people with the token of a machine',
+      { actorKinds: ['user'], credentials: ['machine'] },
+      "its credentials are a service's and its actorKinds admit people alone, so nobody could call it. Remove actorKinds, since its credentials already say who calls, or list 'session', 'consent' or 'api_key' in credentials.",
+    ],
+  ])('refuses %s, whom nobody is', (_who, patch, sentence) => {
+    expect(() => buildRoute(patch)).toThrow(refusal(sentence));
+    expect(() => buildTool(patch)).toThrow(refusal(sentence));
+  });
+
+  it.each<Fields>([
+    { actorKinds: ['service'], credentials: ['session', 'machine'] },
+    { actorKinds: ['user'], credentials: ['machine', 'consent'] },
+    { actorKinds: ['user', 'service'], credentials: ['machine'] },
+    // An API key is a person's or an organization's.
+    { actorKinds: ['user'], credentials: ['api_key'] },
+    { actorKinds: ['service'], credentials: ['api_key'] },
+  ])('admits %j, which somebody presents', (patch) => {
+    expect(() => buildRoute(patch)).not.toThrow();
+  });
+});
+
 describe('what a tool can be', () => {
   it('refuses a name some hosts do not take, and events, which only a route sends', () => {
     expect(() => buildRoute({ mcp: 'ListNotes' })).toThrow(
@@ -349,6 +378,10 @@ describe('what a tool can be', () => {
       "no MCP client presents a session, so nobody could call the tool list_notes. Add 'consent' to its credentials, for the applications a person allowed, or keep it on a route without mcp.";
     expect(() => buildTool({ credentials: ['session'] })).toThrow(refusal(sentence));
     expect(() => buildRoute({ mcp: 'list_notes', credentials: ['session'] })).toThrow(refusal(sentence));
+    // A machine is no person, so a session is all that is left.
+    expect(() => buildTool({ actorKinds: ['user'], credentials: ['session', 'machine'] })).toThrow(
+      refusal(sentence)
+    );
     expect(() => buildRoute({ credentials: ['session'] })).not.toThrow();
     expect(() => buildTool({ credentials: ['session', 'consent'] })).not.toThrow();
   });

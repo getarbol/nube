@@ -230,9 +230,13 @@ export default defineAuth({
 });
 ```
 
-The build refuses a tool for a `session` alone: an MCP client presents only
-[tokens issued for the server](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#token-handling),
-so nobody could call it.
+The build refuses a contract that nobody could call:
+
+- One whose `actorKinds` leave out everybody who presents its `credentials`. A session and a consent are a person's and the token
+  of a machine is a service's, so `actorKinds: ['service']` with `credentials: ['session']` admits nobody. Leave `actorKinds`
+  out: `credentials` already says who calls. State both for an API key, which may be of either.
+- A tool for a `session` alone. An MCP client presents only
+  [tokens issued for the server](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#token-handling).
 
 ## What the handler receives
 

@@ -152,7 +152,8 @@ MCP and when a task runs; `tools/list` does not show it the tool, the OpenAPI do
 and the log says `credential`. The span of a call says why its credential was refused too, as `nube.reason`, a task's included.
 `workosAuth` says of each caller whether it presented a `session`, a `consent`, the token of a `machine` or an `api_key`;
 `principalOf` says `machine` of a client that acts for itself; a verifier of yours states `credential` in its answer. An operation
-that asks refuses a caller of whom nobody says it. A handler reads `authority.credential`. See
+that asks refuses a caller of whom nobody says it. A handler reads `authority.credential`. The build refuses what nobody could call:
+a tool for a session alone, or `actorKinds: ['service']` with `credentials: ['session']`. See
 [Choose what a caller may present](docs/guides/authentication-and-scopes.md#choose-what-a-caller-may-present).
 
 Breaking, `/workos` no longer exports `credentialOf` and `WorkosCredential`. Where a handler compared `credentialOf(claims)`, state
