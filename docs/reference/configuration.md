@@ -89,12 +89,12 @@ its HTTP API; see [Bindings](../guides/bindings.md#other-workers). An environmen
 `vite` takes what the project adds to [Vite+'s configuration](https://viteplus.dev/config/), such as `server`,
 `test` or `run`:
 
-| Option         | Default                     | What it sets                                                                                                             |
-| -------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `vite.plugins` | None                        | Plugins that run after Nube's, TanStack Router's, React's and Cloudflare's. A React plugin here replaces the default one |
-| `vite.lint`    | `@arbol-ai/nube/oxlint`     | The project's own lint configuration, [extended from the preset](../guides/lint-and-format.md#extend-a-preset)           |
-| `vite.fmt`     | `@arbol-ai/nube/oxfmt`      | The project's own format configuration                                                                                   |
-| `vite.staged`  | `{ '*': 'vp check --fix' }` | What the pre-commit hook runs on staged files                                                                            |
+| Option         | Default                     | What it sets                                                                                                                                                                                                                                                                                                                                      |
+| -------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vite.plugins` | None                        | Plugins that run after Nube's, TanStack Router's, React's and Cloudflare's. A React plugin here replaces the default one. One instance serves the browser and the Worker, in `vp build` as in `vp dev`: [keep what a plugin knows of each by `this.environment`](https://vite.dev/guide/api-environment-plugins#per-environment-state-in-plugins) |
+| `vite.lint`    | `@arbol-ai/nube/oxlint`     | The project's own lint configuration, [extended from the preset](../guides/lint-and-format.md#extend-a-preset)                                                                                                                                                                                                                                    |
+| `vite.fmt`     | `@arbol-ai/nube/oxfmt`      | The project's own format configuration                                                                                                                                                                                                                                                                                                            |
+| `vite.staged`  | `{ '*': 'vp check --fix' }` | What the pre-commit hook runs on staged files                                                                                                                                                                                                                                                                                                     |
 
 ## Worker settings Nube defaults
 

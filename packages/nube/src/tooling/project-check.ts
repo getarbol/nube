@@ -11,7 +11,6 @@ import type { OperationShape } from '../core/application/manifest';
 import { isRecord } from '../core/internal/checks';
 import { walkSchema } from '../core/schemas/bundle';
 import { wireInput } from '../core/schemas/input';
-import { loadProject } from './contract';
 import { assertValidOpenApi } from './openapi';
 
 /** The paths of the public fields of `schema` without a description. */
@@ -65,9 +64,8 @@ const shown = (name: string, { title, description, http, mcp, input, output, eve
  * the source shows, such as an unscoped tenant query, is the Nube oxlint preset's to report, in `vp lint`.
  */
 export const checkProject = async (directory: string, mode: string) => {
-  const prepared = await prepareConfiguredProject(directory, mode);
+  const { project: prepared, app } = await prepareConfiguredProject(directory, mode);
   const { forbiddenWords } = prepared;
-  const { app } = await loadProject(prepared);
   const document = JSON.parse(readFileSync(join(prepared.directory, '.nube/openapi.json'), 'utf-8'));
   await assertValidOpenApi('openapi.json', document);
   const operations = Object.entries(app.operations).map(([name, operation]) => {

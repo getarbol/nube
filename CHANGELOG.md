@@ -204,6 +204,16 @@ Changed, the `test` script of a new project is `vp test run --passWithNoTests`. 
 itself: write yours the same way, and each run saves one to two seconds, or five with 400 operations. `typecheck` still prepares,
 since `tsc` generates nothing.
 
+Changed, `nube prepare`, `nube check`, `vp dev` and `vp build` evaluate the modules of an application as one, and each command once.
+Vite answered them one at a time, `nube check` evaluated them twice and a build three times. With 100 pages and as many routes
+`nube check` takes 1.5 seconds in place of 2.9, and `vp build` 3.2 in place of 5.9. A project that cannot be evaluated as one
+still is, module by module, and a warning says why. A refusal is read the same.
+
+Changed, `vp build` builds the browser and the Worker with one configuration, Vite's `builder.sharedConfigBuild`, so a plugin in
+`vite.plugins` is one instance for both, as it is under `vp dev`. One that keeps something of each build keeps it
+[by `this.environment`](https://vite.dev/guide/api-environment-plugins#per-environment-state-in-plugins), and reads
+`this.environment.config.build`: `config.build` is the browser's.
+
 Changed, the web client types each route from the file that declares it, where it read the type of the whole application for each
 one: the type check no longer grows with the square of the project. With 1,000 pages and as many routes `tsc` takes 13 seconds in
 place of 19, and after an edit `tsc --incremental` takes 1.6 in place of 6.6. `createClient`, `Api`, `Input` and `Output` of
@@ -212,6 +222,9 @@ place of 19, and after an edit `tsc --incremental` takes 1.6 in place of 6.6. `c
 Breaking, `/client` no longer exports `clientFor`, `ClientInput`, `ClientManifest`, `OperationName`, `ReadOperationName`,
 `OperationInput` and `OperationOutput`, which the generated client used. Write `Input<'createNote'>` and `Output<'listNotes'>`, of
 `#nube/client`.
+
+Fixed, what a module throws while `vp build` or `vp dev` loads the application is said with its line in the source. It was the line
+of the code Vite makes of it, some lines below.
 
 Fixed, a page can call `api.operationTasks.get` and `api.operationTasks.cancel`, the routes Nube adds to an application with a `task`.
 They were served, and typed as `never`.

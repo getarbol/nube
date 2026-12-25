@@ -63,14 +63,14 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) =>
   let prepared: PreparedProject;
   /** The files that got a development token as the server started. */
   let tokenFiles: string[] = [];
-  /** Whether a build already started from what `config` prepared, so the next one of `--watch` prepares again. */
-  let started = false;
+  /** The environments already built: `--watch` builds one again from what the files say then. */
+  const built = new Set<string>();
   /** The last file change, which Vite reports once for each of its environments. */
   let change: { timestamp: number; result: Promise<{ restart: boolean; changed: boolean }> } | undefined;
 
   const prepare = async () => {
     const previous = prepared;
-    prepared = await generateProject(root, options, phase, environment);
+    ({ prepared } = await generateProject(root, options, phase, environment));
     const restart = workerShape(previous) !== workerShape(prepared);
     return { restart, changed: prepared.changed };
   };
@@ -89,11 +89,14 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) =>
       environment = environmentName(phase, mode);
       const token = phase === 'development' && !process.env.VITEST && developmentToken(options);
       tokenFiles = token ? ensureDevelopmentToken(root, token.binding, servesWebApp(root)) : [];
-      prepared = await generateProject(root, options, phase, environment);
+      ({ prepared } = await generateProject(root, options, phase, environment));
       deploy({
         worker: workerConfig(root, options, prepared, { phase, environment }),
         containers: containerConfigs(root, options, environment),
       });
+      // The browser and the Worker are built with this configuration. Vite would resolve it again for each, and prepare the
+      // project again with it: three times in all.
+      return { builder: { sharedConfigBuild: true } };
     },
     /** Points a person at Cloudflare's Local Explorer, whose own hint only a coding agent is shown. */
     configureServer(server) {
@@ -123,10 +126,11 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) =>
       };
     },
     async buildStart() {
-      if (started && this.meta.watchMode && this.environment.mode === 'build') {
+      const { name } = this.environment;
+      if (built.has(name)) {
         await prepare();
       }
-      started = true;
+      built.add(name);
       // Watching the project root would also observe generated output and can loop in build --watch.
       const directories = PROJECT_DIRECTORIES.map((directory) => join(root, directory));
       for (const path of [...prepared.files, ...directories.filter((directory) => existsSync(directory))]) {

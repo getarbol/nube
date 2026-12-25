@@ -5,7 +5,8 @@
 import { existsSync, readFileSync, writeFileSync, lstatSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { normalizePath, runnerImport } from 'vite';
+import { build, normalizePath, runnerImport } from 'vite';
+import type { InlineConfig, Plugin, Rolldown } from 'vite';
 
 import type { AppManifest, OperationShape } from '../core/application/manifest';
 import { operationScopes } from '../core/application/manifest';
@@ -35,8 +36,6 @@ const emit = (root: string, name: string, content: string) => {
 
 /** An application of any project. */
 type Application = AppManifest<unknown, unknown, Record<string, OperationShape>>;
-/** What loading a project answers. */
-type ResolvedProject = { app: Application };
 /** What loading an application needs of its preparation. */
 type LoadedFrom = Pick<PreparedProject, 'directory' | 'operations'>;
 
@@ -68,23 +67,67 @@ const located = (error: unknown, { directory, operations }: LoadedFrom): unknown
   return refusal;
 };
 
-/** Evaluates the application `.nube/app.ts` composes, in Node, with the project's own modules. */
-export const loadProject = async (prepared: LoadedFrom): Promise<ResolvedProject> => {
+/** The code of a project's modules as one, which imports the packages they import. */
+const bundled = async (entry: string, options: InlineConfig): Promise<string> => {
+  // As `runnerImport` reads them: for development, unless the process says otherwise, and with no `.env` file.
+  process.env.NODE_ENV ??= 'development';
+  const built = await build({
+    ...options,
+    mode: 'development',
+    envDir: false,
+    ssr: { external: true },
+    build: {
+      ssr: entry,
+      write: false,
+      target: 'esnext',
+      rolldownOptions: { treeshake: false, output: { codeSplitting: false } },
+    },
+  });
+  const [{ code }] = (built as Rolldown.RolldownOutput).output;
+  return code;
+};
+
+/**
+ * Evaluates the application `.nube/app.ts` composes, in Node, with the project's own modules. They are evaluated as one:
+ * Vite answers one module at a time, which for a thousand routes takes several times what evaluating them does. When that
+ * fails they are evaluated one by one, which says the file and the line of what is wrong.
+ */
+export const loadProject = async (prepared: LoadedFrom): Promise<Application> => {
   const { directory: root } = prepared;
-  const options = {
+  const options: InlineConfig = {
     root,
-    configFile: false as const,
-    logLevel: 'silent' as const,
+    configFile: false,
+    logLevel: 'silent',
     resolve: {
       alias: { 'cloudflare:workers': workersStandIn() },
     },
   };
+  const evaluate = async (module: string, plugins: Plugin[] = []): Promise<Application> => {
+    const loaded = await runnerImport<{ app: Application }>(module, { ...options, plugins });
+    return loaded.module.app;
+  };
+  const entry = join(root, '.nube/app.ts');
+  const whole = normalizePath(join(root, '.nube/application.mjs'));
+  let failure: unknown;
   try {
-    const { module } = await runnerImport<ResolvedProject>(join(root, '.nube/app.ts'), options);
-    return module;
+    // Nobody reads the lines of this module, so it says that it has no source map: making one takes a tenth of the time.
+    const source = { code: await bundled(entry, options), map: { mappings: '' } as const };
+    return await evaluate(whole, [
+      { name: 'nube:application', load: (id) => (id === whole ? source : undefined) },
+    ]);
   } catch (error) {
-    throw located(error, prepared);
+    failure = error;
   }
+  // A stack says the lines of the source while source maps are on, and Vite turns off those it turned on before this reads it.
+  process.setSourceMapsEnabled(true);
+  const app = await evaluate(entry).catch((error: unknown) => {
+    throw located(error, prepared);
+  });
+  const reason = failure instanceof Error ? failure.message : String(failure);
+  console.warn(
+    `nube: the application takes longer to load, module by module, because as one it fails: ${reason}`
+  );
+  return app;
 };
 
 /** The keywords that explain a schema to people and agents, which no rule of a form reads. */
@@ -164,10 +207,13 @@ const clientModule = (contract: string, routes: readonly CalledRoute[]): string 
   return source.join('\n');
 };
 
-/** The emitted modules contain only public contract data and type-only imports of the Worker. */
-export const generateContract = async (prepared: PreparedProject): Promise<void> => {
+/**
+ * Writes what follows from the application of a project, and answers the application. The emitted modules contain only
+ * public contract data and type-only imports of the Worker.
+ */
+export const generateContract = async (prepared: PreparedProject): Promise<Application> => {
   const { directory: root, basePath: base, webApp: web } = prepared;
-  const { app } = await loadProject(prepared);
+  const app = await loadProject(prepared);
   const document = createOpenApi(base ? { ...app, origin: `${app.origin}${base}` } : app);
   emit(root, 'openapi.json', `${JSON.stringify(document, null, 2)}\n`);
   // Every route, published or not: the project's own reference, which the Worker never serves.
@@ -185,7 +231,7 @@ export const generateContract = async (prepared: PreparedProject): Promise<void>
   );
   emit(root, 'errors.ts', `export const messages = ${JSON.stringify(messages)} as const;\n`);
   if (!web) {
-    return;
+    return app;
   }
   const files = new Map(prepared.operations.map(({ route, file }) => [route, file]));
   const routes: CalledRoute[] = [];
@@ -234,4 +280,5 @@ export const generateContract = async (prepared: PreparedProject): Promise<void>
     }
   }
   emit(root, 'client.ts', clientModule(JSON.stringify({ groups, problems, base }), routes));
+  return app;
 };

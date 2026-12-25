@@ -23,11 +23,10 @@ export interface OpenApiFile {
 
 /** The build contract. A synthetic request would give Previews a localhost server URL. */
 const projectDocument = async (directory: string, mode = 'production'): Promise<Record<string, unknown>> => {
-  const { directory: root } = await prepareConfiguredProject(directory, mode);
-  const document = JSON.parse(readFileSync(join(root, '.nube', OPENAPI_FILE), 'utf-8')) as Record<
-    string,
-    unknown
-  >;
+  const { project } = await prepareConfiguredProject(directory, mode);
+  const document = JSON.parse(
+    readFileSync(join(project.directory, '.nube', OPENAPI_FILE), 'utf-8')
+  ) as Record<string, unknown>;
   if (!operationCount(document)) {
     throw new Error(
       'No route is published, so the Worker serves no OpenAPI document: add openapi: true to each route the document lists.'

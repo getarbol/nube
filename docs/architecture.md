@@ -28,13 +28,14 @@ Give each [recovery](../.agents/skills/nube/references/operations.md) its own er
    under `.nube/`.
 3. The build reads the application with a stand-in for Worker runtime classes. Module top
    levels must be safe to import without credentials or network access. Open connections
-   only inside calls. It checks every rule of the application here, and the Worker it
+   only inside calls. The project's modules are evaluated as one, and one by one when that fails, to say the file
+   and the line of what is wrong. The build checks every rule of the application here, and the Worker it
    bundles does not check them again: Cloudflare gives a Worker
    [one second of CPU to start](https://developers.cloudflare.com/workers/platform/limits/#worker-startup-time), and
    refuses the deployment with error 10021 past it.
 4. The application supplies the OpenAPI document of its published routes, operation pages, permission and
    failure inventories, and the data the browser client needs. Vite bundles server and
-   browser separately.
+   browser separately, with one configuration and one instance of each plugin.
 
 ## During a call
 

@@ -1,5 +1,8 @@
-/** Loading a project's application: the file a refusal or an exception names, and the rules of an input the browser takes. */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+/**
+ * Loading a project's application: as one module, the file and the line a refusal or an exception names, and the rules of
+ * an input the browser takes.
+ */
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -11,6 +14,7 @@ import { inputRules, loadProject } from '../../src/tooling/contract';
 const directories: string[] = [];
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
   for (const directory of directories.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -29,6 +33,36 @@ const project = (files: Record<string, string>) => {
   ];
   return { directory, operations };
 };
+
+const SOURCE = join(import.meta.dirname, '../../src');
+
+/** A project with one route: the lines of its file before the contract, and the fields of the contract besides the usual. */
+const notes = (lines = '', fields = ''): Record<string, string> => ({
+  'package.json': '{"type":"module","imports":{"#lib/*":"./lib/*.ts"}}',
+  '.nube/app.ts': `import { nube, standardErrors } from ${JSON.stringify(join(SOURCE, 'index.ts'))};
+import { bindRoute } from ${JSON.stringify(join(SOURCE, 'bind/index.ts'))};
+import route from '../routes/v1/notes/$noteId.get';
+
+const base = nube({
+  name: 'notes', namespace: 'notes', title: 'Notes', version: '1', origin: 'https://notes.example.test',
+  tokens: {}, errors: standardErrors,
+});
+export const app = base
+  .mount(bindRoute(base, route, { method: 'GET', path: '/v1/notes/{noteId}', name: 'getNote' }))
+  .build();
+`,
+  'lib/titles.ts': 'export const title = (text: string) => text.trim();\n',
+  'routes/v1/notes/$noteId.get.ts': `import { defineHandler, t } from ${JSON.stringify(join(SOURCE, 'index.ts'))};
+${lines}
+export default defineHandler({
+  description: 'Read a note.',
+  permissions: ['notes:notes:read'],
+  input: { noteId: t.String() },
+  output: { title: t.String() },
+  handler: () => ({ title: 'Groceries' }),${fields}
+});
+`,
+});
 
 /** What loading the project throws. */
 const refusal = async (files: Record<string, string>): Promise<Error> => {
@@ -62,6 +96,57 @@ it('names the file whose own code throws, and keeps the original error for NUBE_
 it('says nothing of a file it does not know', async () => {
   const { message } = await refusal({ '.nube/app.ts': `throw new TypeError('The namespace is reserved.');` });
   expect(message).toBe('The namespace is reserved.');
+});
+
+const ROUTE = 'routes/v1/notes/$noteId.get.ts';
+
+it.each([
+  [
+    'a contract that is wrong',
+    notes('', "\n  errors: ['NOTE_LOCKED'],"),
+    `${ROUTE}: Operation "getNote": NOTE_LOCKED`,
+  ],
+  ['a module that throws', notes("throw new Error('No titles.');"), `${ROUTE}: No titles.`],
+  ['a syntax error', notes('const title = ;'), `${ROUTE}:2:15`],
+  [
+    'an import that does not exist',
+    notes("import '#lib/missing';"),
+    `'#lib/missing' imported from '${ROUTE}'`,
+  ],
+])('says where %s is', async (_, files, place) => {
+  const { stack } = await refusal(files);
+  expect(stack).toContain(place);
+});
+
+it('evaluates a project as one module, with its packages: of either kind, and of its workspace', async () => {
+  const warn = vi.spyOn(console, 'warn');
+  const lines = `import { title } from 'titles';
+import { longest } from 'limits';
+import { order } from 'shipping/contract';`;
+  const prepared = project({
+    ...notes(lines, '\n  title: title(order.name).slice(0, longest),'),
+    'node_modules/titles/package.json': '{"type":"module","exports":"./index.js"}',
+    'node_modules/titles/index.js': 'export const title = (text) => text.trim();\n',
+    'node_modules/limits/package.json': '{"main":"index.cjs"}',
+    'node_modules/limits/index.cjs': 'exports.longest = 5;\n',
+    'packages/shipping/package.json': '{"type":"module","exports":{"./contract":"./contract.ts"}}',
+    'packages/shipping/contract.ts': "export const order: { name: string } = { name: ' Orders ' };\n",
+  });
+  symlinkSync('../packages/shipping', join(prepared.directory, 'node_modules/shipping'), 'dir');
+  const { operations } = await loadProject(prepared);
+  expect(operations.getNote?.title).toBe('Order');
+  expect(warn).not.toHaveBeenCalled();
+});
+
+it('evaluates module by module a project it cannot as one, and says why', async () => {
+  const warn = vi.spyOn(console, 'warn').mockReturnValue();
+  const { operations } = await loadProject(
+    project(notes("import { subtitle } from '#lib/titles';\nexport const late = () => subtitle;"))
+  );
+  expect(operations.getNote?.title).toBe('Read a note');
+  expect(warn).toHaveBeenCalledExactlyOnceWith(
+    expect.stringMatching(/module by module, because as one it fails: .*"subtitle" is not exported by/s)
+  );
 });
 
 it('gives the browser the rules of an input without the words about them', () => {

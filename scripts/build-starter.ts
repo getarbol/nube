@@ -4,7 +4,7 @@
  * browser, generated contracts and the routes `nube gen` writes.
  */
 import { strict as assert } from 'node:assert';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -56,6 +56,14 @@ try {
     assert.ok(!code.some((text) => text.includes(developmentToken)));
   };
   checkSignIn('Nobody can sign in yet');
+  // A sound project is evaluated as one module, and warns when it is not: `orders` imports a package of its workspace.
+  for (const project of [join(workspace, 'apps/workspace'), billing, cwd, resolve('examples/orders')]) {
+    const { status, stderr } = spawnSync('bun', ['x', 'nube', 'prepare'], {
+      cwd: project,
+      encoding: 'utf-8',
+    });
+    assert.deepEqual({ status, stderr }, { status: 0, stderr: '' });
+  }
   // The first test the skill gives a project runs as it is, and its command generates what it imports.
   cpSync(
     resolve('.agents/skills/nube/assets/greetings.test.ts.template'),
@@ -130,7 +138,11 @@ export const logins = workosLogins({
 `
   );
   const cli = (...args: string[]) =>
-    execFileSync('node', ['node_modules/@arbol-ai/nube/bin/nube.js', ...args], { cwd, encoding: 'utf-8' });
+    execFileSync('node', ['node_modules/@arbol-ai/nube/bin/nube.js', ...args], {
+      cwd,
+      encoding: 'utf-8',
+      env: { ...process.env, NUBE_DEBUG: '1' },
+    });
   assert.match(cli('prepare', '--mode', 'preview'), /for preview:/);
   assert.equal(JSON.parse(cli('prepare', '--mode', 'preview', '--json')).mode, 'preview');
   cli('openapi', '--mode', 'preview');
@@ -183,6 +195,13 @@ export const logins = workosLogins({
     () => cli('check'),
     /task-lists\/index\.post\.ts: Operation "createTaskList": invalidates names/
   );
+  // What a module throws is said with its line.
+  writeFileSync(
+    created,
+    contractText.replace('export default', "throw new Error('No lists.');\nexport default")
+  );
+  const thrown = contractText.split('\n').findIndex((line) => line.startsWith('export default')) + 1;
+  assert.throws(() => cli('check'), new RegExp(`task-lists/index\\.post\\.ts:${thrown}:7`));
   writeFileSync(created, contractText);
   assert.equal(JSON.parse(cli('check', '--json')).routes.length, 9);
   typecheck();

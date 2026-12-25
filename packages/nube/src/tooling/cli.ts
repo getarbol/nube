@@ -184,7 +184,7 @@ const skills = async ([directory = '.']: readonly string[]): Promise<Report> => 
 /** `nube prepare` */
 const prepare = async ([directory = '.']: readonly string[], { mode }: Flags): Promise<Report> => {
   const { prepareConfiguredProject } = await import('../config/project');
-  const details = await prepareConfiguredProject(directory, mode);
+  const { project: details } = await prepareConfiguredProject(directory, mode);
   const state = details.changed ? 'Prepared' : 'Kept';
   return { details, sentence: `${state} .nube/ for ${details.mode}: ${modules(details.modules)}.` };
 };
