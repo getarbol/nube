@@ -142,8 +142,10 @@ export default defineHandler({
 The agent reads `hasMore` and asks for the next page with the last item's id as `startingAfter`, as a
 client does. Each item carries `object`, so the agent tells a note from an invoice without knowing which
 tool answered. The result is `structuredContent`, checked against `outputSchema`, and the same JSON as
-text for clients that read only text. A failure is a tool error (`isError: true`) whose text is the
-problem details, with its `code` and `retryable`.
+text for clients that read only text. A failure is a tool error (`isError: true`) whose text is
+its `code`, `message`, `retryable` and `data` as JSON, such as the `issues` to correct of an `INVALID_INPUT`. An agent reads the
+data [HTTP answers only with `publicData`](../reference/standard-errors.md#input-corrections), so `.build()` refuses a tool that
+may answer data marked `secret: true`.
 
 `.build()` checks the output of every tool and refuses what an agent or its client cannot use:
 

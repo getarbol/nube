@@ -410,6 +410,15 @@ const checkRoute = (name: string, op: OperationShape, routes: Set<string>): void
   routes.add(route);
 };
 
+/** The code of an error the operation may answer whose data marks a field `secret: true`. */
+const secretFailure = (op: OperationShape, errors: ErrorCatalog): string | undefined =>
+  Object.values(errors.definitions).find(
+    ({ code, dataSchema }) =>
+      dataSchema !== undefined &&
+      holdsSecrets(dataSchema) &&
+      (op.errors === undefined || STANDARD_CODES.has(code) || op.errors.includes(code))
+  )?.code;
+
 /**
  * What a task keeps until it expires, its result or its failure, which marks nothing secret. The store answers a failure
  * under the generic schema, which carries no mark: capture could not leave a marked field of its data out.
@@ -422,15 +431,10 @@ const checkTask = (name: string, op: OperationShape, errors: ErrorCatalog): void
     holdsSecrets(op.output),
     `Operation "${name}": a task keeps its result until it expires, so its output marks nothing secret: true.`
   );
-  const leaking = Object.values(errors.definitions).find(
-    ({ code, dataSchema }) =>
-      dataSchema !== undefined &&
-      holdsSecrets(dataSchema) &&
-      (op.errors === undefined || STANDARD_CODES.has(code) || op.errors.includes(code))
-  );
+  const leaking = secretFailure(op, errors);
   refuse(
     leaking,
-    `Operation "${name}": a task keeps its failure until it expires, so the data of ${leaking?.code} marks nothing secret: true.`
+    `Operation "${name}": a task keeps its failure until it expires, so the data of ${leaking} marks nothing secret: true.`
   );
 };
 
@@ -443,8 +447,9 @@ const areAlternatives = (one: OperationShape, other: OperationShape): boolean =>
   hides(one, other) || hides(other, one);
 
 /** The MCP tool an operation is: a name every host takes and no other tool has, and what agents and models can use. */
-const checkTool = (name: string, op: OperationShape, tools: Map<string, OperationShape[]>): void => {
+const checkTool = (name: string, op: OperationShape, { claimed, errors }: OperationApplication): void => {
   const { mcp } = op;
+  const { tools } = claimed;
   if (!mcp) {
     return;
   }
@@ -460,6 +465,11 @@ const checkTool = (name: string, op: OperationShape, tools: Map<string, Operatio
   tools.set(mcp.name, [...namesakes, op]);
   checkToolInput(name, mcp.name, op.input);
   checkToolOutput(name, mcp.name, op.input, op.output);
+  const leaking = secretFailure(op, errors);
+  refuse(
+    leaking,
+    `Operation "${name}": an agent reads the data of a tool's failure, so that of ${leaking} marks nothing secret: true.`
+  );
 };
 
 /**
@@ -506,6 +516,6 @@ export const checkOperation = (name: string, op: OperationShape, application: Op
   checkAccessRule(name, op, access);
   checkRoute(name, op, claimed.routes);
   checkTask(name, op, errors);
-  checkTool(name, op, claimed.tools);
+  checkTool(name, op, application);
   checkMeter(name, op, meter);
 };

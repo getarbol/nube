@@ -39,7 +39,8 @@ status.
 | `retryable` | Clients       | Whether repeating the same request may succeed. Respect `Retry-After` when present.                                                  |
 | `requestId` | Support       | The id `X-Request-Id` repeats, and the one the service's logs and traces carry.                                                      |
 | `detail`    | Developers    | What to do next, when the framework knows: send a token, the scope a token lacks, the methods a route allows. Never shown to people. |
-| `errors`    | Forms         | `INVALID_INPUT` only: one entry per field to correct.                                                                                |
+| `errors`    | Forms         | One entry per field to correct, of an `INVALID_INPUT` or an error of yours that [says so](standard-errors.md#input-corrections).     |
+| `data`      | Clients       | The data of an error that says `publicData: true`.                                                                                   |
 | `features`  | Clients       | `FEATURE_NOT_ENABLED` only: the slugs of the required features the organization has not enabled.                                     |
 
 A JSON body is `application/json`. A request with no body and no `Content-Type` is the empty input
@@ -79,8 +80,8 @@ single error code references a reusable response. Multiple codes for a status us
 
 `/api/llms.txt` links to `/api/operations/<operationId>.md`. The build writes the same
 documents under `.nube/` with `permissions.md`, the scopes each operation requires, and
-`errors.json`. MCP uses Streamable HTTP at `/mcp` and preserves operation failures as tool
-errors.
+`errors.json`. MCP uses Streamable HTTP at `/mcp`, and a failure is a
+[tool error](../guides/mcp.md#answer-what-an-agent-can-use).
 
 ## Discovery
 

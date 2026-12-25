@@ -49,6 +49,9 @@ whole, so the OpenAPI document writes a named schema in place where it is a part
 
 Added, an error's `dataSchema` takes its fields alone, as `input` and `output` do: `dataSchema: { issues: FieldIssues }`.
 
+Fixed, a build refuses a tool that may answer an error whose data is marked `secret: true`, as it refused a task and an error
+with `publicData`: an agent reads the data of a failure, which HTTP keeps to itself.
+
 Changed, a route that answers a file states `output: Attachment` alone: `http: { response: 'attachment' }` is no longer needed
 beside it. See [Files](docs/guides/files.md), which now shows how to take a file and how to answer one.
 
