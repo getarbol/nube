@@ -15,8 +15,8 @@ import { checkAccessToken, isJwtShaped, namesIssuer, principalOf } from './acces
 import type { AccessTokenPolicy } from './access-tokens';
 import { httpsIdentifier } from './oauth';
 import type { OAuthResource } from './oauth';
-import { TokenPrincipal } from './principal';
-import type { Admitted, Claims, Principal } from './principal';
+import { TokenPrincipal, takesCredential } from './principal';
+import type { Admitted, Claims, Credential, Principal } from './principal';
 import { matchesScopes, sharedGrants } from './scopes';
 import type { ScopeMatch } from './scopes';
 
@@ -257,14 +257,23 @@ export const presentedToken = (request: Request) => {
 const refusals = new WeakMap<Failure, string>();
 
 /**
- * Refuses a credential: `scope` for one that lacks what the request needs, `missing` for none, `opaque` for one that is
- * no JWT where the application has no `apiKey`, `caller` when it names nobody, and otherwise what its token fails.
+ * Refuses a credential that names no caller: `missing` for none, `opaque` for one that is no JWT where the application has
+ * no `apiKey`, `caller` when it names nobody, and otherwise what its token fails.
  */
 const refused = (reason: string): Result<never, Failure> => {
-  const failure =
-    reason === 'scope' ? standardErrors.forbidden.create() : standardErrors.unauthorized.create();
+  const failure = standardErrors.unauthorized.create();
   refusals.set(failure, reason);
   return err(failure);
+};
+
+/**
+ * Forbids a request to a caller it knows: `scope` when a scope is missing, and `credential` when the operation takes others,
+ * which no scope changes.
+ */
+export const forbiddenFor = (reason: 'scope' | 'credential'): Failure => {
+  const failure = standardErrors.forbidden.create();
+  refusals.set(failure, reason);
+  return failure;
 };
 
 /**
@@ -375,7 +384,7 @@ const narrowMachine = (grant: TokenPrincipal, mapped: TokenPrincipal | null) => 
   ) {
     return null;
   }
-  return { ...mapped, scopes: sharedGrants(mapped.scopes, grant.scopes) };
+  return { ...mapped, scopes: sharedGrants(mapped.scopes, grant.scopes), credential: 'machine' as const };
 };
 
 /** What a request has to grant to be admitted. */
@@ -386,6 +395,8 @@ export interface AdmissionRequirement {
   scopeMatch?: ScopeMatch | undefined;
   /** The kinds of principal the operation admits. A machine token needs `service` among them. */
   actorKinds?: readonly Principal['actorKind'][] | undefined;
+  /** What a caller may present: any credential when the operation states none. */
+  credentials?: readonly Credential[] | undefined;
 }
 
 /** Whether a machine token may be used at all: only on a scoped HTTP operation that names services. */
@@ -398,10 +409,15 @@ const admitsMachines = (
 };
 
 /** Whether granted scopes meet a requirement. */
-const grantsBy = ({ scope, scopeMatch = 'any' }: AdmissionRequirement) => {
-  const accepted = typeof scope === 'string' ? [scope] : scope;
-  return (scopes: readonly string[]): boolean =>
-    accepted === false || matchesScopes(accepted, scopes, scopeMatch);
+const grants = ({ scope, scopeMatch = 'any' }: AdmissionRequirement, scopes: readonly string[]): boolean =>
+  scope === false || matchesScopes(typeof scope === 'string' ? [scope] : scope, scopes, scopeMatch);
+
+/** Admits a caller that meets a requirement. Its credential goes first: no scope would admit another. */
+const admitTo = (requirement: AdmissionRequirement, caller: Admitted): Result<Admitted, Failure> => {
+  if (!takesCredential(requirement, caller)) {
+    return err(forbiddenFor('credential'));
+  }
+  return grants(requirement, caller.scopes) ? ok(caller) : err(forbiddenFor('scope'));
 };
 
 /**
@@ -409,7 +425,7 @@ const grantsBy = ({ scope, scopeMatch = 'any' }: AdmissionRequirement) => {
  * no caller refuses the credential, and the log says which of its fields is wrong: whoever presents it cannot correct it.
  */
 const strictAdmission =
-  (admits: (scopes: readonly string[]) => boolean) =>
+  (requirement: AdmissionRequirement) =>
   (answered: unknown, claims?: Claims): Result<Admitted, Failure> => {
     if (answered === null || answered === undefined) {
       return refused('caller');
@@ -421,11 +437,7 @@ const strictAdmission =
       return refused('caller');
     }
     const caller = answered as TokenPrincipal;
-    if (!admits(caller.scopes)) {
-      return refused('scope');
-    }
-    const admitted: Admitted = claims ? { ...caller, claims } : caller;
-    return ok(admitted);
+    return admitTo(requirement, claims ? { ...caller, claims } : caller);
   };
 
 /** Admits callers by the token their request presents: `verify`, for tests, stands in for the issuer's check. */
@@ -453,6 +465,7 @@ export const createTokenAuthorization = <E>(
       organizationId: development.organizationId ?? 'local-development',
       scopes: [...context.applicationScopes],
       clientId: 'local-development',
+      credential: 'session',
     };
     return developer;
   };
@@ -516,7 +529,7 @@ export const createTokenAuthorization = <E>(
       : undefined;
     const admission = await admitAnswered(
       () => verifier(token, { ...context, expected }),
-      strictAdmission(grantsBy(requirement))
+      strictAdmission(requirement)
     );
     if (admission.ok) {
       issuerTokens.add(admission.value);
@@ -548,7 +561,7 @@ export const createTokenAuthorization = <E>(
       return refused(checked.error);
     }
     try {
-      const admit = strictAdmission(grantsBy(requirement));
+      const admit = strictAdmission(requirement);
       const admission = admit(await callerOf(checked.value, machine, context), checked.value);
       if (admission.ok) {
         issuerTokens.add(admission.value);
@@ -568,13 +581,13 @@ export const createTokenAuthorization = <E>(
     context?: TokenResolutionContext<E>
   ): Promise<Result<Admitted, Failure>> => {
     const { apiKey } = policy;
-    const admits = grantsBy(requirement);
+    const admit = strictAdmission(requirement);
     if (request.headers.has('x-api-key')) {
       return refused('missing');
     }
     const developer = await developerOf(request, context);
     if (developer) {
-      return admits(developer.scopes) ? ok(developer) : refused('scope');
+      return admitTo(requirement, developer);
     }
     const token = presentedToken(request);
     if (!token || !context) {
@@ -591,6 +604,6 @@ export const createTokenAuthorization = <E>(
     if (!apiKey) {
       return refused('opaque');
     }
-    return await admitAnswered(() => apiKey(token, context), strictAdmission(admits));
+    return await admitAnswered(() => apiKey(token, context), admit);
   };
 };

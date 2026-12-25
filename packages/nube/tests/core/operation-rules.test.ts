@@ -75,6 +75,10 @@ describe('the fields of an operation', () => {
     [{ effect: 'reads' }, "effect takes 'read', 'write' or 'delete'."],
     [{ actorKinds: [] }, "actorKinds takes a list with 'user', 'service' or both."],
     [{ actorKinds: ['person'] }, "actorKinds takes a list with 'user', 'service' or both."],
+    ...[[], ['password'], ['session', 'session'], 'session'].map((credentials): [Fields, string] => [
+      { credentials },
+      "credentials takes a list of what a caller may present, each once: 'session', 'consent', 'machine' or 'api_key'.",
+    ]),
     [
       { errors: 'NOTE_LOCKED' },
       "errors takes a list of codes of errors.ts, each once, such as ['NOTE_LOCKED'].",
@@ -338,6 +342,15 @@ describe('what a tool can be', () => {
     expect(() => buildTool({ events: { step: t.String() } })).toThrow(
       refusal('only a route with a JSON answer sends events, and this is an MCP tool. Remove events.')
     );
+  });
+
+  it('refuses a tool for a session alone, which no MCP client presents', () => {
+    const sentence =
+      "no MCP client presents a session, so nobody could call the tool list_notes. Add 'consent' to its credentials, for the applications a person allowed, or keep it on a route without mcp.";
+    expect(() => buildTool({ credentials: ['session'] })).toThrow(refusal(sentence));
+    expect(() => buildRoute({ mcp: 'list_notes', credentials: ['session'] })).toThrow(refusal(sentence));
+    expect(() => buildRoute({ credentials: ['session'] })).not.toThrow();
+    expect(() => buildTool({ credentials: ['session', 'consent'] })).not.toThrow();
   });
 
   it('refuses a second tool of one name, unless a feature decides which one is offered', () => {

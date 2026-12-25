@@ -155,8 +155,8 @@ One JSON line per event, whose fields Workers Logs indexes: query `event = "nube
 | `nube.meter.*`                                        | The operation and request id, or the queue's name; never the usage. See [metering](metering.md)                  |
 
 `nube.admission.rejected` is written for each request refused before its operation runs: an unknown path, a missing or
-refused token, a missing scope, the rate limit, a body over its limit, or an input that cannot be read, such as a body that is
-no JSON. `reason` says [why a credential was refused](identity-providers.md#troubleshooting), which its caller never
+refused token, a missing scope, a credential its `credentials` does not list, the rate limit, a body over its limit, or an
+input that cannot be read, such as a body that is no JSON. `reason` says [why a credential was refused](identity-providers.md#troubleshooting), which its caller never
 learns. An input its schema refuses is the operation's own `INVALID_INPUT`, on its span. Under `vp dev` the request's own
 line says it all.
 

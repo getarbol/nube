@@ -20,6 +20,7 @@ import type { Invocation, InvocationAuthority, OperationShape } from '../applica
 import { Failure, standardErrors } from '../errors/errors';
 import { err, ok } from '../errors/result';
 import type { Result } from '../errors/result';
+import { takesCredential } from '../identity/principal';
 import type { Claims, Principal } from '../identity/principal';
 import { isRecord } from '../internal/checks';
 import { Uuid } from '../schemas/fields';
@@ -87,7 +88,7 @@ export interface TaskAccess {
   /** Starts the operation in the task store and answers its task once it settles or after a short wait. */
   start: (operation: string, input: unknown) => Promise<TaskState>;
   /**
-   * The caller's task, or undefined for one it did not start, one whose operation its token does not grant, an
+   * The caller's task, or undefined for one it did not start, one whose operation its credential does not admit, an
    * unknown one or an expired one.
    */
   get: (taskId: string) => Promise<TaskState | undefined>;
@@ -137,11 +138,11 @@ export const taskAccess = (application: TaskApplication, caller: TaskCaller): Ta
   /** Whether the id is one this application issues: its namespace, a dot and a UUID. */
   const issued = (taskId: string) =>
     taskId.startsWith(prefix) && Value.Check(Uuid, taskId.slice(prefix.length));
-  /** The task, unless the caller's token no longer grants the operation whose result it holds. */
+  /** The task, unless the caller's token does not grant the operation whose result it holds, or is no credential of it. */
   const readable = (task: TaskRecord | undefined) => {
     const operation = task && application.operations[task.operation];
     const granted = !authority || (operation && operationMatchesScopes(operation, authority.scopes));
-    return granted ? task : undefined;
+    return granted && takesCredential(operation ?? {}, authority) ? task : undefined;
   };
   const readTask = async (taskId: string) => {
     const task = issued(taskId) ? await store(taskId).get(taskId, principal) : undefined;
@@ -151,6 +152,7 @@ export const taskAccess = (application: TaskApplication, caller: TaskCaller): Ta
     surface: authority.surface,
     scopes: authority.scopes,
     clientId: authority.clientId,
+    ...(authority.credential ? { credential: authority.credential } : {}),
   };
   return {
     start: async (operation, input) => {

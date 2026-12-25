@@ -6,8 +6,8 @@
 export { workosAccess } from './access';
 export type { WorkosAccessOptions } from './access';
 export type { Secret } from '../core/internal/secrets';
-export { credentialOf, workosAuth } from './auth';
-export type { WorkosAuthSettings, WorkosCredential } from './auth';
+export { workosAuth } from './auth';
+export type { WorkosAuthSettings } from './auth';
 export { ConnectionId, workosConnections, workosLogins } from './connections';
 export type {
   Connection,

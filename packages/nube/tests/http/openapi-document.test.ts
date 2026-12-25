@@ -84,6 +84,7 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       description: 'Delete a note.',
       effect: 'delete',
       openapi: true,
+      credentials: ['session', 'consent'],
       errors: [],
       input: t.Object({ noteId: t.String() }, strict),
       output: t.Object({}, strict),
@@ -100,6 +101,7 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       description: 'Upload the bytes of a file.',
       effect: 'write',
       openapi: true,
+      credentials: ['api_key'],
       errors: [],
       maxBodyBytes: 1024,
       input: t.Object({ name: t.String(), kind: t.Optional(t.String()) }, strict),
@@ -276,9 +278,12 @@ describe('createOpenApi', () => {
       { oauth2: ['notes:notes:read'] },
       { apiKey: ['notes:notes:read'] },
     ]);
+    const securityOf = (name: string) => operations.find(({ operationId }) => operationId === name)?.security;
     // A key is of a service: one for people alone does not offer it, unless the application admits nothing else.
-    const forPeople = operations.find(({ operationId }) => operationId === 'downloadFile');
-    expect(forPeople?.security).toEqual([{ oauth2: ['notes:files:read'] }]);
+    expect(securityOf('downloadFile')).toEqual([{ oauth2: ['notes:files:read'] }]);
+    // One that states its credentials offers those alone.
+    expect(securityOf('deleteNote')).toEqual([{ oauth2: ['notes:notes:write'] }]);
+    expect(securityOf('uploadFile')).toEqual([{ apiKey: ['notes:files:write'] }]);
     const { paths: keyed } = documentOf({ apiKey });
     expect(keyed['/v1/files/{fileId}']?.get?.security).toEqual([{ apiKey: ['notes:files:read'] }]);
     expect(JSON.stringify(operations)).not.toContain('"x-forge');

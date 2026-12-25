@@ -200,6 +200,11 @@ export interface HandlerOptions {
   errors?: readonly DomainCode[];
   /** The principal kinds it admits: every kind when omitted. */
   actorKinds?: Exposure['actorKinds'];
+  /**
+   * What a caller may present, such as `['session']` for one only a person in your own web app may call: any credential
+   * when omitted. A caller of whom `verifier.ts` says none is refused.
+   */
+  credentials?: Exposure['credentials'];
   /** `true` publishes the route in the OpenAPI document and the Markdown references for agents. */
   openapi?: boolean;
   /** The HTTP options besides the path and method. */
@@ -306,6 +311,7 @@ const SHARED_FIELDS = {
   effect: true,
   errors: true,
   actorKinds: true,
+  credentials: true,
   task: true,
   maxBodyBytes: true,
   maxOutputBytes: true,

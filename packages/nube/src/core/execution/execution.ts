@@ -13,8 +13,10 @@ import { err, ok } from '../errors/result';
 import type { Result } from '../errors/result';
 import { attachmentProblem, isAttachmentSchema } from '../http/binary';
 import type { BinaryBody } from '../http/binary';
+import { forbiddenFor } from '../identity/admission';
 import type { Principal } from '../identity/admission';
 import { createAuth } from '../identity/auth';
+import { takesCredential } from '../identity/principal';
 import { refuseMistake } from '../internal/checks';
 import { logUnexpected } from '../observability/telemetry';
 import type { BackgroundContext } from '../observability/telemetry';
@@ -146,6 +148,7 @@ const trustedAuthority = (authority: InvocationAuthority | undefined): Invocatio
     surface: authority.surface,
     scopes: Object.freeze([...authority.scopes]),
     clientId: authority.clientId,
+    ...(authority.credential ? { credential: authority.credential } : {}),
     ...(authority.token ? { token: authority.token } : {}),
   });
   return trusted;
@@ -298,6 +301,9 @@ export const executeOperation = async <E, C, O extends Record<string, OperationS
   execution: Execution<E, C, O>
 ): Promise<Answer> => {
   const { manifest, env, principal, authority, call } = execution;
+  if (!takesCredential(execution.operation, authority)) {
+    return err(forbiddenFor('credential'));
+  }
   if (!mayRun(execution)) {
     return err(standardErrors.forbidden.create());
   }

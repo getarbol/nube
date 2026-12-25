@@ -235,7 +235,7 @@ The Worker serves nothing more of OAuth. From there the client talks to the prov
 - ask for consent, and limit who may authorize which clients, as your product requires.
 
 The generated project requires no transport scope. Each tool requires its operation's scopes, and a
-caller sees only the tools its scopes and actor kind admit. A call refused for a missing scope
+caller sees only the tools its scopes, actor kind and credential admit. A call refused for a missing scope
 answers 403 with `WWW-Authenticate: Bearer error="insufficient_scope", scope="…"`, naming the
 scopes that would admit it, so the client can ask for them. See
 [Serve operations to agents](mcp.md#connect-an-oauth-client).
@@ -265,8 +265,9 @@ A service that calls the Worker on its own behalf uses the client credentials gr
 ```
 
 A provider whose client credentials tokens carry another `sub` makes the caller read as a person:
-map it in [`principal`](#when-the-provider-uses-claims-of-its-own) with `actorKind: 'service'`. A
-service's `auth.userId` is `null`, and an operation that declares `actorKinds: ['user']` refuses it.
+map it in [`principal`](#when-the-provider-uses-claims-of-its-own) with `actorKind: 'service'` and
+`credential: 'machine'`. A service's `auth.userId` is `null`, and an operation that declares
+`actorKinds: ['user']` refuses it.
 
 ### Use a separate machine issuer
 
@@ -378,15 +379,9 @@ A handler reads the membership as `claims.organization_membership_id`, whatever 
 an organization connected at another service. To read anything else of WorkOS, use its own SDK in `context.ts`. Check
 [features](features.md#from-the-tokens-claims) separately.
 
-`credentialOf(claims)` says which row of the table a caller came by: `session`, `consent`, `machine` or `api_key`. Roles
-grant the same scopes whichever it is, so an operation for a person at your own screen, such as one that takes a password,
-asks for it:
-
-```ts
-if (credentialOf(claims) !== 'session') {
-  throw errors.FORBIDDEN();
-}
-```
+Each row of the table is a [credential](authentication-and-scopes.md#choose-what-a-caller-may-present): `session`, `consent`,
+`machine` and `api_key`. Roles grant the same scopes whichever it is, so an operation for a person at your own screen, such as
+one that takes a password, says `credentials: ['session']` in its contract.
 
 #### Share it between services
 
@@ -450,7 +445,7 @@ export default defineAuth({
     if (!isMachine) {
       return caller;
     }
-    return { ...caller, actorKind: 'service' as const };
+    return { ...caller, actorKind: 'service' as const, credential: 'machine' as const };
   },
 });
 ```
@@ -678,19 +673,20 @@ protected-resource metadata in `WWW-Authenticate`, and a 403 for a missing scope
 Its log does tell you: `vp dev` prints the reason beside the code, `GET /api/v1/notes  401 UNAUTHORIZED (aud)  3 ms`, and a
 deployed Worker writes it as the `reason` of the request's `nube.admission.rejected` line.
 
-| Answer                     | Reason      | Usual cause                                                                                                                                          | Change                                                              |
-| -------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| 401 `UNAUTHORIZED`         | `iss`       | A trailing slash, another tenant, another environment's provider; no `tokens.issuer` in this environment's build                                     | Make `tokens.issuer` the exact `iss`                                |
-| 401 `UNAUTHORIZED`         | `aud`       | An MCP token on the API or the reverse, another origin's or environment's token, an ID token, no audience requested                                  | Register and request the audience of the surface called             |
-| 401 `UNAUTHORIZED`         | `exp`       | It expired                                                                                                                                           | Renew the token                                                     |
-| 401 `UNAUTHORIZED`         | `signature` | Signed with HS256, or with a key the set lacks; no `kid` while the set holds several keys                                                            | Sign with an asymmetric key the set publishes, and name it in `kid` |
-| 401 `UNAUTHORIZED`         | `opaque`    | A token that is no JWT, which an issuer may give when no audience is requested, and no `apiKey` that reads it                                        | Request the audience, or read it in `apiKey`                        |
-| 401 `UNAUTHORIZED`         | `missing`   | No `Authorization: Bearer` header, or an `x-api-key` header                                                                                          | Send it as a bearer token                                           |
-| 401 `UNAUTHORIZED`         | `sub`       | No `sub`                                                                                                                                             | Add the claim                                                       |
-| 401 `UNAUTHORIZED`         | `caller`    | Verified, and nobody's: no `client_id` or `azp`, an organization that does not fit, such as a `sub` with `\|` and no `org_id`, or `null` of your own | Add the claims, or map them in `principal`                          |
-| 403 `FORBIDDEN`            | `scope`     | Missing scope (`insufficient_scope`): not created, not granted, not requested, or spelled otherwise                                                  | Create and grant the exact scope string, then request a new token   |
-| 403 `FORBIDDEN`            |             | No scope named: the operation's `actorKinds` excludes the caller, such as a client credentials token whose `sub` is not its client                   | Fix `sub`, map `actorKind` in `principal`, or widen `actorKinds`    |
-| 503 `UPSTREAM_UNAVAILABLE` |             | Keys unreachable: no metadata names `tokens.issuer` exactly, it answers slowly or not at all, or `jwks_uri` is not HTTPS                             | Fix the issuer or the metadata, or set `tokens.jwksUri`             |
+| Answer                     | Reason       | Usual cause                                                                                                                                          | Change                                                              |
+| -------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 401 `UNAUTHORIZED`         | `iss`        | A trailing slash, another tenant, another environment's provider; no `tokens.issuer` in this environment's build                                     | Make `tokens.issuer` the exact `iss`                                |
+| 401 `UNAUTHORIZED`         | `aud`        | An MCP token on the API or the reverse, another origin's or environment's token, an ID token, no audience requested                                  | Register and request the audience of the surface called             |
+| 401 `UNAUTHORIZED`         | `exp`        | It expired                                                                                                                                           | Renew the token                                                     |
+| 401 `UNAUTHORIZED`         | `signature`  | Signed with HS256, or with a key the set lacks; no `kid` while the set holds several keys                                                            | Sign with an asymmetric key the set publishes, and name it in `kid` |
+| 401 `UNAUTHORIZED`         | `opaque`     | A token that is no JWT, which an issuer may give when no audience is requested, and no `apiKey` that reads it                                        | Request the audience, or read it in `apiKey`                        |
+| 401 `UNAUTHORIZED`         | `missing`    | No `Authorization: Bearer` header, or an `x-api-key` header                                                                                          | Send it as a bearer token                                           |
+| 401 `UNAUTHORIZED`         | `sub`        | No `sub`                                                                                                                                             | Add the claim                                                       |
+| 401 `UNAUTHORIZED`         | `caller`     | Verified, and nobody's: no `client_id` or `azp`, an organization that does not fit, such as a `sub` with `\|` and no `org_id`, or `null` of your own | Add the claims, or map them in `principal`                          |
+| 403 `FORBIDDEN`            | `scope`      | Missing scope (`insufficient_scope`): not created, not granted, not requested, or spelled otherwise                                                  | Create and grant the exact scope string, then request a new token   |
+| 403 `FORBIDDEN`            | `credential` | The operation's `credentials` lists others than the caller presented, or its verifier does not say what that was, or names no client                 | Call with one it lists, or state `credential` in `principal`        |
+| 403 `FORBIDDEN`            |              | No scope named: the operation's `actorKinds` excludes the caller, such as a client credentials token whose `sub` is not its client                   | Fix `sub`, map `actorKind` in `principal`, or widen `actorKinds`    |
+| 503 `UPSTREAM_UNAVAILABLE` |              | Keys unreachable: no metadata names `tokens.issuer` exactly, it answers slowly or not at all, or `jwks_uri` is not HTTPS                             | Fix the issuer or the metadata, or set `tokens.jwksUri`             |
 
 A 503 answers every token while the keys cannot be read, before its signature is checked, and the
 next request tries again. The error in the log says which issuer has no keys, or which status WorkOS answered

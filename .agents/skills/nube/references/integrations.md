@@ -84,8 +84,8 @@ before traffic resumes.
   sign-in lands. It never repeats a form, and neither do you.
 - `workosLogins` of `@arbol-ai/nube/workos` reads which accounts an organization connected and their logins, when WorkOS holds
   them; `workosConnections` does for a provider with no login. Never read the Vault or the resources by hand.
-- `credentialOf(claims)` tells a person at your own screen (`session`) from an application they allowed, a machine and an API
-  key. `verifyLogin` admits only the first.
+- `verifyLogin` takes a password, so its contract says `credentials: ['session']`: a person at your own screen, never an
+  application they allowed, a machine or an API key.
 
 The [provider integration guide](https://github.com/getarbol/nube/blob/main/docs/guides/provider-integrations.md#a-website-without-an-api)
 shows them together.

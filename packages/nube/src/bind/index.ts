@@ -71,7 +71,7 @@ type FileAnswer<O> = O extends typeof Attachment ? { response: 'attachment' } : 
 /** The exposure a bound route keeps: what it declares, its path and method, what it answers and its effect. */
 type BoundRoute<X, O, M extends HttpMethod, P extends string, W> = Pick<
   X,
-  Extract<keyof X, 'actorKinds' | 'errors'>
+  Extract<keyof X, 'actorKinds' | 'credentials' | 'errors'>
 > & {
   http: (X extends { http: infer H } ? H : unknown) & FileAnswer<O> & { method: M; path: P };
   effect: RouteEffect<X, W extends Successor ? W['method'] : M>;
@@ -83,7 +83,7 @@ type BoundRouteTool<X> = X extends { mcp: infer T extends string | object }
 /** The name of a route that moved: that of the one it became, and the method it still answers. */
 type FormerName<N extends string, M extends HttpMethod> = `${N}By${Capitalize<Lowercase<M>>}`;
 /** The exposure a bound tool keeps: what it declares, its effect and its MCP tool. */
-type BoundTool<X, F extends string> = Pick<X, Extract<keyof X, 'actorKinds' | 'effect'>> & {
+type BoundTool<X, F extends string> = Pick<X, Extract<keyof X, 'actorKinds' | 'credentials' | 'effect'>> & {
   mcp: { name: ToolMcpName<F>; idempotent: boolean; openWorld?: boolean; unless?: string };
 };
 

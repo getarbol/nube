@@ -12,6 +12,7 @@ import { isAttachmentSchema } from '../http/binary';
 import { isInputHeaderName, operationPathParameters } from '../http/paths';
 import { checkQueryFields, readsSingleFields } from '../http/query';
 import { pathParameterSchemas } from '../http/routes';
+import { CREDENTIALS } from '../identity/principal';
 import { isRecord, isToolName, refuse } from '../internal/checks';
 import { schemaIds } from '../schemas/bundle';
 import { refuseMisplaced } from '../schemas/contract';
@@ -81,6 +82,14 @@ const operationFields = () =>
         minItems: 1,
         uniqueItems: true,
         description: "a list with 'user', 'service' or both",
+      })
+    ),
+    credentials: t.Optional(
+      t.Array(t.Enum([...CREDENTIALS]), {
+        minItems: 1,
+        uniqueItems: true,
+        description:
+          "a list of what a caller may present, each once: 'session', 'consent', 'machine' or 'api_key'",
       })
     ),
     requires: t.Optional(
@@ -463,6 +472,12 @@ const checkTool = (name: string, op: OperationShape, { claimed, errors }: Operat
     `Operation "${name}": another operation is the MCP tool ${mcp.name}. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: '${mcp.name}', unless: Feature.… }.`
   );
   tools.set(mcp.name, [...namesakes, op]);
+  // An MCP client sends only a token issued for this very server, which a session in a web app is not: "Token Handling",
+  // https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization (read on 2026-12-25).
+  refuse(
+    op.credentials?.every((credential) => credential === 'session'),
+    `Operation "${name}": no MCP client presents a session, so nobody could call the tool ${mcp.name}. Add 'consent' to its credentials, for the applications a person allowed, or keep it on a route without mcp.`
+  );
   checkToolInput(name, mcp.name, op.input);
   checkToolOutput(name, mcp.name, op.input, op.output);
   const leaking = secretFailure(op, errors);

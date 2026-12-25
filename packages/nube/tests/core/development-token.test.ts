@@ -6,16 +6,22 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { checkTokenPolicy, createTokenAuthorization } from '../../src/core/identity/admission';
 import type { TokenPolicy } from '../../src/core/identity/admission';
+import type { Credential } from '../../src/core/identity/principal';
 
 const TOKEN = 'a-development-token-of-the-test-0123456789';
 const authorize = createTokenAuthorization({ development: { binding: 'DEVELOPMENT_TOKEN' } });
 
-/** Whether `token`, presented at `origin`, is admitted with the env binding `bound`. */
-const admitted = async (token: string, origin = 'http://localhost:5173', bound = TOKEN) => {
+/** Whether `token`, presented at `origin`, is admitted with the env binding `bound`, by any of `credentials`. */
+const admitted = async (
+  token: string,
+  origin = 'http://localhost:5173',
+  bound = TOKEN,
+  credentials?: readonly Credential[]
+) => {
   const request = new Request(`${origin}/v1/notes`, { headers: { authorization: `Bearer ${token}` } });
   const admission = await authorize(
     request,
-    { scope: false },
+    { scope: false, credentials },
     {
       env: { DEVELOPMENT_TOKEN: bound },
       request,
@@ -37,6 +43,24 @@ describe('the development token', () => {
     expect(await admitted('short')).toBe(false);
     expect(await admitted(TOKEN, 'https://notes.example.test')).toBe(false);
     expect(await admitted('short-but-bound', 'http://localhost:5173', 'short-but-bound')).toBe(false);
+  });
+
+  it('is the session of a person, as in the web app the developer opens', async () => {
+    expect(await admitted(TOKEN, undefined, undefined, ['session'])).toBe(true);
+    expect(await admitted(TOKEN, undefined, undefined, ['consent', 'machine', 'api_key'])).toBe(false);
+  });
+
+  it('holds every scope of a project, however many it has', async () => {
+    const applicationScopes = Array.from({ length: 1500 }, (_, index) => `notes:list-${index}:read`);
+    const request = new Request('http://localhost:5173/v1/notes', {
+      headers: { authorization: `Bearer ${TOKEN}` },
+    });
+    const admission = await authorize(
+      request,
+      { scope: 'notes:list-1499:read' },
+      { env: { DEVELOPMENT_TOKEN: TOKEN }, request, surface: 'http', applicationScopes }
+    );
+    expect(admission.ok).toBe(true);
   });
 
   it("compares the digests with the runtime's timingSafeEqual when it has one", async () => {

@@ -15,7 +15,7 @@ import type { BinaryBody } from '../http/binary';
 import type { ProblemTypes } from '../http/problems';
 import type { Principal, TokenPolicy } from '../identity/admission';
 import type { Authorized } from '../identity/auth';
-import type { Claims } from '../identity/principal';
+import type { Claims, Credential } from '../identity/principal';
 import { matchesScopes } from '../identity/scopes';
 import type { ScopeMatch } from '../identity/scopes';
 import type { CaptureConfig } from '../observability/capture';
@@ -32,6 +32,8 @@ export interface InvocationAuthority {
   readonly scopes: readonly string[];
   /** The id of the OAuth client the verified token was issued to. */
   readonly clientId: string;
+  /** What the caller presented, when who verified it said so: an operation asks for it with `credentials`. */
+  readonly credential?: Credential;
   /**
    * The access token the call was admitted with, when the issuer signed it and the framework verified it.
    * Never log, store or return it.
@@ -122,6 +124,11 @@ export const operationMatchesScopes = (
 export interface Exposure {
   /** The principal kinds the operation admits: every kind when omitted. */
   actorKinds?: readonly Principal['actorKind'][];
+  /**
+   * What a caller may present, such as `['session']` for one only a person in your own web app may call: any credential
+   * when omitted. A caller of whom the verifier says none is refused.
+   */
+  credentials?: readonly Credential[];
   /** The HTTP route: its method, its versioned path and how its body and answer travel. */
   http?: {
     /** The route's method; only a read may use `GET`. */

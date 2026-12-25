@@ -6,7 +6,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { createTokenAuthorization } from '../../src/core/identity/admission';
-import { credentialOf, workosAuth } from '../../src/workos';
+import { workosAuth } from '../../src/workos';
 import type { WorkosAuthSettings } from '../../src/workos';
 
 const AUTHKIT = 'https://auth.example.test';
@@ -306,7 +306,7 @@ describe('people', () => {
   it('tells a person at your own application from one who allowed another, a machine and a key', async () => {
     const presented = async (bearer: string) => {
       const caller = await admission(bearer);
-      return typeof caller === 'object' ? credentialOf(caller.claims ?? {}) : caller;
+      return typeof caller === 'object' ? caller.credential : caller;
     };
     expect(await presented(await signed(session))).toBe('session');
     expect(await presented(await signed({ ...consent, aud: API }))).toBe('consent');
@@ -492,6 +492,7 @@ describe('services', () => {
       organizationId: 'org_ACME',
       scopes: [NOTES_READ],
       clientId: 'api_key_1',
+      credential: 'api_key',
       claims: {},
     });
     expect(await admission('sk_ana', { surface: 'mcp' })).toMatchObject({

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { defineErrors, defineHandler, nube, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { createTestHandler, createTestWorkos } from '../../src/testing';
-import { ConnectionId, credentialOf, workosAuth, workosLogins } from '../../src/workos';
+import { ConnectionId, workosAuth, workosLogins } from '../../src/workos';
 
 interface Env {
   WORKOS_API_KEY: string;
@@ -25,8 +25,8 @@ const listOrders = defineHandler({
   description: 'List the orders of an account.',
   permissions: [ORDERS_READ],
   input: { connectionId: t.Optional(ConnectionId) },
-  output: { credential: t.String(), signedInAs: t.String() },
-  async handler({ input, principal, claims, errors }) {
+  output: { calledBy: t.String(), signedInAs: t.String() },
+  async handler({ input, principal, errors }) {
     const own = logins.of(env, principal.organizationId);
     const connection = await own.choose(input.connectionId, {
       CONNECTION_NOT_FOUND: errors.FORBIDDEN,
@@ -37,7 +37,7 @@ const listOrders = defineHandler({
       method: 'POST',
       body: JSON.stringify(sealed?.login),
     });
-    return { credential: credentialOf(claims), signedInAs: await portal.text() };
+    return { calledBy: principal.actorId, signedInAs: await portal.text() };
   },
 });
 
@@ -84,15 +84,15 @@ afterEach(() => {
 });
 
 describe('createTestWorkos', () => {
-  it('admits every kind of caller, each by what it presented', async () => {
+  it('admits every kind of caller, each as who it is', async () => {
     await workos.connect(logins, { username: 'ana', password: 'first' });
     const { session, consent, machine, organizationKey, userKey } = workos.tokens;
     const seen = await Promise.all(
       [session, consent, machine, organizationKey, userKey].map(async (token) => await list(token))
     );
     expect(seen).toEqual(
-      ['session', 'consent', 'machine', 'api_key', 'api_key'].map((credential) => ({
-        credential,
+      ['user_TEST', 'user_TEST', 'client_ROBOT', 'org_TEST', 'user_TEST'].map((calledBy) => ({
+        calledBy,
         signedInAs: 'ana:first',
       }))
     );

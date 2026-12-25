@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { apiKey } from '../../src/api-key';
-import { authJwt } from '../../src/auth-jwt';
+import { authJwt, principalOf } from '../../src/auth-jwt';
 import { checkTokenPolicy, createTokenAuthorization, isIssuerToken } from '../../src/core/identity/admission';
 import type { TokenPolicy } from '../../src/core/identity/admission';
 
@@ -34,7 +34,7 @@ describe('API key grants', () => {
     try {
       const grant = await admit('one', context);
       grant?.scopes.push('notes:notes:write');
-      expect(await admit('one', context)).toEqual(caller);
+      expect(await admit('one', context)).toEqual({ ...caller, credential: 'api_key' });
       expect(verify).toHaveBeenCalledTimes(1);
       await admit('one', { env: {} });
       await admit('two', context);
@@ -44,6 +44,13 @@ describe('API key grants', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('says that its caller presented a key, unless verify says what else it is', async () => {
+    const context = { env: {} };
+    expect(await apiKey({ verify: () => caller })('one', context)).toMatchObject({ credential: 'api_key' });
+    const machine = { ...caller, credential: 'machine' as const };
+    expect(await apiKey({ verify: () => machine })('one', context)).toMatchObject({ credential: 'machine' });
   });
 
   it('never caches a denial or a provider failure', async () => {
@@ -56,9 +63,17 @@ describe('API key grants', () => {
     const context = { env: {} };
     expect(await admit('one', context)).toBeNull();
     await expect(admit('one', context)).rejects.toThrow('offline');
-    expect(await admit('one', context)).toEqual(caller);
+    expect(await admit('one', context)).toMatchObject(caller);
     expect(() => apiKey({ cacheTtlMs: -1, verify })).toThrow(RangeError);
   });
+});
+
+it('says what a client is that acts for itself, and nothing of a person, whose token does not say it', () => {
+  expect(principalOf({ ...claims, sub: 'client' })).toMatchObject({
+    actorKind: 'service',
+    credential: 'machine',
+  });
+  expect(principalOf(claims)).not.toHaveProperty('credential');
 });
 
 it('narrows verified claims to selected OAuth clients and an explicit organization', () => {

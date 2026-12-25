@@ -5,6 +5,7 @@
  */
 import type { ErrorCatalog, Failure } from '../errors/errors';
 import type { Result } from '../errors/result';
+import { refusalReason } from '../identity/admission';
 import { annotateSpan, inSpan, showFinished } from './telemetry';
 import type { SpanAttributes } from './telemetry';
 
@@ -31,10 +32,14 @@ export type CallOutcome =
   | { ok: false; status: number; code?: string; reason?: string | undefined };
 
 /** How a call ended, by what it answered. */
-export const outcomeOf = (errors: Pick<ErrorCatalog, 'status'>, answer: Result<unknown, Failure>) =>
-  answer.ok
-    ? { ok: true as const }
-    : { ok: false as const, code: answer.error.code, status: errors.status(answer.error.code) };
+export const outcomeOf = (errors: Pick<ErrorCatalog, 'status'>, answer: Result<unknown, Failure>) => {
+  if (answer.ok) {
+    return { ok: true as const };
+  }
+  const { code } = answer.error;
+  const reason = refusalReason(answer.error);
+  return { ok: false as const, code, status: errors.status(code), ...(reason ? { reason } : {}) };
+};
 
 /** What a call's span says it is. */
 const attributesOf = (service: string, call: ObservedCall): SpanAttributes => ({

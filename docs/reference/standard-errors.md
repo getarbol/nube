@@ -90,10 +90,10 @@ SLOT_TAKEN: {
 
 A missing, expired or invalid access token gives `UNAUTHORIZED`, as does one signed by another
 issuer or issued for another audience. A verified caller whose token lacks the required scopes
-receives `FORBIDDEN`, as does a caller whose kind the operation's `actorKinds` does not admit. `NOT_FOUND`
-answers only a path no operation serves; a record that is not the caller's answers the resource's own
-not-found error, such as `NOTE_NOT_FOUND`, exactly as a missing one. When the issuer's metadata or signing keys cannot be read, the code is
-`UPSTREAM_UNAVAILABLE`.
+receives `FORBIDDEN`, as does a caller whose kind the operation's `actorKinds` does not admit, or who presents
+what its `credentials` does not list. `NOT_FOUND` answers only a path no operation serves; a record that is
+not the caller's answers the resource's own not-found error, such as `NOTE_NOT_FOUND`, exactly as a missing
+one. When the issuer's metadata or signing keys cannot be read, the code is `UPSTREAM_UNAVAILABLE`.
 
 ## Usage limits
 

@@ -50,8 +50,8 @@ const errors = defineErrors({
 });
 
 /**
- * A notes service with a tool for readers, one for deleters, one for services alone, an internal one for
- * auditors and an HTTP-only route.
+ * A notes service with a tool for readers, one for deleters, one for services alone, one for machines' tokens alone, an
+ * internal one for auditors and an HTTP-only route.
  */
 const application = () => {
   const NoteList = t.Object(
@@ -143,8 +143,23 @@ const application = () => {
     },
     async () => ok({ synced: true })
   );
-  const withAuditNotes = registerOperation(
+  const withImportNotes = registerOperation(
     withSyncDirectory,
+    'importNotes',
+    {
+      scope: NOTES_READ,
+      credentials: ['machine'],
+      title: 'Import notes',
+      description: 'Import the notes of another system, which calls with its own token.',
+      effect: 'write',
+      input: t.Object({}, { additionalProperties: false }),
+      output: t.Object({ imported: t.Boolean() }, { additionalProperties: false }),
+      mcp: { name: 'import_notes', idempotent: false },
+    },
+    async () => ok({ imported: true })
+  );
+  const withAuditNotes = registerOperation(
+    withImportNotes,
     'auditNotes',
     {
       scope: AUDIT,
@@ -281,10 +296,15 @@ describe('MCP admission', () => {
     expect(result?.capabilities).toMatchObject({ tools: {} });
   });
 
-  it("lists only the tools the caller's scopes and actor kind admit", async () => {
-    // Neither the tool that needs another scope, the service's, the staff's nor the HTTP-only route.
+  it("lists only the tools the caller's scopes, actor kind and credential admit", async () => {
+    // Neither the tool that needs another scope, the service's, the machine's, the staff's nor the HTTP-only route.
     expect(await toolNames('reader-token')).toStrictEqual(['get_note', 'list_notes']);
-    expect(await toolNames('service-token')).toStrictEqual(['get_note', 'list_notes', 'sync_directory']);
+    expect(await toolNames('service-token')).toStrictEqual([
+      'get_note',
+      'import_notes',
+      'list_notes',
+      'sync_directory',
+    ]);
     // Internal is not authorization: a token with the scope lists the tool.
     expect(await toolNames('auditor-token')).toStrictEqual(['audit_notes', 'get_note', 'list_notes']);
   });
@@ -362,6 +382,23 @@ describe('MCP admission', () => {
     expect(error?.code).toBe(-32_602);
     const { result } = await send('tools/call', { name: 'sync_directory', arguments: {} }, 'service-token');
     expect((result as ToolResult).structuredContent).toStrictEqual({ synced: true });
+  });
+
+  it('refuses a tool that takes another credential as one that does not exist, and says why in the log', async () => {
+    const lines: unknown[] = [];
+    const log = vi.spyOn(console, 'warn').mockImplementation((line: string) => {
+      lines.push(JSON.parse(line));
+    });
+    const hidden = await send('tools/call', { name: 'import_notes', arguments: {} });
+    const missing = await send('tools/call', { name: 'shred_everything', arguments: {} });
+    log.mockRestore();
+    expect(hidden.error).toStrictEqual(missing.error);
+    expect(lines).toMatchObject([
+      { operation: 'importNotes', errorCode: 'FORBIDDEN', reason: 'credential' },
+      { operation: null, errorCode: 'NOT_FOUND' },
+    ]);
+    const { result } = await send('tools/call', { name: 'import_notes', arguments: {} }, 'service-token');
+    expect((result as ToolResult).structuredContent).toStrictEqual({ imported: true });
   });
 
   it('never serves an HTTP-only operation as a tool', async () => {

@@ -21,16 +21,24 @@ export const Principal = Type.Object(
 export type Principal = Static<typeof Principal>;
 /** The id of the OAuth client a token was issued to, its `client_id`. */
 const ClientId = Type.String({ minLength: 1, maxLength: 255 });
+/** The words for what a caller may present. */
+export const CREDENTIALS = ['session', 'consent', 'machine', 'api_key'] as const;
 /**
- * What a verified token grants: the principal without a request id, its scopes and, for an OAuth token, the
- * client it was issued to. Whether the caller is a person or a service is `actorKind` alone. A `principal` or
- * `apiKey` of `verifier.ts` returns this shape.
+ * What a caller presented: a person's `session` in your own web app, the `consent` a person gave an application, such as an
+ * MCP client, the token of a `machine`, or an `api_key`. The same scopes may come by any of them.
+ */
+export type Credential = (typeof CREDENTIALS)[number];
+/**
+ * What a verified token grants: the principal without a request id, its scopes, for an OAuth token the client it was issued
+ * to and, when who verified it can tell, what it is. Whether the caller is a person or a service is `actorKind` alone. A
+ * `principal` or `apiKey` of `verifier.ts` returns this shape.
  */
 export const TokenPrincipal = Type.Object(
   {
     ...Type.Omit(Principal, ['requestId']).properties,
     scopes: Type.Array(Type.String({ maxLength: 255 }), { maxItems: 1000 }),
     clientId: Type.Optional(ClientId),
+    credential: Type.Optional(Type.Enum([...CREDENTIALS])),
   },
   { additionalProperties: false }
 );
@@ -43,3 +51,16 @@ export type Claims = Readonly<Record<string, unknown>>;
  * `apiKey` or `accessToken` of `verifier.ts` answers with it.
  */
 export type Admitted = TokenPrincipal & { claims?: Claims };
+
+/**
+ * Whether an operation admits what its caller presented, which is one of its `credentials` when it states them. A caller of
+ * whom nobody said it is refused, and so is one that names no client: a handler has no authority to read for it.
+ */
+export const takesCredential = (
+  { credentials }: { credentials?: readonly Credential[] | undefined },
+  caller: Pick<TokenPrincipal, 'clientId' | 'credential'> | undefined
+): boolean =>
+  !credentials ||
+  (caller?.clientId !== undefined &&
+    caller.credential !== undefined &&
+    credentials.includes(caller.credential));

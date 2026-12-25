@@ -8,7 +8,7 @@ import type { RegisteredEnv } from '../core/application/handler';
 import { namesIssuer, verifyAccessToken } from '../core/identity/access-tokens';
 import type { AccessTokenContext, TokenPolicy } from '../core/identity/admission';
 import { checkCacheTtl, createGrantCache } from '../core/identity/grant-cache';
-import type { Admitted, Claims } from '../core/identity/principal';
+import type { Admitted, Claims, Credential } from '../core/identity/principal';
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
 import { ProjectError, isRecord, refuse } from '../core/internal/checks';
 import { sha256Hex } from '../core/internal/identifiers';
@@ -58,6 +58,7 @@ export interface WorkosAuthSettings {
 
 /** A person a credential names, in one organization, and the most it lets them do. */
 interface Person {
+  credential: Credential;
   userId: string;
   organizationId: string;
   clientId: string;
@@ -101,23 +102,12 @@ const isPersonal = ({
   profile === 'user' &&
   [claims.sub_type, claims.act, claims.impersonator].every((claim) => claim === undefined);
 
-/** What a caller `workosAuth` admits presents: see `credentialOf`. */
-export type WorkosCredential = 'session' | 'consent' | 'machine' | 'api_key';
-
-/**
- * What a caller presented, by the claims its handler receives: the session a person signed in to, the token of an
- * application a person allowed (`consent`), a machine's token or an API key. A role grants the same scopes whichever it
- * is, so an operation only a person at your own screen may call, such as one that takes a password, asks for a `session`.
- */
-export const credentialOf = ({ sid, scope, sub, client_id: clientId }: Claims): WorkosCredential => {
-  if (typeof sid === 'string') {
-    return scope === undefined ? 'session' : 'consent';
-  }
-  return typeof clientId === 'string' && clientId === sub ? 'machine' : 'api_key';
-};
-
 /** The person verified claims name, or `null` when they are not a person's own. */
-const personOf = (claims: Claims, ceiling: readonly string[]): Person | null => {
+const personOf = (
+  claims: Claims,
+  credential: 'session' | 'consent',
+  ceiling: readonly string[]
+): Person | null => {
   const {
     sub,
     org_id: organizationId,
@@ -132,7 +122,7 @@ const personOf = (claims: Claims, ceiling: readonly string[]): Person | null => 
     return null;
   }
   return isId(USER, sub) && isId(ORGANIZATION, organizationId)
-    ? { userId: sub, organizationId, clientId, membershipId, ceiling, claims }
+    ? { credential, userId: sub, organizationId, clientId, membershipId, ceiling, claims }
     : null;
 };
 
@@ -143,7 +133,7 @@ const sessionPerson = async (
 ): Promise<Person | null> => {
   const claims = await verifyAccessToken(token, signer);
   const { permissions = [] } = claims ?? {};
-  const person = claims && isPermissions(permissions) ? personOf(claims, permissions) : null;
+  const person = claims && isPermissions(permissions) ? personOf(claims, 'session', permissions) : null;
   if (!person || !clients.includes(person.clientId)) {
     return null;
   }
@@ -162,7 +152,7 @@ const consentPerson = (
   if (typeof scope !== 'string' || typeof aud !== 'string' || !expected?.audience.includes(aud)) {
     return null;
   }
-  const person = personOf(claims, scope.split(' '));
+  const person = personOf(claims, 'consent', scope.split(' '));
   return person && surface === 'http' && clients && !clients.includes(person.clientId) ? null : person;
 };
 
@@ -220,7 +210,7 @@ const currentMember = async (
   person: Person,
   groups: readonly string[]
 ): Promise<Admitted | null> => {
-  const { userId, organizationId, clientId, membershipId, ceiling, claims } = person;
+  const { credential, userId, organizationId, clientId, membershipId, ceiling, claims } = person;
   const [member, organizationRoles, claimedRoles] = await Promise.all([
     activeMembership(ask, { userId, organizationId }),
     ask(`/authorization/organizations/${organizationId}/roles`),
@@ -243,6 +233,7 @@ const currentMember = async (
     organizationId,
     scopes: sharedGrants(resolveScopeGroups(granted, groups), resolveScopeGroups(ceiling, groups)),
     clientId,
+    credential,
     claims: { ...claims, sub: userId, org_id: organizationId, organization_membership_id: member.id },
   };
   return caller;
@@ -266,6 +257,7 @@ const currentMachine = async (ask: AskWorkos, claims: Claims): Promise<Admitted 
         organizationId,
         scopes: answeredPermissions(application.scopes),
         clientId,
+        credential: 'machine',
         claims,
       }
     : null;
@@ -298,14 +290,24 @@ const keyCaller = async (
   // As a token's, the expiry is a claim, which no kept answer outlives.
   const claims = expiresAt === undefined ? {} : { exp: Math.floor(expiresAt / 1000) };
   const scopes = answeredPermissions(permissions);
+  const credential = 'api_key';
   if (owner.type === 'organization' && isId(ORGANIZATION, owner.id)) {
-    return { actorId: owner.id, actorKind: 'service', organizationId: owner.id, scopes, clientId, claims };
+    return {
+      actorId: owner.id,
+      actorKind: 'service',
+      organizationId: owner.id,
+      scopes,
+      clientId,
+      credential,
+      claims,
+    };
   }
   const isMember = owner.type === 'user' && isId(USER, owner.id) && isId(ORGANIZATION, owner.organization_id);
   return isMember
     ? await currentMember(
         ask,
         {
+          credential,
           userId: String(owner.id),
           organizationId: String(owner.organization_id),
           clientId,

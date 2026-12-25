@@ -12,6 +12,7 @@ import type { MeterConfig } from '../execution/metering';
 import type { Attachment } from '../http/attachment';
 import { isAttachmentSchema } from '../http/binary';
 import type { Principal } from '../identity/admission';
+import type { Credential } from '../identity/principal';
 import { sha256Hex } from '../internal/identifiers';
 import { delay } from '../internal/wait';
 import { timeOrderedUuid } from '../schemas/ids';
@@ -81,6 +82,8 @@ export interface VerifiedCaller {
   readonly scopes: readonly string[];
   /** The id of the OAuth client it was issued to, when it names one. */
   readonly clientId?: string;
+  /** What it is, when who verified it said so. */
+  readonly credential?: Credential;
   /** The token as presented, which only its digest leaves this module as. */
   readonly token?: string;
 }
@@ -171,6 +174,7 @@ const recordedDimensions = <E>(
               surface,
               scopes: verified.scopes,
               clientId: verified.clientId,
+              ...(verified.credential ? { credential: verified.credential } : {}),
             },
           }
         : {}),

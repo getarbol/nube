@@ -12,6 +12,7 @@ Use `defineHandler({ ...contract, handler })`. A route's method and path come fr
 | `requires`                       | Features the organization must have enabled, such as `Feature.CALENDAR_SYNC`, or a list, every one required                        |
 | `access`                         | The [access to one resource](../guides/access.md) the caller must have: `{ action: 'edit', resource: 'project', id: 'projectId' }` |
 | `actorKinds`                     | The principal kinds admitted; every kind when omitted                                                                              |
+| `credentials`                    | [What a caller may present](../guides/authentication-and-scopes.md#choose-what-a-caller-may-present); any when omitted             |
 | `errors`                         | The codes of `errors.ts` the route may answer, combined with its folders'                                                          |
 | `effect`                         | `read`, `write` or `delete`, inferred from the method by default                                                                   |
 | `mcp`                            | The tool's name, such as `'get_note'`, or `{ name, idempotent, openWorld, unless }`                                                |

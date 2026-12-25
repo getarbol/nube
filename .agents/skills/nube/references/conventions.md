@@ -289,5 +289,5 @@ answered and what a caller does.
 - A field's name ends as [Fields](#fields) says, and matches its column.
 - Resources carry `id` and `object` (`NoteId.schema`, `NoteId.object`); lists use `ListQuery` and `List`; every expected refusal is a
   declared error.
-- The permission is a `Scope` key; the route admits the intended actor kinds and tenant.
+- The permission is a `Scope` key; the route admits the intended actor kinds, credentials and tenant.
 - Sensitive values stay out of URLs, messages and outputs.

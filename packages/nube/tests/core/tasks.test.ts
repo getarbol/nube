@@ -15,7 +15,7 @@ import { defineFeatures, fromClaims } from '../../src/core/execution/features';
 import type { DefinedFeatures } from '../../src/core/execution/features';
 import { taskAccess } from '../../src/core/execution/tasks';
 import type { TaskRecord, TaskStore } from '../../src/core/execution/tasks';
-import type { Principal } from '../../src/core/identity/principal';
+import type { Credential, Principal } from '../../src/core/identity/principal';
 import { observeThrough } from '../../src/core/observability/telemetry';
 import { createTestHandler } from '../../src/testing';
 import { tasksObject } from '../../src/workers/tasks';
@@ -53,8 +53,16 @@ interface Env {
   NUBE_TASKS?: TaskNamespace;
 }
 
+/** What a test changes of the service and its export. */
+interface Stated {
+  features?: DefinedFeatures;
+  requires?: string[];
+  credentials?: readonly Credential[];
+  openapi?: boolean;
+}
+
 /** A notes service whose export declares `task` and answers once the test lets it. */
-const application = (stated: { features?: DefinedFeatures; requires?: string[]; openapi?: boolean } = {}) =>
+const application = (stated: Stated = {}) =>
   registerOperation(
     nube<Env>({
       name: 'notes',
@@ -74,6 +82,7 @@ const application = (stated: { features?: DefinedFeatures; requires?: string[]; 
       effect: 'write',
       task: true,
       ...(stated.requires ? { requires: stated.requires } : {}),
+      ...(stated.credentials ? { credentials: stated.credentials } : {}),
       ...(stated.openapi ? { openapi: true } : {}),
       input: t.Object(
         { format: t.Union([t.Literal('csv'), t.Literal('json')]) },
@@ -324,6 +333,25 @@ describe('tasks in the store', () => {
     expect(store.cancel).not.toHaveBeenCalled();
   });
 
+  it('hides a task whose operation does not take what its caller presents', async () => {
+    const record = taskRecord(ana, { status: 'completed', started: true, result: ok({ rows: 3 }) });
+    const store = { get: async () => record } as unknown as TaskStore;
+    const env = { NUBE_TASKS: { idFromName: (name: string) => name, get: () => store } };
+    const seenBy = async (credential?: Credential, app = application({ credentials: ['session'] })) => {
+      const authority = {
+        surface: 'http' as const,
+        scopes: [WRITE],
+        clientId: 'client_app',
+        ...(credential ? { credential } : {}),
+      };
+      return await taskAccess(app, { env, principal: ana, authority })?.get(record.taskId);
+    };
+    expect(await seenBy('session')).toBe(record);
+    expect(await seenBy('consent')).toBeUndefined();
+    expect(await seenBy()).toBeUndefined();
+    expect(await seenBy(undefined, application())).toBe(record);
+  });
+
   it('refuses an id of another namespace, or one that is no UUID, without asking the store', async () => {
     const { namespace } = taskNamespace();
     const dispatch = handlerOf();
@@ -407,6 +435,50 @@ describe('the task store object', () => {
     expect(enabled).toMatchObject({ status: 'completed' });
     const without = await taskObject(app).object.run(taskRecord(ana), { ...call, claims: {} }, 5000);
     expect(without).toMatchObject({ status: 'failed', result: { error: { code: 'FEATURE_NOT_ENABLED' } } });
+  });
+
+  it('runs a task as what its caller presented, which it keeps with its scopes', async () => {
+    const { namespace, objects } = taskNamespace(application({ credentials: ['session'] }));
+    const authority = { surface: 'http' as const, scopes: [WRITE], clientId: 'client_app', token: 'secret' };
+    const access = taskAccess(application({ credentials: ['session'] }), {
+      env: { NUBE_TASKS: namespace },
+      principal: ana,
+      authority: { ...authority, credential: 'session' },
+    });
+    expect(await access?.start('exportNotes', { format: 'csv' })).toMatchObject({ status: 'completed' });
+    const [kept] = [...objects.values()].map(({ storage }) => storage.data.get('task'));
+    expect(kept).toMatchObject({ authority: { credential: 'session', scopes: [WRITE] } });
+    expect(JSON.stringify(kept)).not.toContain('secret');
+  });
+
+  it('refuses to run a task for a caller its operation does not take, or of whom it knows nothing', async () => {
+    observeThrough({
+      development: true,
+      enterSpan: (_name, work) => work(),
+      annotateSpan: () => {},
+      recordException: () => {},
+    });
+    const printed = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const authority = { surface: 'http' as const, scopes: [WRITE], clientId: 'client_app' };
+    const app = application({ credentials: ['session'] });
+    for (const owner of [
+      { authority },
+      { authority: { ...authority, credential: 'consent' as const } },
+      {},
+    ]) {
+      const call = { input: { format: 'csv' }, claims: {} };
+      expect(await taskObject(app).object.run(taskRecord(ana, owner), call, 5000)).toMatchObject({
+        status: 'failed',
+        result: { ok: false, error: { code: 'FORBIDDEN' } },
+      });
+    }
+    observeThrough(undefined);
+    expect(exports.runs).not.toHaveBeenCalled();
+    expect(printed.mock.calls.flat()).toEqual(
+      [1, 2, 3].map(() =>
+        expect.stringMatching(/^task exportNotes {2}403 FORBIDDEN \(credential\) {2}\d+ ms$/)
+      )
+    );
   });
 
   it('never runs a task twice while it is running', async () => {

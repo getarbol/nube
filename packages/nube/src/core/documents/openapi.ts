@@ -670,15 +670,22 @@ type DocumentedTokens = Pick<
 >;
 
 /**
- * Each scope that is enough, or all of them together, under each credential the operation admits: a key is of a service, so
- * one for people alone (`actorKinds: ['user']`) does not list it.
+ * Whether an operation admits a scheme of the document, by its `credentials`. One that states none admits every scheme, and
+ * a key is of a service: one for people alone (`actorKinds: ['user']`) does not list it.
  */
+const admitsScheme = ({ credentials, actorKinds }: OperationShape, name: SchemeName): boolean => {
+  if (credentials) {
+    return credentials.some((credential) => (credential === 'api_key') === (name === 'apiKey'));
+  }
+  return name !== 'apiKey' || !actorKinds || actorKinds.includes('service');
+};
+
+/** Each scope that is enough, or all of them together, under each credential the operation admits. */
 const operationSecurity = (op: OperationShape, tokens: DocumentedTokens) => {
   const scopes = [...operationScopes(op)];
   const alternatives = op.scopeMatch === 'all' || !scopes.length ? [scopes] : scopes.map((scope) => [scope]);
-  const admitted = schemeNames(tokens);
-  const isForPeople = op.actorKinds !== undefined && !op.actorKinds.includes('service');
-  const names = isForPeople && admitted.length > 1 ? admitted.filter((name) => name !== 'apiKey') : admitted;
+  const schemes = schemeNames(tokens);
+  const names = schemes.length > 1 ? schemes.filter((name) => admitsScheme(op, name)) : schemes;
   return alternatives.flatMap((group) => names.map((name) => ({ [name]: group })));
 };
 

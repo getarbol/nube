@@ -189,7 +189,10 @@ const granted = (value: unknown): string[] => {
   return value.filter((scope): scope is string => typeof scope === 'string');
 };
 
-/** The caller a verified token's claims name, by the claims issuers agree on. */
+/**
+ * The caller a verified token's claims name, by the claims issuers agree on. A subject that is its own client is a
+ * `machine` (RFC 9068, section 2.2). Of a person nothing says whether they signed in here or allowed an application.
+ */
 export const principalOf = (claims: Claims): TokenPrincipal | null => {
   const actorId = text(claims.sub);
   const clientId = text(claims.client_id) ?? text(claims.azp);
@@ -200,11 +203,13 @@ export const principalOf = (claims: Claims): TokenPrincipal | null => {
   const scopes = [
     ...new Set([...granted(claims.scope), ...granted(claims.scp), ...granted(claims.permissions)]),
   ];
+  const isMachine = actorId === clientId;
   return {
     actorId,
-    actorKind: actorId === clientId ? 'service' : 'user',
+    actorKind: isMachine ? 'service' : 'user',
     organizationId,
     scopes,
     clientId,
+    ...(isMachine ? { credential: 'machine' as const } : {}),
   };
 };

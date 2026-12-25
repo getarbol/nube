@@ -16,6 +16,8 @@ import { err } from '../core/errors/result';
 import { UnansweredError } from '../core/execution/ask';
 import type { FeatureAccess } from '../core/execution/features';
 import type { TransportContext } from '../core/http/dispatcher';
+import { forbiddenFor } from '../core/identity/admission';
+import { takesCredential } from '../core/identity/principal';
 import { reportUnexpected } from '../core/observability/telemetry';
 import { toolInputSchema } from '../core/tools/input';
 import { toolOutputSchema } from '../core/tools/output';
@@ -86,6 +88,14 @@ const dependsOnFeatures = ({ requires, mcp }: ToolOperation): boolean =>
 /** Whether an organization with these features is offered a tool: it has all the tool requires, and not its `unless`. */
 const isOffered = ({ requires = [], mcp }: ToolOperation, enabled: ReadonlySet<string>): boolean =>
   requires.every((slug) => enabled.has(slug)) && (mcp.unless === undefined || !enabled.has(mcp.unless));
+
+/** How a call to a tool its caller does not see is recorded: it is forbidden to it, unless there is no such tool. */
+const unseenTool = (op: OperationShape | undefined, caller: TransportContext['authenticated']): Failure => {
+  if (!op) {
+    return standardErrors.notFound.create();
+  }
+  return takesCredential(op, caller) ? standardErrors.forbidden.create() : forbiddenFor('credential');
+};
 
 /** The failure of a question nobody answered, which the call answers. Any other error stays one. */
 const unanswered = (error: unknown): Failure => {
@@ -158,7 +168,8 @@ export const handleMcp = async ({
     (entry): entry is [string, ToolOperation] =>
       Boolean(entry[1].mcp) &&
       operationMatchesScopes(entry[1], authenticated.scopes) &&
-      (!entry[1].actorKinds || entry[1].actorKinds.includes(authenticated.actorKind))
+      (!entry[1].actorKinds || entry[1].actorKinds.includes(authenticated.actorKind)) &&
+      takesCredential(entry[1], authenticated)
   );
   const servesTasks = tasks !== undefined && visible.some(([, op]) => op.task);
   // The SDK drops the task ids of a subscription, so one that names tasks is answered before it.
@@ -190,7 +201,7 @@ export const handleMcp = async ({
     }
     // The caller learns only that it has no such tool; the record names a tool it may not call.
     const hidden = operations.find(([, op]) => op.mcp?.name === name);
-    refused(hidden ? standardErrors.forbidden.create() : standardErrors.notFound.create(), hidden?.[0]);
+    refused(unseenTool(hidden?.[1], authenticated), hidden?.[0]);
     throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Tool not found');
   };
 

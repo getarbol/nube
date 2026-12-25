@@ -171,7 +171,7 @@ An array below the root, such as a note's `tags`, is part of one item and is not
 Configure the [issuer](authentication-and-scopes.md#configure-the-issuer) in Vite and register `<origin>/mcp`
 as an audience at your identity provider, for production and for each Preview URL whose MCP clients sign in.
 The Worker holds no client secret: it verifies each token against the issuer's published keys, and a caller
-sees only the tools its scopes and actor kind admit. A missing or refused token receives a Bearer challenge
+sees only the tools its scopes, actor kind and credential admit. A missing or refused token receives a Bearer challenge
 that names `/.well-known/oauth-protected-resource`, where the client finds the authorization server and the
 scopes of the public operations ([OAuth discovery](authentication-and-scopes.md#oauth-discovery)).
 [Let MCP clients connect](identity-providers.md#let-mcp-clients-connect) lists what the provider must support:

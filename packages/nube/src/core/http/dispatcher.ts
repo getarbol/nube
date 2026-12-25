@@ -28,6 +28,7 @@ import type { TaskAccess } from '../execution/tasks';
 import { isJwtShaped } from '../identity/access-tokens';
 import {
   createTokenAuthorization,
+  forbiddenFor,
   isIssuerToken,
   refusalReason,
   presentedToken,
@@ -39,6 +40,7 @@ import type {
   TokenResolutionContext,
 } from '../identity/admission';
 import { httpsIdentifier } from '../identity/oauth';
+import { takesCredential } from '../identity/principal';
 import type { Admitted, Claims } from '../identity/principal';
 import { callerAddress, createRefusedKeys } from '../identity/refused-keys';
 import type { Limiter } from '../identity/refused-keys';
@@ -99,8 +101,8 @@ export interface TransportContext {
   url: (path: string) => string;
   /**
    * Runs one of `operations` through the shared execution path as the verified caller and answers its Result:
-   * an operation not among them fails with `NOT_FOUND`, and one whose scopes the caller lacks with
-   * `FORBIDDEN`.
+   * an operation not among them fails with `NOT_FOUND`, and one whose scopes the caller lacks, or whose
+   * `credentials` do not admit it, with `FORBIDDEN`.
    */
   invoke: (name: string, operation: OperationShape, input: unknown) => Promise<Result<unknown, Failure>>;
   /**
@@ -265,7 +267,7 @@ const authorityOf = (
   surface: InvocationAuthority['surface'],
   token: string | undefined
 ): InvocationAuthority | undefined => {
-  const { clientId, scopes, claims } = admitted;
+  const { clientId, credential, scopes, claims } = admitted;
   if (!clientId) {
     return undefined;
   }
@@ -275,6 +277,7 @@ const authorityOf = (
     surface,
     scopes,
     clientId,
+    ...(credential ? { credential } : {}),
     ...(claims ? { claims } : {}),
     ...(accessToken ? { token: accessToken } : {}),
   };
@@ -282,9 +285,13 @@ const authorityOf = (
 };
 
 /** What capture states of an admitted caller. */
-const verifiedCaller = ({ scopes, clientId }: Admitted, token: string | undefined): VerifiedCaller => ({
+const verifiedCaller = (
+  { scopes, clientId, credential }: Admitted,
+  token: string | undefined
+): VerifiedCaller => ({
   scopes,
   ...(clientId ? { clientId } : {}),
+  ...(credential ? { credential } : {}),
   ...(token ? { token } : {}),
 });
 
@@ -492,12 +499,13 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     ...(pinned === undefined ? {} : { pinned }),
   });
 
-  /** The operations a caller may run, those its scopes and actor kind admit: what sizes a transport's body. */
+  /** The operations a caller may run, which its scopes, its kind and its credential admit: what sizes a transport's body. */
   const runnableBy = (caller: TokenPrincipal) =>
     operations.filter(
       ([, op]) =>
         operationMatchesScopes(op, caller.scopes) &&
-        (!op.actorKinds || op.actorKinds.includes(caller.actorKind))
+        (!op.actorKinds || op.actorKinds.includes(caller.actorKind)) &&
+        takesCredential(op, caller)
     );
 
   /** The rate limiting binding the application names, if it names one. */
@@ -722,7 +730,12 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       const asked = op ? operationScopes(op) : transportScopesAsked;
       // An operation that needs authentication alone is admitted by `false`, else by its scopes.
       const scope = op ? op.scope !== false && asked : transportScope;
-      const requirement = { scope, scopeMatch: op?.scopeMatch, actorKinds: op?.actorKinds };
+      const requirement = {
+        scope,
+        scopeMatch: op?.scopeMatch,
+        actorKinds: op?.actorKinds,
+        credentials: op?.credentials,
+      };
       const authorized = await inSpan('authenticate', () => authenticate(requirement));
       if (!authorized.ok) {
         return refusedCaller(authorized.error, asked);
@@ -792,14 +805,19 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
 
     /**
      * Why a transport may not run what it names, or undefined when it may: the operation must be one of the
-     * application's, and the caller must hold its scope even when the token names no client and so carries no
-     * authority for execution.
+     * application's and admit what the caller presented, and the caller must hold its scope even when the token names
+     * no client and so carries no authority for execution.
      */
     const refusedInvocation = (caller: AdmittedCaller, { name, op }: Invoked): Failure | undefined => {
       if (!operations.some(([known, declared]) => known === name && declared === op)) {
         const unknown = standardErrors.notFound.create();
         recordRefusal(unknown, null);
         return unknown;
+      }
+      if (!takesCredential(op, caller.authenticated)) {
+        const unadmitted = forbiddenFor('credential');
+        recordRefusal(unadmitted, name);
+        return unadmitted;
       }
       if (!operationMatchesScopes(op, caller.authenticated.scopes)) {
         const forbidden = standardErrors.forbidden.create();

@@ -51,11 +51,11 @@ For JWTs, `authJwt({ requireOrganization: true, clients })` from `@arbol-ai/nube
 can narrow the verified claims in `principal`. Keep both callbacks inside one `defineAuth`.
 
 A `TokenPrincipal` is strict: `actorId`, `actorKind: 'user' | 'service'`, `organizationId`,
-`scopes` and an optional `clientId`. `actorKind` alone says whether the caller is a person
-or a service. An organization ID is a letter or digit followed by up to 127 letters, digits,
-`_` and `-`. Anything else answers 401. Return `clientId`: without one the
-handler receives no `authority`, `auth.permissions` is empty and an operation with
-`conditionalScopes` answers `FORBIDDEN`.
+`scopes`, and an optional `clientId` and `credential`. `actorKind` alone says whether the caller is a person
+or a service, and `credential` what it presented: `session`, `consent`, `machine` or `api_key`. An
+organization ID is a letter or digit followed by up to 127 letters, digits, `_` and `-`. Anything else
+answers 401. Return `clientId`: without one the handler receives no `authority`, `auth.permissions` is
+empty and an operation with `conditionalScopes` or `credentials` answers `FORBIDDEN`.
 
 `apiKey` answers the caller, or `null` for a key it does not know (401); a throw answers 503
 `UPSTREAM_UNAVAILABLE`, since the service that knows the key did not answer. It owns the key's
@@ -170,6 +170,13 @@ Worker's headers or body. See the [resource example](https://github.com/getarbol
   `actorKinds: ['user']` for an operation only people may call. Check verified `authority`
   for surface, scopes and client id and fail closed if a required fact is absent. It is
   absent when no HTTP or MCP admission verified the call, and for a token that names no client.
+- Declare `credentials: ['session']` for an operation only a person at your own screen may call,
+  such as one that takes a password: the same scopes may come by the consent an application was given, a
+  machine's token or an API key. `workosAuth` says which it was; with a `principal` of your own,
+  state `credential` in its answer first, since a caller of whom nobody says it is refused. Never
+  infer it from claims in a handler. The
+  [guide](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#choose-what-a-caller-may-present)
+  has the four and who says each.
 - `claims` holds the verified token's claims, or the `claims` an `apiKey` returned. Narrow a claim
   to its type before use. `authority.token` is the caller's verified access token, for calling
   another service as the same caller. It is present only for a token the issuer signed, so

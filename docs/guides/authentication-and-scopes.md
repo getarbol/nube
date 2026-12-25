@@ -162,19 +162,77 @@ declarations and checks every permission by default.
 For a field or a record that needs more authority than the call, declare `conditionalScopes` and check
 the scope in the handler with `auth.hasPermission(scope)` before using it. A call without `authority`,
 whose principal names no client, is refused with `FORBIDDEN`. `actorKinds: ['user']` or
-`['service']` narrows an operation to people or to services.
+`['service']` narrows an operation to people or to services, and `credentials` to
+[what they present](#choose-what-a-caller-may-present).
 
 OpenAPI, MCP and the generated client carry the same scopes. The OpenAPI document declares the
 credentials the service admits: `oauth2` for the tokens of its issuer, whose flow describes each scope, and `apiKey` when
 `verifier.ts` verifies keys. Each operation lists its scopes under every one that admits it, `security: [{ oauth2: [...] },
 { apiKey: [...] }]`, so an SDK, a gateway or an MCP server built from the document knows who may call it: one for people
-alone, `actorKinds: ['user']`, lists no key. A service with neither declares `bearer`. A generated client method exposes
-`permissions` and `scopeMatch`. These describe admission, which precedes resource and field checks.
+alone, `actorKinds: ['user']`, lists no key, and one that states `credentials` lists the schemes of those. A service with
+neither declares `bearer`. A generated client method exposes `permissions` and `scopeMatch`. These describe admission, which
+precedes resource and field checks.
 
 A scope says the caller is allowed; it does not say the organization has the feature. A route that needs a
 plan entitlement, a flag or a connected integration declares `requires: Feature.CALENDAR_SYNC` beside its
 `permissions`, and an organization without it answers `FEATURE_NOT_ENABLED`. See
 [Turn features on per organization](features.md).
+
+## Choose what a caller may present
+
+One scope may come by four credentials. An operation for some of them alone says which in its contract. One that takes a
+password, for example, is for a person at your own screen:
+
+```ts
+// routes/v1/connections/index.post.ts
+export default defineHandler({
+  description: 'Connect an account of the organization with its login.',
+  permissions: [Scope.CONNECTIONS_WRITE],
+  credentials: ['session'],
+  // …
+});
+```
+
+| Credential | What the caller presents                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| `session`  | The token of a person signed in to your own web app. The development token of `vp dev` is one |
+| `consent`  | The token of an application a person allowed, such as an MCP client                           |
+| `machine`  | The token of a service that acts for itself                                                   |
+| `api_key`  | An API key, of an organization or of a person                                                 |
+
+A caller that presents another is answered `FORBIDDEN`, over HTTP and MCP and when a [task](mcp.md#answer-a-task) runs, and
+`tools/list` does not show it the tool. The log gives the reason, `credential`. The answer names no scope to ask for, since
+none would admit it. A handler that serves several reads `authority.credential`.
+
+Who verifies the caller says what it presented:
+
+- [`workosAuth`](identity-providers.md#workos) says it of every caller.
+- `principalOf`, the default mapping, says `machine` of a token whose subject is its client, and `tokens.machine` of each of
+  its own. Of a person they say nothing: the standard claims do not tell a session from a consent.
+- [`apiKey`](#look-up-only-your-own-keys-and-cache-them) of `/api-key` says `api_key`, unless your `verify` says another.
+- Your own `principal`, `accessToken` or `apiKey` states `credential` in its answer.
+
+A caller of whom nobody says it is refused too, and so is one without a `clientId`. Where people come by the client of your
+web app or by an application they allowed, the client tells which:
+
+```ts
+// verifier.ts
+import { defineAuth, principalOf } from '@arbol-ai/nube';
+
+export default defineAuth({
+  principal(claims) {
+    const caller = principalOf(claims);
+    if (!caller || caller.credential) {
+      return caller;
+    }
+    return { ...caller, credential: caller.clientId === 'client_web' ? 'session' : 'consent' };
+  },
+});
+```
+
+The build refuses a tool for a `session` alone: an MCP client presents only
+[tokens issued for the server](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#token-handling),
+so nobody could call it.
 
 ## What the handler receives
 
@@ -188,7 +246,8 @@ plan entitlement, a flag or a connected integration declares `requires: Feature.
 - `claims` holds the verified token's claims as the issuer signed them. For an API key they are the
   `claims` your `apiKey` returned, and they are empty for the development token.
 - `authority` holds the `surface` (`http` or `mcp`), the granted `scopes`, the `clientId` of the OAuth
-  client the token was issued to and, for a token the issuer signed, the `token` itself, to call
+  client the token was issued to, the `credential` the caller [presented](#choose-what-a-caller-may-present)
+  when who verified it says so and, for a token the issuer signed, the `token` itself, to call
   another service as the same caller. It is absent when the principal names no client. Never log,
   store or return the token.
 
@@ -222,10 +281,10 @@ application declares. Write a rule about one operation by its name, never by `re
 operation as `/v1/notes`.
 
 A `TokenPrincipal` is strict: `actorId`, `actorKind` (`'user'` or `'service'`), `organizationId`,
-`scopes` and an optional `clientId`, and nothing else. `actorKind` alone says whether the caller is a
-person or a service. Anything else, or a function that throws, refuses the token with
+`scopes`, and an optional `clientId` and [`credential`](#choose-what-a-caller-may-present), and nothing else. `actorKind`
+alone says whether the caller is a person or a service. Anything else, or a function that throws, refuses the token with
 `UNAUTHORIZED`. Name the client: without `clientId` the handler receives no `authority`,
-`auth.permissions` is empty and an operation with `conditionalScopes` answers `FORBIDDEN`.
+`auth.permissions` is empty and an operation with `conditionalScopes` or `credentials` answers `FORBIDDEN`.
 
 `verifier.ts` holds code only. The issuer, its keys and the audience stay in `nube.config.ts`, and
 `defineAuth` throws when given any of them.
@@ -276,6 +335,7 @@ export default defineAuth({
       organizationId: found.organizationId,
       scopes: found.scopes,
       clientId: found.id,
+      credential: 'api_key' as const,
       claims: { key_name: found.name },
     };
     return caller;
@@ -349,8 +409,8 @@ tokens, machines and keys.
 `verifyAccessToken(token, { issuer, audience?, jwksUri? })` answers the verified claims of an access
 token, or `null` for a token it refuses, and throws when the issuer's metadata or keys cannot be read. Take the
 issuer and the audience from trusted configuration. `principalOf` only reads claims: alone it verifies nothing.
-The root also exports the types `AccessTokenPolicy`, `AccessTokenContext`, `Admitted`, `Claims`, `TokenPrincipal` and
-`TokenPolicy`. [Connect your identity provider](identity-providers.md#provider-notes) shows `apiKey`
+The root also exports the types `AccessTokenPolicy`, `AccessTokenContext`, `Admitted`, `Claims`, `Credential`,
+`TokenPrincipal` and `TokenPolicy`. [Connect your identity provider](identity-providers.md#provider-notes) shows `apiKey`
 and `principal` for Auth0 and Clerk.
 
 ## OAuth discovery

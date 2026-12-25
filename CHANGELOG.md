@@ -120,6 +120,17 @@ Fixed, the log says which service of `access.ts` or `/workos` gave no answer, an
 the credential this Worker sends it.` A deployed Worker withheld that message, and `workosConnections` and `workosLogins` logged
 nothing.
 
+Added, `credentials` in a contract, beside `actorKinds`: what a caller may present, such as `credentials: ['session']` for an
+operation that takes a password, which only a person at your own screen types. Any other caller is answered `FORBIDDEN`, over HTTP and
+MCP and when a task runs; `tools/list` does not show it the tool, the OpenAPI document lists the schemes of those credentials alone,
+and the log says `credential`. `workosAuth` says of each caller whether it presented a `session`, a `consent`, the token of a
+`machine` or an `api_key`; `principalOf` says `machine` of a client that acts for itself; a verifier of yours states `credential` in
+its answer. An operation that asks refuses a caller of whom nobody says it. A handler reads `authority.credential`. See
+[Choose what a caller may present](docs/guides/authentication-and-scopes.md#choose-what-a-caller-may-present).
+
+Breaking, `/workos` no longer exports `credentialOf` and `WorkosCredential`. Where a handler compared `credentialOf(claims)`, state
+`credentials: ['session']` in its contract, or read `authority.credential`. The type is `Credential`, of the root.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

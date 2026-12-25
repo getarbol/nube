@@ -134,7 +134,8 @@ The child still declares its path fields. The folder's errors are added automati
 Declare the operation's own beside them. The permission above is a scope the token's
 issuer grants. Name scopes once with `defineScopes` in `auth.ts` and import `Scope` from `#auth`.
 Document whether the operation admits people, services or both, and declare `actorKinds`
-when only one kind may call. A route that needs a feature the organization enables declares
+when only one kind may call, or `credentials` when only some may be presented, such as
+`['session']`. A route that needs a feature the organization enables declares
 `requires: Feature.CALENDAR_SYNC`, with `Feature` from `#features`; the handler asks
 `await features.has(Feature.ANALYTICS)`. See [identity](identity.md#require-a-feature-the-organization-enabled).
 
