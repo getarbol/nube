@@ -13,10 +13,11 @@ import { operationScopes } from '../core/application/manifest';
 import { createOpenApi } from '../core/documents/openapi';
 import { operationDocs } from '../core/documents/operation-docs';
 import { clientMethod } from '../core/http/names';
-import { translations, problemType } from '../core/http/problems';
+import { problemType } from '../core/http/problems';
 import { isRecord } from '../core/internal/checks';
 import { wireInput } from '../core/schemas/input';
 import { workersStandIn } from './create';
+import { messagesModule } from './messages';
 import type { PreparedProject } from './prepare';
 import { relativeModule } from './prepare/discover';
 import { namesModule } from './prepare/modules';
@@ -239,10 +240,7 @@ export const generateContract = async (prepared: PreparedProject): Promise<Loade
   for (const [path, content] of Object.entries(docs)) {
     emit(root, path.slice(1), content);
   }
-  const messages = Object.fromEntries(
-    Object.values(app.errors.definitions).map((definition) => [definition.code, translations(definition)])
-  );
-  emit(root, 'errors.ts', `export const messages = ${JSON.stringify(messages)} as const;\n`);
+  emit(root, 'errors.ts', messagesModule(app.errors.definitions));
   if (!web) {
     return loaded;
   }

@@ -214,6 +214,11 @@ the field. A handler whose contract declares no `events` has none to send, for t
 `(events: EventSink<{ step: string }> | undefined) => events?.send({ step: 'read' })`. See
 [Send events while it works](docs/reference/operations.md#send-events-while-it-works).
 
+Added, the standard errors in Spanish: `messages` of `#nube/errors` holds them beside the English, so `messages[error.code].es`
+compiles in an application whose own errors have both. No Worker carries them, and the API still answers in English. For another
+language keep a table that `satisfies Record<StandardCode, string>`, a type of `/standard-errors`. See
+[Show them to people](docs/reference/standard-errors.md#show-them-to-people).
+
 Added, `createTestIssuer`, of `/testing`: it stands in for who issues tokens in a test of whom a project admits. It signs the claims
 you write with a key of its own and publishes that key where Nube looks for it, so `tokens.issuer` and `verifier.ts` run as in
 production, with no network. See [Testing](.agents/skills/nube/references/testing.md).

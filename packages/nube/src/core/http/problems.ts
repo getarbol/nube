@@ -4,6 +4,7 @@
  */
 import type { ErrorDefinition, Failure } from '../errors/errors';
 import { STANDARD_ERRORS } from '../errors/standard';
+import type { StandardCode } from '../errors/standard';
 
 /** The codes of the standard errors, which Nube owns in every catalog. */
 const STANDARD_CODES: ReadonlySet<string> = new Set(
@@ -34,7 +35,7 @@ export const problemType = ({ namespace, problemTypes = {} }: ProblemOwner, code
 /** What a developer does next about a failure that lists fields to correct. */
 const CORRECT_FIELDS = 'Correct the fields `errors` lists; the OpenAPI document describes each one.';
 /** What a developer does next for each standard error that is always answered the same way. */
-const NEXT_STEP: Partial<Record<(typeof STANDARD_ERRORS)[keyof typeof STANDARD_ERRORS]['code'], string>> = {
+const NEXT_STEP: Partial<Record<StandardCode, string>> = {
   INVALID_INPUT: 'Send the input the OpenAPI document describes for this operation.',
   REQUEST_TOO_LARGE: 'Send a smaller body: the operation refuses one above its size limit.',
   UNSUPPORTED_MEDIA_TYPE: 'Send the body with a content type the OpenAPI document lists for this operation.',

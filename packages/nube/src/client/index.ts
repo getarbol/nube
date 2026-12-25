@@ -2,7 +2,7 @@
 import { queryOptions, infiniteQueryOptions, mutationOptions, skipToken } from '@tanstack/react-query';
 import type { InfiniteData, MutationFunctionContext, QueryClient, SkipToken } from '@tanstack/react-query';
 
-import type { STANDARD_ERRORS } from '../core/errors/standard';
+import type { StandardCode } from '../core/errors/standard';
 import type { TaskOperations } from '../core/execution/tasks';
 import { readJsonResponse, mediaType } from '../core/http/json';
 import { isInputHeaderName, isPathParameterValue, operationPathParameters } from '../core/http/paths';
@@ -40,8 +40,6 @@ interface Problem {
   status: number;
   retryable: boolean;
 }
-/** The codes any operation may answer besides its own. */
-type StandardCode = (typeof STANDARD_ERRORS)[keyof typeof STANDARD_ERRORS]['code'];
 /** What a call throws when the API answers a problem: branch on its `code`, and show its message or its translation. */
 export class ClientError<C extends string = string> extends Error {
   readonly code: C;

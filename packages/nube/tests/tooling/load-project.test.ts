@@ -1,6 +1,6 @@
 /**
- * Loading a project's application: as one module, the file and the line a refusal or an exception names, the
- * names a project's rules compare, and the rules of an input the browser takes.
+ * Loading a project's application: as one module, the file and the line a refusal or an exception names, the names its rules
+ * compare, what its errors say to people, and the rules of an input the browser takes.
  */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,9 +8,11 @@ import { dirname, join } from 'node:path';
 
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 
-import { t } from '../../src';
+import { defineErrors, t } from '../../src';
 import type { OperationShape } from '../../src/core/application/manifest';
+import { STANDARD_ERRORS } from '../../src/core/errors/standard';
 import { inputRules, loadProject } from '../../src/tooling/contract';
+import { messagesModule } from '../../src/tooling/messages';
 import { namesModule } from '../../src/tooling/prepare/modules';
 
 const directories: string[] = [];
@@ -169,6 +171,29 @@ it('lists the operations a rule may name, and never a former address, whose rule
   }
 `);
   expect(namesModule('production', {})).toContain('    operations: never;\n');
+});
+
+it('says each standard error in English and Spanish, and an error of the project as it is worded there', () => {
+  const { definitions } = defineErrors({
+    NOTE_LOCKED: { status: 409, message: { en: 'The note is locked.', es: 'La nota está bloqueada.' } },
+    NOTE_GONE: { status: 410, message: 'The note is gone.' },
+  });
+  const written = messagesModule(definitions);
+  const messages = JSON.parse(/ = (\{.*\}) as const;\n$/.exec(written)?.[1] ?? '') as Record<string, object>;
+  const { NOTE_LOCKED, NOTE_GONE, ...standard } = messages;
+  expect({ NOTE_LOCKED, NOTE_GONE }).toEqual({
+    NOTE_LOCKED: { en: 'The note is locked.', es: 'La nota está bloqueada.' },
+    NOTE_GONE: { en: 'The note is gone.' },
+  });
+  expect(standard).toMatchObject({
+    FORBIDDEN: {
+      en: 'The token does not authorize this operation.',
+      es: 'El token no autoriza esta operación.',
+    },
+  });
+  expect(Object.values(standard).map((message) => Object.keys(message))).toEqual(
+    Object.values(STANDARD_ERRORS).map(() => ['en', 'es'])
+  );
 });
 
 it('gives the browser the rules of an input without the words about them', () => {

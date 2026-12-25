@@ -85,3 +85,6 @@ export const STANDARD_ERRORS = {
     message: 'The operation may have been applied; check its result before repeating it.',
   },
 } as const satisfies Record<string, StandardError>;
+
+/** The code of a standard error, such as `NOT_FOUND`: a table of yours that names each one is a `Record<StandardCode, …>`. */
+export type StandardCode = (typeof STANDARD_ERRORS)[keyof typeof STANDARD_ERRORS]['code'];

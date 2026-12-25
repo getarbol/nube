@@ -47,7 +47,8 @@ Distinguish a confirmed empty result from a failed lookup. HTTP problems have
 for support. Translate at the presentation boundary.
 
 Add domain languages by augmenting `ErrorLanguages` in `@arbol-ai/nube` with a
-property per locale. Fall back to English for framework failures missing a translation.
+property per locale. The standard errors come in English and Spanish. For another language keep a table of your own, which
+`satisfies Record<StandardCode, string>` with the type of `@arbol-ai/nube/standard-errors`, so none is missing.
 For `INVALID_INPUT` the client decodes JSON Pointers into `issue.path`. Pass the
 `ClientError` and registered field names to `formIssues` from `@arbol-ai/nube/client`.
 Render `fields` beside the corresponding inputs and `summary` above the form. Keep

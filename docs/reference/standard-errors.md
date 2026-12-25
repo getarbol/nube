@@ -42,6 +42,28 @@ holds something else, stops the build:
 | `dataSchema` | The fields of its data, `{ minutes: t.Integer() }`, which `errors.NOTE_LOCKED({ minutes: 5 })` fills |
 | `publicData` | `true` to answer that data over HTTP too                                                             |
 
+## Show them to people
+
+The API answers in English. For a screen, `messages` of `#nube/errors` holds what each error says by its code and its language: the
+standard ones in English and Spanish, and yours in the languages you write.
+
+```ts
+import { messages } from '#nube/errors';
+
+export const wordsOf = (code: keyof typeof messages, locale: 'en' | 'es') => messages[code][locale];
+```
+
+For another language keep a table of your own. It names every standard code, so one it leaves out does not compile:
+
+```ts
+import type { StandardCode } from '@arbol-ai/nube/standard-errors';
+
+export const portuguese = {
+  NOT_FOUND: 'O recurso solicitado não existe.',
+  // …
+} satisfies Record<StandardCode, string>;
+```
+
 ## Input corrections
 
 An invalid parameter, malformed JSON, repeated query key or an input that fails its schema can

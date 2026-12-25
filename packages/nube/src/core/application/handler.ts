@@ -8,7 +8,7 @@
 import type { Static, TObject, TSchema } from 'typebox';
 
 import type { CreateArguments, ErrorDefinition, Failure, standardErrors } from '../errors/errors';
-import type { STANDARD_ERRORS } from '../errors/standard';
+import type { StandardCode } from '../errors/standard';
 import type { AccessRule } from '../execution/access';
 import type { EventSink } from '../execution/events';
 import type { FeatureName } from '../execution/features';
@@ -44,8 +44,6 @@ type CatalogDefinitions =
 type CatalogCode = {
   [K in keyof CatalogDefinitions]: CatalogDefinitions[K] extends { code: infer C extends string } ? C : never;
 }[keyof CatalogDefinitions];
-/** The code of every standard error, which any operation may answer without declaring it. */
-type StandardCode = (typeof STANDARD_ERRORS)[keyof typeof STANDARD_ERRORS]['code'];
 /** The standard codes only routing and admission answer, before an operation runs: never a handler's. */
 type AdmissionCode = 'NOT_FOUND' | 'HTTP_METHOD_NOT_ALLOWED' | 'UNAUTHORIZED';
 /** The standard codes of reading a body, which a byte body's `read()` answers and a handler only returns. */

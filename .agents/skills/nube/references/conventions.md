@@ -268,7 +268,7 @@ answered and what a caller does.
   the route's `errors` and `throw errors.NOTE_NOT_FOUND()`. Never throw an `Error` for an
   expected outcome: it answers `INTERNAL_ERROR`.
 - A message never carries request data. Translations reach the generated client: the app shows
-  `messages[error.code]` from `#nube/errors`, and the API answers in English.
+  `messages[error.code][locale]` from `#nube/errors`, and the API answers in English.
 - Another tenant's private record answers exactly like a missing one.
 
 ## OpenAPI and discovery
