@@ -125,6 +125,17 @@ describe('the origin each environment names', () => {
   });
 });
 
+it('refuses a compatibility date that is none, of the service or of the environment it builds', () => {
+  const dated = (compatibilityDate: string) => options({ staging: { compatibilityDate } });
+  for (const date of ['25-12-2026', '2026-25-12', '2026-1-5', 'latest']) {
+    const message = `compatibilityDate: "${date}" is no date. Write the year, the month and the day, such as 2026-12-21.`;
+    const wrong = { ...options(undefined), compatibilityDate: date };
+    expect(() => workerConfig(ROOT, wrong, WORKER)).toThrow(message);
+    expect(() => projectOptions(ROOT, dated(date), 'production', 'staging')).toThrow(message);
+  }
+  expect(() => projectOptions(ROOT, dated('2026-12-25'), 'production', 'staging')).not.toThrow();
+});
+
 it('requires separate machine configuration for Preview and staging', () => {
   const machine = {
     issuer: 'https://services.example.test',

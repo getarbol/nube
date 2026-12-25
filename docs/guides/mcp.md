@@ -101,7 +101,6 @@ Every call is still checked against the operation's exact input.
 | A field name outside 1 to 64 letters, digits, `_`, `.` and `-`              | Anthropic                                                     | A name such as `given_name`, with the original in the description                          |
 | An array that declares no `items`                                           | OpenAI and Gemini                                             | `t.Array(item)`                                                                            |
 | A `$ref` to a schema outside the listing                                    | MCP forbids a host to fetch it                                | The schema itself, or a `t.Cyclic` definition                                              |
-| A `pattern` that is no regular expression                                   | Anthropic                                                     | A pattern `new RegExp(pattern, "u")` accepts                                               |
 | A tool name over 64 characters, or with a character other than `A-Za-z0-9_` | OpenAI, Gemini and the Claude connector directory             | A shorter snake_case name                                                                  |
 
 These list as written. They are valid JSON Schema, and no refusal by the Anthropic or OpenAI API
@@ -161,7 +160,6 @@ Or keep the route on HTTP (omit mcp) and give agents their own tool in mcp/tools
 | A `List` whose input has no `limit` and `startingAfter`              | The agent cannot ask for the next page                            | `input: ListQuery(ItemId, { …filters })`                                 |
 | `t.BigInt()`, `t.Undefined()`, `t.Void()` and other types JSON lacks | MCP requires a valid JSON Schema; a client that compiles it fails | An RFC 3339 string for a time, base64 text for bytes, a string or number |
 | A `$ref` to a schema outside the listing                             | MCP forbids a client to fetch it                                  | The schema itself, or a `t.Cyclic` definition                            |
-| A `pattern` that is no regular expression                            | A client cannot compile it                                        | A pattern `new RegExp(pattern, "u")` accepts                             |
 
 An array below the root, such as a note's `tags`, is part of one item and is not refused; bound it with
 `maxItems` when it can grow. An output is always a strict object, which MCP requires of `outputSchema`.

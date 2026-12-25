@@ -52,6 +52,8 @@ it('leaves out of the bundle of a built Worker what only refuses a declaration',
     'capitals joined by underscores',
     'another error has this code',
     'are no schemas',
+    'A note of yours starts with x-',
+    'discriminator externalDocs xml secret',
   ]) {
     expect(served, refusal).toContain(refusal);
     expect(built.includes(refusal), refusal).toBe(false);

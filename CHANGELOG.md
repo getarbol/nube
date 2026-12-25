@@ -197,6 +197,16 @@ none has, `operation === 'createNte'`, was never true, and nothing said so; now 
 completes, which `nube prepare` lists in `.nube/names.d.ts`; at a former address of a route, that is the operation's own. Code that
 several services share reads it as text: `const name: string | undefined = operation`.
 
+Breaking, for the build alone: a schema with a rule that nothing keeps stops it, and it names the field. `maxLenght: 80`, a
+`maximum` on a text, `format: 'datetime'` and `secret: 'yes'` did nothing, and nobody said so; a pattern that is no regular expression
+failed every call, and a default the schema itself refuses failed each one that left the field out. Write what the refusal
+says. It takes every keyword of JSON Schema 2020-12 and of OpenAPI 3.1, and the formats you register with TypeBox. A keyword of
+your own keeps its place with `x-` before its name: `order: 1` is `'x-order': 1`, where the code that reads it says so too. See
+[What is a schema](docs/guides/schemas-and-validation.md#what-is-a-schema).
+
+Breaking, for the build alone: it refuses a `compatibilityDate` that is no date, such as `'25-12-2026'`, which reached Cloudflare as it
+was. Write the year, the month and the day: `'2026-12-25'`.
+
 Added, `createTestIssuer`, of `/testing`: it stands in for who issues tokens in a test of whom a project admits. It signs the claims
 you write with a key of its own and publishes that key where Nube looks for it, so `tokens.issuer` and `verifier.ts` run as in
 production, with no network. See [Testing](.agents/skills/nube/references/testing.md).

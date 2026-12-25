@@ -9,7 +9,6 @@ import {
   canonical,
   JSON_TYPES,
   localDefinition,
-  patternError,
   refersOutside,
   schemasIn,
   standaloneSchema,
@@ -234,14 +233,6 @@ export const toolInputFaults = (listing: JsonSchema): ToolInputFault[] => {
         path,
         problem: 'an array that does not say what its items are: OpenAI and Gemini refuse it',
         fix: 't.Array(item) with the schema of one item',
-      });
-    }
-    const invalid = patternError(node.pattern);
-    if (invalid !== undefined) {
-      faults.push({
-        path,
-        problem: `a pattern that is no regular expression (${invalid}): the Anthropic API refuses it`,
-        fix: 'a pattern new RegExp(pattern, "u") accepts',
       });
     }
     const misnamed = Object.keys(isRecord(node.properties) ? node.properties : {}).filter(

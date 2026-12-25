@@ -18,6 +18,7 @@ import { schemaIds } from '../schemas/bundle';
 import { refuseMisplaced } from '../schemas/contract';
 import { refuseWrongFields } from '../schemas/declaration';
 import type { SchemaKeywords } from '../schemas/json-schema';
+import { refuseWrongRules } from '../schemas/rules';
 import { holdsSecrets } from '../schemas/secrets';
 import { HasCodec } from '../schemas/typebox';
 import { checkToolInput } from '../tools/input';
@@ -222,6 +223,7 @@ const checkSchemas = (name: string, op: OperationShape): void => {
   const { input, output, events, http } = op;
   const schemas = { input, output, ...(events === undefined ? {} : { events }) };
   refuseMisplaced(`Operation "${name}"`, schemas);
+  refuseWrongRules(`Operation "${name}"`, schemas);
   for (const [place, schema] of Object.entries(schemas) as [keyof typeof schemas, TSchema][]) {
     const fault = place === 'output' && isAttachmentSchema(schema) ? undefined : rootFault(schema, place);
     refuse(fault, `Operation "${name}": its ${place} ${fault}.`);

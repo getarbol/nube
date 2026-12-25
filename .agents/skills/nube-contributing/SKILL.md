@@ -36,6 +36,7 @@ three before your first change.
 | --- | --- | --- |
 | A rule every operation keeps | `src/core/application/operation-rules.ts` (`checkOperation`) | `tests/core/operation-rules.test.ts` |
 | What a field of a contract, of `nube.config.ts` or of an error takes | its table (`operationFields`, `configurationFields`, `DEFINITION`), whose descriptions end the refusal | the rules' tests |
+| What a schema may say: its rules, formats and defaults | `src/core/schemas/rules.ts` | `tests/core/schema-rules.test.ts` |
 | What an MCP tool lists or refuses | `src/core/tools/`, `src/mcp/server.ts` | `tests/mcp/` |
 | HTTP routing, query parsing, problem details | `src/core/http/` | `tests/http/` |
 | Running an operation | `src/core/execution/execution.ts` | the surface's tests |

@@ -6,14 +6,7 @@
 import type { TSchema } from 'typebox';
 
 import { isRecord } from '../internal/checks';
-import {
-  JSON_TYPES,
-  localDefinition,
-  patternError,
-  refersOutside,
-  standaloneSchema,
-  walkSchema,
-} from '../schemas/bundle';
+import { JSON_TYPES, localDefinition, refersOutside, standaloneSchema, walkSchema } from '../schemas/bundle';
 import type { JsonSchema } from '../schemas/bundle';
 import { toolInputSchema } from './input';
 import type { ToolInputFault } from './input';
@@ -80,14 +73,6 @@ const compileFaults = (listing: JsonSchema): ToolOutputFault[] => {
         path,
         problem: `a reference to ${JSON.stringify(node.$ref)}, a schema outside the listing, which MCP forbids a client to fetch`,
         fix: 'the schema itself, or a t.Cyclic definition, which lists under $defs',
-      });
-    }
-    const invalid = patternError(node.pattern);
-    if (invalid !== undefined) {
-      faults.push({
-        path,
-        problem: `a pattern that is no regular expression (${invalid}): a client cannot compile it`,
-        fix: 'a pattern new RegExp(pattern, "u") accepts',
       });
     }
   });

@@ -96,20 +96,6 @@ export const localDefinition = (node: JsonSchema, listing: JsonSchema): JsonSche
 export const refersOutside = (node: JsonSchema, listing: JsonSchema): boolean =>
   typeof node.$ref === 'string' && localDefinition(node, listing) === node;
 
-/** Why a `pattern` is no regular expression, or nothing when it is one or the keyword is absent. */
-export const patternError = (pattern: unknown): string | undefined => {
-  if (typeof pattern !== 'string') {
-    return undefined;
-  }
-  try {
-    // JSON Schema patterns are ECMA-262 regular expressions, read as Unicode: compiling one is the check.
-    const compiled = new RegExp(pattern, 'u');
-    return compiled.source === undefined ? 'It has no source.' : undefined;
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-};
-
 /** A schema below another, and the path a fault names it by. */
 type SchemaAt = readonly [schema: unknown, path: string];
 

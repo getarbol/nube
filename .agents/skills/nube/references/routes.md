@@ -155,8 +155,10 @@ The contract types its handler, so write the contract first and answer plain lit
 - `'declare the error in errors.ts first'` means the project's catalog lacks the code. A code that `errors` leaves out is
   not on the handler's `errors` either.
 
-`vp exec nube check` finds what types cannot, such as a path parameter its input lacks. It names the file, the operation and
-the field, and says what to write there: write that, and run it again.
+`vp exec nube check` finds what types cannot, such as a path parameter its input lacks, or a rule of a schema that nothing
+keeps: `maxLenght`, a `maximum` on a text, `format: 'datetime'`, a default its own schema refuses. It names the file, the
+operation and the field, and says what to write there: write that, and run it again. A keyword of your own in a schema
+starts with `x-`.
 
 ## Move a route
 

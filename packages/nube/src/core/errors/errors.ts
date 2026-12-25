@@ -13,6 +13,7 @@ import type { SchemaOf } from '../schemas/contract';
 import { refuseWrongFields } from '../schemas/declaration';
 import { refuseMismatch } from '../schemas/issues';
 import type { SchemaKeywords } from '../schemas/json-schema';
+import { refuseWrongRules } from '../schemas/rules';
 import { Value } from '../schemas/typebox';
 import { STANDARD_ERRORS } from './standard';
 
@@ -331,6 +332,7 @@ const checkDefinition = (definition: ErrorDefinition): void => {
     return;
   }
   refuseMisplaced(code, { dataSchema });
+  refuseWrongRules(code, { dataSchema });
   const { type, additionalProperties } = dataSchema as SchemaKeywords;
   refuse(
     type !== 'object' || additionalProperties !== false,

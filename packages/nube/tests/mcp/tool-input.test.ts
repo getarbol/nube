@@ -71,7 +71,6 @@ describe('MCP tool inputs', () => {
       total: Type.Unsafe<bigint>({ type: 'bigint' }),
       author: Type.Unsafe<string>({ $ref: 'https://schemas.example.test/author.json' }),
       pair: t.Tuple([t.String(), t.Number()]),
-      code: t.String({ pattern: '[' }),
       'given name': t.String(),
       tags: t.Array(t.Unknown()),
     });
@@ -82,7 +81,6 @@ describe('MCP tool inputs', () => {
       'input.total',
       'input.author',
       'input.pair',
-      'input.code',
       'input.tags[]',
     ]);
   });
