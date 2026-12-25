@@ -14,6 +14,8 @@ verb, the action and the type, with the stack of the line. A promise is always t
 Breaking, for a list of clients that is stated without a value, such as `clients: env.CLIENT_IDS` where the environment has none:
 `clerkAuth` refuses `connect.clients` and `authJwt` refuses `clients`. Leave the setting out to admit any application.
 
+Changed, `createTestClerk` answers `401` to any secret key but the one of its `env`, as Clerk does.
+
 Changed, the handler of `createTestHandler` takes any text where `Env` has the one of `bindings.text('…')`, so the `env` of
 `createTestWorkos`, `createTestAuth0` and `createTestClerk` fits as it is. A new project's `tsconfig.json` includes `tests`: add it to
 yours, and `tsc` checks your tests too.

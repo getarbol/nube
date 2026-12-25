@@ -106,6 +106,7 @@ export const createTestClerk = ({
   const granted = permissions.map(permissionOf);
   const { fea, ...grants } = grantsOf(granted);
   const organizationKey = `ak_${organizationId}`;
+  const secretKey = `sk_${isDevelopment(issuer) ? 'test' : 'live'}_TEST`;
   const asked: string[] = [];
   const outage = {
     /** Whether Clerk's API answers 503 to everything. Its keys stay, so a session is admitted all the same. */
@@ -143,6 +144,9 @@ export const createTestClerk = ({
       return new Response(null, { status: 503 });
     }
     const held = await heldFor(pathname, request);
+    if (held !== undefined && request.headers.get('authorization') !== `Bearer ${secretKey}`) {
+      return new Response(null, { status: 401 });
+    }
     return held === null ? new Response(null, { status: 404 }) : held && Response.json(held);
   };
 
@@ -151,8 +155,8 @@ export const createTestClerk = ({
     organizationId,
     /** What `verifier.ts` reads of the environment. Add the bindings the operation reads: `{ ...clerk.env, DB }`. */
     env: {
-      /** A secret key of the kind of instance `issuer` is. */
-      CLERK_SECRET_KEY: `sk_${isDevelopment(issuer) ? 'test' : 'live'}_TEST`,
+      /** The secret key of the instance `issuer` is: Clerk's API answers 401 to any other. */
+      CLERK_SECRET_KEY: secretKey,
     },
     /** The bearer token of each kind of caller. The first two are signed when you read them. */
     tokens: {

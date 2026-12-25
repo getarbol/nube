@@ -210,6 +210,18 @@ describe('createTestClerk', () => {
     expect(await callApi(clerk.tokens.consent, app, { env: clerk.env })).toMatchObject({ caller: CONSENT });
   });
 
+  it("answers nothing about anybody to another instance's secret key", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const { tokens } = clerkOf();
+    for (const token of [tokens.organizationKey, tokens.consent]) {
+      const refused = callApi(token, everyone, { env: { CLERK_SECRET_KEY: 'sk_live_OTHER' } });
+      // oxlint-disable-next-line no-await-in-loop -- one caller at a time, so a failure says whose it is
+      await vi.runAllTimersAsync();
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      expect(await refused).toBe('503 UPSTREAM_UNAVAILABLE');
+    }
+  });
+
   it('knows nothing of a key or a token it did not give', async () => {
     clerkOf();
     expect(await callApi('ak_unknown')).toBe('401 UNAUTHORIZED');
