@@ -5,10 +5,11 @@
  */
 import { askService, decisionOf, recordsOf } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
-import { namesIssuer, verifyAccessToken } from '../core/identity/access-tokens';
+import { checkAccessToken, namesIssuer } from '../core/identity/access-tokens';
 import type { AccessTokenContext, TokenPolicy } from '../core/identity/admission';
 import { checkCacheTtl, createGrantCache } from '../core/identity/grant-cache';
-import type { Admitted, Claims, Credential } from '../core/identity/principal';
+import { isRefused } from '../core/identity/principal';
+import type { Admitted, Claims, Credential, Refused } from '../core/identity/principal';
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
 import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
 import { sha256Hex } from '../core/internal/identifiers';
@@ -58,6 +59,9 @@ export interface WorkosAuthSettings {
   cacheTtlMs?: number;
 }
 
+/** Where a caller comes in. */
+type Surface = AccessTokenContext['surface'];
+
 /** A person a credential names, in one organization, and the most it lets them do. */
 interface Person {
   credential: Credential;
@@ -69,6 +73,19 @@ interface Person {
   ceiling: readonly string[];
   claims: Claims;
 }
+
+/** What a request expects of the token a person brings. */
+interface Expected {
+  /** The resources it may be for. A session names none. */
+  audience: readonly string[];
+  /** The only applications admitted, or undefined for whichever the person allowed. */
+  clients: readonly string[] | undefined;
+}
+/** What a token must say, by the name a log gives each: the first that does not hold is why it is refused. */
+type ClaimChecks = readonly (readonly [
+  name: Lowercase<string>,
+  holds: (claims: Claims, expected: Expected) => boolean,
+])[];
 
 const isId = (pattern: RegExp, value: unknown): value is string =>
   typeof value === 'string' && pattern.test(value);
@@ -86,76 +103,69 @@ const answeredPermissions = (list: unknown): string[] => {
 };
 
 /**
- * Whether claims are those of a person's own token. WorkOS signs several families of tokens with one key, so a valid
- * signature does not say it: `sid` and `auth_time` are what every token of a sign-in has, an agent's names another
- * `sub_profile` and a widget's a `sub_type`. `act` and `impersonator` name who acts in the person's place.
+ * What makes claims a person's own. WorkOS signs several families of tokens with one key, so a valid signature does not say
+ * it: `sid` and `auth_time` are what every token of a sign-in has, an agent's names another `sub_profile` and a widget's a
+ * `sub_type`. `act` and `impersonator` name who acts in the person's place.
  */
-const isPersonal = ({
-  sid,
-  auth_time: signedIn,
-  iat,
-  sub_profile: profile = 'user',
-  ...claims
-}: Claims): boolean =>
-  typeof sid === 'string' &&
-  typeof signedIn === 'number' &&
-  typeof iat === 'number' &&
-  iat <= Date.now() / 1000 + CLOCK_SKEW_SECONDS &&
-  profile === 'user' &&
-  [claims.sub_type, claims.act, claims.impersonator].every((claim) => claim === undefined);
+const PERSONAL: ClaimChecks = [
+  ['sid', ({ sid }) => typeof sid === 'string'],
+  ['auth_time', ({ auth_time: signedIn }) => typeof signedIn === 'number'],
+  ['iat', ({ iat }) => typeof iat === 'number' && iat <= Date.now() / 1000 + CLOCK_SKEW_SECONDS],
+  ['sub_profile', ({ sub_profile: profile = 'user' }) => profile === 'user'],
+  ['sub_type', ({ sub_type: type }) => type === undefined],
+  ['act', ({ act }) => act === undefined],
+  ['impersonator', ({ impersonator }) => impersonator === undefined],
+  ['sub', ({ sub }) => isId(USER, sub)],
+  ['org_id', ({ org_id: organization }) => isId(ORGANIZATION, organization)],
+  // One that names its membership in a way no membership is named is refused, never looked up instead.
+  [
+    'organization_membership_id',
+    ({ organization_membership_id: id }) => id === undefined || isMembershipId(id),
+  ],
+  [
+    'client_id',
+    ({ client_id: client }, { clients }) =>
+      typeof client === 'string' && client !== '' && (clients === undefined || clients.includes(client)),
+  ],
+];
+const CHECKS: Readonly<Record<'session' | 'consent', ClaimChecks>> = {
+  session: [
+    ...PERSONAL,
+    // The mark of a consent, which is never a session.
+    ['scope', ({ scope }) => scope === undefined],
+    // It is for its own application alone.
+    ['aud', ({ aud, client_id: own }) => aud === undefined || aud === own],
+    ['permissions', ({ permissions = [] }) => isPermissions(permissions)],
+  ],
+  consent: [
+    ['aud', ({ aud }, { audience }) => typeof aud === 'string' && audience.includes(aud)],
+    ['scope', ({ scope }) => typeof scope === 'string'],
+    ...PERSONAL,
+  ],
+};
 
-/** The person verified claims name, or `null` when they are not a person's own. */
+/** The person that verified claims name, or the first claim that says it is not a credential of this kind. */
 const personOf = (
-  claims: Claims,
   credential: 'session' | 'consent',
-  ceiling: readonly string[]
-): Person | null => {
-  const {
-    sub,
-    org_id: organizationId,
-    client_id: clientId,
-    organization_membership_id: membershipId,
-  } = claims;
-  if (!isPersonal(claims) || typeof clientId !== 'string' || !clientId) {
-    return null;
-  }
-  // A token that names its membership in a way no membership is named is refused, never looked up instead.
-  if (membershipId !== undefined && !isMembershipId(membershipId)) {
-    return null;
-  }
-  return isId(USER, sub) && isId(ORGANIZATION, organizationId)
-    ? { credential, userId: sub, organizationId, clientId, membershipId, ceiling, claims }
-    : null;
-};
-
-/** The person of a session, whose `permissions` are those of the roles it was signed in with. */
-const sessionPerson = async (
-  token: string,
-  { clients, ...signer }: NonNullable<WorkosAuthSettings['sessions']>
-): Promise<Person | null> => {
-  const claims = await verifyAccessToken(token, signer);
-  const { permissions = [] } = claims ?? {};
-  const person = claims && isPermissions(permissions) ? personOf(claims, 'session', permissions) : null;
-  if (!person || !clients.includes(person.clientId)) {
-    return null;
-  }
-  // A `scope` is the mark of a consent, which is never a session, and a session is for its own application alone.
-  const { scope, aud } = person.claims;
-  return scope === undefined && (aud === undefined || aud === person.clientId) ? person : null;
-};
-
-/** The person who allowed an application to use this very resource, as `scope` says how far. */
-const consentPerson = (
   claims: Claims,
-  { surface, expected }: AccessTokenContext,
-  clients: readonly string[] | undefined
-): Person | null => {
-  const { scope, aud } = claims;
-  if (typeof scope !== 'string' || typeof aud !== 'string' || !expected?.audience.includes(aud)) {
-    return null;
+  expected: Expected
+): Person | Refused => {
+  const [wrong] = CHECKS[credential].find(([, holds]) => !holds(claims, expected)) ?? [];
+  if (wrong) {
+    return { refused: wrong };
   }
-  const person = personOf(claims, 'consent', scope.split(' '));
-  return person && surface === 'http' && clients && !clients.includes(person.clientId) ? null : person;
+  const { sub, org_id, client_id, organization_membership_id: membershipId, scope, permissions } = claims;
+  // The most a consent lets an application do is its `scope`, and a session has the permissions of the roles it was signed with.
+  const ceiling = typeof scope === 'string' ? scope.split(' ') : permissions;
+  return {
+    credential,
+    userId: String(sub),
+    organizationId: String(org_id),
+    clientId: String(client_id),
+    membershipId: isMembershipId(membershipId) ? membershipId : undefined,
+    ceiling: isPermissions(ceiling) ? ceiling : [],
+    claims,
+  };
 };
 
 /** Whether a consent still stands, asked as the application that can answer for the token's client. */
@@ -211,7 +221,7 @@ const currentMember = async (
   ask: AskWorkos,
   person: Person,
   groups: readonly string[]
-): Promise<Admitted | null> => {
+): Promise<Admitted | Refused> => {
   const { credential, userId, organizationId, clientId, membershipId, ceiling, claims } = person;
   const [member, organizationRoles, claimedRoles] = await Promise.all([
     activeMembership(ask, { userId, organizationId }),
@@ -220,7 +230,7 @@ const currentMember = async (
     membershipId ? assignedRoles(ask, membershipId).catch(() => undefined) : undefined,
   ]);
   if (!member || (membershipId && member.id !== membershipId)) {
-    return null;
+    return { refused: 'membership' };
   }
   const held = new Set([
     ...slugsOf([member.role, ...(Array.isArray(member.roles) ? member.roles : [])]),
@@ -250,10 +260,13 @@ const currentMember = async (
 };
 
 /** The machine a token names, with what its application is granted now rather than when the token was signed. */
-const currentMachine = async (ask: AskWorkos, claims: Claims): Promise<Admitted | null> => {
+const currentMachine = async (ask: AskWorkos, claims: Claims): Promise<Admitted | Refused> => {
   const { sub: clientId, org_id: organizationId } = claims;
-  if (!isId(CLIENT, clientId) || !isId(ORGANIZATION, organizationId)) {
-    return null;
+  if (!isId(CLIENT, clientId)) {
+    return { refused: 'sub' };
+  }
+  if (!isId(ORGANIZATION, organizationId)) {
+    return { refused: 'org_id' };
   }
   const application = await ask(`/connect/applications/${clientId}`, { mayBeAbsent: true });
   const isItself =
@@ -270,7 +283,7 @@ const currentMachine = async (ask: AskWorkos, claims: Claims): Promise<Admitted 
         credential: 'machine',
         claims,
       }
-    : null;
+    : { refused: 'revoked' };
 };
 
 /** The caller of an API key WorkOS knows: its organization, or a member with what the key still allows. */
@@ -278,24 +291,24 @@ const keyCaller = async (
   ask: AskWorkos,
   presented: string,
   groups: readonly string[]
-): Promise<Admitted | null> => {
+): Promise<Admitted | Refused> => {
   const answer = await ask('/api_keys/validations', { body: { value: presented }, repeat: true });
   const key = answer?.api_key;
   // WorkOS answers `null` for a key it does not know. Without the field, it said nothing of the key.
   if (key === null) {
-    return null;
+    return { refused: 'revoked' };
   }
-  if (!isRecord(key)) {
+  if (!isRecord(key) || typeof key.id !== 'string') {
     throw new ProjectError('WorkOS answered neither a key nor that there is none.');
   }
-  // A key issued to a registered agent acts for someone else, as a delegated token does.
-  if (answer?.agent_registration_id || !isRecord(key.owner) || typeof key.id !== 'string') {
-    return null;
-  }
   const { id: clientId, owner, permissions, expires_at: expiry } = key;
+  // A key issued to a registered agent acts for someone else, as a delegated token does.
+  if (answer?.agent_registration_id || !isRecord(owner)) {
+    return { refused: 'owner' };
+  }
   const expiresAt = expiry === null || expiry === undefined ? undefined : Date.parse(String(expiry));
   if (expiresAt !== undefined && !(expiresAt > Date.now())) {
-    return null;
+    return { refused: 'exp' };
   }
   // As a token's, the expiry is a claim, which no kept answer outlives.
   const claims = expiresAt === undefined ? {} : { exp: Math.floor(expiresAt / 1000) };
@@ -326,7 +339,7 @@ const keyCaller = async (
         },
         groups
       )
-    : null;
+    : { refused: 'owner' };
 };
 
 /** Refuses a setting it does not take, and those that would admit nobody, such as a variable the environment does not have. */
@@ -383,7 +396,7 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
     const { cacheTtlMs = 0 } = stated;
     const current = async (
       credential: string,
-      ask: (workos: AskWorkos, key: string) => Promise<Admitted | null>
+      ask: (workos: AskWorkos, key: string) => Promise<Admitted | Refused>
     ) =>
       await cached({ credential, env, cacheTtlMs }, async () => {
         const key = await secretText('workosAuth: apiKey', stated.apiKey);
@@ -392,47 +405,88 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
     return { ...stated, groups: stated.scopeGroups ?? [], current };
   };
 
+  /** The person signed in to one of the environment's own applications. */
+  const sessionCaller = async (
+    token: string,
+    surface: Surface,
+    { clients, ...signer }: NonNullable<WorkosAuthSettings['sessions']>,
+    { groups, current }: ReturnType<typeof environment>
+  ) => {
+    const verified = await checkAccessToken(token, signer);
+    if (!verified.ok) {
+      return { refused: verified.error };
+    }
+    // A session names no resource, and an MCP server admits only what names it.
+    if (surface !== 'http') {
+      return { refused: 'aud' as const };
+    }
+    const person = personOf('session', verified.value, { audience: [], clients });
+    return isRefused(person)
+      ? person
+      : await current(token, (workos) => currentMember(workos, person, groups));
+  };
+
+  /** Whom the token of an application names: a machine, which is the application itself, or the person who allowed it. */
+  const applicationCaller = async (
+    token: string,
+    surface: Surface,
+    { audience, ...signer }: NonNullable<AccessTokenContext['expected']>,
+    { connect, groups, current }: ReturnType<typeof environment>
+  ) => {
+    // The audience is checked below: a machine's token names the WorkOS environment, and a person's this resource.
+    const verified = await checkAccessToken(token, signer);
+    if (!verified.ok) {
+      return { refused: verified.error };
+    }
+    const claims = verified.value;
+    if (claims.sub === claims.client_id) {
+      return await current(token, (workos) => currentMachine(workos, claims));
+    }
+    // A person chooses their own MCP client, so the list holds the HTTP API alone.
+    const clients = surface === 'http' ? connect?.clients : undefined;
+    const person = personOf('consent', claims, { audience, clients });
+    if (isRefused(person)) {
+      return person;
+    }
+    if (!connect) {
+      return { refused: 'connect' as const };
+    }
+    return await current(token, async (workos) => {
+      const [stands, member] = await Promise.all([
+        consentStands(token, claims, connect.introspection),
+        currentMember(workos, person, groups),
+      ]);
+      return stands ? member : { refused: 'revoked' };
+    });
+  };
+
   return {
-    async accessToken(token, context) {
-      const { sessions, connect, groups, current } = environment(context.env);
+    async accessToken(token, { env, surface, expected }) {
+      const stated = environment(env);
+      const { sessions, connect } = stated;
       refuseMistake(
-        sessions && connect && sessions.issuer === context.expected?.issuer,
+        sessions && connect && sessions.issuer === expected?.issuer,
         'workosAuth: sessions.issuer is the iss of a session, never the AuthKit domain that tokens.issuer names.'
       );
       if (sessions && namesIssuer(token, sessions.issuer)) {
-        const person = context.surface === 'http' ? await sessionPerson(token, sessions) : null;
-        return person && (await current(token, (workos) => currentMember(workos, person, groups)));
+        return await sessionCaller(token, surface, sessions, stated);
       }
-      if (!context.expected || !namesIssuer(token, context.expected.issuer)) {
-        return null;
+      if (expected && namesIssuer(token, expected.issuer)) {
+        return await applicationCaller(token, surface, expected, stated);
       }
-      // The audience is checked below: a machine's token names the WorkOS environment, and a person's this resource.
-      const { audience: _, ...signer } = context.expected;
-      const claims = await verifyAccessToken(token, signer);
-      if (claims && claims.sub === claims.client_id) {
-        return await current(token, (workos) => currentMachine(workos, claims));
-      }
-      const person = claims && connect ? consentPerson(claims, context, connect.clients) : null;
-      if (!person || !connect) {
-        return null;
-      }
-      return await current(token, async (workos) => {
-        const [stands, member] = await Promise.all([
-          consentStands(token, person.claims, connect.introspection),
-          currentMember(workos, person, groups),
-        ]);
-        return stands ? member : null;
-      });
+      return { refused: 'iss' };
     },
 
     async apiKey(key, { env }) {
       if (!API_KEY.test(key)) {
-        return null;
+        return { refused: 'opaque' };
       }
       const { groups, current } = environment(env);
       return await current(key, async (workos, own) =>
         // The Worker's own key opens all of WorkOS: it is never a caller's, whatever WorkOS would answer for it.
-        (await sha256Hex(key)) === (await sha256Hex(own)) ? null : await keyCaller(workos, key, groups)
+        (await sha256Hex(key)) === (await sha256Hex(own))
+          ? { refused: 'own_key' }
+          : await keyCaller(workos, key, groups)
       );
     },
   };

@@ -187,6 +187,10 @@ WorkOS, and `/workos` does not, goes to the function you give `workos.fetch`. It
 Changed, with `workosAuth` a handler reads in `claims.role` and `claims.roles` the roles the person has now, whatever credential they
 presented. They were those of the moment a session was signed, and a consent or a person's API key had none.
 
+Added to `workosAuth`, why it refuses a credential, for the log alone: `401 UNAUTHORIZED (membership)` of somebody who left the
+organization, `(client_id)` of an application you do not list. [One table](docs/guides/workos.md#when-a-caller-is-refused) says what
+each reason means and what to do. A key that WorkOS answers without its id is now `UPSTREAM_UNAVAILABLE`, not a refusal.
+
 Fixed, `workosAuth` says when `connect.clients` holds a client id nobody set, as when the environment lacks the variable:
 `workosAuth: connect.clients takes the client ids of the applications the HTTP API admits.` It refused that application over HTTP,
 and nothing said why.
