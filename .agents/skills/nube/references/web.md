@@ -39,6 +39,9 @@ decisions:
 3. `app/main.tsx` makes the typed client, the query cache and the router inside `Authenticated`, so
    each person in each organization has their own. Never move them to the top of a module. The client
    is generated at `.nube/client.ts` for a web project only.
+4. Give the router a `defaultErrorComponent` and `reloadIfReplaced`, of `@arbol-ai/nube/client`, as
+   `defaultOnCatch`: a page left open during a deployment then loads the new version. Write no
+   reload of your own.
 
 ## Sign people in
 

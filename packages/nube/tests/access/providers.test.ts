@@ -121,7 +121,11 @@ it('says which setting of an AuthZEN service is wrong, before it is asked', asyn
 it('takes no address of Auth0 for an AuthZEN service, and says what asks Auth0 FGA', async () => {
   const ask = async (url: string) =>
     await authzenAccess((_env: { KEY: string }) => ({ url })).evaluate(edit, contextOf());
-  const auth0 = ['https://example.us.auth0.com', 'https://auth0.com/fga', 'https://api.us1.fga.dev/stores/store_1'];
+  const auth0 = [
+    'https://example.us.auth0.com',
+    'https://auth0.com/fga',
+    'https://api.us1.fga.dev/stores/store_1',
+  ];
   for (const url of auth0) {
     // oxlint-disable-next-line no-await-in-loop -- each address belongs to one provider.
     await expect(ask(url)).rejects.toThrow('auth0Access, from @arbol-ai/nube/auth0');

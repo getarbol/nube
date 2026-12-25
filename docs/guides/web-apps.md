@@ -347,6 +347,33 @@ assets: {
 },
 ```
 
+## A page left open during a deployment
+
+A deployment replaces the files of the app, and a page somebody left open still asks for those of its version: the code of the
+next page, its styles or a `lazy` component. Cloudflare answers `index.html` in their place, and that page fails. Give
+`reloadIfReplaced` to the router:
+
+```tsx
+import { reloadIfReplaced } from '@arbol-ai/nube/client';
+
+const router = createRouter({
+  routeTree,
+  context: { api, queryClient },
+  defaultPreload: 'intent',
+  defaultErrorComponent: PageError,
+  defaultOnCatch: reloadIfReplaced,
+});
+```
+
+It asks the site which files it serves now. When they are others, it loads the app again at the same address, once, and the person
+sees the page they asked for. In the current version, or without a network, the error stays in view, so a fault of your own never
+becomes a page that reloads forever.
+
+- The router calls `defaultOnCatch` only beside a `defaultErrorComponent`, or in a route with its own `errorComponent`. The page that
+  failed has left the screen by then, so nothing written in it is lost. Text written outside the pages, such as in `__root.tsx`, is.
+- To report the error too, call it from a function of yours: `(error) => { report(error); reloadIfReplaced(); }`.
+- The router does not see an `import()` of your own, such as one in a click. Call it where you catch that one.
+
 ## Response headers
 
 The Worker sets no header on the app's files. Cloudflare applies `public/_headers` to asset responses,
@@ -366,10 +393,10 @@ color scheme before the page is painted, needs no `'unsafe-inline'`: the build a
 hash, so a browser keeps it for a year. `index.html` and `public/` are asked about on every visit and answered `304` when they have
 not changed.
 
-The build refuses a rule that keeps every file there, such as `/assets/*` with a `max-age` or `immutable`. A page left open
-during a deployment asks for a file the new version does not have, and Cloudflare answers `index.html` in its place, with the
-headers of the file's path. The browser would keep that HTML under the file's name for as long as the rule says, and the app would
-stay broken after a rollback. The router reloads such a page once, which brings the new version.
+The build refuses a rule that keeps every file there, such as `/assets/*` with a `max-age` or `immutable`. A page
+[left open during a deployment](#a-page-left-open-during-a-deployment) asks for a file the new version does not have, and
+Cloudflare answers `index.html` in its place, with the headers of the file's path. The browser would keep that HTML under the file's
+name for as long as the rule says, and the app would stay broken after a rollback.
 
 Cloudflare reads 100 rules. In a larger app the files of the first page get one, then those most pages share. The rest share a rule
 that lets a browser use its copy at once and ask about it after, `stale-while-revalidate`, so a second visit does not wait for

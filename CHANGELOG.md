@@ -397,6 +397,11 @@ Added, `localPath` in `@arbol-ai/nube/client`: the page of this site that an add
 it the `returnTo` of a sign-in, or any other address your code did not write. See
 [Take people back to where they were](docs/guides/web-apps.md#take-people-back-to-where-they-were).
 
+Added, `reloadIfReplaced` in `@arbol-ai/nube/client`: a page left open while a deployment replaced its files loads the app again, once,
+instead of showing an error. In a project you already have, give it to the router in `app/main.tsx`: `defaultOnCatch: reloadIfReplaced`,
+beside a `defaultErrorComponent`. See
+[A page left open during a deployment](docs/guides/web-apps.md#a-page-left-open-during-a-deployment).
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,
