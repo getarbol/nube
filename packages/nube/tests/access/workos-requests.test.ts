@@ -34,7 +34,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
 /** A request of Ana, whose token names her membership. */
 const context = (): AccessContext<{ KEY: string }> => ({
   env: { KEY: 'service-key' },

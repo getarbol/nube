@@ -79,7 +79,7 @@ it('reads every page of an AuthZEN search, and answers no part of one', async ()
 it('throws for whatever is no decision, whichever the service', async () => {
   const providers = [
     authzenAccess<{ KEY: string }>({ url: 'https://pdp.example.test' }),
-    workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY }),
+    workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY })),
   ];
   const answers = [
     () => new Response('denied', { status: 403 }),
@@ -120,7 +120,7 @@ it('takes no address of Auth0 for an AuthZEN service, and says what asks Auth0 F
 it('asks once more a service that is out of reach, whichever it is, and never one that refused', async () => {
   const providers = [
     authzenAccess<{ KEY: string }>({ url: 'https://pdp.example.test' }),
-    workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY }),
+    workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY })),
   ];
   const broken = () => {
     const body = new ReadableStream({ pull: (stream) => stream.error(new Error('connection lost')) });
@@ -157,7 +157,7 @@ it('asks once more a service that is out of reach, whichever it is, and never on
 });
 
 it('tells the log of a deployed Worker which service gave no decision, and what to look at', async () => {
-  const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
   const logged = async (answer: () => Response): Promise<string> => {
     service.mockImplementation(async () => answer());
     const asked = async () => await provider.evaluate(edit, contextOf());
@@ -185,7 +185,7 @@ it('tells the log of a deployed Worker which service gave no decision, and what 
 });
 
 it('asks no more once the time to answer is over', async () => {
-  const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
   const deadline = new AbortController();
   service.mockImplementation(async () => {
     deadline.abort(new DOMException('The time is over.', 'TimeoutError'));
@@ -198,7 +198,7 @@ it('asks no more once the time to answer is over', async () => {
 });
 
 it('asks WorkOS about the membership the token names, by the project’s own id', async () => {
-  const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
   service.mockResolvedValueOnce(Response.json({ authorized: true }));
   expect(await provider.evaluate(edit, contextOf())).toBe(true);
   expect(service).toHaveBeenCalledTimes(1);
@@ -216,8 +216,38 @@ it('asks WorkOS about the membership the token names, by the project’s own id'
   expect(await provider.evaluate(edit, contextOf())).toBe(false);
 });
 
+it('names a permission and the membership’s claim as its settings say', async () => {
+  const provider = workosAccess(({ KEY }: { KEY: string }) => ({
+    apiKey: KEY,
+    permission: (action, resource) => `${resource}s.${action}`,
+    membershipClaim: 'membership',
+  }));
+  service.mockImplementation(async () => Response.json({ authorized: true }));
+  expect(await provider.evaluate(edit, contextOf({ membership: 'om_CLAIMED' }))).toBe(true);
+  expect(service).toHaveBeenCalledTimes(1);
+  expect(received(0).url).toBe(
+    'https://api.workos.com/authorization/organization_memberships/om_CLAIMED/check'
+  );
+  expect(received(0).body).toMatchObject({ permission_slug: 'projects.edit' });
+});
+
+it('says which of its settings is wrong, before WorkOS is asked', async () => {
+  // The compiler refuses the first, and a cast lets it through. The second is a variable the environment does not have.
+  const misspelled = workosAccess(() => ({ apiKey: 'service-key', permissions: () => 'edit' }) as never);
+  await expect(misspelled.evaluate(edit, contextOf())).rejects.toMatchObject({
+    name: 'ProjectError',
+    message: 'workosAccess does not take permissions. It takes apiKey, permission, membershipClaim.',
+  });
+  const unset = workosAccess(({ KEY }: { KEY?: string }) => ({ apiKey: KEY ?? '' }));
+  await expect(unset.evaluate(edit, { ...contextOf(), env: {} })).rejects.toMatchObject({
+    name: 'ProjectError',
+    message: 'workosAccess: apiKey answered no secret.',
+  });
+  expect(service).not.toHaveBeenCalled();
+});
+
 it('looks up the active membership once per request when the token names none of this caller', async () => {
-  const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
   for (const claims of [
     { organization_membership_id: undefined },
     { sub: 'user_ben' },
@@ -249,7 +279,7 @@ it('looks up the active membership once per request when the token names none of
 });
 
 it('denies a caller WorkOS has no membership for, and a service, without a check', async () => {
-  const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
   service.mockResolvedValueOnce(Response.json({ data: [] }));
   expect(await provider.evaluate(edit, contextOf({ organization_membership_id: undefined }))).toBe(false);
   expect(service).toHaveBeenCalledTimes(1);
@@ -286,7 +316,7 @@ const inWorkspace = {
 };
 
 it('lists all that is in a parent for whoever may do it there, which WorkOS would not list by a role further up', async () => {
-  const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
   const projects = Array.from({ length: 230 }, (_, index) => `project_${index}`);
   workosWith({ mayOnAll: true, held: projects.map((id) => resourceOf(id)), listed: [] });
   expect(await provider.search(inWorkspace, contextOf())).toEqual(projects);
@@ -311,7 +341,7 @@ it('lists all that is in a parent for whoever may do it there, which WorkOS woul
 });
 
 it('asks WorkOS about the organization itself by its own resource, which may have an external id of its own', async () => {
-  const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
   const own = resourceOf('acme-4711', { resource_type_slug: 'organization', parent_resource_id: null });
   const workspaceOf = (id: string, stated: object) =>
     resourceOf(id, { resource_type_slug: 'workspace', parent_resource_id: own.id, ...stated });
@@ -363,7 +393,7 @@ it('asks WorkOS about the organization itself by its own resource, which may hav
 });
 
 it('lists for anyone else what WorkOS says was shared with them', async () => {
-  const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
   const projects = [resourceOf('project_2'), resourceOf('project_5')];
   workosWith({ held: [resourceOf('project_1'), ...projects], listed: projects });
   expect(await provider.search(inWorkspace, contextOf())).toEqual(['project_2', 'project_5']);
@@ -377,7 +407,7 @@ it('lists for anyone else what WorkOS says was shared with them', async () => {
 });
 
 it('answers nothing but the resources asked about, whatever WorkOS lists with them', async () => {
-  const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
   const answered = [
     resourceOf('project_1'),
     resourceOf('folder_1', { resource_type_slug: 'folder' }),
@@ -398,7 +428,7 @@ it('answers nothing but the resources asked about, whatever WorkOS lists with th
 });
 
 it('answers no part of a list', async () => {
-  const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
   const { type } = inWorkspace.resource;
   await expect(provider.search({ ...inWorkspace, resource: { type } }, contextOf())).rejects.toThrow(
     'name it, such as its workspace'

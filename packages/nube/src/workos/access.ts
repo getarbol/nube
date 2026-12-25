@@ -15,19 +15,23 @@ import type { Principal } from '../core/identity/principal';
 import { ProjectError, isRecord } from '../core/internal/checks';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
+import { refuseUnknownSettings } from '../core/internal/settings';
+import type { OnlySettingsOf } from '../core/internal/settings';
 import { activeMembership, anyMembership, everyRecord, isMembershipId, workosClient } from './api';
 import type { AskWorkos } from './api';
 import { roleByMembership, setRole } from './roles';
 
-/** How this Worker reaches WorkOS and names what it asks. */
-export interface WorkosAccessOptions<E> {
-  /** The WorkOS API key, a Worker secret or one of a Secrets Store: `(env) => env.WORKOS_API_KEY`. */
-  apiKey: (env: E) => Secret | Promise<Secret>;
-  /** The permission an action is, `project:edit` for `edit` on a `project` by default. */
+/** How this Worker reaches WorkOS and names what it asks, by the WorkOS environment it runs with. */
+export interface WorkosAccessSettings {
+  /** The environment's API key, a Worker secret or one of a Secrets Store: `env.WORKOS_API_KEY`. */
+  apiKey: Secret;
+  /** The permission of WorkOS that an action is. Left out, `edit` on a `project` is `project:edit`. */
   permission?: (action: string, resource: string) => string;
   /**
-   * The token claim that holds the membership's id, which a JWT template adds: `organization_membership_id` by
-   * default. Without it, WorkOS is asked for the active membership once per request.
+   * The token claim that holds the membership's id, which a JWT template adds. WorkOS is asked for the caller's active
+   * membership, once per request, when a token has none.
+   *
+   * @default 'organization_membership_id'
    */
   membershipClaim?: string;
 }
@@ -81,19 +85,38 @@ const oncePerRequest = <E, T>(ask: (context: AccessContext<E>) => Promise<T>) =>
   };
 };
 
-/** The provider of an `access.ts` whose decisions WorkOS makes. */
-export const workosAccess = <E = RegisteredEnv>(
-  options: WorkosAccessOptions<E>
+/** The permission an action is in WorkOS, unless the settings name it otherwise. */
+const permissionNamed = (action: string, resource: string): string => `${resource}:${action}`;
+
+/**
+ * The provider of an `access.ts` whose decisions WorkOS makes. `settings` reads the Worker's environment, so each one names
+ * its own WorkOS environment.
+ *
+ * @example
+ * ```ts
+ * export default defineAccess({
+ *   resources: { workspace: ['read'], project: ['read', 'edit'] },
+ *   provider: workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY })),
+ * });
+ * ```
+ * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#decide-with-workos)
+ */
+export const workosAccess = <E = RegisteredEnv, S extends WorkosAccessSettings = WorkosAccessSettings>(
+  settings: (env: E) => S & OnlySettingsOf<WorkosAccessSettings, S>
 ): Required<AccessProvider<E>> => {
-  const { permission = (action, resource) => `${resource}:${action}` } = options;
-  const membershipClaim = options.membershipClaim ?? 'organization_membership_id';
+  /** The settings of a request's environment, which only a call has. */
+  const settingsOf = ({ env }: AccessContext<E>): WorkosAccessSettings => {
+    const stated: WorkosAccessSettings = settings(env);
+    refuseUnknownSettings('workosAccess', stated, ['apiKey', 'permission', 'membershipClaim']);
+    return stated;
+  };
 
   /** WorkOS, asked as this environment within the request's time. */
   const asking =
-    ({ env, signal }: AccessContext<E>): AskWorkos =>
+    (context: AccessContext<E>): AskWorkos =>
     async (path, question) => {
-      const key = await secretText('access.ts: apiKey', await options.apiKey(env));
-      return await workosClient(key, signal)(path, question);
+      const key = await secretText('workosAccess: apiKey', settingsOf(context).apiKey);
+      return await workosClient(key, context.signal)(path, question);
     };
 
   /** The id of the caller's active membership of its organization, or undefined when it has none. */
@@ -110,6 +133,7 @@ export const workosAccess = <E = RegisteredEnv>(
     if (principal.actorKind !== 'user') {
       return undefined;
     }
+    const { membershipClaim = 'organization_membership_id' } = settingsOf(context);
     const claimed = claims[membershipClaim];
     const ownClaims = claims.sub === principal.actorId && claims.org_id === principal.organizationId;
     if (ownClaims && isMembershipId(claimed)) {
@@ -198,6 +222,7 @@ export const workosAccess = <E = RegisteredEnv>(
 
   return {
     async evaluate({ action, resource }, context) {
+      const { permission = permissionNamed } = settingsOf(context);
       const membership = await membershipOf(context);
       const slug = permission(action.name, resource.type);
       return membership ? await isAuthorized({ membership, slug, resource }, context) : false;
@@ -212,6 +237,7 @@ export const workosAccess = <E = RegisteredEnv>(
       if (!membership) {
         return [];
       }
+      const { permission = permissionNamed } = settingsOf(context);
       const slug = permission(action.name, type);
       const [mayOnAll, parentId] = await Promise.all([
         isAuthorized({ membership, slug, resource: parent }, context),
@@ -262,11 +288,13 @@ export const workosAccess = <E = RegisteredEnv>(
         `${memberPath(membership)}/resources/${named}/permissions`,
         { mayBeAbsent: true, filters: {} }
       );
+      const { permission = permissionNamed } = settingsOf(context);
       const slugs = new Set(permitted.map(({ slug }) => slug));
       return actions.filter((action) => slugs.has(permission(action, type)));
     },
     async searchPeople({ action, resource, roles }, context) {
       const { principal } = context;
+      const { permission = permissionNamed } = settingsOf(context);
       const ask = asking(context);
       const path = isItself(resource, principal)
         ? `/authorization/resources/${encodeURIComponent(await organizationResourceOf(context))}`

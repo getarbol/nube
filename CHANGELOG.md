@@ -142,6 +142,10 @@ Fixed, a project with `exactOptionalPropertyTypes` in its `tsconfig.json`, which
 Fixed, `createFetch` refuses a path with a `.` or `..` segment wherever the path ends: before a query or a fragment too, as its guide
 says.
 
+Breaking, `workosAccess` reads its settings from the environment, as `workosAuth` does: write
+`workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY }))` for `workosAccess({ apiKey: (env) => env.WORKOS_API_KEY })`. One it does not
+take is refused by name, by the compiler and by a call. `WorkosAccessOptions` is `WorkosAccessSettings`.
+
 Added, a handler says what exists and who has a role on it, to WorkOS or to whoever decides in `access.ts`: `access.register`,
 `access.unregister`, `access.grant` and `access.revoke`. A type states its `actions`, its `roles` and the `parent` it is in, and the
 compiler holds each call to them. A write that is repeated ends as it did the first time, the writes of one request run six at a time,

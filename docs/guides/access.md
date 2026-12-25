@@ -26,7 +26,7 @@ import { workosAccess } from '@arbol-ai/nube/workos';
 
 export default defineAccess({
   resources: { workspace: ['read'], project: ['read', 'edit'] },
-  provider: workosAccess({ apiKey: (env) => env.WORKOS_API_KEY }),
+  provider: workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY })),
 });
 ```
 
@@ -295,7 +295,7 @@ resource.
   [soft limit of 5,000 of a type](https://workos.com/docs/fga/resources) in each organization: register what people share one
   by one, such as a project, and decide on its notes by the project.
 - **Types, permissions and roles** are created in the WorkOS Dashboard, by the names of `access.ts`. A permission is
-  `<resource>:<action>`, `project:edit`. Pass `permission` to name them otherwise. One that WorkOS does not have denies
+  `<resource>:<action>`, `project:edit`. The setting `permission` names them otherwise. One that WorkOS does not have denies
   everybody, as one nobody was given does: check each action with somebody who has the role.
 - **Only the roles `access.ts` declares** are replaced by `grant` and taken by `revoke`. Another one, which somebody gave in the
   Dashboard, stays.
@@ -304,7 +304,7 @@ resource.
 - **The name** is what an administrator reads in the Dashboard. It is the id unless you pass one, and WorkOS takes the first 48
   characters: pass nothing there that should not leave your Worker.
 - **The membership** is read from the token's `organization_membership_id`, which costs no call. Add it with a
-  [JWT template](https://workos.com/docs/authkit/jwt-templates), or name another claim in `membershipClaim`. It
+  [JWT template](https://workos.com/docs/authkit/jwt-templates), or name another claim in the setting `membershipClaim`. It
   counts only when the token's `sub` and `org_id` are this caller's. Without the claim, Nube looks up the active
   membership once per request. A service whose callers [sign in with WorkOS](identity-providers.md#workos) has the claim
   for every person, whatever their credential.

@@ -4,7 +4,7 @@
  * without an SDK.
  */
 export { workosAccess } from './access';
-export type { WorkosAccessOptions } from './access';
+export type { WorkosAccessSettings } from './access';
 export type { Secret } from '../core/internal/secrets';
 export { workosAuth } from './auth';
 export type { WorkosAuthSettings } from './auth';

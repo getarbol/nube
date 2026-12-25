@@ -138,7 +138,7 @@ const checkResource = (type: string, resource: unknown, resources: object): void
  * ```ts
  * export default defineAccess({
  *   resources: { project: ['read', 'edit'] },
- *   provider: workosAccess({ apiKey: (env) => env.WORKOS_API_KEY }),
+ *   provider: workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY })),
  * });
  * ```
  * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md)

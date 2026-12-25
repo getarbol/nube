@@ -19,7 +19,7 @@ const access = defineAccess({
     organization: ['invite'],
     note: ['read'],
   },
-  provider: workosAccess({ apiKey: (env) => env.WORKOS_API_KEY }),
+  provider: workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY })),
 });
 declare global {
   interface NubeRegister {
@@ -30,6 +30,9 @@ declare global {
 
 const inWorkspace = { type: 'workspace', id: 'workspace_1' } as const;
 const inFolder = { type: 'folder', id: 'folder_1' } as const;
+
+// @ts-expect-error -- no setting has the name `permissions`.
+export const misspelled = workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY, permissions: () => 'edit' }));
 
 /** What a handler may write. */
 export const taken = async (asked: AccessCheck) => {
