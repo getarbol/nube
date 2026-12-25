@@ -8,7 +8,7 @@ import type { TokenPolicy, TokenResolutionContext } from '../core/identity/admis
 import type { Claims, Refused, TokenPrincipal } from '../core/identity/principal';
 import { sharedGrants } from '../core/identity/scopes';
 import { refuseMistake } from '../core/internal/checks';
-import { refuseUnknownSettings } from '../core/internal/settings';
+import { refuseUnknownSettings, refuseUnsetNames } from '../core/internal/settings';
 import type { OnlySettingsOf } from '../core/internal/settings';
 
 /** A person's id: the connection they signed in through, and their id there. A visitor, an agent or a client has none. */
@@ -113,8 +113,9 @@ const checkSettings = (stated: Auth0AuthSettings): void => {
     sessions && (!sessions.clients?.length || !sessions.clients.every((id) => id && OWN_CLIENT.test(id))),
     'auth0Auth: sessions.clients takes the client ids of your own applications. One that starts with tpc_ or is a URL is a third party.'
   );
-  refuseMistake(
-    connect && 'clients' in connect && !connect.clients?.every(Boolean),
+  refuseUnsetNames(
+    connect,
+    'clients',
     'auth0Auth: connect.clients takes the client ids of the applications the HTTP API admits.'
   );
 };
