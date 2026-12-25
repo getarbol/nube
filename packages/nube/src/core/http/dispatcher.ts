@@ -42,7 +42,7 @@ import { httpsIdentifier } from '../identity/oauth';
 import type { Admitted, Claims } from '../identity/principal';
 import { callerAddress, createRefusedKeys } from '../identity/refused-keys';
 import type { Limiter } from '../identity/refused-keys';
-import { refuse } from '../internal/checks';
+import { isHttpsOrigin, refuse } from '../internal/checks';
 import { sha256Hex } from '../internal/identifiers';
 import { observeRequest, outcomeOf } from '../observability/calls';
 import { recordCapture } from '../observability/capture';
@@ -310,13 +310,10 @@ export const createHttpHandler = <E, C, O extends Record<string, OperationShape>
   options: HttpOptions<E> = {}
 ) => createRequestDispatcher(manifest, options);
 
-/** Whether an origin is anything but an exact HTTPS origin. */
-const inexactOrigin = (origin: string) => new URL(origin).origin !== origin || !origin.startsWith('https:');
-
 /** Refuses origins that are not exact HTTPS origins, and audiences that are not HTTPS identifiers. */
 const checkOptions = <E>(options: HttpOptions<E>): void => {
   refuse(
-    options.origins && (!options.origins.length || options.origins.some(inexactOrigin)),
+    options.origins && (!options.origins.length || !options.origins.every(isHttpsOrigin)),
     'HTTP origins must be exact HTTPS origins.'
   );
   refuse(

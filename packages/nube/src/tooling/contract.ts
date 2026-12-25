@@ -147,7 +147,8 @@ export const generateContract = async (prepared: PreparedProject): Promise<void>
     const resource = groups[group] ?? {};
     groups[group] = resource;
     if (method === 'queryKey' || Object.hasOwn(resource, method)) {
-      throw new TypeError(`Conflicting client method ${group}.${method}`);
+      const text = `Operation "${name}": the web client already has api.${group}.${method}. Give this operation an operationId of its own.`;
+      throw located(new TypeError(text), prepared);
     }
     resource[method] = {
       name,

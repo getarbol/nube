@@ -1,6 +1,6 @@
 /**
- * What `.build()` refuses: every rule an application and each operation keep, each a TypeError whose message
- * names the rule. One valid notes service is changed one field at a time.
+ * What `.build()` refuses of an application: every rule its options keep, each a TypeError that says what to write. One
+ * valid notes service is changed one option at a time. `operation-rules.test.ts` holds the rules of one operation.
  */
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
@@ -46,11 +46,11 @@ const readNotes = (patch: Record<string, unknown> = {}) => {
   return definition as never;
 };
 
-/** Builds the service with one operation named `name`. */
-const build = (app: Record<string, unknown> = {}, op: Record<string, unknown> = {}, name = 'listNotes') =>
+/** Builds the service with one operation. */
+const build = (app: Record<string, unknown> = {}, op: Record<string, unknown> = {}) =>
   registerOperation(
     nube(configuration(app)),
-    name as never,
+    'listNotes' as never,
     readNotes(op),
     async () => ok({ count: 0 }) as never
   ).build();
@@ -83,15 +83,41 @@ describe('defineApp', () => {
   });
 
   it.each([
-    [{ namespace: 'X' }, /scope namespace is required/],
-    [{ name: 'N' }, /application name is a lowercase kebab-case/],
-    [{ icon: 'ftp://icons.example.test/a.svg' }, /application icon is a path/],
-    [{ icon: '/favicon.svg#x' }, /application icon is a path/],
-    [{ externalScopes: ['bad'] }, /externalScopes lists each well-formed scope once/],
-    [{ maxBodyBytes: 0 }, /application body limit/],
-    [{ maxOutputBytes: 17 * 1024 * 1024 }, /application output limit/],
-    [{ origin: 'http://notes.example.test' }, /must use HTTPS/],
-    [{ origin: `${ORIGIN}/` }, /bare origin/],
+    [
+      { name: 'N' },
+      "name takes the service's name, 2 to 64 lowercase letters, digits and hyphens, such as notes-api.",
+    ],
+    [
+      { namespace: 'X' },
+      "namespace takes what the service's scopes start with, 2 to 64 lowercase letters, digits and hyphens, such as notes.",
+    ],
+    [
+      { icon: 'ftp://icons.example.test/a.svg' },
+      'icon takes a path on the origin, such as /favicon.svg, or an HTTPS URL.',
+    ],
+    [{ icon: '/favicon.svg#x' }, 'icon takes a path on the origin, such as /favicon.svg, or an HTTPS URL.'],
+    [
+      { externalScopes: ['bad'] },
+      "externalScopes takes a list of other services' scopes, each once, such as ['directory:members:read'].",
+    ],
+    [{ maxBodyBytes: 0 }, 'maxBodyBytes takes a whole number of bytes, up to 16 MiB.'],
+    [{ maxOutputBytes: 17 * 1024 * 1024 }, 'maxOutputBytes takes a whole number of bytes, up to 16 MiB.'],
+  ])('refuses %j of nube.config.ts', (app, sentence) => {
+    expect(() => build(app)).toThrow(new TypeError(`nube.config.ts: ${sentence}`));
+  });
+
+  it.each([undefined, 'notes.example.test', 'http://notes.example.test', `${ORIGIN}/`, `${ORIGIN}/api`])(
+    'refuses the origin %j',
+    (origin) => {
+      expect(() => build({ origin })).toThrow(
+        new TypeError(
+          'nube.config.ts: origin takes the HTTPS address the service answers at, with no path or trailing slash, such as https://notes.example.com.'
+        )
+      );
+    }
+  );
+
+  it.each([
     [{ telemetry: { enabled: false } }, /Telemetry takes traceId/],
     [{ telemetry: { traceId: 'x' } }, /Telemetry takes traceId/],
     [{ capture: { send: 1 } }, /Capture takes enabled/],
@@ -122,77 +148,6 @@ describe('defineApp', () => {
   ])('refuses the application option %j', (app, message) => {
     expect(() => build(app)).toThrow(message);
   });
-
-  it.each([
-    [{ scopes: ['notes:notes:read'] }, /"scopes" is not an operation field/],
-    [{ scopeMatch: 'some' }, /scopeMatch must be any or all/],
-    [{ actorKinds: [] }, /actorKinds must explicitly name/],
-    [{ actorKinds: ['robot'] }, /actorKinds must explicitly name/],
-    [
-      { events: t.Object({ step: t.String() }, { additionalProperties: false }), http: undefined },
-      /events is the schema of one event/,
-    ],
-    [{ scope: 'other:notes:read' }, /every scope is "notes:<resource>:<action>"/],
-    [{ input: t.Object({}) }, /input and output are strict objects/],
-    [{ task: { ttlMs: 0 } }, /task is true or \{ ttlMs \}/],
-    [{ task: { ttlMs: 1000, extra: 1 } }, /task is true or \{ ttlMs \}/],
-    [
-      { task: true, output: t.Object({ key: t.String({ secret: true }) }, { additionalProperties: false }) },
-      /its output marks nothing secret/,
-    ],
-    [{ openapi: 'yes' }, /openapi is true to publish the route/],
-    [{ openapi: true, http: undefined, mcp: { name: 'list_notes' } }, /openapi publishes an HTTP route/],
-    [
-      { http: { method: 'POST', path: '/v1/notes', body: 'text' }, effect: 'write' },
-      /unsupported HTTP binary contract/,
-    ],
-    [
-      { http: { method: 'POST', path: '/v1/notes', body: 'bytes' }, effect: 'write', mcp: { name: 'x_y' } },
-      /HTTP-only and never tasks/,
-    ],
-    [{ maxOutputBytes: 0 }, /invalid output byte limit/],
-    [{ http: { method: 'GET', path: '/v1/notes', successStatus: 204 } }, /invalid success status/],
-    [{ http: { method: 'GET', path: '/v1/notes', headers: { name: 'x-name' } } }, /byte operation headers/],
-    [{ maxBodyBytes: 1024 }, /operation body limit is a positive integer up to 16 MiB, on a non-GET route/],
-    [{ effect: 'write' }, /mutations cannot use GET/],
-    [{ conditionalScopes: [] }, /conditional scopes require unique namespaced declarations/],
-    [
-      { conditionalScopes: ['notes:notes:read'] },
-      /conditional scopes require unique namespaced declarations/,
-    ],
-    [{ mcp: { name: 'ListNotes' } }, /"ListNotes" is not a tool name every host takes/],
-    [{ errors: ['NOPE'] }, /NOPE is not an error of errors\.ts/],
-    [{ errors: ['NOTE_LOCKED', 'NOTE_LOCKED'] }, /errors lists each code once/],
-    [
-      { output: t.Object({}, { additionalProperties: false, $id: 'noteList' }) },
-      /the schema name "noteList" is not PascalCase/,
-    ],
-    [{ requires: [] }, /requires names a feature/],
-    [{ requires: ['sync'] }, /the application declares no features/],
-  ])('refuses the operation field %j', (op, message) => {
-    expect(() => build({}, op)).toThrow(message);
-  });
-
-  it.each([
-    [{}, { meter: 'bad feature!' }, /meter is a feature's name/],
-    [{ meter }, { meter: { feature: 'notes.read', value: 1 } }, /meter is a feature's name/],
-    [{ meter }, { meter: { feature: 'notes.read', check: 'yes' } }, /meter is a feature's name/],
-    [{ meter }, { meter: { feature: 'notes.read', extra: true } }, /meter is a feature's name/],
-    [{}, { meter: 'notes.read' }, /declare it in meter.ts with defineMeter/],
-    [{ meter }, { meter: 'notes.write' }, /meter feature notes.write is not one meter.ts lists/],
-    [
-      { meter: { send } },
-      { meter: { feature: 'notes.read', check: true } },
-      /meter.check asks the meter's check/,
-    ],
-    [{ features }, { requires: ['calendar'] }, /requires "calendar", which features.ts does not declare/],
-  ])('refuses %j with the operation field %j', (app, op, message) => {
-    expect(() => build(app, op)).toThrow(message);
-  });
-
-  it.each([['ListNotes'], ['fetch'], ['then']])('refuses the operation name %s', (name) => {
-    expect(() => build({}, {}, name)).toThrow(/use a camelCase name of up to 100 characters/);
-  });
 });
 
 describe('defineApp in the bundle of a build', () => {
@@ -205,8 +160,8 @@ describe('defineApp in the bundle of a build', () => {
     vi.stubGlobal('NUBE_APPLICATION_CHECKED', true);
     expect(Object.keys(build(broken).operations)).toStrictEqual(['listNotes']);
     vi.stubGlobal('NUBE_APPLICATION_CHECKED', false);
-    expect(() => build(broken)).toThrow('Application origin must use HTTPS.');
+    expect(() => build(broken)).toThrow('nube.config.ts: origin takes the HTTPS address');
     vi.unstubAllGlobals();
-    expect(() => build(broken)).toThrow('Application origin must use HTTPS.');
+    expect(() => build(broken)).toThrow('nube.config.ts: origin takes the HTTPS address');
   });
 });

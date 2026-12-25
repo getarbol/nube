@@ -147,10 +147,14 @@ The contract types its handler, so write the contract first and answer plain lit
 - `'fields the output does not declare': "ownerEmail"` means the answer has a field `output` lacks, often a column of a
   query's row, and `"note.ownerEmail"` one inside it. Declare it, or select the columns the caller needs. At run time it
   would be `INTERNAL_ERROR`.
+- `has no properties in common with type 'TypeBoxType'`, or `does not exist in type 'TypeBoxType'`, means a field of `input`
+  or `output` holds no schema: `{ id: 'string' }` is `{ id: t.String() }`, and `{ note: { id: t.String() } }` is
+  `{ note: t.Object({ id: t.String() }) }`.
 - `'declare the error in errors.ts first'` means the project's catalog lacks the code. A code that `errors` leaves out is
   not on the handler's `errors` either.
 
-`vp exec nube check` finds what types cannot, such as a path parameter its input lacks, and names the file.
+`vp exec nube check` finds what types cannot, such as a path parameter its input lacks. It names the file, the operation and
+the field, and says what to write there: write that, and run it again.
 
 ## Move a route
 

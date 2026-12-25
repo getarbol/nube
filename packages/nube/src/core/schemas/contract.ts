@@ -6,19 +6,43 @@
 import { StringKey, Type } from 'typebox';
 import type { TObject, TProperties, TSchema } from 'typebox';
 
-import { isRecord } from '../internal/checks';
+import { isRecord, refuse } from '../internal/checks';
 import { ANY_KEY, mapOf, schemasIn, walkSchema } from './bundle';
 import type { JsonSchema } from './bundle';
 
-/** A TypeBox type rather than a record of fields. */
-type TypeBoxType = { readonly '~kind': string } | { readonly '~unsafe': unknown };
-/** Whether a value is a TypeBox type rather than a record of fields. */
-const isTypeBoxType = (candidate: object): candidate is TSchema =>
-  '~kind' in candidate || '~unsafe' in candidate;
+/** The keywords that say what a value is. In a record of fields, each is the name of one and holds its schema. */
+const SHAPES = ['type', 'enum', 'const', '$ref', 'anyOf', 'oneOf', 'allOf'] as const;
+/**
+ * A TypeBox type, by what one shows: TypeScript refuses what shows none of it, such as a text, a function that was not
+ * called or fields with no `t.Object`. All of it is optional, so a helper that is generic in its fields compiles.
+ */
+export interface TypeBoxType extends Partial<
+  Record<Exclude<(typeof SHAPES)[number], 'const'>, string | readonly unknown[]>
+> {
+  readonly '~kind'?: string;
+  readonly '~unsafe'?: unknown;
+  readonly const?: unknown;
+  /** What another library's schema shows. */
+  readonly '~standard'?: never;
+}
 /** A schema, or the fields of an object that admits no other. */
-export type SchemaOrFields = TSchema | TProperties;
+export type SchemaOrFields = TypeBoxType | Readonly<Record<string, TypeBoxType>>;
 /** The schema a contract's `input` or `output` stands for: itself, or the object of its fields. */
-export type SchemaOf<S> = S extends TypeBoxType ? S : S extends TProperties ? TObject<S> : never;
+export type SchemaOf<S> = S extends { readonly '~kind': string } | { readonly '~unsafe': unknown }
+  ? S
+  : S extends TProperties
+    ? TObject<S>
+    : never;
+/**
+ * Whether something is a schema: a TypeBox type, or JSON Schema that says what a value is, as the copy of a type that
+ * `{ ...Note, description }` makes does. Fields alone say nothing, and another library's schema is none of ours.
+ */
+const isSchema = (candidate: unknown): candidate is TSchema =>
+  isRecord(candidate) &&
+  !('~standard' in candidate) &&
+  ('~kind' in candidate ||
+    '~unsafe' in candidate ||
+    SHAPES.some((keyword) => keyword in candidate && !isRecord(candidate[keyword])));
 
 /** The keywords whose schemas say more of the value their node speaks of, rather than of one inside it. */
 const PARTS = ['allOf', 'anyOf', 'oneOf'] as const;
@@ -119,6 +143,36 @@ const closed = (schema: unknown, partial?: readonly string[]): unknown => {
   return copy;
 };
 
-/** The schema a contract states, closed as `SchemaOf` types it: no fields is an object that admits none. */
+/**
+ * The schema a contract states, closed as `SchemaOf` types it: no fields is an object that admits none. Something that is
+ * neither, such as a text, stays as it is for `refuseMisplaced` to name.
+ */
 export const schemaOf = (declared: SchemaOrFields): TSchema =>
-  closed(isTypeBoxType(declared) ? declared : Type.Object(declared)) as TSchema;
+  closed(isSchema(declared) || !isRecord(declared) ? declared : Type.Object(declared)) as TSchema;
+
+/**
+ * The paths of what is no schema in one. JSON Schema that a project writes itself below a `t.Unsafe` need say nothing, nor
+ * what a `t.Never` excludes, which is everything.
+ */
+const misplaced = (schema: unknown, root: string): string[] => {
+  const paths: string[] = [];
+  walkSchema(schema, root, (node, path, parent) => {
+    const isExpected = parent === undefined || ('~kind' in parent && !('not' in parent));
+    if (typeof node !== 'boolean' && !isSchema(node) && isExpected) {
+      paths.push(path);
+    }
+  });
+  return paths;
+};
+
+/**
+ * Refuses a declaration that holds something else where a schema goes: a text, a constructor, a schema of another library
+ * or fields with no `t.Object` around them. None of them says what to check, nor what to publish.
+ */
+export const refuseMisplaced = (declaration: string, schemas: Record<string, unknown>): void => {
+  const paths = Object.entries(schemas).flatMap(([place, schema]) => misplaced(schema, place));
+  refuse(
+    paths.length,
+    `${declaration}: ${paths.join(', ')} ${paths.length === 1 ? 'is no schema' : 'are no schemas'}. Write a TypeBox type, such as t.String(), or t.Object({ … }) around nested fields.`
+  );
+};

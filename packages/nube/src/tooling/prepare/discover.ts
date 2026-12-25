@@ -5,7 +5,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
-import { routeName } from '../../core/http/names';
+import { formerName, routeName, toolName } from '../../core/http/names';
 import type { HttpMethod } from '../../core/http/names';
 import { operationPathParameters } from '../../core/http/paths';
 import { isKebabCase } from '../../core/internal/checks';
@@ -108,7 +108,7 @@ const successorOf = (
   root: string,
   file: string,
   files: readonly ProjectFile[]
-): { method: HttpMethod; path: string } | undefined => {
+): { method: HttpMethod; path: string; file: string } | undefined => {
   const source = reexportedModule(root, file);
   if (source === undefined) {
     return undefined;
@@ -121,7 +121,7 @@ const successorOf = (
     );
   }
   const { method, stem } = fileMethod(root, successor);
-  return { method, path: routePath(stem) };
+  return { method, path: routePath(stem), file: successor.file };
 };
 
 /**
@@ -160,12 +160,16 @@ export const discoverRoutes = (
     }
     owners.set(claim, file);
     const became = successorOf(root, file, files);
-    if (!became) {
-      mcp = declarationExports(root, file, 'defineHandler').mcp || mcp;
-    }
+    const declared = declarationExports(root, became?.file ?? file, 'defineHandler');
+    mcp = declared.mcp || mcp;
     const identifier = imports.add(`route_${index}`, file);
     const operation = routeName(became?.method ?? method, became?.path ?? path);
-    sources.push({ operation, route: `${method} ${path}`, file: relative(root, file) });
+    const named = declared.operationId ?? operation;
+    sources.push({
+      operation: became ? formerName(named, method) : named,
+      route: `${method} ${path}`,
+      file: relative(root, file),
+    });
     const middleware = folders.filter((folder) => name.startsWith(folder.prefix)).map((folder) => folder.id);
     const quotedPath = JSON.stringify(path);
     const quotedMethod = JSON.stringify(method);
@@ -178,9 +182,9 @@ export const discoverRoutes = (
   return { modules, mcp, sources };
 };
 
-/** The file an operation is declared in, by the name it takes from it and the route it answers. */
+/** The file an operation is declared in, by its name and the route it answers. */
 export interface OperationSource {
-  /** The operation's name, unless its contract states an `operationId`. */
+  /** The operation's name, as a refusal of the application says it. */
   operation: string;
   /** Its method and path, `GET /v1/notes/{noteId}`; none for a tool only MCP serves. */
   route?: string;
@@ -200,9 +204,7 @@ export const discoverTools = (root: string, files: readonly ProjectFile[], impor
     }
     declarationExports(root, file, 'defineTool');
     const identifier = imports.add(`tool_${index}`, file);
-    // `summarize-tasks` is the operation `summarizeTasks`, as binding names it.
-    const operation = tool.replaceAll(/-(.)/g, (_, letter: string) => letter.toUpperCase());
-    sources.push({ operation, file: relative(root, file) });
+    sources.push({ operation: toolName(tool), file: relative(root, file) });
     return `bindTool(base, ${identifier}, ${JSON.stringify(tool)})`;
   });
   return { modules, sources };

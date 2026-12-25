@@ -40,9 +40,9 @@ stack. `nube openapi` fails when no route says
 
 Source checks are lint rules: `vp lint` runs the Nube oxlint preset, whose `nube/*` rules
 [Lint and format](../guides/lint-and-format.md#the-guardrails) lists. The contract checks run where the
-application is loaded: `nube check` refuses an undescribed operation, and an undescribed
-field unless its operation states `undescribedFields: true`, and every build refuses
-malformed scopes and tool names. The [agent hooks](../../.agents/skills/nube/references/agent-hooks.md)
+application is loaded: every build refuses an operation without a description, a schema that is none and a
+[field that holds something it does not take](operations.md), and `nube check` also refuses an undescribed
+public field unless its operation states `undescribedFields: true`. The [agent hooks](../../.agents/skills/nube/references/agent-hooks.md)
 run `vp lint` from Codex and Claude Code. `vp hooks status` reports the separate Vite Plus Git hooks.
 
 ## Inspect the generated contract

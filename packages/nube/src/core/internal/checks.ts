@@ -54,6 +54,13 @@ export const refuseUnknownFields = (
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** Whether a value is an HTTPS origin and nothing more: no path, not even a slash, no query and no credentials. */
+export const isHttpsOrigin = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.startsWith('https:') &&
+  URL.canParse(value) &&
+  new URL(value).origin === value;
+
 /** Lowercase words joined by single hyphens, the first one starting with a letter: `summarize-tasks`. */
 const KEBAB_CASE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 

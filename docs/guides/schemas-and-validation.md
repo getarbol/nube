@@ -39,7 +39,7 @@ the table and the function that turns a row into a `Note`.
 
 Use `CreateNote` directly as `input` or spread `CreateNote.properties` alongside
 another field. Use `t.Omit` to remove fields from a projection. Give a single shape one
-`$id`. Two conflicting shapes with the same name stop the build.
+`$id`. Two different schemas with the same name stop the build.
 
 `nube check` reports a missing description on public fields. A tool that agents already use may have to keep its published
 texts as they are: `undescribedFields: true` in that operation says that its fields go undescribed on purpose. Input and output are
@@ -64,6 +64,22 @@ the same for `input`, `output`, `events` and the `dataSchema` of an error:
 An object that admits other fields says so with `additionalProperties`: `true`, or the schema of their values. The compiler
 does not see that option, so answer such an object as its `Static` type. One whose keys are the caller's own is a
 `t.Record(t.String(), value)`.
+
+## What is a schema
+
+`input`, `output`, `events` and `dataSchema` take the fields of an object as they are. Below them, nested fields go inside
+`t.Object({ … })`:
+
+```ts
+output: {
+  note: t.Object({ id: NoteId.schema, title: t.String() }),
+},
+```
+
+Anything else where a schema goes, such as `{ note: { id: … } }`, `'string'`, `String`, a name that is undefined or the schema
+of another library, says nothing that Nube can check or publish. The editor marks it where it is written, and the build names it:
+`output.note is no schema`. `t.Unsafe<T>({ … })` writes JSON Schema by hand, which is checked and published as it is, and
+`t.Any()` says that anything goes.
 
 ## Shared schemas
 

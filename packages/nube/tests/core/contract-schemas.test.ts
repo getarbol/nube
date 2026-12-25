@@ -195,6 +195,33 @@ describe('an object of a contract', () => {
     });
   });
 
+  /** What another library makes: it says `~standard`, and some also a `type`. */
+  const foreign = { '~standard': { version: 1, vendor: 'other', validate: () => ({}) }, type: 'object' };
+  it.each([
+    ['nested fields with no t.Object', { note: { id: t.String() } }, 'output.note is'],
+    ['fields inside a list', { notes: t.Array({ id: t.String() } as never) }, 'output.notes[] is'],
+    ['the name of a type', { id: 'string' }, 'output.id is'],
+    ['a constructor', { id: String }, 'output.id is'],
+    ['what a misspelled name leaves', { id: undefined, title: undefined }, 'output.id, output.title are'],
+    ["another library's schema", { note: foreign }, 'output.note is'],
+    ['a text for the whole', 'Note', 'output is'],
+  ])('refuses %s, which is no schema', (_, output, place) => {
+    expect(() => application({ output, handler: () => ({}) })).toThrow(
+      `Operation "saveNote": ${place} no schema${place.endsWith('are') ? 's' : ''}. Write a TypeBox type, such as t.String(), or t.Object({ … }) around nested fields.`
+    );
+  });
+
+  it.each([
+    ['the copy of a type under other words', { note: { ...Note, description: 'The note saved.' } }],
+    ['JSON Schema of its own', { note: { type: 'object', properties: { id: { type: 'string' } } } }],
+    ['what t.Unsafe types', { note: t.Unsafe<object>({ anyOf: [{ type: 'object' }, { title: 'Any' }] }) }],
+    ['anything', { note: t.Any(), other: t.Optional(t.Unknown()) }],
+    ['a field one choice never has', { note: t.Union([Note, t.Object({ title: t.Optional(t.Never()) })]) }],
+    ['a field whose name is a keyword', { type: t.String(), enum: t.String(), note: t.Any() }],
+  ])('takes %s', (_, output) => {
+    expect(() => application({ output, handler: () => ({}) })).not.toThrow();
+  });
+
   it('is the same schema when it already says it, and one copy for every operation when it does not', () => {
     const Closed = t.Object(
       { note: t.Object({}, { additionalProperties: false }) },

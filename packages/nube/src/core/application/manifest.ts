@@ -1,6 +1,6 @@
 /**
  * What an application is: its operations, their exposure on each transport and the configuration
- * every transport reads. `define-app.ts` holds the rules `.build()` checks against these shapes.
+ * every transport reads. `define-app.ts` and `operation-rules.ts` hold the rules `.build()` checks against these shapes.
  */
 import type { Static, TSchema } from 'typebox';
 

@@ -49,6 +49,19 @@ whole, so the OpenAPI document writes a named schema in place where it is a part
 
 Added, an error's `dataSchema` takes its fields alone, as `input` and `output` do: `dataSchema: { issues: FieldIssues }`.
 
+Breaking, for the build alone: what is no schema in a contract stops it, and the editor marks it: fields nested without
+`t.Object`, `'string'`, `String`, an undefined name, another library's schema. Such a field admitted any value or failed every
+call, and the OpenAPI document did not say what it holds. See
+[What is a schema](docs/guides/schemas-and-validation.md#what-is-a-schema).
+
+Breaking, for the build alone: it says what to write in every field of a contract, an error, a middleware, `context.ts` or
+`nube.config.ts` that holds something it does not take, after the file and the operation: `routes/v1/notes/index.get.ts:
+Operation "listNotes": openapi takes true, to publish the route, or false.` It refuses what it let pass: a blank title, a tool
+without a description or an `effect`, `http: { sucessStatus: 201 }`, `retriable` in `defineErrors`, a `defineMiddleware` without
+its handler.
+
+Fixed, a tool may be named `fetch`, as ChatGPT looks for one, or `queue`, `then` or any other name the build kept for itself.
+
 Fixed, a schema that says nothing of other fields can be the output of one route and the row of another's list. The build
 refused it as two shapes under one `$id`.
 

@@ -576,7 +576,9 @@ describe('requires at build', () => {
   it('refuses an empty, repeated or malformed list', () => {
     const Feature = calendarFeatures();
     for (const requires of [[], ['calendar-sync', 'calendar-sync'], [7], 'calendar-sync']) {
-      expect(build(requires, Feature)).toThrow('requires names a feature');
+      expect(build(requires, Feature)).toThrow(
+        'requires takes a feature, such as Feature.CALENDAR_SYNC, or a list'
+      );
     }
     expect(build(['calendar-sync', 'exports'], Feature)).not.toThrow();
   });

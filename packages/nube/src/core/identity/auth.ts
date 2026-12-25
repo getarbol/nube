@@ -2,7 +2,7 @@
  * The scopes a declaration requires and what a handler reads of its caller's grants. A scope is the issuer's
  * to grant: the framework keeps no list of them.
  */
-import type { InvocationAuthority } from '../application/manifest';
+import type { InvocationAuthority, OperationScope } from '../application/manifest';
 import { refuse } from '../internal/checks';
 import type { Principal } from './principal';
 import { matchesScopes } from './scopes';
@@ -42,39 +42,44 @@ export interface Authorized extends Auth {
   readonly hasPermission: (permission: Permission) => boolean;
 }
 
+/** Whether a contract's `permissions` lists scopes, each once. */
+const listsScopes = (permissions: unknown): permissions is readonly [string, ...string[]] =>
+  Array.isArray(permissions) &&
+  permissions.length > 0 &&
+  permissions.every((scope) => typeof scope === 'string' && scope.trim()) &&
+  new Set(permissions).size === permissions.length;
+
 /**
- * The scopes a declaration requires, checked: `false` for none, and `undefined` when it leaves them to the
- * default its path or name gives. Several scopes are all required unless `scopeMatch` is `any`.
+ * The scopes a contract requires, as its operation holds them: none with `false`, and `fallback`, the one its path or its
+ * file names, when it states none. Several are all required unless `scopeMatch` is `any`.
  */
-export const declaredPermission = (
-  options: { permissions?: readonly string[] | false; scopeMatch?: ScopeMatch },
-  location: string
-): Requirement | false | undefined => {
-  const { permissions, scopeMatch } = options;
+export const requiredScope = (
+  operation: string,
+  contract: { permissions?: readonly string[] | false; scopeMatch?: ScopeMatch },
+  fallback: string | undefined
+): { scope: OperationScope; scopeMatch?: ScopeMatch } => {
+  const { scopeMatch } = contract;
+  const states = Object.hasOwn(contract, 'permissions');
   refuse(
-    scopeMatch !== undefined &&
-      (!Array.isArray(permissions) ||
-        permissions.length < 2 ||
-        (scopeMatch !== 'all' && scopeMatch !== 'any')),
-    `${location}: scopeMatch requires several permissions and must be all or any`
+    !states && fallback === undefined,
+    `Operation "${operation}": its path names no resource to take a scope from, so its contract states permissions.`
   );
-  if (!Object.hasOwn(options, 'permissions')) {
-    return undefined;
+  // Stated as undefined, as a name that auth.ts lacks is, it never falls back to the default.
+  const permissions = states ? contract.permissions : [fallback];
+  if (permissions !== false && !listsScopes(permissions)) {
+    throw new TypeError(
+      `Operation "${operation}": permissions takes a list of scopes, each once, such as [Scope.NOTES_READ], or false when a verified token is enough. A scope auth.ts does not name is undefined.`
+    );
   }
+  const isSeveral = permissions !== false && permissions.length > 1;
+  refuse(
+    scopeMatch !== undefined && (!isSeveral || (scopeMatch !== 'any' && scopeMatch !== 'all')),
+    `Operation "${operation}": scopeMatch takes 'any' or 'all', when permissions lists several scopes.`
+  );
   if (permissions === false) {
-    return false;
+    return { scope: false };
   }
-  if (!Array.isArray(permissions) || !permissions.length) {
-    throw new TypeError(`${location}: permissions must be a nonempty array`);
-  }
-  for (const name of permissions) {
-    refuse(typeof name !== 'string' || !name.trim(), `${location}: a permission name is missing`);
-  }
-  if (permissions.length === 1) {
-    return permissions[0];
-  }
-  refuse(new Set(permissions).size !== permissions.length, `${location}: duplicate permission`);
-  return scopeMatch === 'any' ? { any: permissions } : { all: permissions };
+  return isSeveral ? { scope: permissions, scopeMatch: scopeMatch ?? 'all' } : { scope: permissions[0] };
 };
 
 /** Whether granted scopes satisfy a requirement. */

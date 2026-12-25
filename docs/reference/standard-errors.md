@@ -28,6 +28,20 @@ before a handler could: `NOT_FOUND`, `HTTP_METHOD_NOT_ALLOWED`, `UNAUTHORIZED`, 
 `UNSUPPORTED_MEDIA_TYPE`. A handler's `errors` has no such code in its type, and one it answers anyway is
 `INTERNAL_ERROR`; a byte body's `read()` throws the last two itself.
 
+## Errors of your own
+
+`errors.ts` names them with `defineErrors`, by a code in capitals such as `NOTE_LOCKED`. A field it does not know, or one that
+holds something else, stops the build:
+
+| Field        | Takes                                                                                                |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| `status`     | The HTTP status of a failure, from 400 to 599                                                        |
+| `message`    | A sentence for people, or `{ en, … }` with the same one in each language; a call answers `en`        |
+| `retryable`  | `true` when the same request may succeed later                                                       |
+| `retryAfter` | The seconds a client waits before it tries again                                                     |
+| `dataSchema` | The fields of its data, `{ minutes: t.Integer() }`, which `errors.NOTE_LOCKED({ minutes: 5 })` fills |
+| `publicData` | `true` to answer that data over HTTP too                                                             |
+
 ## Input corrections
 
 An invalid parameter, malformed JSON, repeated query key or an input that fails its schema can

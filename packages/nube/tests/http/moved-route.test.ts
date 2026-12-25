@@ -105,15 +105,15 @@ describe('the file of a former address', () => {
     '',
   ].join('\n');
 
-  /** The generated application of a project with these routes. */
-  const prepared = (routes: Record<string, string>): string => {
+  /** The generated application of a project with these routes, and the name each file's operation has. */
+  const prepare = (routes: Record<string, string>) => {
     const root = mkdtempSync(join(tmpdir(), 'nube-moved-'));
     made.push(root);
     for (const [path, text] of Object.entries(routes)) {
       mkdirSync(dirname(join(root, 'routes/v1', path)), { recursive: true });
       writeFileSync(join(root, 'routes/v1', path), text);
     }
-    prepareProject(root, 'production', {
+    const { operations } = prepareProject(root, 'production', {
       application: {
         name: 'notes',
         namespace: 'notes',
@@ -125,11 +125,11 @@ describe('the file of a former address', () => {
       worker: { http: { basePath: '/api', healthPath: '/health' }, webApp: false },
       env: { production: {}, development: {} },
     });
-    return readFileSync(join(root, '.nube/app.ts'), 'utf-8');
+    return { app: readFileSync(join(root, '.nube/app.ts'), 'utf-8'), operations };
   };
 
   it('binds the route it exports, whether the method or the path is another', () => {
-    const app = prepared({
+    const { app, operations } = prepare({
       'notes/lookup.get.ts': CONTRACT,
       'notes/lookup.post.ts': "/** Its method before. */\nexport { default } from './lookup.get';\n",
       'notes/$noteId/index.delete.ts': CONTRACT,
@@ -141,6 +141,21 @@ describe('the file of a former address', () => {
     expect(app).toContain(
       `{ method: "POST", path: "/v1/notes/{noteId}/remove", name: "deleteNote", became: { method: "DELETE", path: "/v1/notes/{noteId}" } }`
     );
+    // A refusal names its operation, and the file is found by that name.
+    expect(operations.map(({ operation, file }) => [operation, file])).toStrictEqual([
+      ['deleteNote', 'routes/v1/notes/$noteId/index.delete.ts'],
+      ['deleteNoteByPost', 'routes/v1/notes/$noteId/remove.post.ts'],
+      ['getNotesLookup', 'routes/v1/notes/lookup.get.ts'],
+      ['getNotesLookupByPost', 'routes/v1/notes/lookup.post.ts'],
+    ]);
+  });
+
+  it('finds the file of an operation by the operationId its contract states', () => {
+    const { operations } = prepare({
+      'notes/lookup.get.ts': CONTRACT.replace('{ description', "{ operationId: 'findNotes', description"),
+      'notes/lookup.post.ts': "export { default } from './lookup.get';\n",
+    });
+    expect(operations.map(({ operation }) => operation)).toStrictEqual(['findNotes', 'findNotesByPost']);
   });
 
   it.each([
@@ -152,7 +167,7 @@ describe('the file of a former address', () => {
       'notes/older.post.ts': "export { default } from './lookup.get';\n",
       'notes/lookup.post.ts': text,
     };
-    expect(() => prepared(routes)).toThrow(
+    expect(() => prepare(routes)).toThrow(
       'which declares no route. A route that moved exports the one it became'
     );
   });

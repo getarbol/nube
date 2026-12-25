@@ -277,6 +277,20 @@ it('ends the call from a folder middleware or the context, before the handler ru
   expect(downstream.status).toBe(404);
 });
 
+it('refuses a middleware and a context that could do nothing', () => {
+  const handler = () => undefined as never;
+  // @ts-expect-error -- `erors` is misspelled.
+  expect(() => defineMiddleware({ erors: ['NOTE_LOCKED'], handler })).toThrow(
+    'defineMiddleware does not take erors. It takes errors, handler.'
+  );
+  expect(() => defineMiddleware({ errors: ['NOTE_LOCKED'] } as never)).toThrow(
+    'defineMiddleware needs a handler: defineMiddleware({ handler: (context, next) => next({ … }) }).'
+  );
+  expect(() => defineContext({ reader: 'ana' } as never)).toThrow(
+    'defineContext takes the function that prepares each call: defineContext(({ env }) => ({ … })).'
+  );
+});
+
 it('answers the error a folder middleware makes of what failed behind it', async () => {
   const fails = vi.fn(async () => {
     throw new Error('connection refused');

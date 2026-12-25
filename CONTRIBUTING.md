@@ -34,7 +34,7 @@ and `execution/execution.ts` runs. The core is `packages/nube/src/core/`, a fold
 
 | Folder of `core/` | Holds                                                                                                                                                                              |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `application/`    | What an application and an operation are (`manifest.ts`), the builder, `defineHandler` and `defineTool` (`handler.ts`) and every rule `.build()` checks (`define-app.ts`)          |
+| `application/`    | What applications and operations are (`manifest.ts`), the builder, `defineHandler` and `defineTool` (`handler.ts`), what `.build()` checks (`define-app.ts`, `operation-rules.ts`) |
 | `execution/`      | Running an operation: eligibility, input, context, middleware, handler and output checks (`execution.ts`), and what a call may use: features, events, tasks and metering           |
 | `identity/`       | JWT verification and the caller its claims name (`access-tokens.ts`), what a transport admits (`admission.ts`), principals, scopes and permissions, RFC 9728 metadata (`oauth.ts`) |
 | `http/`           | The `fetch` handler (`dispatcher.ts`), the router (`paths.ts`), who owns which path (`routes.ts`), queries, bodies and files, problem details and CORS                             |

@@ -2,6 +2,7 @@
  * What the compiler says about a contract as a person writes it: `tsc` checks this file, and each
  * `@ts-expect-error` fails it once the mistake below it compiles.
  */
+import type { TObject, TProperties } from 'typebox';
 import { expect, it } from 'vite-plus/test';
 
 import { defineHandler, defineTool, List, Nullable, t } from '../../src/index';
@@ -185,10 +186,81 @@ it('takes an answer the compiler cannot see into, and one that carries what JSON
   expect(declarations.every(({ handler }) => typeof handler === 'function')).toBe(true);
 });
 
+it('lets a project write its own helper around a contract, generic in its fields', () => {
+  const saves = <I extends TProperties>(input: I) =>
+    defineHandler({
+      description: 'Save a note.',
+      input,
+      output: { saved: t.Boolean() },
+      handler: () => ({ saved: true }),
+    });
+  const reads = <I extends TObject>(input: I) =>
+    defineTool({
+      description: 'Read a note.',
+      effect: 'read',
+      input,
+      output: Note,
+      handler: () => ({}) as never,
+    });
+  const saved = saves({ title: t.String() });
+  const title: Parameters<typeof saved.handler>[0]['input']['title'] = 'Milk';
+  expect([saved.input, reads(t.Object({ noteId: t.String() })).input, title]).toHaveLength(3);
+});
+
+it('refuses a field of a contract that holds no schema, and says what to write', () => {
+  const handler = () => undefined as never;
+  const nested = defineHandler({
+    ...contract,
+    // @ts-expect-error -- the fields of `note` go inside t.Object({ … }).
+    output: { note: { id: t.String() } },
+    handler,
+  });
+  const text = defineHandler({
+    ...contract,
+    // @ts-expect-error -- a type is t.String(), not its name.
+    output: { id: 'string' },
+    handler,
+  });
+  const constructor = defineHandler({
+    ...contract,
+    // @ts-expect-error -- `String` is a function of JavaScript.
+    output: { id: String },
+    handler,
+  });
+  const uncalled = defineHandler({
+    ...contract,
+    // @ts-expect-error -- `t.String` was not called.
+    output: { id: t.String },
+    handler,
+  });
+  const nestedInput = defineTool({
+    description: 'Read a note.',
+    effect: 'read',
+    // @ts-expect-error -- the fields of `filter` go inside t.Object({ … }).
+    input: { filter: { title: t.String() } },
+    handler,
+  });
+  const written = defineHandler({
+    ...contract,
+    input: { ...contract.input, any: t.Any(), note: { ...Note, description: 'The note.' } },
+    output: { note: Note, notes: t.Array(Note), raw: t.Unsafe<string>({ type: 'string' }) },
+    handler,
+  });
+  const foreign = defineHandler({
+    ...contract,
+    // @ts-expect-error -- the schema of another library.
+    output: { id: { '~standard': { version: 1, vendor: 'other' }, type: 'string' } },
+    handler,
+  });
+  const declarations = [nested, text, constructor, uncalled, nestedInput, written, foreign];
+  expect(declarations.every((declaration) => typeof declaration.handler === 'function')).toBe(true);
+});
+
 it('refuses what a contract leaves out, misspells or never declared', () => {
   const handler = () => ({ id: '', object: 'note' as const, title: '' });
   // @ts-expect-error -- every route says what it does.
-  const undescribed = defineHandler({ input: contract.input, output: Note, handler });
+  const undescribed = () => defineHandler({ input: contract.input, output: Note, handler });
+  expect(undescribed).toThrow('defineHandler needs a description');
   const misspelledHint = defineHandler({
     ...contract,
     output: Note,
@@ -218,6 +290,6 @@ it('refuses what a contract leaves out, misspells or never declared', () => {
       throw errors.NOTE_GONE();
     },
   });
-  const declarations = [undescribed, misspelledHint, misplaced, undeclared, unlisted];
+  const declarations = [misspelledHint, misplaced, undeclared, unlisted];
   expect(declarations.every((declaration) => typeof declaration.handler === 'function')).toBe(true);
 });

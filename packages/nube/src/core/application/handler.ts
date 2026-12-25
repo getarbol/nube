@@ -176,9 +176,10 @@ export interface HandlerOptions {
   permissions?: import('../identity/auth').Permissions | false;
   /** Set to 'any' when one of several permissions is enough. Only valid with several. */
   scopeMatch?: import('../identity/scopes').ScopeMatch;
+  /** The groups of the web client whose reads a successful call leaves stale, besides its own. */
   invalidates?: readonly string[];
-  /** The schema of one event the route may send while it works, through `events.send(event)`. */
-  events?: OperationShape['events'];
+  /** The schema of one event the route may send while it works, through `events.send(event)`, or its fields. */
+  events?: SchemaOrFields;
   /**
    * Scopes the handler checks against `authority.scopes` for particular resources or fields, besides the one
    * that admits the call. A call without `authority` is refused with `FORBIDDEN`.
@@ -325,6 +326,11 @@ const declare = (helperName: 'defineHandler' | 'defineTool', contract: Declarati
     Object.keys(CONTRACT_FIELDS[helperName]),
     ' It also takes handler.'
   );
+  const { description } = options;
+  refuse(
+    typeof description !== 'string' || !description.trim(),
+    `${helperName} needs a description: a sentence that says what the operation does, for people and agents.`
+  );
   const events = options.events && schemaOf(options.events);
   const declaration = Object.freeze({
     options: Object.freeze({ ...options, ...(events ? { events } : {}) }),
@@ -429,6 +435,7 @@ export type DeclareRoute<C> = <
   contract: RouteContract<I, O, F, H, M, E, N, Handler>
 ) => HandlerDeclaration<SchemaOf<I>, OutputSchema<O>, DeclaredFields<F, H, M, E, N>, C>;
 
+/** The fields a folder's middleware adds to what its handlers receive, read from what it passes to `next`. */
 export type MiddlewareData<M> = M extends { handler: (...args: never[]) => infer R }
   ? Extract<Awaited<R>, Continued<object>>['fields']
   : never;
@@ -438,8 +445,11 @@ interface Continued<D extends object> {
   readonly fields: D;
   readonly value: unknown;
 }
+/** What `defineMiddleware` takes. */
 export interface FolderMiddleware<C = RegisteredContext> {
+  /** The codes of `errors.ts` it may answer, which every operation under its folder then may. */
   errors?: readonly string[];
+  /** Runs around each call under its folder: it adds fields to what the handler receives, `next({ … })`, or throws an error. */
   handler: (
     context: Omit<C, 'input'> & {
       input: Readonly<Record<string, string>>;
@@ -448,8 +458,17 @@ export interface FolderMiddleware<C = RegisteredContext> {
     next: <D extends object>(fields: D) => Promise<Continued<D>>
   ) => Promise<Continued<object>>;
 }
-export const defineMiddleware = <const M extends FolderMiddleware>(middleware: M): M =>
-  Object.freeze(middleware);
+/** Declares, as the default export of a `_middleware.ts`, what runs around every operation under its folder. */
+export const defineMiddleware = <const M extends FolderMiddleware>(
+  middleware: M & Record<Exclude<keyof M, keyof FolderMiddleware>, never>
+): M => {
+  refuseUnknownFields('defineMiddleware', middleware, ['errors', 'handler']);
+  refuse(
+    typeof middleware.handler !== 'function',
+    'defineMiddleware needs a handler: defineMiddleware({ handler: (context, next) => next({ … }) }).'
+  );
+  return Object.freeze(middleware);
+};
 
 const route = (contract: DeclarationInput) => {
   const declared = declare('defineHandler', contract);
@@ -541,6 +560,10 @@ export interface ContextDeclaration<D, E = RegisteredEnv> {
 export const defineContext = <D extends object>(
   prepare: (args: ContextArguments) => D | Promise<D>
 ): ContextDeclaration<D> => {
+  refuse(
+    typeof prepare !== 'function',
+    'defineContext takes the function that prepares each call: defineContext(({ env }) => ({ … })).'
+  );
   const declaration = Object.freeze({ prepare });
   contexts.add(declaration);
   return declaration;

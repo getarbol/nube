@@ -4,7 +4,8 @@
 
 A stable code tells a caller what to do. Reuse a standard error where it already
 describes that recovery. Add your own to `errors.ts`. Give each one a
-fixed HTTP status and a safe English message. A front end that shows messages in other
+fixed HTTP status, from 400 to 599, and a safe English message. Its other fields are `retryable`, `retryAfter`, `dataSchema`
+and `publicData`; the build refuses any other. A front end that shows messages in other
 languages passes `{ en, <language>: … }`; a project that must translate every message
 declares its languages once in an `ErrorLanguages` module augmentation.
 

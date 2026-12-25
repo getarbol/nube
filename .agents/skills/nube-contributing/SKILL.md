@@ -34,7 +34,8 @@ three before your first change.
 
 | Change | Where | Test beside |
 | --- | --- | --- |
-| A rule every operation keeps | `src/core/application/define-app.ts` (`checkOperation`) | `tests/` for that surface |
+| A rule every operation keeps | `src/core/application/operation-rules.ts` (`checkOperation`) | `tests/core/operation-rules.test.ts` |
+| What a field of a contract, of `nube.config.ts` or of an error takes | its table (`operationFields`, `configurationFields`, `DEFINITION`), whose descriptions end the refusal | the rules' tests |
 | What an MCP tool lists or refuses | `src/core/tools/`, `src/mcp/server.ts` | `tests/mcp/` |
 | HTTP routing, query parsing, problem details | `src/core/http/` | `tests/http/` |
 | Running an operation | `src/core/execution/execution.ts` | the surface's tests |

@@ -29,18 +29,51 @@ describe('defineErrors', () => {
     });
   });
 
-  it('refuses a lowercase code, a missing English message or an empty translation', () => {
-    expect(() => defineErrors({ noteMissing: { status: 404, message: 'Missing.' } })).toThrow(TypeError);
-    expect(() =>
-      defineErrors({ NOTE_GONE: { status: 410, message: { 'en-GB': 'Gone.' } as never } })
-    ).toThrow(TypeError);
-    expect(() =>
-      defineErrors({ NOTE_GONE: { status: 410, message: { en: 'Gone.', 'en-GB': ' ' } } })
-    ).toThrow(TypeError);
+  const messageRule = 'message takes a sentence for people, or { en, … } with the same one in each language.';
+  it.each([
+    ['message', { message: undefined }, messageRule],
+    ['message', { message: ' ' }, messageRule],
+    ['message', { message: { 'en-GB': 'Gone.' } }, messageRule],
+    ['message', { message: { en: 'Gone.', 'en-GB': ' ' } }, messageRule],
+    ['status', { status: 200 }, 'status takes the HTTP status of a failure, from 400 to 599.'],
+    ['status', { status: '410' }, 'status takes the HTTP status of a failure, from 400 to 599.'],
+    [
+      'retryable',
+      { retryable: 'yes' },
+      'retryable takes true when the same request may succeed later, or false.',
+    ],
+    ['retryAfter', { retryAfter: -1 }, 'retryAfter takes the seconds a client waits before it tries again.'],
+    ['publicData', { publicData: 'yes' }, 'publicData takes true, to answer its data over HTTP too.'],
+    ['publicData', { publicData: true }, 'publicData answers what dataSchema holds, and it has none.'],
+    [
+      'dataSchema',
+      { dataSchema: { by: { name: t.String() } } },
+      'dataSchema.by is no schema. Write a TypeBox type, such as t.String(), or t.Object({ … }) around nested fields.',
+    ],
+  ])('refuses a wrong %s, %j, and says what it takes', (_, wrong, sentence) => {
+    const stated = { NOTE_GONE: { status: 410, message: 'The note is gone.', ...wrong } };
+    expect(() => defineErrors(stated as never)).toThrow(new TypeError(`NOTE_GONE: ${sentence}`));
   });
 
-  it('refuses to replace a standard error', () => {
-    expect(() => defineErrors({ notFound: { status: 404, message: 'Mine.' } } as never)).toThrow(TypeError);
+  it('refuses a field no error has, in the editor and at build', () => {
+    // @ts-expect-error -- `retriable` is misspelled.
+    const misspelled = () => defineErrors({ NOTE_BUSY: { status: 409, message: 'Busy.', retriable: true } });
+    expect(misspelled).toThrow(
+      'NOTE_BUSY does not take retriable. It takes status, message, retryable, retryAfter, dataSchema, publicData.'
+    );
+  });
+
+  it('refuses a name that is no code, and one another error or the catalog has', () => {
+    const gone = { status: 404, message: 'The note is gone.' };
+    expect(() => defineErrors({ noteGone: gone })).toThrow(
+      'noteGone: code takes capitals joined by underscores, such as NOTE_NOT_FOUND.'
+    );
+    expect(() => defineErrors({ NOT_FOUND: gone })).toThrow(
+      'NOT_FOUND: another error has this code, a standard one or yours. Give it one of its own, such as NOTE_NOT_FOUND.'
+    );
+    expect(() => defineErrors({ notFound: gone } as never)).toThrow(
+      'notFound is a name of the standard errors or of the catalog itself. Use another.'
+    );
   });
 
   it('takes the fields of its data as a route takes those of its output, and admits no other', () => {

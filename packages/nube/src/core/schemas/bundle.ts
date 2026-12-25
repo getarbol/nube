@@ -126,7 +126,7 @@ const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
     (child, index): SchemaAt => [child, `${path}[${index}]`]
   );
   const everyElement =
-    node.items === undefined || node.items === false || Array.isArray(node.items) ? [] : [node.items];
+    !('items' in node) || node.items === false || Array.isArray(node.items) ? [] : [node.items];
   // A boolean here opens or closes the object; only a schema says what its other keys hold.
   const otherKeys = isRecord(node.additionalProperties) ? [node.additionalProperties] : [];
   const held = [...everyElement, ...otherKeys].map((child): SchemaAt => [child, `${path}[]`]);
@@ -137,25 +137,25 @@ const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
 /**
  * Visits a standalone schema and every schema below it once, in the order it declares them, with the path a
  * fault names it by: `input.filters[]` for each item or value of `filters`, `input.kind (choice 2)` for a
- * union's second member, `input.pair[0]` for a tuple's first position.
+ * union's second member, `input.pair[0]` for a tuple's first position. `parent` is the schema that holds it.
  */
 export const walkSchema = (
-  listing: JsonSchema,
+  listing: unknown,
   root: string,
-  visit: (node: unknown, path: string) => void
+  visit: (node: unknown, path: string, parent?: JsonSchema) => void
 ): void => {
   const seen = new Set<object>();
-  const walk = (node: unknown, path: string): void => {
+  const walk = (node: unknown, path: string, parent?: JsonSchema): void => {
     if (isRecord(node) && seen.has(node)) {
       return;
     }
-    visit(node, path);
+    visit(node, path, parent);
     if (!isRecord(node)) {
       return;
     }
     seen.add(node);
     for (const [child, childPath] of schemasBelow(node, path)) {
-      walk(child, childPath);
+      walk(child, childPath, node);
     }
   };
   walk(listing, root);
@@ -301,7 +301,9 @@ export const bundleSchemas = (
     const shape = canonical(shaped);
     const known = shapes.get(id);
     if (known !== undefined && known !== shape) {
-      throw new TypeError(`Conflicting shapes for schema $id ${id}`);
+      throw new TypeError(
+        `Two different schemas are named "${id}", and a $id is one type of OpenAPI and every SDK. Share one schema, or name the other after what it is, such as { $id: "${id}Summary" }.`
+      );
     }
     const target = `#/components/schemas/${id}`;
     if (known === undefined) {

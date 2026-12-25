@@ -174,7 +174,9 @@ it('refuses at build a rule that access.ts or the input does not back', () => {
   expect(() => application({ action: 'edit', resource: 'project', id: 'project' })).toThrow(
     'which must be a required text field of the input'
   );
-  expect(() => application({ action: 'edit', resource: 'project' })).toThrow('access states an action');
+  expect(() => application({ action: 'edit', resource: 'project' })).toThrow(
+    'access.id takes the input field that identifies the resource'
+  );
   // Neither null nor what a codec decodes to is the id the caller sent.
   const wrapped = t.Decode(t.String({ description: 'The project.' }), (id) => ({ id }));
   const nullable = t.Union([t.String(), t.Null()], { description: 'The project.' });

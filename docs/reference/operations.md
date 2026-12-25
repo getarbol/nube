@@ -5,7 +5,7 @@ Use `defineHandler({ ...contract, handler })`. A route's method and path come fr
 | Field                            | Meaning                                                                                                                            |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `description`                    | Required sentence describing the action                                                                                            |
-| `input`, `output`                | TypeBox objects or records of schemas                                                                                              |
+| `input`, `output`                | The fields, `{ noteId: t.String() }`, or a TypeBox object                                                                          |
 | `permissions`                    | Scopes the token must grant, or `false` for any authenticated caller                                                               |
 | `scopeMatch`                     | `'any'` when one of several scopes is enough; every scope is required by default                                                   |
 | `conditionalScopes`              | Scopes the handler checks itself for particular resources or fields                                                                |
@@ -24,6 +24,16 @@ Use `defineHandler({ ...contract, handler })`. A route's method and path come fr
 | `task`                           | Answer a [task](../guides/mcp.md#answer-a-task) when the work outlasts the call                                                    |
 | `invalidates`                    | Additional generated resource groups refreshed by a successful mutation                                                            |
 | `meter`                          | The usage one billable call is: a feature's name, or `{ feature, value, when, properties, check }`                                 |
+
+A field that holds something it does not take stops `vp dev`, `vp build` and `nube check`. The sentence names the file, the
+operation, each field and what to write:
+
+```text
+routes/v1/notes/index.get.ts: Operation "listNotes": openapi takes true, to publish the route, or false.
+```
+
+A tool's contract, in `mcp/tools/`, takes the same fields without `http`, `mcp`, `openapi`, `operationId` and `events`. It
+states its `effect`, and `idempotent`, `openWorld` and `unless` beside it.
 
 The handler receives a single object containing validated `input`, `principal`, `auth`,
 `claims`, `authority`, `env`, `features`, `access`, `errors` and the project's context. A declared byte upload adds `body`,

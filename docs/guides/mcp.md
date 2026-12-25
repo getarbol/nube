@@ -25,7 +25,8 @@ inform clients. Enforce consent, receipts and safe retries in the underlying ope
 
 Run `vp exec nube gen tool estimate-reading-time`. In a notes project whose namespace is
 `notebook`, replace the example in `mcp/tools/estimate-reading-time.ts`.
-Its filename gives the tool its name, `estimate_reading_time`, with no HTTP endpoint.
+Its filename gives the tool its name, `estimate_reading_time`, with no HTTP endpoint. Any name does, also the
+[`search` and `fetch`](https://developers.openai.com/api/docs/mcp) that ChatGPT looks for in a server it researches with.
 
 ```ts
 import { defineTool, t } from '@arbol-ai/nube';
@@ -45,6 +46,9 @@ export default defineTool({
   },
 });
 ```
+
+A tool states its `description` and its `effect`, `read`, `write` or `delete`, which a host reads before it runs one: without
+either, the build stops. `nube check` also asks for the description of each field.
 
 Run `vp exec nube check --json` and inspect `tools`. A declaration in that list
 does not grant anyone access. When runtime checks are permitted, confirm `tools/list`

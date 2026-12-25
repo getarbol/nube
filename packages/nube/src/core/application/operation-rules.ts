@@ -1,0 +1,515 @@
+/**
+ * What `.build()` refuses of one operation: a field that holds something it does not take, a schema that is none, and what
+ * two fields cannot say together. Each refusal names the operation and the field, and says what to write.
+ */
+import { Type as t } from 'typebox';
+import type { TSchema } from 'typebox';
+
+import type { ErrorCatalog } from '../errors/errors';
+import type { AccessConfig } from '../execution/access';
+import { MAX_TASK_TTL_MS } from '../execution/tasks';
+import { isAttachmentSchema } from '../http/binary';
+import { isInputHeaderName, operationPathParameters } from '../http/paths';
+import { checkQueryFields, readsSingleFields } from '../http/query';
+import { pathParameterSchemas } from '../http/routes';
+import { isRecord, isToolName, refuse } from '../internal/checks';
+import { schemaIds } from '../schemas/bundle';
+import { refuseMisplaced } from '../schemas/contract';
+import { refuseWrongFields } from '../schemas/declaration';
+import type { SchemaKeywords } from '../schemas/json-schema';
+import { holdsSecrets } from '../schemas/secrets';
+import { HasCodec } from '../schemas/typebox';
+import { checkToolInput } from '../tools/input';
+import { checkToolOutput } from '../tools/output';
+import { MAX_BODY_BYTES_CEILING, STANDARD_CODES, operationScopes } from './manifest';
+import type { OperationShape } from './manifest';
+
+/** What the rules of one operation read of its application. */
+export interface OperationApplication {
+  namespace: string;
+  errors: ErrorCatalog;
+  access?: AccessConfig;
+  /** The features `features.ts` declares, if any. */
+  features: readonly string[] | undefined;
+  meter?: { features?: readonly string[]; check?: unknown };
+  /** The routes and tool names earlier operations took. */
+  claimed: { routes: Set<string>; tools: Map<string, OperationShape[]> };
+  /** Whether a scope is one the application may require. */
+  allowsScope: (scope: string) => boolean;
+}
+
+/** A text that says something. */
+const text = (description: string) => t.String({ pattern: '\\S', description });
+/** A list of different texts, with one at least. */
+const names = (description: string) => t.Array(t.String(), { minItems: 1, uniqueItems: true, description });
+/** A choice of a tool's hints. */
+const flag = () => t.Optional(t.Boolean({ description: 'true or false' }));
+/** A function of a call's output and input. */
+const callable = () => t.Optional(t.Function([], t.Unknown()));
+/** A limit of a body or an answer, wherever a declaration states one. */
+export const byteLimit = () =>
+  t.Optional(
+    t.Integer({
+      minimum: 1,
+      maximum: MAX_BODY_BYTES_CEILING,
+      description: 'a whole number of bytes, up to 16 MiB',
+    })
+  );
+/** The name of a feature the meter bills. */
+export const meterFeature = () => t.String({ pattern: '^[A-Za-z][\\w.:-]{0,63}$' });
+
+/**
+ * What each field of an operation takes. One with no words is a schema or a scope, with rules of its own below, or what
+ * its file and its binding give it. It is a function so that a deployed Worker, which checks nothing, never builds it.
+ */
+const operationFields = () =>
+  ({
+    title: text("a short name for people, such as 'List notes'"),
+    description: text('a sentence that says what the operation does, for people and agents'),
+    group: t.Optional(text("the name of its tag in OpenAPI, such as 'Notes'")),
+    effect: t.Enum(['read', 'write', 'delete'], { description: "'read', 'write' or 'delete'" }),
+    input: t.Unknown(),
+    output: t.Unknown(),
+    events: t.Unknown(),
+    scope: t.Unknown(),
+    scopeMatch: t.Unknown(),
+    conditionalScopes: t.Optional(
+      names('a list of the scopes its handler checks itself, each once, such as [Scope.NOTES_MANAGE]')
+    ),
+    actorKinds: t.Optional(
+      t.Array(t.Enum(['user', 'service']), {
+        minItems: 1,
+        uniqueItems: true,
+        description: "a list with 'user', 'service' or both",
+      })
+    ),
+    requires: t.Optional(
+      names(
+        'a feature, such as Feature.CALENDAR_SYNC, or a list of different ones, all of which must be enabled'
+      )
+    ),
+    access: t.Optional(
+      t.Object(
+        {
+          action: text("what the caller does to the resource, such as 'edit'"),
+          resource: text("a resource access.ts names, such as 'project'"),
+          id: text("the input field that identifies the resource, such as 'projectId'"),
+        },
+        { description: "an object such as { action: 'edit', resource: 'project', id: 'projectId' }" }
+      )
+    ),
+    errors: t.Optional(
+      t.Array(t.String(), {
+        uniqueItems: true,
+        description: "a list of codes of errors.ts, each once, such as ['NOTE_LOCKED']",
+      })
+    ),
+    http: t.Optional(
+      t.Object(
+        {
+          method: t.Unknown(),
+          path: t.Unknown(),
+          body: t.Optional(t.Literal('bytes', { description: "'bytes', or nothing for a JSON body" })),
+          headers: t.Optional(
+            t.Record(t.String(), t.String(), {
+              description: "the header that fills each input field, such as { checksum: 'x-checksum' }",
+            })
+          ),
+          response: t.Optional(
+            t.Literal('attachment', { description: "'attachment', or nothing for a JSON answer" })
+          ),
+          successStatus: t.Optional(t.Enum([200, 201, 202], { description: '200, 201 or 202' })),
+        },
+        { description: 'an object with any of body, headers, response and successStatus' }
+      )
+    ),
+    openapi: t.Optional(t.Boolean({ description: 'true, to publish the route, or false' })),
+    mcp: t.Optional(
+      t.Object(
+        {
+          name: text("the tool's name, as in mcp: 'get_note' or mcp: { name: 'get_note' }"),
+          idempotent: flag(),
+          openWorld: flag(),
+          unless: t.Optional(text('the feature it is not offered with, such as Feature.CALENDAR_SYNC')),
+        },
+        { description: "the tool's name, such as 'get_note', or an object with it" }
+      )
+    ),
+    task: t.Optional(
+      t.Union(
+        [
+          t.Literal(true),
+          t.Object(
+            { ttlMs: t.Integer({ minimum: 1, maximum: MAX_TASK_TTL_MS }) },
+            { additionalProperties: false }
+          ),
+        ],
+        { description: 'true, or { ttlMs } with a whole number of milliseconds, up to a day' }
+      )
+    ),
+    invalidates: t.Optional(
+      t.Array(t.String(), { description: "a list of groups of the web client, such as ['notes']" })
+    ),
+    meter: t.Optional(
+      t.Union(
+        [
+          meterFeature(),
+          t.Object(
+            {
+              feature: meterFeature(),
+              when: callable(),
+              value: callable(),
+              properties: callable(),
+              check: t.Optional(t.Union([t.Literal(true), callable()])),
+            },
+            { additionalProperties: false }
+          ),
+        ],
+        {
+          description:
+            "a feature's name, or { feature, when, value, properties, check }: functions of its output and input, and check as true or a function of its input",
+        }
+      )
+    ),
+    maxBodyBytes: byteLimit(),
+    maxOutputBytes: byteLimit(),
+    undescribedFields: t.Optional(t.Literal(true, { description: 'true, or nothing' })),
+    execute: t.Unknown(),
+    pipeline: t.Unknown(),
+  }) satisfies Record<keyof OperationShape, TSchema>;
+
+/**
+ * What keeps a schema from being an object that declares its fields, a map or a union of such objects, and what to write
+ * instead; nothing for one that is. Only fields have names, which a caller reads and a later version adds to.
+ */
+const rootFault = (node: SchemaKeywords, place: 'input' | 'output' | 'events'): string | undefined => {
+  // A TypeBox Cyclic is the definition its reference names.
+  const schema = (node.$ref === undefined ? undefined : node.$defs?.[node.$ref]) ?? node;
+  if (schema.type === 'object') {
+    return schema.additionalProperties === false
+      ? undefined
+      : 'admits fields it does not declare. Give them one of their own, such as { labels: t.Record(t.String(), t.String()) }';
+  }
+  if (schema.type === 'array') {
+    const page = place === 'output' ? ', or answer a page of it, List(Note)' : '';
+    return `is a list. Give it a field, such as { notes: t.Array(Note) }${page}`;
+  }
+  if (Array.isArray(schema.allOf)) {
+    return 'is an intersection. Write one object with the fields of each, { ...Note.properties, ...Audit.properties }';
+  }
+  if (Array.isArray(schema.anyOf)) {
+    return schema.anyOf.some((member) => Array.isArray(member.anyOf))
+      ? 'is a union that holds another. List every object in one t.Union'
+      : schema.anyOf.map((member) => rootFault(member, place)).find((fault) => fault !== undefined);
+  }
+  return 'is no object. Give the value a field, such as { title: t.String() }';
+};
+
+/** The schemas of an operation, each one throughout, with an object at its root. */
+const checkSchemas = (name: string, op: OperationShape): void => {
+  const { input, output, events, http } = op;
+  const schemas = { input, output, ...(events === undefined ? {} : { events }) };
+  refuseMisplaced(`Operation "${name}"`, schemas);
+  for (const [place, schema] of Object.entries(schemas) as [keyof typeof schemas, TSchema][]) {
+    const fault = place === 'output' && isAttachmentSchema(schema) ? undefined : rootFault(schema, place);
+    refuse(fault, `Operation "${name}": its ${place} ${fault}.`);
+  }
+  refuse(
+    readsSingleFields(http) && (input as SchemaKeywords).anyOf,
+    `Operation "${name}": its input is a union, and a query string carries the fields of one object. Write one, with t.Optional around the fields that vary.`
+  );
+  refuse(
+    events !== undefined && (!http || http.response === 'attachment'),
+    `Operation "${name}": only a route with a JSON answer sends events, and this is ${http ? 'a route that answers a file' : 'an MCP tool'}. Remove events.`
+  );
+  // A $id names the schema's type in OpenAPI and every SDK.
+  const misnamed = [...schemaIds(Object.values(schemas))].filter((id) => !/^[A-Z][A-Za-z0-9]*$/.test(id));
+  refuse(
+    misnamed.length,
+    `Operation "${name}": the schema name ${misnamed.map((id) => `"${id}"`).join(', ')} is not PascalCase. A $id names the schema's type in OpenAPI and every SDK: name it as a type, such as { $id: "Note" }, "NoteList" or "CreateNote".`
+  );
+};
+
+/** An operation's scopes: the application's own or one it lists of another service, each asked in one place. */
+const checkScopes = (
+  name: string,
+  op: OperationShape,
+  { namespace, allowsScope }: OperationApplication
+): void => {
+  const required = operationScopes(op);
+  const conditional = op.conditionalScopes ?? [];
+  const foreign = [...required, ...conditional].find((scope) => !allowsScope(scope));
+  refuse(
+    foreign !== undefined,
+    `Operation "${name}": "${foreign}" is no scope of this service. Write "${namespace}:<resource>:<action>", or list another service's in externalScopes of nube.config.ts.`
+  );
+  const repeated = conditional.find((scope) => required.includes(scope));
+  refuse(
+    repeated !== undefined,
+    `Operation "${name}": conditionalScopes lists "${repeated}", which permissions already requires. Keep one of them.`
+  );
+};
+
+/** An operation's `errors`: domain codes of the catalog. */
+const checkFailures = (name: string, op: OperationShape, errors: ErrorCatalog): void => {
+  const domainCodes = new Set(
+    Object.values(errors.definitions)
+      .map(({ code }) => code)
+      .filter((code) => !STANDARD_CODES.has(code))
+  );
+  const unknown = op.errors?.find((code) => !domainCodes.has(code));
+  refuse(
+    unknown !== undefined,
+    `Operation "${name}": ${unknown} is not an error of errors.ts. Declare it there; the standard ones are allowed without listing them.`
+  );
+};
+
+/** The features an operation requires and the one its tool is not offered with, each one `features.ts` declares. */
+const checkFeatures = (
+  name: string,
+  { mcp, requires = [] }: OperationShape,
+  declared: readonly string[] | undefined
+): void => {
+  refuse(
+    requires.length && !declared,
+    `Operation "${name}" requires "${requires[0]}", but the application declares no features: add features.ts with \`export const Feature = defineFeatures({ features, resolve })\`.`
+  );
+  const unknown = requires.find((slug) => !declared?.includes(slug));
+  refuse(
+    unknown !== undefined,
+    `Operation "${name}" requires "${unknown}", which features.ts does not declare; the declared features are ${declared?.join(', ')}.`
+  );
+  const unless = mcp?.unless;
+  refuse(
+    unless !== undefined && !declared?.includes(unless),
+    `Operation "${name}": its MCP tool names the feature "${unless}" in unless, which features.ts does not declare.`
+  );
+  refuse(
+    unless !== undefined && requires.includes(unless),
+    `Operation "${name}" requires "${unless}" and its MCP tool is not offered with it, so nobody would be: keep one of them.`
+  );
+};
+
+/** Whether a field is text a handler receives as it was sent: a string, or one of several. */
+const isPlainText = (schema: unknown): boolean => {
+  if (!isRecord(schema) || HasCodec(schema as TSchema)) {
+    return false;
+  }
+  if (Array.isArray(schema.anyOf)) {
+    return schema.anyOf.length > 0 && schema.anyOf.every(isPlainText);
+  }
+  return schema.type === 'string';
+};
+
+/** An operation's `access`: an action `access.ts` declares, on the resource a required text field of its input names. */
+const checkAccessRule = (
+  name: string,
+  { access, input }: OperationShape,
+  declared: AccessConfig | undefined
+): void => {
+  if (access === undefined) {
+    return;
+  }
+  const { action, resource, id } = access;
+  refuse(
+    !declared,
+    `Operation "${name}" asks access to ${resource}, but the application declares none: add access.ts with \`export default defineAccess({ resources, provider })\`.`
+  );
+  refuse(
+    !Object.hasOwn(declared?.resources ?? {}, resource) || !declared?.resources[resource]?.includes(action),
+    `Operation "${name}" asks to ${action} a ${resource}, which access.ts does not declare.`
+  );
+  const { required, properties }: SchemaKeywords = input;
+  refuse(
+    !required?.includes(id) || !isPlainText(properties?.[id]),
+    `Operation "${name}": access reads the resource's id from ${id}, which must be a required text field of the input, never null and with no codec of its own.`
+  );
+};
+
+/** The headers that fill input fields of a byte body, one each. */
+const checkInputHeaders = (
+  name: string,
+  { input }: OperationShape,
+  http: NonNullable<OperationShape['http']>
+): void => {
+  const headers = Object.entries(http.headers ?? {});
+  refuse(
+    headers.length && http.body !== 'bytes',
+    `Operation "${name}": http.headers is for a byte body, which has no place for other fields. Take them in the JSON body or the query, or state http.body: 'bytes'.`
+  );
+  const { properties = {} }: SchemaKeywords = input;
+  const inPath = operationPathParameters(http.path);
+  const wires = headers.map(([, wire]) => wire.toLowerCase());
+  const wrong = headers.find(
+    ([field, wire], index) =>
+      !Object.hasOwn(properties, field) ||
+      inPath.includes(field) ||
+      !isInputHeaderName(wire) ||
+      wires.indexOf(wire.toLowerCase()) !== index
+  );
+  refuse(
+    wrong,
+    `Operation "${name}": http.headers cannot fill ${wrong?.[0]} from ${wrong?.[1]}. Name an input field that is not in the path, and a header that no other field reads and that is not authorization, cookie, host, content-length or content-encoding.`
+  );
+};
+
+/** Byte bodies and files, which one HTTP call carries and nothing else. */
+const checkBinary = (name: string, op: OperationShape): void => {
+  const { http, output, mcp, task } = op;
+  const answersFile = isAttachmentSchema(output);
+  const carriesBytes = answersFile || http?.body === 'bytes';
+  refuse(
+    carriesBytes && (!http || mcp),
+    `Operation "${name}": an MCP tool neither takes bytes nor answers a file. Keep them on a route without mcp, and answer the file's address from the tool.`
+  );
+  refuse(
+    carriesBytes && task,
+    `Operation "${name}": a task keeps JSON, neither bytes nor a file. Remove task.`
+  );
+  refuse(
+    answersFile && http?.response !== 'attachment',
+    `Operation "${name}": its output is Attachment, so its contract states http: { response: 'attachment' }.`
+  );
+  refuse(
+    !answersFile && http?.response === 'attachment',
+    `Operation "${name}": http.response is 'attachment', so its contract states output: Attachment.`
+  );
+};
+
+/** What a method lets a route do: a GET only reads and has no body, and a DELETE does something. */
+const checkMethod = (
+  name: string,
+  { effect, maxBodyBytes }: OperationShape,
+  { method, body }: NonNullable<OperationShape['http']>
+): void => {
+  const isGet = method === 'GET';
+  refuse(
+    isGet && effect !== 'read',
+    `Operation "${name}": a GET only reads, and its effect is '${effect}'. Name its file after another method, such as index.post.ts.`
+  );
+  refuse(
+    method === 'DELETE' && effect === 'read',
+    `Operation "${name}": a DELETE changes something, so its effect is 'delete' or 'write'.`
+  );
+  refuse(
+    isGet && (body !== undefined || maxBodyBytes !== undefined),
+    `Operation "${name}": a GET has no body. Remove ${body === undefined ? 'maxBodyBytes' : 'http.body'}, or name its file after another method, such as index.post.ts.`
+  );
+};
+
+/** The route itself: one no other operation answers, whose method, path, query and headers its contract fits. */
+const checkRoute = (name: string, op: OperationShape, routes: Set<string>): void => {
+  const { http, input } = op;
+  if (!http) {
+    return;
+  }
+  checkMethod(name, op, http);
+  for (const parameter of operationPathParameters(http.path)) {
+    pathParameterSchemas(name, input, parameter);
+  }
+  checkInputHeaders(name, op, http);
+  checkQueryFields(name, op);
+  const route = `${http.method} ${http.path}`;
+  refuse(routes.has(route), `Operation "${name}": another operation answers ${route}.`);
+  routes.add(route);
+};
+
+/**
+ * What a task keeps until it expires, its result or its failure, which marks nothing secret. The store answers a failure
+ * under the generic schema, which carries no mark: capture could not leave a marked field of its data out.
+ */
+const checkTask = (name: string, op: OperationShape, errors: ErrorCatalog): void => {
+  if (!op.task) {
+    return;
+  }
+  refuse(
+    holdsSecrets(op.output),
+    `Operation "${name}": a task keeps its result until it expires, so its output marks nothing secret: true.`
+  );
+  const leaking = Object.values(errors.definitions).find(
+    ({ code, dataSchema }) =>
+      dataSchema !== undefined &&
+      holdsSecrets(dataSchema) &&
+      (op.errors === undefined || STANDARD_CODES.has(code) || op.errors.includes(code))
+  );
+  refuse(
+    leaking,
+    `Operation "${name}": a task keeps its failure until it expires, so the data of ${leaking?.code} marks nothing secret: true.`
+  );
+};
+
+/** Whether an organization offered one tool is not offered the other. */
+const hides = ({ requires = [] }: OperationShape, { mcp }: OperationShape): boolean =>
+  mcp?.unless !== undefined && requires.includes(mcp.unless);
+
+/** Whether no organization is offered both tools: a feature one of them requires hides the other. */
+const areAlternatives = (one: OperationShape, other: OperationShape): boolean =>
+  hides(one, other) || hides(other, one);
+
+/** The MCP tool an operation is: a name every host takes and no other tool has, and what agents and models can use. */
+const checkTool = (name: string, op: OperationShape, tools: Map<string, OperationShape[]>): void => {
+  const { mcp } = op;
+  if (!mcp) {
+    return;
+  }
+  refuse(
+    !isToolName(mcp.name),
+    `Operation "${name}": "${mcp.name}" is not a tool name every host takes. Use up to 64 letters, digits and underscores, the first a lowercase letter, such as get_note.`
+  );
+  const namesakes = tools.get(mcp.name) ?? [];
+  refuse(
+    !namesakes.every((namesake) => areAlternatives(namesake, op)),
+    `Operation "${name}": another operation is the MCP tool ${mcp.name}. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: '${mcp.name}', unless: Feature.… }.`
+  );
+  tools.set(mcp.name, [...namesakes, op]);
+  checkToolInput(name, mcp.name, op.input);
+  checkToolOutput(name, mcp.name, op.input, op.output);
+};
+
+/**
+ * An operation's `meter`: a feature the application lists, alone or with functions of its output and input and a `check`;
+ * and the application's meter, with a `check` when the operation asks one.
+ */
+const checkMeter = (
+  name: string,
+  { meter }: OperationShape,
+  application: OperationApplication['meter']
+): void => {
+  if (meter === undefined) {
+    return;
+  }
+  // The feature's name alone is one unit per successful call.
+  const { feature, check = undefined } = typeof meter === 'string' ? { feature: meter } : meter;
+  refuse(
+    application === undefined,
+    `Operation "${name}": meter sends usage to the application's meter; declare it in meter.ts with defineMeter.`
+  );
+  refuse(
+    application?.features && !application.features.includes(feature),
+    `Operation "${name}": meter feature ${feature} is not one meter.ts lists in features.`
+  );
+  refuse(
+    check !== undefined && typeof application?.check !== 'function',
+    `Operation "${name}": meter.check asks the meter's check before the call runs; state check in meter.ts.`
+  );
+};
+
+/** Every rule one operation keeps. Its fields and its schemas come first: the rest read them. */
+export const checkOperation = (name: string, op: OperationShape, application: OperationApplication): void => {
+  const { errors, features, access, claimed, meter } = application;
+  refuse(
+    !/^[a-z][a-zA-Z0-9]{0,99}$/.test(name),
+    `Operation "${name}": the name of an operation is camelCase, up to 100 letters and digits, such as operationId: 'listNotes'.`
+  );
+  refuseWrongFields(`Operation "${name}"`, op, operationFields());
+  checkBinary(name, op);
+  checkSchemas(name, op);
+  checkScopes(name, op, application);
+  checkFailures(name, op, errors);
+  checkFeatures(name, op, features);
+  checkAccessRule(name, op, access);
+  checkRoute(name, op, claimed.routes);
+  checkTask(name, op, errors);
+  checkTool(name, op, claimed.tools);
+  checkMeter(name, op, meter);
+};

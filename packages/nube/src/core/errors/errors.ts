@@ -6,9 +6,10 @@
 import { Type } from 'typebox';
 import type { Static, TLiteral, TSchema, TObject, TProperties, TUnion } from 'typebox';
 
-import { isRecord, refuse, refuseMistake } from '../internal/checks';
-import { schemaOf } from '../schemas/contract';
+import { isRecord, refuse, refuseMistake, refuseUnknownFields } from '../internal/checks';
+import { refuseMisplaced, schemaOf } from '../schemas/contract';
 import type { SchemaOf } from '../schemas/contract';
+import { refuseWrongFields } from '../schemas/declaration';
 import { refuseMismatch } from '../schemas/issues';
 import type { SchemaKeywords } from '../schemas/json-schema';
 import { Value } from '../schemas/typebox';
@@ -239,6 +240,8 @@ type English<M> = M extends string ? M : M extends { en: infer T extends string 
 type Translations<M> = M extends string ? { readonly en: M } : M;
 /** The object a definition says its data is, whether it gives its fields or the object. */
 type DataOf<E> = E extends { dataSchema: infer S } ? { dataSchema: SchemaOf<S> } : unknown;
+/** Refuses a field no definition has, which an inferred one would otherwise take: `retriable` for `retryable`. */
+type OnlyLocalized<E> = Readonly<Record<Exclude<keyof E, keyof Localized>, never>>;
 type Named<D extends Record<string, Localized>> = {
   [K in keyof D]: Omit<D[K], 'message' | 'dataSchema'> &
     DataOf<D[K]> & {
@@ -250,24 +253,68 @@ type Named<D extends Record<string, Localized>> = {
     : never;
 };
 
+/** What each field of a definition takes. The one with no words is what `defineErrors` makes of its message. */
+const DEFINITION = {
+  code: Type.String({
+    pattern: ERROR_CODE.source,
+    description: 'capitals joined by underscores, such as NOTE_NOT_FOUND',
+  }),
+  status: Type.Integer({
+    minimum: 400,
+    maximum: 599,
+    description: 'the HTTP status of a failure, from 400 to 599',
+  }),
+  message: Type.String({ pattern: '\\S', description: 'a sentence for people' }),
+  messages: Type.Unknown(),
+  retryable: Type.Optional(
+    Type.Boolean({ description: 'true when the same request may succeed later, or false' })
+  ),
+  retryAfter: Type.Optional(
+    Type.Number({ minimum: 0, description: 'the seconds a client waits before it tries again' })
+  ),
+  dataSchema: Type.Optional(
+    Type.Unknown({ description: 'the fields of its data, such as { minutes: t.Integer() }' })
+  ),
+  publicData: Type.Optional(Type.Literal(true, { description: 'true, to answer its data over HTTP too' })),
+} satisfies Record<keyof ErrorDefinition, TSchema>;
+
+/** What a project states of an error: all but its code, which is its name, and the translations of its message. */
+const LOCALIZED_FIELDS = Object.keys(DEFINITION).filter((field) => field !== 'code' && field !== 'messages');
+
+/** Whether a message says something. */
+const isSentence = (message: unknown): boolean => typeof message === 'string' && message.trim() !== '';
+
 /** A catalog of the application's own errors besides the standard ones, by code. */
 export const defineErrors = <const D extends Record<string, Localized>>(
-  dictionary: D & WithoutReservedNames<D>
+  dictionary: D & WithoutReservedNames<D> & { readonly [K in keyof D]: OnlyLocalized<D[K]> }
 ): DefinedErrors<Named<D>> => {
-  const entries = Object.entries(dictionary).map(([code, entry]) => {
-    const { message, ...options } = entry;
-    const messages: Readonly<Record<string, string>> =
-      typeof message === 'string' ? { en: message } : (message ?? {});
+  const entries = Object.entries<Localized>(dictionary).map(([code, stated]) => {
+    refuseUnknownFields(code, stated, LOCALIZED_FIELDS);
+    const { message, ...options } = stated;
+    const messages: Readonly<Record<string, unknown>> = isRecord(message) ? message : { en: message };
     refuse(
-      !ERROR_CODE.test(code) ||
-        typeof messages.en !== 'string' ||
-        Object.values(messages).some((title) => typeof title !== 'string' || !title.trim()) ||
-        'code' in options,
-      `${code}: a failure is an uppercase code with a message, a string or { en, ...translations }.`
+      !Object.hasOwn(messages, 'en') || !Object.values(messages).every(isSentence),
+      `${code}: message takes a sentence for people, or { en, … } with the same one in each language.`
     );
     return [code, { ...options, code, message: messages.en, messages }] as const;
   });
-  return catalog(Object.fromEntries(entries) as WithoutReservedNames<Named<D>>);
+  return catalog(Object.fromEntries(entries) as unknown as WithoutReservedNames<Named<D>>);
+};
+
+/** Refuses a definition no caller could be answered with. */
+const checkDefinition = (definition: ErrorDefinition): void => {
+  const { code, dataSchema, publicData } = definition;
+  refuseWrongFields(code, definition, DEFINITION);
+  refuse(publicData && !dataSchema, `${code}: publicData answers what dataSchema holds, and it has none.`);
+  if (!dataSchema) {
+    return;
+  }
+  refuseMisplaced(code, { dataSchema });
+  const { type, additionalProperties } = dataSchema as SchemaKeywords;
+  refuse(
+    type !== 'object' || additionalProperties !== false,
+    `${code}: dataSchema is an object that admits the fields it declares alone, such as { minutes: t.Integer() }.`
+  );
 };
 
 /** A definition whose data admits what it declares and nothing else, as every object of a contract does. */
@@ -279,42 +326,28 @@ const closedData = (definition: ErrorDefinition): ErrorDefinition =>
 /**
  * An error catalog from complete definitions, each with its own code and one English message, beside the
  * standard errors; `defineErrors` builds one from localized messages. It throws a TypeError for a name the
- * standard errors or the catalog's members use, a code that is not uppercase words joined by underscores, a
- * repeated code, a status outside 400 to 599, or a `dataSchema` that is no object.
+ * standard errors or the catalog's members use, a code another error has, and a field that holds something else.
  */
 export const catalog = <const D extends Record<string, ErrorDefinition>>(
   domain: WithoutReservedNames<D>,
   standard: StandardDefinitions = STANDARD
 ): DefinedErrors<D> => {
   // The type refuses these names already; a caller without types, or one that casts, is refused here.
-  const stated = Object.entries(domain as D).map(([name, definition]) => [name, closedData(definition)]);
-  const own = Object.fromEntries(stated) as D;
-  refuse(
-    Object.keys(own).some((name) => Object.hasOwn(STANDARD, name) || Object.hasOwn(CATALOG_MEMBERS, name)),
-    'Domain errors cannot replace framework errors or catalog members.'
+  const reserved = Object.keys(domain).find(
+    (name) => Object.hasOwn(STANDARD, name) || Object.hasOwn(CATALOG_MEMBERS, name)
   );
-  const definitions = { ...standard, ...own };
+  refuse(reserved, `${reserved} is a name of the standard errors or of the catalog itself. Use another.`);
+  const stated = Object.entries(domain as D).map(([name, definition]) => [name, closedData(definition)]);
+  const definitions = { ...standard, ...(Object.fromEntries(stated) as D) };
   const byCode = new Map<string, ErrorDefinition>();
   for (const definition of Object.values<ErrorDefinition>(definitions)) {
+    const { code } = definition;
+    checkDefinition(definition);
     refuse(
-      !ERROR_CODE.test(definition.code),
-      `An error code is uppercase words joined by underscores, such as RECORD_NOT_FOUND: ${definition.code}`
+      byCode.has(code),
+      `${code}: another error has this code, a standard one or yours. Give it one of its own, such as NOTE_${code}.`
     );
-    const { status } = definition;
-    refuse(
-      byCode.has(definition.code) || !Number.isInteger(status) || status < 400 || status > 599,
-      'Error definitions require unique codes and failure statuses.'
-    );
-    const dataSchema = definition.dataSchema as SchemaKeywords | undefined;
-    refuse(
-      dataSchema && (dataSchema.type !== 'object' || dataSchema.additionalProperties !== false),
-      `${definition.code}: dataSchema is an object that admits the fields it declares alone, such as { minutes: t.Integer() }.`
-    );
-    refuse(
-      definition.publicData !== undefined && (definition.publicData !== true || !definition.dataSchema),
-      `${definition.code}: publicData is true, or absent, and says that the caller receives what dataSchema holds.`
-    );
-    byCode.set(definition.code, definition);
+    byCode.set(code, definition);
   }
   const factories = Object.fromEntries(
     Object.entries(definitions).map(([name, value]) => [name, factory(value)])
