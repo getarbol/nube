@@ -5,106 +5,19 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
-Fixed, a `t.Tuple` is published as JSON Schema 2020-12 and OpenAPI 3.1 write it, with `prefixItems`, in the OpenAPI document and in
-the output of an MCP tool. It had the form of an earlier version, which a client that validates the document refused.
-
-Fixed, the browser client's types let a page leave out a field with a default wherever it is: in an object below the input, a list,
-a map, a tuple, an intersection or a choice of a union, as the published contract said already. Only a schema that refers to itself,
-`t.Cyclic`, still asks for each. In a map, the Worker now fills them in too: it refused `{ owners: { ana: {} } }` where each owner has a
-`share` with a default.
-
-Fixed, a default keeps its fields called `title`, `description` or `examples` in the rules that a form reads from the browser client,
-such as `api.notes.create.input`.
-
-Changed, two refusals say where to look. Two routes that match one path are named by their files, with the path both match, and two
-schemas with one `$id` by the operations that hold them.
-
 Breaking, for a call that asks `access` something and never awaits the answer: it answers `INTERNAL_ERROR`, and the log names the
 verb, the action and the type, with the stack of the line. A promise is always true, so `if (!access.check(…))` refuses nobody, and an
 `access.grant` that nobody awaits fails unseen. The new lint rule `nube/await-access` says so before the code runs. Awaited later, in a
 `Promise.all`, returned or handed to `waitUntil`, an answer is as good as before. See
 [Ask inside a handler](docs/guides/access.md#ask-inside-a-handler).
 
-Breaking, for a list of clients that is stated without a value, such as `clients: env.CLIENT_IDS` where the environment has none:
-`clerkAuth` refuses `connect.clients` and `authJwt` refuses `clients`. Leave the setting out to admit any application.
-
-Changed, `clerkAuth` refuses two scopes that are one Clerk permission, such as `notebook:notes:read` and `directory:notes:read`, in
-`nube check` and in the build, and not on the first session. A `verifier.ts` of your own says the same of its issuer with `checkScopes`.
-
-Changed, `createTestClerk` answers `401` to any secret key but the one of its `env`, as Clerk does.
-
-Changed, the handler of `createTestHandler` takes any text where `Env` has the one of `bindings.text('…')`, so the `env` of
-`createTestWorkos`, `createTestAuth0` and `createTestClerk` fits as it is. A new project's `tsconfig.json` includes `tests`: add it to
-yours, and `tsc` checks your tests too.
-
-Added, `auth0Auth` of `/auth0`: who signs callers in is Auth0, in one line of `verifier.ts`. It admits people at your own applications
-with what their roles grant, applications that people allowed, such as an MCP client, with no more than they allowed, and machines.
-Replace with it the `verifier.ts` that the guide showed for Auth0, if you copied that one. A machine's `principal.actorId` is then its
-client id, without `@clients`, and a token without an organization is refused unless the settings state the one `organizationId` of the
-service. See [Auth0](docs/guides/auth0.md#admit-callers).
-
-Added, `auth0Access` of `/auth0`: Auth0 FGA decides access to one resource, or an OpenFGA server of your own. It answers every verb of a
-handler's `access`. The authorization model declares `organization` in each type, and a resource of another organization is denied
-whatever the model says. See [Decide with Auth0 FGA](docs/guides/access.md#decide-with-auth0-fga).
-
-Added, `createTestAuth0` of `/testing`: a stand-in for your Auth0 tenant and your Auth0 FGA store, with a person at your web app, an
-application they allowed and a machine. Your own `verifier.ts` and `access.ts` decide about each, over signed tokens. See
-[Test it](docs/guides/auth0.md#test-it).
-
-Changed, `authzenAccess` also takes the address of a service on this machine over HTTP, such as `http://localhost:8080`.
-
-Added, the editor says what each public name is where you write it: every field of a contract, an option or an answer, with its
-default, and an example with its guide on each function a project calls, compiled by Nube's own type check. In the web app,
-`api.notes.get` shows what the operation does, its address, the scopes it asks for, each error it lists and the file that declares
-it, and `api.notes` shows its name, `NotesClient`, instead of all its methods.
+Breaking, for a list of clients that is stated without a value, such as `clients: env.CLIENT_IDS` where the environment has none, or with
+an empty id: `authJwt` and `workosAuth`, in `connect.clients`, refuse it and say what it takes. Leave the setting out where
+that is what you want.
 
 Breaking, for the type check alone: the browser client's upload, a route with `http.body: 'bytes'`, no longer has `mutationOptions`. It
 sent no file, so every call it made was refused. Call the method inside a `mutationFn`, as
 [Take a file](docs/guides/files.md#take-a-file) shows.
-
-Changed, `authzenAccess` refuses an address below `auth0.com` or `fga.dev`: Auth0 FGA does not speak AuthZEN, and `auth0Access` asks
-it. OpenID AuthZEN is a standard for asking who may do what. It is not Auth0, the company, whose entry is `/auth0`.
-[One table](docs/guides/access.md#name-the-resources-and-who-decides) says what to use with WorkOS, Auth0, Clerk or any AuthZEN
-service.
-
-Added, `@arbol-ai/nube/auth0/react`: `auth0Session` signs people in to the web app with Auth0, from the few settings that
-`app/auth.tsx` holds. It works over Auth0's own SDK, `@auth0/auth0-spa-js`, an optional peer, which renews a token in a hidden frame
-and keeps none in the browser's storage. [The guide for Auth0](docs/guides/auth0.md) says what to create there.
-
-Added, `@arbol-ai/nube/clerk/react`: `clerkSession` signs people in to the web app with Clerk, from the publishable key that
-`app/auth.tsx` holds. It works over Clerk's own SDK, which the page loads from your instance with `@clerk/shared`, an optional peer, and
-sends whoever still has to choose an organization to do it. [The guide for Clerk](docs/guides/clerk.md#sign-people-in-to-the-web-app)
-says what to allow in `public/_headers`.
-
-Added, `@arbol-ai/nube/workos/react`: `workosSession` does the same with WorkOS, over its own SDK, `@workos-inc/authkit-js`, an optional
-peer. `domain` is that of WorkOS's Authentication API, so that what renews a session is a cookie no script reads. `false` says that there
-is none, as in WorkOS's staging, and the browser's storage then keeps it.
-[Set the domain before the first real person signs in](docs/guides/workos.md#sign-people-in-to-the-web-app).
-
-Added, `@arbol-ai/nube/react`: `defineSession` answers who uses a web app, the same for every identity provider. It starts the sign-in
-once, shows a page with a button when one fails, and keeps every tab for the same person: a sign-out in one hides the others at once,
-and each starts again when somebody else signs in. When a person comes
-back to the page with Back, it is as they left it, with what they were writing, once the provider answers a new token for them. A
-provider without an entry is [an object with four functions](docs/guides/web-apps.md#another-provider) over its browser SDK.
-
-Changed, the starter signs people in from one file, `app/auth.tsx`. It exports `Authenticated`, `getAccessToken` and `useSession`,
-the same three for every identity provider, so a project changes provider there and no page notices. `app/main.tsx` makes the client,
-the query cache and the router inside `Authenticated`, so each person in each organization has their own. No build carries the
-development token. A project created before keeps working: to have the same, take both files from
-[Sign people in](docs/guides/web-apps.md#sign-people-in).
-
-Added, the browser client renews a token the API refuses. `getAccessToken` receives `{ forceRefresh: true }`, once for every call
-refused meanwhile, and each call is sent once more with the new token, a write too: Nube refuses a token before the operation runs.
-It may also answer `null` when nobody is signed in, and the call fails with `UNAUTHORIZED` and sends nothing. A function that takes
-no argument keeps working. `beforeRequest` and `afterResponse` run for each request, so twice for a call sent again. See
-[When the API refuses the token](docs/guides/web-apps.md#when-the-api-refuses-the-token).
-
-Added, lists of numbers and of booleans in a query string: `years: t.Array(t.Integer())` reads `?years=2025,2026` as numbers.
-Such a `GET` was published, and then refused every call that sent the field. The browser client sends them too, and
-`queryKind`, of `/names`, answers `'list'` for them.
-
-Added, the fields beside a byte body, in the query or in a header, read as a `GET`'s do: an integer, a number, a boolean or a list
-of them. Only text passed before.
 
 Breaking, for the build alone: it refuses a `GET` or a byte body with a field no query string carries, such as an object or a list
 of objects, and says which one and what to write. The route was published and refused every call that sent it. It also refuses a byte body
@@ -112,27 +25,6 @@ whose input is a union, whose fields the OpenAPI document left out.
 
 Breaking, a write refuses a field of its input sent in the query string with `INVALID_INPUT`, and says where it goes. It was ignored,
 so a caller that sent an optional field there read a success. Any other key still passes.
-
-Fixed, `INVALID_INPUT` says what was wrong with a body that is not JSON, not an object or not UTF-8, and with a field that
-came in the wrong place. The answer told the caller to correct the fields `errors` lists, and listed none.
-
-Added, the span of a request says which route it reached and how it ended when it is refused too, or is answered by a route
-outside a version, a document or a preflight. It was named by its method alone, with no code. The span of each tool call and of each
-task says its own outcome, and an MCP request that carries several is a failure when one of them is.
-
-Changed, `vp dev` prints one line for each request and each tool call, named by its route: a request refused, a webhook and a task
-have theirs. The `nube.admission.rejected` line, which said the same as JSON, is for a deployed Worker alone.
-
-Added, the reason a credential was refused, for you and never for its caller: `GET /api/v1/notes  401 UNAUTHORIZED (aud)` under
-`vp dev`, and `reason` in `nube.admission.rejected`. See [Troubleshooting](docs/guides/identity-providers.md#troubleshooting).
-
-Added, `nube.webhook.rejected` with the `reason` a delivery was refused. A wrong secret left nothing in the log. See
-[When a delivery is refused](docs/guides/webhooks.md#when-a-delivery-is-refused).
-
-Added, a mistake of the project that only a call shows is logged as a `ProjectError`, whose message names the operation, the field
-and what to write, and never a value: an answer its `output` does not declare, an error `errors` does not list, a binding without its
-secret, a service's answer or a webhook's event that its schema does not describe. A deployed Worker withheld it, and answered
-`INTERNAL_ERROR` with nothing to correct. `nube.unexpected` names the operation too.
 
 Breaking, every object of a contract admits the fields it declares and no other, at any depth, as its root did. A column nobody
 declared inside `note`, or in the rows of a list, reached the caller with a 200; now the type check names it, `note.ownerEmail`,
@@ -142,46 +34,6 @@ closed one was open too. A caller's undeclared field there answers `INVALID_INPU
 `additionalProperties: false` any more; one that admits other fields says `additionalProperties: true`. An intersection closes as a
 whole, so the OpenAPI document writes a named schema in place where it is a part of one. See
 [What an object admits](docs/guides/schemas-and-validation.md#what-an-object-admits).
-
-Changed, OpenAPI and tools write a map, `t.Record`, as the standard does: what each key holds is in `additionalProperties`, and the
-pattern of its keys, when they have one, in `propertyNames`. Both were in `patternProperties`, which several generators and hosts do
-not read: a client took a map of numbers for one of anything. The value under a key with a line break is checked as any other; it was not.
-
-Fixed, a key that the pattern of a map refuses, `t.Record(t.String({ pattern: '^note_' }), value)`, answers `INVALID_INPUT` and is
-named. It answered `INTERNAL_ERROR`, and such a map had to write `additionalProperties: false`.
-
-Changed, `INVALID_INPUT` says what to correct inside a union: `/note/title must be string` for a `Nullable(Note)`, `/blocks/0/url must
-be present` for a block whose `kind` is `image`, `/count must be either integer or null`. It said `/note must match a schema in anyOf`,
-or listed the fields of every choice. The log says so too of an answer its `output` refuses.
-
-Fixed, `INVALID_INPUT` names the fields a contract does not declare when a caller sends ten or more of them. It listed none.
-
-Added, an error's `dataSchema` takes its fields alone, as `input` and `output` do: `dataSchema: { issues: FieldIssues }`.
-
-Fixed, `nube check` reads the `events` of an operation as it reads its input and output: it asks for the description of each
-field, and finds the `forbiddenWords` they say.
-
-Fixed, a project with an operation that declares `task` passes `nube check`, which asked it to describe the fields of
-`getOperationTask` and `cancelOperationTask`, the two routes Nube adds. Both are in the OpenAPI document when that
-operation is, so whoever is answered a task finds how to read it.
-
-Fixed, a build refuses a tool that may answer an error whose data is marked `secret: true`, as it refused a task and an error
-with `publicData`: an agent reads the data of a failure, which HTTP keeps to itself.
-
-Changed, a route that answers a file states `output: Attachment` alone: `http: { response: 'attachment' }` is no longer needed
-beside it. See [Files](docs/guides/files.md), which now shows how to take a file and how to answer one.
-
-Fixed, the OpenAPI document gives an upload the media types its contract lists in the field that reads `Content-Type`. It said
-`application/octet-stream`, which a generated client sent and the route refused. A file a route answers is `*/*`, of any media
-type, since its own is in `Content-Type`.
-
-Fixed, the OpenAPI document publishes no response that no operation answers: two errors of one status left one each. An
-operation that declares `task` says how it answers `Prefer: respond-async`, and the page of a `DELETE` whose path says it all
-no longer lists the failures of reading a body.
-
-Added, `problemTypes` in `nube.config.ts`: what the `type` of a problem starts with, such as the page that documents your errors.
-A service that moves from Maximus keeps the addresses its installed clients know its failures by. See
-[The address of a problem](docs/reference/wire-formats.md#the-address-of-a-problem).
 
 Breaking, for the build alone: what is no schema in a contract stops it, and the editor marks it: fields nested without
 `t.Object`, `'string'`, `String`, an undefined name, another library's schema. Such a field admitted any value or failed every
@@ -194,22 +46,6 @@ Operation "listNotes": openapi takes true, to publish the route, or false.` It r
 without a description or an `effect`, `http: { sucessStatus: 201 }`, `retriable` in `defineErrors`, a `defineMiddleware` without
 its handler.
 
-Changed, a built Worker does not check its errors again each time it starts: its build did, as it did the rest of the application.
-
-Fixed, a tool may be named `fetch`, as ChatGPT looks for one, or `queue`, `then` or any other name the build kept for itself.
-
-Fixed, a schema that says nothing of other fields can be the output of one route and the row of another's list. The build
-refused it as two shapes under one `$id`.
-
-Fixed, an issuer whose keys cannot be read, and an answer of `principal`, `apiKey` or `accessToken` that is no caller, are logged.
-Every request answered 503 or 401 and nothing said why.
-
-Fixed, a project with `exactOptionalPropertyTypes` in its `tsconfig.json`, which `tsc --init` writes, compiles. It failed in
-`.nube/app.ts`, which nobody edits, and wherever a page loaded an infinite query.
-
-Fixed, `createFetch` refuses a path with a `.` or `..` segment wherever the path ends: before a query or a fragment too, as its guide
-says.
-
 Breaking, `workosAccess` reads its settings from the environment, as `workosAuth` does: write
 `workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY }))` for `workosAccess({ apiKey: (env) => env.WORKOS_API_KEY })`. One it does not
 take is refused by name, by the compiler and by a call. `WorkosAccessOptions` is `WorkosAccessSettings`.
@@ -219,122 +55,18 @@ Breaking, `authzenAccess` reads its settings the same way, so each environment c
 `async` function to wait for a secret. A wrong `url` is a `ProjectError` in the log of the call, and no longer an error of the build.
 `AuthzenOptions` is `AuthzenAccessSettings`.
 
-Added, a handler says what exists and who has a role on it, to WorkOS or to whoever decides in `access.ts`: `access.register`,
-`access.unregister`, `access.grant` and `access.revoke`. A type states its `actions`, its `roles` and the `parent` it is in, and the
-compiler holds each call to them. A write that is repeated ends as it did the first time, the writes of one request run six at a time,
-and someone who is not of the organization answers `INVALID_INPUT` with the correction `NOT_IN_ORGANIZATION`. A role that is given takes
-the place of any other, an owner's too: ask first [whose it is](docs/guides/access.md#let-people-share). See
-[Say what exists and who has a role](docs/guides/access.md#say-what-exists-and-who-has-a-role).
-
-Added, a handler asks what a page needs to know of one resource: `access.listActions('project', id)` answers what the caller may do
-to it, and `access.listPeople('project', id, 'read')` everyone who may, with their role there and their names and emails when WorkOS, or
-whoever decides, knows them. See [Show who has access and what will work](docs/guides/access.md#show-who-has-access-and-what-will-work).
-
-Added, `access.list` needs no parent for a type that `access.ts` says is directly in the organization, such as
-`workspace: { actions: ['read'] }`.
-
-Changed, `/workos` and `/access/authzen` read answers of up to a megabyte, four times as much, and the log says of a larger one that it
-is. It said that the service answered no JSON object.
-
-Changed, the log lines of `access.ts` say which question was asked, in `verb`. A write that had no answer is
-`nube.access.write_failed`.
-
-Added to `createTestWorkos`, who has access to what. `roles` says what each role lets people do, `register`, `grant` and `group` what
-there was before the test, and `sessionOf('user_ANA')` is the session of anybody, in another organization too. It answers whatever
-`access.ts` asks and writes, so a test shares a project as one person and opens it as another. See
-[Check it](docs/guides/access.md#check-it).
-
-Changed, `createTestWorkos` signs its tokens, so a test proves whom your own `verifier.ts` admits: state the `issuer` and the `origin`
-of `nube.config.ts` and hand the calls `workos.env`. What your own code asks WorkOS, and `/workos` does not, goes to the function you
-give `workos.fetch`. It was answered 404.
-
 Breaking, `createTestWorkos` has no `verify`. Take `verify: workos.verify` out of `createTestHandler`, and your own `verifier.ts` admits
-the callers: state `issuer` and `origin` as above and hand the calls `{ ...workos.env, DB }`, under the names your `verifier.ts` reads. A
+the callers: state the `issuer` and the `origin` of `nube.config.ts` and hand the calls `{ ...workos.env, DB }`, under the names your
+`verifier.ts` reads. A key or a secret of your own in its place, such as `'sk_test'`, is answered `401`, as WorkOS does. A
 session is then one for an operation with `credentials: ['session']`, which claims alone do not say. `workos.asked` also holds what
 `workosAuth` asked about the caller, so compare what comes after it, or look for the one question with `toContain`.
-
-Changed, with `workosAuth` a handler reads in `claims.role` and `claims.roles` the roles the person has now, whatever credential they
-presented. They were those of the moment a session was signed, and a consent or a person's API key had none.
-
-Added to `workosAuth`, why it refuses a credential, for the log alone: `401 UNAUTHORIZED (membership)` of somebody who left the
-organization, `(client_id)` of an application you do not list. [One table](docs/guides/workos.md#when-a-caller-is-refused) says what
-each reason means and what to do. A key that WorkOS answers without its id is now `UPSTREAM_UNAVAILABLE`, not a refusal.
-
-Fixed, `workosAuth` says when `connect.clients` holds a client id nobody set, or is itself unset, as when the environment lacks the
-variable: `workosAuth: connect.clients takes the client ids of the applications the HTTP API admits.` To admit whichever application a
-person allowed, leave the key out.
-
-Changed, with `workosAuth` a machine has the scopes that its token's `scope` says and its application is granted now. Have it ask for each
-one it needs. A token without a `scope` has all that the application is granted.
-
-Changed, `scopeGroups` of `workosAuth` counts for machines and the API keys of an organization too, as for people.
-
-Fixed, `workosAuth` admits a session whose JWT template adds an `aud`, when it names the project's HTTP API.
-
-Changed, `createTestWorkos` answers 401 to a key or a client secret that is not one of `workos.env`, as WorkOS does, so a test shows when
-`verifier.ts` or `access.ts` reads the wrong variable.
-
-Fixed, `access.check` and `access.list` with `workosAccess` answer about the organization itself also when it has an external id of its
-own in WorkOS. They asked by the organization's id, which WorkOS then does not know, so everybody was denied. Its resource is found by
-its type now, with one more request in each call that asks about it.
-
-Fixed, `access.list` with `workosAccess` answers what `access.check` allows. It could leave out what a person may do by a role further up
-than the parent, such as an administrator of the organization who lists the projects of a workspace: WorkOS documents that it does not
-list those yet. It asks first whether the caller may do it on the parent, which means on all that is in it, so a list makes three
-requests instead of one.
-
-Fixed, `access.list` with `workosAccess`, and `workosConnections`, read every page WorkOS has, up to a thousand records. Both ended
-at the first hundred and said nothing of the rest: when a question states no order, WorkOS has the next page in `before`, not in
-`after`. `createTestWorkos` pages its lists the same way.
-
-Fixed, the log says which service of `access.ts` or `/workos` gave no answer, and its status: `api.workos.com answered 401. Check
-the credential this Worker sends it.` A deployed Worker withheld that message, and `workosConnections` and `workosLogins` logged
-nothing.
-
-Added, `credentials` in a contract, beside `actorKinds`: what a caller may present, such as `credentials: ['session']` for an
-operation that takes a password, which only a person at your own screen types. Any other caller is answered `FORBIDDEN`, over HTTP and
-MCP and when a task runs; `tools/list` does not show it the tool, the OpenAPI document lists the schemes of those credentials alone,
-and the log says `credential`. The span of a call says why its credential was refused too, as `nube.reason`, a task's included.
-`workosAuth` says of each caller whether it presented a `session`, a `consent`, the token of a `machine` or an `api_key`;
-`principalOf` says `machine` of a client that acts for itself; a verifier of yours states `credential` in its answer. An operation
-that asks refuses a caller of whom nobody says it. A handler reads `authority.credential`. The build refuses what nobody could call:
-a tool for a session alone, or `actorKinds: ['service']` with `credentials: ['session']`. See
-[Choose what a caller may present](docs/guides/authentication-and-scopes.md#choose-what-a-caller-may-present).
 
 Breaking, `/workos` no longer exports `credentialOf` and `WorkosCredential`. Where a handler compared `credentialOf(claims)`, state
 `credentials: ['session']` in its contract, or read `authority.credential`. The type is `Credential`, of the root.
 
-Added, `principal`, `accessToken` and `apiKey` say why they refuse a credential: `{ refused: 'tenant' }` in place of `null` puts that
-name in the log, `401 UNAUTHORIZED (tenant)`, and its caller still learns nothing. It is a name you write, never the value of a claim.
-Code that calls the `accessToken` or the `apiKey` of an entry itself passes a refusal on:
-`if (!caller || 'refused' in caller) { return caller; }`. See
-[Map another issuer's claims](docs/guides/authentication-and-scopes.md#map-another-issuers-claims).
-
-Added, `apiKey` receives `context.expected`, as `accessToken` does: the issuer and the resources the configuration expects, for an
-opaque access token whose own service says for whom it was issued. Code that calls the `apiKey` of an entry itself hands it the whole
-`context`. See [Admit an API key](docs/guides/authentication-and-scopes.md#admit-an-api-key).
-
-Added, `issuerScopes` in `defineAuth`: scopes of the issuer's own that a client has to ask for beside yours, such as one that puts the
-organization in its token. The protected-resource metadata and every challenge name them, since an MCP client asks for what those name
-and for nothing else, and no caller needs to hold one. Before, that took a `challenge` and `resources` of your own. See
-[OAuth discovery](docs/guides/authentication-and-scopes.md#oauth-discovery).
-
 Breaking, the settings of `workosAuth` are exact: one it does not take, such as `scopeGroup`, is a type error where it is written,
 inside `sessions` and `connect` too, and a call refuses it by name. The compiler reads them in `workosAuth((env) => …)`, without a
 type argument.
-
-Changed, the log of a deployed Worker says what is wrong with the settings of `workosAuth`: `ProjectError: workosAuth: sessions takes
-the issuer of a session and the client ids of the applications it admits.` It withheld that message. A `cacheTtlMs` out of range,
-there or in `/api-key`, throws a `ProjectError`, which is a `TypeError`, in place of a `RangeError`.
-
-Added, `defineAuth<IdentityEnv>(…)` names the environment a verifier reads, for a package that several services share. A package has
-no environment of its own, so the compiler refused the verifier there. See
-[Share it between services](docs/guides/identity-providers.md#share-it-between-services).
-
-Changed, an operation keeps its own name for every rule at its former address too; its traces keep the former one. `operation` is
-`getNotesSearch` in `verifier.ts`, `context.ts`, a middleware, `meter.ts` and `dimensions`, and the log, the spans and the records of
-capture say `getNotesSearchByPost`. A rule that names `getNotesSearchByPost` names `getNotesSearch` instead. See
-[Move a route](docs/guides/api-first.md#move-a-route).
 
 Breaking, for the type check alone: the `operation` a rule reads, in `verifier.ts`, `context.ts`, a middleware, `meter.ts` and
 `dimensions`, is the name of one of the project's operations, `OperationName`, and no longer any text. A comparison with a name that
@@ -361,16 +93,6 @@ the field. A handler whose contract declares no `events` has none to send, for t
 `(events: EventSink<{ step: string }> | undefined) => events?.send({ step: 'read' })`. See
 [Send events while it works](docs/reference/operations.md#send-events-while-it-works).
 
-Added, the standard errors in Spanish: `messages` of `#nube/errors` holds them beside the English, so `messages[error.code].es`
-compiles in an application whose own errors have both. No Worker carries them, and the API still answers in English. For another
-language keep a table that `satisfies Record<StandardCode, string>`, a type of `/standard-errors`. See
-[Show them to people](docs/reference/standard-errors.md#show-them-to-people).
-
-Changed, the editor says more, and says it where the mistake is. Each field of a route's contract, of `errors.ts` and of what
-`verifier.ts` answers has words, `errors.NOTE_NOT_FOUND` shows the comment you wrote in `errors.ts`, and inside `http: { }` it completes
-the four fields there are. A misspelled `input.titel` is one error and no longer two, a field that does not exist lists those that do,
-and a wrong entry of `defineScopes` says what to write: `List what a caller may do: notes: ['read', 'write']`.
-
 Breaking: the `status` of an error is one of 4xx or 5xx that HTTP registers, in the type and in the build. `status: 200` compiled, and
 `status: 499` passed the build too: write the registered one that says what happened, such as 409 or 422. A definition kept apart,
 `const gone = { status: 404, … }`, stops the type check, since the compiler reads any number there: write `as const` after it, or the
@@ -380,9 +102,242 @@ Breaking, for the type check alone: an error with the name of a standard one, su
 refused it already. Give it a name of its own, such as `NOTE_FORBIDDEN`, or throw the standard one, which every handler has:
 `throw errors.FORBIDDEN()`.
 
+Breaking, `/client` no longer exports `clientFor`, `ClientInput`, `ClientManifest`, `OperationName`, `ReadOperationName`,
+`OperationInput` and `OperationOutput`, which the generated client used. Write `Input<'createNote'>` and `Output<'listNotes'>`, of
+`#nube/client`.
+
+Breaking, for the build alone: it refuses a rule of `public/_headers` that keeps every file under `/assets/`, such as `/assets/*` or
+`/*` with a `max-age`, `immutable` or `stale-while-revalidate`. Delete that `Cache-Control`: the build writes a rule for each file
+named by its hash, which a browser keeps for a year. See [Response headers](docs/guides/web-apps.md#response-headers).
+
+Added, `checkScopes` in `defineAuth`: it refuses, by throwing, the scopes that whoever grants them could not tell apart, in `nube check`
+and in the build. `clerkAuth` refuses with it two that are one Clerk permission, such as `notebook:notes:read` and `directory:notes:read`.
+
+Added, `auth0Auth` of `/auth0`: who signs callers in is Auth0, in one line of `verifier.ts`. It admits people at your own applications
+with what their roles grant, applications that people allowed, such as an MCP client, with no more than they allowed, and machines.
+Replace with it the `verifier.ts` that the guide showed for Auth0, if you copied that one. A machine's `principal.actorId` is then its
+client id, without `@clients`, and a token without an organization is refused unless the settings state the one `organizationId` of the
+service. See [Auth0](docs/guides/auth0.md#admit-callers).
+
+Added, `auth0Access` of `/auth0`: Auth0 FGA decides access to one resource, or an OpenFGA server of your own. It answers every verb of a
+handler's `access`. The authorization model declares `organization` in each type, and a resource of another organization is denied
+whatever the model says. See [Decide with Auth0 FGA](docs/guides/access.md#decide-with-auth0-fga).
+
+Added, `createTestAuth0` of `/testing`: a stand-in for your Auth0 tenant and your Auth0 FGA store, with a person at your web app, an
+application they allowed and a machine. Your own `verifier.ts` and `access.ts` decide about each, over signed tokens. See
+[Test it](docs/guides/auth0.md#test-it).
+
+Added, the editor says what each public name is where you write it: every field of a contract, an option or an answer, with its
+default, and an example with its guide on each function a project calls, compiled by Nube's own type check. In the web app,
+`api.notes.get` shows what the operation does, its address, the scopes it asks for, each error it lists and the file that declares
+it, and `api.notes` shows its name, `NotesClient`, instead of all its methods.
+
+Added, `@arbol-ai/nube/auth0/react`: `auth0Session` signs people in to the web app with Auth0, from the few settings that
+`app/auth.tsx` holds. It works over Auth0's own SDK, `@auth0/auth0-spa-js`, an optional peer, which renews a token in a hidden frame
+and keeps none in the browser's storage. [The guide for Auth0](docs/guides/auth0.md) says what to create there.
+
+Added, `@arbol-ai/nube/clerk/react`: `clerkSession` signs people in to the web app with Clerk, from the publishable key that
+`app/auth.tsx` holds. It works over Clerk's own SDK, which the page loads from your instance with `@clerk/shared`, an optional peer, and
+sends whoever still has to choose an organization to do it. [The guide for Clerk](docs/guides/clerk.md#sign-people-in-to-the-web-app)
+says what to allow in `public/_headers`.
+
+Added, `@arbol-ai/nube/workos/react`: `workosSession` does the same with WorkOS, over its own SDK, `@workos-inc/authkit-js`, an optional
+peer. `domain` is that of WorkOS's Authentication API, so that what renews a session is a cookie no script reads. `false` says that there
+is none, as in WorkOS's staging, and the browser's storage then keeps it.
+[Set the domain before the first real person signs in](docs/guides/workos.md#sign-people-in-to-the-web-app).
+
+Added, `@arbol-ai/nube/react`: `defineSession` answers who uses a web app, the same for every identity provider. It starts the sign-in
+once, shows a page with a button when one fails, and keeps every tab for the same person: a sign-out in one hides the others at once,
+and each starts again when somebody else signs in. When a person comes
+back to the page with Back, it is as they left it, with what they were writing, once the provider answers a new token for them. A
+provider without an entry is [an object with four functions](docs/guides/web-apps.md#another-provider) over its browser SDK.
+
+Added, the browser client renews a token the API refuses. `getAccessToken` receives `{ forceRefresh: true }`, once for every call
+refused meanwhile, and each call is sent once more with the new token, a write too: Nube refuses a token before the operation runs.
+It may also answer `null` when nobody is signed in, and the call fails with `UNAUTHORIZED` and sends nothing. A function that takes
+no argument keeps working. `beforeRequest` and `afterResponse` run for each request, so twice for a call sent again. See
+[When the API refuses the token](docs/guides/web-apps.md#when-the-api-refuses-the-token).
+
+Added, lists of numbers and of booleans in a query string: `years: t.Array(t.Integer())` reads `?years=2025,2026` as numbers.
+Such a `GET` was published, and then refused every call that sent the field. The browser client sends them too, and
+`queryKind`, of `/names`, answers `'list'` for them.
+
+Added, the fields beside a byte body, in the query or in a header, read as a `GET`'s do: an integer, a number, a boolean or a list
+of them. Only text passed before.
+
+Added, the span of a request says which route it reached and how it ended when it is refused too, or is answered by a route
+outside a version, a document or a preflight. It was named by its method alone, with no code. The span of each tool call and of each
+task says its own outcome, and an MCP request that carries several is a failure when one of them is.
+
+Added, the reason a credential was refused, for you and never for its caller: `GET /api/v1/notes  401 UNAUTHORIZED (aud)` under
+`vp dev`, and `reason` in `nube.admission.rejected`. See [Troubleshooting](docs/guides/identity-providers.md#troubleshooting).
+
+Added, `nube.webhook.rejected` with the `reason` a delivery was refused. A wrong secret left nothing in the log. See
+[When a delivery is refused](docs/guides/webhooks.md#when-a-delivery-is-refused).
+
+Added, a mistake of the project that only a call shows is logged as a `ProjectError`, whose message names the operation, the field
+and what to write, and never a value: an answer its `output` does not declare, an error `errors` does not list, a binding without its
+secret, a service's answer or a webhook's event that its schema does not describe. A deployed Worker withheld it, and answered
+`INTERNAL_ERROR` with nothing to correct. `nube.unexpected` names the operation too.
+
+Added, an error's `dataSchema` takes its fields alone, as `input` and `output` do: `dataSchema: { issues: FieldIssues }`.
+
+Added, `problemTypes` in `nube.config.ts`: what the `type` of a problem starts with, such as the page that documents your errors.
+A service that moves from Maximus keeps the addresses its installed clients know its failures by. See
+[The address of a problem](docs/reference/wire-formats.md#the-address-of-a-problem).
+
+Added, a handler says what exists and who has a role on it, to WorkOS or to whoever decides in `access.ts`: `access.register`,
+`access.unregister`, `access.grant` and `access.revoke`. A type states its `actions`, its `roles` and the `parent` it is in, and the
+compiler holds each call to them. A write that is repeated ends as it did the first time, the writes of one request run six at a time,
+and someone who is not of the organization answers `INVALID_INPUT` with the correction `NOT_IN_ORGANIZATION`. A role that is given takes
+the place of any other, an owner's too: ask first [whose it is](docs/guides/access.md#let-people-share). See
+[Say what exists and who has a role](docs/guides/access.md#say-what-exists-and-who-has-a-role).
+
+Added, a handler asks what a page needs to know of one resource: `access.listActions('project', id)` answers what the caller may do
+to it, and `access.listPeople('project', id, 'read')` everyone who may, with their role there and their names and emails when WorkOS, or
+whoever decides, knows them. See [Show who has access and what will work](docs/guides/access.md#show-who-has-access-and-what-will-work).
+
+Added, `access.list` needs no parent for a type that `access.ts` says is directly in the organization, such as
+`workspace: { actions: ['read'] }`.
+
+Added to `createTestWorkos`, who has access to what. `roles` says what each role lets people do, `register`, `grant` and `group` what
+there was before the test, and `sessionOf('user_ANA')` is the session of anybody, in another organization too. It answers whatever
+`access.ts` asks and writes, so a test shares a project as one person and opens it as another. See
+[Check it](docs/guides/access.md#check-it).
+
+Added to `workosAuth`, why it refuses a credential, for the log alone: `401 UNAUTHORIZED (membership)` of somebody who left the
+organization, `(client_id)` of an application you do not list. [One table](docs/guides/workos.md#when-a-caller-is-refused) says what
+each reason means and what to do. A key that WorkOS answers without its id is now `UPSTREAM_UNAVAILABLE`, not a refusal.
+
+Added, `credentials` in a contract, beside `actorKinds`: what a caller may present, such as `credentials: ['session']` for an
+operation that takes a password, which only a person at your own screen types. Any other caller is answered `FORBIDDEN`, over HTTP and
+MCP and when a task runs; `tools/list` does not show it the tool, the OpenAPI document lists the schemes of those credentials alone,
+and the log says `credential`. The span of a call says why its credential was refused too, as `nube.reason`, a task's included.
+`workosAuth` says of each caller whether it presented a `session`, a `consent`, the token of a `machine` or an `api_key`;
+`principalOf` says `machine` of a client that acts for itself; a verifier of yours states `credential` in its answer. An operation
+that asks refuses a caller of whom nobody says it. A handler reads `authority.credential`. The build refuses what nobody could call:
+a tool for a session alone, or `actorKinds: ['service']` with `credentials: ['session']`. See
+[Choose what a caller may present](docs/guides/authentication-and-scopes.md#choose-what-a-caller-may-present).
+
+Added, `principal`, `accessToken` and `apiKey` say why they refuse a credential: `{ refused: 'tenant' }` in place of `null` puts that
+name in the log, `401 UNAUTHORIZED (tenant)`, and its caller still learns nothing. It is a name you write, never the value of a claim.
+Code that calls the `accessToken` or the `apiKey` of an entry itself passes a refusal on:
+`if (!caller || 'refused' in caller) { return caller; }`. See
+[Map another issuer's claims](docs/guides/authentication-and-scopes.md#map-another-issuers-claims).
+
+Added, `apiKey` receives `context.expected`, as `accessToken` does: the issuer and the resources the configuration expects, for an
+opaque access token whose own service says for whom it was issued. Code that calls the `apiKey` of an entry itself hands it the whole
+`context`. See [Admit an API key](docs/guides/authentication-and-scopes.md#admit-an-api-key).
+
+Added, `issuerScopes` in `defineAuth`: scopes of the issuer's own that a client has to ask for beside yours, such as one that puts the
+organization in its token. The protected-resource metadata and every challenge name them, since an MCP client asks for what those name
+and for nothing else, and no caller needs to hold one. Before, that took a `challenge` and `resources` of your own. See
+[OAuth discovery](docs/guides/authentication-and-scopes.md#oauth-discovery).
+
+Added, `defineAuth<IdentityEnv>(…)` names the environment a verifier reads, for a package that several services share. A package has
+no environment of its own, so the compiler refused the verifier there. See
+[Share it between services](docs/guides/identity-providers.md#share-it-between-services).
+
+Added, the standard errors in Spanish: `messages` of `#nube/errors` holds them beside the English, so `messages[error.code].es`
+compiles in an application whose own errors have both. No Worker carries them, and the API still answers in English. For another
+language keep a table that `satisfies Record<StandardCode, string>`, a type of `/standard-errors`. See
+[Show them to people](docs/reference/standard-errors.md#show-them-to-people).
+
 Added, `createTestIssuer`, of `/testing`: it stands in for who issues tokens in a test of whom a project admits. It signs the claims
 you write with a key of its own and publishes that key where Nube looks for it, so `tokens.issuer` and `verifier.ts` run as in
 production, with no network. See [Testing](.agents/skills/nube/references/testing.md).
+
+Added, `llms.txt`, the page of each operation and `.nube/permissions.md` say who may call, when a contract states `credentials` or
+`actorKinds`: `Only a person signed in to this service's own app may call it.` An agent read the scopes, called with them and was
+answered `FORBIDDEN`.
+
+Added, `clerkAuth` of `/clerk`: who signs callers in is Clerk, in one line of `verifier.ts`. It admits people signed in to your own web
+app, the applications people allow, such as an MCP client, and organizations' API keys, each with what its grant gives now.
+`organizationFeatures`, of the same entry, reads the features of an organization's plan. Replace with it the `verifier.ts` that the
+guide showed for Clerk, if you copied that one. An API key then acts as its organization, `principal.actorId`, and is
+`authority.clientId`; and a machine calls with one of those, since Clerk's own machine tokens name no organization. See
+[Clerk](docs/guides/clerk.md).
+
+Added, `createTestClerk` of `/testing`: a stand-in for your Clerk instance, with a person at your web app, an application they allowed
+and an organization's API key. Your own `verifier.ts` decides about each, over signed tokens, so its test takes no `verify`. See
+[Test it](docs/guides/clerk.md#test-it).
+
+Added, `localPath` in `@arbol-ai/nube/client`: the page of this site that an address names, and `/` when it names none. Follow through
+it the `returnTo` of a sign-in, or any other address your code did not write. See
+[Take people back to where they were](docs/guides/web-apps.md#take-people-back-to-where-they-were).
+
+Added, `reloadIfReplaced` in `@arbol-ai/nube/client`: a page left open while a deployment replaced its files loads the app again, once,
+instead of showing an error. In a project you already have, give it to the router in `app/main.tsx`: `defaultOnCatch: reloadIfReplaced`,
+beside a `defaultErrorComponent`. See
+[A page left open during a deployment](docs/guides/web-apps.md#a-page-left-open-during-a-deployment).
+
+Changed, two refusals say where to look. Two routes that match one path are named by their files, with the path both match, and two
+schemas with one `$id` by the operations that hold them.
+
+Changed, the handler of `createTestHandler` takes any text where `Env` has the one of `bindings.text('…')`, so the `env` of
+`createTestWorkos`, `createTestAuth0` and `createTestClerk` fits as it is. A new project's `tsconfig.json` includes `tests`: add it to
+yours, and `tsc` checks your tests too.
+
+Changed, `authzenAccess` also takes the address of a service on this machine over HTTP, such as `http://localhost:8080`.
+
+Changed, `authzenAccess` refuses an address below `auth0.com` or `fga.dev`: Auth0 FGA does not speak AuthZEN, and `auth0Access` asks
+it. OpenID AuthZEN is a standard for asking who may do what. It is not Auth0, the company, whose entry is `/auth0`.
+[One table](docs/guides/access.md#name-the-resources-and-who-decides) says what to use with WorkOS, Auth0, Clerk or any AuthZEN
+service.
+
+Changed, the starter signs people in from one file, `app/auth.tsx`. It exports `Authenticated`, `getAccessToken` and `useSession`,
+the same three for every identity provider, so a project changes provider there and no page notices. `app/main.tsx` makes the client,
+the query cache and the router inside `Authenticated`, so each person in each organization has their own. No build carries the
+development token. A project created before keeps working: to have the same, take both files from
+[Sign people in](docs/guides/web-apps.md#sign-people-in).
+
+Changed, `vp dev` prints one line for each request and each tool call, named by its route: a request refused, a webhook and a task
+have theirs. The `nube.admission.rejected` line, which said the same as JSON, is for a deployed Worker alone.
+
+Changed, OpenAPI and tools write a map, `t.Record`, as the standard does: what each key holds is in `additionalProperties`, and the
+pattern of its keys, when they have one, in `propertyNames`. Both were in `patternProperties`, which several generators and hosts do
+not read: a client took a map of numbers for one of anything. The value under a key with a line break is checked as any other; it was not.
+
+Changed, `INVALID_INPUT` says what to correct inside a union: `/note/title must be string` for a `Nullable(Note)`, `/blocks/0/url must
+be present` for a block whose `kind` is `image`, `/count must be either integer or null`. It said `/note must match a schema in anyOf`,
+or listed the fields of every choice. The log says so too of an answer its `output` refuses.
+
+Changed, a route that answers a file states `output: Attachment` alone: `http: { response: 'attachment' }` is no longer needed
+beside it. See [Files](docs/guides/files.md), which now shows how to take a file and how to answer one.
+
+Changed, a built Worker does not check its errors again each time it starts: its build did, as it did the rest of the application.
+
+Changed, `/workos` and `/access/authzen` read answers of up to a megabyte, four times as much, and the log says of a larger one that it
+is. It said that the service answered no JSON object.
+
+Changed, the log lines of `access.ts` say which question was asked, in `verb`. A write that had no answer is
+`nube.access.write_failed`.
+
+Changed, `createTestWorkos` signs its tokens, so a test proves whom your own `verifier.ts` admits: state the `issuer` and the `origin`
+of `nube.config.ts` and hand the calls `workos.env`. What your own code asks WorkOS, and `/workos` does not, goes to the function you
+give `workos.fetch`. It was answered 404.
+
+Changed, with `workosAuth` a handler reads in `claims.role` and `claims.roles` the roles the person has now, whatever credential they
+presented. They were those of the moment a session was signed, and a consent or a person's API key had none.
+
+Changed, with `workosAuth` a machine has the scopes that its token's `scope` says and its application is granted now. Have it ask for each
+one it needs. A token without a `scope` has all that the application is granted.
+
+Changed, `scopeGroups` of `workosAuth` counts for machines and the API keys of an organization too, as for people.
+
+Changed, the log of a deployed Worker says what is wrong with the settings of `workosAuth`: `ProjectError: workosAuth: sessions takes
+the issuer of a session and the client ids of the applications it admits.` It withheld that message. A `cacheTtlMs` out of range,
+there or in `/api-key`, throws a `ProjectError`, which is a `TypeError`, in place of a `RangeError`.
+
+Changed, an operation keeps its own name for every rule at its former address too; its traces keep the former one. `operation` is
+`getNotesSearch` in `verifier.ts`, `context.ts`, a middleware, `meter.ts` and `dimensions`, and the log, the spans and the records of
+capture say `getNotesSearchByPost`. A rule that names `getNotesSearchByPost` names `getNotesSearch` instead. See
+[Move a route](docs/guides/api-first.md#move-a-route).
+
+Changed, the editor says more, and says it where the mistake is. Each field of a route's contract, of `errors.ts` and of what
+`verifier.ts` answers has words, `errors.NOTE_NOT_FOUND` shows the comment you wrote in `errors.ts`, and inside `http: { }` it completes
+the four fields there are. A misspelled `input.titel` is one error and no longer two, a field that does not exist lists those that do,
+and a wrong entry of `defineScopes` says what to write: `List what a caller may do: notes: ['read', 'write']`.
 
 Changed, `app/routeTree.gen.ts` stays as TanStack Router writes it, unformatted: formatting it took longer than writing it, in
 `nube prepare`, in each build and each time `vp dev` found a page. The committed file changes once, the next time it is written.
@@ -420,9 +375,90 @@ one: the type check no longer grows with the square of the project. With 1,000 p
 place of 24, and after an edit `tsc --incremental` takes 1.5 in place of 5. With 100 it takes the same. `createClient`, `Api`, `Input` and `Output` of
 `#nube/client` are used as before.
 
-Breaking, `/client` no longer exports `clientFor`, `ClientInput`, `ClientManifest`, `OperationName`, `ReadOperationName`,
-`OperationInput` and `OperationOutput`, which the generated client used. Write `Input<'createNote'>` and `Output<'listNotes'>`, of
-`#nube/client`.
+Changed, WorkOS, Auth0 and Clerk have a page each, with the same headings: [WorkOS](docs/guides/workos.md),
+[Auth0](docs/guides/auth0.md) and [Clerk](docs/guides/clerk.md). [Connect your identity provider](docs/guides/identity-providers.md)
+keeps what every provider has in common. It compares the three, and says
+[what to change to move from one to another](docs/guides/identity-providers.md#change-provider): no route. Links to its `#workos`,
+`#auth0` and `#clerk` still work. WorkOS's says what to create there, how MCP clients and machines call, and why a caller is refused.
+
+Changed, a file that `privateFiles` serves answers `Cache-Control: private, max-age=60`, whatever was stored with it, and `304` to a
+browser that asks again and has the current file. See [Link to a private file](docs/guides/files.md#link-to-a-private-file).
+
+Changed, the web starter: a page that failed shows `app/page-error.tsx` in its place, with a button to try again, or those to sign in
+and out when the API refuses the session, and a page left open during a deployment loads the new version. A page uses an answer for 30
+seconds before asking again (`staleTime`), so the starter's list is asked for once instead of twice, and a search keeps the page and
+the focus until its answer arrives (`startTransition`). In a project you already have, copy `app/main.tsx` and `app/page-error.tsx`
+from the [guide](docs/guides/web-apps.md).
+
+Fixed, a `t.Tuple` is published as JSON Schema 2020-12 and OpenAPI 3.1 write it, with `prefixItems`, in the OpenAPI document and in
+the output of an MCP tool. It had the form of an earlier version, which a client that validates the document refused.
+
+Fixed, the browser client's types let a page leave out a field with a default wherever it is: in an object below the input, a list,
+a map, a tuple, an intersection or a choice of a union, as the published contract said already. Only a schema that refers to itself,
+`t.Cyclic`, still asks for each. In a map, the Worker now fills them in too: it refused `{ owners: { ana: {} } }` where each owner has a
+`share` with a default.
+
+Fixed, a default keeps its fields called `title`, `description` or `examples` in the rules that a form reads from the browser client,
+such as `api.notes.create.input`.
+
+Fixed, `INVALID_INPUT` says what was wrong with a body that is not JSON, not an object or not UTF-8, and with a field that
+came in the wrong place. The answer told the caller to correct the fields `errors` lists, and listed none.
+
+Fixed, a key that the pattern of a map refuses, `t.Record(t.String({ pattern: '^note_' }), value)`, answers `INVALID_INPUT` and is
+named. It answered `INTERNAL_ERROR`, and such a map had to write `additionalProperties: false`.
+
+Fixed, `INVALID_INPUT` names the fields a contract does not declare when a caller sends ten or more of them. It listed none.
+
+Fixed, `nube check` reads the `events` of an operation as it reads its input and output: it asks for the description of each
+field, and finds the `forbiddenWords` they say.
+
+Fixed, a project with an operation that declares `task` passes `nube check`, which asked it to describe the fields of
+`getOperationTask` and `cancelOperationTask`, the two routes Nube adds. Both are in the OpenAPI document when that
+operation is, so whoever is answered a task finds how to read it.
+
+Fixed, a build refuses a tool that may answer an error whose data is marked `secret: true`, as it refused a task and an error
+with `publicData`: an agent reads the data of a failure, which HTTP keeps to itself.
+
+Fixed, the OpenAPI document gives an upload the media types its contract lists in the field that reads `Content-Type`. It said
+`application/octet-stream`, which a generated client sent and the route refused. A file a route answers is `*/*`, of any media
+type, since its own is in `Content-Type`.
+
+Fixed, the OpenAPI document publishes no response that no operation answers: two errors of one status left one each. An
+operation that declares `task` says how it answers `Prefer: respond-async`, and the page of a `DELETE` whose path says it all
+no longer lists the failures of reading a body.
+
+Fixed, a tool may be named `fetch`, as ChatGPT looks for one, or `queue`, `then` or any other name the build kept for itself.
+
+Fixed, a schema that says nothing of other fields can be the output of one route and the row of another's list. The build
+refused it as two shapes under one `$id`.
+
+Fixed, an issuer whose keys cannot be read, and an answer of `principal`, `apiKey` or `accessToken` that is no caller, are logged.
+Every request answered 503 or 401 and nothing said why.
+
+Fixed, a project with `exactOptionalPropertyTypes` in its `tsconfig.json`, which `tsc --init` writes, compiles. It failed in
+`.nube/app.ts`, which nobody edits, and wherever a page loaded an infinite query.
+
+Fixed, `createFetch` refuses a path with a `.` or `..` segment wherever the path ends: before a query or a fragment too, as its guide
+says.
+
+Fixed, `workosAuth` admits a session whose JWT template adds an `aud`, when it names the project's HTTP API.
+
+Fixed, `access.check` and `access.list` with `workosAccess` answer about the organization itself also when it has an external id of its
+own in WorkOS. They asked by the organization's id, which WorkOS then does not know, so everybody was denied. Its resource is found by
+its type now, with one more request in each call that asks about it.
+
+Fixed, `access.list` with `workosAccess` answers what `access.check` allows. It could leave out what a person may do by a role further up
+than the parent, such as an administrator of the organization who lists the projects of a workspace: WorkOS documents that it does not
+list those yet. It asks first whether the caller may do it on the parent, which means on all that is in it, so a list makes three
+requests instead of one.
+
+Fixed, `access.list` with `workosAccess`, and `workosConnections`, read every page WorkOS has, up to a thousand records. Both ended
+at the first hundred and said nothing of the rest: when a question states no order, WorkOS has the next page in `before`, not in
+`after`. `createTestWorkos` pages its lists the same way.
+
+Fixed, the log says which service of `access.ts` or `/workos` gave no answer, and its status: `api.workos.com answered 401. Check
+the credential this Worker sends it.` A deployed Worker withheld that message, and `workosConnections` and `workosLogins` logged
+nothing.
 
 Fixed, a mistake that stops `nube prepare`, `nube check`, `vp dev` or `vp build` is said with its file, line and column in the source:
 what a module throws while it loads, a syntax error, an import that is not found. `nube prepare` said the file alone, and `vp build`
@@ -446,31 +482,6 @@ seconds in place of 0.7 with 100 pages, and the Worker later, in 0.7 in place of
 
 Fixed, a new route that is refused under `vp dev` leaves the others answering. Every call answered 500.
 
-Added, `llms.txt`, the page of each operation and `.nube/permissions.md` say who may call, when a contract states `credentials` or
-`actorKinds`: `Only a person signed in to this service's own app may call it.` An agent read the scopes, called with them and was
-answered `FORBIDDEN`.
-
-Added, `clerkAuth` of `/clerk`: who signs callers in is Clerk, in one line of `verifier.ts`. It admits people signed in to your own web
-app, the applications people allow, such as an MCP client, and organizations' API keys, each with what its grant gives now.
-`organizationFeatures`, of the same entry, reads the features of an organization's plan. Replace with it the `verifier.ts` that the
-guide showed for Clerk, if you copied that one. An API key then acts as its organization, `principal.actorId`, and is
-`authority.clientId`; and a machine calls with one of those, since Clerk's own machine tokens name no organization. See
-[Clerk](docs/guides/clerk.md).
-
-Added, `createTestClerk` of `/testing`: a stand-in for your Clerk instance, with a person at your web app, an application they allowed
-and an organization's API key. Your own `verifier.ts` decides about each, over signed tokens, so its test takes no `verify`. See
-[Test it](docs/guides/clerk.md#test-it).
-
-Changed, WorkOS, Auth0 and Clerk have a page each, with the same headings: [WorkOS](docs/guides/workos.md),
-[Auth0](docs/guides/auth0.md) and [Clerk](docs/guides/clerk.md). [Connect your identity provider](docs/guides/identity-providers.md)
-keeps what every provider has in common. It compares the three, and says
-[what to change to move from one to another](docs/guides/identity-providers.md#change-provider): no route. Links to its `#workos`,
-`#auth0` and `#clerk` still work. WorkOS's says what to create there, how MCP clients and machines call, and why a caller is refused.
-
-Breaking, for the build alone: it refuses a rule of `public/_headers` that keeps every file under `/assets/`, such as `/assets/*` or
-`/*` with a `max-age`, `immutable` or `stale-while-revalidate`. Delete that `Cache-Control`: the build writes a rule for each file
-named by its hash, which a browser keeps for a year. See [Response headers](docs/guides/web-apps.md#response-headers).
-
 Fixed, a script written in `index.html` runs however `public/_headers` states its content security policy: with `default-src` alone,
 with `script-src-elem`, with several policies in a header, in a report-only one, or with an `index.html` that has the line endings of
 Windows. The build looked for `script-src` alone, and the script was refused. A policy that states `'unsafe-inline'` stays as it is
@@ -481,27 +492,9 @@ Fixed, the build of a web app no longer prints a warning about `output.codeSplit
 Fixed, the MCP server card and the OAuth client document answer `304` to a caller that has the current copy when its tag is weak, as
 Cloudflare makes it when it compresses an answer, or comes in a list. They compared it as text.
 
-Changed, a file that `privateFiles` serves answers `Cache-Control: private, max-age=60`, whatever was stored with it, and `304` to a
-browser that asks again and has the current file. See [Link to a private file](docs/guides/files.md#link-to-a-private-file).
-
 Fixed, a part of a file that `privateFiles` serves says which bytes it holds, with any `compatibilityDate`, so a browser plays its audio
 and video and moves inside them. A range past the end answers `416`, and a download that goes on after the file has changed gets the
 whole of the new one. A file stored with a `contentEncoding` is sent as it is stored: it was compressed again.
-
-Added, `localPath` in `@arbol-ai/nube/client`: the page of this site that an address names, and `/` when it names none. Follow through
-it the `returnTo` of a sign-in, or any other address your code did not write. See
-[Take people back to where they were](docs/guides/web-apps.md#take-people-back-to-where-they-were).
-
-Added, `reloadIfReplaced` in `@arbol-ai/nube/client`: a page left open while a deployment replaced its files loads the app again, once,
-instead of showing an error. In a project you already have, give it to the router in `app/main.tsx`: `defaultOnCatch: reloadIfReplaced`,
-beside a `defaultErrorComponent`. See
-[A page left open during a deployment](docs/guides/web-apps.md#a-page-left-open-during-a-deployment).
-
-Changed, the web starter: a page that failed shows `app/page-error.tsx` in its place, with a button to try again, or those to sign in
-and out when the API refuses the session, and a page left open during a deployment loads the new version. A page uses an answer for 30
-seconds before asking again (`staleTime`), so the starter's list is asked for once instead of twice, and a search keeps the page and
-the focus until its answer arrives (`startTransition`). In a project you already have, copy `app/main.tsx` and `app/page-error.tsx`
-from the [guide](docs/guides/web-apps.md).
 
 Fixed, a new project's web app opens in Safari on `http://localhost`, and on a phone through `vp preview --host`: its
 `public/_headers` no longer states `upgrade-insecure-requests`, which asked for every file over HTTPS. In a project you already have,
