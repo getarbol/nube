@@ -169,9 +169,8 @@ export interface McpAuthorizeRequest {
   /** The caller's own id for the connection, which its grant is stored under. */
   connection: string;
   /**
-   * What ties the callback to the person who starts the authorization, so nobody else's account is connected in
-   * their name: their verified actor id when an API call completes it, or a random value kept in an `HttpOnly`
-   * cookie of the browser that is redirected.
+   * The verified actor id of the person who starts the authorization. `complete` takes that of whoever brings the callback,
+   * and refuses another one, so nobody else's account is connected in their name.
    */
   initiator: string;
   /** The MCP server's HTTPS address, the one its requests are sent to. */

@@ -222,68 +222,26 @@ const oauth = createMcpOAuth({
   redirectUrl,
   clientMetadata: { client_name: 'Notebook' },
 });
-// In a route of the person who connects the server:
+// In an operation of the API, which a page of the app calls. The page then goes to `authorizationUrl`:
 const { authorizationUrl } = await oauth.authorize({
   connection,
   serverUrl,
   initiator: principal.actorId,
 });
-// In the route that receives the redirect's query, called with that same person's token:
+// In another, which the page at `redirectUrl` calls with the query it was opened with:
 await oauth.complete(callback, principal.actorId);
 // Before each request to that server:
 const token = await oauth.accessToken(connection, serverUrl);
 ```
 
-`initiator` ties the callback to whoever started it. Without it, a link someone else prepared would connect their
-account to your user's organization. Have the web app's callback page send its query to an API route, so the token
-names the person. When the authorization server redirects to a route of the Worker instead, no token arrives with the redirect:
-[a cookie ties it to the browser](#tie-a-redirect-to-the-browser-that-started-it).
+`initiator` is who started it, and `complete` refuses anybody else. Take it from the verified token both times: so
+`redirectUrl` is a page of the web app, such as `/connected`, and never a route of the Worker, which a redirect reaches without a
+token. `/callback` is the page of the app's own sign-in.
 
 `fetch` must refuse private addresses, since the server's own metadata names the URLs. `storage` holds tokens, client
 secrets and code verifiers: scope it by tenant and [encrypt it](encryption.md). `takePending` reads and deletes in one step, and
 `exclusive` runs one refresh of a connection at a time across isolates. `McpOAuthError` carries a `code`:
 `AUTHORIZATION_REQUIRED` means a person must connect again, and `SERVER_UNAVAILABLE` that the grant still stands.
-
-### Tie a redirect to the browser that started it
-
-Two routes outside a version share a random value, which one browser alone holds:
-
-```ts
-// routes/connect.get.ts
-const connect: HttpRoute<Env> = async (request, env) => {
-  const { connection, serverUrl } = await connectionOf(request, env);
-  const initiator = crypto.randomUUID();
-  const { authorizationUrl } = await oauth(env).authorize({ connection, serverUrl, initiator });
-  const cookie = `__Host-Http-connecting=${initiator}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=600`;
-  return new Response(null, { status: 302, headers: { location: authorizationUrl, 'set-cookie': cookie } });
-};
-
-export default connect;
-```
-
-```ts
-// routes/callback.get.ts
-const callback: HttpRoute<Env> = async (request, env) => {
-  const held = /(?:^|;\s*)__Host-Http-connecting=([^;]+)/.exec(request.headers.get('cookie') ?? '');
-  await oauth(env).complete(new URL(request.url).searchParams, held?.[1] ?? '');
-  const cookie = '__Host-Http-connecting=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0';
-  return new Response(null, { status: 302, headers: { location: '/connected', 'set-cookie': cookie } });
-};
-
-export default callback;
-```
-
-`connectionOf` is yours: a browser opens the first route without a token, so it reads the connection from something it can check,
-such as a link your API signed. `complete` throws when the browser holds another value or none. Safari keeps no `Secure` cookie on
-`http://localhost`: try it there in Chrome or Firefox.
-
-- **A cookie is the answer** for this: a browser arrives by a redirect, with no code of yours running and no token, and the
-  Worker must know that it is the one that left.
-- **It is not for who is signed in.** The API reads the bearer token alone and no cookie, so a page of another site cannot make a
-  browser call it in somebody's name. The session is your identity provider's.
-- **Nor for anything else here.** A preference goes in the browser's storage, a file opens with
-  [a signed link](files.md#link-to-a-private-file), and the return from a payment or a sign-in is a page of the app, which calls the
-  API with its token.
 
 ## Projecting service names
 

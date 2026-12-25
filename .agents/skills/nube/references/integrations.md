@@ -55,12 +55,13 @@ server-side. Protect scopes and audience. See [OAuth security guidance](https://
 
 For an **external MCP server**, use `createMcpOAuth` from
 `@arbol-ai/nube/mcp/oauth` with the optional `@modelcontextprotocol/client` dependency.
-Use `authorize`, `complete` and `accessToken`. Give both `authorize` and `complete` the same
-`initiator`, the verified actor or, in a route a redirect reaches without a token, a value in the browser's
-`__Host-` cookie: the MCP guide has the recipe. It is the one use of a cookie; the API reads none. Restrict outbound destinations including
-discovered endpoints and redirects. Encrypt tenant-scoped storage with `encrypt`, consume pending state
-atomically and serialize refresh across isolates. Disconnect must wait for an in-flight
-refresh before deleting the grant. Distinguish `AUTHORIZATION_REQUIRED` from `SERVER_UNAVAILABLE`.
+Use `authorize`, `complete` and `accessToken`. Give both `authorize` and `complete` the verified actor
+as `initiator`: `redirectUrl` is a page of the web app, which sends its query to the API with the
+person's token, never a route of the Worker. No cookie is needed, and the API reads none. Restrict
+outbound destinations including discovered endpoints and redirects. Encrypt tenant-scoped storage with
+`encrypt`, consume pending state atomically and serialize refresh across isolates. Disconnect must wait
+for an in-flight refresh before deleting the grant. Distinguish `AUTHORIZATION_REQUIRED` from
+`SERVER_UNAVAILABLE`.
 
 For a Worker **serving MCP**, opt in only for intended tools, with the same permission and
 business failures as the route, and keep secrets, private imports and login operations out of
