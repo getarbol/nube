@@ -52,6 +52,10 @@ Added, an error's `dataSchema` takes its fields alone, as `input` and `output` d
 Fixed, `nube check` reads the `events` of an operation as it reads its input and output: it asks for the description of each
 field, and finds the `forbiddenWords` they say.
 
+Fixed, a project with an operation that declares `task` passes `nube check`, which asked it to describe the fields of
+`getOperationTask` and `cancelOperationTask`, the two routes Nube adds. Both are in the OpenAPI document when that
+operation is, so whoever is answered a task finds how to read it.
+
 Fixed, a build refuses a tool that may answer an error whose data is marked `secret: true`, as it refused a task and an error
 with `publicData`: an agent reads the data of a failure, which HTTP keeps to itself.
 

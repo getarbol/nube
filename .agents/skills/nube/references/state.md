@@ -47,6 +47,7 @@ external write succeeded. Keep receipts and billable amounts durable and dedupli
 
 An operation that declares `task` answers an MCP task or, to `Prefer: respond-async`, a `202`
 with the task; the `NUBE_TASKS` Durable Object keeps it, readable only by the organization
-and actor that started it. Reading or subscribing never starts the work again. Work already kept
+and actor that started it. Without that binding, and the `NubeTasks` export it reaches, every call
+answers once its work is done. Reading or subscribing never starts the work again. Work already kept
 as receipts of your own answers the receipt's state as the operation's output. See the
 [MCP guide](https://github.com/getarbol/nube/blob/main/docs/guides/mcp.md#answer-a-task).

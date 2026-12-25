@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { t } from '../../src';
+import { createOpenApi, t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';
 import { defineErrors } from '../../src/core/errors/errors';
 import { ok } from '../../src/core/errors/result';
@@ -54,7 +54,7 @@ interface Env {
 }
 
 /** A notes service whose export declares `task` and answers once the test lets it. */
-const application = (gated: { features?: DefinedFeatures; requires?: string[] } = {}) =>
+const application = (stated: { features?: DefinedFeatures; requires?: string[]; openapi?: boolean } = {}) =>
   registerOperation(
     nube<Env>({
       name: 'notes',
@@ -64,7 +64,7 @@ const application = (gated: { features?: DefinedFeatures; requires?: string[] } 
       origin: ORIGIN,
       tokens: { audience: `${ORIGIN}/mcp` },
       errors: defineErrors({}),
-      ...(gated.features ? { features: gated.features } : {}),
+      ...(stated.features ? { features: stated.features } : {}),
     }),
     'exportNotes',
     {
@@ -73,7 +73,8 @@ const application = (gated: { features?: DefinedFeatures; requires?: string[] } 
       description: 'Export the notes of the organization.',
       effect: 'write',
       task: true,
-      ...(gated.requires ? { requires: gated.requires } : {}),
+      ...(stated.requires ? { requires: stated.requires } : {}),
+      ...(stated.openapi ? { openapi: true } : {}),
       input: t.Object(
         { format: t.Union([t.Literal('csv'), t.Literal('json')]) },
         { additionalProperties: false }
@@ -209,6 +210,14 @@ describe('tasks without a store', () => {
       'exportNotes',
       'getOperationTask',
     ]);
+  });
+
+  it('publishes the task routes with an operation that is published, and only then', () => {
+    expect(createOpenApi(application({ openapi: true })).paths).toMatchObject({
+      '/v1/operation-tasks/{taskId}': { get: { operationId: 'getOperationTask' } },
+      '/v1/operation-tasks/{taskId}/cancel': { post: { operationId: 'cancelOperationTask' } },
+    });
+    expect(createOpenApi(application()).paths).toEqual({});
   });
 
   it('runs the call inline, whatever the caller prefers', async () => {

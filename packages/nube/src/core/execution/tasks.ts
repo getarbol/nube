@@ -10,7 +10,12 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { Type as t } from 'typebox';
 import type { Static } from 'typebox';
 
-import { composeOperations, operationMatchesScopes, operationScopes } from '../application/manifest';
+import {
+  composeOperations,
+  isPublishedOperation,
+  operationMatchesScopes,
+  operationScopes,
+} from '../application/manifest';
 import type { Invocation, InvocationAuthority, OperationShape } from '../application/manifest';
 import { Failure, standardErrors } from '../errors/errors';
 import { err, ok } from '../errors/result';
@@ -180,17 +185,15 @@ export const taskAccess = (application: TaskApplication, caller: TaskCaller): Ta
 /** A task as REST answers it: its state, then the operation's value or failure once it has one. */
 export const Task = t.Object(
   {
-    taskId: t.String(),
-    status: t.Union([
-      t.Literal('working'),
-      t.Literal('completed'),
-      t.Literal('failed'),
-      t.Literal('cancelled'),
-    ]),
-    createdAt: t.String({ format: 'date-time' }),
-    lastUpdatedAt: t.String({ format: 'date-time' }),
-    ttlMs: t.Integer(),
-    pollIntervalMs: t.Integer(),
+    taskId: t.String({ description: 'The id to read or cancel the task by.' }),
+    status: t.Union(
+      [t.Literal('working'), t.Literal('completed'), t.Literal('failed'), t.Literal('cancelled')],
+      { description: 'Where the task is. Only `working` changes.' }
+    ),
+    createdAt: t.String({ format: 'date-time', description: 'When the call started it.' }),
+    lastUpdatedAt: t.String({ format: 'date-time', description: 'When its status last changed.' }),
+    ttlMs: t.Integer({ description: 'How long it is kept after `createdAt`, in milliseconds.' }),
+    pollIntervalMs: t.Integer({ description: 'How long to wait before reading it again, in milliseconds.' }),
     result: t.Optional(t.Unknown({ description: "The operation's value, once completed." })),
     error: t.Optional(t.With(Failure, { description: "The operation's failure, once failed." })),
   },
@@ -220,8 +223,8 @@ export const taskView = (task: TaskState): Static<typeof Task> => {
  * `getOperationTask`, `GET /v1/operation-tasks/{taskId}`, which reads a task the caller started, and
  * `cancelOperationTask`, `POST /v1/operation-tasks/{taskId}/cancel`, which cancels one that has not started
  * running: names and paths no resource of a service uses. Either admits any scope of the task operations;
- * someone else's task, one whose operation the token does not grant, or an unknown or expired one, is `INVALID_INPUT` at `/taskId`, their only failure
- * besides admission's.
+ * someone else's task, one whose operation the token does not grant, or an unknown or expired one, is
+ * `INVALID_INPUT` at `/taskId`, their only failure besides admission's.
  */
 const taskOperations = (scope: readonly [string, ...string[]], application: TaskApplication) => {
   const answer =
@@ -240,9 +243,17 @@ const taskOperations = (scope: readonly [string, ...string[]], application: Task
   const taskContract = {
     scope,
     group: TASK_GROUP,
+    // The document says of an operation that its task is read here, so it lists these beside it.
+    openapi: Object.values(application.operations).some((op) => op.task && isPublishedOperation(op)),
     errors: [],
     input: t.Object(
-      { taskId: t.String({ minLength: 1, maxLength: MAX_TASK_ID_LENGTH }) },
+      {
+        taskId: t.String({
+          minLength: 1,
+          maxLength: MAX_TASK_ID_LENGTH,
+          description: 'The id of a task you started.',
+        }),
+      },
       { additionalProperties: false }
     ),
     output: Task,

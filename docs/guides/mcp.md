@@ -191,17 +191,26 @@ a separate transport scope, `<namespace>:mcp:use` unless `scope: false` is set.
 ## Answer a task
 
 An operation that declares `task: true`, or `task: { ttlMs }`, answers a task when its work outlasts a short wait.
-Bind the `NUBE_TASKS` Durable Object to keep them. For an existing deployment,
-[upgrade the task store](durable-objects.md#upgrade-a-task-store) first. A client that declares the Tasks extension reads the task with
-`tasks/get`, or follows up to 32 of them with `subscriptions/listen` and their `taskIds`. A task is read only by the
-organization and the actor that started it. The
+The `NUBE_TASKS` Durable Object keeps them, and without it every call answers once its work is done. Export its class
+and bind it in `nube.config.ts`, with `bindings` and `exports` of `cf/config`:
+
+```ts
+exports: { NubeTasks: exports.durableObject({ storage: 'sqlite' }) },
+env: { NUBE_TASKS: bindings.durableObject({ worker: NAME, exportName: 'NubeTasks' }) },
+```
+
+A deployment that already keeps tasks of Maximus [upgrades its store](durable-objects.md#upgrade-a-task-store) first.
+
+A client that declares the Tasks extension reads the task with `tasks/get`, or follows up to 32 of them with
+`subscriptions/listen` and their `taskIds`. A task is read only by the organization and the actor that started it. The
 [Tasks extension](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks)
 uses `notifications/tasks` for status updates.
 
 Over HTTP, a client that sends `Prefer: respond-async` (RFC 7240) to such an operation is answered `202` with the
-task when the work outlasts the wait, and reads it at the `Location` the answer names. Task ids are opaque and take
-up to 200 characters. Work an application already keeps as receipts of its own runs inside the operation, which
-answers the receipt's state as its output.
+task when the work outlasts the wait, and reads it at the `Location` the answer names. Nube adds that route,
+`getOperationTask`, and `cancelOperationTask`, and publishes both in OpenAPI beside a published operation that declares
+`task`. Task ids are opaque and take up to 200 characters. Work an application already keeps as receipts of its own runs
+inside the operation, which answers the receipt's state as its output.
 
 ## Connect to external MCP servers
 

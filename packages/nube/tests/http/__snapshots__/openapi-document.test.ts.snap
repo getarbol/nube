@@ -201,6 +201,35 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
         "properties": {},
         "type": "object",
       },
+      "Failure": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "The failure code, stable across releases.",
+            "type": "string",
+          },
+          "data": {
+            "description": "Diagnostics the code declares; empty for most codes.",
+            "properties": {},
+            "type": "object",
+          },
+          "message": {
+            "description": "What went wrong, for people; it never contains input values.",
+            "type": "string",
+          },
+          "retryable": {
+            "description": "Whether repeating the same request may succeed.",
+            "type": "boolean",
+          },
+        },
+        "required": [
+          "code",
+          "message",
+          "retryable",
+          "data",
+        ],
+        "type": "object",
+      },
       "FeatureNotEnabledProblem": {
         "allOf": [
           {
@@ -390,6 +419,70 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "type": "object",
           },
         ],
+      },
+      "OperationTask": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "description": "When the call started it.",
+            "format": "date-time",
+            "type": "string",
+          },
+          "error": {
+            "$ref": "#/components/schemas/Failure",
+            "description": "The operation's failure, once failed.",
+          },
+          "lastUpdatedAt": {
+            "description": "When its status last changed.",
+            "format": "date-time",
+            "type": "string",
+          },
+          "pollIntervalMs": {
+            "description": "How long to wait before reading it again, in milliseconds.",
+            "type": "integer",
+          },
+          "result": {
+            "description": "The operation's value, once completed.",
+          },
+          "status": {
+            "anyOf": [
+              {
+                "const": "working",
+                "type": "string",
+              },
+              {
+                "const": "completed",
+                "type": "string",
+              },
+              {
+                "const": "failed",
+                "type": "string",
+              },
+              {
+                "const": "cancelled",
+                "type": "string",
+              },
+            ],
+            "description": "Where the task is. Only \`working\` changes.",
+          },
+          "taskId": {
+            "description": "The id to read or cancel the task by.",
+            "type": "string",
+          },
+          "ttlMs": {
+            "description": "How long it is kept after \`createdAt\`, in milliseconds.",
+            "type": "integer",
+          },
+        },
+        "required": [
+          "taskId",
+          "status",
+          "createdAt",
+          "lastUpdatedAt",
+          "ttlMs",
+          "pollIntervalMs",
+        ],
+        "type": "object",
       },
       "OutcomeUnknownProblem": {
         "allOf": [
@@ -1260,6 +1353,178 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
         ],
       },
     },
+    "/v1/operation-tasks/{taskId}": {
+      "get": {
+        "description": "Read a task you started: whether it still works, then the operation's value or failure.",
+        "operationId": "getOperationTask",
+        "parameters": [
+          {
+            "description": "The id of a task you started.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The id of a task you started.",
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationTask",
+                  "description": "A call that goes on after it was answered.",
+                },
+              },
+            },
+            "description": "Successful operation.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId",
+              },
+            },
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput",
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized",
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden",
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited",
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError",
+          },
+          "502": {
+            "$ref": "#/components/responses/OutcomeUnknown",
+          },
+          "503": {
+            "$ref": "#/components/responses/UpstreamUnavailable",
+          },
+          "504": {
+            "$ref": "#/components/responses/UpstreamTimeout",
+          },
+        },
+        "security": [
+          {
+            "oauth2": [
+              "notes:notes:write",
+            ],
+          },
+          {
+            "oauth2": [
+              "notes:notes:admin",
+            ],
+          },
+        ],
+        "summary": "Read a task",
+        "tags": [
+          "Operation tasks",
+        ],
+      },
+    },
+    "/v1/operation-tasks/{taskId}/cancel": {
+      "post": {
+        "description": "Cancel a task you started that has not started running; one that has runs to its end.",
+        "operationId": "cancelOperationTask",
+        "parameters": [
+          {
+            "description": "The id of a task you started.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The id of a task you started.",
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationTask",
+                  "description": "A call that goes on after it was answered.",
+                },
+              },
+            },
+            "description": "Successful operation.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId",
+              },
+            },
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput",
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized",
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden",
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestTooLarge",
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType",
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited",
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError",
+          },
+          "502": {
+            "$ref": "#/components/responses/OutcomeUnknown",
+          },
+          "503": {
+            "$ref": "#/components/responses/UpstreamUnavailable",
+          },
+          "504": {
+            "$ref": "#/components/responses/UpstreamTimeout",
+          },
+        },
+        "security": [
+          {
+            "oauth2": [
+              "notes:notes:write",
+            ],
+          },
+          {
+            "oauth2": [
+              "notes:notes:admin",
+            ],
+          },
+        ],
+        "summary": "Cancel a task",
+        "tags": [
+          "Operation tasks",
+        ],
+      },
+    },
   },
   "servers": [
     {
@@ -1276,6 +1541,10 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
     {
       "description": "The notes themselves.",
       "name": "notes",
+    },
+    {
+      "description": "The tasks of operations that answer before they finish: read one you started, or cancel one that has not started running.",
+      "name": "Operation tasks",
     },
   ],
 }
