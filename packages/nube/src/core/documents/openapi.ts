@@ -504,6 +504,7 @@ const successResponse = (
   };
 };
 
+/** The response of one status that is a failure. */
 type FailureResponse = {
   description: string;
   headers: Record<string, unknown>;

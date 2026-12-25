@@ -9,6 +9,7 @@ export type CorsOptions = (
   maxAge?: number;
 };
 
+/** The name of a method or a header. */
 const token = /^[!#$%&'*+.^_`|~0-9a-z-]+$/i;
 
 /** Compile the allowlist once. No returned header is copied from untrusted input without a match. */

@@ -87,6 +87,7 @@ export const FieldIssues = Type.Array(
 /** Whether an error says which fields to correct, as `FieldIssues` holds them. */
 export const correctsFields = ({ dataSchema }: ErrorDefinition): boolean =>
   (dataSchema?.properties.issues as SchemaKeywords | undefined)?.$id === 'FieldIssues';
+/** The data of an `INVALID_INPUT`. */
 const InputIssues = Type.Object({ issues: Type.Optional(FieldIssues) }, { additionalProperties: false });
 /** The features an organization lacks, which `FEATURE_NOT_ENABLED` names: slugs, never input values. */
 const MissingFeatures = Type.Object(
@@ -229,6 +230,7 @@ export interface ErrorLanguages {}
 type Translated = { readonly en: string } & { readonly [L in keyof ErrorLanguages]: string } & Readonly<
     Record<string, string>
   >;
+/** One error as `defineErrors` takes it. */
 type Localized = Omit<ErrorDefinition, 'code' | 'message' | 'messages' | 'dataSchema'> & {
   /** The message for people: English, or English and its translations. It never carries request data. */
   message: ([keyof ErrorLanguages] extends [never] ? string : never) | Translated;
@@ -237,11 +239,13 @@ type Localized = Omit<ErrorDefinition, 'code' | 'message' | 'messages' | 'dataSc
 };
 /** A localized message's English text, and its translations. */
 type English<M> = M extends string ? M : M extends { en: infer T extends string } ? T : string;
+/** A message by language, with one that is only English under `en`. */
 type Translations<M> = M extends string ? { readonly en: M } : M;
 /** The object a definition says its data is, whether it gives its fields or the object. */
 type DataOf<E> = E extends { dataSchema: infer S } ? { dataSchema: SchemaOf<S> } : unknown;
 /** Refuses a field no definition has, which an inferred one would otherwise take: `retriable` for `retryable`. */
 type OnlyLocalized<E> = Readonly<Record<Exclude<keyof E, keyof Localized>, never>>;
+/** The definitions a catalog holds: each entry with its key as its `code`. */
 type Named<D extends Record<string, Localized>> = {
   [K in keyof D]: Omit<D[K], 'message' | 'dataSchema'> &
     DataOf<D[K]> & {

@@ -13,7 +13,6 @@ dist/
 .turbo/
 packages/nube/skills/
 packages/nube/LICENSE
-packages/vite-plugin/LICENSE
 packages/create-nube/LICENSE
 
 .vite-plus/

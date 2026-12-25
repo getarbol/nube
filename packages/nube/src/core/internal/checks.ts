@@ -2,6 +2,7 @@
  * The small checks every module shares: whether an untrusted value has fields, whether a name has the form its place
  * takes, and the refusal of a declaration that breaks a rule, a TypeError whose message names the rule.
  */
+
 /** Throws the rule's TypeError when it is broken. */
 export const refuse = (broken: unknown, message: string): void => {
   if (broken) {

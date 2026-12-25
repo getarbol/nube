@@ -4,6 +4,12 @@ import type { CorsOptions } from '../core/http/cors';
 
 export type { CorsOptions } from '../core/http/cors';
 
+/**
+ * Wraps a `fetch` handler: it answers the browser's preflight and adds the headers of the policy to each response.
+ *
+ * @example
+ * export default { fetch: cors({ origin: ['https://app.example.com'] })(handler) };
+ */
 export const cors = (options: CorsOptions) => {
   const policy = compileCors(options);
   return function wrap<A extends unknown[]>(

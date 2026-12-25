@@ -1,3 +1,7 @@
+/**
+ * Loads the application a project declares and writes what follows from it into `.nube/`: the OpenAPI document, the
+ * page of each operation, the browser's contract and the messages of its errors.
+ */
 import { existsSync, readFileSync, writeFileSync, lstatSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -14,6 +18,7 @@ import { wireInput } from '../core/schemas/input';
 import { workersStandIn } from './create';
 import type { PreparedProject } from './prepare';
 
+/** Writes a generated file, unless it already says the same: Vite reloads what changes. */
 const emit = (root: string, name: string, content: string) => {
   const file = join(root, '.nube', name);
   if (existsSync(file)) {
@@ -27,7 +32,9 @@ const emit = (root: string, name: string, content: string) => {
   writeFileSync(file, content);
 };
 
+/** An application of any project. */
 type Application = AppManifest<unknown, unknown, Record<string, OperationShape>>;
+/** What loading a project answers. */
 type ResolvedProject = { app: Application };
 /** What loading an application needs of its preparation. */
 type LoadedFrom = Pick<PreparedProject, 'directory' | 'operations'>;

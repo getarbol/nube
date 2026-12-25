@@ -2,6 +2,7 @@
 import { askService, everyPage, recordsOf } from '../access/service';
 import { isRecord } from '../core/internal/checks';
 
+/** Where WorkOS answers. */
 const API = 'https://api.workos.com';
 /** How many objects one page of a list holds, the most WorkOS answers. */
 const PAGE_SIZE = '100';

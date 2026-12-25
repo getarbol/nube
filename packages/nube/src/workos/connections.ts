@@ -34,6 +34,7 @@ export const ConnectionId = Type.String({
   description: 'The connected account to use, by its id. Needed only when the organization has several.',
 });
 
+/** A connection as the cache holds it. */
 const Connection = Type.Object({
   id: ConnectionId,
   key: Type.String({ pattern: '^(?:\\.[0-9a-f]{16})?$' }),

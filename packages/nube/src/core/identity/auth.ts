@@ -38,7 +38,9 @@ export type ScopeName = NubeRegister extends { scopes: infer S extends Record<st
   : string;
 /** What an operation's `permissions` lists: one scope, or several that `scopeMatch` combines. */
 export type Permissions = readonly [ScopeName, ...ScopeName[]];
+/** The caller as a handler sees it. */
 export interface Authorized extends Auth {
+  /** Whether the caller also holds a scope the operation does not require, such as one of its `conditionalScopes`. */
   readonly hasPermission: (permission: Permission) => boolean;
 }
 

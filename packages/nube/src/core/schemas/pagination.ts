@@ -149,8 +149,8 @@ export interface List<Item> {
 /**
  * The output of a list of `item`, named `<Item>List` after the item's `$id` (`Note` gives `NoteList`), or by
  * `$id` when given. The name is a PascalCase schema name of up to 128 characters; an item without a `$id`
- * and no `$id` given, or any other name, throws a TypeError. Each list has its own name: two different
- * shapes under one `$id` become two components, the second one suffixed `_2`.
+ * and no `$id` given, or any other name, throws a TypeError. Each list has its own name: a build refuses two
+ * different shapes under one `$id`.
  *
  * @example
  * output: List(Note), // NoteList

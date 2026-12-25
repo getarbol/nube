@@ -203,7 +203,7 @@ export interface OperationShape extends Exposure {
   title: string;
   /** What the operation does, for people and agents. */
   description: string;
-  /** The OpenAPI tag; defaults to the operation's name. */
+  /** Its OpenAPI tag and its group in the client; the resource its path names by default, such as `notes`. */
   group?: string;
   /** Whether the operation reads, writes or deletes. */
   effect: 'read' | 'write' | 'delete';
@@ -392,10 +392,7 @@ interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationSha
   context: (invocation: Invocation<Env>) => Promise<Result<C, Failure>>;
   /** The application's operations by name; each name is also its OpenAPI `operationId`. */
   operations: Ops;
-  /**
-   * Whether Nube writes its `nube.*` log lines and annotates the trace span, and where the trace id
-   * comes from.
-   */
+  /** Where the trace id of Nube's log lines comes from. */
   telemetry?: TelemetryConfig;
   /**
    * One complete record of every operation call and refusal for a store the application declares, apart from

@@ -297,6 +297,7 @@ export interface QueueConsumer {
   retryDelay?: number;
   visibilityTimeoutMs?: number;
 }
+/** The settings a queue module may state. */
 const CONSUMER_SETTINGS = [
   'deadLetterQueue',
   'maxBatchSize',

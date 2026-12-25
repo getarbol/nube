@@ -1,3 +1,4 @@
+/** Loading a project's application: the file a refusal or an exception names, and the rules of an input the browser takes. */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';

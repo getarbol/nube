@@ -1,6 +1,7 @@
 /** File modules use native Workers handlers; unmatched events fail instead of disappearing. */
 import { inSpan } from '../core/observability/telemetry';
 
+/** What a Worker answers besides requests. */
 type Handlers<E> = Omit<ExportedHandler<E>, 'fetch'>;
 
 /** One schedule, declared beside the code it runs. Configure its trigger in Cloudflare as well. */

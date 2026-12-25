@@ -11,6 +11,7 @@ import { isRequestId } from '../core/internal/identifiers';
 import { untilAborted } from '../core/internal/wait';
 import { pointerSegments } from '../core/schemas/json-schema';
 import type { Static } from '../schemas';
+
 /** The part of an application the client's types read: its operations. `typeof app` satisfies it. */
 export interface ClientManifest {
   operations: Record<string, OperationShape>;
@@ -54,19 +55,23 @@ export interface BinaryCallOptions extends CallOptions {
   onUploadProgress?: (share: 0 | 1) => void;
 }
 
+/** One field of the input to correct: where it is, as the API points at it and as a path, and what was expected. */
 interface FieldIssue {
   pointer: string;
   detail: string;
   code?: string;
   path: readonly string[];
 }
+/** What a problem says of its kind, the same in every occurrence. */
 interface Problem {
   type: string;
   title: string;
   status: number;
   retryable: boolean;
 }
+/** The codes any operation may answer besides its own. */
 type StandardCode = (typeof STANDARD_ERRORS)[keyof typeof STANDARD_ERRORS]['code'];
+/** What a call throws when the API answers a problem: branch on its `code`, and show its message or its translation. */
 export class ClientError<C extends string = string> extends Error {
   readonly code: C;
   readonly problem: Problem;
@@ -103,6 +108,7 @@ export class ClientError<C extends string = string> extends Error {
     return this.problem.retryable;
   }
 }
+/** What a page gives the client: who calls, and how its requests travel. */
 export interface ClientOptions {
   origin?: string;
   getAccessToken: () => Promise<string>;
@@ -116,6 +122,7 @@ export interface ClientOptions {
   /** The largest operation response read: 1 MiB unless set. */
   maxResponseBytes?: number;
 }
+/** What the generated contract says of one route. */
 interface Description {
   permissions?: readonly string[];
   scopeMatch?: 'any' | 'all';
@@ -130,6 +137,7 @@ interface Description {
   errors: readonly string[];
   effect: string;
 }
+/** The generated contract: the routes by group and method name, the problems by code, and where the API is served. */
 interface Contract {
   groups: Readonly<Record<string, Readonly<Record<string, Description>>>>;
   problems: Readonly<Record<string, Problem>>;
@@ -164,6 +172,7 @@ export type ClientInput<M extends ClientManifest, C extends Contract, N extends 
   N,
   RouteNamed<C, N>
 >;
+/** The client: a method per route, by group. The `queryKey` of a group names all that is kept of its reads. */
 type Api<M extends ClientManifest, C extends Contract> = {
   [G in keyof C['groups']]: {
     [K in keyof C['groups'][G]]: C['groups'][G][K] extends infer R extends Description
@@ -173,6 +182,7 @@ type Api<M extends ClientManifest, C extends Contract> = {
       : never;
   } & { queryKey: readonly [G] };
 };
+/** One route as the page calls it, with what TanStack Query takes: a read's query, or a write's mutation. */
 type Method<M extends ClientManifest, N extends OperationName<M>, R extends Description> = (R extends {
   body: 'bytes';
 }
@@ -199,6 +209,7 @@ type Method<M extends ClientManifest, N extends OperationName<M>, R extends Desc
         >;
       });
 
+/** The call one route makes. */
 type Action<I, O> = (input: I, options?: CallOptions) => Promise<O>;
 /** A read's options for Query, or those of a query that waits, from `skipToken`, until the page knows what to ask. */
 interface ReadOptions<I, O, E> {
@@ -208,11 +219,14 @@ interface ReadOptions<I, O, E> {
 /** One more try for a read that failed for a moment: a declared refusal, such as one not found, answers the same twice. */
 const retryOnce = (failures: number, error: unknown): boolean =>
   failures < 1 && (!(error instanceof ClientError) || error.retryable);
+/** The options of a read that asks. */
 const readOptions = <O, E>(queryKey: readonly unknown[], ask: (signal: AbortSignal) => Promise<O>) =>
   queryOptions<O, E>({ queryKey, queryFn: ({ signal }) => ask(signal), retry: retryOnce });
+/** The options of a read that waits for its input. */
 const waitingOptions = <O, E>(queryKey: readonly unknown[]) =>
   queryOptions<O, E>({ queryKey, queryFn: skipToken, retry: retryOnce });
 
+/** What TanStack Query takes of a read: its query and, for a list, its pages. */
 const queries = <I, O, C extends string>(group: string, route: Description, action: Action<I, O>) => ({
   queryOptions: ((input: I | SkipToken) =>
     input === skipToken
@@ -243,6 +257,7 @@ const queries = <I, O, C extends string>(group: string, route: Description, acti
     }),
 });
 
+/** What TanStack Query takes of a write: once it succeeds, the reads of its group and of `invalidates` are asked again. */
 const mutation = <I, O, C extends string>(
   group: string,
   route: Description,
@@ -261,7 +276,9 @@ const mutation = <I, O, C extends string>(
     },
   });
 
+/** How long a call may take, its response included, unless it says otherwise. */
 const TIMEOUT_MS = 30_000;
+/** The largest answer, problem and file read. */
 const DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024;
 const MAX_FAILURE_BYTES = 16 * 1024;
 const MAX_ATTACHMENT_BYTES = 16 * 1024 * 1024;
@@ -382,6 +399,7 @@ const attachmentAnswer = (response: Response) => {
   }
   return response;
 };
+/** One entry of a problem's `errors`, or null for one that points nowhere a form can follow. */
 const decodeIssue = (issue: unknown): FieldIssue | null => {
   if (
     !isRecord(issue) ||
@@ -456,6 +474,7 @@ export const formIssues = (error: ClientError, registered: ReadonlySet<string>) 
   return { fields, summary };
 };
 
+/** The method of one route: it sends a call and reads its answer, and carries what TanStack Query takes. */
 const operation = (group: string, description: Description, contract: Contract, options: ClientOptions) => {
   const origin = options.origin ?? globalThis.location.origin;
   const route: Route = {

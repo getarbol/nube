@@ -335,6 +335,9 @@ describe('what a tool can be', () => {
         '"ListNotes" is not a tool name every host takes. Use up to 64 letters, digits and underscores, the first a lowercase letter, such as get_note.'
       )
     );
+    expect(() => buildTool({ events: { step: t.String() } })).toThrow(
+      refusal('only a route with a JSON answer sends events, and this is an MCP tool. Remove events.')
+    );
   });
 
   it('refuses a second tool of one name, unless a feature decides which one is offered', () => {

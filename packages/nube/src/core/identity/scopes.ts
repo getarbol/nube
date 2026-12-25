@@ -91,6 +91,7 @@ type LowercaseResource = 'Name the resource in lowercase kebab-case, such as car
 /** One entry of `defineScopes`: `notes: ['read', 'write']` for a resource, or `NOTES_READ: 'notes:read'`. */
 export type ScopeEntry = `${Lowercase<string>}:${Lowercase<string>}` | readonly Lowercase<string>[];
 
+/** A name with every `From` in it as an underscore. */
 type Underscored<S extends string, From extends string> = S extends `${infer Head}${From}${infer Tail}`
   ? `${Head}_${Underscored<Tail, From>}`
   : S;
@@ -103,9 +104,11 @@ export type ScopeKey<Resource extends string, Action extends string> = Uppercase
 type EntryScopes<N extends string, K extends string, V> = V extends readonly (infer Action extends string)[]
   ? { readonly [A in Action as ScopeKey<K, A>]: `${N}:${K}:${A}` }
   : Readonly<Record<K, `${N}:${V & string}`>>;
+/** The one object that has the fields of every member of a union. */
 type Intersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void
   ? I
   : never;
+/** An object type as the editor shows it: its fields, not how they were computed. */
 type Flat<T> = { readonly [K in keyof T]: T[K] };
 
 /** The scopes `defineScopes` returns: each name maps to its full `<namespace>:<resource>:<action>` scope. */

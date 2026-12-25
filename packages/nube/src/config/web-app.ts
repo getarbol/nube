@@ -84,6 +84,7 @@ export const admitInlineScripts = (own: string, html: string): string => {
 /** Whether a pattern of file names puts the content's hash in them. A function's names cannot be known here. */
 const hashes = (pattern: unknown) => typeof pattern === 'string' && pattern.includes('[hash');
 
+/** One file of a build. */
 type OutputFile = Rollup.OutputBundle[string];
 
 /** What a file brings at once: the code it imports, and the styles, fonts and images of that code. */

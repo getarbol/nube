@@ -1,3 +1,7 @@
+/**
+ * Who calls: reads the bearer token of a request, has it checked by the issuer's keys, by a client-credentials issuer or
+ * by the project's `defineAuth`, and admits the caller with the scopes the request needs, or says why not.
+ */
 import { standardErrors } from '../errors/errors';
 import type { Failure } from '../errors/errors';
 import { err, ok } from '../errors/result';
@@ -17,6 +21,7 @@ import { matchesScopes, sharedGrants } from './scopes';
 import type { ScopeMatch } from './scopes';
 
 export type { Principal, TokenPrincipal } from './principal';
+/** What a project's `principal` and `apiKey` see beside the credential: the request it came with. */
 export interface TokenResolutionContext<E = unknown> {
   /** The request's environment bindings, as scoped by `aroundOperation` when it wraps the operation. */
   readonly env: E;
@@ -46,6 +51,7 @@ export interface AccessTokenContext<E = unknown> extends TokenResolutionContext<
    */
   readonly expected: (AccessTokenPolicy & { audience: readonly string[] }) | undefined;
 }
+/** The token a developer uses while `vp dev` runs, instead of one the issuer signed. */
 export interface TokenDevelopment {
   /**
    * The env binding that holds the token, such as `DEVELOPMENT_TOKEN` set in `.dev.vars`, which Nube
@@ -241,6 +247,7 @@ const MAX_TOKEN_LENGTH = 16_384;
 const bearerToken = (request: Request): string | undefined =>
   /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
 
+/** The token a request presents, unless it is longer than any that is read. */
 export const presentedToken = (request: Request) => {
   const token = bearerToken(request);
   return token && token.length <= MAX_TOKEN_LENGTH ? token : undefined;
@@ -358,6 +365,7 @@ const machineGrant = (policy: MachineTokenPolicy, claims: Claims): TokenPrincipa
   };
 };
 
+/** A machine token's caller after `principal` mapped it: the same client and organization, with no scope it lacked. */
 const narrowMachine = (grant: TokenPrincipal, mapped: TokenPrincipal | null) => {
   if (
     mapped?.actorKind !== 'service' ||

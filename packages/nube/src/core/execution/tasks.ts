@@ -1,4 +1,3 @@
-import type { CallToolResult } from '@modelcontextprotocol/server';
 /**
  * Tasks for the operations that declare `task`: a call that outlasts a short wait answers a task, as MCP Tasks
  * (`io.modelcontextprotocol/tasks`, revision 2026-07-28) and RFC 7240's `Prefer: respond-async` define it, and the
@@ -7,6 +6,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
  * runs at most once and is kept for its `ttlMs`: an hour, unless its operation declares another. Only types come from
  * the MCP SDK, so a module that builds a task loads none of its runtime.
  */
+import type { CallToolResult } from '@modelcontextprotocol/server';
 import { Type as t } from 'typebox';
 import type { Static } from 'typebox';
 
@@ -298,7 +298,7 @@ export const withTaskOperations = <Ops extends Record<string, OperationShape>>(
 };
 
 /** How often a client should ask for a task that is still working. */
-export const TASK_POLL_MS = 2000;
+const TASK_POLL_MS = 2000;
 
 /** The Tasks extension's id, which a client declares on each request and a server among its capabilities. */
 export const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks';

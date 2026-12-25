@@ -13,7 +13,7 @@ import { exportsConst } from './prepare/source';
 export const PRINT_WIDTH = 110;
 
 /** `head{ a, b }tail`, as the formatter writes it: on one line when it fits, otherwise one entry per line. */
-export const braces = (indent: string, head: string, entries: readonly string[], tail: string): string[] => {
+const braces = (indent: string, head: string, entries: readonly string[], tail: string): string[] => {
   const line = `${indent}${head}{ ${entries.join(', ')} }${tail}`;
   if (line.length <= PRINT_WIDTH) {
     return [line];

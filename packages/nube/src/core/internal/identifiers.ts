@@ -1,4 +1,5 @@
 /** What identifies a request or some content: UUIDs, Cloudflare ray ids and SHA-256 digests. */
+
 /** The SHA-256 digest of text or bytes, in lowercase hexadecimal. */
 export const sha256Hex = async (message: string | Uint8Array<ArrayBuffer>): Promise<string> => {
   const bytes = typeof message === 'string' ? new TextEncoder().encode(message) : message;

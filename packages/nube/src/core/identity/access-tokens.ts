@@ -99,6 +99,7 @@ const discoverJwksUri = async (issuer: string): Promise<string> => {
   );
 };
 
+/** The signing keys of one issuer. */
 type KeySet = ReturnType<typeof createRemoteJWKSet>;
 /** Each issuer's keys for the isolate's life: jose caches them and reads them again when they rotate. */
 const keySets = new Map<string, KeySet>();

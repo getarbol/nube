@@ -2,9 +2,8 @@
  * Declarations a project binds to its application: `defineHandler` for a route whose path and method come
  * from its filename, `defineTool` for a tool only MCP serves, named by its file, and `defineContext` and
  * `defineAuth` for the context every handler receives and the tokens the application verifies itself. A
- * route or tool takes its handler first and its contract after it; each is a plain value, and binding
- * derives what it leaves out (its name, scope, effect and title) and runs it through the same execution
- * path as every other operation.
+ * route or tool is one object, its contract and its handler. Binding derives what it leaves out (its name,
+ * scope, effect and title) and runs it through the same execution path as every other operation.
  */
 import type { Static, TObject, TSchema } from 'typebox';
 
@@ -287,6 +286,7 @@ interface RouteContract<I, O, F, H, M, E, N, Handler>
   operationId?: N;
 }
 
+/** What a route or tool declares, once its types were checked. */
 type DeclarationInput = HandlerOptions & { handler: (args: never) => unknown };
 
 /** The fields routes and tools share; the compiler keeps this list complete. */
@@ -470,6 +470,7 @@ export const defineMiddleware = <const M extends FolderMiddleware>(
   return Object.freeze(middleware);
 };
 
+/** Declares a route: the one function behind every type `defineHandler` has. */
 const route = (contract: DeclarationInput) => {
   const declared = declare('defineHandler', contract);
   handlers.add(declared);
@@ -478,6 +479,20 @@ const route = (contract: DeclarationInput) => {
 /** The generated import specializes the context with the middleware in this folder and its parents. */
 export const routeDeclarations = <D extends object>(): DeclareRoute<RegisteredContext & D> =>
   route as unknown as DeclareRoute<RegisteredContext & D>;
+/**
+ * Declares, as the default export of a file in `routes/v1/`, the route that file is: its contract and the handler that
+ * answers it. The file names its path and method; `mcp` makes the same operation a tool.
+ *
+ * @example
+ * export default defineHandler({
+ *   description: 'Find one note.',
+ *   permissions: [Scope.NOTES_READ],
+ *   input: { noteId: NoteId },
+ *   output: Note,
+ *   errors: ['NOTE_NOT_FOUND'],
+ *   handler: ({ auth, db, input }) => findNote(db, auth.organizationId, input.noteId),
+ * });
+ */
 export const defineHandler: DeclareRoute<RegisteredContext> = routeDeclarations<object>();
 /**
  * A tool's scope defaults to `<namespace>:<file>:read` for a read and `<namespace>:<file>:write` otherwise,
@@ -510,6 +525,7 @@ export interface ToolDeclaration<
   C = RegisteredContext,
 > extends HandlerDeclaration<I, O, X, C, ToolOptions> {}
 
+/** What binding knows of a tool from its contract: the errors it may answer and its effect. */
 type ToolFields<F, E> = DeclaredFields<F, never, never, E, never>;
 /** What `defineTool` takes: the tool's contract and its handler. */
 interface ToolContract<I, O, F, E, Handler>
@@ -518,6 +534,7 @@ interface ToolContract<I, O, F, E, Handler>
     TypedContract<I, O, F, Handler> {
   effect: E;
 }
+/** A tool's handler, with the context and the errors of its contract. */
 type ToolHandler<I, O, F, E> = RouteHandler<RegisteredContext, I, O, ToolFields<F, E>>;
 
 /** A standalone tool takes its public name from its file. Use a route's mcp field to share HTTP. */

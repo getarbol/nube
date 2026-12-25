@@ -109,7 +109,7 @@ const writeModule = (root: string, path: string, text: string): string => {
 };
 
 /** Where one route's contract is served: always over HTTP, and to agents and the web app when they apply. */
-export interface RouteSurfaces {
+interface RouteSurfaces {
   /** Its method and public path, `GET /api/v1/notes/{noteId}`. */
   http: string;
   /** The MCP tool it also is, `get_note`. */

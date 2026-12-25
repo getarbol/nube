@@ -7,7 +7,9 @@ import { base64url } from 'jose';
 import type { Claims } from '../core/identity/principal';
 import type { VerifiedLogin } from '../workos/connections';
 
+/** Where `/workos` asks. */
 const API = 'https://api.workos.com';
+/** The claims of the synthetic callers: a person at the web app, and a machine, whose subject is its client. */
 const PERSON = { sub: 'user_TEST', client_id: 'client_APP' };
 const MACHINE = { sub: 'client_ROBOT', client_id: 'client_ROBOT' };
 

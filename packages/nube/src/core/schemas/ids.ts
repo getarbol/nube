@@ -42,14 +42,17 @@ const DIGITS = new Int8Array(128).fill(-1);
 for (const [value, character] of [...ALPHABET].entries()) {
   DIGITS[character.charCodeAt(0)] = value;
 }
+/** The digits of a UUID. */
 const HEX = '0123456789abcdef';
 /** A valid prefix, as the specification states it, without the empty one. */
 const PREFIX = /^[a-z](?:[a-z_]{0,61}[a-z])?$/u;
+/** A valid suffix: 26 characters, the first up to 7, since they encode 128 bits. */
 const SUFFIX = /^[0-7][0-9a-hjkmnp-tv-z]{25}$/u;
 
 /** Random words drawn in batches: one call to the platform for every 256 ids. */
 const words = new Uint32Array(512);
 let drawn = words.length;
+/** The next random word, from a new batch when the last one is spent. */
 const randomWord = (): number => {
   if (drawn === words.length) {
     crypto.getRandomValues(words);

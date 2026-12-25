@@ -1,3 +1,4 @@
+/** The Markdown an agent or a person reads of the public operations: `llms.txt` and a page for each of them. */
 import { isPublishedOperation, operationScopes } from '../application/manifest';
 import type { AppManifest, OperationShape } from '../application/manifest';
 import { translations } from '../http/problems';

@@ -22,6 +22,7 @@ interface NativeTracing {
   enterSpan?: <T>(name: string, work: (span: NativeSpan) => T) => T;
 }
 
+/** The tracing API of the runtime this Worker runs in. */
 const native = tracing as NativeTracing;
 
 /** Writes to the active span, when the runtime offers one. Support can differ between runtime versions. */

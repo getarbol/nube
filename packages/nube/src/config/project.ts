@@ -1,9 +1,9 @@
-import { resolve } from 'node:path';
-
 /**
  * Keeps a project's generated `.nube/` modules in step with its files and with `nube.config.ts`, for the plugin and
  * for `nube prepare` alike.
  */
+import { resolve } from 'node:path';
+
 import { generateContract } from '../tooling/contract';
 import { prepareProject } from '../tooling/prepare';
 import type { PreparedProject } from '../tooling/prepare';

@@ -1,10 +1,10 @@
-import type { TSchema } from 'typebox';
-
 /**
  * Where everything an HTTP handler serves lives, checked once at construction: the application's own paths below
  * its base path, its transports and its plain routes. No two of them may claim the same path, and none may claim an
  * operation route's. And what an operation route's path says: its parameters' schemas and the group it names.
  */
+import type { TSchema } from 'typebox';
+
 import type { TokenPolicy } from '../identity/admission';
 import type { OAuthResource } from '../identity/oauth';
 import type { SchemaKeywords } from '../schemas/json-schema';
