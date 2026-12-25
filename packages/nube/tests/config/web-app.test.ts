@@ -59,25 +59,6 @@ it('stays within the rules Cloudflare reads and leaves a project the caching it 
   }
 });
 
-it('lets a browser use the files past those rules at once, and ask about them after', () => {
-  const files = Array.from({ length: 150 }, (_, index) => `assets/page-${index}.js`);
-  const rules = immutableRules('/*\n  X-A: b\n', files, true);
-  expect(rules.match(/^\//gm)).toHaveLength(99);
-  expect(rules.split('\n').slice(0, 7)).toEqual([
-    '',
-    '/assets/*',
-    '  Cache-Control: public, max-age=0, stale-while-revalidate=31536000',
-    '/assets/page-0.js',
-    '  ! Cache-Control',
-    '  Cache-Control: public, max-age=31536000, immutable',
-    '/assets/page-1.js',
-  ]);
-  // With a rule for each there is nothing left to share.
-  expect(immutableRules('/*\n  X-A: b\n', files.slice(0, 99), true)).not.toContain('/assets/*');
-  const taken = Array.from({ length: 100 }, (_, index) => `/page-${index}\n  X-A: b\n`).join('');
-  expect(immutableRules(taken, files, true)).toBe('');
-});
-
 it('refuses to keep every file under /assets/, where index.html answers for a file a version does not have', () => {
   const keeps = (own: string) => () => immutableRules(own, ['assets/index-a1.js']);
   for (const [path, value] of [
@@ -87,6 +68,7 @@ it('refuses to keep every file under /assets/, where index.html answers for a fi
     ['/*', 'public, max-age=3600'],
     ['/:folder/*', 'max-age="60"'],
     ['https://notes.example.test/assets/*', 'max-age=60'],
+    ['/assets/*', 'public, max-age=0, stale-while-revalidate=31536000'],
   ] as const) {
     expect(keeps(`${path}\n  Cache-Control: ${value}\n`)).toThrow(TypeError);
   }

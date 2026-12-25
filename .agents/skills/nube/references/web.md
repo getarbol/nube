@@ -88,8 +88,8 @@ Follow an address that comes from outside the code, such as the `returnTo` of a 
 - Import images, fonts and styles from `app/assets/`, so the build hashes them. Keep `public/` for
   addresses that must not change, such as `robots.txt`: one that is missing there answers `index.html`
   with a 200. Load a heavy component with React's `lazy`.
-- Give no `max-age` to `/assets/*` in `public/_headers`: the build writes a rule per file and refuses that one, which would
-  also keep the HTML that answers for a file of another version.
+- Give no `max-age`, `immutable` or `stale-while-revalidate` to `/assets/*` in `public/_headers`: the build writes a rule per file
+  and refuses that one, which would also keep the HTML that answers for a file of another version.
 - Leave Vite's `chunkImportMap` off unless a measured download asks for it, and read the web apps guide first:
   a file can keep its name with other contents.
 - The app's headers come from `public/_headers`, which applies to asset responses only. Add your

@@ -453,15 +453,13 @@ color scheme before the page is painted, needs no `'unsafe-inline'`: the build a
 hash, so a browser keeps it for a year. `index.html` and `public/` are asked about on every visit and answered `304` when they have
 not changed.
 
-The build refuses a rule that keeps every file there, such as `/assets/*` with a `max-age` or `immutable`. A page
-[left open during a deployment](#a-page-left-open-during-a-deployment) asks for a file the new version does not have, and
-Cloudflare answers `index.html` in its place, with the headers of the file's path. The browser would keep that HTML under the file's
-name for as long as the rule says, and the app would stay broken after a rollback.
+The build refuses a rule that keeps every file there, such as `/assets/*` with a `max-age`, `immutable` or
+`stale-while-revalidate`. A page [left open during a deployment](#a-page-left-open-during-a-deployment) asks for a file the new
+version does not have, and Cloudflare answers `index.html` in its place, with the headers of the file's path. The browser would keep
+that HTML under the file's name for as long as the rule says, and the app would stay broken after a rollback.
 
-Cloudflare reads 100 rules. In a larger app the files of the first page get one, then those most pages share. The rest share a rule
-that lets a browser use its copy at once and ask about it after, `stale-while-revalidate`, so a second visit does not wait for
-them. A file of `public/assets/`, or one whose name you configure without a hash, would then be shown one visit late: with either,
-the rest are asked about first.
+Cloudflare reads 100 rules. In a larger app the files of the first page get one, then those most pages share. A browser asks about
+the rest on each visit, and gets a `304` for those it has, as it does for a file whose name you configure without a hash.
 
 Cloudflare joins the values of every rule that matches a file, so when your `_headers` sets `Cache-Control` for `/assets/`, or for
 `/*`, the build adds none.

@@ -443,13 +443,8 @@ keeps what every provider has in common. It compares the three, and says
 `#auth0` and `#clerk` still work. WorkOS's says what to create there, how MCP clients and machines call, and why a caller is refused.
 
 Breaking, for the build alone: it refuses a rule of `public/_headers` that keeps every file under `/assets/`, such as `/assets/*` or
-`/*` with a `max-age` or `immutable`. Delete that `Cache-Control`: the build writes a rule for each file named by its hash, which a
-browser keeps for a year. See [Response headers](docs/guides/web-apps.md#response-headers).
-
-Changed, in an app with more files than the 100 rules Cloudflare reads, a second visit waits for none of them: the files past the
-limit share a rule that lets a browser use its copy at once and ask about it after. It asked about each one first. An app with fewer
-files, a `public/assets/` folder or a file named without a hash keeps the rules it had. See
-[Response headers](docs/guides/web-apps.md#response-headers).
+`/*` with a `max-age`, `immutable` or `stale-while-revalidate`. Delete that `Cache-Control`: the build writes a rule for each file
+named by its hash, which a browser keeps for a year. See [Response headers](docs/guides/web-apps.md#response-headers).
 
 Fixed, a script written in `index.html` runs however `public/_headers` states its content security policy: with `default-src` alone,
 with `script-src-elem`, with several policies in a header, in a report-only one, or with an `index.html` that has the line endings of
