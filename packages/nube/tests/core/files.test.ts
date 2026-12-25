@@ -6,7 +6,7 @@ import { privateFiles } from '../../src/files';
 
 const SECRET = 'a-secret-of-at-least-32-characters';
 
-/** A bucket in memory, answering a range as R2 does. */
+/** A bucket in memory, answering a range as the runtime does: with every field, those it does not use as `undefined`. */
 const bucketOf = (stored: Record<string, { type: string; text: string; caching?: string }>) => {
   const describeFile = (key: string) => {
     const file = stored[key];
@@ -30,8 +30,10 @@ const bucketOf = (stored: Record<string, { type: string; text: string; caching?:
       const [, from = '', to = ''] = /^bytes=(\d*)-(\d*)$/.exec(range.get('range') ?? '') ?? [];
       const size = file?.text.length ?? 0;
       const last = to ? Math.min(Number(to), size - 1) : size - 1;
-      const asked = from ? { offset: Number(from), length: last - Number(from) + 1 } : { suffix: Number(to) };
-      const part = from || to ? asked : { offset: 0, length: size };
+      const asked = from
+        ? { offset: Number(from), length: last - Number(from) + 1, suffix: undefined }
+        : { offset: undefined, length: undefined, suffix: Number(to) };
+      const part = from || to ? asked : { offset: 0, length: size, suffix: undefined };
       const start = from || !to ? Number(from) : size - Number(to);
       const { body } = new Response(file?.text.slice(start, from && to ? last + 1 : size));
       return Promise.resolve(file ? { ...describeFile(key), body, range: part } : null);

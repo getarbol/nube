@@ -50,11 +50,11 @@ const partOf = (
   if (!range || !/^bytes=(?:\d+-\d*|-\d+)$/.test(asked?.trim() ?? '')) {
     return undefined;
   }
-  if ('suffix' in range) {
-    return { start: Math.max(size - range.suffix, 0), end: size - 1 };
-  }
-  const start = range.offset ?? 0;
-  return { start, end: Math.min(start + (range.length ?? size - start), size) - 1 };
+  // The runtime states every field, those it does not use as `undefined`, so `in` finds them all:
+  // https://developers.cloudflare.com/workers/configuration/compatibility-flags/#enable-fast-jsg-struct-optimization
+  const { length, offset = 0, suffix }: { length?: number; offset?: number; suffix?: number } = range;
+  const start = suffix === undefined ? offset : Math.max(size - suffix, 0);
+  return { start, end: Math.min(start + (length ?? size - start), size) - 1 };
 };
 
 /**
