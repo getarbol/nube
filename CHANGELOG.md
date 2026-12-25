@@ -476,6 +476,10 @@ session ended, and a page left open during a deployment loads the new version. A
 list is asked for once instead of twice. In a project you already have, copy both files from the
 [guide](docs/guides/web-apps.md).
 
+Fixed, a new project's web app opens in Safari on `http://localhost`, and on a phone through `vp preview --host`: its
+`public/_headers` no longer states `upgrade-insecure-requests`, which asked for every file over HTTPS. In a project you already have,
+delete that directive from `public/_headers`. `Strict-Transport-Security`, which stays, keeps the deployed app on HTTPS.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

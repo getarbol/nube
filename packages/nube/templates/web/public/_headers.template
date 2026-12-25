@@ -4,7 +4,7 @@
 # When the app signs people in, add your identity provider's origin to connect-src, and to frame-src if it uses a hidden frame.
 
 /*
-  Content-Security-Policy: default-src 'self'; base-uri 'self'; connect-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: blob:; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; connect-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: blob:; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'
   Cross-Origin-Opener-Policy: same-origin
   Referrer-Policy: no-referrer
   Strict-Transport-Security: max-age=31536000
