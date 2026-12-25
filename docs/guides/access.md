@@ -306,7 +306,7 @@ resource.
 - **The membership** is read from the token's `organization_membership_id`, which costs no call. Add it with a
   [JWT template](https://workos.com/docs/authkit/jwt-templates), or name another claim in the setting `membershipClaim`. It
   counts only when the token's `sub` and `org_id` are this caller's. Without the claim, Nube looks up the active
-  membership once per request. A service whose callers [sign in with WorkOS](identity-providers.md#workos) has the claim
+  membership once per request. A service whose callers [sign in with WorkOS](workos.md) has the claim
   for every person, whatever their credential.
 - **A list answers what `check` allows**, also to a person whose role is on something further up, such as an administrator of
   the organization. WorkOS documents that it [does not list those yet](https://workos.com/docs/fga/resource-discovery), so Nube asks

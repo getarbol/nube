@@ -374,7 +374,8 @@ const checkSettings = (stated: WorkosAuthSettings): void => {
  * environment, so each one names its own WorkOS environment; `tokens.issuer` in `nube.config.ts` is the AuthKit domain.
  * In a shared package, `defineAuth<E>` names the environment: with `workosAuth<E>` the compiler reads no setting's name.
  *
- * ```ts
+ * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md)
+ * @example
  * export default defineAuth(
  *   workosAuth((env) => ({
  *     apiKey: env.WORKOS_API_KEY,
@@ -382,7 +383,6 @@ const checkSettings = (stated: WorkosAuthSettings): void => {
  *     connect: { introspection: { [env.WORKOS_CONNECT_CLIENT_ID]: env.WORKOS_CONNECT_CLIENT_SECRET } },
  *   }))
  * );
- * ```
  */
 export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = WorkosAuthSettings>(
   settings: (env: E) => S & OnlySettingsOf<WorkosAuthSettings, S>

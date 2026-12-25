@@ -137,7 +137,7 @@ const sentIn = async (request: Request): Promise<Readonly<Record<string, string>
  * const headers = { authorization: `Bearer ${workos.tokens.session}` };
  * const response = await handler(new Request(`${origin}/api/v1/notes`, { headers }), workos.env);
  * ```
- * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#check-it)
+ * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md#test-it)
  */
 export const createTestWorkos = ({
   permissions,
