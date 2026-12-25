@@ -336,6 +336,11 @@ const checkSettings = (stated: WorkosAuthSettings): void => {
     connect && !Object.keys(connect.introspection).length,
     'workosAuth: connect.introspection takes the client secret of a first-party application, by its client id.'
   );
+  // An empty list closes the HTTP API to every application. One with no id in it is a variable nobody set.
+  refuseMistake(
+    connect?.clients?.some((id) => !id),
+    'workosAuth: connect.clients takes the client ids of the applications the HTTP API admits.'
+  );
   refuseMistake(
     scopeGroups?.some((pair) => !SCOPE_GROUP.test(pair)),
     'workosAuth: scopeGroups takes <group>:<namespace> pairs, such as integrations:notebook.'

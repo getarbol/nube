@@ -142,6 +142,10 @@ Fixed, a project with `exactOptionalPropertyTypes` in its `tsconfig.json`, which
 Fixed, `createFetch` refuses a path with a `.` or `..` segment wherever the path ends: before a query or a fragment too, as its guide
 says.
 
+Fixed, `workosAuth` says when `connect.clients` holds a client id nobody set, as when the environment lacks the variable:
+`workosAuth: connect.clients takes the client ids of the applications the HTTP API admits.` It refused that application over HTTP,
+and nothing said why.
+
 Fixed, `access.list` with `workosAccess` answers what `access.check` allows. It could leave out what a person may do by a role further up
 than the parent, such as an administrator of the organization who lists the projects of a workspace: WorkOS documents that it does not
 list those yet. It asks first whether the caller may do it on the parent, which means on all that is in it, so a list makes three

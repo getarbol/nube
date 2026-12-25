@@ -428,6 +428,8 @@ describe('people', () => {
         clientId: 'client_CHAT',
       }
     );
+    const closed = { connect: { ...connect, clients: [] } } as Partial<WorkosAuthSettings>;
+    expect(await admission(await signed(forApi), { changes: closed })).toBe('UNAUTHORIZED');
     // A person chooses their own MCP client, so the list says nothing there.
     expect(await admission(await signed(consent), { changes, surface: 'mcp' })).toMatchObject({
       scopes: [NOTES_READ],
@@ -603,6 +605,8 @@ describe('what WorkOS does not answer', () => {
   });
 
   it('is told apart from wrong settings, which the log of a deployed Worker names', async () => {
+    // What a variable is that the project declares and this environment lacks.
+    const { WORKOS_CLIENT_ID: unset } = {} as { WORKOS_CLIENT_ID: string };
     const noSession =
       'sessions takes the issuer of a session and the client ids of the applications it admits.';
     const wrong: [changes: Partial<WorkosAuthSettings>, said: string][] = [
@@ -615,6 +619,10 @@ describe('what WorkOS does not answer', () => {
       [
         { connect: { introspection: {} } },
         'connect.introspection takes the client secret of a first-party application, by its client id.',
+      ],
+      [
+        { connect: { introspection: { client_GATEWAY: 'gateway-secret' }, clients: ['client_CHAT', unset] } },
+        'connect.clients takes the client ids of the applications the HTTP API admits.',
       ],
       [
         { scopeGroups: ['notebook'] },
