@@ -283,26 +283,40 @@ interface Prepared {
   upload: BinaryCallOptions | undefined;
 }
 
-/** A GET input value as the service's query reads it back; null for one a query string cannot carry. */
-const queryValue = (value: unknown): string | null => {
-  const scalar =
-    typeof value === 'string' ||
-    typeof value === 'boolean' ||
-    (typeof value === 'number' && Number.isFinite(value));
-  if (scalar) {
+/** Whether a value travels as text by itself. */
+const isScalar = (value: unknown): value is string | number | boolean =>
+  typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value);
+
+/** One input field as the text of a query string or a header, which the service reads back as the same value. */
+const fieldText = (field: string, value: unknown): string => {
+  if (isScalar(value)) {
     return String(value);
   }
-  const list =
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.every((listed) => typeof listed === 'string' && listed !== '' && !listed.includes(','));
-  if (!list) {
-    return null;
+  const entries: unknown[] = Array.isArray(value) ? value : [];
+  if (!entries.length || !entries.every((entry) => isScalar(entry) && /^[^,]+$/.test(String(entry)))) {
+    throw new TypeError(
+      `${field}: a query or header value is text, a finite number, a boolean, or a list of them with no empty text and no comma. Leave the field out to send none.`
+    );
   }
-  return value.join(',');
+  return entries.join(',');
 };
 
-/** A byte operation's request: the bytes as its body, its string fields as headers or query. */
+/** Writes each field in the header the route names for it, or else in the URL's query string. */
+const writeFields = (route: Route, url: URL, rest: [string, unknown][]): Headers => {
+  const headers = new Headers();
+  for (const [field, value] of rest.filter(([, sent]) => sent !== undefined)) {
+    const text = fieldText(field, value);
+    const header = route.headers[field];
+    if (header) {
+      headers.set(header, text);
+    } else {
+      url.searchParams.set(field, text);
+    }
+  }
+  return headers;
+};
+
+/** A byte operation's request: the bytes as its body, and its other fields as headers or query. */
 const prepareBytes = (
   route: Route,
   url: URL,
@@ -311,44 +325,16 @@ const prepareBytes = (
 ): Prepared => {
   const upload = options as BinaryCallOptions | undefined;
   if (!(upload?.body instanceof Blob || upload?.body instanceof Uint8Array)) {
-    throw new TypeError('A binary body is required.');
+    throw new TypeError(
+      'A byte operation takes the bytes in its second argument: { body }, a Blob or a Uint8Array.'
+    );
   }
-  const headers = new Headers();
-  for (const [field, value] of rest) {
-    if (value === undefined) {
-      continue;
-    }
-    if (typeof value !== 'string') {
-      throw new TypeError('Header and query values of a byte operation must be strings.');
-    }
-    const header = route.headers[field];
-    if (header) {
-      headers.set(header, value);
-    } else {
-      url.searchParams.set(field, value);
-    }
-  }
+  const headers = writeFields(route, url, rest);
   if (!headers.has('content-type')) {
     const type = upload.body instanceof Blob ? upload.body.type : '';
     headers.set('content-type', type || 'application/octet-stream');
   }
   return { url, headers, body: upload.body, upload };
-};
-
-/** A GET request: every field that is not in the path travels in the query. */
-const prepareQuery = (url: URL, rest: [string, unknown][]): Prepared => {
-  for (const [field, value] of rest) {
-    if (value === undefined) {
-      continue;
-    }
-    const text = queryValue(value);
-    if (text === null) {
-      throw new TypeError('Query values must be strings, finite numbers, booleans or lists of strings.');
-    }
-    url.searchParams.set(field, text);
-  }
-  const headers = new Headers();
-  return { url, headers, body: undefined, upload: undefined };
 };
 
 /** The service URL of one route, its path fields filled in and encoded. */
@@ -357,7 +343,9 @@ const routeUrl = (route: Route, input: Record<string, unknown>, serviceUrl: (pat
   for (const parameter of route.parameters) {
     const sent = input[parameter];
     if (!isPathParameterValue(sent)) {
-      throw new TypeError('Path values must be nonempty strings without slashes, dot segments or controls.');
+      throw new TypeError(
+        `${parameter}: a path value is text that is not empty, without slashes, dot segments or control characters.`
+      );
     }
     path = path.replace(`{${parameter}}`, encodeURIComponent(sent));
   }
@@ -377,7 +365,7 @@ const prepareRequest = (
     return prepareBytes(route, url, rest, options);
   }
   if (route.method === 'GET') {
-    return prepareQuery(url, rest);
+    return { url, headers: writeFields(route, url, rest), body: undefined, upload: undefined };
   }
   const headers = new Headers({ 'content-type': 'application/json' });
   const body = JSON.stringify(Object.fromEntries(rest));
@@ -469,7 +457,6 @@ export const formIssues = (error: ClientError, registered: ReadonlySet<string>) 
 };
 
 const operation = (group: string, description: Description, contract: Contract, options: ClientOptions) => {
-  const token = options.getAccessToken;
   const origin = options.origin ?? globalThis.location.origin;
   const route: Route = {
     method: description.method,
@@ -486,28 +473,16 @@ const operation = (group: string, description: Description, contract: Contract, 
   const prefix = base.pathname.replace(/\/$/u, '');
   const serviceUrl = (path: string) => new URL(`${prefix}${path}`, base.origin);
   const transport = options.fetch ?? fetch;
-  /** The bearer of one request: the token, or the one its function answers now. */
-  const bearer = async (signal: AbortSignal): Promise<string> => {
-    if (typeof token === 'string') {
-      return token;
-    }
-    return await untilAborted(token(), signal);
-  };
-
   /** Sends one request after the hooks: they add headers, never the bearer, method, body or deadline. */
-  const send = async (url: URL, init: RequestInit & { signal: AbortSignal }, authenticated = true) => {
+  const send = async (url: URL, init: RequestInit & { signal: AbortSignal }) => {
     const { signal } = init;
-    const authorization = authenticated ? `Bearer ${await bearer(signal)}` : undefined;
+    const token = await untilAborted(options.getAccessToken(), signal);
     const request = new Request(url, { ...init, redirect: 'manual', credentials: 'omit', cache: 'no-store' });
     await untilAborted(Promise.resolve(options.beforeRequest?.(request)), signal);
     for (const [header, value] of new Headers(init.headers)) {
       request.headers.set(header, value);
     }
-    if (authorization) {
-      request.headers.set('authorization', authorization);
-    } else {
-      request.headers.delete('authorization');
-    }
+    request.headers.set('authorization', `Bearer ${token}`);
     const response = await untilAborted(
       transport(url, {
         ...init,

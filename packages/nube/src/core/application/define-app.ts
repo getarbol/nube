@@ -13,6 +13,7 @@ import { featureDefinition } from '../execution/features';
 import { MAX_TASK_TTL_MS } from '../execution/tasks';
 import { isAttachmentSchema } from '../http/binary';
 import { createHttpRouteResolver, isInputHeaderName, operationPathParameters } from '../http/paths';
+import { checkQueryFields, readsSingleFields } from '../http/query';
 import { pathParameterSchemas } from '../http/routes';
 import { checkTokenPolicy } from '../identity/admission';
 import { isNamespacedScope, isScopeName } from '../identity/scopes';
@@ -484,9 +485,9 @@ const checkOperationContract = (
     `Operation "${name}": every scope is "${namespace}:<resource>:<action>", listed once. ${safety}`
   );
   refuse(
-    !isStrictObject(op.input, op.http?.method !== 'GET') ||
+    !isStrictObject(op.input, !readsSingleFields(op.http)) ||
       !(isAttachmentSchema(op.output) || isStrictObject(op.output, true)),
-    `Operation "${name}": input and output are strict objects or unions of strict objects; a GET input is one strict object (its query). ${safety}`
+    `Operation "${name}": input and output are strict objects or unions of strict objects; the input of a GET or of a byte body is one strict object, whose fields travel in the query string. ${safety}`
   );
   refuse(
     looseRecord(op.input) || looseRecord(op.output),
@@ -555,7 +556,10 @@ const checkBinaryContract = (name: string, op: OperationShape): void => {
   }
 };
 
-/** Refuses a route another operation took, a GET that changes something, and path fields its input lacks. */
+/**
+ * Refuses a route another operation took, a GET that changes something, path fields its input lacks and query fields no
+ * query string carries.
+ */
 const checkRoute = (
   name: string,
   op: OperationShape,
@@ -565,6 +569,7 @@ const checkRoute = (
   for (const parameter of operationPathParameters(http.path)) {
     pathParameterSchemas(name, op.input, parameter);
   }
+  checkQueryFields(name, op);
   const route = `${http.method} ${http.path}`;
   refuse(
     routes.has(route) || (op.effect !== 'read' && http.method === 'GET'),

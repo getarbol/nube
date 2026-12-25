@@ -7,6 +7,7 @@ import { bindRoute } from '../../src/bind';
 import { clientFor } from '../../src/client';
 import type { ClientInput } from '../../src/client';
 import { defineId } from '../../src/schemas';
+import { createTestHandler } from '../../src/testing';
 
 const NoteId = defineId('note');
 const base = nube({
@@ -82,7 +83,7 @@ it('takes a route parameter as the address gives it, and other ids as their sche
   // @ts-expect-error -- another resource's id is no note's: only the path field is any text.
   await api.notes.move({ ...params, after: 'user_2' });
   // @ts-expect-error -- the path field is still required.
-  await expect(api.notes.move({ after: 'note_2' })).rejects.toThrow('Path values must be');
+  await expect(api.notes.move({ after: 'note_2' })).rejects.toThrow('noteId: a path value is');
 });
 
 it('gives a query that waits, from skipToken, the key its reads share', () => {
@@ -104,4 +105,69 @@ it('types an input by the name of its operation as its method takes it', () => {
   // @ts-expect-error -- only the path field is any text.
   const refused: Sent = { ...params, after: 'user_2' };
   expect([sent.after, refused.after]).toEqual(['note_2', 'user_2']);
+});
+
+it('sends each field as text the service reads back as the same value, and names one that has none', async () => {
+  const search = defineHandler({
+    description: 'Search the notes.',
+    permissions: false,
+    input: {
+      q: t.Optional(t.String()),
+      pinned: t.Optional(t.Boolean()),
+      years: t.Optional(t.Array(t.Integer())),
+      tags: t.Optional(t.Array(t.String())),
+    },
+    output: { read: t.Unknown() },
+    handler: ({ input }) => ({ read: input }),
+  });
+  const upload = defineHandler({
+    description: 'Keep a file.',
+    permissions: false,
+    input: { name: t.String(), pages: t.Integer(), years: t.Array(t.Integer()) },
+    http: { body: 'bytes', headers: { name: 'x-name', years: 'x-years' } },
+    output: { read: t.Unknown() },
+    handler: ({ input }) => ({ read: input }),
+  });
+  const service = base
+    .mount(
+      bindRoute(base, search, { method: 'GET', path: '/v1/notes', name: 'searchNotes' }),
+      bindRoute(base, upload, { method: 'PUT', path: '/v1/file', name: 'putFile' })
+    )
+    .build();
+  const dispatch = createTestHandler(service, {
+    basePath: '/api',
+    verify: async () => ({ sub: 'user_1', client_id: 'web', org_id: 'org_1', scope: '' }),
+  });
+  const described = { input: { type: 'object', properties: {} }, invalidates: [], errors: [] } as const;
+  const api = clientFor<typeof service>()(
+    {
+      base: '/api',
+      problems: {},
+      groups: {
+        notes: {
+          search: { ...described, name: 'searchNotes', method: 'GET', path: '/v1/notes', effect: 'read' },
+          upload: {
+            ...described,
+            name: 'putFile',
+            method: 'PUT',
+            path: '/v1/file',
+            effect: 'write',
+            body: 'bytes',
+            headers: { name: 'x-name', years: 'x-years' },
+          },
+        },
+      },
+    },
+    {
+      origin: 'https://notes.example.test',
+      getAccessToken: () => Promise.resolve('token'),
+      fetch: (input, init) => dispatch(new Request(input, init), {}),
+    }
+  );
+  const asked = { q: 'a, b', pinned: false, years: [2025, 2026], tags: ['x', 'y'] };
+  expect(await api.notes.search(asked)).toEqual({ read: asked });
+  const file = { name: 'a, b.pdf', pages: 2, years: [2025, 2026] };
+  expect(await api.notes.upload(file, { body: new Uint8Array([1]) })).toEqual({ read: file });
+  await expect(api.notes.search({ tags: [] })).rejects.toThrow(/^tags: a query or header value is text/);
+  await expect(api.notes.search({ tags: ['a,b'] })).rejects.toThrow(/no comma/);
 });

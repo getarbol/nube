@@ -1,3 +1,7 @@
+/**
+ * A failure as RFC 9457 problem details, which every answer that is no success carries: its address, what a developer does
+ * next, and only the data a caller may read.
+ */
 import type { ErrorDefinition, Failure } from '../errors/errors';
 import { STANDARD_ERRORS } from '../errors/standard';
 
@@ -6,16 +10,20 @@ const STANDARD_CODES: ReadonlySet<string> = new Set(
   Object.values(STANDARD_ERRORS).map((failure) => failure.code)
 );
 
+/** An error's message in every language it states, English at least. */
 export const translations = (definition: ErrorDefinition) =>
   definition.messages ?? { en: definition.message };
+/** The URI that names a failure: Nube's own for a standard error, the application's for its errors. */
 export const problemType = (namespace: string, code: string) => {
   const owner = STANDARD_CODES.has(code) ? 'nube' : namespace;
   const slug = code.toLowerCase().replaceAll('_', '-');
   return `urn:nube:problem:${owner}:${slug}`;
 };
+/** What a developer does next about a failure that lists fields to correct. */
+const CORRECT_FIELDS = 'Correct the fields `errors` lists; the OpenAPI document describes each one.';
 /** What a developer does next for each standard error that is always answered the same way. */
 const NEXT_STEP: Partial<Record<(typeof STANDARD_ERRORS)[keyof typeof STANDARD_ERRORS]['code'], string>> = {
-  INVALID_INPUT: 'Correct the fields `errors` lists; the OpenAPI document describes each one.',
+  INVALID_INPUT: 'Send the input the OpenAPI document describes for this operation.',
   REQUEST_TOO_LARGE: 'Send a smaller body: the operation refuses one above its size limit.',
   UNSUPPORTED_MEDIA_TYPE: 'Send the body with a content type the OpenAPI document lists for this operation.',
   RATE_LIMITED: 'Wait the seconds Retry-After gives before sending another request.',
@@ -54,8 +62,8 @@ export const problem = (namespace: string, status: number, failure: Failure, con
     features?: readonly string[];
   };
   const corrections = context.correctsFields ? issues : undefined;
-  const step = corrections ? 'INVALID_INPUT' : (code as keyof typeof NEXT_STEP);
-  const detail = context.detail ?? NEXT_STEP[step];
+  const nextStep = corrections ? CORRECT_FIELDS : NEXT_STEP[code as keyof typeof NEXT_STEP];
+  const detail = context.detail ?? nextStep;
   const base = {
     type: problemType(namespace, code),
     status,

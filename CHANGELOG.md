@@ -5,6 +5,23 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Added, lists of numbers and of booleans in a query string: `years: t.Array(t.Integer())` reads `?years=2025,2026` as numbers.
+Such a `GET` was published, and then refused every call that sent the field. The browser client sends them too, and
+`queryKind`, of `/names`, answers `'list'` for them.
+
+Added, the fields beside a byte body, in the query or in a header, read as a `GET`'s do: an integer, a number, a boolean or a list
+of them. Only text passed before.
+
+Breaking, for the build alone: it refuses a `GET` or a byte body with a field no query string carries, such as an object or a list
+of objects, and says which one and what to write. The route was published and refused every call that sent it. It also refuses a byte body
+whose input is a union, whose fields the OpenAPI document left out.
+
+Breaking, a write refuses a field of its input sent in the query string with `INVALID_INPUT`, and says where it goes. It was ignored,
+so a caller that sent an optional field there read a success. Any other key still passes.
+
+Fixed, `INVALID_INPUT` says what was wrong with a body that is not JSON, not an object or not UTF-8, and with a field that
+came in the wrong place. The answer told the caller to correct the fields `errors` lists, and listed none.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

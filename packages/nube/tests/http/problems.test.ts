@@ -83,6 +83,14 @@ describe('problem', () => {
     });
   });
 
+  it('sends to the fields it lists only when it lists some', () => {
+    const invalid = { code: 'INVALID_INPUT', message: 'Invalid.', retryable: false, data: {} };
+    const listed = { ...invalid, data: { issues: [{ path: '/title', message: 'Too long.' }] } };
+    const context = { ...REQUEST, correctsFields: true };
+    expect(problem('notebook', 400, listed, context).detail).toMatch(/`errors` lists/);
+    expect(problem('notebook', 400, invalid, context).detail).not.toMatch(/`errors`/);
+  });
+
   it('sends no corrections for another failure that happens to carry issues', () => {
     const body = problem(
       'notebook',

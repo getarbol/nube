@@ -2,8 +2,9 @@
 
 Requests carry `Authorization: Bearer <access token>`. Path parameters are percent-encoded
 one segment at a time. GET uses query fields and comma-separated lists. A write uses
-`application/json` unless its operation declares a byte body. The request ID is in
-`X-Request-Id`.
+`application/json` unless its operation declares a byte body, whose other fields travel in the query
+or in the headers it names. A field sent in another place than its own answers `INVALID_INPUT`. The
+request ID is in `X-Request-Id`.
 
 ## HTTP success
 

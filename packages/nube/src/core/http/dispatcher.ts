@@ -15,7 +15,7 @@ import { createDiscovery, METADATA_PATH } from '../documents/discovery';
 import type { DiscoveryOptions } from '../documents/discovery';
 import { correctsFields, standardErrors } from '../errors/errors';
 import type { ErrorDefinition, Failure } from '../errors/errors';
-import { err, ok } from '../errors/result';
+import { err } from '../errors/result';
 import type { Result } from '../errors/result';
 import { acceptsEvents, answerWithEvents } from '../execution/events';
 import type { EventSink } from '../execution/events';
@@ -49,19 +49,20 @@ import type { VerifiedCaller } from '../observability/capture';
 import { inSpan, logAdmission, reportUnexpected } from '../observability/telemetry';
 import type { BackgroundContext } from '../observability/telemetry';
 import { timeOrderedUuid } from '../schemas/ids';
-import { jsonPointer } from '../schemas/issues';
 import type { Attachment } from './attachment';
 import { attachmentResponse, binaryBody } from './binary';
 import { compileCors } from './cors';
 import type { CorsOptions } from './cors';
+import { operationInput, refusedBody } from './input';
+import type { ServedRoute } from './input';
 import { mediaType } from './json';
 import { pinnedOrigin, publicOrigin } from './origin';
 import { createHttpRouteResolver, withoutTrailingSlash } from './paths';
 import type { HttpRouteMatch } from './paths';
 import { problem } from './problems';
-import { queryInput, queryKinds } from './query';
-import type { QueryKind } from './query';
+import { queryFields } from './query';
 import { readBodyText } from './read-body';
+import type { HttpBodyFailureReason } from './read-body';
 import { composition, httpTransports, nativePaths, ownsPrefix, VERSIONED_PATH } from './routes';
 import type { NativePaths } from './routes';
 
@@ -226,14 +227,6 @@ export interface TestAdmission {
   verify?: (token: string) => Promise<Claims | null>;
 }
 
-/** An operation the origin serves over REST: its name, declaration, exposure and the query fields a GET reads. */
-interface ServedRoute {
-  name: string;
-  op: OperationShape;
-  http: OperationShape['http'];
-  query: ReadonlyMap<string, QueryKind>;
-}
-
 /** How a refusal before execution is answered: the scopes to ask for, a detail and extra headers. */
 interface Refusal {
   scopes?: readonly string[];
@@ -290,6 +283,14 @@ const verifiedCaller = ({ scopes, clientId }: Admitted, token: string | undefine
   ...(clientId ? { clientId } : {}),
   ...(token ? { token } : {}),
 });
+
+/** The failure of a body that could not be read: over its limit, not text, or broken off by its sender. */
+const unreadBody = (reason: HttpBodyFailureReason): Failure => {
+  if (reason === 'too_large') {
+    return standardErrors.tooLarge.create();
+  }
+  return refusedBody(reason === 'invalid_utf8' ? 'must be UTF-8 text' : 'must arrive whole');
+};
 
 /** The name of a call's span: its route template, or the tool a transport calls. */
 const spanName = ({ transport, name, op }: Invoked, basePath: string): string =>
@@ -461,7 +462,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
   const operations = Object.entries(manifest.operations);
   const fallbackBodyBytes = manifest.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   const routes = createHttpRouteResolver<ServedRoute>(
-    operations.map(([name, op]) => ({ name, op, http: op.http, query: queryKinds(op) }))
+    operations.map(([name, op]) => ({ name, op, http: op.http, query: queryFields(op) }))
   );
   const transports = httpTransports(options.transports, manifest.mcp !== undefined);
   if (transports.mcp?.path === '/') {
@@ -750,8 +751,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
           fallbackBodyBytes);
       const body = await readBodyText(incoming, { maxBytes });
       if (!body.ok) {
-        const tooLarge = body.error.data.reason === 'too_large';
-        return reject(tooLarge ? standardErrors.tooLarge.create() : standardErrors.invalidInput.create());
+        return reject(unreadBody(body.error.data.reason));
       }
       // Without a type only an empty body is read, as nothing: `vp dev` hands a POST that sent none an empty stream.
       if (readsJson && type === null && body.value && incoming.method !== 'DELETE') {
@@ -905,7 +905,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       bodyText: string
     ): Promise<Response> => {
       const { name, op: served } = route.definition;
-      const input = operationInput(route, incoming, url, bodyText);
+      const input = operationInput(route, incoming, url.searchParams, bodyText);
       if (!input.ok) {
         return reject(input.error);
       }
@@ -1050,90 +1050,4 @@ const stamp = (response: Response, requestId: string, started: number, plain: bo
     headers,
   });
   return stamped;
-};
-
-/** The metadata of a byte body: its query and the headers the operation declares, each field from one place. */
-const byteBodyInput = (headers: Readonly<Record<string, string>>, request: Request, url: URL) => {
-  const queried = [...url.searchParams.keys()];
-  const declared = Object.entries(headers);
-  const repeated = new Set(queried).size !== queried.length;
-  if (repeated || declared.some(([field]) => url.searchParams.has(field))) {
-    return err(standardErrors.invalidInput.create());
-  }
-  const sent = declared.flatMap(([field, header]) => {
-    const headerValue = request.headers.get(header);
-    return headerValue === null ? [] : [[field, headerValue] as const];
-  });
-  const metadata = Object.fromEntries([...url.searchParams, ...sent]);
-  return ok(metadata);
-};
-
-/** The input a JSON body states. */
-const jsonBodyInput = (request: Request, bodyText: string): Result<unknown, Failure> => {
-  // An absent body is the empty input: `fetch(url, { method: 'POST' })` reaches the input schema.
-  if (bodyText === '' && !request.headers.has('content-type')) {
-    return ok({});
-  }
-  if (mediaType(request.headers.get('content-type')) !== 'application/json') {
-    return err(standardErrors.unsupportedMedia.create());
-  }
-  try {
-    const parsed: unknown = JSON.parse(bodyText);
-    return ok(parsed);
-  } catch {
-    return err(standardErrors.invalidInput.create());
-  }
-};
-
-/** The refusal of one query field, unless its name is too long to repeat. */
-const refusedField = ({ field, message }: { field: string; message: string }): Failure => {
-  const path = jsonPointer([field]);
-  return standardErrors.invalidInput.create(path.length > 256 ? {} : { issues: [{ path, message }] });
-};
-
-/** An operation's input from its request before the path parameters. */
-const requestInput = (
-  route: HttpRouteMatch<ServedRoute>,
-  request: Request,
-  url: URL,
-  bodyText: string
-): Result<unknown, Failure> => {
-  const { op, query } = route.definition;
-  if (op.http?.body === 'bytes') {
-    return byteBodyInput(op.http.headers ?? {}, request, url);
-  }
-  if (request.method === 'GET') {
-    // Each declared field as its kind; no nested-object parsing or duplicate-key ambiguity.
-    const fields = queryInput(query, url.searchParams);
-    return fields.ok ? fields : err(refusedField(fields.error));
-  }
-  return jsonBodyInput(request, bodyText);
-};
-
-/**
- * An operation's input from its HTTP request with the path parameters added. A path parameter may come only
- * from the path, never also from the query or the body.
- */
-const operationInput = (
-  route: HttpRouteMatch<ServedRoute>,
-  request: Request,
-  url: URL,
-  bodyText: string
-): Result<unknown, Failure> => {
-  const input = requestInput(route, request, url, bodyText);
-  const names = Object.keys(route.parameters);
-  if (!input.ok || names.length === 0) {
-    return input;
-  }
-  const body = input.value;
-  if (
-    names.some((name) => url.searchParams.has(name)) ||
-    typeof body !== 'object' ||
-    body === null ||
-    Array.isArray(body) ||
-    names.some((name) => Object.hasOwn(body, name))
-  ) {
-    return err(standardErrors.invalidInput.create());
-  }
-  return ok({ ...body, ...route.parameters });
 };

@@ -15,7 +15,7 @@ import { STANDARD_ERRORS } from '../errors/standard';
 import { TASK_GROUP, TASK_GROUP_DESCRIPTION } from '../execution/tasks';
 import { operationPathParameters } from '../http/paths';
 import { problemType } from '../http/problems';
-import { queryKinds } from '../http/query';
+import { queryFields, readsSingleFields } from '../http/query';
 import { pathParameterSchemas, routeGroup } from '../http/routes';
 import type { TokenPolicy } from '../identity/admission';
 import { refuse } from '../internal/checks';
@@ -323,6 +323,9 @@ const parameter = ({
   return { name, in: location, required, description, ...style, schema };
 };
 
+/** The content of a byte body or of an attachment. */
+const BYTES = { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } };
+
 /**
  * Where an operation's input travels: its path parameters, then a byte body's query and header metadata, a
  * GET's query, or a JSON body without the fields the path carries.
@@ -351,39 +354,23 @@ const requestContract = (
   const properties = input.properties ?? {};
   const required = input.required ?? [];
   const fields = Object.entries(properties).filter(([field]) => !pathNames.has(field));
-  if (http.body === 'bytes') {
-    const metadataParameters = fields.map(([field, schema]) => {
-      const header = http.headers && Object.hasOwn(http.headers, field) ? http.headers[field] : undefined;
-      const metadataParameter = parameter({
+  if (readsSingleFields(http)) {
+    const query = queryFields(op);
+    const headers = http.headers ?? {};
+    const fieldParameters = fields.map(([field, schema]) => {
+      const header = Object.hasOwn(headers, field) ? headers[field] : undefined;
+      return parameter({
         name: header ?? field,
         location: header ? 'header' : 'query',
         required: required.includes(field),
         schema,
+        // A list travels as one comma-separated value, `tags=a,b`, never as a repeated key; a header's always does.
+        style: !header && query.get(field)?.list ? { style: 'form', explode: false } : {},
       });
-      return metadataParameter;
     });
     return {
-      parameters: [...pathParameters, ...metadataParameters],
-      requestBody: {
-        required: true,
-        content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
-      },
-    };
-  }
-  if (http.method === 'GET') {
-    const kinds = queryKinds(op);
-    const queryParameters = fields.map(([field, schema]) =>
-      parameter({
-        name: field,
-        location: 'query',
-        required: required.includes(field),
-        schema,
-        // A list travels as one comma-separated value, `tags=a,b`, never as a repeated key.
-        style: kinds.get(field) === 'list' ? { style: 'form', explode: false } : {},
-      })
-    );
-    return {
-      parameters: [...pathParameters, ...queryParameters],
+      parameters: [...pathParameters, ...fieldParameters],
+      ...(http.body === 'bytes' ? { requestBody: { required: true, content: BYTES } } : {}),
     };
   }
   const body = pathNames.size ? bodyWithoutPathParameters(input, pathNames) : input;
@@ -449,7 +436,7 @@ const successResponse = (
   }
   return {
     description: 'Successful operation.',
-    content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+    content: BYTES,
     headers: {
       ...headers,
       'Content-Type': { schema: { type: 'string' }, description: 'Validated attachment media type.' },
