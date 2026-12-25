@@ -1,8 +1,8 @@
 /**
  * TypeBox's `Value`, as Nube runs it: every module that checks, defaults or decodes a value imports it from
  * here, so TypeBox is configured before its first check. Validation is interpreted, never generated as code at
- * runtime, which Workers refuse and Nube never does; a refusal builds at most the errors it carries; the
- * formats Nube has always checked keep their RFC validators; and a format reads at most 8 KiB of text.
+ * runtime, which Workers refuse and Nube never does; the formats Nube has always checked keep their RFC validators; and
+ * a format reads at most 8 KiB of text.
  */
 import { fullFormats } from 'ajv-formats/dist/formats.js';
 import { Type } from 'typebox';
@@ -14,14 +14,16 @@ import { Value } from 'typebox/value';
 import { isRecord } from '../internal/checks';
 import { mapOf, schemasIn } from './bundle';
 
-/** The most errors one check builds: the field issues an `INVALID_INPUT` failure carries. */
+/** The field issues an `INVALID_INPUT` failure carries at most. */
 export const MAX_ISSUES = 10;
+/** The most errors one check builds, of which a refused union has one for each field of each of its choices. */
+const MAX_ERRORS = 1000;
 /** The longest text a format reads; longer text is refused before its validator runs. */
 const MAX_FORMAT_LENGTH = 8192;
 /** The formats Nube documents, checked by the maintained RFC validators it has always used. */
 const RFC_FORMATS = ['date', 'time', 'date-time', 'email', 'uuid', 'uri'] as const;
 
-Settings.Set({ useAcceleration: false, maxErrors: MAX_ISSUES });
+Settings.Set({ useAcceleration: false, maxErrors: MAX_ERRORS });
 for (const name of RFC_FORMATS) {
   const format = fullFormats[name];
   const validator = typeof format === 'object' && !(format instanceof RegExp) ? format.validate : format;

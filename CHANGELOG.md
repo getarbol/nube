@@ -54,6 +54,12 @@ not read: a client took a map of numbers for one of anything. The value under a 
 Fixed, a key that the pattern of a map refuses, `t.Record(t.String({ pattern: '^note_' }), value)`, answers `INVALID_INPUT` and is
 named. It answered `INTERNAL_ERROR`, and such a map had to write `additionalProperties: false`.
 
+Changed, `INVALID_INPUT` says what to correct inside a union: `/note/title must be string` for a `Nullable(Note)`, `/blocks/0/url must
+be present` for a block whose `kind` is `image`, `/count must be either integer or null`. It said `/note must match a schema in anyOf`,
+or listed the fields of every choice. The log says so too of an answer its `output` refuses.
+
+Fixed, `INVALID_INPUT` names the fields a contract does not declare when a caller sends ten or more of them. It listed none.
+
 Added, an error's `dataSchema` takes its fields alone, as `input` and `output` do: `dataSchema: { issues: FieldIssues }`.
 
 Fixed, `nube check` reads the `events` of an operation as it reads its input and output: it asks for the description of each

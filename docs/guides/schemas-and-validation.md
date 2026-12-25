@@ -44,7 +44,9 @@ another field. Use `t.Omit` to remove fields from a projection. Give a single sh
 `nube check` reports a missing description on public fields. A tool that agents already use may have to keep its published
 texts as they are: `undescribedFields: true` in that operation says that its fields go undescribed on purpose. Input and output are
 checked against the same contracts used to generate OpenAPI. A refused field yields an
-RFC 6901 pointer in `INVALID_INPUT`. Never echo rejected values into that correction.
+RFC 6901 pointer in `INVALID_INPUT`. Never echo rejected values into that correction. In a union it points inside the
+choice the value is meant for, the only one of its type or of its literal: give each object of a union one, such as
+`kind: t.Literal('image')`.
 
 Lists (`ListQuery` and `List`), deletes (`Deleted(NoteId)`) and naming a schema as its type, one PascalCase
 name without a `Schema` suffix that is also its `$id`, follow the [API conventions](../../.agents/skills/nube/references/conventions.md#names). The build refuses

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { schemaOf } from '../../src/core/schemas/contract';
 import { wireInput } from '../../src/core/schemas/input';
 import { decodeInput } from '../../src/core/schemas/validation';
-import { checkSchema, readSchema, t, withDefault } from '../../src/schemas';
+import { checkSchema, Nullable, readSchema, t, withDefault } from '../../src/schemas';
 
 describe('schemas read', () => {
   it('runs the codecs and the refinements of TypeBox', () => {
@@ -63,6 +63,47 @@ describe('the issues of a refused value', () => {
     return decoded.ok ? [] : decoded.error.data.issues.map(({ path, message }) => `${path} ${message}`);
   };
 
+  const closed = { additionalProperties: false };
+  const Status = t.Enum(['open', 'done']);
+  const Note = t.Object({ title: t.String(), status: Status }, closed);
+  const Text = t.Object({ kind: t.Literal('text'), body: t.String(), tone: Status }, closed);
+  const Image = t.Object({ kind: t.Literal('image'), url: t.String() }, closed);
+  const Block = t.Union([Text, Image]);
+  const Color = t.Union([t.Literal('red'), t.Literal('blue')]);
+  const Author = t.Union([t.Object({ id: t.String() }, closed), t.Object({ email: t.String() }, closed)]);
+
+  it.each([
+    [
+      'a wrong field of an object that may be null',
+      Nullable(Note),
+      { title: 1, status: 'open' },
+      '/title must be string',
+    ],
+    ['an undeclared one', Nullable(Note), { title: '', status: 'open', id: '' }, '/id must not be present'],
+    ['a value of neither type', Nullable(Note), 'Milk', ' must be either object or null'],
+    ['a format', Nullable(t.String({ format: 'date' })), 'soon', ' must match format "date"'],
+    ['a value out of a few', Nullable(Status), 'late', ' must be equal to one of the allowed values'],
+    ['literals', Color, 'green', ' must be equal to one of the allowed values'],
+    ['the choice of its kind', Block, { kind: 'image' }, '/url must be present'],
+    [
+      'the choice of its kind, not of another literal',
+      Block,
+      { kind: 'text', body: '', tone: 'late' },
+      '/tone must be equal to one of the allowed values',
+    ],
+    ['a kind no choice has', Block, { kind: 'video' }, '/kind must be equal to one of the allowed values'],
+    ['a union in another', Nullable(Block), { kind: 'image', url: 1 }, '/url must be string'],
+    ['one no kind tells apart', Author, { id: 1 }, ' must match a schema in anyOf'],
+    [
+      'oneOf',
+      t.Unsafe({ oneOf: [Note, t.Null()] }),
+      { title: '', status: '' },
+      '/status must be equal to one of the allowed values',
+    ],
+  ])('point in a union at %s', (_, schema, row, issue) => {
+    expect(issuesOf(t.Object({ rows: t.Array(schema) }), { rows: [row] })).toStrictEqual([`/rows/0${issue}`]);
+  });
+
   it('name in an intersection what is wrong, never the fields beside it', () => {
     const Priced = t.Intersect([
       t.Object({ id: t.String(), quantity: t.Integer() }),
@@ -76,5 +117,14 @@ describe('the issues of a refused value', () => {
       '/lines/0/price must be number',
       '/lines/2/note must not be present',
     ]);
+  });
+
+  it('are at most ten, and name what is wrong however much of it there is', () => {
+    const Order = t.Object({ lines: t.Array(t.Integer()), author: t.Optional(Author) }, closed);
+    const many = Array.from({ length: 2000 }, (_unused, index) => [`field${index}`, index]);
+    expect(issuesOf(Order, { lines: many.map(() => 'one') })).toHaveLength(10);
+    expect(issuesOf(Order, { lines: [], ...Object.fromEntries(many) })).toStrictEqual(
+      Array.from({ length: 10 }, (_unused, index) => `/field${index} must not be present`)
+    );
   });
 });

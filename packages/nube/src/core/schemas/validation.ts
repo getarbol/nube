@@ -7,7 +7,7 @@ import type { TSchema } from 'typebox';
 import { SchemaValidationError } from './input';
 import { decodeIssues, jsonPointer } from './issues';
 import type { StaticDecode } from './json-schema';
-import { DecodeUnsafe, fillDefaults, HasCodec, MAX_ISSUES, Value } from './typebox';
+import { DecodeUnsafe, fillDefaults, HasCodec, Value } from './typebox';
 
 /**
  * Whether a value is a bounded plain JSON tree, which TypeBox's traversals expect and every transport admits:
@@ -101,7 +101,7 @@ export const admitInput = <Schema extends TSchema>(schema: Schema, input: unknow
   try {
     admitted = admitSchema(schema, input);
   } catch (error) {
-    const refused = decodeIssues(error, MAX_ISSUES);
+    const refused = decodeIssues(error);
     if (!refused) {
       throw error;
     }
@@ -124,7 +124,7 @@ export const admitInput = <Schema extends TSchema>(schema: Schema, input: unknow
 
 /**
  * What `checkSchema` answers: the decoded data, `StaticDecode<S>` (which is `Static<S>` unless `S` holds a
- * TypeBox codec), or the error that lists every issue.
+ * TypeBox codec), or the error that lists its first issues.
  */
 export type Checked<S extends TSchema> =
   | { success: true; data: StaticDecode<S>; error?: never }
@@ -133,7 +133,7 @@ export type Checked<S extends TSchema> =
 /**
  * Reads untrusted data — a stored record, a provider or model answer — through its schema: unknown keys
  * dropped from every object that does not admit them, defaults applied, refinements and codecs run. A refusal
- * carries every issue with its path; nothing is coerced. A codec that fails throws what it threw.
+ * carries its first ten issues with their paths; nothing is coerced. A codec that fails throws what it threw.
  */
 export const checkSchema = <S extends TSchema>(schema: S, input: unknown): Checked<S> => {
   try {
