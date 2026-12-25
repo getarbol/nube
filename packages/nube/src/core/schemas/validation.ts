@@ -7,7 +7,7 @@ import type { TSchema } from 'typebox';
 import { SchemaValidationError } from './input';
 import { decodeIssues, jsonPointer } from './issues';
 import type { StaticDecode } from './json-schema';
-import { DecodeUnsafe, HasCodec, MAX_ISSUES, Value } from './typebox';
+import { DecodeUnsafe, fillDefaults, HasCodec, MAX_ISSUES, Value } from './typebox';
 
 /**
  * Whether a value is a bounded plain JSON tree, which TypeBox's traversals expect and every transport admits:
@@ -62,7 +62,7 @@ const admitSchema = <Schema extends TSchema>(
   }
   // `dropUnknown` removes the keys an object does not admit (`additionalProperties: true` keeps them).
   const copy = dropUnknown ? Value.Clean(schema, Value.Clone(input)) : Value.Clone(input);
-  const checked: unknown = Value.Default(schema, copy);
+  const checked = fillDefaults(schema, copy);
   Value.Assert(schema, checked);
   if (!HasCodec(schema)) {
     return { value: checked as StaticDecode<Schema>, checked };

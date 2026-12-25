@@ -34,6 +34,20 @@ describe('schemas read', () => {
     expect(wireInput(t.Object({ q: t.String() }))).toStrictEqual(t.Object({ q: t.String() }));
   });
 
+  it('fills the defaults around a map whose keys follow a pattern, whichever other keys come', () => {
+    const Positions = t.Record(t.String({ pattern: '^note_' }), t.Integer(), { additionalProperties: false });
+    const Page = t.Object({ size: withDefault(t.Integer(), 10) }, { additionalProperties: true });
+    const Query = t.Object({ by: t.Union([Positions, Page]), q: withDefault(t.String(), '') });
+    expect(decodeInput(Query, { by: { note_1: 1 } })).toStrictEqual({
+      ok: true,
+      value: { by: { note_1: 1 }, q: '' },
+    });
+    expect(decodeInput(Query, { by: { cursor: 'c' } })).toStrictEqual({
+      ok: true,
+      value: { by: { cursor: 'c', size: 10 }, q: '' },
+    });
+  });
+
   it('drops unknown keys when reading, refuses them in input and keeps them where the schema admits them', () => {
     const Note = t.Object({ title: t.String() }, { additionalProperties: false });
     expect(readSchema(Note, { title: 'a', extra: 1 })).toStrictEqual({ title: 'a' });

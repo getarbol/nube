@@ -5,8 +5,14 @@
  * formats Nube has always checked keep their RFC validators; and a format reads at most 8 KiB of text.
  */
 import { fullFormats } from 'ajv-formats/dist/formats.js';
+import { Type } from 'typebox';
+import type { TSchema } from 'typebox';
 import { Format } from 'typebox/format';
 import { Settings } from 'typebox/system';
+import { Value } from 'typebox/value';
+
+import { isRecord } from '../internal/checks';
+import { mapOf, schemasIn } from './bundle';
 
 /** The most errors one check builds: the field issues an `INVALID_INPUT` failure carries. */
 export const MAX_ISSUES = 10;
@@ -30,4 +36,33 @@ for (const [name, check] of Format.Entries()) {
   Format.Set(name, (text) => text.length <= MAX_FORMAT_LENGTH && check(text));
 }
 
-export { Value, DecodeUnsafe, HasCodec, AssertError } from 'typebox/value';
+/** Each schema as `Value.Default` takes it, copied once. */
+const fillable = new WeakMap<object, unknown>();
+/**
+ * A schema as `Value.Default` takes it: it reads what a map's other keys hold as a schema, and throws where a boolean says
+ * whether there may be any, which only the check has to know.
+ */
+const toFill = (schema: unknown): unknown => {
+  if (!isRecord(schema)) {
+    return schema;
+  }
+  const known = fillable.get(schema);
+  if (known) {
+    return known;
+  }
+  const { additionalProperties: others } = schema;
+  const isStated = mapOf(schema) !== undefined && typeof others === 'boolean';
+  const changes = {
+    ...schemasIn(schema, toFill),
+    ...(isStated ? { additionalProperties: others ? Type.Unknown() : Type.Never() } : {}),
+  };
+  const copy = Object.keys(changes).length ? Type.With(schema as TSchema, changes) : schema;
+  fillable.set(schema, copy);
+  return copy;
+};
+/** Fills a copy of a value with the defaults its schema declares. */
+export const fillDefaults = (schema: TSchema, copy: unknown): unknown =>
+  Value.Default(toFill(schema) as TSchema, copy);
+
+export { DecodeUnsafe, HasCodec, AssertError } from 'typebox/value';
+export { Value };

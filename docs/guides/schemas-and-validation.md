@@ -64,6 +64,7 @@ the same for `input`, `output`, `events` and the `dataSchema` of an error:
 An object that admits other fields says so with `additionalProperties`: `true`, or the schema of their values. The compiler
 does not see that option, so answer such an object as its `Static` type. One whose keys are the caller's own is a map,
 `t.Record(t.String(), value)`: every value is checked, and OpenAPI and tools say in `additionalProperties` what each key holds.
+With a pattern, `t.Record(t.String({ pattern: '^note_' }), value)`, it takes those keys alone, and names any other it refuses.
 
 ## What is a schema
 

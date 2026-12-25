@@ -164,6 +164,23 @@ describe('an object of a contract', () => {
     expect(Value.Check(contract, { image: { ...image, owner: { id: '', email: '' } } })).toBe(false);
   });
 
+  it("is a map when its keys are the caller's own, at the root too", async () => {
+    const Positions = t.Record(t.String({ pattern: '^note_' }), t.Integer());
+    const contract = {
+      input: Positions,
+      output: t.Record(t.String(), t.Integer()),
+      handler: ({ input }: { input: Record<string, number> }) => ({ ...input, 'two\nlines': 0 }),
+    };
+    expect(await post(contract, { note_1: 1 })).toStrictEqual({
+      status: 200,
+      body: { note_1: 1, 'two\nlines': 0 },
+    });
+    expect((await post(contract, { user_1: 1 })).body).toMatchObject({
+      code: 'INVALID_INPUT',
+      errors: [{ pointer: '/user_1', detail: 'must not be present' }],
+    });
+  });
+
   it('admits other fields when it says so', async () => {
     const Open = t.Object({ id: t.String() }, { additionalProperties: true });
     const answered = await post({ output: { note: Open }, handler: () => ({ note: row }) });

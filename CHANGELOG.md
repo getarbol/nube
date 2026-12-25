@@ -51,6 +51,9 @@ Changed, OpenAPI and tools write a map, `t.Record`, as the standard does: what e
 pattern of its keys, when they have one, in `propertyNames`. Both were in `patternProperties`, which several generators and hosts do
 not read: a client took a map of numbers for one of anything. The value under a key with a line break is checked as any other; it was not.
 
+Fixed, a key that the pattern of a map refuses, `t.Record(t.String({ pattern: '^note_' }), value)`, answers `INVALID_INPUT` and is
+named. It answered `INTERNAL_ERROR`, and such a map had to write `additionalProperties: false`.
+
 Added, an error's `dataSchema` takes its fields alone, as `input` and `output` do: `dataSchema: { issues: FieldIssues }`.
 
 Fixed, `nube check` reads the `events` of an operation as it reads its input and output: it asks for the description of each
