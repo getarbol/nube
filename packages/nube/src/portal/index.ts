@@ -101,6 +101,7 @@ const textOf = (bytes: Uint8Array, contentType: string | null): string => {
 /**
  * Opens a session with a website. Nothing is sent until its first visit.
  *
+ * @see [docs/guides/provider-integrations.md](https://github.com/getarbol/nube/blob/main/docs/guides/provider-integrations.md)
  * @example
  * const { visit } = portalSession({ origin: 'https://portal.acme.example', signal: AbortSignal.timeout(45_000) });
  * await visit('/login');

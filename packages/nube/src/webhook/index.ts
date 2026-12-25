@@ -104,8 +104,21 @@ const jsonOf = (body: Uint8Array): unknown => {
 };
 
 /**
- * Export it as the default of a route outside a version, `routes/hooks/payments.post.ts` for `/hooks/payments`: its
- * sender has no token of yours, and signs what it sends instead.
+ * Receives the events of another service, as the default export of a route outside a version:
+ * `routes/hooks/notes.post.ts` answers `/hooks/notes`. The sender has no token of yours, and signs what it sends
+ * instead.
+ *
+ * @see [docs/guides/webhooks.md](https://github.com/getarbol/nube/blob/main/docs/guides/webhooks.md)
+ * @example
+ * // routes/hooks/notes.post.ts
+ * export default webhook({
+ *   secret: (env) => env.NOTES_WEBHOOK_SECRET,
+ *   event: t.Object({ type: t.String(), noteId: t.String() }),
+ *   async handle({ event, id }, env) {
+ *     await acceptDelivery(env, id, event);
+ *     return new Response(null, { status: 204 });
+ *   },
+ * });
  */
 export const webhook =
   <E = RegisteredEnv, S extends TSchema = TSchema>(options: WebhookOptions<E, S>) =>

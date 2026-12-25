@@ -53,6 +53,7 @@ const keyOf = async (secret: Secret): Promise<CryptoKey> => {
 /**
  * Encrypts a credential for its owner. The text differs each time, also for the same credential.
  *
+ * @see [docs/guides/encryption.md](https://github.com/getarbol/nube/blob/main/docs/guides/encryption.md)
  * @example
  * const token = await encrypt(input.token, { key: env.CREDENTIALS_KEY, owner: auth.organizationId });
  */
@@ -70,8 +71,9 @@ export const encrypt = async (
  * The credential `encrypt` was given. It throws when no key opens the text or it belongs to another: a stored credential
  * that does not open is a fault to look at, never an empty one.
  *
+ * @see [docs/guides/encryption.md](https://github.com/getarbol/nube/blob/main/docs/guides/encryption.md)
  * @example
- * const token = await decrypt(connection.token, { key: env.CREDENTIALS_KEY, owner: connection.organizationId });
+ * const token = await decrypt(row.token, { key: env.CREDENTIALS_KEY, owner: row.organizationId });
  */
 export const decrypt = async (
   /** What `encrypt` answered, as it was stored. */

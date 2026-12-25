@@ -35,8 +35,9 @@ export type SchemaInput<S extends TSchema, Depth extends unknown[] = []> = Depth
 /**
  * The schema with a default, which its type knows: the caller may leave the field out, and the handler always receives it.
  *
+ * @see [docs/guides/schemas-and-validation.md](https://github.com/getarbol/nube/blob/main/docs/guides/schemas-and-validation.md#defaults-codecs-and-rules-of-your-own)
  * @example
- * status: withDefault(NoteStatus, 'open'),
+ * const input = { status: withDefault(NoteStatus, 'open') };
  */
 export const withDefault = <S extends TSchema, const D>(
   /** The field's schema. */

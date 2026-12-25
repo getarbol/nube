@@ -329,7 +329,16 @@ const checkStated = (dictionary: Readonly<Record<string, Localized>>): void => {
   }
 };
 
-/** A catalog of the application's own errors besides the standard ones, by code. */
+/**
+ * A catalog of the application's own errors besides the standard ones, by code.
+ *
+ * @see [docs/reference/standard-errors.md](https://github.com/getarbol/nube/blob/main/docs/reference/standard-errors.md)
+ * @example
+ * // errors.ts
+ * export default defineErrors({
+ *   NOTE_NOT_FOUND: { status: 404, message: 'This note is unavailable. Return to the list and select another note.' },
+ * });
+ */
 export const defineErrors = <const D extends Record<string, Localized>>(
   dictionary: D &
     // A name is a code here, so those of the standard errors are taken too.

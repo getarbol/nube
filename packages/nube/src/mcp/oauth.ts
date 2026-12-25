@@ -348,7 +348,20 @@ const authenticate = (
   }
 };
 
-/** Creates the OAuth client a service connects to external MCP servers with. */
+/**
+ * The OAuth client a service connects to external MCP servers with: it finds who authorizes each server, sends the
+ * person there, and renews what they allowed.
+ *
+ * @see [docs/guides/mcp.md](https://github.com/getarbol/nube/blob/main/docs/guides/mcp.md#connect-to-external-mcp-servers)
+ * @example
+ * const oauth = createMcpOAuth({ fetch, storage, redirectUrl, clientMetadata: { client_name: 'Notebook' } });
+ * // In a route of the person who connects the server, which then sends their browser there:
+ * const { authorizationUrl } = await oauth.authorize({ connection, serverUrl, initiator: principal.actorId });
+ * // In the route that receives the redirect's query, called with that same person's token:
+ * await oauth.complete(callback, principal.actorId);
+ * // Before each request to that server:
+ * const token = await oauth.accessToken(connection, serverUrl);
+ */
 export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
   const { fetch: fetchFn, storage, clientMetadata, clientMetadataUrl } = options;
   const redirectUrl = secureUrl(options.redirectUrl, 'The redirect URL').href;

@@ -136,11 +136,12 @@ const connectionOf = (
 /**
  * What organizations connected at one provider.
  *
- * ```ts
+ * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md)
+ * @example
+ * // lib/connections.ts
  * export const connections = workosConnections({ provider: 'acme', apiKey: (env) => env.WORKOS_API_KEY });
  * // In a handler that lists CONNECTION_NOT_FOUND and CONNECTION_REQUIRED in its errors:
  * const connection = await connections.of(env, principal.organizationId).choose(input.connectionId, errors);
- * ```
  */
 export const workosConnections = <E = RegisteredEnv>({
   provider,
@@ -264,7 +265,8 @@ export interface WorkosLogins<E, L extends TSchema> {
  * of the connection. `VerifiedLogin` is the output of the operation that proves a login, and `verified` its answer: the
  * service that connects the account seals it as it is.
  *
- * ```ts
+ * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md)
+ * @example
  * // lib/logins.ts
  * export const logins = workosLogins({
  *   provider: 'acme',
@@ -276,7 +278,6 @@ export interface WorkosLogins<E, L extends TSchema> {
  * // In a handler:
  * const own = logins.of(env, principal.organizationId);
  * const sealed = await own.login(await own.choose(input.connectionId, errors));
- * ```
  */
 export const workosLogins = <L extends TSchema, E = RegisteredEnv>(
   options: WorkosLoginsOptions<E, L>

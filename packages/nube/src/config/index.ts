@@ -54,6 +54,17 @@ const presets = async (): Promise<Pick<UserConfig, 'fmt' | 'lint'>> => {
  * Configures a Nube project. `vp dev`, `vp build` and `vp test` get TanStack Router, React and Cloudflare's
  * Vite plugin, with the Worker these options describe; `vp check`, `vp lint` and `vp fmt` read their settings
  * without loading any of them.
+ *
+ * @see [docs/reference/configuration.md](https://github.com/getarbol/nube/blob/main/docs/reference/configuration.md)
+ * @example
+ * // nube.config.ts
+ * export default defineConfig({
+ *   name: 'notebook',
+ *   compatibilityDate: '2026-12-01',
+ *   origin: 'https://notebook.example.com',
+ *   tokens: { issuer: 'https://auth.example.com' },
+ *   env: { DATABASE: bindings.hyperdrive({ id: 'YOUR_HYPERDRIVE_ID' }) },
+ * });
  */
 export const defineConfig = ({ vite = {}, ...options }: NubeConfig): ViteUserConfigFnPromise =>
   defineViteConfig(async () => {

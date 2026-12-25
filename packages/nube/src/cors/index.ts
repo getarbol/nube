@@ -7,6 +7,7 @@ export type { CorsOptions } from '../core/http/cors';
 /**
  * Wraps a `fetch` handler: it answers the browser's preflight and adds the headers of the policy to each response.
  *
+ * @see [docs/guides/cors.md](https://github.com/getarbol/nube/blob/main/docs/guides/cors.md)
  * @example
  * export default { fetch: cors({ origin: ['https://app.example.com'] })(handler) };
  */

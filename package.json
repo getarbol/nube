@@ -8,7 +8,7 @@
   "type": "module",
   "scripts": {
     "build": "bun scripts/prepare-package.ts && vp run --filter './packages/*' build",
-    "typecheck": "vp run --filter './packages/*' typecheck && tsc -p scripts",
+    "typecheck": "bun scripts/check-comments.ts && vp run --filter './packages/*' typecheck && tsc -p scripts",
     "check": "vp run typecheck && vp check",
     "fix": "vp check --fix",
     "test": "vp run -r test",

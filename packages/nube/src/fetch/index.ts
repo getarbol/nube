@@ -229,6 +229,7 @@ const answerOf = async (
  * A `fetch` for one service. It never repeats a call and never follows a redirect, which would carry the credential to
  * another address.
  *
+ * @see [docs/guides/calling-services.md](https://github.com/getarbol/nube/blob/main/docs/guides/calling-services.md)
  * @example
  * const acme = createFetch({ origin: 'https://api.acme.example', headers: { authorization: `Bearer ${key}` } });
  * const { claims } = await acme(`/v2/members/${encodeURIComponent(memberId)}/claims`, { answer: AcmeClaims });

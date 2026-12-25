@@ -25,7 +25,7 @@ const access = defineAccess({
 });
 declare global {
   interface NubeRegister {
-    env: { WORKOS_API_KEY: string };
+    env: ExampleEnv;
     access: typeof access;
   }
 }

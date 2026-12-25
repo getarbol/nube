@@ -20,6 +20,11 @@ interface AuthJwtOptions {
 /**
  * The `principal` of a `verifier.ts` whose tokens name the person, the organization and the scopes by their usual claims:
  * it refuses those of another application, or without an organization.
+ *
+ * @see [docs/guides/authentication-and-scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#require-an-organization-or-certain-clients)
+ * @example
+ * // verifier.ts
+ * export default defineAuth({ principal: authJwt({ requireOrganization: true, clients: ['client_web'] }) });
  */
 export const authJwt = (options: AuthJwtOptions = {}) => {
   const clients = options.clients && new Set(options.clients);

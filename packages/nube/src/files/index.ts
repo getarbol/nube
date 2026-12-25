@@ -92,15 +92,18 @@ const headersOf = (stored: R2Object): Headers => {
 /**
  * Private files read through links that expire.
  *
+ * @see [docs/guides/files.md](https://github.com/getarbol/nube/blob/main/docs/guides/files.md)
  * @example
  * // lib/files.ts
- * export const files = privateFiles<Env>({
- *   buckets: (env) => ({ media: env.MEDIA }),
+ * export const files = privateFiles({
+ *   buckets: (env) => ({ attachments: env.ATTACHMENTS }),
  *   secret: (env) => env.FILES_SECRET,
  *   url: (env) => `${env.ORIGIN}/files`,
  * });
  * // routes/files.get.ts
- * export { default } from '#lib/files';
+ * export default files.serve;
+ * // In a handler that has checked who asks:
+ * const link = await files.link(env, { bucket: 'attachments', key: note.fileKey }, { expiresIn: 60 });
  */
 export const privateFiles = <E = RegisteredEnv>({
   buckets,

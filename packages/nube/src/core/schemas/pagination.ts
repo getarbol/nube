@@ -123,9 +123,9 @@ const LIST_FIELDS = ['limit', 'startingAfter', 'endingBefore'] as const;
  * refused as invalid input before the handler runs, and the id is declared once for the resource, its routes
  * and its lists. A filter named like a list field throws a TypeError.
  *
+ * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
  * @example
- * input: ListQuery(NoteId, { status: t.Optional(NoteStatus) }),
- * input: ListQuery(NoteId, {}, { maximum: 20 }),
+ * const input = ListQuery(NoteId, { status: t.Optional(NoteStatus) }, { maximum: 20 });
  */
 export const ListQuery = <
   Id extends IdKind<string> | TSchema,
@@ -188,8 +188,9 @@ export interface List<Item> {
  * and no `$id` given, or any other name, throws a TypeError. Each list has its own name: a build refuses two
  * different shapes under one `$id`.
  *
+ * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
  * @example
- * output: List(Note), // NoteList
+ * const output = List(Note); // NoteList
  */
 export const List = <Item extends TSchema>(
   /** The schema of one item, which has a name of its own. */
@@ -243,6 +244,7 @@ const readsBackward = (query: ListQuery<string>) =>
  * items after that id in the list's order and `endingBefore` the items before it; both together, the items
  * between them. The ids need not belong to a stored item, so a page asked after a deleted item still answers.
  *
+ * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
  * @example
  * const range = listRange(query);
  * const rows = await db.query.notes.findMany({
@@ -250,7 +252,7 @@ const readsBackward = (query: ListQuery<string>) =>
  *   orderBy: { id: range.order },
  *   limit: range.limit,
  * });
- * return listOf(rows, query);
+ * const page = listOf(rows, query);
  */
 export const listRange = <Id extends string>(
   /** What the caller asked, as the handler received it. */

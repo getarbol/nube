@@ -549,7 +549,23 @@ export interface FolderMiddleware<C = RegisteredContext> {
     next: <D extends object>(fields: D) => Promise<Continued<D>>
   ) => Promise<Continued<object>>;
 }
-/** Declares, as the default export of a `_middleware.ts`, what runs around every operation under its folder. */
+/**
+ * Declares, as the default export of a `_middleware.ts`, what runs around every operation under its folder.
+ *
+ * @see [.agents/skills/nube/references/routes.md](https://github.com/getarbol/nube/blob/main/.agents/skills/nube/references/routes.md)
+ * @example
+ * // routes/v1/notes/$noteId/_middleware.ts
+ * export default defineMiddleware({
+ *   errors: ['NOTE_NOT_FOUND'],
+ *   async handler({ auth, db, input, errors }, next) {
+ *     const note = await findNote(db, auth.organizationId, input.noteId);
+ *     if (!note) {
+ *       throw errors.NOTE_NOT_FOUND();
+ *     }
+ *     return await next({ note });
+ *   },
+ * });
+ */
 export const defineMiddleware = <const M extends FolderMiddleware>(
   middleware: M & FolderMiddleware & OnlyFieldsOf<FolderMiddleware, M>
 ): M => {
@@ -574,11 +590,12 @@ export const routeDeclarations = <D extends object>(): DeclareRoute<RegisteredCo
  * Declares, as the default export of a file in `routes/v1/`, the route that file is: its contract and the handler that
  * answers it. The file names its path and method; `mcp` makes the same operation a tool.
  *
+ * @see [docs/guides/api-first.md](https://github.com/getarbol/nube/blob/main/docs/guides/api-first.md#1-write-the-contract)
  * @example
  * export default defineHandler({
  *   description: 'Find one note.',
  *   permissions: [Scope.NOTES_READ],
- *   input: { noteId: NoteId },
+ *   input: { noteId: NoteId.schema },
  *   output: Note,
  *   errors: ['NOTE_NOT_FOUND'],
  *   handler: ({ auth, db, input }) => findNote(db, auth.organizationId, input.noteId),
@@ -633,7 +650,22 @@ interface ToolContract<I, O, F, E, Handler>
 /** A tool's handler, with the context and the errors of its contract. */
 type ToolHandler<I, O, F, E> = RouteHandler<RegisteredContext, I, O, ToolFields<F, E>>;
 
-/** A standalone tool takes its public name from its file. Use a route's mcp field to share HTTP. */
+/**
+ * Declares, as the default export of a file in `mcp/tools/`, a tool that only MCP serves. Its file names it:
+ * `find-notes.ts` is `find_notes`. For one that HTTP serves too, state `mcp` in its route.
+ *
+ * @see [docs/guides/mcp.md](https://github.com/getarbol/nube/blob/main/docs/guides/mcp.md#give-agents-a-standalone-tool)
+ * @example
+ * // mcp/tools/find-notes.ts
+ * export default defineTool({
+ *   description: 'Find the notes that mention a text.',
+ *   effect: 'read',
+ *   permissions: [Scope.NOTES_READ],
+ *   input: { text: t.String({ description: 'What the notes mention.' }) },
+ *   output: List(Note),
+ *   handler: ({ auth, db, input }) => findNotes(db, auth.organizationId, input.text),
+ * });
+ */
 export function defineTool<
   const E extends OperationShape['effect'],
   O extends SchemaOrFields = never,
@@ -669,7 +701,14 @@ export interface ContextDeclaration<D, E = RegisteredEnv> {
   readonly prepare: (args: ContextArguments<E>) => D | Promise<D>;
 }
 
-/** Declares, as `context.ts`'s default export, what every handler receives besides the invocation. */
+/**
+ * Declares, as `context.ts`'s default export, what every handler receives besides the invocation.
+ *
+ * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#give-every-handler-a-db)
+ * @example
+ * // context.ts
+ * export default defineContext(({ env }) => ({ db: database(env.DATABASE) }));
+ */
 export const defineContext = <D extends object>(
   prepare: (args: ContextArguments) => D | Promise<D>
 ): ContextDeclaration<D> => {
@@ -710,6 +749,16 @@ const AUTH_FIELDS: ReadonlySet<string> = new Set([
  * issued it and answers the caller or `null`. The issuer, its
  * keys and the audience stay in configuration: any of them here throws a TypeError rather than overriding it. A package
  * that several projects share names the environment it reads: `defineAuth<IdentityEnv>(…)`.
+ *
+ * @see [docs/guides/authentication-and-scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#map-another-issuers-claims)
+ * @example
+ * // verifier.ts
+ * export default defineAuth({
+ *   principal(claims) {
+ *     const caller = principalOf(claims);
+ *     return caller && typeof claims.tenant === 'string' ? { ...caller, organizationId: claims.tenant } : null;
+ *   },
+ * });
  */
 export const defineAuth = <E = RegisteredEnv, const A extends AuthOptions<E> = AuthOptions<E>>(
   auth: A & OnlyFieldsOf<AuthOptions, A>

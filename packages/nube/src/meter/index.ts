@@ -44,6 +44,20 @@ const FEATURE = /^[A-Za-z][\w.:-]{0,63}$/;
  * `send` forwards each call's usage after the response, `check` answers whether an organization can spend
  * before a call runs, `onEvent` enriches or drops each event, `enabled` turns the meter off per env, and
  * `onCheckError` says what a call does when `check` fails. Any other field throws a TypeError.
+ *
+ * @see [docs/guides/metering.md](https://github.com/getarbol/nube/blob/main/docs/guides/metering.md)
+ * @example
+ * // meter.ts
+ * export default defineMeter({
+ *   features: ['lookups', 'ai_tokens'],
+ *   async send(events, env) {
+ *     const headers = { authorization: `Bearer ${env.METER_KEY}`, 'content-type': 'application/json' };
+ *     const { ok } = await fetch(env.METER_URL, { method: 'POST', headers, body: JSON.stringify(events) });
+ *     if (!ok) {
+ *       throw new Error('The meter took no usage.');
+ *     }
+ *   },
+ * });
  */
 export const defineMeter = <E = RegisteredEnv, const F extends string = string>(
   meter: MeterModule<E, F>

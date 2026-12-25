@@ -53,11 +53,11 @@ export const fetchOf =
  * An issuer, named exactly as `tokens.issuer` or `verifier.ts` names it. `jwksUri` is for a project that states where
  * the keys are, if it is not `<issuer>/.well-known/jwks.json`; otherwise the issuer's metadata says it.
  *
- * ```ts
+ * @see [docs/guides/authentication-and-scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#verify-a-token-yourself)
+ * @example
  * const issuer = createTestIssuer('https://auth.example.test');
  * vi.stubGlobal('fetch', issuer.fetch());
  * const token = issuer.sign({ sub: 'user_1', client_id: 'client_web', aud: 'https://notes.example.test/api' });
- * ```
  */
 export const createTestIssuer = (
   issuer: string,

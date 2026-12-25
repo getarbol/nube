@@ -106,12 +106,12 @@ const featureEntries = (features: unknown): (readonly [string, string])[] => {
  * `'calendar-sync'`, typed as that literal, and `resolve` says where the answer comes from. A route requires
  * one with `requires: Feature.CALENDAR_SYNC`; a handler asks with `features.has(Feature.ANALYTICS)`.
  *
- * ```ts
+ * @see [docs/guides/features.md](https://github.com/getarbol/nube/blob/main/docs/guides/features.md)
+ * @example
  * export const Feature = defineFeatures({
  *   features: { ANALYTICS: 'analytics', CALENDAR_SYNC: 'calendar-sync' },
  *   resolve: fromClaims,
  * });
- * ```
  */
 export const defineFeatures = <const F extends Record<string, string>, E = RegisteredEnv>(
   config: FeatureConfig<F, E> & {

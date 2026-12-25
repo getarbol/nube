@@ -180,13 +180,13 @@ const entryScopes = (name: string, value: unknown): (readonly [string, string])[
  * scope of its own, `NOTES_READ_OWN: 'notes:read:own'`. Values are lowercase kebab-case and the namespace is
  * added in front. The issuer grants the full scope; the framework keeps no list of them.
  *
- * ```ts
+ * @see [docs/guides/scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/scopes.md)
+ * @example
  * export const Scope = defineScopes('notebook', {
  *   notes: ['read', 'write', 'delete'],
  *   'care-plans': ['read', 'write', 'approve'],
  *   NOTES_READ_OWN: 'notes:read:own',
  * });
- * ```
  */
 export const defineScopes = <
   const N extends string,

@@ -29,6 +29,15 @@ export interface TestHandlerOptions<E> extends HttpOptions<E> {
 /**
  * The API as `createHttpHandler` serves it, for tests: each synthetic token's claims come from `verify`
  * instead of the issuer's keys, and every other check runs as in production.
+ *
+ * @see [.agents/skills/nube/references/testing.md](https://github.com/getarbol/nube/blob/main/.agents/skills/nube/references/testing.md)
+ * @example
+ * const handler = createTestHandler(app, {
+ *   ...worker.http,
+ *   verify: async (token) => ({ sub: 'user_1', client_id: 'client_web', org_id: 'org_1', scope: token }),
+ * });
+ * const headers = { authorization: `Bearer ${Scope.NOTES_READ}` };
+ * const response = await handler(new Request('https://notes.example.test/api/v1/notes', { headers }), env);
  */
 export const createTestHandler = <E, C, O extends Record<string, OperationShape>>(
   /** The project's `application`, or what `.build()` answered. */

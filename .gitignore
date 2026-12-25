@@ -19,3 +19,5 @@ packages/create-nube/LICENSE
 .tanstack/
 
 app/routeTree.gen.ts
+
+packages/nube/tests/types/.examples/

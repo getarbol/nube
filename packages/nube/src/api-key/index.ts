@@ -26,8 +26,13 @@ export interface ApiKeyOptions<E> {
 }
 
 /**
- * Build the apiKey callback for defineAuth. Only positive grants are cached, never the plaintext key. The caller presented
- * an `api_key`, unless `verify` says what else it is.
+ * The `apiKey` of a `verifier.ts` over a function that says whose key it is. A caller has presented an `api_key`,
+ * unless `verify` says what else it is. Only a grant is kept, never a refusal, under a digest of the key.
+ *
+ * @see [docs/guides/authentication-and-scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#admit-an-api-key)
+ * @example
+ * // verifier.ts
+ * export default defineAuth({ apiKey: apiKey({ prefix: 'sk_', verify: (key, env) => findKey(env.DATABASE, key) }) });
  */
 export const apiKey = <E = RegisteredEnv>({ prefix = '', verify, cacheTtlMs = 0 }: ApiKeyOptions<E>) => {
   checkCacheTtl('apiKey', cacheTtlMs);

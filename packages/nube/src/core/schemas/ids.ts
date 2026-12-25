@@ -141,6 +141,7 @@ export const timeOrderedUuid = (): string => suffixToUuid(newSuffix());
  * One kind of id, named by its prefix: lowercase letters and inner underscores, at most 63 characters, such as
  * `note` or `invoice_line`. Define each kind once, beside the resource it names.
  *
+ * @see [docs/guides/ids.md](https://github.com/getarbol/nube/blob/main/docs/guides/ids.md)
  * @example
  * export const NoteId = defineId('note');
  * const id = NoteId.create(); // 'note_01jfw8c3zqe5s9t0hbg2mz8x4k'
