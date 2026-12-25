@@ -36,22 +36,29 @@ decisions:
    `app/routes/__root.tsx`. Nube guards no browser route: the API checks every call.
 2. Declare the router context once in `app/routes/__root.tsx`: `api: Api` from `#nube/client`
    and the `queryClient`. Keep domain components under `app/features/`.
-3. In `app/main.tsx` create the typed client, the query cache and the router once, register the
-   router type and mount them. The client is generated at `.nube/client.ts` for a web project
-   only.
+3. `app/main.tsx` makes the typed client, the query cache and the router inside `Authenticated`, so
+   each person in each organization has their own. Never move them to the top of a module. The client
+   is generated at `.nube/client.ts` for a web project only.
 
 ## Sign people in
 
-`getAccessToken` is where the app plugs in its identity provider's browser SDK; every API call
-sends what it returns as a bearer. Return an access token for the API's audience at the origin the
-app is served from, `<origin>/api` by default, so a Preview asks for its own URL, and `null` when nobody
-is signed in. After the API refuses a token the client asks once more, with `forceRefresh: true`, and
-sends the call again: answer a new token then, and never write a retry on 401 of your own. See
-[identity](identity.md). The starter returns `import.meta.env.VITE_DEVELOPMENT_TOKEN`, which
-`nube init` writes to the ignored `.env.development.local` and the Worker admits only on
-localhost under `vp dev`. A `VITE_` variable ships in the browser bundle: keep server credentials
-out of browser code, HTML, public assets and client-exposed variables. Register the app's exact
-HTTPS origin and redirect URI with your identity provider for each environment.
+`app/auth.tsx` is the only file that knows the identity provider, and exports `Authenticated`,
+`getAccessToken` and `useSession` for all of them. To add or change the provider, replace that file with
+the one in its [guide](https://github.com/getarbol/nube/blob/main/docs/guides/identity-providers.md) and leave
+the pages alone: they read who is signed in from `useSession`. The starter's knows only the developer of
+`vp dev`, and signs nobody in once it is built.
+
+- Every API call sends what `getAccessToken` returns as a bearer: an access token for the API's audience at
+  the origin the app is served from, `<origin>/api` by default, so a Preview asks for its own URL, and
+  `null` when nobody is signed in. It never redirects, since a preload calls it. See [identity](identity.md).
+- After the API refuses a token the client asks once more, with `forceRefresh: true`, and sends the call
+  again: answer a new token then, and never write a retry on 401 of your own.
+- When the session has ended, calls fail with `UNAUTHORIZED`: offer a reload there, which signs the person in
+  and comes back to the page.
+- A `VITE_` variable ships in the browser bundle: keep server credentials out of browser code, HTML, public
+  assets and client-exposed variables. `VITE_DEVELOPMENT_TOKEN`, in the ignored `.env.development.local`, is
+  admitted only on localhost under `vp dev`.
+- Register the app's exact HTTPS origin and redirect URI with your identity provider for each environment.
 
 ## Keep the Worker's paths and headers
 
@@ -94,9 +101,9 @@ export const Route = createFileRoute('/notes/$id')({
 Here `$id` is the browser route parameter. Map it to the operation's `noteId` explicitly.
 The server enforces every action: a call without the scope fails with 403 and the page
 renders that failure. To hide an edit control, compare the scopes your identity provider's
-SDK reports with `api.notes.update.permissions` and `scopeMatch`. When the person or the
-organization changes, clear the query cache and reload the router so data cannot leak
-across identities.
+SDK reports with `api.notes.update.permissions` and `scopeMatch`. Keep what a person read in the
+query cache alone: `Authenticated` starts it again for another person or organization, and nothing
+does that for a module's variable or `localStorage`.
 
 - For lists use the generated `infiniteQueryOptions` in loader and component. Keep search,
   filters and selection in the URL when safe to share. Never put sensitive values there.

@@ -55,9 +55,8 @@ to `errors.ts`.
 
 The app opens under `vp dev` with no identity provider. The creator, or the first `vp dev` of a clone, writes one random
 development token: `.dev.vars` holds it as `DEVELOPMENT_TOKEN` for the Worker, and
-`.env.development.local` as `VITE_DEVELOPMENT_TOKEN` for the app, whose `getAccessToken` in
-`app/main.tsx` returns it. Git ignores both files. The token works only for a loopback host in
-development, with every scope the project declares.
+`.env.development.local` as `VITE_DEVELOPMENT_TOKEN` for the app, which `app/auth.tsx` reads. Git ignores both files. The
+token works only for a loopback host in development, with every scope the project declares.
 
 For local API work, use the same token as a bearer token. Read `/api/llms.txt` to find the
 operation page and `/api/openapi.json` for the contract of the routes that say `openapi: true`;
@@ -72,9 +71,9 @@ origin: 'https://notebook.example.com',
 tokens: { issuer: 'https://auth.example.com' },
 ```
 
-Grant the scope named in `auth.ts` in your identity provider, and return its access token from
-`getAccessToken`. See [authentication and scopes](guides/authentication-and-scopes.md) and
-[web apps](guides/web-apps.md). Keep secret values out of shell history and Git.
+Grant the scope named in `auth.ts` in your identity provider, and replace `app/auth.tsx` with the file that signs people in
+there: until then a built app signs nobody in. See [authentication and scopes](guides/authentication-and-scopes.md) and
+[web apps](guides/web-apps.md#sign-people-in). Keep secret values out of shell history and Git.
 
 Use `--no-web` for an API alone and `--no-mcp` to leave out the agent transport.
 See [project structure](../.agents/skills/nube/references/project.md) for the files to keep under version control.

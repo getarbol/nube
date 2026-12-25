@@ -50,7 +50,8 @@ notebook/
   index.html                   browser shell when a web app exists
   public/_headers              response headers of the web app's static assets
   app/
-    main.tsx                   API client, query cache and router
+    main.tsx                   API client, query cache and router, one of each for the person signed in
+    auth.tsx                   who signs people in: the only file that knows the identity provider
     routeTree.gen.ts           written by the router plugin
     routes/__root.tsx
     routes/notes/$id.tsx

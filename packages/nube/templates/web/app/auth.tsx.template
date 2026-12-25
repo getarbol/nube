@@ -1,0 +1,28 @@
+/**
+ * Who uses the app: the only file of `app/` that knows the identity provider. This one has none: under `vp dev` everybody
+ * is the local developer, and a built app signs nobody in. Replace it with your provider's, which exports the same three
+ * names: https://github.com/getarbol/nube/blob/main/docs/guides/web-apps.md#sign-people-in
+ */
+import type { ReactNode } from 'react';
+
+/** The token `nube init` wrote to `.env.development.local`, which Git ignores. No build carries it. */
+const developer: unknown = import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN;
+
+/** The access token of one call, or null when nobody is signed in. */
+export const getAccessToken = (): Promise<string | null> =>
+  Promise.resolve(typeof developer === 'string' ? developer : null);
+
+/** Who is signed in and how they leave, for what is inside `Authenticated`. */
+export const useSession = (): {
+  userId: string;
+  organizationId: string | null;
+  signOut: () => Promise<void>;
+} => ({ userId: 'local-developer', organizationId: 'local-development', signOut: async () => {} });
+
+/** Shows the app to a person who can call the API, and signs anyone else in. */
+export const Authenticated = ({ children }: { children: ReactNode }) =>
+  typeof developer === 'string' ? (
+    children
+  ) : (
+    <p>Nobody can sign in yet: app/auth.tsx has no identity provider.</p>
+  );

@@ -5,6 +5,12 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Changed, the starter signs people in from one file, `app/auth.tsx`. It exports `Authenticated`, `getAccessToken` and `useSession`,
+the same three for every identity provider, so a project changes provider there and no page notices. `app/main.tsx` makes the client,
+the query cache and the router inside `Authenticated`, so each person in each organization has their own, and a page the browser kept
+for Back starts again for whoever is signed in by then. No build carries the development token. A project created before
+keeps working: to have the same, take both files from [Sign people in](docs/guides/web-apps.md#sign-people-in).
+
 Added, the browser client renews a token the API refuses. `getAccessToken` receives `{ forceRefresh: true }`, once for every call
 refused meanwhile, and each call is sent once more with the new token, a write too: Nube refuses a token before the operation runs.
 It may also answer `null` when nobody is signed in, and the call fails with `UNAUTHORIZED` and sends nothing. A function that takes

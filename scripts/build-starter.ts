@@ -5,7 +5,7 @@
  */
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -122,14 +122,22 @@ export const logins = workosLogins({
   const typecheck = (...flags: string[]) =>
     execFileSync(join(cwd, 'node_modules/.bin/tsc'), ['-p', '.', ...flags], { cwd, stdio: 'inherit' });
   typecheck();
+  const developmentToken = 'a-developer-is-somebody-under-vp-dev-alone';
   execFileSync(join(cwd, 'node_modules/.bin/vp'), ['build', '--mode', 'preview'], {
     cwd,
     stdio: 'inherit',
-    env: { ...process.env, CLOUDFLARE_PREVIEW_BUILD: 'true' },
+    env: { ...process.env, CLOUDFLARE_PREVIEW_BUILD: 'true', VITE_DEVELOPMENT_TOKEN: developmentToken },
   });
-  const output = JSON.parse(readFileSync(join(cwd, '.cloudflare/output/v1/config.json'), 'utf-8'));
+  const built = join(cwd, '.cloudflare/output/v1');
+  const output = JSON.parse(readFileSync(join(built, 'config.json'), 'utf-8'));
   assert.equal(output.buildContext.isPreview, true);
   assert.equal(output.buildContext.mode, 'preview');
+  // A build signs nobody in as the local developer, whatever its environment holds.
+  const assets = readdirSync(built, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.js'))
+    .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf-8'));
+  assert.ok(assets.some((text) => text.includes('Nobody can sign in yet')));
+  assert.ok(!assets.some((text) => text.includes(developmentToken)));
   // What a person starts a resource from compiles, passes the lint and the formatter, and describes itself, as it is.
   const taskList = '/v1/task-lists/$listId';
   for (const [method, path] of [

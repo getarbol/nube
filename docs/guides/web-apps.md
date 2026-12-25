@@ -24,40 +24,72 @@ export default defineConfig({
 });
 ```
 
-The starter includes `index.html`, `app/main.tsx`, the routes under `app/routes/`, `public/_headers` and
-`public/favicon.svg`, which is also the service's icon. `app/main.tsx` creates the typed client, the query
-cache and the router once:
+The starter includes `index.html`, `app/main.tsx`, `app/auth.tsx`, the routes under `app/routes/`, `public/_headers` and
+`public/favicon.svg`, which is also the service's icon. `app/main.tsx` makes the typed client, the query cache and the
+router for the person signed in:
 
 ```tsx
 // app/main.tsx
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
+import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { createClient } from '#nube/client';
 
+import { Authenticated, getAccessToken } from './auth';
 import { routeTree } from './routeTree.gen';
 
-const queryClient = new QueryClient();
-const api = createClient({ queryClient, getAccessToken });
-const router = createRouter({ routeTree, context: { api, queryClient }, defaultPreload: 'intent' });
+/** What one person in one organization uses. It is made inside `Authenticated`, so nobody finds what another read. */
+const createApp = () => {
+  const queryClient = new QueryClient();
+  const api = createClient({ queryClient, getAccessToken });
+  const router = createRouter({ routeTree, context: { api, queryClient }, defaultPreload: 'intent' });
+  return { queryClient, router };
+};
 
 declare module '@tanstack/react-router' {
   interface Register {
-    router: typeof router;
+    router: ReturnType<typeof createApp>['router'];
   }
 }
+
+const App = () => {
+  const [{ queryClient, router }] = useState(createApp);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
+};
+
+// A browser keeps the page it leaves, for Back. It keeps this one hidden, and starts it again for whoever is signed in by then.
+window.addEventListener('pagehide', ({ persisted }) => {
+  if (persisted) {
+    document.documentElement.style.display = 'none';
+  }
+});
+window.addEventListener('pageshow', ({ persisted }) => {
+  if (persisted) {
+    location.reload();
+  }
+});
 
 const root = document.querySelector('#root');
 if (!root) {
   throw new TypeError('index.html needs a #root element.');
 }
 createRoot(root).render(
-  <QueryClientProvider client={queryClient}>
-    <RouterProvider router={router} />
-  </QueryClientProvider>
+  <StrictMode>
+    <Authenticated>
+      <App />
+    </Authenticated>
+  </StrictMode>
 );
 ```
+
+`createApp` runs inside `Authenticated`, so each person in each organization has a cache of their own. Never make the cache,
+the client or the router at the top of a module, and never keep there what a person read.
 
 `index.html` holds `<div id="root"></div>` and the module entry `/app/main.tsx`. Keep domain components
 under `app/features/`.
@@ -87,27 +119,62 @@ export const Route = createRootRouteWithContext<AppContext>()({ component: Outle
 
 ## Sign people in
 
-`getAccessToken` is where the app plugs in your identity provider. The client calls it before every
-call and sends what it answers as the bearer token. The starter returns the development token, so
-the app works under `vp dev` before any provider is configured:
+`app/auth.tsx` is the only file of the app that knows who signs people in. It exports the same three names for every
+identity provider, so a project changes provider there and no page notices:
+
+| Name             | What it is                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `Authenticated`  | Shows the app to a person who can call the API, and signs anyone else in. For another person or organization it starts the app again |
+| `getAccessToken` | The access token of one call, or `null` when nobody is signed in. It never leaves the page: a preload calls it too                   |
+| `useSession`     | `userId`, `organizationId` and `signOut`, for what is inside `Authenticated`                                                         |
+
+The starter's has no provider. Under `vp dev` everybody is the local developer, so the app works before you choose one, and a
+built app says that nobody can sign in yet:
 
 ```tsx
-const getAccessToken = (): Promise<string> => {
-  const token: unknown = import.meta.env.VITE_DEVELOPMENT_TOKEN;
-  return Promise.resolve(typeof token === 'string' ? token : '');
-};
+// app/auth.tsx
+import type { ReactNode } from 'react';
+
+/** The token `nube init` wrote to `.env.development.local`, which Git ignores. No build carries it. */
+const developer: unknown = import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN;
+
+/** The access token of one call, or null when nobody is signed in. */
+export const getAccessToken = (): Promise<string | null> =>
+  Promise.resolve(typeof developer === 'string' ? developer : null);
+
+/** Who is signed in and how they leave, for what is inside `Authenticated`. */
+export const useSession = (): {
+  userId: string;
+  organizationId: string | null;
+  signOut: () => Promise<void>;
+} => ({ userId: 'local-developer', organizationId: 'local-development', signOut: async () => {} });
+
+/** Shows the app to a person who can call the API, and signs anyone else in. */
+export const Authenticated = ({ children }: { children: ReactNode }) =>
+  typeof developer === 'string' ? (
+    children
+  ) : (
+    <p>Nobody can sign in yet: app/auth.tsx has no identity provider.</p>
+  );
 ```
 
 `nube init` writes one random token to `.dev.vars` as `DEVELOPMENT_TOKEN`, for the Worker, and to
-`.env.development.local` as `VITE_DEVELOPMENT_TOKEN`, for the app. Git ignores both files. Vite loads
-`.env.development.local` under `vp dev` alone, and the Worker admits the token only on localhost, so no
-build carries it.
+`.env.development.local` as `VITE_DEVELOPMENT_TOKEN`, for the app. Git ignores both files, no build carries the token, and
+the Worker admits it only on localhost under `vp dev`.
 
-To sign real people in, replace the function with the access token your identity provider's browser
-SDK returns for the person signed in. Ask the provider for a token whose audience is the API at the
-origin the app is served from, `${location.origin}/api`, so a Preview asks for its own URL, and whose issuer is the `tokens.issuer` of `nube.config.ts`; see
-[Authentication and scopes](authentication-and-scopes.md). The session, the sign-in screen and the
-redirect belong to that SDK. Never give a browser a client secret or an API key.
+To sign real people in, replace the file with the one in [your provider's guide](identity-providers.md), and add the
+provider's origin to the [response headers](#response-headers). With another provider, write the three names over its browser
+SDK, which owns the session, the sign-in screen and the redirect:
+
+- Ask for an access token whose audience is the API at the origin the app is served from, `${location.origin}/api`, so a
+  Preview asks for its own URL, and whose issuer is the `tokens.issuer` of `nube.config.ts`. See
+  [Authentication and scopes](authentication-and-scopes.md).
+- Start and end the sign-in in the module, not in a component: the code a provider comes back with is good once, and React
+  renders a component twice under `vp dev`.
+- Show a page with a button when a sign-in fails. A page that tries again by itself never stops.
+- Compare whose token the SDK answers with whom the app started for, and reload the page when it is somebody else's: another
+  tab can sign another person in.
+- Never give a browser a client secret or an API key.
 
 ### When the API refuses the token
 
@@ -121,6 +188,9 @@ no page handles it:
   runs.
 - With `null`, the same token or a second refusal, the call fails as the API refused it. A `FORBIDDEN` and an error of your
   own, whatever its status, are never sent again.
+
+Once the session itself has ended, each call fails with `UNAUTHORIZED` and the page stays, with whatever the person was
+writing. A reload signs them in and comes back to the same page: offer it where the app shows that error.
 
 ## Preload on intent
 
@@ -276,5 +346,5 @@ the build adds none.
 Keep these files in static assets. Workers KV and R2 add a read to every request and a purge to every deployment, where
 Cloudflare already keeps the assets near each visitor, compresses them and serves them without running the Worker.
 
-Add your identity provider's origin to
-`connect-src` when the app signs people in, and any other origin the app calls.
+When the app signs people in, add your identity provider's origin to `connect-src`, and to `frame-src` when its SDK renews
+the session in a hidden frame. Your provider's guide has the line. Any other origin the app calls goes in `connect-src` too.

@@ -170,24 +170,10 @@ secret, which uses the authorization code grant with PKCE (S256).
   app's client, so the API refuses it. The token's lifetime and its renewal belong to the
   provider's SDK; the Worker checks `exp` on every call.
 
-Return the token from `getAccessToken` in `app/main.tsx`. Here `./session` is the app's own module
-around the provider's browser SDK, created once with the client's id, the redirect URI and the
-API's audience. Under `vp dev` the development token still answers, and no build carries it; remove
-`VITE_DEVELOPMENT_TOKEN` from `.env.development.local` to sign in for real under `vp dev`:
-
-```tsx
-// app/main.tsx
-import { accessToken } from './session';
-
-/** The access token of the person signed in, issued for https://notebook.example.com/api. */
-const getAccessToken = (): Promise<string> => {
-  const development: unknown = import.meta.env.VITE_DEVELOPMENT_TOKEN;
-  if (typeof development === 'string') {
-    return Promise.resolve(development);
-  }
-  return accessToken();
-};
-```
+`app/auth.tsx` is the only file of the app that knows the provider. It exports `Authenticated`, `getAccessToken` and
+`useSession` over the provider's browser SDK; [Sign people in](web-apps.md#sign-people-in) says what each one does. Under
+`vp dev` the development token still answers, and no build carries it; remove `VITE_DEVELOPMENT_TOKEN` from
+`.env.development.local` to sign in for real there.
 
 The browser calls the provider from the app's pages, so add the provider's origin to `connect-src`
 in `public/_headers`, and to `frame-src` if its SDK renews the session in a hidden frame:
@@ -196,8 +182,6 @@ in `public/_headers`, and to `frame-src` if its SDK renews the session in a hidd
 /*
   Content-Security-Policy: default-src 'self'; base-uri 'self'; connect-src 'self' https://auth.example.com; …
 ```
-
-See [A single-page web app](web-apps.md#sign-people-in) for the client and the development token.
 
 ## Let MCP clients connect
 
