@@ -472,10 +472,10 @@ instead of showing an error. In a project you already have, give it to the route
 beside a `defaultErrorComponent`. See
 [A page left open during a deployment](docs/guides/web-apps.md#a-page-left-open-during-a-deployment).
 
-Changed, the web starter: a page that failed shows `app/page-error.tsx` in its place, with a button to try again, or to sign in when the
-session ended, and a page left open during a deployment loads the new version. A page uses an answer for 30 seconds before asking again (`staleTime`), so the starter's
-list is asked for once instead of twice. In a project you already have, copy both files from the
-[guide](docs/guides/web-apps.md).
+Changed, the web starter: a page that failed shows `app/page-error.tsx` in its place, with a button to try again, or those to sign in
+and out when the API refuses the session, and a page left open during a deployment loads the new version. A page uses an answer for 30
+seconds before asking again (`staleTime`), so the starter's list is asked for once instead of twice. In a project you already have, copy `app/main.tsx` and `app/page-error.tsx`
+from the [guide](docs/guides/web-apps.md).
 
 Fixed, a new project's web app opens in Safari on `http://localhost`, and on a phone through `vp preview --host`: its
 `public/_headers` no longer states `upgrade-insecure-requests`, which asked for every file over HTTPS. In a project you already have,

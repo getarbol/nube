@@ -93,20 +93,25 @@ under `app/features/`.
 - `staleTime` is how long a page uses an answer without asking again. With none, a page asks for its data in the loader and once
   more when it is shown. After 30 seconds it shows what it has and asks again. A write through the client asks at once.
 - `reloadIfReplaced` is for [a page left open during a deployment](#a-page-left-open-during-a-deployment).
-- `PageError` stands in the place of a page that failed, and offers to sign in when the session ended. The rest stays in view:
+- `PageError` stands in the place of a page that failed, and offers to sign in or out when the API refuses the session. The rest stays in view:
 
 ```tsx
 // app/page-error.tsx
 export const PageError = ({ error }: ErrorComponentProps) => {
   const router = useRouter();
   const { reset } = useQueryErrorResetBoundary();
-  // Their session ended, so asking again fails again. A reload signs them in and comes back to this page.
+  const { signOut } = useSession();
+  // Their session ended, so asking again fails again. A reload signs them in and comes back to this page. When the API refuses
+  // a session that has not ended, only another one helps.
   if (error instanceof ClientError && error.code === 'UNAUTHORIZED') {
     return (
       <div role="alert">
         <p>Sign in again to open this page.</p>
         <button type="button" onClick={() => location.reload()}>
           Sign in
+        </button>
+        <button type="button" onClick={signOut}>
+          Sign out
         </button>
       </div>
     );
@@ -237,7 +242,8 @@ no page handles it:
 
 Once the session itself has ended, each call fails with `UNAUTHORIZED` and the page stays, with whatever the person was
 writing. A reload signs them in and comes back to the same page. The starter's `PageError` offers it for a page that could not be
-opened; offer it too where the app shows that a write failed.
+opened; offer it too where the app shows that a write failed. When the API refuses a session that has not ended, such as one of an
+organization it does not admit, a reload comes back to the same message: `PageError` also offers `signOut`, to use another account.
 
 ### Take people back to where they were
 

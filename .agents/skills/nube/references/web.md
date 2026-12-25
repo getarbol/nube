@@ -68,7 +68,7 @@ signs nobody in once it is built.
 - After the API refuses a token the client asks once more, with `forceRefresh: true`, and sends the call
   again: never write a retry on 401 of your own.
 - When the session has ended, calls fail with `UNAUTHORIZED`: offer a reload there, which signs the person in
-  and comes back to the page.
+  and comes back to the page, and `signOut` of `useSession` beside it, for a session the API never admits.
 - A `VITE_` variable ships in the browser bundle: keep server credentials out of browser code, HTML, public
   assets and client-exposed variables. `VITE_DEVELOPMENT_TOKEN`, in the ignored `.env.development.local`, is
   admitted only on localhost under `vp dev`.
