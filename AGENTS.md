@@ -61,8 +61,9 @@ mechanism. Every line we write is ours to maintain.
   from; a route declares `requires`, and execution asks once per request and answers `FEATURE_NOT_ENABLED`.
 - Whether a caller may touch one resource is asked in the shape of OpenID AuthZEN, a standard for asking who may do what.
   It is not Auth0, the company, whose entry is `/auth0`. `access.ts` names the resources with `defineAccess` and who
-  decides, a route declares `access`, and execution asks before the handler. A provider that does not speak AuthZEN is
-  translated in an entry of its own, such as `/workos`, without its SDK.
+  decides, a route declares `access`, and execution asks before the handler. A handler also says what exists and who has a
+  role, with `access.register` and `access.grant`; a verb the provider cannot answer is a type error. A provider that does
+  not speak AuthZEN is translated in an entry of its own, such as `/workos`, without its SDK.
 - Who uses a web app is asked by `defineSession`, of `/react`, the same for every identity provider: one person in one
   organization, and the app starts again for anybody else. A provider is a `SessionProvider`, an object over its own
   browser SDK, in an entry such as `/auth0/react`. React and that SDK are optional peers, which no Worker loads.

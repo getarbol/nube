@@ -109,17 +109,149 @@ const rows = await db.query.projects.findMany({
 });
 ```
 
-The third argument is the parent they are in. WorkOS requires it. A list reads up to ten pages of the provider and
+The third argument is the parent they are in. WorkOS requires it, unless `access.ts` says that the type is
+[directly in the organization](#say-what-exists-and-who-has-a-role). A list reads up to ten pages of the provider and
 fails beyond them, never answering a part: narrow it by a closer parent, or join your own grants.
+
+## Say what exists and who has a role
+
+Somebody has to tell the policy service that a project exists, which workspace it is in and that Ana owns it. A handler
+says so with the same `access`, about the types that `access.ts` states in full:
+
+```ts
+resources: {
+  workspace: { actions: ['read', 'create-project'], roles: ['workspace-admin'] },
+  project: {
+    parent: 'workspace',
+    actions: ['read', 'edit', 'share', 'delete'],
+    roles: ['project-owner', 'project-editor', 'project-viewer'],
+  },
+  note: ['read'], // The short form: handlers ask about it and write nothing.
+},
+```
+
+`parent` is the type one is in, or a list of them when it may be in several. A type that states none is directly in the
+organization, and `access.list('read', 'workspace')` lists those without a parent. What each role lets people do stays in
+the policy service.
+
+| A handler says                                                                             | And in the end                                                             |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `access.register('project', id, { parent: { type: 'workspace', id: workspaceId }, name })` | The project is held, in that workspace. Say it again to move it            |
+| `access.unregister('project', id)`                                                         | Nothing is left of it, of what is in it, or of the roles on them           |
+| `access.grant('project', id, { user, role })`, or `{ group, role }`                        | They have that role on it, and no other of those `access.ts` declares      |
+| `access.revoke('project', id, { user })`, or `{ group }`                                   | They have none of those roles on it. What they may do by other means stays |
+
+Each says how things are to end, so saying it twice is the same as once, and a retry finishes what a failure cut short.
+
+### Create with the access first, and move or delete with the row first
+
+Then no row is ever without its access, and until the last step whoever began can begin again.
+
+```ts
+// routes/v1/workspaces/$workspaceId/projects.post.ts
+export default defineHandler({
+  description: 'Create a project in a workspace.',
+  permissions: [Scope.PROJECTS_WRITE],
+  access: { action: 'create-project', resource: 'workspace', id: 'workspaceId' },
+  actorKinds: ['user'],
+  input: { workspaceId: WorkspaceId.schema, name: t.String({ description: 'Its name.' }) },
+  output: Project,
+  async handler({ input, principal, access, projects }) {
+    const id = ProjectId.create();
+    await access.register('project', id, { parent: { type: 'workspace', id: input.workspaceId } });
+    await access.grant('project', id, { user: principal.actorId, role: 'project-owner' });
+    return await projects.insert({ id, workspaceId: input.workspaceId, name: input.name });
+  },
+});
+```
+
+**Make the id here**, with [`defineId`](ids.md), and never take it from the caller. `register` also moves what exists, so an id
+somebody chose could be that of a project they may not touch.
+
+To move one, the contract asks for the access to the project, and the handler for the access to where it goes:
+
+```ts
+if (!(await access.check('create-project', 'workspace', input.workspaceId))) {
+  throw errors.FORBIDDEN();
+}
+await projects.move(input.projectId, input.workspaceId);
+await access.register('project', input.projectId, { parent: { type: 'workspace', id: input.workspaceId } });
+```
+
+To delete one, go on when its row is already gone, since the call may be the retry of one that stopped there:
+
+```ts
+await projects.remove(input.projectId);
+await access.unregister('project', input.projectId);
+```
+
+`unregister` forgets what is in the resource too. Remove the rows below in the transaction that removes the row, as a
+cascading foreign key does, or nobody could open them. Make neither call inside a transaction, which would wait for
+another service while it holds a connection.
+
+| What fails                   | What is left                                                 | Calling again   |
+| ---------------------------- | ------------------------------------------------------------ | --------------- |
+| Creating, at any step        | No row. At most a resource without one, which opens nothing  | Creates another |
+| Giving or taking back a role | What there was                                               | Finishes        |
+| Moving, after the row        | The row in the new workspace, with the access of the old one | Finishes        |
+| Deleting, after the row      | A resource without a row, which opens nothing                | Finishes        |
+
+### Let people share
+
+```ts
+// routes/v1/projects/$projectId/people/$userId.put.ts
+export default defineHandler({
+  description: 'Give a colleague a role on a project.',
+  permissions: [Scope.PROJECTS_WRITE],
+  access: { action: 'share', resource: 'project', id: 'projectId' },
+  input: {
+    projectId: ProjectId.schema,
+    userId: t.String({ description: 'The colleague.' }),
+    role: t.Enum(['project-editor', 'project-viewer'], { description: 'What they may do.' }),
+  },
+  async handler({ input, access }) {
+    await access.grant('project', input.projectId, { user: input.userId, role: input.role });
+  },
+});
+```
+
+Whoever may share gives any role the input takes, whatever their own: leave out those they should not give, as
+`project-owner` here. Someone who is no active member of the caller's organization, or a group that is not of it, is
+`400 INVALID_INPUT` with the correction `NOT_IN_ORGANIZATION`, and nothing is given.
+
+Start as many as you need at once. Six run at a time, since a Worker
+[waits for six answers at once](https://developers.cloudflare.com/workers/platform/limits/#simultaneous-open-connections), and
+each has three seconds of its own:
+
+```ts
+const changes = await Promise.allSettled(
+  input.people.map(({ userId, role }) => access.grant('project', input.projectId, { user: userId, role }))
+);
+const unchanged = input.people.filter((_, index) => changes[index]?.status === 'rejected');
+```
+
+A write with no answer fails the call as a question does, with the log line `nube.access.write_failed`. After any write,
+`access.check` asks again: what it answered before no longer stands.
+
+Records that existed before are registered by an operation that goes through them. `register` takes one it holds already.
 
 ## Decide with WorkOS
 
 `workosAccess` asks about the caller's **organization membership**, which holds the roles WorkOS assigns per
 resource.
 
-- **Resources** are named by your own ids: register each one with its type and that id as the external id.
-- **Permissions** are `<resource>:<action>`, `project:edit`, as WorkOS names them. Pass `permission` to name them
-  otherwise.
+- **Resources** are named by your own ids, which `access.register` gives WorkOS as the external id. It has a
+  [soft limit of 5,000 of a type](https://workos.com/docs/fga/resources) in each organization: register what people share one
+  by one, such as a project, and decide on its notes by the project.
+- **Types, permissions and roles** are created in the WorkOS Dashboard, by the names of `access.ts`. A permission is
+  `<resource>:<action>`, `project:edit`. Pass `permission` to name them otherwise. One that WorkOS does not have denies
+  everybody, as one nobody was given does: check each action with somebody who has the role.
+- **Only the roles `access.ts` declares** are replaced by `grant` and taken by `revoke`. Another one, which somebody gave in the
+  Dashboard, stays.
+- **A change holds from the next question on.** That of a group reaches its people
+  [after a brief delay](https://workos.com/docs/authkit/group-role-assignments).
+- **The name** is what an administrator reads in the Dashboard. It is the id unless you pass one, and WorkOS takes the first 48
+  characters: pass nothing there that should not leave your Worker.
 - **The membership** is read from the token's `organization_membership_id`, which costs no call. Add it with a
   [JWT template](https://workos.com/docs/authkit/jwt-templates), or name another claim in `membershipClaim`. It
   counts only when the token's `sub` and `org_id` are this caller's. Without the claim, Nube looks up the active
@@ -132,11 +264,23 @@ resource.
 - **The organization itself** is a resource that WorkOS makes, for what no single project decides. Name its actions, such as
   `organization: ['invite']`, and ask with `access.check('invite', 'organization', auth.organizationId)`. It costs one more
   request in each call that asks. A scope answers the same from the token, at no cost, whenever the action has one.
-- **Services are denied.** A client credentials token or an organization API key has no membership. Declare
-  `actorKinds: ['user']` on the route so the contract says it, or give services scopes of their own.
+- **Services are denied.** A client credentials token or an organization API key has no membership, so it can be given no
+  role either. Declare `actorKinds: ['user']` on the route so the contract says it, or give services scopes of their own.
 
-Keep `WORKOS_API_KEY` in a Worker secret, declared with `bindings.secret()` or in `secretsStore`. Calls to WorkOS add to the latency of
-the route: check the token's scope first, which Nube always does, and put the membership in the token.
+Each call to WorkOS adds to the latency of the route: check the token's scope first, which Nube always does, and put the
+membership in the token. With it there:
+
+| A handler asks or says                             | Requests to WorkOS                                       |
+| -------------------------------------------------- | -------------------------------------------------------- |
+| `check`                                            | 1                                                        |
+| `check` on the organization itself                 | 2 the first time in a call, and then 1                   |
+| `list`                                             | 3, and 1 more for each hundred resources after the first |
+| `register`                                         | 1, or 2 when WorkOS holds it already                     |
+| `unregister`                                       | 1                                                        |
+| `grant` or `revoke` for the caller, or for a group | 2                                                        |
+| `grant` or `revoke` for another person             | 3                                                        |
+
+Keep `WORKOS_API_KEY` in a Worker secret, declared with `bindings.secret()` or in `secretsStore`.
 
 ## Decide with an AuthZEN service
 
@@ -165,6 +309,11 @@ provider: {
 ```
 
 Answer `true` or `false` and nothing else. Throw when you could not decide: a throw is never a denial or a grant.
+
+It is asked before `context.ts` runs, so it reads `env` and the caller, and no `db` of the request. Add
+`search`, `register`, `unregister`, `grant` and `revoke` as your handlers need them: a verb the provider cannot answer is a type
+error where a handler calls it. When the grants are in a table of your own, write them in the handler instead, in the transaction
+that writes the row: then there is no order to keep.
 
 ## Check it
 

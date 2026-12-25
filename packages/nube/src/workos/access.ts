@@ -4,13 +4,19 @@
  */
 import { decisionOf } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
-import type { AccessContext, AccessEntity, AccessProvider } from '../core/execution/access-provider';
+import type {
+  AccessContext,
+  AccessEntity,
+  AccessGrant,
+  AccessProvider,
+} from '../core/execution/access-provider';
 import type { Principal } from '../core/identity/principal';
 import { ProjectError } from '../core/internal/checks';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
-import { activeMembership, everyRecord, isMembershipId, workosClient } from './api';
+import { activeMembership, anyMembership, everyRecord, isMembershipId, workosClient } from './api';
 import type { AskWorkos } from './api';
+import { setRole } from './roles';
 
 /** How this Worker reaches WorkOS and names what it asks. */
 export interface WorkosAccessOptions<E> {
@@ -38,6 +44,15 @@ const externalId = ({
   }
   return id;
 };
+
+/** The most characters WorkOS takes in a resource's name, which only its own Dashboard shows. */
+const MAX_NAME_LENGTH = 48;
+/** A name as WorkOS takes it: its beginning, which never ends in half a character. */
+const shortName = (name: string): string => name.slice(0, MAX_NAME_LENGTH).replace(/[\uD800-\uDBFF]$/, '');
+
+/** Where WorkOS keeps a resource, named by the project's own id. */
+const pathOf = ({ type, id }: Resource, { organizationId }: Principal): string =>
+  `/authorization/organizations/${encodeURIComponent(organizationId)}/resources/${encodeURIComponent(type)}/${encodeURIComponent(id)}`;
 
 /** Whether a resource is the caller's own organization. */
 const isItself = ({ type, id }: Resource, { organizationId }: Principal): boolean =>
@@ -149,6 +164,28 @@ export const workosAccess = <E = RegisteredEnv>(
     return resource && String(resource.id);
   };
 
+  /** Where WorkOS keeps the roles of a person or a group, or undefined for one the caller's organization does not have. */
+  const rolesPath = async (
+    { type, id }: AccessGrant['subject'],
+    context: AccessContext<E>,
+    find: typeof activeMembership
+  ): Promise<string | undefined> => {
+    const { organizationId, actorId } = context.principal;
+    const ask = asking(context);
+    if (type === 'group') {
+      // The path of a group's roles names no organization, so the group is first found in the caller's own.
+      const path = `/organizations/${encodeURIComponent(organizationId)}/groups/${encodeURIComponent(id)}`;
+      const group = await ask(path, { mayBeAbsent: true });
+      const isOwn = group?.id === id && group.organization_id === organizationId;
+      return isOwn ? `/authorization/groups/${encodeURIComponent(id)}/role_assignments` : undefined;
+    }
+    // The caller's own is in its token; anyone else's is looked up.
+    const isCaller = id === actorId;
+    const found = isCaller ? undefined : await find(ask, { userId: id, organizationId });
+    const membership = isCaller ? await membershipOf(context) : found?.id;
+    return membership && `/authorization/organization_memberships/${membership}/role_assignments`;
+  };
+
   return {
     async evaluate({ action, resource }, context) {
       const membership = await membershipOf(context);
@@ -158,7 +195,7 @@ export const workosAccess = <E = RegisteredEnv>(
     async search({ action, resource: { type, parent } }, context) {
       if (!parent) {
         throw new ProjectError(
-          `WorkOS lists the ${type} resources of a parent: name it, such as its workspace.`
+          `WorkOS lists the ${type} resources of a parent: name it, such as its workspace, or say in access.ts that they are directly in the organization with ${type}: { actions: [...] }.`
         );
       }
       const membership = await membershipOf(context);
@@ -202,6 +239,57 @@ export const workosAccess = <E = RegisteredEnv>(
             parents.includes(child.parent_resource_id)
         )
         .map(externalId);
+    },
+    async register({ type, id, name, parent }, context) {
+      const { principal } = context;
+      const ask = asking(context);
+      const isTop = isItself(parent, principal);
+      const within = { parent_resource_type_slug: parent.type, parent_resource_external_id: parent.id };
+      const created = await ask('/authorization/resources', {
+        body: {
+          organization_id: principal.organizationId,
+          resource_type_slug: type,
+          external_id: id,
+          name: shortName(name ?? id),
+          // WorkOS puts one with no parent directly in the organization.
+          ...(isTop ? {} : within),
+        },
+        mayExist: true,
+        repeat: true,
+      });
+      if (!created) {
+        // It holds one by this id, which is now where it is said to be.
+        await ask(pathOf({ type, id }, principal), {
+          method: 'PATCH',
+          body: {
+            ...(name ? { name: shortName(name) } : {}),
+            ...(isTop ? { parent_resource_id: await organizationResourceOf(context) } : within),
+          },
+          repeat: true,
+        });
+      }
+    },
+    async unregister(resource, context) {
+      await asking(context)(`${pathOf(resource, context.principal)}?cascade_delete=true`, {
+        method: 'DELETE',
+        mayBeAbsent: true,
+        repeat: true,
+      });
+    },
+    async grant(grant, context) {
+      const path = await rolesPath(grant.subject, context, activeMembership);
+      if (!path) {
+        return false;
+      }
+      await setRole(asking(context), path, grant, grant.role);
+      return true;
+    },
+    async revoke(grant, context) {
+      // A membership that is not active keeps its roles, which would come back with it: they are taken all the same.
+      const path = await rolesPath(grant.subject, context, anyMembership);
+      if (path) {
+        await setRole(asking(context), path, grant);
+      }
     },
   };
 };

@@ -105,8 +105,9 @@ re-exports it, because Vite+ looks for that name. [Every option](docs/reference/
   `verifier.ts`. Nube tells a JWT from an API key itself: an API key or an opaque token goes to an `apiKey` function there.
 - **Access per resource.** A route states `access: { action: 'edit', resource: 'project', id: 'projectId' }` and
   `access.ts` says who decides: WorkOS, Auth0 FGA, any service that speaks OpenID AuthZEN, or your own code. HTTP and MCP
-  ask the same question before the handler runs. AuthZEN is a standard for asking who may do what. It is not Auth0, the
-  company, whose entry is `/auth0`.
+  ask the same question before the handler runs, and a handler shares: `access.grant('project', id, { user, role })`.
+  See [Decide access to one resource](docs/guides/access.md). AuthZEN is a standard for asking who may do what. It is not
+  Auth0, the company, whose entry is `/auth0`.
 - **Features per organization.** `features.ts` names what an organization can have turned on (a plan
   entitlement, a flag, a connected integration) and where the answer comes from; a route declares
   `requires: Feature.CALENDAR_SYNC` and an organization without it answers `FEATURE_NOT_ENABLED`, over HTTP

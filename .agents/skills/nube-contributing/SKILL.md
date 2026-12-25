@@ -169,6 +169,8 @@ bun run test     # the package's tests, synthetic data, no network
 
 - In the package: `bunx --no-install tsc --noEmit -p .`, `bunx --no-install vp test run <file>` and
   `bunx --no-install vp check --fix <files>` for a fast loop.
+- What the compiler says of the names a project registers is checked in `packages/nube/tests/types`, a program of its own:
+  `bunx --no-install tsc --noEmit -p tests/types`. Each `@ts-expect-error` there is a mistake that must not compile.
 - A change a project sees gets a live check: pack the framework, scaffold a starter from it, run
   `vp dev` and call the route or tool with the development token. Say what you checked live and
   what only a mock covered.

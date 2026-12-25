@@ -10,6 +10,7 @@ import { standardErrors } from '../core/errors/errors';
 import { mediaType, readJsonResponse, retryAfterSeconds } from '../core/http/json';
 import { readBodyBytes } from '../core/http/read-body';
 import type { HttpBodyFailure } from '../core/http/read-body';
+import { hasDotSegment } from '../core/internal/checks';
 import { reportUnexpected } from '../core/observability/telemetry';
 import { schemaMistake } from '../core/schemas/issues';
 import type { StaticDecode } from '../core/schemas/json-schema';
@@ -132,12 +133,9 @@ export interface CallOptions<A extends Expected = undefined> extends Pick<
   signal?: AbortSignal;
 }
 
-/** A `.` or `..` in a path, spelled either way: a URL resolves it to an address the caller did not write. */
-const DOT_SEGMENT = /[/\\](?:\.|%2e){1,2}(?:[/\\?#]|$)/i;
-
 /** The address of a call: the service's origin and path, then the call's own, which can never leave them. */
 const addressOf = (origin: string, path: string, query: CallOptions['query'] = {}): URL => {
-  if (!path.startsWith('/') || DOT_SEGMENT.test(path)) {
+  if (!path.startsWith('/') || hasDotSegment(path)) {
     throw new TypeError('A path starts with "/" and has no "." or ".." segment. Encode what a caller sends.');
   }
   const url = new URL(`${origin.replace(/\/$/, '')}${path}`);

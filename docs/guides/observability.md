@@ -63,7 +63,7 @@ an occurrence is an uncaught exception, a failed invocation, a 5xx answer or an 
 POST /api/v1/orders                 the invocation, named by its route, never by the path requested
 ├─ authenticate                     the token or the key
 ├─ features                         features.ts, once per request
-├─ access edit project              access.ts, for each question
+├─ access edit project              access.ts, for each question or write
 ├─ context                          context.ts
 ├─ middleware                       each _middleware.ts, around what it wraps
 └─ handler                          your code, with its fetches, queries and bindings inside
@@ -145,16 +145,16 @@ try {
 One JSON line per event, whose fields Workers Logs indexes: query `event = "nube.unexpected"`, then
 `requestId = "<id>"`. They are warnings, so the error beside them is what opens an issue.
 
-| `event`                                               | Fields besides `event`                                                                                           |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `nube.unexpected`                                     | `surface`, `operation` and `requestId` when known, `name`, `causes`, `issueCount`, `locations`                   |
-| `nube.admission.rejected`                             | `service`, `operation`, `requestId`, `traceId`, `surface`, `occurredAt`, `durationMicros`, `errorCode`, `reason` |
-| `nube.webhook.rejected`                               | `requestId`, `reason`. See [webhooks](webhooks.md#when-a-delivery-is-refused)                                    |
-| `nube.access.check_failed`, `nube.access.list_failed` | `requestId`, `action`, `resource` (its type, never its id), `reason`, `error`                                    |
-| `nube.features.resolve_failed`                        | `requestId`, `reason`, `error`                                                                                   |
-| `nube.workflow.step_failed`                           | `surface`, `step`                                                                                                |
-| `nube.capture.*`                                      | `requestId`; none for `switch_failed`                                                                            |
-| `nube.meter.*`                                        | The operation and request id, or the queue's name; never the usage. See [metering](metering.md)                  |
+| `event`                        | Fields besides `event`                                                                                           |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `nube.unexpected`              | `surface`, `operation` and `requestId` when known, `name`, `causes`, `issueCount`, `locations`                   |
+| `nube.admission.rejected`      | `service`, `operation`, `requestId`, `traceId`, `surface`, `occurredAt`, `durationMicros`, `errorCode`, `reason` |
+| `nube.webhook.rejected`        | `requestId`, `reason`. See [webhooks](webhooks.md#when-a-delivery-is-refused)                                    |
+| `nube.access.*`                | `requestId`, `verb`, `resource` (its type, never its id), `action` for a question, `reason`, `error`             |
+| `nube.features.resolve_failed` | `requestId`, `reason`, `error`                                                                                   |
+| `nube.workflow.step_failed`    | `surface`, `step`                                                                                                |
+| `nube.capture.*`               | `requestId`; none for `switch_failed`                                                                            |
+| `nube.meter.*`                 | The operation and request id, or the queue's name; never the usage. See [metering](metering.md)                  |
 
 `nube.admission.rejected` is written for each request refused before its operation runs: an unknown path, a missing or
 refused token, a missing scope, a credential its `credentials` does not list, the rate limit, a body over its limit, or an

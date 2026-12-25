@@ -30,6 +30,24 @@ export interface AccessSearch {
     readonly parent?: Pick<AccessEntity, 'type' | 'id'>;
   };
 }
+/** A resource as whoever decides is to hold it. */
+export interface AccessPlacement extends Pick<AccessEntity, 'type' | 'id'> {
+  /** What an administrator reads in the policy service's own screens. Left out, a new one has its id, and one held keeps its own. */
+  readonly name?: string;
+  /** What it is in: `organization`, by its id, for one directly in it. */
+  readonly parent: Pick<AccessEntity, 'type' | 'id'>;
+}
+/** A role for a person or a group on one resource. */
+export interface AccessGrant {
+  /** Who is given it: a person by their user id, or a group by the id the policy service gave it. */
+  readonly subject: { readonly type: 'user' | 'group'; readonly id: string };
+  /** The resource it is on, by the project's own id. */
+  readonly resource: Pick<AccessEntity, 'type' | 'id'>;
+  /** The role, one of `roles`. */
+  readonly role: string;
+  /** Every role `access.ts` declares for the type. The subject is left with no other of them on the resource. */
+  readonly roles: readonly string[];
+}
 /** What a provider may read of the request besides the question. */
 export interface AccessContext<E = RegisteredEnv> {
   readonly env: E;
@@ -42,12 +60,27 @@ export interface AccessContext<E = RegisteredEnv> {
 /**
  * Who decides: a policy service, through `/access/authzen` or `/workos`, or the project's own code. A
  * throw means it could not decide, which fails the call with `UPSTREAM_UNAVAILABLE` and is never a denial.
+ *
+ * `evaluate` is all a route's `access` needs. Each of the others is what one more verb of a handler's `access` asks. A
+ * write that is repeated ends as it did the first time.
  */
 export interface AccessProvider<E = RegisteredEnv> {
+  /** Whether the subject may do it. Anything but `true` or `false` is no answer, and fails the call. */
   evaluate: (request: AccessRequest, context: AccessContext<E>) => boolean | Promise<boolean>;
   /** The ids a subject may act on, all of them: one that cannot answer them all throws. */
   search?: (
     request: AccessSearch,
     context: AccessContext<E>
   ) => readonly string[] | Promise<readonly string[]>;
+  /** Holds a resource as it is told: a new one, or one it holds already, with another parent or name. */
+  register?: (resource: AccessPlacement, context: AccessContext<E>) => void | Promise<void>;
+  /** Forgets a resource, all that is in it and every role on them. One it does not hold is forgotten already. */
+  unregister?: (
+    resource: Pick<AccessEntity, 'type' | 'id'>,
+    context: AccessContext<E>
+  ) => void | Promise<void>;
+  /** Leaves the subject with `role` and no other of `roles` on the resource; `false` when it is not of the organization. */
+  grant?: (grant: AccessGrant, context: AccessContext<E>) => boolean | Promise<boolean>;
+  /** Leaves the subject with none of `roles` on the resource itself. */
+  revoke?: (grant: Omit<AccessGrant, 'role'>, context: AccessContext<E>) => void | Promise<void>;
 }

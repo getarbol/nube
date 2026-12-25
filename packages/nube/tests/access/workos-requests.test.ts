@@ -1,0 +1,234 @@
+/**
+ * What `workosAccess` sends WorkOS when a handler says what exists and who has a role: each request by its method, path and
+ * body, against a stand-in that answers from a table.
+ */
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+
+import type { AccessContext, AccessGrant } from '../../src';
+import { workosAccess } from '../../src/workos';
+
+/** What WorkOS answers, by method and path: a JSON object, a list, or the status alone. Anything else is a 404. */
+let answers: Record<string, object | number>;
+/** What it was asked, in order. */
+let asked: { request: string; query: Record<string, string>; body: unknown }[];
+
+beforeEach(() => {
+  answers = {};
+  asked = [];
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const { pathname, searchParams } = new URL(String(input));
+    const request = `${init.method} ${pathname}`;
+    const headers = new Headers(init.headers);
+    expect(headers.get('authorization')).toBe('Bearer service-key');
+    expect(headers.has('content-type')).toBe(init.body !== undefined);
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
+    asked.push({ request, query: Object.fromEntries(searchParams), body });
+    const answer = answers[request] ?? 404;
+    if (typeof answer === 'number') {
+      return new Response(null, { status: answer });
+    }
+    return Response.json(Array.isArray(answer) ? { data: answer, list_metadata: { after: null } } : answer);
+  });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+/** A request of Ana, whose token names her membership. */
+const context = (): AccessContext<{ KEY: string }> => ({
+  env: { KEY: 'service-key' },
+  principal: { actorId: 'user_ana', actorKind: 'user', organizationId: 'org_acme', requestId: 'request_1' },
+  claims: { sub: 'user_ana', org_id: 'org_acme', organization_membership_id: 'om_ANA' },
+  signal: new AbortController().signal,
+});
+
+const RESOURCES = '/authorization/resources';
+const PROJECT = '/authorization/organizations/org_acme/resources/project/project_1';
+const project = { type: 'project', id: 'project_1' };
+const workspace = { type: 'workspace', id: 'workspace_1' };
+const inWorkspace = { parent_resource_type_slug: 'workspace', parent_resource_external_id: 'workspace_1' };
+
+it('registers a resource where it is, by the project’s own id', async () => {
+  answers = { [`POST ${RESOURCES}`]: {} };
+  await provider.register({ ...project, parent: workspace, name: 'Atlas' }, context());
+  // One directly in the organization names no parent, and what WorkOS shows of it is its id.
+  await provider.register({ ...workspace, parent: { type: 'organization', id: 'org_acme' } }, context());
+  const own = { organization_id: 'org_acme' };
+  expect(asked.map(({ request, body }) => [request, body])).toEqual([
+    [
+      `POST ${RESOURCES}`,
+      { ...own, resource_type_slug: 'project', external_id: 'project_1', name: 'Atlas', ...inWorkspace },
+    ],
+    [
+      `POST ${RESOURCES}`,
+      { ...own, resource_type_slug: 'workspace', external_id: 'workspace_1', name: 'workspace_1' },
+    ],
+  ]);
+});
+
+it('moves the one it holds already, and names it anew only when it is told to', async () => {
+  answers = {
+    [`POST ${RESOURCES}`]: 409,
+    [`PATCH ${PROJECT}`]: {},
+    [`GET ${RESOURCES}`]: [
+      { id: 'authz_resource_1', resource_type_slug: 'organization', organization_id: 'org_acme' },
+    ],
+  };
+  await provider.register({ ...project, parent: workspace }, context());
+  await provider.register(
+    { ...project, parent: { type: 'organization', id: 'org_acme' }, name: 'Atlas' },
+    context()
+  );
+  const moves = asked.filter(({ request }) => request.startsWith('PATCH'));
+  expect(moves.map(({ request, body }) => [request, body])).toEqual([
+    [`PATCH ${PROJECT}`, inWorkspace],
+    [`PATCH ${PROJECT}`, { parent_resource_id: 'authz_resource_1', name: 'Atlas' }],
+  ]);
+});
+
+it('gives WorkOS the beginning of a name longer than it takes', async () => {
+  answers = { [`POST ${RESOURCES}`]: {} };
+  const named = async (name: string) => {
+    asked = [];
+    await provider.register({ ...project, parent: workspace, name }, context());
+    return asked.map(({ body }) => (body as { name: string }).name).join('');
+  };
+  expect(await named('x'.repeat(60))).toBe('x'.repeat(48));
+  // Forty-seven letters and an emoji, which is two characters long: half of one is no text.
+  expect(await named(`${'x'.repeat(47)}🚀`)).toBe('x'.repeat(47));
+  expect(await named(`${'x'.repeat(46)}🚀`)).toBe(`${'x'.repeat(46)}🚀`);
+});
+
+it('forgets a resource with all that is in it, and one it does not hold', async () => {
+  answers = { [`DELETE ${PROJECT}`]: 204 };
+  await provider.unregister(project, context());
+  answers = {};
+  await provider.unregister(project, context());
+  expect(asked).toEqual([
+    { request: `DELETE ${PROJECT}`, query: { cascade_delete: 'true' }, body: undefined },
+    { request: `DELETE ${PROJECT}`, query: { cascade_delete: 'true' }, body: undefined },
+  ]);
+});
+
+const roles = ['project-owner', 'project-editor', 'project-viewer'];
+const MEMBERSHIPS = '/user_management/organization_memberships';
+const rolesOf = (membership: string) =>
+  `/authorization/organization_memberships/${membership}/role_assignments`;
+/** A role of a membership as WorkOS lists it, on the project unless `resource` says otherwise. */
+const assignment = (role: string, source = 'direct', resource: object = project) => {
+  const { type, id } = { ...project, ...resource };
+  return {
+    role: { slug: role },
+    resource: { resource_type_slug: type, external_id: id },
+    source: { type: source, group: source === 'group' ? { id: 'group_sales', name: 'Sales' } : null },
+  };
+};
+/** A role on the project as a change of roles names it. */
+const entry = (role: string) => ({
+  role_slug: role,
+  resource_type_slug: 'project',
+  resource_external_id: 'project_1',
+});
+const toPerson = (id: string, role = 'project-editor'): AccessGrant => ({
+  subject: { type: 'user', id },
+  resource: project,
+  role,
+  roles,
+});
+
+it('leaves a person the one role given, and what a group or the Dashboard gave them', async () => {
+  const path = rolesOf('om_ANA');
+  answers = {
+    [`GET ${path}`]: [
+      assignment('project-viewer'),
+      assignment('project-owner', 'group'),
+      // Not a role access.ts declares, nor of this project, whatever the question asked for.
+      assignment('project-support'),
+      assignment('project-owner', 'direct', { id: 'project_2' }),
+    ],
+    [`PATCH ${path}`]: 204,
+  };
+  expect(await provider.grant(toPerson('user_ana'), context())).toBe(true);
+  expect(asked[0]).toMatchObject({
+    request: `GET ${path}`,
+    query: { resource_type_slug: 'project', resource_external_id: 'project_1' },
+  });
+  expect(asked[1]).toMatchObject({
+    request: `PATCH ${path}`,
+    body: { add: [entry('project-editor')], remove: [entry('project-viewer')] },
+  });
+  // Her membership is in her token, so nothing more was asked. One who has that role already is left alone.
+  expect(asked).toHaveLength(2);
+  expect(await provider.grant(toPerson('user_ana', 'project-viewer'), context())).toBe(true);
+  expect(asked).toHaveLength(3);
+});
+
+it('finds another person by their membership: active to be given a role, and any to lose it', async () => {
+  const path = rolesOf('om_LUIS');
+  const membership = { id: 'om_LUIS', user_id: 'user_luis', organization_id: 'org_acme', status: 'active' };
+  answers = {
+    [`GET ${MEMBERSHIPS}`]: [membership],
+    [`GET ${path}`]: [assignment('project-viewer')],
+    [`PATCH ${path}`]: 204,
+  };
+  expect(await provider.grant(toPerson('user_luis'), context())).toBe(true);
+  answers[`GET ${MEMBERSHIPS}`] = [{ ...membership, status: 'inactive' }];
+  expect(await provider.grant(toPerson('user_luis'), context())).toBe(false);
+  await provider.revoke(toPerson('user_luis'), context());
+  expect(asked.filter(({ request }) => request.endsWith(MEMBERSHIPS)).map(({ query }) => query)).toEqual([
+    { user_id: 'user_luis', organization_id: 'org_acme', statuses: 'active' },
+    { user_id: 'user_luis', organization_id: 'org_acme', statuses: 'active' },
+    { user_id: 'user_luis', organization_id: 'org_acme', statuses: 'active,inactive,pending' },
+  ]);
+  expect(asked.at(-1)?.body).toEqual({ add: [], remove: [entry('project-viewer')] });
+  // Someone the organization does not have, whoever WorkOS answers instead, is given nothing and loses nothing.
+  const before = asked.length;
+  answers[`GET ${MEMBERSHIPS}`] = [{ ...membership, organization_id: 'org_other' }];
+  expect(await provider.grant(toPerson('user_luis'), context())).toBe(false);
+  await provider.revoke(toPerson('user_luis'), context());
+  expect(asked).toHaveLength(before + 2);
+});
+
+it('gives a group of the organization its role in one change, without reading all it has', async () => {
+  const found = 'GET /organizations/org_acme/groups/group_sales';
+  const path = '/authorization/groups/group_sales/role_assignments';
+  const toGroup: AccessGrant = { ...toPerson('user_ana'), subject: { type: 'group', id: 'group_sales' } };
+  answers = { [found]: { id: 'group_sales', organization_id: 'org_acme' }, [`PATCH ${path}`]: 204 };
+  expect(await provider.grant(toGroup, context())).toBe(true);
+  await provider.revoke(toGroup, context());
+  expect(asked.map(({ request }) => request)).toEqual([found, `PATCH ${path}`, found, `PATCH ${path}`]);
+  expect(asked[1]?.body).toEqual({
+    add: [entry('project-editor')],
+    remove: [entry('project-owner'), entry('project-viewer')],
+  });
+  expect(asked[3]?.body).toEqual({ add: [], remove: roles.map(entry) });
+  // The path of a group's roles names no organization: another's group is found nowhere before it is touched.
+  asked = [];
+  for (const answer of [404, { id: 'group_sales', organization_id: 'org_other' }]) {
+    answers[found] = answer;
+    // oxlint-disable-next-line no-await-in-loop -- each answer replaces the one before.
+    expect(await provider.grant(toGroup, context())).toBe(false);
+  }
+  expect(asked.map(({ request }) => request)).toEqual([found, found]);
+});
+
+it('says what to do about a resource or a role WorkOS does not know', async () => {
+  answers = { [`GET ${rolesOf('om_ANA')}`]: [] };
+  await expect(provider.grant(toPerson('user_ana'), context())).rejects.toThrow(
+    'register the project before granting it, and create its roles in the WorkOS Dashboard'
+  );
+});
+
+it('keeps an id inside the path it is written in', async () => {
+  answers = {};
+  await provider.unregister({ type: 'project', id: '../../org_other/resources?x' }, context());
+  expect(asked[0]?.request).toBe(
+    'DELETE /authorization/organizations/org_acme/resources/project/..%2F..%2Forg_other%2Fresources%3Fx'
+  );
+  // One that a URL would resolve to another address names nothing, and nothing is asked.
+  const toGroup = { ...toPerson('user_ana'), subject: { type: 'group' as const, id: '..' } };
+  expect(await provider.grant(toGroup, context())).toBe(false);
+  await provider.unregister({ type: 'project', id: '..' }, context());
+  expect(asked).toHaveLength(1);
+});

@@ -6,6 +6,7 @@ import { Type as t } from 'typebox';
 import type { TSchema } from 'typebox';
 
 import type { ErrorCatalog } from '../errors/errors';
+import { statedOf } from '../execution/access';
 import type { AccessConfig } from '../execution/access';
 import { MAX_TASK_TTL_MS } from '../execution/tasks';
 import { isAttachmentSchema } from '../http/binary';
@@ -340,7 +341,7 @@ const checkAccessRule = (
     `Operation "${name}" asks access to ${resource}, but the application declares none: add access.ts with \`export default defineAccess({ resources, provider })\`.`
   );
   refuse(
-    !Object.hasOwn(declared?.resources ?? {}, resource) || !declared?.resources[resource]?.includes(action),
+    !statedOf(declared?.resources ?? {}, resource)?.actions.includes(action),
     `Operation "${name}" asks to ${action} a ${resource}, which access.ts does not declare.`
   );
   const { required, properties }: SchemaKeywords = input;

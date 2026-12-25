@@ -50,7 +50,9 @@ const nextToken = (page: unknown): string | undefined => {
  * `auth0Access`, of `/auth0`, asks Auth0 FGA. The subject is the verified caller, `user` or `service`, with its
  * `organization_id` among the properties. A search's `parent` travels among the resource's properties.
  */
-export const authzenAccess = <E = RegisteredEnv>(options: AuthzenOptions<E>): Required<AccessProvider<E>> => {
+export const authzenAccess = <E = RegisteredEnv>(
+  options: AuthzenOptions<E>
+): Required<Pick<AccessProvider<E>, 'evaluate' | 'search'>> => {
   const base = serviceUrl(options.url);
   if (AUTH0_HOST.test(new URL(base).hostname)) {
     throw new TypeError(

@@ -30,7 +30,7 @@ export const serviceUrl = (url: string): string => {
 
 /** A request to a service and the time its answer may take. */
 type ServiceRequest = RequestInit & { signal: AbortSignal };
-/** The JSON object a service answers, or `null` for what it says is not there. */
+/** The JSON object a service answers, empty when it has nothing to say, or `null` for what it says is not there. */
 type ServiceAnswer = Readonly<Record<string, unknown>> | null;
 
 /** The error of a status that decides nothing, whose message a log may hold: the service, its status and what to look at. */
@@ -61,6 +61,9 @@ const askOnce = async (
   if (!response.ok) {
     await response.body?.cancel();
     throw refusalOf(host, response.status);
+  }
+  if (response.status === 204) {
+    return {};
   }
   const answer = await readJsonResponse(response, { maxBytes: MAX_ANSWER_BYTES, signal: init.signal });
   if (!answer.ok && answer.error.data?.reason === 'read_failed') {

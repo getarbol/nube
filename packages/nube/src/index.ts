@@ -132,11 +132,13 @@ export type {
 
 // Access to one resource, which an operation's `access` states and a handler asks with `access.check`.
 export { defineAccess } from './core/execution/access';
-export type { AccessConfig, AccessRule, ResourceName } from './core/execution/access';
+export type { AccessConfig, AccessRule, ResourceName, ResourceRole } from './core/execution/access';
 export type { AccessCheck } from './core/execution/access-check';
 export type {
   AccessContext,
   AccessEntity,
+  AccessGrant,
+  AccessPlacement,
   AccessProvider,
   AccessRequest,
   AccessSearch,

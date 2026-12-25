@@ -142,6 +142,18 @@ Fixed, a project with `exactOptionalPropertyTypes` in its `tsconfig.json`, which
 Fixed, `createFetch` refuses a path with a `.` or `..` segment wherever the path ends: before a query or a fragment too, as its guide
 says.
 
+Added, a handler says what exists and who has a role on it, to WorkOS or to whoever decides in `access.ts`: `access.register`,
+`access.unregister`, `access.grant` and `access.revoke`. A type states its `actions`, its `roles` and the `parent` it is in, and the
+compiler holds each call to them. A write that is repeated ends as it did the first time, the writes of one request run six at a time,
+and someone who is not of the organization answers `INVALID_INPUT` with the correction `NOT_IN_ORGANIZATION`. See
+[Say what exists and who has a role](docs/guides/access.md#say-what-exists-and-who-has-a-role).
+
+Added, `access.list` needs no parent for a type that `access.ts` says is directly in the organization, such as
+`workspace: { actions: ['read'] }`.
+
+Changed, the log lines of `access.ts` say which question was asked, in `verb`. A write that had no answer is
+`nube.access.write_failed`.
+
 Fixed, `workosAuth` says when `connect.clients` holds a client id nobody set, as when the environment lacks the variable:
 `workosAuth: connect.clients takes the client ids of the applications the HTTP API admits.` It refused that application over HTTP,
 and nothing said why.

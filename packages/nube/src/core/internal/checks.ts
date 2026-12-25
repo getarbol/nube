@@ -90,6 +90,11 @@ export const isHttpsOrigin = (value: unknown): value is string =>
   URL.canParse(value) &&
   new URL(value).origin === value;
 
+/** A `.` or `..` in a path, spelled either way: a URL resolves it to an address the caller did not write. */
+const DOT_SEGMENT = /[/\\](?:\.|%2e){1,2}(?:[/\\?#]|$)/i;
+/** Whether a path has a segment that leaves where it was written to go. `encodeURIComponent` lets `..` through as it is. */
+export const hasDotSegment = (path: string): boolean => DOT_SEGMENT.test(path);
+
 /** Lowercase words joined by single hyphens, the first one starting with a letter: `summarize-tasks`. */
 const KEBAB_CASE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 

@@ -136,9 +136,9 @@ Roles belong to the identity provider, never to the project:
 - There are no wildcards: `defineScopes` refuses `*`, and a token's `billing:*` matches nothing.
 - Check the actual grant. WorkOS AuthKit sessions and Connect tokens carry different claims.
   Limit roles to the scopes their holders use. The rendered JWT template has a 3,072-byte limit.
-- A grant on one record (a project role, an owner) is checked in the handler: the store, or the
-  provider's API through `fetch`, `FORBIDDEN` for a refusal, `UPSTREAM_UNAVAILABLE` when it cannot
-  answer. [Design scopes](https://github.com/getarbol/nube/blob/main/docs/guides/scopes.md#roles-live-in-the-identity-provider)
+- A role on one record (a project's editor) is not a scope. The route's `access` asks about it, as
+  [below](#enforce-the-second-decision); whether the caller wrote the record is the handler's question to its store.
+  [Design scopes](https://github.com/getarbol/nube/blob/main/docs/guides/scopes.md#roles-live-in-the-identity-provider)
   covers shared issuers.
 
 ## Choose the permission expression
@@ -209,6 +209,15 @@ Worker's headers or body. See the [resource example](https://github.com/getarbol
   AuthZEN is a standard for asking who may do what. It is not Auth0, the company, whose entry is
   `/auth0`. Never call such a service from a handler, and keep the tenant filter in every query. See the
   [access guide](https://github.com/getarbol/nube/blob/main/docs/guides/access.md).
+- A handler also writes that access, for a type that `access.ts` states as `{ parent, actions, roles }`:
+  `access.register(type, id, { parent })`, `access.grant(type, id, { user, role })`, or `{ group, role }`, and
+  `access.revoke` and `access.unregister`. Each says how things are to end, so a retry finishes. Never wrap them in a
+  client, a queue or a compensation of your own, and make none inside a database transaction.
+  - Creating writes the access first and the row last. Moving and deleting write the row first, and go on to the access
+    when the row is already gone. Remove the rows below with it: `unregister` forgets them too.
+  - Make the id in the handler. `register` also moves what exists, so an id from the caller could be another's.
+  - Ask `access.check` about each second resource the input names, such as the workspace a project moves to. List in the
+    input's `role` only what its caller may give.
 - The secret an `apiKey` uses to check keys with their issuer is a Worker secret, `bindings.secret()` in `env`. One the
   account's Secrets Store keeps is named in `secretsStore: { id, secrets }`.
 

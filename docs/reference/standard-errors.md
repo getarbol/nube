@@ -94,6 +94,9 @@ throw errors.INVOICE_INCOMPLETE({
 
 Say where and what was expected, never the value that was sent.
 
+A correction with an empty `pointer` is about no field that Nube could name. `NOT_IN_ORGANIZATION` is one: the person or the group
+that [`access.grant`](../guides/access.md#let-people-share) was to give a role is not of the caller's organization.
+
 HTTP answers no other data of an error, which an MCP tool does carry, unless the error says `publicData: true`. Its problem then
 carries `data`, as
 `dataSchema` declares it in the OpenAPI document, and `ClientError.data` reads it. Use it when the caller needs more than the code
