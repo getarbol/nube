@@ -88,7 +88,7 @@ export const Route = createRootRouteWithContext<AppContext>()({ component: Outle
 ## Sign people in
 
 `getAccessToken` is where the app plugs in your identity provider. The client calls it before every
-request and sends what it answers as the bearer token. The starter returns the development token, so
+call and sends what it answers as the bearer token. The starter returns the development token, so
 the app works under `vp dev` before any provider is configured:
 
 ```tsx
@@ -108,6 +108,19 @@ SDK returns for the person signed in. Ask the provider for a token whose audienc
 origin the app is served from, `${location.origin}/api`, so a Preview asks for its own URL, and whose issuer is the `tokens.issuer` of `nube.config.ts`; see
 [Authentication and scopes](authentication-and-scopes.md). The session, the sign-in screen and the
 redirect belong to that SDK. Never give a browser a client secret or an API key.
+
+### When the API refuses the token
+
+A token expires, or somebody revokes it, while the page is open. The client asks for another and sends the call again, so
+no page handles it:
+
+- It calls `getAccessToken({ forceRefresh: false })` for each call. `null` says that nobody is signed in: the call fails with
+  `UNAUTHORIZED` and nothing is sent.
+- After the API answers `UNAUTHORIZED`, it calls `getAccessToken({ forceRefresh: true })`: one question for every call refused
+  meanwhile. Each of them is sent once more with the new token, a write too, since Nube refuses a token before the operation
+  runs.
+- With `null`, the same token or a second refusal, the call fails as the API refused it. A `FORBIDDEN` and an error of your
+  own, whatever its status, are never sent again.
 
 ## Preload on intent
 
@@ -153,7 +166,8 @@ the scopes your identity provider reports. The server still decides.
   `messages` from `#nube/errors` holds each code's message by language.
   See [failures](../../.agents/skills/nube/references/operations.md).
 - `createClient` takes `getAccessToken` and optionally `origin` (the page's own by default),
-  `queryClient`, `fetch`, `signal`, `beforeRequest`, `afterResponse` and `maxResponseBytes`.
+  `queryClient`, `fetch`, `signal`, `beforeRequest`, `afterResponse` and `maxResponseBytes`. The two hooks run for each
+  request, so twice when a call is sent again with a new token.
 - For a form that keeps its draft on refusal, `submit` and `whenAccepted` in
   `@arbol-ai/nube/client` update the cache only on acceptance. `scope: oneAtATime('note', noteId)` queues the
   writes of one record, and `formIssues` places field corrections.

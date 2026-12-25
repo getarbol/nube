@@ -111,13 +111,19 @@ export class ClientError<C extends string = string> extends Error {
 /** What a page gives the client: who calls, and how its requests travel. */
 export interface ClientOptions {
   origin?: string;
-  getAccessToken: () => Promise<string>;
+  /**
+   * The access token of the person signed in, or null when nobody is: the call fails with `UNAUTHORIZED` and sends
+   * nothing. `forceRefresh` is true after the API refused the token the page holds: with a new one the call is sent
+   * once more, and with null or the same one it stays refused.
+   */
+  getAccessToken: (request: { forceRefresh: boolean }) => Promise<string | null>;
   queryClient?: QueryClient;
   signal?: () => AbortSignal;
   /** The fetch every request goes through: the global one, or a test's Worker. */
   fetch?: typeof fetch;
-  /** May add headers; the method, URL, body and bearer stay the client's. */
+  /** May add headers; the method, URL, body and bearer stay the client's. It runs for each request of a call. */
   beforeRequest?: (request: Request) => void | Promise<void>;
+  /** Hears each answer, a refused token's too, before the client reads it. */
   afterResponse?: (response: Response, request: Request) => void | Promise<void>;
   /** The largest operation response read: 1 MiB unless set. */
   maxResponseBytes?: number;
@@ -474,8 +480,57 @@ export const formIssues = (error: ClientError, registered: ReadonlySet<string>) 
   return { fields, summary };
 };
 
+/** What the API says of a call without a token, for a contract written by hand that does not. */
+const NOBODY: Problem = { type: 'about:blank', title: 'Nobody is signed in.', status: 401, retryable: false };
+
+/** Whether the API refused the token itself: a project's own error cannot take this code, whatever its status. */
+const isTokenRefusal = (error: unknown): boolean =>
+  error instanceof ClientError && error.code === 'UNAUTHORIZED';
+
+/**
+ * Sends each call of a client with the token the page holds and, when the API refuses that token, once more with
+ * another. A write is as safe to send again as a read: Nube refuses a token before the operation runs.
+ */
+const tokenBearer = ({ problems }: Contract, options: ClientOptions) => {
+  let renewal: Promise<string | null> | undefined;
+  /** Another token than the refused one, if any: the one the page holds by now, or a new one, asked for once. */
+  const renewed = async (refused: string): Promise<string | null> => {
+    const held = await options.getAccessToken({ forceRefresh: false });
+    if (held !== refused) {
+      return held;
+    }
+    renewal ??= options.getAccessToken({ forceRefresh: true }).finally(() => {
+      renewal = undefined;
+    });
+    const token = await renewal;
+    return token === refused ? null : token;
+  };
+  return async <T>(send: (token: string) => Promise<T>, signal: AbortSignal): Promise<T> => {
+    const token = await untilAborted(options.getAccessToken({ forceRefresh: false }), signal);
+    if (!token) {
+      throw new ClientError('UNAUTHORIZED', problems.UNAUTHORIZED ?? NOBODY, { requestId: '' });
+    }
+    try {
+      return await send(token);
+    } catch (error) {
+      const other = isTokenRefusal(error) ? await untilAborted(renewed(token), signal) : null;
+      if (!other) {
+        throw error;
+      }
+      return await send(other);
+    }
+  };
+};
+
+/** What every route of one client shares: its contract, the page's options and whose token its calls carry. */
+interface Connection {
+  contract: Contract;
+  options: ClientOptions;
+  withToken: ReturnType<typeof tokenBearer>;
+}
+
 /** The method of one route: it sends a call and reads its answer, and carries what TanStack Query takes. */
-const operation = (group: string, description: Description, contract: Contract, options: ClientOptions) => {
+const operation = (group: string, description: Description, { contract, options, withToken }: Connection) => {
   const origin = options.origin ?? globalThis.location.origin;
   const route: Route = {
     method: description.method,
@@ -493,9 +548,8 @@ const operation = (group: string, description: Description, contract: Contract, 
   const serviceUrl = (path: string) => new URL(`${prefix}${path}`, base.origin);
   const transport = options.fetch ?? fetch;
   /** Sends one request after the hooks: they add headers, never the bearer, method, body or deadline. */
-  const send = async (url: URL, init: RequestInit & { signal: AbortSignal }) => {
+  const send = async (url: URL, token: string, init: RequestInit & { signal: AbortSignal }) => {
     const { signal } = init;
-    const token = await untilAborted(options.getAccessToken(), signal);
     const request = new Request(url, { ...init, redirect: 'manual', credentials: 'omit', cache: 'no-store' });
     await untilAborted(Promise.resolve(options.beforeRequest?.(request)), signal);
     for (const [header, value] of new Headers(init.headers)) {
@@ -515,26 +569,12 @@ const operation = (group: string, description: Description, contract: Contract, 
     await untilAborted(Promise.resolve(options.afterResponse?.(response, request)), signal);
     return response;
   };
-  const call = async (input: Record<string, unknown>, callOptions?: CallOptions) => {
-    const timeout = callOptions?.timeoutMs ?? TIMEOUT_MS;
-    if (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > 2_147_483_647) {
-      throw new RangeError('Expected a positive timeout in milliseconds within the platform timer range.');
-    }
-    const signals = [AbortSignal.timeout(timeout), options.signal?.(), callOptions?.signal];
-    const signal = AbortSignal.any(signals.filter((entry): entry is AbortSignal => entry !== undefined));
-    signal.throwIfAborted();
-    const { url, headers, body, upload } = prepareRequest(route, input, callOptions, serviceUrl);
-    upload?.onUploadProgress?.(0);
-    const response = await send(url, {
-      method: route.method,
-      signal,
-      headers,
-      ...(body === undefined ? {} : { body }),
-    });
+  /** Sends a prepared call with this token and reads its answer, or throws what it was refused with. */
+  const exchange = async ({ url, headers, body }: Prepared, token: string, signal: AbortSignal) => {
+    const init = { method: route.method, signal, headers, ...(body === undefined ? {} : { body }) };
+    const response = await send(url, token, init);
     if (route.attachment && response.ok) {
-      const answer = attachmentAnswer(response);
-      upload?.onUploadProgress?.(1);
-      return answer;
+      return attachmentAnswer(response);
     }
     const maxBytes = options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
     const limit = response.ok ? maxBytes : Math.min(maxBytes, MAX_FAILURE_BYTES);
@@ -543,8 +583,21 @@ const operation = (group: string, description: Description, contract: Contract, 
     if (!response.ok || !answerBody.ok || !isRecord(answerBody.value)) {
       throw refusal(response, answerBody.ok ? answerBody.value : undefined, contract.problems);
     }
-    upload?.onUploadProgress?.(1);
     return answerBody.value;
+  };
+  const call = async (input: Record<string, unknown>, callOptions?: CallOptions) => {
+    const timeout = callOptions?.timeoutMs ?? TIMEOUT_MS;
+    if (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > 2_147_483_647) {
+      throw new RangeError('Expected a positive timeout in milliseconds within the platform timer range.');
+    }
+    const signals = [AbortSignal.timeout(timeout), options.signal?.(), callOptions?.signal];
+    const signal = AbortSignal.any(signals.filter((entry): entry is AbortSignal => entry !== undefined));
+    signal.throwIfAborted();
+    const prepared = prepareRequest(route, input, callOptions, serviceUrl);
+    prepared.upload?.onUploadProgress?.(0);
+    const answer = await withToken((token) => exchange(prepared, token, signal), signal);
+    prepared.upload?.onUploadProgress?.(1);
+    return answer;
   };
   const operationClient = Object.assign(
     call,
@@ -563,18 +616,20 @@ const operation = (group: string, description: Description, contract: Contract, 
 /** Bound once to the application's type. The browser takes only the generated public contract. */
 export const clientFor =
   <M extends ClientManifest>() =>
-  <const C extends Contract>(contract: C, options: ClientOptions): Api<M, C> =>
-    Object.fromEntries(
+  <const C extends Contract>(contract: C, options: ClientOptions): Api<M, C> => {
+    const connection = { contract, options, withToken: tokenBearer(contract, options) };
+    return Object.fromEntries(
       Object.entries(contract.groups).map(([name, methods]) => [
         name,
         {
           queryKey: [name],
           ...Object.fromEntries(
-            Object.entries(methods).map(([key, route]) => [key, operation(name, route, contract, options)])
+            Object.entries(methods).map(([key, route]) => [key, operation(name, route, connection)])
           ),
         },
       ])
     ) as unknown as Api<M, C>;
+  };
 
 /** Why the API did not answer what a page asked: its HTTP status (0 when unreachable) and its stable code. */
 export type ClientProblem = { status: number; code: string };

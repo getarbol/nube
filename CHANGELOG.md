@@ -5,6 +5,12 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Added, the browser client renews a token the API refuses. `getAccessToken` receives `{ forceRefresh: true }`, once for every call
+refused meanwhile, and each call is sent once more with the new token, a write too: Nube refuses a token before the operation runs.
+It may also answer `null` when nobody is signed in, and the call fails with `UNAUTHORIZED` and sends nothing. A function that takes
+no argument keeps working. `beforeRequest` and `afterResponse` run for each request, so twice for a call sent again. See
+[When the API refuses the token](docs/guides/web-apps.md#when-the-api-refuses-the-token).
+
 Added, lists of numbers and of booleans in a query string: `years: t.Array(t.Integer())` reads `?years=2025,2026` as numbers.
 Such a `GET` was published, and then refused every call that sent the field. The browser client sends them too, and
 `queryKind`, of `/names`, answers `'list'` for them.

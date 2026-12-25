@@ -44,7 +44,9 @@ decisions:
 
 `getAccessToken` is where the app plugs in its identity provider's browser SDK; every API call
 sends what it returns as a bearer. Return an access token for the API's audience at the origin the
-app is served from, `<origin>/api` by default, so a Preview asks for its own URL. See
+app is served from, `<origin>/api` by default, so a Preview asks for its own URL, and `null` when nobody
+is signed in. After the API refuses a token the client asks once more, with `forceRefresh: true`, and
+sends the call again: answer a new token then, and never write a retry on 401 of your own. See
 [identity](identity.md). The starter returns `import.meta.env.VITE_DEVELOPMENT_TOKEN`, which
 `nube init` writes to the ignored `.env.development.local` and the Worker admits only on
 localhost under `vp dev`. A `VITE_` variable ships in the browser bundle: keep server credentials
