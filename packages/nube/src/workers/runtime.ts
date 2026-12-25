@@ -9,10 +9,10 @@ import type { AppManifest, OperationShape } from '../core/application/manifest';
 import type { TaskStore } from '../core/execution/tasks';
 import { createRequestDispatcher } from '../core/http/dispatcher';
 import type { HttpOptions, HttpRoute } from '../core/http/dispatcher';
-import { observeThrough, reportThrown, showFinished } from '../core/observability/telemetry';
-import type { SpanAttributes } from '../core/observability/telemetry';
+import { annotateSpan, observeThrough, reportThrown, showFinished } from '../core/observability/telemetry';
+import type { SpanAnnotation } from '../core/observability/telemetry';
 import { tasksObject } from './tasks';
-import { annotateInvocation, nameInvocation, nativeTraceId, workersRuntime } from './tracing';
+import { nativeTraceId, workersRuntime } from './tracing';
 import { observedWorkflow } from './workflows';
 
 /** What `createWorker` returns: the default export's handler and the task store. */
@@ -117,7 +117,7 @@ const withOwnExports = <E>(own: WorkerOptions<E>['own']): ((env: E) => E) => {
 };
 
 /** What an event's span is named after, in constant words: its schedule or its queue, never a message or an address. */
-const eventSpan = (event: string, payload: unknown): { name: string; attributes: SpanAttributes } => {
+const eventSpan = (event: string, payload: unknown): SpanAnnotation & { name: string } => {
   const { cron, queue, messages } = payload as {
     cron?: string;
     queue?: string;
@@ -151,14 +151,6 @@ export const createWorker = <E, C, O extends Record<string, OperationShape>>(
     ...options.http,
     transports: options.transports,
     routes: options.routes,
-    annotate(call) {
-      annotateInvocation(manifest.name, call);
-      const { outcome, durationMs = 0 } = call;
-      if (outcome) {
-        const answer = outcome.ok ? 'ok' : `${outcome.status} ${outcome.code}`;
-        showFinished(call.name, answer, performance.now() - durationMs);
-      }
-    },
   });
   const complete = withOwnExports<E>(options.own);
   const handler: Record<string, unknown> = {
@@ -174,9 +166,9 @@ export const createWorker = <E, C, O extends Record<string, OperationShape>>(
       env: E,
       context: ExecutionContext
     ) {
-      const { name, attributes } = eventSpan(event, payload);
+      const span = eventSpan(event, payload);
       const startedAt = performance.now();
-      nameInvocation(name, attributes);
+      annotateSpan(span);
       let ended = 'failed';
       try {
         const returned = await (run as WorkerEventHandler<E>).call(this, payload, complete(env), context);
@@ -186,7 +178,7 @@ export const createWorker = <E, C, O extends Record<string, OperationShape>>(
         reportThrown(error, event);
         throw error;
       } finally {
-        showFinished(name, ended, startedAt);
+        showFinished(span.name, ended, startedAt);
       }
     };
   }

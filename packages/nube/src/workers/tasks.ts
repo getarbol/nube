@@ -16,6 +16,7 @@ import { recordMeter } from '../core/execution/metering';
 import type { TaskCall, TaskRecord, TaskStore } from '../core/execution/tasks';
 import type { Principal } from '../core/identity/principal';
 import { delay } from '../core/internal/wait';
+import { observeCall, outcomeOf } from '../core/observability/calls';
 import { recordCapture } from '../core/observability/capture';
 
 /** Where the object keeps its task. */
@@ -149,22 +150,29 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
         const answers = callerAnswers(manifest, { principal: task.principal, claims, env: this.env });
         const call: ExecutionCall = { taskId: task.taskId, answers };
         const started = performance.now();
-        const outcome = operation
-          ? await executeOperation({
-              manifest,
-              operation,
-              env: this.env,
-              principal: task.principal,
-              input,
-              authority: task.authority && { ...task.authority, claims },
-              background,
-              call,
-            })
-          : err(standardErrors.notFound.create());
+        const { organizationId, requestId } = task.principal;
+        const outcome = await observeCall(
+          manifest.name,
+          { name: `task ${task.operation}`, operation: task.operation, surface, requestId, organizationId },
+          async () =>
+            operation
+              ? await executeOperation({
+                  manifest,
+                  operation,
+                  env: this.env,
+                  principal: task.principal,
+                  input,
+                  authority: task.authority && { ...task.authority, claims },
+                  background,
+                  call,
+                })
+              : err(standardErrors.notFound.create()),
+          (answer) => outcomeOf(manifest.errors, answer)
+        );
         recordCapture(manifest, this.env, background, {
           operation: task.operation,
           surface,
-          requestId: task.principal.requestId,
+          requestId,
           principal: task.principal,
           requestStarted: started,
           executionStarted: started,

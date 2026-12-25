@@ -22,6 +22,13 @@ so a caller that sent an optional field there read a success. Any other key stil
 Fixed, `INVALID_INPUT` says what was wrong with a body that is not JSON, not an object or not UTF-8, and with a field that
 came in the wrong place. The answer told the caller to correct the fields `errors` lists, and listed none.
 
+Added, the span of a request says which route it reached and how it ended when it is refused too, or is answered by a route
+outside a version, a document or a preflight. It was named by its method alone, with no code. The span of each tool call and of each
+task says its own outcome, and an MCP request that carries several is a failure when one of them is.
+
+Changed, `vp dev` prints one line for each request and each tool call, named by its route: a request refused, a webhook and a task
+have theirs. The `nube.admission.rejected` line, which said the same as JSON, is for a deployed Worker alone.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

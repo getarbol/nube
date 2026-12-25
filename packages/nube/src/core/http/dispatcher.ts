@@ -44,6 +44,7 @@ import { callerAddress, createRefusedKeys } from '../identity/refused-keys';
 import type { Limiter } from '../identity/refused-keys';
 import { refuse } from '../internal/checks';
 import { sha256Hex } from '../internal/identifiers';
+import { observeRequest, outcomeOf } from '../observability/calls';
 import { recordCapture } from '../observability/capture';
 import type { VerifiedCaller } from '../observability/capture';
 import { inSpan, logAdmission, reportUnexpected } from '../observability/telemetry';
@@ -186,7 +187,10 @@ export interface HttpOptions<E = unknown> extends DiscoveryOptions {
   origins?: readonly string[];
   /** Browser origins allowed to read HTTP operations. Separate from the Worker host allowlist. */
   cors?: CorsOptions;
-  /** Called before each operation runs, and again with its outcome, while telemetry is on. */
+  /**
+   * Called before each operation runs, and again with its outcome, for a host that traces on its own. A Worker of
+   * `createWorker` names its spans without it.
+   */
   annotate?: (call: AnnotatedCall) => void;
   /** Protocol transports served beside the operations, such as `mcp()`. */
   transports?: readonly HttpTransport[];
@@ -292,11 +296,13 @@ const unreadBody = (reason: HttpBodyFailureReason): Failure => {
   return refusedBody(reason === 'invalid_utf8' ? 'must be UTF-8 text' : 'must arrive whole');
 };
 
+/** The name of an operation's span when a transport calls it as a tool. */
+const toolSpan = (name: string, op: OperationShape | undefined): string =>
+  `tools/call ${op?.mcp?.name ?? name}`;
+
 /** The name of a call's span: its route template, or the tool a transport calls. */
 const spanName = ({ transport, name, op }: Invoked, basePath: string): string =>
-  transport || !op.http
-    ? `tools/call ${op.mcp?.name ?? name}`
-    : `${op.http.method} ${basePath}${op.http.path}`;
+  transport || !op.http ? toolSpan(name, op) : `${op.http.method} ${basePath}${op.http.path}`;
 
 /** Serves an application over HTTP as one function, `(request, env, background?) => Promise<Response>`. */
 export const createHttpHandler = <E, C, O extends Record<string, OperationShape>>(
@@ -517,6 +523,9 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
   };
   const refusedKeys = createRefusedKeys();
 
+  /** How a call that answered this result ended, as its span says it. */
+  const endedWith = (answer: Result<unknown, Failure>) => outcomeOf(manifest.errors, answer);
+
   /** Whether a path no plain route claims is still the handler's own, so the fallback never answers it. */
   const reservedPath = (path: string, local: string | null): boolean =>
     (paths.base !== '' && local !== null) ||
@@ -538,6 +547,8 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     // answer names starts with.
     const origin = publicOrigin(url, pinned);
     const local = paths.local(url.pathname);
+    const requested = `${incoming.method} ${url.pathname}`;
+    const observed = observeRequest(manifest.name, { requestId, requested, startedAt: started });
     let principal: Principal | null = null;
     let operation: string | null = null;
     let surface: 'http' | 'mcp' = 'http';
@@ -589,9 +600,10 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       });
     };
 
-    /** Logs and captures a refusal the handler or a transport answers before any operation runs. */
+    /** Logs, observes and captures a refusal the handler or a transport answers before any operation runs. */
     const recordRefusal = (error: Failure, refused: string | null): void => {
       logAdmission(manifest, { operation: refused, requestId, surface, started, errorCode: error.code });
+      observed.end(endedWith(err(error)));
       captureRefusal(error, refused);
     };
 
@@ -607,14 +619,17 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       const found = composed.plainRoute(url.pathname);
       if (found) {
         plain = true;
+        observed.learn({ name: `${incoming.method} ${found.path}`, surface: 'route' });
         return await found.route(incoming, env, { ...context, params: found.params });
       }
       const slashless = withoutTrailingSlash(url.pathname);
       const reads = incoming.method === 'GET' || incoming.method === 'HEAD';
-      if (!slashless || !reads || !composed.plainRoute(slashless)) {
+      const moved = slashless && reads ? composed.plainRoute(slashless) : null;
+      if (!moved) {
         return null;
       }
       plain = true;
+      observed.learn({ name: `${incoming.method} ${moved.path}`, surface: 'route' });
       return Response.redirect(new URL(`${slashless}${url.search}`, url.origin).href, 308);
     };
 
@@ -653,7 +668,10 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       }
       if (options.fallback && !reservedPath(url.pathname, local)) {
         plain = true;
-        return await options.fallback(incoming, env, context);
+        observed.learn({ surface: 'route' });
+        const fallback = await options.fallback(incoming, env, context);
+        observed.answered(fallback);
+        return fallback;
       }
       return reject(standardErrors.notFound.create(), {
         detail: `No operation answers ${incoming.method} ${url.pathname}; the OpenAPI document lists the routes.`,
@@ -708,6 +726,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       const { actorId, actorKind, organizationId, claims } = authenticated;
       const actor: Principal = { actorId, actorKind, organizationId, requestId };
       principal = actor;
+      observed.learn({ organizationId });
       const token = presentedToken(incoming);
       const authority = authorityOf(authenticated, surface, token);
       if (manifest.capture) {
@@ -774,20 +793,20 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     const refusedInvocation = (caller: AdmittedCaller, { name, op }: Invoked): Failure | undefined => {
       if (!operations.some(([known, declared]) => known === name && declared === op)) {
         const unknown = standardErrors.notFound.create();
-        captureRefusal(unknown, null);
+        recordRefusal(unknown, null);
         return unknown;
       }
       if (!operationMatchesScopes(op, caller.authenticated.scopes)) {
         const forbidden = standardErrors.forbidden.create();
-        captureRefusal(forbidden, name);
+        recordRefusal(forbidden, name);
         return forbidden;
       }
       return undefined;
     };
 
     /**
-     * Runs one operation through the shared execution path as the admitted caller, then annotates the span,
-     * captures the call and reports the fact a billable call is.
+     * Runs one operation through the shared execution path as the admitted caller, then says how it ended, captures
+     * the call and reports the fact a billable call is.
      */
     const invoke = async (caller: AdmittedCaller, invoked: Invoked): Promise<Result<unknown, Failure>> => {
       const { transport, name, op, input, events } = invoked;
@@ -824,13 +843,12 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
           body,
           call,
         });
-      // A transport's request may carry several calls, and each has a span of its own.
-      const output = await (transport
-        ? inSpan(annotation.name, runOnce, { 'operation.name': name })
-        : runOnce());
-      const outcome: AnnotatedCall['outcome'] = output.ok
-        ? { ok: true }
-        : { ok: false, code: output.error.code, status: manifest.errors.status(output.error.code) };
+      // A transport's request may carry several calls, and each has a span and a line of its own.
+      const output = await (transport ? observed.carry(annotation, runOnce, endedWith) : runOnce());
+      const outcome = endedWith(output);
+      if (!transport) {
+        observed.end(outcome);
+      }
       options.annotate?.({ ...annotation, outcome, durationMs: performance.now() - executionStarted });
       recordCapture(manifest, env, background, {
         operation: name,
@@ -863,6 +881,22 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
         }
         return undefined;
       };
+      /** What a tool call that reaches no `invoke` is, as its span names it. */
+      const toolCall = (called: string) => ({
+        name: toolSpan(called, manifest.operations[called]),
+        operation: called,
+      });
+      const { tasks } = caller;
+      /** The caller's tasks, each started as the tool call that answers it. */
+      const startedTasks: TaskAccess | undefined = tasks && {
+        ...tasks,
+        start: (name, input) =>
+          observed.carry(
+            toolCall(name),
+            () => tasks.start(name, input),
+            ({ result }) => (result ? endedWith(result) : { ok: true })
+          ),
+      };
       const transportResponse = await transport.handle({
         request: body.request,
         requestId,
@@ -874,12 +908,18 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
         url: (path) => `${origin}${paths.mount(path)}`,
         invoke: (name, op, input) => invoke(caller, { transport, name, op, input }),
         admitCarried,
-        refused: (error, name) => recordRefusal(error, name ?? null),
+        refused: (error, name) => {
+          if (name !== undefined) {
+            observed.learn(toolCall(name));
+          }
+          recordRefusal(error, name ?? null);
+        },
         body: body.text,
         bodyLimit: (op) => op.maxBodyBytes ?? fallbackBodyBytes,
         features: caller.answers.features,
-        ...(caller.tasks ? { tasks: caller.tasks } : {}),
+        ...(startedTasks ? { tasks: startedTasks } : {}),
       });
+      observed.answered(transportResponse);
       return transportResponse;
     };
 
@@ -919,9 +959,11 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
             location: `${origin}${paths.mount(`/v1/operation-tasks/${task.taskId}`)}`,
           },
         });
+        observed.answered(accepted);
         return accepted;
       }
       if (task?.result) {
+        observed.end(endedWith(task.result));
         return respond(served, task.result);
       }
       // A caller that asks for events reads them as the handler sends them, and the same response last.
@@ -954,7 +996,11 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       plain = true;
       const upgrade = await options.upgrade(incoming, env);
       plain = Boolean(upgrade);
-      return upgrade || null;
+      if (!upgrade) {
+        return null;
+      }
+      observed.learn({ surface: 'route' });
+      return upgrade;
     };
 
     /** The answer to a browser's preflight for an operation this Worker serves, or null for any other request. */
@@ -963,7 +1009,12 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       if (!cors || incoming.method !== 'OPTIONS' || !incoming.headers.has('origin') || !method) {
         return null;
       }
-      return routes.match(method, local ?? '') ? cors.preflight(incoming, method) : null;
+      const route = routes.match(method, local ?? '');
+      if (!route) {
+        return null;
+      }
+      observed.learn({ name: `OPTIONS ${paths.base}${route.path}`, operation: route.definition.name });
+      return cors.preflight(incoming, method);
     };
 
     /** Admits the caller and the body of a request an operation or a transport claims, then serves it. */
@@ -988,6 +1039,21 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       return await serveOperation(route, caller, body.text);
     };
 
+    /** What is answered without a token: an upgrade, a plain route, a document of the framework's or a preflight. */
+    const answerWithoutToken = async (): Promise<Response | null> => {
+      const routed = (await upgraded()) ?? (await plainRoute());
+      if (routed) {
+        return routed;
+      }
+      const document = await nativeDocument();
+      if (!document) {
+        return preflight();
+      }
+      // The framework serves its documents at constant paths, so the path requested names one.
+      observed.learn({ name: requested });
+      return document;
+    };
+
     /**
      * Routes the request: origin pinning, plain routes, liveness and discovery documents, then an operation
      * or a transport through admission, else the fallback or NOT_FOUND.
@@ -996,9 +1062,10 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       if (options.origins && !options.origins.includes(url.origin)) {
         return reject(standardErrors.notFound.create());
       }
-      const native = (await upgraded()) ?? (await plainRoute()) ?? (await nativeDocument()) ?? preflight();
-      if (native) {
-        return native;
+      const open = await answerWithoutToken();
+      if (open) {
+        observed.answered(open);
+        return open;
       }
       const route = routes.match(incoming.method, local ?? '');
       const transport = transports.byPath.get(url.pathname);
@@ -1008,6 +1075,12 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       if (!route && !transport) {
         return await unclaimed();
       }
+      observed.learn({
+        surface,
+        // A transport answers its own path alone, and a route any its template takes.
+        name: route ? `${incoming.method} ${paths.base}${route.path}` : requested,
+        ...(operation ? { operation } : {}),
+      });
       return await serveClaimed(route, transport);
     };
 
@@ -1017,6 +1090,10 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     } catch (error) {
       reportUnexpected(error, plain ? 'route' : surface, requestId);
       const internal = standardErrors.internal.create();
+      if (plain) {
+        observed.learn({ surface: 'route' });
+        observed.end(endedWith(err(internal)));
+      }
       response = plain ? failure(internal, requestId, resolution()) : reject(internal);
     }
     const stamped = stamp(response, requestId, started, plain);

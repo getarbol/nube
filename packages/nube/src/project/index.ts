@@ -2,6 +2,7 @@
 import type { AppManifest, OperationShape } from '../core/application/manifest';
 import { deliverUsage } from '../core/execution/metering';
 import { createHttpRouteResolver } from '../core/http/paths';
+import { annotateSpan } from '../core/observability/telemetry';
 import { createWorker } from '../workers/runtime';
 import type { WorkerOptions, WorkerRuntime } from '../workers/runtime';
 import { projectHandlers } from './handlers';
@@ -73,6 +74,7 @@ export const createProjectWorker = <E, C, O extends Record<string, OperationShap
     if (!match) {
       return null;
     }
+    annotateSpan({ name: `GET ${base}${match.path}` });
     return match.definition.handler(request, env, match.parameters);
   };
   const worker = createWorker(app, {

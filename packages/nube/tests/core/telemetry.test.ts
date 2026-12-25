@@ -39,6 +39,7 @@ const runtime = (development = false) => {
   const observed: NativeRuntime = {
     development,
     enterSpan: (_name, work) => work(),
+    annotateSpan: () => {},
     recordException: (error) => {
       recorded.push(error);
     },

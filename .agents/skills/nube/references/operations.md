@@ -57,9 +57,9 @@ Observability is Cloudflare's own, and on by default: Workers Logs index the `nu
 invocation with a named span for each step, and Workers Issues groups errors by their class and stack. There are no
 observers and no switch of Nube's own: the Worker's `observability` settings in `nube.config.ts` keep or drop each.
 
-- While developing, read what `vp dev` prints: a line for each request, tool call, cron, batch and Workflow step, and
-  each error whole. Then query the Local Explorer it names, over the tables `spans` and `logs`:
-  `POST /cdn-cgi/local/explorer/api/local/observability/query` with `{"sql":"SELECT name, outcome, duration_ms, error
+- While developing, read what `vp dev` prints: a line for each request, tool call, task, cron, batch and Workflow step,
+  named by its route with its code, and each error whole. Then query the Local Explorer it names, over the tables `spans`
+  and `logs`: `POST /cdn-cgi/local/explorer/api/local/observability/query` with `{"sql":"SELECT name, outcome, duration_ms, error
   FROM spans ORDER BY start_ms DESC LIMIT 20"}`. Do this before you add a `console.log`.
 - In production, start from the issue, then its trace, then the Workers Logs query `event = "nube.unexpected"` and its
   `requestId`. Refusals before execution are `nube.admission.rejected` with their `errorCode`.

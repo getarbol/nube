@@ -171,8 +171,9 @@ export const createTemplateResolver = <R>(templates: readonly (readonly [string,
     templateParameters
   );
 
-/** The plain route a requested path reaches, and the value of each of its parameters. */
+/** The plain route a requested path reaches: the path it was declared at and the value of each of its parameters. */
 interface PlainRouteMatch<E> {
+  path: string;
   route: HttpRoute<E>;
   params: Readonly<Record<string, string>>;
 }
@@ -216,18 +217,28 @@ export const composition = <E>(
       throw new TypeError(`Route path is reserved or malformed: ${path}`);
     }
   }
+  /** The route declared at exactly this path. */
+  const fixedRoute = (path: string): PlainRouteMatch<E> | null => {
+    const route = routes.get(path);
+    return route ? { path, route, params: {} } : null;
+  };
   const plainRoute = (path: string): PlainRouteMatch<E> | null => {
-    const exact = routes.get(path);
+    const exact = fixedRoute(path);
     if (exact) {
-      return { route: exact, params: {} };
+      return exact;
     }
     const found = router.match('GET', path);
     if (!found) {
       return null;
     }
     // `/webhooks/%73tatus` is `/webhooks/status`: a fixed route wins its path however it is written.
-    const fixed = routes.get(decodeURIComponent(path));
-    return fixed ? { route: fixed, params: {} } : { route: found.definition.route, params: found.parameters };
+    return (
+      fixedRoute(decodeURIComponent(path)) ?? {
+        path: found.path,
+        route: found.definition.route,
+        params: found.parameters,
+      }
+    );
   };
   return { plainRoute };
 };

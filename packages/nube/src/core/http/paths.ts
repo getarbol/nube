@@ -109,13 +109,14 @@ export interface HttpRouteDefinition {
 /** The methods an operation route may use. */
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 
-/** A route's definition, as the router holds it. */
+/** A route's definition and its path template, as the router holds them. */
 interface Route<D> {
   definition: D;
+  path: string;
 }
 /** A route as a refusal names it: its method and path template, `GET /v1/notes/{noteId}`. */
-const routeName = (route: Route<HttpRouteDefinition>): string =>
-  `${route.definition.http?.method} ${route.definition.http?.path}`;
+const routeName = ({ definition, path }: Route<HttpRouteDefinition>): string =>
+  `${definition.http?.method} ${path}`;
 /** A template with parameters, as the overlap refusal compares it with the others of its method. */
 interface Template<D> {
   /** The route it serves. */
@@ -150,10 +151,12 @@ const refuseOverlaps = <D extends HttpRouteDefinition>(templates: readonly Templ
     );
   }
 };
-/** A matched route: its definition and its decoded path parameters. */
+/** A matched route: its definition, its path template and its decoded path parameters. */
 export interface HttpRouteMatch<D> {
   /** The matched route's definition, as it was passed to the resolver. */
   definition: D;
+  /** The path as it was declared, `/v1/notes/{noteId}`: constant, so a span may name it. */
+  path: string;
   /** Each path parameter's decoded value, keyed by its name in the template. */
   parameters: Readonly<Record<string, string>>;
 }
@@ -181,7 +184,7 @@ export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
     refuse(!HTTP_METHODS.has(method), `Operation routes require a supported HTTP method: ${method} ${path}`);
     const names = parametersOf(path);
     const segments = path.slice(1).split('/');
-    const route: Route<D> = { definition };
+    const route: Route<D> = { definition, path };
     if (names.length === 0) {
       const key = `${method} ${path}`;
       refuse(fixed.has(key), `Duplicate operation route: ${key}`);
@@ -232,7 +235,7 @@ export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
       return null;
     }
     // The router reads each parameter from the decoded path, one whole segment each.
-    return { definition: found.data.definition, parameters: { ...found.params } };
+    return { ...found.data, parameters: { ...found.params } };
   };
   return {
     match,

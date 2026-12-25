@@ -16,6 +16,7 @@ import type { DefinedFeatures } from '../../src/core/execution/features';
 import { taskAccess } from '../../src/core/execution/tasks';
 import type { TaskRecord, TaskStore } from '../../src/core/execution/tasks';
 import type { Principal } from '../../src/core/identity/principal';
+import { observeThrough } from '../../src/core/observability/telemetry';
 import { createTestHandler } from '../../src/testing';
 import { tasksObject } from '../../src/workers/tasks';
 
@@ -355,6 +356,38 @@ describe('the task store object', () => {
     await alarm();
     expect(exports.runs).toHaveBeenCalledOnce();
     expect(await object.get(task.taskId, ana)).toMatchObject({ status: 'completed' });
+  });
+
+  it('runs in a span of its own, which says whose call it was and how it ended', async () => {
+    const said: Record<string, unknown> = {};
+    const names: string[] = [];
+    observeThrough({
+      development: true,
+      enterSpan(name, work, attributes) {
+        names.push(name);
+        Object.assign(said, attributes);
+        return work();
+      },
+      annotateSpan: ({ attributes }) => Object.assign(said, attributes),
+      recordException: () => {},
+    });
+    const printed = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const task = taskRecord(ana);
+    await taskObject().object.run(task, { input: { format: 'csv' }, claims: {} }, 5000);
+    observeThrough(undefined);
+    expect(names).toEqual(['task exportNotes']);
+    expect(said).toEqual({
+      'service.name': 'notes',
+      'operation.name': 'exportNotes',
+      'nube.surface': 'http',
+      'organization.id': 'org_acme',
+      // The request that asked for it, so its log lines and this span are found together.
+      'request.id': ana.requestId,
+      'nube.outcome': 'success',
+    });
+    expect(printed).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/^task exportNotes {2}ok {2}\d+ ms$/)
+    );
   });
 
   it('asks what the organization has enabled by the claims its caller had', async () => {

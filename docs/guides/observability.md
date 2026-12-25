@@ -9,16 +9,21 @@ gives every request an id.
 `vp dev` prints one line for everything that finishes, whatever started it, and an error as it was thrown:
 
 ```text
+GET /api/v1/orders  401 UNAUTHORIZED  3 ms
 POST /api/v1/orders  ok  20 ms
 workflow fulfil-order › mark it paid  ok  8 ms
 workflow fulfil-order › book the carrier  failed  19 ms
 TypeError: Cannot read properties of undefined (reading 'cents')
     at routes/…/fulfil-order.ts:41:27
 queue orders-notifications  ok  4 ms
-cron nightly-summary  ok  5 ms
+cron 0 7 * * *  ok  5 ms
 tools/call get_order  ok  4 ms
 GET /api/v1/orders/{orderId}/receipt  409 RECEIPT_NOT_READY  8 ms
+POST /hooks/{provider}  ok  6 ms
 ```
+
+A line names the route a request reached, whatever became of it, and shows the path as it was asked for only when nothing
+answers there.
 
 It also shows the address of Cloudflare's
 [Local Explorer](https://developers.cloudflare.com/workers/local-development/local-explorer/),
@@ -64,17 +69,20 @@ POST /api/v1/orders                 the invocation, named by its route, never by
 └─ handler                          your code, with its fetches, queries and bindings inside
 ```
 
-| The rest       | Its spans                                                               |
-| -------------- | ----------------------------------------------------------------------- |
-| An MCP request | `tools/call <tool>` for each call it carries                            |
-| A cron         | `cron <schedule>`, and `cron <file>` for each module that schedule runs |
-| A queue        | `queue <name>` for each batch                                           |
-| A Workflow     | `workflow <file>`, and `step <name>` for each attempt of each step      |
-| An email       | `email`                                                                 |
+| The rest                  | Its spans                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------- |
+| A route outside a version | `POST /hooks/{provider}`, as its file names it                               |
+| An MCP request            | `tools/call <tool>` for each call it carries; `POST /mcp` when it calls none |
+| A task                    | `task <operation>`, with the id of the request that asked for it             |
+| A cron                    | `cron <schedule>`, and `cron <file>` for each module that schedule runs      |
+| A queue                   | `queue <name>` for each batch                                                |
+| A Workflow                | `workflow <file>`, and `step <name>` for each attempt of each step           |
+| An email                  | `email`                                                                      |
 
-The invocation's span carries `service.name`, `operation.name`, `nube.surface`, `organization.id`, `request.id`,
-`nube.outcome` and, for a failure, its code as `error.type`. A 5xx marks it as an error; a refusal of the caller, a
-4xx, does not.
+The span of a request, of each tool call and of each task carries `service.name`, `operation.name`, `nube.surface`,
+`organization.id`, `request.id`, `nube.outcome` and, for a failure, its code as `error.type`: the status, for a route
+outside a version. One refused before its operation ran says the same, with what was known by then. A 5xx marks it as an
+error; a refusal of the caller, a 4xx, does not. An MCP request that carries several calls is a failure when one of them is.
 
 Name a step of your own with [Cloudflare's tracing](https://developers.cloudflare.com/workers/observability/traces/custom-spans/).
 Give it a constant name, and ids or counts as attributes:
@@ -133,8 +141,9 @@ One JSON line per event, whose fields Workers Logs indexes: query `event = "nube
 | `nube.meter.*`                                        | The operation and request id, or the queue's name; never the usage. See [metering](metering.md)        |
 
 `nube.admission.rejected` is written for each request refused before its operation runs: an unknown path, a missing or
-refused token, a missing scope, the rate limit, or a body over its limit. An input its schema refuses is the
-operation's own `INVALID_INPUT`, on its span.
+refused token, a missing scope, the rate limit, a body over its limit, or an input that cannot be read, such as a body that is
+no JSON. An input its schema refuses is the operation's own `INVALID_INPUT`, on its span. Under `vp dev` the request's own
+line says it all.
 
 No line, span or error holds a body, an input or output, a header, a URL, a query string, a token or a cookie. Hold your
 own to the same rule.

@@ -5,8 +5,7 @@
  */
 import type { WorkflowEntrypoint, WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 
-import { inSpan, logFailure, showFinished } from '../core/observability/telemetry';
-import { nameInvocation } from './tracing';
+import { annotateSpan, inSpan, logFailure, showFinished } from '../core/observability/telemetry';
 
 /** The constructor of a Workflow class, over any bindings. */
 type WorkflowClass = new (ctx: ExecutionContext, env: never) => WorkflowEntrypoint;
@@ -64,9 +63,9 @@ export const observedWorkflow = <C extends WorkflowClass>(workflow: string, Modu
   const Base = Module as unknown as new (...given: never[]) => WorkflowEntrypoint;
   const Observed = class extends Base {
     override async run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<unknown> {
-      nameInvocation(`workflow ${workflow}`, {
-        'workflow.name': workflow,
-        'workflow.instance_id': event.instanceId,
+      annotateSpan({
+        name: `workflow ${workflow}`,
+        attributes: { 'workflow.name': workflow, 'workflow.instance_id': event.instanceId },
       });
       return await super.run(event, observedSteps(workflow, step));
     }
