@@ -110,6 +110,37 @@ export const Feature = defineFeatures({
 
 Clerk does not document what a `past_due` plan still gives: decide it in `COUNTS`.
 
+### From Auth0
+
+Auth0 [keeps `entitlements` for itself](https://auth0.com/docs/secure/tokens/json-web-tokens/create-custom-claims) and lets an API's
+token carry only claims named by a URL, so `fromClaims` reads nothing there. Write the features in the metadata of the
+organization, and have a post-login [Action](https://auth0.com/docs/customize/actions) sign them:
+
+```js
+exports.onExecutePostLogin = async (event, api) => {
+  const { features = '' } = event.organization?.metadata ?? {};
+  api.accessToken.setCustomClaim(
+    'https://notebook.example.com/features',
+    features.split(' ').filter(Boolean)
+  );
+};
+```
+
+```ts
+// features.ts
+import { defineFeatures } from '@arbol-ai/nube';
+
+export const Feature = defineFeatures({
+  features: { ANALYTICS: 'analytics', CALENDAR_SYNC: 'calendar-sync' },
+  resolve({ claims }) {
+    const enabled = claims['https://notebook.example.com/features'];
+    return Array.isArray(enabled) ? enabled.filter((slug) => typeof slug === 'string') : [];
+  },
+});
+```
+
+A machine's token runs another trigger, and lists none until an Action of that one signs them too.
+
 ### From Cloudflare Flagship
 
 [Flagship](https://developers.cloudflare.com/flagship/binding/) evaluates flags inside the Worker, with
