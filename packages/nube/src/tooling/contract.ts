@@ -3,6 +3,7 @@
  * OpenAPI document, the page of each operation, the browser's contract and the messages of its errors.
  */
 import { existsSync, readFileSync, writeFileSync, lstatSync, mkdirSync } from 'node:fs';
+import { isBuiltin } from 'node:module';
 import { join } from 'node:path';
 
 import { build, normalizePath, runnerImport } from 'vite';
@@ -40,9 +41,11 @@ const emit = (root: string, name: string, content: string) => {
 
 /** An application of any project. */
 type Application = AppManifest<unknown, unknown, Record<string, OperationShape>>;
-/** What evaluating a project answers: its application, and the project's own files it is made of. */
+/** What evaluating a project answers. */
 export interface LoadedProject {
+  /** The application the project declares. */
   app: Application;
+  /** The project's own files it is made of. */
   files: readonly string[];
 }
 /** What loading an application needs of its preparation. */
@@ -66,8 +69,7 @@ const located = (error: unknown, { directory, operations }: LoadedFrom): unknown
   const frames = (error.stack ?? '').split('\n').filter((line) => isProjectFrame(root, line));
   const named = /^Operation "([^"]+)"/.exec(error.message)?.[1];
   const [, thrownIn] = frames[0]?.split(`${root}/`) ?? [];
-  const file =
-    operations.find(({ operation }) => operation === named)?.file ?? thrownIn?.replace(/:\d+:\d+\)?$/, '');
+  const file = operations.find(({ operation }) => operation === named)?.file ?? thrownIn?.replace(/\)$/, '');
   const text = error.message.replaceAll(`${root}/`, '');
   const message = file && !text.includes(file) ? `${file}: ${text}` : text;
   // An error's cause is printed whole, with the frames this leaves out.
@@ -76,20 +78,94 @@ const located = (error: unknown, { directory, operations }: LoadedFrom): unknown
   return refusal;
 };
 
+/** What a bundling that failed says first, at its file, line and column. */
+const bundlingRefusal = (error: unknown, directory: string): unknown => {
+  const [first] = (error as { errors?: Rolldown.RolldownError[] }).errors ?? [];
+  if (!first) {
+    return error;
+  }
+  const root = `${normalizePath(directory)}/`;
+  const { file: path = first.id, line, column } = first.loc ?? {};
+  const file = path && normalizePath(path).replace(root, '');
+  // Its code comes before it and a picture of the source below, and an import that is not found repeats the file.
+  const [said = ''] = first.message.replace(/^\[[^\]]+\] /, '').split('\n   ╭');
+  const text = said.trim().replace(` in ${file}`, '');
+  const place = line === undefined ? file : `${file}:${line}:${(column ?? 0) + 1}`;
+  const message = place ? `${place}: ${text}` : text;
+  const refusal = new TypeError(message, process.env.NUBE_DEBUG ? { cause: error } : {});
+  refusal.stack = `${refusal.name}: ${message}`;
+  return refusal;
+};
+
+/**
+ * Leaves the packages out of the module a project is evaluated as, which imports them from the root. One that is another
+ * file from the module that imports it, as when a package of the workspace has its own version, goes in.
+ */
+const packagesOutside = (entry: string): Plugin => {
+  /** The file the root has of each package. */
+  const rootFiles = new Map<string, Promise<string | undefined>>();
+  return {
+    name: 'nube:packages',
+    enforce: 'pre',
+    resolveId: {
+      // A package's name, and neither a path nor a name of the project's own `imports`.
+      filter: { id: /^(?![A-Za-z]:[\\/])[^./#\0]/ },
+      async handler(source, importer) {
+        if (!importer) {
+          return undefined;
+        }
+        if (isBuiltin(source)) {
+          return { id: source, external: true };
+        }
+        const options = { skipSelf: true };
+        const found = await this.resolve(source, importer, options);
+        // Node loads a package's JavaScript. Its TypeScript goes in.
+        if (!found || !/\.[cm]?js$/.test(found.id)) {
+          return found;
+        }
+        const rootFile =
+          rootFiles.get(source) ?? this.resolve(source, entry, options).then((resolved) => resolved?.id);
+        rootFiles.set(source, rootFile);
+        return (await rootFile) === found.id ? { id: source, external: true } : found;
+      },
+    },
+    transform: {
+      // Vite's own reading of a JSON file that is broken says neither its name nor its line.
+      filter: { id: /\.json$/ },
+      handler(text) {
+        try {
+          // As Vite reads it: some editors begin a file with a byte order mark.
+          JSON.parse(text.replace(/^\uFEFF/, ''));
+        } catch (error) {
+          this.error(String(error));
+        }
+      },
+    },
+    // Vite says that a package is not found without its line.
+    onLog(_level, log) {
+      if (log.code === 'UNRESOLVED_IMPORT' && !log.id?.endsWith('?commonjs-external')) {
+        this.error(log);
+      }
+    },
+  };
+};
+
 /** A project's modules as one, which imports the packages they import. */
-const bundled = async (entry: string, options: InlineConfig): Promise<Rolldown.OutputChunk> => {
+const bundled = async (root: string, entry: string, options: InlineConfig): Promise<Rolldown.OutputChunk> => {
   // As `runnerImport` reads them: for development, unless the process says otherwise, and with no `.env` file.
   process.env.NODE_ENV ??= 'development';
   const built = await build({
     ...options,
     mode: 'development',
     envDir: false,
-    ssr: { external: true },
+    plugins: [packagesOutside(entry)],
+    // The file of a package that `runnerImport` takes.
+    ssr: { noExternal: true, resolve: { conditions: ['node', 'module-sync'], mainFields: [] } },
     build: {
       ssr: entry,
       write: false,
       target: 'esnext',
-      rolldownOptions: { treeshake: false, output: { codeSplitting: false } },
+      rolldownOptions: { cwd: root, treeshake: false, output: { codeSplitting: false } },
     },
   });
   const [chunk] = (built as Rolldown.RolldownOutput).output;
@@ -98,8 +174,8 @@ const bundled = async (entry: string, options: InlineConfig): Promise<Rolldown.O
 
 /**
  * Evaluates the application `.nube/app.ts` composes, in Node, with the project's own modules. They are evaluated as one:
- * Vite answers one module at a time, which for a thousand routes takes several times what evaluating them does. When that
- * fails they are evaluated one by one, which says the file and the line of what is wrong.
+ * Vite answers one module at a time, which for a thousand routes takes several times what evaluating them does. When the
+ * one throws they are evaluated one by one, which says the file and the line of what is wrong.
  */
 export const loadProject = async (prepared: LoadedFrom): Promise<LoadedProject> => {
   const { directory: root } = prepared;
@@ -117,10 +193,12 @@ export const loadProject = async (prepared: LoadedFrom): Promise<LoadedProject> 
   };
   const entry = join(root, '.nube/app.ts');
   const whole = normalizePath(join(root, '.nube/application.mjs'));
+  // Nobody reads the lines of this module, so it says that it has no source map: making one takes a tenth of the time.
+  const { code, moduleIds } = await bundled(root, entry, options).catch((error: unknown) => {
+    throw bundlingRefusal(error, root);
+  });
   let failure: unknown;
   try {
-    // Nobody reads the lines of this module, so it says that it has no source map: making one takes a tenth of the time.
-    const { code, moduleIds } = await bundled(entry, options);
     const { app } = await evaluate(whole, [
       {
         name: 'nube:application',
@@ -139,7 +217,7 @@ export const loadProject = async (prepared: LoadedFrom): Promise<LoadedProject> 
   });
   const reason = failure instanceof Error ? failure.message : String(failure);
   console.warn(
-    `nube: the application takes longer to load, module by module, because as one it fails: ${reason}`
+    `nube: the application takes longer to load, module by module, because as one it throws: ${reason}`
   );
   return loaded;
 };

@@ -89,7 +89,7 @@ it('names the file whose own code throws, and keeps the original error for NUBE_
     'routes/v1/notes/$noteId.get.ts': route,
   };
   const error = await refusal(files);
-  expect(error.message).toMatch(/^routes\/v1\/notes\/\$noteId\.get\.ts: .*is not a function$/);
+  expect(error.message).toMatch(/^routes\/v1\/notes\/\$noteId\.get\.ts:\d+:\d+: .*is not a function$/);
   expect(error.stack).toContain('routes/v1/notes/$noteId.get.ts:');
   expect(error.stack).not.toContain('.nube/app.ts');
   expect(error).not.toHaveProperty('cause');
@@ -108,18 +108,36 @@ it.each([
   [
     'a contract that is wrong',
     notes('', "\n  errors: ['NOTE_LOCKED'],"),
-    `${ROUTE}: Operation "getNote": NOTE_LOCKED`,
+    /^routes\/v1\/notes\/\$noteId\.get\.ts: Operation "getNote": NOTE_LOCKED/,
   ],
-  ['a module that throws', notes("throw new Error('No titles.');"), `${ROUTE}: No titles.`],
-  ['a syntax error', notes('const title = ;'), `${ROUTE}:2:15`],
   [
-    'an import that does not exist',
-    notes("import '#lib/missing';"),
-    `'#lib/missing' imported from '${ROUTE}'`,
+    'a module that throws',
+    notes("throw new Error('No titles.');"),
+    /^routes\/v1\/notes\/\$noteId\.get\.ts:\d+:\d+: No titles\.$/,
   ],
-])('says where %s is', async (_, files, place) => {
-  const { stack } = await refusal(files);
-  expect(stack).toContain(place);
+  ['a syntax error', notes('const title = ;'), `${ROUTE}:2:15: Unexpected token`],
+  [
+    'a JSON file that is broken',
+    { ...notes("import '../../../lib/limits.json';"), 'lib/limits.json': '{ "title": }' },
+    /^lib\/limits\.json: SyntaxError: .*JSON/,
+  ],
+  ['a file that does not exist', notes("import './missing';"), `${ROUTE}:2:8: Could not resolve './missing'`],
+  [
+    'a module that does not exist',
+    notes("import '#lib/missing';"),
+    `${ROUTE}:2:8: Could not resolve '#lib/missing'`,
+  ],
+  ['a package that is not installed', notes("import 'absent';"), `${ROUTE}:2:8: Could not resolve 'absent'`],
+  [
+    'a name that is not exported',
+    notes("import { subtitle } from '#lib/titles';\nexport const late = () => String(subtitle);"),
+    `${ROUTE}:2:10: "subtitle" is not exported by "lib/titles.ts".`,
+  ],
+])('says where %s is', async (_, files, said) => {
+  const warn = vi.spyOn(console, 'warn');
+  const { message } = await refusal(files);
+  expect(message).toEqual(typeof said === 'string' ? said : expect.stringMatching(said));
+  expect(warn).not.toHaveBeenCalled();
 });
 
 it('evaluates a project as one module, with its packages: of either kind, and of its workspace', async () => {
@@ -127,10 +145,12 @@ it('evaluates a project as one module, with its packages: of either kind, and of
   const lines = `import { title } from 'titles';
 import { longest } from 'limits';
 import { order } from 'shipping/contract';
+import limit from '../../../lib/limit.json';
 import '../../../lib/terms.md?raw';`;
   const prepared = project({
-    ...notes(lines, '\n  title: title(order.name).slice(0, longest),'),
+    ...notes(lines, '\n  title: title(order.name).slice(limit.first, longest),'),
     'lib/terms.md': '# Terms\n',
+    'lib/limit.json': '\uFEFF{ "first": 0 }',
     'node_modules/titles/package.json': '{"type":"module","exports":"./index.js"}',
     'node_modules/titles/index.js': 'export const title = (text) => text.trim();\n',
     'node_modules/limits/package.json': '{"main":"index.cjs"}',
@@ -147,16 +167,49 @@ import '../../../lib/terms.md?raw';`;
   expect(warn).not.toHaveBeenCalled();
 });
 
-it('evaluates module by module a project it cannot as one, and says why', async () => {
+it('gives each module the package it finds from its own file, as Node does', async () => {
+  const warn = vi.spyOn(console, 'warn');
+  const lines = `import { size } from 'sizes';
+import { same, size as other, kind, own } from 'shipping';`;
+  const prepared = project({
+    ...notes(lines, "\n  title: [size, other, kind, own, same(size)].join(' '),"),
+    'node_modules/sizes/package.json': '{"type":"module","exports":"./index.js"}',
+    'node_modules/sizes/index.js': "export const size = 'small';\n",
+    'node_modules/kinds/package.json': '{"type":"module","exports":"./index.js"}',
+    'node_modules/kinds/index.js':
+      "export const kind = Symbol.for('kind').description;\nexport const seen = new Set();\n",
+    'packages/shipping/package.json': '{"type":"module","exports":"./index.ts"}',
+    'packages/shipping/index.ts': `import { basename } from 'path';
+import { size } from 'sizes';
+export { size };
+export { kind } from 'kinds';
+export { own } from 'crates';
+export const same = (theirs: string) => String(basename(theirs) === size);
+`,
+    'packages/shipping/node_modules/sizes/package.json': '{"type":"module","exports":"./index.js"}',
+    'packages/shipping/node_modules/sizes/index.js': "export const size = 'large';\n",
+    'packages/shipping/node_modules/crates/package.json': '{"main":"index.cjs"}',
+    'packages/shipping/node_modules/crates/index.cjs': "exports.own = 'crate';\n",
+  });
+  symlinkSync('../packages/shipping', join(prepared.directory, 'node_modules/shipping'), 'dir');
+  const { app } = await loadProject(prepared);
+  expect(app.operations.getNote?.title).toBe('small large kind crate false');
+  expect(warn).not.toHaveBeenCalled();
+});
+
+it('evaluates module by module a project that throws as one, and says why', async () => {
   const warn = vi.spyOn(console, 'warn').mockReturnValue();
-  const prepared = project(
-    notes("import { subtitle } from '#lib/titles';\nexport const late = () => subtitle;")
-  );
+  const lines = `import { readFileSync } from 'node:fs';
+const terms = readFileSync(new URL('terms.md', import.meta.url), 'utf-8');`;
+  const prepared = project({
+    ...notes(lines, '\n  title: terms,'),
+    'routes/v1/notes/terms.md': 'Terms',
+  });
   const { app, files } = await loadProject(prepared);
-  expect(app.operations.getNote?.title).toBe('Read a note');
-  expect(files).toContain(join(prepared.directory, 'lib/titles.ts'));
+  expect(app.operations.getNote?.title).toBe('Terms');
+  expect(files).toContain(join(prepared.directory, ROUTE));
   expect(warn).toHaveBeenCalledExactlyOnceWith(
-    expect.stringMatching(/module by module, because as one it fails: .*"subtitle" is not exported by/s)
+    expect.stringMatching(/module by module, because as one it throws: ENOENT.*terms\.md/s)
   );
 });
 

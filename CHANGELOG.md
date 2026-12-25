@@ -406,8 +406,8 @@ less than twice the memory. In a project that exists, copy the script and the tw
 
 Changed, `nube prepare`, `nube check`, `vp dev` and `vp build` evaluate the modules of an application as one, and each command once.
 Vite answered them one at a time, `nube check` evaluated them twice and a build three times. With 100 pages and as many routes
-`nube check` takes 1.5 seconds in place of 2.9, and `vp build` 3.2 in place of 5.9. A project that cannot be evaluated as one
-still is, module by module, and a warning says why. A refusal is read the same.
+`nube check` takes 1.5 seconds in place of 2.9, and `vp build` 3.2 in place of 5.9. A project that throws only when it is evaluated
+as one is evaluated module by module, and a warning says why.
 
 Changed, `vp build` builds the browser and the Worker with one configuration, Vite's `builder.sharedConfigBuild`, so a plugin in
 `vite.plugins` is one instance for both, as it is under `vp dev`. One that keeps something of each build keeps it
@@ -423,8 +423,12 @@ Breaking, `/client` no longer exports `clientFor`, `ClientInput`, `ClientManifes
 `OperationInput` and `OperationOutput`, which the generated client used. Write `Input<'createNote'>` and `Output<'listNotes'>`, of
 `#nube/client`.
 
-Fixed, what a module throws while `vp build` or `vp dev` loads the application is said with its line in the source. It was the line
-of the code Vite makes of it, some lines below.
+Fixed, a mistake that stops `nube prepare`, `nube check`, `vp dev` or `vp build` is said with its file, line and column in the source:
+what a module throws while it loads, a syntax error, an import that is not found. `nube prepare` said the file alone, and `vp build`
+the line of the code Vite makes of it.
+
+Fixed, an import of a name that its module does not export stops `nube prepare` and `nube check`, as it stops `vp build`. They went on
+with `undefined`, which a description could then say.
 
 Fixed, a page can call `api.operationTasks.get` and `api.operationTasks.cancel`, the routes Nube adds to an application with a `task`.
 They were served, and typed as `never`.

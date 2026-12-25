@@ -52,9 +52,12 @@ const checkRuntimeImport = (source: string, role: ModuleRole, shown: string): vo
  */
 export const readProjectModule = (root: string, file: string, role: ModuleRole) => {
   const shown = relative(root, file);
-  const parsed = parseSync(file, readFileSync(file, 'utf-8'));
-  if (parsed.errors.length) {
-    throw new TypeError(`Cannot discover ${shown}: ${parsed.errors[0]?.message}`);
+  const text = readFileSync(file, 'utf-8');
+  const parsed = parseSync(file, text);
+  const [mistake] = parsed.errors;
+  if (mistake) {
+    const lines = text.slice(0, mistake.labels[0]?.start ?? 0).split('\n');
+    throw new TypeError(`${shown}:${lines.length}:${(lines.at(-1)?.length ?? 0) + 1}: ${mistake.message}`);
   }
   for (const source of parsed.program.body.map(runtimeSource)) {
     if (source) {

@@ -81,6 +81,13 @@ describe('prepareProject modules', () => {
     );
   });
 
+  it('says the line and the column of a syntax error', () => {
+    const root = project({ 'routes/v1/notes/index.get.ts': '// Lists the notes.\nconst é = ;\n' });
+    expect(() => prepareProject(root, 'production', options())).toThrow(
+      'routes/v1/notes/index.get.ts:2:11: Unexpected token'
+    );
+  });
+
   it('writes a project that uses every convention', () => {
     const root = project({
       'errors.ts': 'export default {};\n',
