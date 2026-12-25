@@ -338,16 +338,18 @@ Keep `WORKOS_API_KEY` in a Worker secret, declared with `bindings.secret()` or i
 ## Decide with an AuthZEN service
 
 ```ts
-provider: authzenAccess({
+provider: authzenAccess((env) => ({
   url: 'https://pdp.example.com',
-  headers: (env) => ({ authorization: `Bearer ${env.PDP_TOKEN}` }),
-}),
+  headers: { authorization: `Bearer ${env.PDP_TOKEN}` },
+})),
 ```
 
 Nube posts to `/access/v1/evaluation` and `/access/v1/search/resource`, or to the `endpoints` you give, with the
 request id in `X-Request-ID`. The subject is `{ type: 'user' | 'service', id, properties: { organization_id } }`.
-The parent of a list travels in the resource's `properties.parent`. `access.listActions` asks it about each action, and
-`access.listPeople` does not compile with it.
+The parent of a list travels in the resource's `properties.parent`.
+
+When the token is in a Secrets Store, make the function `async` and write `await env.PDP_TOKEN.get()`. `access.listActions` asks
+the service about each action, and `access.listPeople` does not compile with it.
 
 `authzenAccess` refuses an address below `auth0.com` or `fga.dev`. Auth0 FGA does not speak AuthZEN: `auth0Access` asks it.
 

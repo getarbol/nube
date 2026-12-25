@@ -4,8 +4,10 @@
  * asking who may do what. It is not Auth0, the company, whose entry is `/auth0`.
  */
 import type { RegisteredEnv } from '../core/application/handler';
-import type { AccessProvider } from '../core/execution/access-provider';
-import { ProjectError, isRecord } from '../core/internal/checks';
+import type { AccessContext, AccessProvider } from '../core/execution/access-provider';
+import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
+import { refuseUnknownSettings } from '../core/internal/settings';
+import type { OnlySettingsOf } from '../core/internal/settings';
 import { askService, decisionOf, everyPage, recordsOf, serviceUrl } from './service';
 
 /** The paths the specification gives each endpoint below the service's URL. */
@@ -17,13 +19,13 @@ const DEFAULT_ENDPOINTS = {
 /** Where Auth0 and its FGA answer, neither of which speaks AuthZEN. */
 const AUTH0_HOST = /(?:^|\.)(?:auth0\.com|fga\.dev)$/;
 
-/** Where the service is, and how this Worker authenticates to it. */
-export interface AuthzenOptions<E> {
+/** Where the service is, and how this Worker authenticates to it, by the environment it runs with. */
+export interface AuthzenAccessSettings {
   /** The Policy Decision Point's HTTPS URL. */
   url: string;
-  /** The headers that authenticate this Worker, such as `{ authorization: 'Bearer …' }`. */
-  headers?: (env: E) => Record<string, string> | Promise<Record<string, string>>;
-  /** The paths its metadata names, when they are not the specification's. */
+  /** The headers that authenticate this Worker, such as `{ authorization: 'Bearer …' }`. Left out, it sends none. */
+  headers?: Readonly<Record<string, string>>;
+  /** The paths its metadata names, for those that are not the specification's. */
   endpoints?: Partial<typeof DEFAULT_ENDPOINTS>;
 }
 
@@ -48,26 +50,42 @@ const nextToken = (page: unknown): string | undefined => {
 /**
  * The provider of an `access.ts` whose decisions an AuthZEN service makes. AuthZEN is OpenID's standard, not Auth0:
  * `auth0Access`, of `/auth0`, asks Auth0 FGA. The subject is the verified caller, `user` or `service`, with its
- * `organization_id` among the properties. A search's `parent` travels among the resource's properties.
+ * `organization_id` among the properties. A search's `parent` travels among the resource's properties. `settings` reads the Worker's environment, and may wait for a secret of a Secrets Store.
+ *
+ * @example
+ * ```ts
+ * export default defineAccess({
+ *   resources: { project: ['read', 'edit'] },
+ *   provider: authzenAccess((env) => ({
+ *     url: env.PDP_URL,
+ *     headers: { authorization: `Bearer ${env.PDP_TOKEN}` },
+ *   })),
+ * });
+ * ```
+ * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#decide-with-an-authzen-service)
  */
-export const authzenAccess = <E = RegisteredEnv>(
-  options: AuthzenOptions<E>
+export const authzenAccess = <E = RegisteredEnv, S extends AuthzenAccessSettings = AuthzenAccessSettings>(
+  settings: (
+    env: E
+  ) => (S & OnlySettingsOf<AuthzenAccessSettings, S>) | Promise<S & OnlySettingsOf<AuthzenAccessSettings, S>>
 ): Required<Pick<AccessProvider<E>, 'evaluate' | 'search'>> => {
-  const base = serviceUrl(options.url);
-  if (AUTH0_HOST.test(new URL(base).hostname)) {
-    throw new TypeError(
-      'AuthZEN is a standard that Auth0 FGA does not speak: decide with auth0Access, from @arbol-ai/nube/auth0.'
-    );
-  }
-  const endpoints = { ...DEFAULT_ENDPOINTS, ...options.endpoints };
   /** Sends one request, named by the request it is made for, which the service echoes. */
   const post = async (
-    path: string,
+    endpoint: keyof typeof DEFAULT_ENDPOINTS,
     question: object,
-    { env, principal, signal }: { env: E; principal: { requestId: string }; signal: AbortSignal }
+    { env, principal, signal }: AccessContext<E>
   ) => {
+    const stated: AuthzenAccessSettings = await settings(env);
+    const { url, headers: credential, endpoints } = stated;
+    refuseUnknownSettings('authzenAccess', stated, ['url', 'headers', 'endpoints']);
+    refuseUnknownSettings('authzenAccess: endpoints', endpoints, Object.keys(DEFAULT_ENDPOINTS));
+    const base = serviceUrl(url);
+    refuseMistake(
+      AUTH0_HOST.test(new URL(base).hostname),
+      'AuthZEN is a standard that Auth0 FGA does not speak: decide with auth0Access, from @arbol-ai/nube/auth0.'
+    );
     const headers = {
-      ...(await options.headers?.(env)),
+      ...credential,
       'content-type': 'application/json',
       accept: 'application/json',
       'x-request-id': principal.requestId,
@@ -75,20 +93,21 @@ export const authzenAccess = <E = RegisteredEnv>(
     const body = JSON.stringify(question);
     // The specification asks with a POST, and a question changes nothing.
     const request = { method: 'POST', headers, body, signal };
+    const path = { ...DEFAULT_ENDPOINTS, ...endpoints }[endpoint];
     const answer = await askService(`${base}${path}`, request, { repeat: true });
     return answer ?? {};
   };
   return {
     async evaluate(request, context) {
       // A denial is a 200 whose decision is false; an error status decides nothing.
-      const { decision } = await post(endpoints.evaluation, request, context);
+      const { decision } = await post('evaluation', request, context);
       return decisionOf(decision);
     },
     async search({ subject, action, resource: { type, parent } }, context) {
       const resource = { type, ...(parent ? { properties: { parent } } : {}) };
       const ids = await everyPage(async (token) => {
         const question = { subject, action, resource, ...(token ? { page: { token } } : {}) };
-        const { results, page } = await post(endpoints.searchResource, question, context);
+        const { results, page } = await post('searchResource', question, context);
         return { found: resourceIds(results, type), next: nextToken(page) };
       });
       return ids;

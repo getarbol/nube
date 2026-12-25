@@ -32,6 +32,9 @@ const contextOf = (claims: Record<string, unknown> = {}): AccessContext<{ KEY: s
   claims: { sub: 'user_ana', org_id: 'org_acme', organization_membership_id: MEMBERSHIP, ...claims },
   signal: new AbortController().signal,
 });
+/** The two providers, asked with the service's key. */
+const authzen = () => authzenAccess((_env: { KEY: string }) => ({ url: 'https://pdp.example.test' }));
+const workos = () => workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
 const subject = { type: 'user', id: 'user_ana', properties: { organization_id: 'org_acme' } };
 const edit = { subject, action: { name: 'edit' }, resource: { type: 'project', id: 'project_7' } };
 /** The URL and the JSON body of one request the service received. */
@@ -41,10 +44,10 @@ const received = (index: number) => {
 };
 
 it('asks an AuthZEN service as the specification writes it', async () => {
-  const provider = authzenAccess<{ KEY: string }>({
+  const provider = authzenAccess(async ({ KEY }: { KEY: string }) => ({
     url: 'https://pdp.example.test/tenant/',
-    headers: ({ KEY }) => ({ authorization: `Bearer ${KEY}` }),
-  });
+    headers: { authorization: `Bearer ${KEY}` },
+  }));
   service.mockResolvedValueOnce(Response.json({ decision: true, context: { reason: 'owner' } }));
   service.mockResolvedValueOnce(Response.json({ decision: false }));
   expect(await provider.evaluate(edit, contextOf())).toBe(true);
@@ -58,7 +61,7 @@ it('asks an AuthZEN service as the specification writes it', async () => {
 });
 
 it('reads every page of an AuthZEN search, and answers no part of one', async () => {
-  const provider = authzenAccess<{ KEY: string }>({ url: 'https://pdp.example.test' });
+  const provider = authzen();
   const search = { subject, action: { name: 'read' }, resource: { type: 'project' } };
   const page = (id: string, next: string) =>
     Response.json({ page: { next_token: next }, results: [{ type: 'project', id }] });
@@ -77,10 +80,7 @@ it('reads every page of an AuthZEN search, and answers no part of one', async ()
 });
 
 it('throws for whatever is no decision, whichever the service', async () => {
-  const providers = [
-    authzenAccess<{ KEY: string }>({ url: 'https://pdp.example.test' }),
-    workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY })),
-  ];
+  const providers = [authzen(), workos()];
   const answers = [
     () => new Response('denied', { status: 403 }),
     () => new Response(null, { status: 500 }),
@@ -96,32 +96,48 @@ it('throws for whatever is no decision, whichever the service', async () => {
       await expect(provider.evaluate(edit, contextOf())).rejects.toThrow();
     }
   }
-  expect(() => authzenAccess({ url: 'http://pdp.example.test' })).toThrow('HTTPS URL');
-  expect(() => authzenAccess({ url: 'https://user:key@pdp.example.test' })).toThrow('HTTPS URL');
 });
 
-it('takes no address of Auth0 for an AuthZEN service, and says what asks Auth0 FGA', () => {
-  for (const url of [
-    'https://example.us.auth0.com',
-    'https://auth0.com/fga',
-    'https://api.us1.fga.dev/stores/store_1',
-  ]) {
-    expect(() => authzenAccess({ url })).toThrow('auth0Access, from @arbol-ai/nube/auth0');
+it('says which setting of an AuthZEN service is wrong, before it is asked', async () => {
+  const url = 'https://pdp.example.test';
+  // The compiler refuses the last two, which a cast lets through.
+  const mistakes: [settings: object, why: string][] = [
+    [{ url: 'http://pdp.example.test' }, 'reached at an HTTPS URL'],
+    [{ url: 'https://user:key@pdp.example.test' }, 'HTTPS URL without credentials'],
+    [{ url, header: {} }, 'authzenAccess does not take header. It takes url, headers, endpoints.'],
+    [{ url, endpoints: { search: '/search' } }, 'authzenAccess: endpoints does not take search.'],
+  ];
+  for (const [settings, why] of mistakes) {
+    const provider = authzenAccess((_env: { KEY: string }) => settings as never);
+    // oxlint-disable-next-line no-await-in-loop -- each mistake belongs to one provider.
+    await expect(provider.evaluate(edit, contextOf())).rejects.toMatchObject({
+      name: 'ProjectError',
+      message: expect.stringContaining(why),
+    });
   }
-  for (const url of [
+  expect(service).not.toHaveBeenCalled();
+});
+
+it('takes no address of Auth0 for an AuthZEN service, and says what asks Auth0 FGA', async () => {
+  const ask = async (url: string) =>
+    await authzenAccess((_env: { KEY: string }) => ({ url })).evaluate(edit, contextOf());
+  const auth0 = ['https://example.us.auth0.com', 'https://auth0.com/fga', 'https://api.us1.fga.dev/stores/store_1'];
+  for (const url of auth0) {
+    // oxlint-disable-next-line no-await-in-loop -- each address belongs to one provider.
+    await expect(ask(url)).rejects.toThrow('auth0Access, from @arbol-ai/nube/auth0');
+  }
+  expect(service).not.toHaveBeenCalled();
+  service.mockImplementation(async () => Response.json({ decision: true }));
+  const others = [
     'https://notauth0.com',
     'https://auth0.com.example.test',
     'https://fga.example.test/auth0.com',
-  ]) {
-    expect(authzenAccess({ url })).toBeDefined();
-  }
+  ];
+  await expect(Promise.all(others.map(ask))).resolves.toEqual([true, true, true]);
 });
 
 it('asks once more a service that is out of reach, whichever it is, and never one that refused', async () => {
-  const providers = [
-    authzenAccess<{ KEY: string }>({ url: 'https://pdp.example.test' }),
-    workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY })),
-  ];
+  const providers = [authzen(), workos()];
   const broken = () => {
     const body = new ReadableStream({ pull: (stream) => stream.error(new Error('connection lost')) });
     return new Response(body, { headers: { 'content-type': 'application/json' } });
@@ -157,7 +173,7 @@ it('asks once more a service that is out of reach, whichever it is, and never on
 });
 
 it('tells the log of a deployed Worker which service gave no decision, and what to look at', async () => {
-  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
+  const provider = workos();
   const logged = async (answer: () => Response): Promise<string> => {
     service.mockImplementation(async () => answer());
     const asked = async () => await provider.evaluate(edit, contextOf());
@@ -185,7 +201,7 @@ it('tells the log of a deployed Worker which service gave no decision, and what 
 });
 
 it('asks no more once the time to answer is over', async () => {
-  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
+  const provider = workos();
   const deadline = new AbortController();
   service.mockImplementation(async () => {
     deadline.abort(new DOMException('The time is over.', 'TimeoutError'));
@@ -198,7 +214,7 @@ it('asks no more once the time to answer is over', async () => {
 });
 
 it('asks WorkOS about the membership the token names, by the project’s own id', async () => {
-  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
+  const provider = workos();
   service.mockResolvedValueOnce(Response.json({ authorized: true }));
   expect(await provider.evaluate(edit, contextOf())).toBe(true);
   expect(service).toHaveBeenCalledTimes(1);
@@ -247,7 +263,7 @@ it('says which of its settings is wrong, before WorkOS is asked', async () => {
 });
 
 it('looks up the active membership once per request when the token names none of this caller', async () => {
-  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
+  const provider = workos();
   for (const claims of [
     { organization_membership_id: undefined },
     { sub: 'user_ben' },
@@ -279,7 +295,7 @@ it('looks up the active membership once per request when the token names none of
 });
 
 it('denies a caller WorkOS has no membership for, and a service, without a check', async () => {
-  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
+  const provider = workos();
   service.mockResolvedValueOnce(Response.json({ data: [] }));
   expect(await provider.evaluate(edit, contextOf({ organization_membership_id: undefined }))).toBe(false);
   expect(service).toHaveBeenCalledTimes(1);
@@ -316,7 +332,7 @@ const inWorkspace = {
 };
 
 it('lists all that is in a parent for whoever may do it there, which WorkOS would not list by a role further up', async () => {
-  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
+  const provider = workos();
   const projects = Array.from({ length: 230 }, (_, index) => `project_${index}`);
   workosWith({ mayOnAll: true, held: projects.map((id) => resourceOf(id)), listed: [] });
   expect(await provider.search(inWorkspace, contextOf())).toEqual(projects);
@@ -341,7 +357,7 @@ it('lists all that is in a parent for whoever may do it there, which WorkOS woul
 });
 
 it('asks WorkOS about the organization itself by its own resource, which may have an external id of its own', async () => {
-  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
+  const provider = workos();
   const own = resourceOf('acme-4711', { resource_type_slug: 'organization', parent_resource_id: null });
   const workspaceOf = (id: string, stated: object) =>
     resourceOf(id, { resource_type_slug: 'workspace', parent_resource_id: own.id, ...stated });
@@ -393,7 +409,7 @@ it('asks WorkOS about the organization itself by its own resource, which may hav
 });
 
 it('lists for anyone else what WorkOS says was shared with them', async () => {
-  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
+  const provider = workos();
   const projects = [resourceOf('project_2'), resourceOf('project_5')];
   workosWith({ held: [resourceOf('project_1'), ...projects], listed: projects });
   expect(await provider.search(inWorkspace, contextOf())).toEqual(['project_2', 'project_5']);
@@ -407,7 +423,7 @@ it('lists for anyone else what WorkOS says was shared with them', async () => {
 });
 
 it('answers nothing but the resources asked about, whatever WorkOS lists with them', async () => {
-  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
+  const provider = workos();
   const answered = [
     resourceOf('project_1'),
     resourceOf('folder_1', { resource_type_slug: 'folder' }),
@@ -428,7 +444,7 @@ it('answers nothing but the resources asked about, whatever WorkOS lists with th
 });
 
 it('answers no part of a list', async () => {
-  const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
+  const provider = workos();
   const { type } = inWorkspace.resource;
   await expect(provider.search({ ...inWorkspace, resource: { type } }, contextOf())).rejects.toThrow(
     'name it, such as its workspace'

@@ -21,7 +21,7 @@ class OutOfReachError extends ProjectError {
 export const serviceUrl = (url: string): string => {
   const parsed = URL.parse(url);
   if (parsed?.protocol !== 'https:' || parsed.search || parsed.hash || parsed.username || parsed.password) {
-    throw new TypeError(
+    throw new ProjectError(
       'A policy service is reached at an HTTPS URL without credentials, a query or a fragment.'
     );
   }
