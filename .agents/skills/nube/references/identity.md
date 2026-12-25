@@ -218,7 +218,8 @@ Worker's headers or body. See the [resource example](https://github.com/getarbol
     when the row is already gone. Remove the rows below with it: `unregister` forgets them too.
   - Make the id in the handler. `register` also moves what exists, so an id from the caller could be another's.
   - Ask `access.check` about each second resource the input names, such as the workspace a project moves to. List in the
-    input's `role` only what its caller may give.
+    input's `role` only what its caller may give. `grant` and `revoke` take an owner's role as any other: refuse that
+    first, with `access.listPeople`, or a project may be left with no owner.
 - For a page, `access.listActions(type, id)` answers what the caller may do, so it shows only what will work, and
   `access.listPeople(type, id, action)` who else may, with names and emails: state an access such as `share` on its route.
 - The secret an `apiKey` uses to check keys with their issuer is a Worker secret, `bindings.secret()` in `env`. One the

@@ -190,7 +190,8 @@ Breaking, `authzenAccess` reads its settings the same way, so each environment c
 Added, a handler says what exists and who has a role on it, to WorkOS or to whoever decides in `access.ts`: `access.register`,
 `access.unregister`, `access.grant` and `access.revoke`. A type states its `actions`, its `roles` and the `parent` it is in, and the
 compiler holds each call to them. A write that is repeated ends as it did the first time, the writes of one request run six at a time,
-and someone who is not of the organization answers `INVALID_INPUT` with the correction `NOT_IN_ORGANIZATION`. See
+and someone who is not of the organization answers `INVALID_INPUT` with the correction `NOT_IN_ORGANIZATION`. A role that is given takes
+the place of any other, an owner's too: ask first [whose it is](docs/guides/access.md#let-people-share). See
 [Say what exists and who has a role](docs/guides/access.md#say-what-exists-and-who-has-a-role).
 
 Added, a handler asks what a page needs to know of one resource: `access.listActions('project', id)` answers what the caller may do

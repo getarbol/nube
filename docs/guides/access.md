@@ -111,8 +111,23 @@ const rows = await db.query.projects.findMany({
 
 The third argument is the parent they are in. WorkOS requires it, unless `access.ts` says that the type is
 [directly in the organization](#say-what-exists-and-who-has-a-role). Auth0 FGA lists the whole organization without it. A
-list reads up to ten pages of the provider and fails beyond them, never answering a part: narrow it by a closer parent, or
-join your own grants.
+list reads up to ten pages of the provider, a thousand of WorkOS's, and fails beyond them, never answering a part.
+
+Whoever may do it on the parent is given all that is in it, so an administrator meets that limit first. For a parent that may hold more,
+give it an action that says so, such as `read-projects`, and ask for the ids of everybody else:
+
+```ts
+const { workspaceId } = input;
+const readsAll = await access.check('read-projects', 'workspace', workspaceId);
+const ids = readsAll
+  ? undefined
+  : await access.list('read', 'project', { type: 'workspace', id: workspaceId });
+const rows = await db.query.projects.findMany({
+  where: { organizationId: auth.organizationId, workspaceId, ...(ids ? { id: { in: [...ids] } } : {}) },
+});
+```
+
+Give that action to the roles that may read every project of the workspace, and to no other.
 
 ## Say what exists and who has a role
 
@@ -193,7 +208,7 @@ another service while it holds a connection.
 | What fails                   | What is left                                                 | Calling again   |
 | ---------------------------- | ------------------------------------------------------------ | --------------- |
 | Creating, at any step        | No row. At most a resource without one, which opens nothing  | Creates another |
-| Giving or taking back a role | What there was                                               | Finishes        |
+| Giving or taking back a role | What there was, or the change already made                   | Finishes        |
 | Moving, after the row        | The row in the new workspace, with the access of the old one | Finishes        |
 | Deleting, after the row      | A resource without a row, which opens nothing                | Finishes        |
 
@@ -210,14 +225,22 @@ export default defineHandler({
     userId: t.String({ description: 'The colleague.' }),
     role: t.Enum(['project-editor', 'project-viewer'], { description: 'What they may do.' }),
   },
-  async handler({ input, access }) {
-    await access.grant('project', input.projectId, { user: input.userId, role: input.role });
+  async handler({ input: { projectId, userId, role }, access, errors }) {
+    const sharers = await access.listPeople('project', projectId, 'share');
+    if (sharers.some((person) => person.id === userId && person.role === 'project-owner')) {
+      throw errors.FORBIDDEN();
+    }
+    await access.grant('project', projectId, { user: userId, role });
   },
 });
 ```
 
-Whoever may share gives any role the input takes, whatever their own: leave out those they should not give, as
-`project-owner` here. Someone who is no active member of the caller's organization, or a group that is not of it, is
+**`grant` and `revoke` take away any role that `access.ts` declares**, an owner's too, so without that question whoever may share could
+leave a project with no owner. Ask it in the route that takes a role back as well. Whoever may share also gives any role the input takes,
+whatever their own: leave out those they should not give, as `project-owner` here. To hand a project over, write an operation with an
+action of its own, which gives the new owner their role before it takes the old one's.
+
+Someone who is no active member of the caller's organization, or a group that is not of it, is
 `400 INVALID_INPUT` with the correction `NOT_IN_ORGANIZATION`, and nothing is given.
 
 Start as many as you need at once. Six run at a time, since a Worker
@@ -228,8 +251,10 @@ each has three seconds of its own:
 const changes = await Promise.allSettled(
   input.people.map(({ userId, role }) => access.grant('project', input.projectId, { user: userId, role }))
 );
-const unchanged = input.people.filter((_, index) => changes[index]?.status === 'rejected');
+const unconfirmed = input.people.filter((_, index) => changes[index]?.status === 'rejected');
 ```
+
+One that got no answer in time may have been made all the same. Give it again, which ends as once.
 
 A write with no answer fails the call as a question does, with the log line `nube.access.write_failed`. After any write,
 `access.check` asks again: what it answered before no longer stands.
@@ -299,7 +324,9 @@ resource.
   `<resource>:<action>`, `project:edit`. The setting `permission` names them otherwise. One that WorkOS does not have denies
   everybody, as one nobody was given does: check each action with somebody who has the role.
 - **Only the roles `access.ts` declares** are replaced by `grant` and taken by `revoke`. Another one, which somebody gave in the
-  Dashboard, stays.
+  Dashboard, stays, and so does one that a group gives the person.
+- **More than a thousand roles on one resource**, of people and of the groups they are in, are not read at once: `listPeople` then asks
+  about each person it found, one request for each. Ask it about an action that few may do, such as `share`.
 - **A change holds from the next question on.** That of a group reaches its people
   [after a brief delay](https://workos.com/docs/authkit/group-role-assignments).
 - **The name** is what an administrator reads in the Dashboard. It is the id unless you pass one, and WorkOS takes the first 48
@@ -322,17 +349,17 @@ resource.
 Each call to WorkOS adds to the latency of the route: check the token's scope first, which Nube always does, and put the
 membership in the token. With it there:
 
-| A handler asks or says                             | Requests to WorkOS                                       |
-| -------------------------------------------------- | -------------------------------------------------------- |
-| `check`                                            | 1                                                        |
-| `list`                                             | 3, and 1 more for each hundred resources after the first |
-| `listActions`                                      | 1                                                        |
-| `listPeople`                                       | 2, and 1 more for each hundred people after the first    |
-| `register`                                         | 1, or 2 when WorkOS holds it already                     |
-| `unregister`                                       | 1                                                        |
-| `grant` or `revoke` for the caller, or for a group | 2                                                        |
-| `grant` or `revoke` for another person             | 3                                                        |
-| Any question about the organization itself         | 1 more, the first time in a call                         |
+| A handler asks or says                            | Requests to WorkOS                                             |
+| ------------------------------------------------- | -------------------------------------------------------------- |
+| `check`                                           | 1                                                              |
+| `list`                                            | 3, and 1 more for each hundred resources after the first       |
+| `listActions`                                     | 1                                                              |
+| `listPeople`                                      | 2, and 1 more for each hundred people or roles after the first |
+| `register`                                        | 1, or 2 when WorkOS holds it already                           |
+| `unregister`                                      | 1                                                              |
+| `grant` or `revoke` for the caller                | 1                                                              |
+| `grant` or `revoke` for a group or another person | 2, and 2 more when a group gives that person a role on it      |
+| Any question about the organization itself        | 1 more, the first time in a call                               |
 
 Keep `WORKOS_API_KEY` in a Worker secret, declared with `bindings.secret()` or in `secretsStore`.
 
@@ -439,7 +466,8 @@ provider: authzenAccess((env) => ({
 
 Nube posts to `/access/v1/evaluation` and `/access/v1/search/resource`, or to the `endpoints` you give, with the
 request id in `X-Request-ID`. The subject is `{ type: 'user' | 'service', id, properties: { organization_id } }`.
-The parent of a list travels in the resource's `properties.parent`.
+The parent of a list travels in the resource's `properties.parent`. The service has to compare `organization_id` with the organization
+of the resource, which the question names by its type and id alone, or a role in one customer's organization would open another's.
 
 When the token is in a Secrets Store, make the function `async` and write `await env.PDP_TOKEN.get()`. `access.listActions` asks
 the service about each action, and `access.listPeople` does not compile with it.
@@ -521,8 +549,12 @@ it('says who has access to a project only to whoever may share it', async () => 
 });
 ```
 
+- **Callers act in `org_TEST`**, which is `workos.organizationId`, unless the test names another. Your handlers read rows under
+  `auth.organizationId`, so give that one to those the test makes.
 - **`permissions`** are the scopes of everybody, through the role `member`. `workos.sessionOf('user_EVA', { role })` gives one
   person another role in the whole organization.
+- **A role is for one type of resource**, as at WorkOS: the stand-in refuses `project-viewer` on a workspace once it was given on a
+  project.
 - **What your handlers write counts at once**: share a project as Ana and open it as Luis, then take his role back and open it
   again.
 - **A group** exists only in WorkOS, so the test makes it: `workos.group('Sales', ['user_LUIS'])` answers the id to grant.
