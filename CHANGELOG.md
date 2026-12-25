@@ -430,6 +430,8 @@ the line of the code Vite makes of it.
 Fixed, an import of a name that its module does not export stops `nube prepare` and `nube check`, as it stops `vp build`. They went on
 with `undefined`, which a description could then say.
 
+Fixed, `.nube/operations/` no longer keeps the page of an operation that is gone.
+
 Fixed, a page can call `api.operationTasks.get` and `api.operationTasks.cancel`, the routes Nube adds to an application with a `task`.
 They were served, and typed as `never`.
 

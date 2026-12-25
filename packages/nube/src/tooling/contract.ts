@@ -2,7 +2,7 @@
  * Loads the application a project declares and writes what follows from it into `.nube/`: the names of its operations, the
  * OpenAPI document, the page of each operation, the browser's contract and the messages of its errors.
  */
-import { existsSync, readFileSync, writeFileSync, lstatSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, lstatSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { join } from 'node:path';
 
@@ -342,7 +342,7 @@ const clientModule = (contract: string, routes: readonly CalledRoute[]): string 
   return source.join('\n');
 };
 
-/** Writes the page of each operation, by its path. */
+/** Writes the page of each operation, by its path, and removes those of the operations that are gone. */
 const writePages = (root: string, pages: Readonly<Record<string, string>>): void => {
   const directory = join(root, '.nube/operations');
   if (existsSync(directory) && lstatSync(directory).isSymbolicLink()) {
@@ -351,6 +351,11 @@ const writePages = (root: string, pages: Readonly<Record<string, string>>): void
   mkdirSync(directory, { recursive: true });
   for (const [path, content] of Object.entries(pages)) {
     emit(root, path.slice(1), content);
+  }
+  for (const name of readdirSync(directory)) {
+    if (!Object.hasOwn(pages, `/operations/${name}`)) {
+      rmSync(join(directory, name), { recursive: true, force: true });
+    }
   }
 };
 

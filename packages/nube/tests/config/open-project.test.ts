@@ -7,6 +7,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -145,6 +146,18 @@ describe.skipIf(!built)('an open project', { timeout: 30_000 }, () => {
     write('lib/notes.ts', 'export const longest = 120;\n');
     await eventually(() => expect(toldBrowser).toHaveBeenCalled());
     expect(await downloads('client.ts')).toMatch(/"?maxLength"?: ?120/);
+  });
+
+  it('keeps no page of an operation that is gone', async () => {
+    const { root, write } = notesProject();
+    const removed = 'routes/v1/notes/$noteId.delete.ts';
+    write(removed, FILES[ROUTE]);
+    await openProject(root, OPTIONS, 'production');
+    const pages = () => readdirSync(join(root, '.nube/operations'));
+    expect(pages().toSorted()).toEqual(['deleteNote.md', 'getNote.md']);
+    rmSync(join(root, removed));
+    await openProject(root, OPTIONS, 'production');
+    expect(pages()).toEqual(['getNote.md']);
   });
 
   it('gives the client what a schema of lib/ says, and what a new file says that corrects a contract', async () => {
