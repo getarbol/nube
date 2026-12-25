@@ -112,6 +112,11 @@ export const operationScopes = (declaration: Pick<OperationShape, 'scope'>): rea
   return typeof declaration.scope === 'string' ? [declaration.scope] : declaration.scope;
 };
 
+/** Every scope that operations name, the conditional ones too, each once. */
+export const declaredScopes = (operations: readonly OperationShape[]): string[] => [
+  ...new Set(operations.flatMap((op) => [...operationScopes(op), ...(op.conditionalScopes ?? [])])),
+];
+
 /**
  * Whether granted scopes admit an operation: any one of its scopes, or every one under `scopeMatch: 'all'`.
  */

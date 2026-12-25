@@ -37,7 +37,7 @@ OAuth discovery.
 ### Extend verification in code
 
 Code lives in `verifier.ts` at the project root. Its default export is
-`defineAuth({ principal?, accessToken?, apiKey?, issuerScopes?, challenge?, resourceMetadataUrl?, resources? })`.
+`defineAuth({ principal?, accessToken?, apiKey?, issuerScopes?, checkScopes?, challenge?, resourceMetadataUrl?, resources? })`.
 The issuer, its keys and the audience stay in `nube.config.ts`: naming one here throws.
 
 | Need | Use | What still runs |

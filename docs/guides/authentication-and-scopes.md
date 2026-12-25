@@ -482,7 +482,10 @@ import { defineAuth } from '@arbol-ai/nube';
 export default defineAuth({ issuerScopes: ['organization'] });
 ```
 
-The metadata and every challenge list it after the scopes of the operations, and no caller needs to hold it. The documents of
+`checkScopes(scopes)` gets every scope the operations declare and throws when the issuer could not grant them apart, as `clerkAuth`
+does. `nube check` and the build call it.
+
+The metadata and every challenge list an `issuerScopes` entry after the scopes of the operations, and no caller needs to hold it. The documents of
 `resources` list what each one states. The build refuses `offline_access` there: a client asks for it by itself.
 
 ## Check one resource

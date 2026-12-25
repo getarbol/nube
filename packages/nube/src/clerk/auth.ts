@@ -21,7 +21,7 @@ import { refuseUnknownSettings, refuseUnsetNames } from '../core/internal/settin
 import type { OnlySettingsOf } from '../core/internal/settings';
 import { clerkClient, isDevelopment } from './api';
 import type { AskClerk } from './api';
-import { scopesOf, sessionPermissions } from './permissions';
+import { checkScopes, scopesOf, sessionPermissions } from './permissions';
 
 /** How long Clerk has to answer about one caller. */
 const TIMEOUT_MS = 5000;
@@ -282,7 +282,7 @@ const secretKeyOf = async (secret: Secret, issuer: string): Promise<string> => {
  */
 export const clerkAuth = <E = RegisteredEnv, S extends ClerkAuthSettings = ClerkAuthSettings>(
   settings: (env: E) => S & OnlySettingsOf<ClerkAuthSettings, S>
-): Required<Pick<TokenPolicy<E>, 'accessToken' | 'apiKey' | 'issuerScopes'>> => {
+): Required<Pick<TokenPolicy<E>, 'accessToken' | 'apiKey' | 'issuerScopes' | 'checkScopes'>> => {
   const cached = createGrantCache();
 
   /** One request's settings, what it expects of a token and how it asks Clerk about one. */
@@ -318,6 +318,7 @@ export const clerkAuth = <E = RegisteredEnv, S extends ClerkAuthSettings = Clerk
 
   return {
     issuerScopes: [ORGANIZATION_SCOPE],
+    checkScopes,
 
     async accessToken(token, context) {
       const { sessions, connect, signer, expected, current, roleScopes } = requestOf(context);

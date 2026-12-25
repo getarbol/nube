@@ -14,6 +14,9 @@ verb, the action and the type, with the stack of the line. A promise is always t
 Breaking, for a list of clients that is stated without a value, such as `clients: env.CLIENT_IDS` where the environment has none:
 `clerkAuth` refuses `connect.clients` and `authJwt` refuses `clients`. Leave the setting out to admit any application.
 
+Changed, `clerkAuth` refuses two scopes that are one Clerk permission, such as `notebook:notes:read` and `directory:notes:read`, in
+`nube check` and in the build, and not on the first session. A `verifier.ts` of your own says the same of its issuer with `checkScopes`.
+
 Changed, `createTestClerk` answers `401` to any secret key but the one of its `env`, as Clerk does.
 
 Changed, the handler of `createTestHandler` takes any text where `Env` has the one of `bindings.text('…')`, so the `env` of

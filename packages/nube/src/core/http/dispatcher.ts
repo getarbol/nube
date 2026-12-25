@@ -8,6 +8,7 @@ import {
   DEFAULT_MAX_BODY_BYTES,
   operationMatchesScopes,
   operationOutputLimit,
+  declaredScopes,
   operationScopes,
   ownName,
 } from '../application/manifest';
@@ -503,10 +504,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
   });
   const discovery = createDiscovery(manifest, paths, { transports, transportScopes }, options);
   const applicationScopes = Object.freeze([
-    ...new Set([
-      ...operations.flatMap(([, op]) => [...operationScopes(op), ...(op.conditionalScopes ?? [])]),
-      ...transportScopes,
-    ]),
+    ...new Set([...declaredScopes(operations.map(([, op]) => op)), ...transportScopes]),
   ]);
   // An HTTP operation's token is for the REST resource at the Worker's origin or an audience `audiences` adds.
   const authorize = createTokenAuthorization<E>(manifest.tokens, testing.verify, {

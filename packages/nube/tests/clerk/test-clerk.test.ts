@@ -37,7 +37,11 @@ const whoAmI = defineHandler({
 });
 
 /** The project, with the issuer its `nube.config.ts` names and the settings of its `verifier.ts`. */
-const applicationOf = (settings: Omit<ClerkAuthSettings, 'secretKey'>, issuer = ISSUER) => {
+const applicationOf = (
+  settings: Omit<ClerkAuthSettings, 'secretKey'>,
+  issuer = ISSUER,
+  operation: object = whoAmI
+) => {
   const verifier = clerkAuth<Env>(({ CLERK_SECRET_KEY: secretKey }) => ({ ...settings, secretKey }));
   const base = nube<Env>({
     name: 'notebook',
@@ -47,8 +51,11 @@ const applicationOf = (settings: Omit<ClerkAuthSettings, 'secretKey'>, issuer = 
     origin: ORIGIN,
     tokens: { issuer, ...defineAuth<Env>(verifier) },
     errors: defineErrors({}),
+    externalScopes: ['directory:members:read', 'directory:notes:read'],
   });
-  return base.mount(bindRoute(base, whoAmI, { method: 'GET', path: '/v1/me', name: 'getMe' })).build();
+  return base
+    .mount(bindRoute(base, operation as typeof whoAmI, { method: 'GET', path: '/v1/me', name: 'getMe' }))
+    .build();
 };
 const everyone = applicationOf({ sessions: {}, connect: {} });
 
@@ -99,6 +106,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+describe('clerkAuth', () => {
+  it('refuses two scopes that are one permission when the application is built', () => {
+    const asking = (scope: string) =>
+      applicationOf(
+        {},
+        ISSUER,
+        defineHandler({
+          description: 'Say nothing.',
+          permissions: [NOTES_READ],
+          conditionalScopes: [scope],
+          handler() {},
+        })
+      );
+    expect(() => asking('directory:members:read')).not.toThrow();
+    expect(() => asking('directory:notes:read')).toThrow(
+      'clerkAuth: notebook:notes:read and directory:notes:read are one Clerk permission, org:notes:read. Name the resource of one otherwise.'
+    );
+  });
 });
 
 describe('createTestClerk', () => {

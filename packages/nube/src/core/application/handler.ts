@@ -729,7 +729,14 @@ export const isContextDeclaration = (value: unknown): boolean =>
 /** The token fields an application states in code, as `verifier.ts` declares them; the rest are configuration. */
 export type AuthOptions<E = RegisteredEnv> = Pick<
   TokenPolicy<E>,
-  'principal' | 'accessToken' | 'apiKey' | 'issuerScopes' | 'challenge' | 'resourceMetadataUrl' | 'resources'
+  | 'principal'
+  | 'accessToken'
+  | 'apiKey'
+  | 'issuerScopes'
+  | 'checkScopes'
+  | 'challenge'
+  | 'resourceMetadataUrl'
+  | 'resources'
 >;
 /** The fields `verifier.ts` states: code. The issuer, its keys and the audience are configuration. */
 const AUTH_FIELDS: ReadonlySet<string> = new Set([
@@ -737,6 +744,7 @@ const AUTH_FIELDS: ReadonlySet<string> = new Set([
   'accessToken',
   'apiKey',
   'issuerScopes',
+  'checkScopes',
   'challenge',
   'resourceMetadataUrl',
   'resources',

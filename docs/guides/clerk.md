@@ -51,7 +51,8 @@ export default defineConfig({
 ```
 
 - **A permission names no service.** Two services on one instance that both have a `notes` feature share its permissions. Name the
-  features apart when that is not what you want.
+  features apart when that is not what you want. For the same reason one service cannot require both `notebook:notes:read` and
+  `directory:notes:read`, a scope of another in [`externalScopes`](scopes.md#scopes-of-other-services): they are one permission, and `nube check` refuses them.
 - **With Clerk Billing on**, a permission counts only
   [while the organization's plan includes its feature](https://clerk.com/docs/react/guides/billing/for-b2b). Add the features of
   your scopes to the plans that should have them, and see [features from a plan](features.md#from-a-clerk-billing-plan).

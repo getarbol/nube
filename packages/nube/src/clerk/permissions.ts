@@ -50,8 +50,8 @@ export const permissionOf = (scope: string): string => {
   return comparable(`org:${feature}:${action.join('_')}`);
 };
 
-/** Those of an application's scopes that permissions are. Two scopes that are one permission could not be told apart. */
-export const scopesOf = (permissions: readonly string[], applicationScopes: readonly string[]): string[] => {
+/** The scope that each permission is. Two scopes that are one permission could not be told apart. */
+const scopesByPermission = (applicationScopes: readonly string[]): ReadonlyMap<string, string> => {
   const scopes = new Map<string, string>();
   for (const scope of applicationScopes) {
     const permission = permissionOf(scope);
@@ -61,5 +61,16 @@ export const scopesOf = (permissions: readonly string[], applicationScopes: read
     );
     scopes.set(permission, scope);
   }
+  return scopes;
+};
+
+/** Refuses the scopes of an application when two of them are one permission. */
+export const checkScopes = (applicationScopes: readonly string[]): void => {
+  scopesByPermission(applicationScopes);
+};
+
+/** Those of an application's scopes that permissions are. */
+export const scopesOf = (permissions: readonly string[], applicationScopes: readonly string[]): string[] => {
+  const scopes = scopesByPermission(applicationScopes);
   return permissions.flatMap((permission) => scopes.get(comparable(permission)) ?? []);
 };

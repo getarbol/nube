@@ -156,6 +156,11 @@ export interface TokenPolicy<E = unknown> {
    */
   issuerScopes?: readonly string[];
   /**
+   * Refuses, by throwing, scopes that who grants them could not tell apart. `nube check` and the build call it with every
+   * scope the operations declare, before any request.
+   */
+  checkScopes?: (applicationScopes: readonly string[]) => void;
+  /**
    * The protected-resource metadata URL a 401 challenge names, `WWW-Authenticate: Bearer
    * resource_metadata="…"`, when it is not the default document below the base path: a URL, a function of the
    * request that answers one, or `null` for a plain `Bearer` challenge. Set it when the API and its OAuth
