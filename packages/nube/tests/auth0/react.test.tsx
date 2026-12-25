@@ -32,8 +32,6 @@ const auth0 = vi.hoisted(() => {
       await receive();
       return { appState: state.page };
     }),
-    // As Auth0's, it answers nothing, and says nothing of a refusal.
-    checkSession: vi.fn(() => receive().catch(() => {})),
     getIdTokenClaims: () => Promise.resolve(state.held),
     getTokenSilently: vi.fn(async () => {
       await receive();
@@ -55,6 +53,9 @@ vi.mock('@auth0/auth0-spa-js', async (importOriginal) => ({
   Auth0Client: auth0.connect,
 }));
 
+/** What the SDK leaves in a browser where somebody signed in, until they sign out. */
+const REMEMBERED = 'theme=dark; auth0.client_notebook.is.authenticated=true';
+const cookies = vi.spyOn(document, 'cookie', 'get');
 const reload = vi.fn<() => void>();
 const logged = vi.spyOn(console, 'error');
 
@@ -64,6 +65,7 @@ beforeEach(() => {
   vi.spyOn(location, 'reload').mockImplementation(reload);
   logged.mockImplementation(() => {});
   history.replaceState(null, '', PAGE);
+  cookies.mockReturnValue(REMEMBERED);
   auth0.state.signedIn = ANA;
   auth0.state.held = undefined;
   auth0.state.refusal = undefined;
@@ -138,6 +140,25 @@ describe('auth0Session', () => {
     expect(location.href).toBe(`${location.origin}${PAGE}`);
     expect(document.body.textContent).toBe('auth0|ana of org_Acme');
   });
+
+  it('asks Auth0 for nobody where nobody signed in before, and leaves for its page at once', async () => {
+    cookies.mockReturnValue('theme=dark; auth0.another_client.is.authenticated=true');
+    await show();
+    expect(auth0.getTokenSilently).not.toHaveBeenCalled();
+    expect(auth0.loginWithRedirect).toHaveBeenCalledExactlyOnceWith({ appState: PAGE });
+  });
+
+  it.each([new GenericError('timeout', 'Timeout'), new TypeError('Failed to fetch')])(
+    'stays on the page, with a button to try again, when Auth0 does not answer a reload: %s',
+    async (refusal) => {
+      auth0.state.refusal = refusal;
+      await show();
+      expect(auth0.loginWithRedirect).not.toHaveBeenCalled();
+      expect(document.body.textContent).toContain('Try again');
+      await act(() => Promise.resolve(document.querySelector('button')?.click()));
+      expect(auth0.loginWithRedirect).toHaveBeenCalledExactlyOnceWith({ appState: PAGE });
+    }
+  );
 
   it('starts at the first page after a sign-in that began at none, such as an invitation', async () => {
     history.replaceState(null, '', '/callback?code=good-once&state=known');

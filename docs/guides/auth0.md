@@ -144,7 +144,8 @@ connect-src 'self' https://auth.example.com; frame-src https://auth.example.com;
 
 - **The domain and the client id are no secret**: whoever opens the app reads both. The app has no client secret to keep.
 - **The tokens stay in the page's memory**, never in the browser's storage. A reload asks Auth0 for others in the hidden frame,
-  and so does the app when one expires.
+  and so does the app when one expires. When Auth0 does not answer a reload, the person stays on the page, which offers to try
+  again.
 - **Offer a reload on a page that failed with `UNAUTHORIZED`.** The person signs in and comes back to the same address.
 - **Under `vp dev`** nobody signs in: the development token answers. To try the real thing, remove `VITE_DEVELOPMENT_TOKEN` from
   `.env.development.local`, create the API `http://localhost:5173/api`, and add `http://localhost:5173/callback` and
@@ -152,11 +153,11 @@ connect-src 'self' https://auth.example.com; frame-src https://auth.example.com;
   [asks the person to confirm the app](https://auth0.com/docs/secure/security-guidance/measures-against-app-impersonation), even
   your own.
 
-| What a person sees                                                 | What is missing                                                                                                |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| "Callback URL mismatch", on Auth0's page                           | The address in **Allowed Callback URLs**                                                                       |
-| Ten blank seconds at each reload, then a trip through Auth0's page | `frame-src`, which the browser's console names, or the address in **Allowed Web Origins**, which nothing names |
-| "We could not sign you in", right after signing in                 | `connect-src`. For any other reason, the console holds what Auth0 answered                                     |
+| What a person sees                                                | What is missing                                                                                                |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| "Callback URL mismatch", on Auth0's page                          | The address in **Allowed Callback URLs**                                                                       |
+| Ten blank seconds at each reload, then "We could not sign you in" | `frame-src`, which the browser's console names, or the address in **Allowed Web Origins**, which nothing names |
+| "We could not sign you in", right after signing in                | `connect-src`. For any other reason, the console holds what Auth0 answered                                     |
 
 ## Let MCP clients connect
 

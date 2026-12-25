@@ -53,6 +53,11 @@ export const auth0Session = ({ domain, clientId, ...options }: Auth0SessionOptio
       const claims = await auth0.getIdTokenClaims();
       return claims ? { userId: claims.sub, organizationId: claims.org_id ?? null } : null;
     };
+    /**
+     * Whether somebody signed in here before, by the cookie of the SDK that its `checkSession` reads. That function says
+     * nothing of a failure, which would then read as nobody.
+     */
+    const isRemembered = () => document.cookie.includes(`auth0.${clientId}.is.authenticated=`);
     return {
       start: async () => {
         if (location.pathname !== CALLBACK) {
@@ -62,11 +67,8 @@ export const auth0Session = ({ domain, clientId, ...options }: Auth0SessionOptio
         return appState ?? '/';
       },
       getToken: async ({ forceRefresh }) => {
-        if (!(await readPerson())) {
-          // Asks Auth0 in the hidden frame, and only where somebody signed in before.
-          await auth0.checkSession();
-        }
-        if (!(await readPerson())) {
+        // Auth0 is asked, in the hidden frame, only where somebody signed in before.
+        if (!(await readPerson()) && !isRemembered()) {
           return null;
         }
         try {
