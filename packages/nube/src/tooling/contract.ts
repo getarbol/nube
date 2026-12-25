@@ -12,6 +12,7 @@ import type { AppManifest, OperationShape } from '../core/application/manifest';
 import { operationScopes } from '../core/application/manifest';
 import { createOpenApi } from '../core/documents/openapi';
 import { operationDocs } from '../core/documents/operation-docs';
+import type { ErrorDefinition } from '../core/errors/errors';
 import { clientMethod } from '../core/http/names';
 import { problemType } from '../core/http/problems';
 import { isRecord } from '../core/internal/checks';
@@ -172,10 +173,46 @@ interface CalledRoute {
   group: string;
   method: string;
   file: string | undefined;
+  /** What an editor says of the method, line by line. */
+  words: readonly string[];
 }
 
 /** A name as the generated code writes it. */
 const quote = (name: string): string => JSON.stringify(name);
+
+/** Lines as a doc comment of the generated code, which no text of the project can close. */
+const docComment = (indent: string, lines: readonly string[]): string[] => [
+  `${indent}/**`,
+  ...lines
+    .flatMap((line) => line.replaceAll('*/', String.raw`*\/`).split('\n'))
+    .map((line) => `${indent} * ${line}`.trimEnd()),
+  `${indent} */`,
+];
+
+/** What a page has to know of a route before it calls it: what it does, where, with which scopes and how it is refused. */
+const routeWords = (
+  { http, description = '', errors = [], ...operation }: OperationShape,
+  {
+    base,
+    definitions,
+    source,
+  }: { base: string; definitions: readonly ErrorDefinition[]; source: string | undefined }
+): string[] => {
+  const scopes = operationScopes(operation).map((scope) => `\`${scope}\``);
+  const needed = scopes.length
+    ? `with ${scopes.join(operation.scopeMatch === 'all' ? ' and ' : ' or ')}`
+    : 'for any verified caller';
+  const refusals = definitions
+    .filter(({ code }) => errors.includes(code))
+    .map(({ code, status, message }) => `@throws \`${code}\` (${status}): ${message}`);
+  const tags = source ? [...refusals, `@see ${source}`] : refusals;
+  const said = [description, '', `\`${http?.method} ${base}${http?.path}\`, ${needed}.`];
+  return tags.length ? [...said, '', ...tags] : said;
+};
+
+/** The name of the interface that holds a group: `notes` is `NotesClient`. */
+const groupType = (group: string): string =>
+  `${group.charAt(0).toUpperCase()}${group.slice(1)}Client`.replaceAll(/\W/g, '_').replace(/^\d/, '_$&');
 
 /**
  * `client.ts`: the contract the browser downloads, and the types a page calls it with. Each route's are read from the file
@@ -199,14 +236,21 @@ const clientModule = (contract: string, routes: readonly CalledRoute[]): string 
     'interface Routes {',
     ...typed,
     '}',
-    'export interface Api {',
     ...groups.flatMap(([group, called = []]) => [
-      `  ${quote(group)}: {`,
-      `    queryKey: readonly [${quote(group)}];`,
-      ...called.map(
-        ({ operation, method }) => `    ${quote(method)}: Routes[${quote(operation)}]['method'];`
-      ),
-      '  };',
+      `/** The operations of \`api.${group}\`. */`,
+      `interface ${groupType(group)} {`,
+      '  /** What the key of each of its queries starts with, for `queryClient.invalidateQueries`. */',
+      `  queryKey: readonly [${quote(group)}];`,
+      ...called.flatMap(({ operation, method, words }) => [
+        ...docComment('  ', words),
+        `  ${quote(method)}: Routes[${quote(operation)}]['method'];`,
+      ]),
+      '}',
+    ]),
+    'export interface Api {',
+    ...groups.flatMap(([group]) => [
+      `  /** The operations of \`api.${group}\`. */`,
+      `  ${quote(group)}: ${groupType(group)};`,
     ]),
     '}',
     'export const createClient=(options:ClientOptions)=>clientOf<Api>(contract,options);',
@@ -270,7 +314,10 @@ export const generateContract = async (prepared: PreparedProject): Promise<Loade
       const text = `Operation "${name}": the web client already has api.${group}.${method}. Give this operation an operationId of its own.`;
       throw located(new TypeError(text), prepared);
     }
-    routes.push({ operation: name, group, method, file: files.get(`${op.http.method} ${op.http.path}`) });
+    const file = files.get(`${op.http.method} ${op.http.path}`);
+    const source = file && `{@link route_${routes.length} | ${file}}`;
+    const words = routeWords(op, { base, definitions, source });
+    routes.push({ operation: name, group, method, file, words });
     resource[method] = {
       name,
       ...op.http,

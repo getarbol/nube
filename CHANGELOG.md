@@ -21,6 +21,15 @@ application they allowed and a machine. Your own `verifier.ts` and `access.ts` d
 
 Changed, `authzenAccess` also takes the address of a service on this machine over HTTP, such as `http://localhost:8080`.
 
+Added, the editor says what each public name is where you write it: every field of a contract, an option or an answer, with its
+default, and an example with its guide on each function a project calls, compiled by Nube's own type check. In the web app,
+`api.notes.get` shows what the operation does, its address, the scopes it asks for, each error it lists and the file that declares
+it, and `api.notes` shows its name, `NotesClient`, instead of all its methods.
+
+Breaking, for the type check alone: the browser client's upload, a route with `http.body: 'bytes'`, no longer has `mutationOptions`. It
+sent no file, so every call it made was refused. Call the method inside a `mutationFn`, as
+[Take a file](docs/guides/files.md#take-a-file) shows.
+
 Changed, `authzenAccess` refuses an address below `auth0.com` or `fga.dev`: Auth0 FGA does not speak AuthZEN, and `auth0Access` asks
 it. OpenID AuthZEN is a standard for asking who may do what. It is not Auth0, the company, whose entry is `/auth0`.
 [One table](docs/guides/access.md#name-the-resources-and-who-decides) says what to use with WorkOS, Auth0, Clerk or any AuthZEN

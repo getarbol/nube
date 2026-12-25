@@ -250,5 +250,7 @@ describe('a token the API refuses', () => {
     expect(answer).toEqual({ text: 'Milk' });
     expect(hooks).toEqual(['before PUT', 'after 401', 'before PUT', 'after 200']);
     expect(progress).toEqual([0, 1]);
+    // A mutation would send no bytes: they are an option of each call.
+    expect(api.notes.put).not.toHaveProperty('mutationOptions');
   });
 });

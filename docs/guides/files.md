@@ -37,6 +37,10 @@ export default defineHandler({
 await api.notes.createFile({ noteId, contentType: 'application/pdf' }, { body: file });
 ```
 
+It is the one write without `mutationOptions`, because the file is an option of the call. With TanStack Query, write
+`useMutation({ mutationFn: (body: File) => api.notes.createFile({ noteId, contentType: 'application/pdf' }, { body }) })` and refresh
+the group in its `onSuccess`, with `queryClient.invalidateQueries({ queryKey: api.notes.queryKey })`.
+
 - **List the types the route takes** with `t.Enum`. Another answers `INVALID_INPUT`, and the OpenAPI document gives them as the
   media types of the body. Take `t.String()` for one that has parameters, such as `audio/webm;codecs=opus`.
 - **Nothing is read before `body.read()`**: check first that the caller may touch the note. It reads up to `maxBodyBytes`, 32 KiB

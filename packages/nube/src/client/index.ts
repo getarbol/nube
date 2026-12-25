@@ -206,14 +206,17 @@ type Method<I, O, R extends Description> = (R extends { body: 'bytes' }
   readonly permissions: R extends { permissions: infer S } ? S : readonly string[];
   /** Whether it needs all of them or any. */
   readonly scopeMatch: R extends { scopeMatch: infer Match } ? Match : 'any' | 'all';
-} & (R['effect'] extends 'read'
-    ? Pick<ReturnType<typeof queries<I, O, R['errors'][number]>>, 'queryOptions'> &
-        ('hasMore' extends keyof O
-          ? Pick<ReturnType<typeof queries<I, O, R['errors'][number]>>, 'infiniteQueryOptions'>
-          : object)
-    : {
-        mutationOptions: () => ReturnType<typeof mutation<I, O, R['errors'][number]>>;
-      });
+} & (R extends { body: 'bytes' } ? unknown : Cached<I, O, R>);
+/** What TanStack Query takes of a route. An upload has none: its bytes and its progress are options of each call. */
+type Cached<I, O, R extends Description> = R['effect'] extends 'read'
+  ? Pick<ReturnType<typeof queries<I, O, R['errors'][number]>>, 'queryOptions'> &
+      ('hasMore' extends keyof O
+        ? Pick<ReturnType<typeof queries<I, O, R['errors'][number]>>, 'infiniteQueryOptions'>
+        : object)
+  : {
+      /** For `useMutation`: once it succeeds, the reads of its group and of `invalidates` are asked again. */
+      mutationOptions: () => ReturnType<typeof mutation<I, O, R['errors'][number]>>;
+    };
 
 /** The call one route makes. */
 type Action<I, O> = (input: I, options?: CallOptions) => Promise<O>;
@@ -234,6 +237,7 @@ const waitingOptions = <O, E>(queryKey: readonly unknown[]) =>
 
 /** What TanStack Query takes of a read: its query and, for a list, its pages. */
 const queries = <I, O, C extends string>(group: string, route: Description, action: Action<I, O>) => ({
+  /** For `useQuery` or `ensureQueryData`; `skipToken` waits until the page knows what to ask. */
   queryOptions: ((input: I | SkipToken) =>
     input === skipToken
       ? waitingOptions([group, route.name])
@@ -604,18 +608,20 @@ const operation = (group: string, description: Description, { contract, options,
     prepared.upload?.onUploadProgress?.(1);
     return answer;
   };
-  const operationClient = Object.assign(
-    call,
-    {
-      input: description.input,
-      permissions: Object.freeze([...(description.permissions ?? [])]),
-      scopeMatch: description.scopeMatch ?? 'any',
-    },
+  const operationClient = Object.assign(call, {
+    input: description.input,
+    permissions: Object.freeze([...(description.permissions ?? [])]),
+    scopeMatch: description.scopeMatch ?? 'any',
+  });
+  if (route.bytes) {
+    return operationClient;
+  }
+  return Object.assign(
+    operationClient,
     description.effect === 'read'
       ? queries(group, description, call)
       : { mutationOptions: () => mutation(group, description, call, options.queryClient) }
   );
-  return operationClient;
 };
 
 /**
