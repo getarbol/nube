@@ -247,6 +247,13 @@ Added, `llms.txt`, the page of each operation and `.nube/permissions.md` say who
 `actorKinds`: `Only a person signed in to this service's own app may call it.` An agent read the scopes, called with them and was
 answered `FORBIDDEN`.
 
+Added, `clerkAuth` of `/clerk`: who signs callers in is Clerk, in one line of `verifier.ts`. It admits people signed in to your own web
+app, the applications people allow, such as an MCP client, and organizations' API keys, each with what its grant gives now.
+`organizationFeatures`, of the same entry, reads the features of an organization's plan. Replace with it the `verifier.ts` that the
+guide showed for Clerk, if you copied that one. An API key then acts as its organization, `principal.actorId`, and is
+`authority.clientId`; and a machine calls with one of those, since Clerk's own machine tokens name no organization. See
+[Clerk](docs/guides/clerk.md).
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

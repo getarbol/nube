@@ -156,8 +156,9 @@ types. Routes then read like their permission: `permissions: [Scope.INVOICES_REF
 Nube declares permissions, never roles. Create the roles in the identity provider from the
 project's scopes, and the provider puts the scopes of the caller's roles in each token. The Worker
 reads the `scope`, `scp` and `permissions` claims together and compares them with what a route lists,
-exactly. In WorkOS, Auth0 and Clerk a role is a set of permissions, so the scope strings above are
-the permission slugs you create there.
+exactly. In WorkOS and Auth0 a role is a set of permissions, so the scope strings above are
+the permission slugs you create there. In Clerk, whose permissions name no service, `notebook:notes:read` is
+[`org:notes:read`](clerk.md#set-it-up).
 
 - **Check scopes, never role names.** A role is renamed, split or tailored for one customer without
   a deploy; `if (role === 'admin')` breaks all three. Code asks `auth.hasPermission(Scope.X)`.

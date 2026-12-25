@@ -69,10 +69,12 @@ expiry and tenant yourself. For an opaque access token, also refuse an audience 
 `context.expected.audience`. The key is never forwarded as `authority.token`. Every credential
 arrives as `Authorization: Bearer`. The [authentication guide](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#admit-an-api-key)
 has both `defineAuth` examples, and
-[Connect your identity provider](https://github.com/getarbol/nube/blob/main/docs/guides/identity-providers.md#provider-notes) shows `principal` and
-`apiKey` for Auth0 and Clerk. With WorkOS, write `defineAuth(workosAuth((env) => …))` from
+[Connect your identity provider](https://github.com/getarbol/nube/blob/main/docs/guides/identity-providers.md#provider-notes) shows `principal`
+for Auth0. With WorkOS, write `defineAuth(workosAuth((env) => …))` from
 `@arbol-ai/nube/workos`: it admits its sessions, Connect tokens, machines and API keys, and asks WorkOS what is left of
-each grant. Never write that check by hand. In a package that several services share, `defineAuth<IdentityEnv>(…)` names the
+each grant. With Clerk, write `defineAuth(clerkAuth((env) => …))` from `@arbol-ai/nube/clerk`: it admits its sessions, the
+applications people allow and organizations' API keys, as [its page](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md)
+says. Never write either check by hand. In a package that several services share, `defineAuth<IdentityEnv>(…)` names the
 environment it reads.
 
 Keep client secrets at the calling service and send only the resulting token over HTTPS.
@@ -116,8 +118,8 @@ fields and enforce them in the handler against `authority.scopes`.
 
 Roles belong to the identity provider, never to the project:
 
-- Create roles there (WorkOS, Auth0, Clerk) as sets of these scope strings. Never compare a role
-  name in code; ask `auth.hasPermission(Scope.X)`.
+- Create roles there (WorkOS, Auth0, Clerk) as sets of these scope strings. Clerk's permissions name no service:
+  `notebook:notes:read` is `org:notes:read` there. Never compare a role name in code; ask `auth.hasPermission(Scope.X)`.
 - A role for one service holds that service's scopes and carries its name (`notebook-editor`). A
   route that needs another service's scope lists it in `externalScopes`, never that service's role.
 - There are no wildcards: `defineScopes` refuses `*`, and a token's `billing:*` matches nothing.
@@ -179,7 +181,7 @@ Worker's headers or body. See the [resource example](https://github.com/getarbol
   absent when no HTTP or MCP admission verified the call, and for a token that names no client.
 - Declare `credentials: ['session']` for an operation only a person at your own screen may call,
   such as one that takes a password: the same scopes may come by the consent an application was given, a
-  machine's token or an API key. `workosAuth` says which it was; with a `principal` of your own,
+  machine's token or an API key. `workosAuth` and `clerkAuth` say which it was; with a `principal` of your own,
   state `credential` in its answer first, since a caller of whom nobody says it is refused. Never
   infer it from claims in a handler. The
   [guide](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#choose-what-a-caller-may-present)

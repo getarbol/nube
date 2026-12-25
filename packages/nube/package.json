@@ -138,6 +138,10 @@
       "types": "./dist/auth0/react.d.ts",
       "import": "./dist/auth0/react.js"
     },
+    "./clerk": {
+      "types": "./dist/clerk/index.d.ts",
+      "import": "./dist/clerk/index.js"
+    },
     "./cors": {
       "types": "./dist/cors/index.d.ts",
       "import": "./dist/cors/index.js"

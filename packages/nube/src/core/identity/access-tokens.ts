@@ -141,7 +141,7 @@ const REFUSALS = [
 export const checkAccessToken = async (
   token: string,
   policy: AccessTokenPolicy
-): Promise<Result<Claims, string>> => {
+): Promise<Result<Claims, Lowercase<string>>> => {
   const keys = await keysOf(policy.issuer, policy.jwksUri);
   try {
     const { payload } = await jwtVerify(token, keys, {
@@ -158,7 +158,8 @@ export const checkAccessToken = async (
       throw error;
     }
     if (error instanceof errors.JWTClaimValidationFailed || error instanceof errors.JWTExpired) {
-      return err(error.claim);
+      // The claims jose checks are the registered ones, whose names are lowercase.
+      return err(error.claim as Lowercase<string>);
     }
     // The signature is checked first, and an issuer's keys sign no token of another: its `iss` is what is wrong.
     return err(namesIssuer(token, policy.issuer) ? 'signature' : 'iss');

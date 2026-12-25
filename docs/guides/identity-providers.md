@@ -295,8 +295,8 @@ configure both receivers independently. A user operation still needs the origina
 
 Each provider below issues JWT access tokens that the Worker verifies against `tokens.issuer`, and some
 also issue opaque credentials that only their own API can check. Nube tells the two apart by shape:
-a JWT goes to the issuer's verification and `principal`, anything else to `apiKey`. WorkOS has an entry of its own,
-since its tokens come from two issuers and are asked about live. The examples
+a JWT goes to the issuer's verification and `principal`, anything else to `apiKey`. WorkOS and Clerk have entries of their own,
+which ask the provider what is left of a grant. The examples
 were compiled in a generated project against this version of Nube. The request and answer
 shapes come from each provider's published reference, as of December 2026: WorkOS's API reference,
 Clerk's Backend API OpenAPI document and Auth0's access token profiles. Verify the grants
@@ -447,159 +447,8 @@ export default defineAuth({
 
 ### Clerk
 
-A Clerk session token, version 2, names the active organization in `o.id`. Its permissions are not a
-list: `o.per` names the permissions, `fea` the features, and `o.fpm` holds, for each feature, a
-bitmask over `o.per`. A `principal` turns them into scopes, and refuses a session with no active organization. Clerk's opaque API keys (`ak_…`) and
-M2M tokens (`mt_…`) go to `apiKey`, which checks them with Clerk's Backend API:
-`POST https://api.clerk.com/v1/api_keys/verify` with `{ "secret": key }`, and
-`POST https://api.clerk.com/v1/m2m_tokens/verify` with `{ "token": key }`, both authenticated with
-the Clerk secret key. Each answers 404 for a credential it does not know, and `subject`, `scopes`,
-`revoked` and `expired` for one it does. An M2M token Clerk issues as a JWT is verified against the
-issuer like a session token.
-
-```ts
-// verifier.ts
-import { defineAuth, principalOf } from '@arbol-ai/nube';
-import type { Claims } from '@arbol-ai/nube';
-
-declare global {
-  interface Env {
-    /** The Clerk secret key that verifies API keys and M2M tokens: a Worker secret. */
-    CLERK_SECRET_KEY: string;
-  }
-}
-
-/** This service's namespace, the first part of each scope it declares. */
-const NAMESPACE = 'notebook';
-
-/** The comma-separated entries of a Clerk claim, empty when it is absent. */
-const listOf = (entry: unknown): string[] =>
-  typeof entry === 'string' && entry !== '' ? entry.split(',') : [];
-
-/**
- * The permissions of a Clerk session token, version 2: `fpm[i]` is a bitmask over `o.per` for the
- * feature `fea[i]`, and only organization features (`o:`) carry organization permissions.
- */
-const sessionScopes = (claims: Claims): string[] => {
-  const organization = claims.o;
-  if (typeof organization !== 'object' || organization === null) {
-    return [];
-  }
-  const { per, fpm } = organization as Record<string, unknown>;
-  const permissions = listOf(per);
-  const masks = listOf(fpm).map(Number);
-  const features = listOf(claims.fea);
-  const scopes = features.flatMap((feature, index) => {
-    const mask = masks[index] ?? 0;
-    if (!feature.startsWith('o:')) {
-      return [];
-    }
-    const resource = feature.slice(2);
-    return permissions
-      .filter((_, bit) => ((mask >> bit) & 1) === 1)
-      .map((permission) => `${NAMESPACE}:${resource}:${permission}`);
-  });
-  return scopes;
-};
-
-/** Asks Clerk's Backend API about an opaque credential: `null` when Clerk does not know it. */
-const verified = async (env: Env, path: string, body: object): Promise<Record<string, unknown> | null> => {
-  const response = await fetch(`https://api.clerk.com/v1${path}`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${env.CLERK_SECRET_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (response.status === 400 || response.status === 404) {
-    return null;
-  }
-  if (!response.ok) {
-    throw new Error(`Clerk answered ${response.status}`);
-  }
-  const answer = (await response.json()) as Record<string, unknown>;
-  if (answer.revoked === true || answer.expired === true) {
-    return null;
-  }
-  return answer;
-};
-
-export default defineAuth({
-  // A session token: the organization is `o.id`, and the permissions come from `o.per`, `o.fpm` and `fea`.
-  principal(claims) {
-    const caller = principalOf(claims);
-    const organization = claims.o as { id?: unknown } | undefined;
-    if (!caller || typeof organization?.id !== 'string') {
-      return null;
-    }
-    return { ...caller, organizationId: organization.id, scopes: sessionScopes(claims) };
-  },
-  // An API key (`ak_…`) or an opaque M2M token (`mt_…`): Clerk's Backend API checks it.
-  async apiKey(key, context) {
-    if (key.startsWith('mt_')) {
-      const token = await verified(context.env, '/m2m_tokens/verify', { token: key });
-      if (!token || typeof token.subject !== 'string') {
-        return null;
-      }
-      // An M2M token names a machine, never an organization: this service keeps its own
-      // mapping from machine to organization (here, the machine is its own tenant).
-      const machine = {
-        actorId: token.subject,
-        actorKind: 'service' as const,
-        organizationId: token.subject,
-        scopes: [`${NAMESPACE}:notes:read`],
-        clientId: token.subject,
-      };
-      return machine;
-    }
-    const found = await verified(context.env, '/api_keys/verify', { secret: key });
-    if (!found || typeof found.subject !== 'string' || typeof found.id !== 'string') {
-      return null;
-    }
-    // The subject is the key's owner: `org_…` for an organization, `user_…` or `mch_…` otherwise.
-    if (!found.subject.startsWith('org_')) {
-      return null;
-    }
-    const scopes = Array.isArray(found.scopes)
-      ? found.scopes.filter((scope) => typeof scope === 'string')
-      : [];
-    const holder = {
-      actorId: found.id,
-      actorKind: 'service' as const,
-      organizationId: found.subject,
-      scopes,
-      clientId: found.id,
-    };
-    return holder;
-  },
-});
-```
-
-Keep `CLERK_SECRET_KEY` in a Worker secret. An API key's `scopes` are the strings set when it was
-created, so create them as Nube scopes. An M2M token's `scopes` name the machines it may call,
-not permissions, so the service decides what a machine may do.
-
-Clerk Billing's plan features are in `fea` too. [`features.ts`](features.md) reads them from the
-claims:
-
-```ts
-// features.ts
-import { defineFeatures } from '@arbol-ai/nube';
-
-/** The features of Clerk Billing plans this service checks, by their Clerk feature slugs. */
-export const Feature = defineFeatures({
-  features: { CALENDAR_SYNC: 'calendar-sync', ANALYTICS: 'analytics' },
-  // `fea` lists the session's features, `o:` for the active organization's plan and `u:` for the user's.
-  resolve({ claims }) {
-    if (typeof claims.fea !== 'string') {
-      return [];
-    }
-    const enabled = claims.fea
-      .split(',')
-      .filter((feature) => feature.startsWith('o:'))
-      .map((feature) => feature.slice(2));
-    return enabled;
-  },
-});
-```
+`clerkAuth` from `@arbol-ai/nube/clerk` admits Clerk's sessions, the applications that people allow and organizations' API keys. See
+[Clerk](clerk.md).
 
 ## Configure each environment
 

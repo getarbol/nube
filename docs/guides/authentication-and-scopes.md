@@ -209,7 +209,7 @@ scopes, `Only a person signed in to this service's own app`. They do for `actorK
 
 Who verifies the caller says what it presented:
 
-- [`workosAuth`](identity-providers.md#workos) says it of every caller.
+- [`workosAuth`](identity-providers.md#workos) and [`clerkAuth`](clerk.md#admit-callers) say it of every caller.
 - `principalOf`, the default mapping, says `machine` of a token whose subject is its client, and `tokens.machine` of each of
   its own. Of a person they say nothing: the standard claims do not tell a session from a consent.
 - [`apiKey`](#look-up-only-your-own-keys-and-cache-them) of `/api-key` says `api_key`, unless your `verify` says another.
@@ -419,8 +419,8 @@ export default defineAuth({
 });
 ```
 
-WorkOS needs no code of yours: [`workosAuth`](identity-providers.md#workos) is this check for its sessions, Connect
-tokens, machines and keys.
+WorkOS and Clerk need no code of yours: [`workosAuth`](identity-providers.md#workos) and [`clerkAuth`](clerk.md#admit-callers) are
+this check for the credentials each one issues.
 
 A test proves whom it admits on tokens really signed, with `createTestIssuer` and without the `verify` that would take its
 place. See [Testing](../../.agents/skills/nube/references/testing.md).
@@ -429,8 +429,8 @@ place. See [Testing](../../.agents/skills/nube/references/testing.md).
 token, or `null` for a token it refuses, and throws when the issuer's metadata or keys cannot be read. Take the
 issuer and the audience from trusted configuration. `principalOf` only reads claims: alone it verifies nothing.
 The root also exports the types `AccessTokenPolicy`, `AccessTokenContext`, `Admitted`, `Refused`, `Claims`, `Credential`,
-`TokenPrincipal` and `TokenPolicy`. [Connect your identity provider](identity-providers.md#provider-notes) shows `apiKey`
-and `principal` for Auth0 and Clerk.
+`TokenPrincipal` and `TokenPolicy`. [Connect your identity provider](identity-providers.md#provider-notes) shows `principal`
+for Auth0.
 
 ## OAuth discovery
 

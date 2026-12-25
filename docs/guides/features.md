@@ -68,6 +68,48 @@ An absent claim grants nothing. A change takes effect on the next token that car
 Claims share the token's size. AuthKit, for one, caps the custom claims of an access token at 3,072 bytes. With
 many features, or features that change often, answer from a flag service or a lookup instead.
 
+### From a Clerk Billing plan
+
+A [Clerk](clerk.md) session lists the features of the organization's plan, and `organizationFeatures` reads them from its claims.
+The token of an application and an API key list none, so ask Clerk for the subscription:
+
+```ts
+// features.ts
+import { defineFeatures } from '@arbol-ai/nube';
+import { organizationFeatures } from '@arbol-ai/nube/clerk';
+
+/** What Clerk answers of a subscription, as far as this service reads it. */
+interface Subscription {
+  subscription_items: { status: string; plan: { features?: { slug: string }[] } | null }[];
+}
+/** The states in which a plan still counts. A canceled one lasts until its period ends. */
+const COUNTS = new Set(['active', 'canceled']);
+
+/** The features of the plans this service checks, by the slugs they have at Clerk. */
+export const Feature = defineFeatures({
+  features: { ANALYTICS: 'analytics', CALENDAR_SYNC: 'calendar-sync' },
+  async resolve({ principal, claims, env, signal }) {
+    // Of all Clerk issues, only a session has a `sid`.
+    if (typeof claims.sid === 'string') {
+      return organizationFeatures(claims);
+    }
+    const answer = await fetch(
+      `https://api.clerk.com/v1/organizations/${principal.organizationId}/billing/subscription`,
+      { headers: { authorization: `Bearer ${env.CLERK_SECRET_KEY}` }, redirect: 'manual', signal }
+    );
+    if (!answer.ok) {
+      throw new TypeError(`Clerk answered ${answer.status} for a subscription.`);
+    }
+    const { subscription_items: bought } = await answer.json<Subscription>();
+    return bought
+      .filter(({ status }) => COUNTS.has(status))
+      .flatMap(({ plan }) => (plan?.features ?? []).map(({ slug }) => slug));
+  },
+});
+```
+
+Clerk does not document what a `past_due` plan still gives: decide it in `COUNTS`.
+
 ### From Cloudflare Flagship
 
 [Flagship](https://developers.cloudflare.com/flagship/binding/) evaluates flags inside the Worker, with
