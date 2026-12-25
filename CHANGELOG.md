@@ -406,11 +406,11 @@ Fixed, the build of a web app no longer prints a warning about `output.codeSplit
 Fixed, the MCP server card and the OAuth client document answer `304` to a caller that has the current copy when its tag is weak, as
 Cloudflare makes it when it compresses an answer, or comes in a list. They compared it as text.
 
-Changed, a file that `privateFiles` serves always answers `Cache-Control: private, max-age=60`, whatever was stored with it, and a
-browser that asks again and has the current file gets a `304`. See [Link to a private file](docs/guides/files.md#link-to-a-private-file).
+Changed, a file that `privateFiles` serves answers `Cache-Control: private, max-age=60`, whatever was stored with it, and `304` to a
+browser that asks again and has the current file. See [Link to a private file](docs/guides/files.md#link-to-a-private-file).
 
-Fixed, a browser plays the audio and video that `privateFiles` serves, and moves inside them, in a project whose `compatibilityDate`
-is 2025-12-03 or later. The part a player asked for answered `Content-Range: bytes NaN-…`, which Chrome and Firefox refuse.
+Fixed, a part of a file that `privateFiles` serves says which bytes it holds, with any `compatibilityDate`, so a browser plays its audio
+and video and moves inside them.
 
 Added, `localPath` in `@arbol-ai/nube/client`: the page of this site that an address names, and `/` when it names none. Follow through
 it the `returnTo` of a sign-in, or any other address your code did not write. See
