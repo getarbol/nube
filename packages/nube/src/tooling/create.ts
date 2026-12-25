@@ -131,7 +131,7 @@ const memberManifest = (app: Manifest, tools: Record<string, string>): Manifest 
     scripts: {
       ...without(app.scripts, { check: '', fix: '', typecheck: '' }),
       prepare: 'nube prepare',
-      verify: 'nube check && tsc && vp build',
+      verify: 'nube check && vp run --no-bail --log grouped types-and-build',
     },
     devDependencies: own,
   };

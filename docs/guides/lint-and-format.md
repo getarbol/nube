@@ -10,7 +10,7 @@ enforce and how to extend them.
 | --------------- | ------------------------------------------------------------------------ |
 | `vp run check`  | `nube check && vp check` validates the contract, formatting and lint.    |
 | `vp run fix`    | `vp check --fix`: formats the files and applies the fixes lint can make. |
-| `vp run verify` | Types, contract validation, lint, format and build.                      |
+| `vp run verify` | The contract, format and lint, then the types and the build at once.     |
 
 The starter installs `oxlint`, `oxfmt` and `ultracite` beside Vite+, as optional peers of
 `@arbol-ai/nube`.

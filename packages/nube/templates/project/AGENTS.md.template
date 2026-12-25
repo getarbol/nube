@@ -50,7 +50,7 @@ anything else running as it is. The file is the declaration: never add its trigg
 3. **Try it.** `vp dev` serves the route at `/api/v1/…` and the tool at `/mcp`, for the `DEVELOPMENT_TOKEN` of
    `.dev.vars` as the bearer. It prints a line for everything that runs and the
    address of the Local Explorer, with its traces and logs.
-4. **Finish.** `vp run verify` runs the contract, types, format, lint and build; `vp run test` runs the tests.
+4. **Finish.** `vp run verify` runs the contract, format, lint, types and build; `vp run test` runs the tests.
 
 Clean checks do not prove access. Every query filters by `auth.organizationId`, never by a field of the input. Prove it
 with a test: one organization's record, asked for with another's token, answers as if it never existed.

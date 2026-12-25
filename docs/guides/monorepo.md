@@ -40,7 +40,9 @@ It gets the app's files alone: the tools, the hooks, the lint and CI are already
 | `vp run verify`            | Lints and formats once, then checks the types and builds every app |
 | `vp run test`              | Every app's tests                                                  |
 
-Vite+ caches each app's tasks by the files they read, so an app nobody touched is not checked again.
+`verify` runs several apps at once, prints the output of each step whole and goes on after a failure, so one run says all that is
+wrong. `vp run --cache verify` repeats only the steps whose files changed since they passed, so an app nobody touched is not
+checked again.
 
 ## Call one app from another
 

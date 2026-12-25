@@ -204,6 +204,11 @@ Changed, the `test` script of a new project is `vp test run --passWithNoTests`. 
 itself: write yours the same way, and each run saves one to two seconds, or five with 400 operations. `typecheck` still prepares,
 since `tsc` generates nothing.
 
+Changed, `verify` of a new project checks the types and builds at once, after the contract, the format and the lint. Each step
+prints its output whole, a failure of one does not hide the others', and any of them fails `verify`. It takes about a quarter less, with
+less than twice the memory. In a project that exists, copy the script and the two tasks of `nube.config.ts` from
+[the skill](.agents/skills/nube/references/toolchain.md#keep-commands-in-packagejson).
+
 Changed, `nube prepare`, `nube check`, `vp dev` and `vp build` evaluate the modules of an application as one, and each command once.
 Vite answered them one at a time, `nube check` evaluated them twice and a build three times. With 100 pages and as many routes
 `nube check` takes 1.5 seconds in place of 2.9, and `vp build` 3.2 in place of 5.9. A project that cannot be evaluated as one

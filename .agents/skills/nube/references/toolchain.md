@@ -64,9 +64,18 @@ Adjust the mode for a named build throughout generation, checking and bundling.
     "check": "nube check && vp check",
     "fix": "vp check --fix",
     "build": "vp build",
-    "verify": "nube check && tsc && vp check && vp build"
+    "verify": "nube check && vp check && vp run --no-bail --log grouped types-and-build"
   }
 }
+```
+
+`types-and-build` is a task of `nube.config.ts`, which runs the two slowest steps at once. Each prints its output whole, and a
+failure of either fails `verify`, and `deploy` after it:
+
+```ts
+vite: {
+  run: { tasks: { 'types-and-build': { command: [], dependsOn: ['types', 'build'] }, types: 'tsc' } },
+},
 ```
 
 Keep deployment in the selected delivery workflow. Add `#database` or `#auth` only if a

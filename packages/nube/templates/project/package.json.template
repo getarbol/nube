@@ -17,7 +17,7 @@
     "check": "nube check && vp check",
     "fix": "vp check --fix",
     "test": "vp test run --passWithNoTests",
-    "verify": "nube check && tsc && vp check && vp build",
+    "verify": "nube check && vp check && vp run --no-bail --log grouped types-and-build",
     "deploy:check": "cf deploy --prebuilt --mode production --dry-run",
     "deploy": "vp run verify && cf deploy --prebuilt --mode production"
   },

@@ -5,7 +5,7 @@
  */
 import { strict as assert } from 'node:assert';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -64,6 +64,19 @@ try {
     });
     assert.deepEqual({ status, stderr }, { status: 0, stderr: '' });
   }
+  // `verify` checks the types and builds at once: what one says is read whole, and its failure is that of `verify`.
+  mkdirSync(join(cwd, 'lib'), { recursive: true });
+  writeFileSync(join(cwd, 'lib/wrong.ts'), 'export const wrong: string = 1;\n');
+  const env = { ...process.env, NO_COLOR: '1' };
+  const refused = spawnSync('bun', ['run', 'verify'], { cwd, env, encoding: 'utf-8' });
+  rmSync(join(cwd, 'lib/wrong.ts'));
+  assert.notEqual(refused.status, 0);
+  assert.match(
+    refused.stdout,
+    /^lib\/wrong\.ts.* error TS2322: Type 'number' is not assignable to type 'string'\.$/m
+  );
+  assert.match(refused.stdout, /built in/);
+
   // The first test the skill gives a project runs as it is, and its command generates what it imports.
   cpSync(
     resolve('.agents/skills/nube/assets/greetings.test.ts.template'),
