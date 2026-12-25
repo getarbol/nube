@@ -25,16 +25,23 @@ type FileNames = Pick<Rollup.NormalizedOutputOptions, 'assetFileNames' | 'chunkF
 /** The options of a build's output that say how its code is split: any of them replaces Nube's own grouping. */
 const SPLITTING = ['codeSplitting', 'advancedChunks', 'manualChunks', 'inlineDynamicImports'];
 
-/** The paths a project's `_headers` states a rule for, each with whether the rule sets `Cache-Control`. */
-const statedRules = (own: string): { path: string; caches: boolean }[] => {
-  const rules: { path: string; caches: boolean }[] = [];
+/** A rule of a project's `_headers`: the path it is for and the `Cache-Control` it sets, empty when it only drops one. */
+interface StatedRule {
+  path: string;
+  caches?: string;
+}
+
+/** The rules a project's `_headers` states, in its order. */
+const statedRules = (own: string): StatedRule[] => {
+  const rules: StatedRule[] = [];
   for (const line of own.split('\n').map((text) => text.trim())) {
     if (/^(?:\/|https:\/\/)/.test(line)) {
-      rules.push({ path: line.replace(/^https:\/\/[^/]*/, ''), caches: false });
+      rules.push({ path: line.replace(/^https:\/\/[^/]*/, '') });
     }
     const rule = rules.at(-1);
-    if (rule && /^!?\s*cache-control\b/i.test(line)) {
-      rule.caches = true;
+    const [, value] = /^!?\s*cache-control\b\s*:?(.*)$/i.exec(line) ?? [];
+    if (rule && value !== undefined) {
+      rule.caches = `${rule.caches ?? ''}${value}`;
     }
   }
   return rules;
@@ -46,15 +53,33 @@ const matchesAssets = (path: string): boolean => {
   return fixed.startsWith('/assets/') || (fixed !== path && '/assets/'.startsWith(fixed));
 };
 
+/** Whether a browser keeps an answer for a time without asking again. `s-maxage` says so to shared caches alone. */
+const KEEPS = /\bimmutable\b|\bmax-age\s*=\s*"?0*[1-9]/i;
+
 /**
- * The `_headers` rules that keep each hashed file of a build in a browser for a year. Each file has its own rule,
- * never `/assets/*`: a file another version had answers `index.html`, which a wildcard would keep in its place
- * for that year, so the app would stay broken once that version is back. Cloudflare joins the values of every
- * rule that matches, so a project that states the caching of its assets keeps it, and gets none of these.
+ * Refuses a rule that keeps every file under `/assets/`. Cloudflare answers `index.html` for a file a version does not have,
+ * with the headers of the path that was asked for, and a deployment takes some seconds to reach every location:
+ * https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/
+ */
+const refuseKeepingEveryAsset = (stated: readonly StatedRule[]): void => {
+  const kept = stated.filter(
+    ({ path, caches }) => /[*:]/.test(path) && matchesAssets(path) && KEEPS.test(caches ?? '')
+  );
+  if (kept.length) {
+    throw new TypeError(
+      `public/_headers: with the Cache-Control of ${kept.map(({ path }) => path).join(' and ')}, a browser also keeps index.html, which answers for a file this version does not have, so the app stays broken once that file is back. Delete that Cache-Control: the build writes a rule for each file.`
+    );
+  }
+};
+
+/**
+ * The `_headers` rules that keep each hashed file of a build in a browser for a year, one for each file. Cloudflare joins the
+ * values of every rule that matches, so a project that states another caching of its assets keeps it, and gets none of these.
  */
 export const immutableRules = (own: string, files: readonly string[]): string => {
   const stated = statedRules(own);
-  if (stated.some(({ path, caches }) => caches && matchesAssets(path))) {
+  refuseKeepingEveryAsset(stated);
+  if (stated.some(({ path, caches }) => caches !== undefined && matchesAssets(path))) {
     return '';
   }
   const rules = files

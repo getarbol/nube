@@ -59,6 +59,39 @@ it('stays within the rules Cloudflare reads and leaves a project the caching it 
   }
 });
 
+it('refuses to keep every file under /assets/, where index.html answers for a file a version does not have', () => {
+  const keeps = (own: string) => () => immutableRules(own, ['assets/index-a1.js']);
+  for (const [path, value] of [
+    ['/assets/*', 'public, max-age=31536000, immutable'],
+    ['/assets/*', 'immutable'],
+    ['/assets/*.js', 'Max-Age = 60'],
+    ['/*', 'public, max-age=3600'],
+    ['/:folder/*', 'max-age="60"'],
+    ['https://notes.example.test/assets/*', 'max-age=60'],
+  ] as const) {
+    expect(keeps(`${path}\n  Cache-Control: ${value}\n`)).toThrow(TypeError);
+  }
+  // One build shows every rule to correct.
+  expect(
+    keeps(
+      '/*\n  Cache-Control: max-age=60\n/assets/*\n  X-A: b\n  cache-control: public\n  cache-control: immutable\n'
+    )
+  ).toThrow(
+    'public/_headers: with the Cache-Control of /* and /assets/*, a browser also keeps index.html, which answers for a file this version does not have, so the app stays broken once that file is back. Delete that Cache-Control: the build writes a rule for each file.'
+  );
+  // A browser asks again for these, or they are one file, which is there whenever its page is, or another folder.
+  for (const own of [
+    '/assets/*\n  Cache-Control: public, max-age=0, must-revalidate\n',
+    '/assets/*\n  Cache-Control: s-maxage=3600\n',
+    '/assets/*\n  ! Cache-Control\n',
+    '/assets/logo.svg\n  Cache-Control: max-age=86400\n',
+    '/fonts/*\n  Cache-Control: max-age=86400\n',
+    '/assets/*\n  Access-Control-Max-Age: 600\n',
+  ]) {
+    expect(keeps(own)).not.toThrow();
+  }
+});
+
 it('gives the first page one file for each time its code changes, and inlines images alone', () => {
   const added = buildOf('client')?.build;
   expect(added?.rolldownOptions).toMatchObject({

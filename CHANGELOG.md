@@ -368,6 +368,10 @@ keeps what every provider has in common. It compares the three, and says
 [what to change to move from one to another](docs/guides/identity-providers.md#change-provider): no route. Links to its `#workos`,
 `#auth0` and `#clerk` still work.
 
+Breaking, for the build alone: it refuses a rule of `public/_headers` that keeps every file under `/assets/`, such as `/assets/*` or
+`/*` with a `max-age` or `immutable`. Delete that `Cache-Control`: the build writes a rule for each file named by its hash, which a
+browser keeps for a year. See [Response headers](docs/guides/web-apps.md#response-headers).
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

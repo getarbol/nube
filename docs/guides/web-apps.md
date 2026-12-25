@@ -335,10 +335,10 @@ also adds one rule for each file under `/assets/`,
 named by its content's hash, so a browser keeps it for a year. `index.html` and `public/` are asked about on every
 visit and answered `304` when they have not changed.
 
-Never write that rule as `/assets/*`. A page left open during a deployment asks for a file the new version does not
-have, and Cloudflare answers `index.html` in its place. With the wildcard the browser would keep that HTML under the
-file's name for a year, and the app would stay broken after a rollback. The router reloads such a page once, which
-brings the new version. Cloudflare reads 100 rules: in a larger app the files of the first page get one, then those most
+The build refuses a rule that keeps every file there, such as `/assets/*` with a `max-age` or `immutable`. A page left open
+during a deployment asks for a file the new version does not have, and Cloudflare answers `index.html` in its place, with the
+headers of the file's path. The browser would keep that HTML under the file's name for as long as the rule says, and the app would
+stay broken after a rollback. The router reloads such a page once, which brings the new version. Cloudflare reads 100 rules: in a larger app the files of the first page get one, then those most
 pages share, and the rest are asked about again, as is a file whose name you configure without a hash. Cloudflare joins
 the values of every rule that matches a file, so when your `_headers` sets `Cache-Control` for `/assets/`, or for `/*`,
 the build adds none.
