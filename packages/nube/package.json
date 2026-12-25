@@ -142,6 +142,10 @@
       "types": "./dist/clerk/index.d.ts",
       "import": "./dist/clerk/index.js"
     },
+    "./clerk/react": {
+      "types": "./dist/clerk/react.d.ts",
+      "import": "./dist/clerk/react.js"
+    },
     "./cors": {
       "types": "./dist/cors/index.d.ts",
       "import": "./dist/cors/index.js"
@@ -196,6 +200,7 @@
   },
   "devDependencies": {
     "@auth0/auth0-spa-js": "2.32.0",
+    "@clerk/shared": "4.55.0",
     "@cloudflare/vite-plugin": "2.2.2",
     "@modelcontextprotocol/client": "2.6.0",
     "@tanstack/react-query": "5.108.9",
@@ -211,6 +216,7 @@
   },
   "peerDependencies": {
     "@auth0/auth0-spa-js": "^2.32.0",
+    "@clerk/shared": "^4.55.0",
     "@cloudflare/vite-plugin": "^2.2.2",
     "@modelcontextprotocol/client": "^2.4.0",
     "@tanstack/react-query": "^5.108.7",
@@ -225,6 +231,9 @@
   },
   "peerDependenciesMeta": {
     "@auth0/auth0-spa-js": {
+      "optional": true
+    },
+    "@clerk/shared": {
       "optional": true
     },
     "@cloudflare/vite-plugin": {

@@ -206,6 +206,8 @@ export const logins = workosLogins({
   assert.equal(output.buildContext.isPreview, true);
   assert.equal(output.buildContext.mode, 'preview');
   checkSignIn('YOUR_CLIENT_ID');
+  // The types and the lint below read this one.
+  signInWith('clerk');
   // What a person starts a resource from compiles, passes the lint and the formatter, and describes itself, as it is.
   const taskList = '/v1/task-lists/$listId';
   for (const [method, path] of [

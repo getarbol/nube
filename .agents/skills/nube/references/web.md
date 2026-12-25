@@ -47,8 +47,9 @@ decisions:
 
 `app/auth.tsx` is the only file that knows the identity provider, and exports `Authenticated`,
 `getAccessToken` and `useSession` for all of them. To add or change the provider, call its entry there with its
-settings, such as `auth0Session` of `@arbol-ai/nube/auth0/react`, as its
-[guide](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md) shows, and leave the pages alone: they
+settings, `auth0Session` of `@arbol-ai/nube/auth0/react` or `clerkSession` of `@arbol-ai/nube/clerk/react`, as the guide of
+[Auth0](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md) or
+[Clerk](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md) shows, and leave the pages alone: they
 read who is signed in from `useSession`. The starter calls `defineSession` of `@arbol-ai/nube/react` without a
 provider: it knows only the developer of `vp dev`, and signs nobody in once it is built.
 

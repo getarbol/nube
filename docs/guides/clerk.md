@@ -102,39 +102,57 @@ To read anything else of Clerk, such as a person's name, use its own SDK in `con
 
 ## Sign people in to the web app
 
-[Clerk's SDK for React](https://clerk.com/docs/react/getting-started/quickstart) signs people in, with the publishable key of the
-instance, which is no secret. The token of each call is the one its `getToken` answers:
+Add the part of [Clerk's SDK](https://clerk.com/docs/guides/development/sdk-development/frontend-only) that loads it in a browser to
+the project, and call `clerkSession`, which works over it, in `app/auth.tsx`:
 
-```tsx
-// app/main.tsx
-import { getToken } from '@clerk/react';
-
-/** The token of the person signed in, or null when nobody is. Clerk renews it each minute, so ask on each call and keep none. */
-const getAccessToken = async ({ forceRefresh }: { forceRefresh: boolean }): Promise<string | null> => {
-  const development: unknown = import.meta.env.VITE_DEVELOPMENT_TOKEN;
-  return typeof development === 'string' ? development : await getToken({ skipCache: forceRefresh });
-};
+```sh
+bun add @clerk/shared@4.55.0
 ```
 
-Show the app once Clerk names a person and an active organization, and give each pair a query cache of its own, so nobody sees what
-another person or organization loaded. Let the page load Clerk, with
-[what it needs](https://clerk.com/docs/guides/secure/best-practices/csp-headers) in the policy of `public/_headers`, which is one line:
+```tsx
+// app/auth.tsx
+import { clerkSession } from '@arbol-ai/nube/clerk/react';
+
+export const { Authenticated, getAccessToken, useSession } = clerkSession({
+  publishableKey: import.meta.env.MODE === 'production' ? 'pk_live_YOUR_KEY' : 'pk_test_YOUR_KEY',
+  // Under `vp dev` everybody is the local developer. No build carries the token.
+  developmentToken: import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN,
+});
+```
+
+The rest of the app stays as it is, since `app/main.tsx` and the pages know only [these three names](web-apps.md#sign-people-in).
+What the app does when a sign-in fails, when somebody else signs in and on Back is the same for every provider.
+
+Let the page load Clerk's SDK and reach the instance, with the
+[addresses Clerk asks for](https://clerk.com/docs/guides/secure/best-practices/csp-headers), in the policy of `public/_headers`, which
+is one line:
 
 ```text
 connect-src 'self' https://clerk.example.com https://*.protect.clerk.com:*;
 frame-src https://challenges.cloudflare.com https://*.protect.clerk.com;
-img-src 'self' data: blob: https://img.clerk.com;
 script-src 'self' https://clerk.example.com https://challenges.cloudflare.com https://*.protect.clerk.com;
-style-src 'self' 'unsafe-inline';
 worker-src 'self' blob:;
 ```
 
-One file serves every build, so name the development instance beside the production one in `connect-src` and `script-src`.
+One file serves every build, so name the development instance beside the production one in `connect-src` and `script-src`. To show
+people's pictures, add `https://img.clerk.com` to `img-src`.
 
-- **Call `getToken()` without a template.** The token of a JWT template is no session, and the API refuses it.
+- **The publishable key is no secret**, and names the instance: the one of `tokens.issuer` in the same environment.
+- **People sign in on the pages that Clerk hosts**, and come back to `/callback`, which opens the page they were on.
+- **Whoever still has something to do at Clerk**, such as choosing an organization, is sent to that page. They use the app once it is
+  done.
+- **The page loads the SDK from your instance**, so the app does not carry it, and Clerk corrects it within its major version. Clerk
+  keeps the session in its cookies and renews the token each minute.
+- **Offer a reload on a page that failed with `UNAUTHORIZED`.** The person signs in and comes back to the same address.
 - **A native app has no origin**, so its sessions are refused. It signs in as an application, which `connect` admits.
 - **Under `vp dev`** nobody signs in: the development token answers. To try the real thing, use the development instance and remove
   `VITE_DEVELOPMENT_TOKEN` from `.env.development.local`.
+
+| What a person sees                                 | What is missing                                                                                                                                             |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ten blank seconds, then "We could not sign you in" | `script-src`, or the host of the instance, which the publishable key names                                                                                  |
+| "We could not sign you in", right away             | `connect-src`, or a production key outside [your own domain](https://clerk.com/docs/guides/development/managing-environments). The console says what failed |
+| The app, where every call answers `UNAUTHORIZED`   | An active organization: turn on **Membership required**. The log says [`o`](#when-a-caller-is-refused)                                                      |
 
 ## Let MCP clients connect
 

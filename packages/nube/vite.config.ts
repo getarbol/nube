@@ -18,6 +18,7 @@ const entries = {
   'auth-jwt/index': 'src/auth-jwt/index.ts',
   'auth0/react': 'src/auth0/react.ts',
   'clerk/index': 'src/clerk/index.ts',
+  'clerk/react': 'src/clerk/react.ts',
   'cors/index': 'src/cors/index.ts',
   'encryption/index': 'src/encryption/index.ts',
   'fetch/index': 'src/fetch/index.ts',
@@ -81,6 +82,7 @@ export default defineConfig({
       onlyBundle: [],
       onlyImport: [
         '@auth0/auth0-spa-js',
+        '@clerk/shared',
         '@modelcontextprotocol/client',
         '@modelcontextprotocol/server',
         '@scalar/openapi-parser',

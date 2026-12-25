@@ -133,8 +133,9 @@ export const { Authenticated, getAccessToken, useSession } = defineSession({
 `.env.development.local` as `VITE_DEVELOPMENT_TOKEN`, for the app. Git ignores both files, no build carries the token, and
 the Worker admits it only on localhost under `vp dev`.
 
-To sign real people in, call your provider's entry there instead, with its settings, such as
-[`auth0Session`](auth0.md#sign-people-in-to-the-web-app), and add the provider's origin to the
+To sign real people in, call your provider's entry there instead, with its settings,
+[`auth0Session`](auth0.md#sign-people-in-to-the-web-app) or [`clerkSession`](clerk.md#sign-people-in-to-the-web-app), and add the
+provider's origin to the
 [response headers](#response-headers). The file stays that short, because what comes next is the same for every provider and
 Nube does it:
 
@@ -171,8 +172,8 @@ the session, the sign-in screen and the redirect. The object is a `SessionProvid
   [Authentication and scopes](authentication-and-scopes.md).
 - Read whose a token is once it has arrived, from what the SDK says of the person. The access token is the API's to read,
   [never the app's](https://www.rfc-editor.org/rfc/rfc9068.html#section-6).
-- Carry the page in whatever the SDK gives back, such as its `state`. An address of another site is never followed: the app then
-  opens at its first page.
+- Carry the page in whatever the SDK gives back, such as its `state` or the address it returns to, and answer it as `signIn` received
+  it, from its first `/`. Anything else, such as an address of another site, is never followed: the app then opens at its first page.
 - Never give a browser a client secret or an API key.
 
 ### When the API refuses the token
