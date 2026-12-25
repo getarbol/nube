@@ -1,8 +1,8 @@
-/** What the app may send a route: a path field is the text of the browser's address, every other field its schema's type. */
+/** What the app may send a route and what it reads: a path field is the text of the browser's address, every other field its schema's type. */
 import { skipToken } from '@tanstack/react-query';
 import { expect, it } from 'vite-plus/test';
 
-import { defineHandler, nube, standardErrors, t } from '../../src';
+import { Attachment, defineHandler, nube, standardErrors, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { clientFor } from '../../src/client';
 import type { ClientInput } from '../../src/client';
@@ -170,4 +170,35 @@ it('sends each field as text the service reads back as the same value, and names
   expect(await api.notes.upload(file, { body: new Uint8Array([1]) })).toEqual({ read: file });
   await expect(api.notes.search({ tags: [] })).rejects.toThrow(/^tags: a query or header value is text/);
   await expect(api.notes.search({ tags: ['a,b'] })).rejects.toThrow(/no comma/);
+});
+
+it('answers the file of a route whose output is Attachment as its Response', async () => {
+  const exported = defineHandler({
+    description: 'Export a note as text.',
+    permissions: false,
+    input: { noteId: NoteId.schema },
+    output: Attachment,
+    handler: () => {
+      const body = new TextEncoder().encode('Milk');
+      return { body, byteLength: body.byteLength, contentType: 'text/plain', filename: 'note.txt' };
+    },
+  });
+  const route = { method: 'GET', path: '/v1/notes/{noteId}/export', name: 'exportNote' } as const;
+  const service = base.mount(bindRoute(base, exported, route)).build();
+  expect(service.operations.exportNote.http.response).toBe('attachment');
+  const dispatch = createTestHandler(service, {
+    basePath: '/api',
+    verify: async () => ({ sub: 'user_1', client_id: 'web', org_id: 'org_1', scope: '' }),
+  });
+  const input = { type: 'object', properties: {} } as const;
+  const described = { ...route, response: 'attachment', input, invalidates: [], errors: [], effect: 'read' };
+  const exports = { base: '/api', problems: {}, groups: { notes: { export: described } } } as const;
+  const api = clientFor<typeof service>()(exports, {
+    origin: 'https://notes.example.test',
+    getAccessToken: () => Promise.resolve('token'),
+    fetch: (address, init) => dispatch(new Request(address, init), {}),
+  });
+  const file: Response = await api.notes.export({ noteId: NoteId.create() });
+  expect(file.headers.get('content-type')).toBe('text/plain');
+  expect(await file.text()).toBe('Milk');
 });

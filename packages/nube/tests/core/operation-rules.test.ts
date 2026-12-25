@@ -251,6 +251,7 @@ describe('the schemas of an operation', () => {
     expect(() => buildRoute({ output: Note })).not.toThrow();
     expect(() => buildRoute({ output: t.Record(t.String(), Note) })).not.toThrow();
     expect(() => buildRoute({ output: List(Note) })).not.toThrow();
+    expect(() => buildRoute({ output: Attachment })).not.toThrow();
     expect(() => buildRoute({ output: Attachment, http: { response: 'attachment' } })).not.toThrow();
   });
 
@@ -303,17 +304,12 @@ describe('what a route can carry', () => {
     ],
     [
       'GET',
-      { output: Attachment },
-      "its output is Attachment, so its contract states http: { response: 'attachment' }.",
-    ],
-    [
-      'GET',
       { http: { response: 'attachment' } },
-      "http.response is 'attachment', so its contract states output: Attachment.",
+      "http.response is 'attachment', and its output is JSON. Write output: Attachment, which says it alone.",
     ],
     [
       'GET',
-      { output: Attachment, http: { response: 'attachment' }, events: { step: t.String() } },
+      { output: Attachment, events: { step: t.String() } },
       'only a route with a JSON answer sends events, and this is a route that answers a file. Remove events.',
     ],
   ])('refuses a %s with %j', (method, patch, sentence) => {

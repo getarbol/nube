@@ -141,7 +141,7 @@ export interface Exposure {
      * `content-length` and `content-encoding` are never input.
      */
     headers?: Readonly<Record<string, string>>;
-    /** `attachment`: the operation answers a file, its output `Attachment`. HTTP-only. */
+    /** `attachment`: the operation answers a file. A route whose output is `Attachment` need not say it. HTTP-only. */
     response?: 'attachment';
     /** The status of a successful answer; 200 by default. */
     successStatus?: 200 | 201 | 202;

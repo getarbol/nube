@@ -113,7 +113,8 @@ outlasts the wait. A route with no `output` answers `{}`.
   others. Another media type answers `UNSUPPORTED_MEDIA_TYPE` (415); an empty body with no content type is `{}`.
 - A body over `maxBodyBytes`, or the application's limit, answers `REQUEST_TOO_LARGE` (413). An
   upload sets `http: { body: 'bytes' }` and calls `body.read()`. Its other fields travel in the query
-  string, or in the header `http.headers` names for one, and read as a GET's do.
+  string, or in the header `http.headers` names for one, and read as a GET's do. The field that reads `content-type` lists the
+  media types it takes with `t.Enum`.
 - Derive the input from the resource's projection with `t.Pick`, `t.Omit` and `t.Partial`.
 - A missing field and a null are different: `t.Optional(t.String())` may be absent;
   `t.Union([t.String(), t.Null()])` clears a value.

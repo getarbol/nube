@@ -49,6 +49,9 @@ whole, so the OpenAPI document writes a named schema in place where it is a part
 
 Added, an error's `dataSchema` takes its fields alone, as `input` and `output` do: `dataSchema: { issues: FieldIssues }`.
 
+Changed, a route that answers a file states `output: Attachment` alone: `http: { response: 'attachment' }` is no longer needed
+beside it. See [Files](docs/guides/files.md), which now shows how to take a file and how to answer one.
+
 Fixed, the OpenAPI document gives an upload the media types its contract lists in the field that reads `Content-Type`. It said
 `application/octet-stream`, which a generated client sent and the route refused. A file a route answers is `*/*`, of any media
 type, since its own is in `Content-Type`.

@@ -367,12 +367,8 @@ const checkBinary = (name: string, op: OperationShape): void => {
     `Operation "${name}": a task keeps JSON, neither bytes nor a file. Remove task.`
   );
   refuse(
-    answersFile && http?.response !== 'attachment',
-    `Operation "${name}": its output is Attachment, so its contract states http: { response: 'attachment' }.`
-  );
-  refuse(
     !answersFile && http?.response === 'attachment',
-    `Operation "${name}": http.response is 'attachment', so its contract states output: Attachment.`
+    `Operation "${name}": http.response is 'attachment', and its output is JSON. Write output: Attachment, which says it alone.`
   );
 };
 

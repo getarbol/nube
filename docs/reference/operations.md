@@ -19,7 +19,7 @@ Use `defineHandler({ ...contract, handler })`. A route's method and path come fr
 | `maxBodyBytes`, `maxOutputBytes` | The route's own request body and output limits, in bytes                                                                           |
 | `undescribedFields`              | `true` when its fields keep no description on purpose; `nube check` refuses such a field otherwise                                 |
 | `operationId`, `group`, `title`  | Override the derived name, group or title (the first sentence of `description`)                                                    |
-| `http`                           | Binary bodies, input headers, attachment responses and success status                                                              |
+| `http`                           | `body: 'bytes'` for [a file it takes](../guides/files.md#take-a-file), the `headers` that fill its fields, and `successStatus`     |
 | `events`                         | Event schema for streaming clients                                                                                                 |
 | `task`                           | Answer a [task](../guides/mcp.md#answer-a-task) when the work outlasts the call                                                    |
 | `invalidates`                    | Additional generated resource groups refreshed by a successful mutation                                                            |

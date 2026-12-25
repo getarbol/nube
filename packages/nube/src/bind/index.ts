@@ -32,6 +32,8 @@ import type {
 } from '../core/application/manifest';
 import type { ErrorCatalog, Failure } from '../core/errors/errors';
 import { err, ok } from '../core/errors/result';
+import type { Attachment } from '../core/http/attachment';
+import { isAttachmentSchema } from '../core/http/binary';
 import type { BinaryBody } from '../core/http/binary';
 import { formerName, routeGroup, toolName } from '../core/http/names';
 import type { HttpMethod } from '../core/http/names';
@@ -64,12 +66,14 @@ type RouteEffect<X, M> = X extends { effect: infer E }
     : M extends 'DELETE'
       ? 'delete'
       : 'write';
-/** The exposure a bound route keeps: what it declares, its path and method, and its effect. */
-type BoundRoute<X, M extends HttpMethod, P extends string, W> = Pick<
+/** What a route whose output is `Attachment` answers: a file, never JSON. */
+type FileAnswer<O> = O extends typeof Attachment ? { response: 'attachment' } : unknown;
+/** The exposure a bound route keeps: what it declares, its path and method, what it answers and its effect. */
+type BoundRoute<X, O, M extends HttpMethod, P extends string, W> = Pick<
   X,
   Extract<keyof X, 'actorKinds' | 'errors'>
 > & {
-  http: (X extends { http: infer H } ? H : unknown) & { method: M; path: P };
+  http: (X extends { http: infer H } ? H : unknown) & FileAnswer<O> & { method: M; path: P };
   effect: RouteEffect<X, W extends Successor ? W['method'] : M>;
 } & (W extends Successor ? unknown : BoundRouteTool<X>);
 /** The MCP tool of a bound route that declares one. */
@@ -333,7 +337,7 @@ export const bindRoute = <
   const resource = routeResource(current.path);
   const access = effect === 'read' ? 'read' : 'write';
   const folderErrors: readonly string[] = middleware.flatMap((step) => step.errors ?? []);
-  type Bound = BoundRoute<X, M, P, W>;
+  type Bound = BoundRoute<X, O, M, P, W>;
   type Name = W extends Successor ? FormerName<BoundRouteName<X, N>, M> : BoundRouteName<X, N>;
   const definition = {
     ...options,
@@ -352,7 +356,12 @@ export const bindRoute = <
     errors: Array.isArray(errors) ? [...new Set([...folderErrors, ...errors])] : errors,
     input: declaration.input,
     output: declaration.output,
-    http: { ...http, method, path },
+    http: {
+      ...(isAttachmentSchema(declaration.output) ? { response: 'attachment' } : {}),
+      ...http,
+      method,
+      path,
+    },
     ...(became ? {} : routeTool(mcp, method)),
   };
   const bound = registerOperation<E, C, Record<never, never>, Name, I, O, Bound>(
