@@ -1,3 +1,7 @@
+/**
+ * What `nube check` asks of a project that builds: an OpenAPI document its readers take, a description for every public
+ * field, and no name the project keeps to itself.
+ */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -25,10 +29,10 @@ const fieldsWithoutWords = (schema: unknown, root: string): string[] => {
 };
 
 /** The public fields a contract leaves without a description, unless it says that they go undescribed. */
-export const undescribed = ({ input, output, undescribedFields }: OperationShape): string | undefined => {
-  const fields = undescribedFields
-    ? []
-    : [...fieldsWithoutWords(wireInput(input), 'input'), ...fieldsWithoutWords(output, 'output')];
+export const undescribed = (operation: OperationShape): string | undefined => {
+  const { input, output, events, undescribedFields } = operation;
+  const published = undescribedFields ? {} : { input: wireInput(input), output, events };
+  const fields = Object.entries(published).flatMap(([place, schema]) => fieldsWithoutWords(schema, place));
   return fields.length
     ? `describe ${fields.join(', ')}. A contract whose texts must not change states undescribedFields: true.`
     : undefined;
@@ -45,7 +49,7 @@ export const namesIn = (contract: unknown, names: readonly string[]): string[] =
 };
 
 /** What a caller sees of an operation: how it is reached, what it says of itself, and what it takes and answers. */
-const shown = (name: string, { title, description, http, mcp, input, output }: OperationShape) => ({
+const shown = (name: string, { title, description, http, mcp, input, output, events }: OperationShape) => ({
   name,
   title,
   description,
@@ -53,12 +57,12 @@ const shown = (name: string, { title, description, http, mcp, input, output }: O
   tool: mcp,
   input: wireInput(input),
   output,
+  events,
 });
 
 /**
- * `nube check`: prepares the project as a build would, then validates what it generates: the OpenAPI
- * document, that every public field is described, and that no contract says a name the project keeps to itself. What only the source shows, such as an unscoped tenant query, is the Nube oxlint preset's to report, in
- * `vp lint`.
+ * `nube check`: prepares the project as a build would, checks what it generates, and answers what it declares. What only
+ * the source shows, such as an unscoped tenant query, is the Nube oxlint preset's to report, in `vp lint`.
  */
 export const checkProject = async (directory: string, mode: string) => {
   const prepared = await prepareConfiguredProject(directory, mode);

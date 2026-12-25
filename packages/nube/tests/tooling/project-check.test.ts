@@ -32,4 +32,8 @@ it('asks for the description of every field, unless the operation says that they
     'describe input.query, output.note.id. A contract whose texts must not change states undescribedFields: true.'
   );
   expect(undescribed({ ...contract, undescribedFields: true })).toBeUndefined();
+  const events = t.Object({ step: t.String() });
+  expect(undescribed({ ...contract, events })).toMatch(
+    /^describe input.query, output.note.id, events.step\./
+  );
 });
