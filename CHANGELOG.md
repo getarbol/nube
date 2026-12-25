@@ -179,6 +179,9 @@ Changed, `createTestWorkos` signs its tokens, so a test proves whom your own `ve
 of `nube.config.ts`, hand the calls `workos.env` and leave `verify` out. A test that has it goes on as it was. What your own code asks
 WorkOS, and `/workos` does not, goes to the function you give `workos.fetch`. It was answered 404.
 
+Changed, with `workosAuth` a handler reads in `claims.role` and `claims.roles` the roles the person has now, whatever credential they
+presented. They were those of the moment a session was signed, and a consent or a person's API key had none.
+
 Fixed, `workosAuth` says when `connect.clients` holds a client id nobody set, as when the environment lacks the variable:
 `workosAuth: connect.clients takes the client ids of the applications the HTTP API admits.` It refused that application over HTTP,
 and nothing said why.

@@ -272,6 +272,29 @@ describe('people', () => {
     });
   });
 
+  it('tells a handler the roles the person has now, whatever they presented and whatever it says', async () => {
+    const rolesOf = async (bearer: string) => {
+      const caller = await admission(bearer);
+      const { role, roles } = (typeof caller === 'object' && caller.claims) || {};
+      return { role, roles };
+    };
+    const demoted = await signed({ ...session, role: 'owner', roles: ['owner', 'editor'] });
+    const bearers = [demoted, await signed({ ...consent, aud: API }), 'sk_ana'];
+    expect(await Promise.all(bearers.map(rolesOf))).toEqual(
+      bearers.map(() => ({ role: 'member', roles: ['member'] }))
+    );
+    workos.membership.roles = [{ slug: 'member' }, { slug: 'auditor' }];
+    workos.assignments = [
+      {
+        organization_membership_id: 'om_ANA',
+        role: { slug: 'editor' },
+        resource: { resource_type_slug: 'organization' },
+        source: { type: 'group' },
+      },
+    ];
+    expect(await rolesOf(demoted)).toEqual({ role: 'member', roles: ['member', 'auditor', 'editor'] });
+  });
+
   it('admits what a wildcard role covers, up to what the credential allows', async () => {
     workos.roles = [{ slug: 'member', resource_type_slug: 'organization', permissions: ['notes:*'] }];
     expect(await admission(await signed({ ...session, permissions: ['notes:*'] }))).toMatchObject({

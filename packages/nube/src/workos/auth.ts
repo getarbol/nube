@@ -236,7 +236,15 @@ const currentMember = async (
     scopes: sharedGrants(resolveScopeGroups(granted, groups), resolveScopeGroups(ceiling, groups)),
     clientId,
     credential,
-    claims: { ...claims, sub: userId, org_id: organizationId, organization_membership_id: member.id },
+    claims: {
+      ...claims,
+      sub: userId,
+      org_id: organizationId,
+      organization_membership_id: member.id,
+      // By the names a session gives them. A token's own are those of the moment it was signed.
+      role: slugsOf([member.role])[0],
+      roles: [...held],
+    },
   };
   return caller;
 };

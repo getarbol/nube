@@ -65,8 +65,9 @@ acting for a person are refused.
   to correct:
   `ProjectError: workosAuth: sessions takes the issuer of a session and the client ids of the applications it admits.`
 
-A handler reads the membership as `claims.organization_membership_id`, whatever credential the person used, and
-[`workosAccess`](access.md#decide-with-workos), from the same entry, decides access to one resource with it.
+A handler reads the membership as `claims.organization_membership_id` and the roles the person has now as `claims.role` and
+`claims.roles`, whatever credential the person used. Decide by scopes, which any role may grant, and never by a role's name.
+[`workosAccess`](access.md#decide-with-workos), from the same entry, decides access to one resource with that membership.
 [`workosConnections` and `workosLogins`](provider-integrations.md#the-accounts-an-organization-connected) read the accounts
 an organization connected at another service. To read anything else of WorkOS, use its own SDK in `context.ts`. Check
 [features](features.md#from-the-tokens-claims) separately.
