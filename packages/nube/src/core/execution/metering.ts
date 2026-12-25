@@ -7,7 +7,7 @@ import { standardErrors } from '../errors/errors';
 import type { Failure } from '../errors/errors';
 import type { Result } from '../errors/result';
 import type { Principal } from '../identity/admission';
-import { isRecord } from '../internal/checks';
+import { ProjectError, isRecord } from '../internal/checks';
 import { delay, untilAborted } from '../internal/wait';
 import { logFailure, switchedOn } from '../observability/telemetry';
 import type { BackgroundContext, LogFields } from '../observability/telemetry';
@@ -217,12 +217,12 @@ const operationMeter = (meter: OperationMeterInput | undefined): OperationMeter 
 /** Refuses a feature the project does not list, or a name no provider takes. */
 const checkFeature = (meter: MeterConfig<unknown>, feature: unknown): string => {
   if (typeof feature !== 'string' || !FEATURE.test(feature)) {
-    throw new TypeError(
+    throw new ProjectError(
       'A usage feature is a letter, then letters, digits, _, -, . or :, up to 64 characters.'
     );
   }
   if (meter.features && !meter.features.includes(feature)) {
-    throw new TypeError(`Usage feature ${feature} is not one meter.ts lists in features.`);
+    throw new ProjectError(`Usage feature ${feature} is not one meter.ts lists in features.`);
   }
   return feature;
 };
@@ -230,7 +230,7 @@ const checkFeature = (meter: MeterConfig<unknown>, feature: unknown): string => 
 /** Refuses a value that is not a finite number. A negative value gives usage back, as a provider allows. */
 const checkUnits = (value: unknown): number => {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new TypeError('A usage value is a finite number.');
+    throw new ProjectError('A usage value is a finite number.');
   }
   return value;
 };
@@ -245,7 +245,7 @@ const checkProperties = (properties: unknown): Readonly<Record<string, string>> 
     Object.keys(properties).length > MAX_PROPERTIES ||
     Object.values(properties).some((label) => typeof label !== 'string' || label.length > MAX_PROPERTY_LENGTH)
   ) {
-    throw new TypeError('Usage properties are up to 32 strings of up to 256 characters each.');
+    throw new ProjectError('Usage properties are up to 32 strings of up to 256 characters each.');
   }
   return { ...(properties as Record<string, string>) };
 };
@@ -499,7 +499,7 @@ const verdict = async <E>(
     const checking = Promise.resolve(meter.check(request, env));
     const answer: unknown = await untilAborted(checking, AbortSignal.timeout(CHECK_TIMEOUT_MILLISECONDS));
     if (!isRecord(answer) || typeof answer.allowed !== 'boolean') {
-      throw new TypeError('A usage check answers { allowed, balance? }.');
+      throw new ProjectError('A usage check answers { allowed, balance? }.');
     }
     const balance =
       typeof answer.balance === 'number' && Number.isFinite(answer.balance)
@@ -554,7 +554,9 @@ export const refusedUsage = async <E>(
 /** The tracker of an application without a meter: usage it tracks would go nowhere, so tracking throws. */
 const UNMETERED: UsageTracker<string> = Object.freeze({
   track() {
-    throw new TypeError('usage.track() sends usage to the meter: declare it in meter.ts with defineMeter.');
+    throw new ProjectError(
+      'usage.track() sends usage to the meter: declare it in meter.ts with defineMeter.'
+    );
   },
   check() {
     return Promise.resolve({ allowed: true });
@@ -638,7 +640,7 @@ export const deliverUsage = async <E>(
   meter: Pick<MeterConfig<E>, 'onEvent' | 'send'>
 ): Promise<void> => {
   if (typeof meter.send !== 'function') {
-    throw new TypeError('The usage queue needs send in meter.ts to forward its events.');
+    throw new ProjectError('The usage queue needs send in meter.ts to forward its events.');
   }
   const accepted: { message: UsageMessage; event: UsageEvent<string> }[] = [];
   for (const message of batch.messages) {

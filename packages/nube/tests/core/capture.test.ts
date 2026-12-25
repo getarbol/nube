@@ -17,7 +17,7 @@ import type { UsageEvent } from '../../src/core/execution/metering';
 import { delay } from '../../src/core/internal/wait';
 import type { CaptureConfig } from '../../src/core/observability/capture';
 import type { BackgroundContext } from '../../src/core/observability/telemetry';
-import { parseInput } from '../../src/core/schemas/validation';
+import { Value } from '../../src/core/schemas/typebox';
 import { mcp } from '../../src/mcp';
 import { createTestHandler } from '../../src/testing';
 
@@ -121,7 +121,7 @@ const request = (path: string, init: RequestInit = {}, token: string | null = TO
 };
 
 /** Whether a record is one the published schema admits. */
-const valid = (record: CaptureRecord | undefined) => parseInput(CaptureRecord, record).ok;
+const valid = (record: CaptureRecord | undefined) => Value.Check(CaptureRecord, record);
 
 describe('capture', () => {
   it('records a successful call once, by its route template and its verified caller', async () => {

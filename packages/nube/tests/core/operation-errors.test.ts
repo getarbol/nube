@@ -207,6 +207,46 @@ it('keeps an undeclared error and any other exception out of the answer', async 
   expect(JSON.stringify([unexpected.body, log.mock.calls])).not.toContain('secret');
 });
 
+it('says in the log what to correct when a call answers what it did not declare, and never the data', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const twice = {
+    handler: async (_context: unknown, goOn: (fields: object) => Promise<unknown>) => {
+      await goOn({});
+      return goOn({});
+    },
+  };
+  const opens = () => ({ opened: true });
+  const mistakes = [
+    call(
+      ({ errors }) => {
+        throw errors.NOTE_NOT_FOUND();
+      },
+      { declared: [] }
+    ),
+    call(() => ({ opened: 'Ana Ruiz' })),
+    call(({ errors }) => {
+      throw errors.NOTE_LOCKED({ minutes: 'Ana Ruiz' });
+    }),
+    call(opens, { middleware: twice }),
+    call(opens, {
+      middleware: { handler: (_context: unknown, goOn: (fields: object) => unknown) => goOn({ input: {} }) },
+    }),
+  ];
+  for (const { status, body } of await Promise.all(mistakes)) {
+    expect([status, body.code]).toEqual([500, 'INTERNAL_ERROR']);
+    expect(JSON.stringify(body)).not.toMatch(/openNote|minutes|Ana Ruiz/);
+  }
+  const messages = log.mock.calls.map(([error]) => String(error)).toSorted();
+  expect(messages).toEqual([
+    'ProjectError: A middleware called next twice: what it wraps runs once.',
+    'ProjectError: A middleware gave next input, which the context already has. Name what it adds something else.',
+    'ProjectError: NOTE_LOCKED was given data its dataSchema does not declare: /minutes must be integer.',
+    `ProjectError: Operation "openNote" answered NOTE_NOT_FOUND, which its errors do not list. Write errors: ['NOTE_NOT_FOUND'], beside the others it answers.`,
+    'ProjectError: Operation "openNote" answered what its output does not declare: /opened must be boolean.',
+  ]);
+});
+
 it('ends the call from a folder middleware or the context, before the handler runs', async () => {
   const handler = vi.fn(() => ({ opened: true }));
   const middleware = defineMiddleware({

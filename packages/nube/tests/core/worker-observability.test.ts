@@ -142,15 +142,17 @@ describe('what a Worker shows', () => {
     await callTool('get_parcel');
     await send('/hooks/acme', { method: 'POST', body: '{}' });
     expect(lines()).toEqual([
-      'GET /api/v1/orders/{orderId}  401 UNAUTHORIZED  N ms',
-      'GET /api/v1/orders/{orderId}  401 UNAUTHORIZED  N ms',
+      'GET /api/v1/orders/{orderId}  401 UNAUTHORIZED (missing)  N ms',
+      'GET /api/v1/orders/{orderId}  401 UNAUTHORIZED (caller)  N ms',
       'GET /api/v1/parcels/ana  404 NOT_FOUND  N ms',
       'tools/call get_order  ok  N ms',
       'POST /mcp  404 NOT_FOUND  N ms',
       'POST /hooks/{provider}  401  N ms',
     ]);
-    // Each line says it all: nothing repeats it as JSON.
-    expect(warnings).not.toHaveBeenCalled();
+    // The line of a request refused says why; an unsigned delivery answers its sender nothing, so the log does.
+    expect(warnings.mock.calls).toEqual([
+      [expect.stringMatching(/"nube.webhook.rejected".*"reason":"missing"/)],
+    ]);
   });
 
   it('prints no line once deployed, and no message that may hold data', async () => {

@@ -1,14 +1,16 @@
 /**
  * Telemetry on Cloudflare's own tools: an unexpected error reaches Workers Logs and Issues as an error with its
- * class and stack, without a message that may hold data, and a `nube.unexpected` line says which request it was;
- * the Worker's observability settings, not Nube, decide whether either is kept; durable work keeps a correlation
- * with the request that started it.
+ * class and stack, without a message that may hold data, and a `nube.unexpected` line says which request it was. A
+ * mistake of the project says what to correct, in names of code alone. The Worker's observability settings, not Nube,
+ * decide whether either is kept; durable work keeps a correlation with the request that started it.
  */
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { describeError, durableCorrelation, reportUnexpected } from '../../src';
+import { describeError, durableCorrelation, reportUnexpected, t } from '../../src';
+import { ProjectError } from '../../src/core/internal/checks';
 import { observeThrough, logAdmission } from '../../src/core/observability/telemetry';
 import type { NativeRuntime } from '../../src/core/observability/telemetry';
+import { refuseMismatch } from '../../src/core/schemas/issues';
 
 const REQUEST_ID = '0b6c1f9e-3d2a-4c8b-9f1e-2a7d5c4b3e10';
 const TRACE_PARENT = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
@@ -126,6 +128,13 @@ describe('reportUnexpected', () => {
     ]);
   });
 
+  it('keeps the message of a mistake of the project, which names only code', () => {
+    const { lines, errors } = logged();
+    reportUnexpected(new ProjectError('Usage feature sms is not one meter.ts lists in features.'));
+    expect(`${errors[0]}`).toBe('ProjectError: Usage feature sms is not one meter.ts lists in features.');
+    expect(lines[0]).toMatchObject({ event: 'nube.unexpected', name: 'ProjectError' });
+  });
+
   it('shows the error whole under vp dev, and survives what is no error', () => {
     const { errors } = logged();
     observeThrough(runtime(true).observed);
@@ -136,6 +145,60 @@ describe('reportUnexpected', () => {
       reportUnexpected('text');
       reportUnexpected(undefined);
     }).not.toThrow();
+  });
+});
+
+describe('refuseMismatch', () => {
+  const strict = { additionalProperties: false };
+  const Invoice = t.Object(
+    {
+      lines: t.Array(t.Object({ total: t.Integer() }, strict)),
+      paidBy: t.Record(t.String(), t.Boolean()),
+      code: t.Refine(
+        t.String(),
+        (code) => code.startsWith('INV-'),
+        (code) => `${String(code)} is no code`
+      ),
+    },
+    strict
+  );
+  const invoice = { lines: [{ total: 1 }], paidBy: {}, code: 'INV-1' };
+  /** What the person who wrote the code reads, and what a deployed Worker logs. */
+  const mistakeOf = (value: unknown) => {
+    try {
+      refuseMismatch('It answered', Invoice, value);
+    } catch (error) {
+      return error instanceof ProjectError ? [error.message, error.logged] : [String(error)];
+    }
+    return [];
+  };
+
+  it('says which field to correct, and logs no key, index or text of the data', () => {
+    expect(mistakeOf(invoice)).toEqual([]);
+    expect(mistakeOf({ ...invoice, lines: [{ total: 1 }, { total: 'ana' }] })).toEqual([
+      'It answered: /lines/1/total must be integer.',
+      'It answered: /lines/*/total must be integer.',
+    ]);
+    expect(mistakeOf({ ...invoice, paidBy: { 'ana@example.test': 'yes' } })).toEqual([
+      'It answered: /paidBy/ana@example.test must be boolean.',
+      'It answered: /paidBy/* must be boolean.',
+    ]);
+    expect(mistakeOf({ ...invoice, code: 'ana' })).toEqual([
+      'It answered: /code ana is no code.',
+      'It answered: /code breaks a rule of its own.',
+    ]);
+    expect(mistakeOf('ana')).toEqual(
+      Array.from({ length: 2 }, () => 'It answered: the whole value must be object.')
+    );
+  });
+
+  it('names a missing field, and one the schema does not declare', () => {
+    const missing = 'It answered: /code must be present.';
+    expect(mistakeOf({ lines: [], paidBy: {} })).toEqual([missing, missing]);
+    expect(mistakeOf({ ...invoice, owner: 'ana' })).toEqual([
+      'It answered: /owner must not be present.',
+      'It answered: /* must not be present.',
+    ]);
   });
 });
 

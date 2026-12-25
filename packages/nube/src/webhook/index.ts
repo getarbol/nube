@@ -7,9 +7,13 @@ import type { TSchema } from 'typebox';
 import type { RegisteredEnv } from '../core/application/handler';
 import type { RouteContext } from '../core/http/dispatcher';
 import { readBodyBytes } from '../core/http/read-body';
+import { ProjectError } from '../core/internal/checks';
+import { logEvent, logFailure } from '../core/observability/telemetry';
+import { schemaMistake } from '../core/schemas/issues';
 import type { StaticDecode } from '../core/schemas/json-schema';
 import { checkSchema } from '../core/schemas/validation';
 import { verifyStandardWebhook } from './standard';
+import type { WebhookSignatureFailureReason } from './standard';
 
 export { verifyHmacSignature, verifyTimestampedSignature } from './hmac';
 export {
@@ -70,14 +74,18 @@ export type WebhookOptions<E, S extends TSchema = TSchema> = WebhookBase<E, S> &
       }
   );
 
-/** Whether one of the active Standard Webhooks secrets signed the delivery. */
-const isStandard = async (delivery: SignedDelivery, given: string | readonly string[]): Promise<boolean> => {
+/** Why no active Standard Webhooks secret signed the delivery, or undefined when one did. */
+const standardRefusal = async (
+  delivery: SignedDelivery,
+  given: string | readonly string[]
+): Promise<WebhookSignatureFailureReason | undefined> => {
   const secrets = typeof given === 'string' ? [given] : given;
   if (!secrets.length || secrets.some((key) => !key)) {
-    throw new TypeError('Configure a webhook signing secret.');
+    throw new ProjectError('A webhook answered no signing secret: check the binding that holds it.');
   }
-  const checks = await Promise.all(secrets.map((secret) => verifyStandardWebhook({ ...delivery, secret })));
-  return checks.some(({ ok }) => ok);
+  const verdicts = await Promise.all(secrets.map((secret) => verifyStandardWebhook({ ...delivery, secret })));
+  const reasons = verdicts.flatMap((verdict) => (verdict.ok ? [] : [verdict.error.data.reason]));
+  return reasons.length < verdicts.length ? undefined : reasons[0];
 };
 
 /** The JSON a body holds, or undefined when it holds none. */
@@ -96,6 +104,12 @@ const jsonOf = (body: Uint8Array): unknown => {
 export const webhook =
   <E = RegisteredEnv, S extends TSchema = TSchema>(options: WebhookOptions<E, S>) =>
   async (request: Request, env: E, context: RouteContext): Promise<Response> => {
+    const { requestId } = context;
+    /** The answer to a delivery refused: its sender learns the status alone, and the log says why. */
+    const refused = (status: 400 | 401 | 413, reason: string): Response => {
+      logEvent('nube.webhook.rejected', { requestId, reason });
+      return new Response(null, { status });
+    };
     if (request.method !== 'POST') {
       return new Response(null, { status: 405, headers: { allow: 'POST' } });
     }
@@ -105,18 +119,25 @@ export const webhook =
       signal,
     });
     if (!incoming.ok) {
-      return new Response(null, { status: incoming.error.data.reason === 'too_large' ? 413 : 400 });
+      const { reason } = incoming.error.data;
+      return refused(reason === 'too_large' ? 413 : 400, reason);
     }
     const delivery = { body: incoming.value, headers: request.headers };
-    const isSigned = options.verify
-      ? await options.verify(delivery, env, context)
-      : await isStandard(delivery, await options.secret(env, context));
-    if (!isSigned) {
-      return new Response(null, { status: 401 });
+    const unsigned = options.verify
+      ? !(await options.verify(delivery, env, context)) && 'mismatch'
+      : await standardRefusal(delivery, await options.secret(env, context));
+    if (unsigned) {
+      return refused(401, unsigned);
     }
     const sent = jsonOf(delivery.body);
     const checked = options.event ? checkSchema(options.event, sent) : { success: true as const, data: sent };
-    if (!checked.success) {
+    if (options.event && !checked.success) {
+      const fault = schemaMistake(
+        'A webhook was sent what its event does not declare',
+        options.event,
+        checked.error.issues
+      );
+      logFailure('nube.webhook.rejected', { requestId, reason: 'event' }, fault);
       return new Response(null, { status: 400 });
     }
     const id = request.headers.get('webhook-id') ?? request.headers.get('svix-id');

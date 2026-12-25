@@ -8,7 +8,7 @@
 import type { RegisteredEnv } from '../application/handler';
 import type { Principal } from '../identity/admission';
 import type { Claims } from '../identity/principal';
-import { refuse, refuseUnknownFields } from '../internal/checks';
+import { ProjectError, refuse, refuseMistake, refuseUnknownFields } from '../internal/checks';
 import { answerTo } from './ask';
 import type { AskingCaller } from './ask';
 
@@ -158,9 +158,11 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
   /** The provider, once the question names a resource and an action `access.ts` declares. */
   const providerOf = (action: string, resource: string): AccessProvider<never> => {
     if (!access) {
-      throw new TypeError('access asks who may touch a resource: declare it in access.ts with defineAccess.');
+      throw new ProjectError(
+        'access asks who may touch a resource: declare it in access.ts with defineAccess.'
+      );
     }
-    refuse(
+    refuseMistake(
       !Object.hasOwn(access.resources, resource) || !access.resources[resource]?.includes(action),
       `access.ts declares no action ${action} of ${resource}.`
     );
@@ -188,7 +190,7 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
     async list(action, resource, parent) {
       const { search } = providerOf(action, resource);
       if (!search) {
-        throw new TypeError('The provider of access.ts has no search, which access.list asks.');
+        throw new ProjectError('The provider of access.ts has no search, which access.list asks.');
       }
       const request: AccessSearch = {
         subject,
@@ -211,7 +213,7 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
 export const hasAccess = async (access: AccessCheck, rule: AccessRule, input: unknown): Promise<boolean> => {
   const id = (input as Readonly<Record<string, unknown>>)[rule.id];
   if (typeof id !== 'string') {
-    throw new TypeError(`The input field ${rule.id} holds no resource id.`);
+    throw new ProjectError(`The input field ${rule.id} holds no resource id.`);
   }
   if (!id) {
     // No resource has an empty id, so nobody has access to it.

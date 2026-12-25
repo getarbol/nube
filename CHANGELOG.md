@@ -29,6 +29,20 @@ task says its own outcome, and an MCP request that carries several is a failure 
 Changed, `vp dev` prints one line for each request and each tool call, named by its route: a request refused, a webhook and a task
 have theirs. The `nube.admission.rejected` line, which said the same as JSON, is for a deployed Worker alone.
 
+Added, the reason a credential was refused, for you and never for its caller: `GET /api/v1/notes  401 UNAUTHORIZED (aud)` under
+`vp dev`, and `reason` in `nube.admission.rejected`. See [Troubleshooting](docs/guides/identity-providers.md#troubleshooting).
+
+Added, `nube.webhook.rejected` with the `reason` a delivery was refused. A wrong secret left nothing in the log. See
+[When a delivery is refused](docs/guides/webhooks.md#when-a-delivery-is-refused).
+
+Added, a mistake of the project that only a call shows is logged as a `ProjectError`, whose message names the operation, the field
+and what to write, and never a value: an answer its `output` does not declare, an error `errors` does not list, a binding without its
+secret, a service's answer or a webhook's event that its schema does not describe. A deployed Worker withheld it, and answered
+`INTERNAL_ERROR` with nothing to correct. `nube.unexpected` names the operation too.
+
+Fixed, an issuer whose keys cannot be read, and an answer of `principal`, `apiKey` or `accessToken` that is no caller, are logged.
+Every request answered 503 or 401 and nothing said why.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

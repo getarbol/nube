@@ -1,6 +1,7 @@
 /** `defineErrors`: a project's own errors, with a message in English and, when it wants, its translations. */
 import { describe, expect, it } from 'vite-plus/test';
 
+import { t } from '../../src';
 import { defineErrors } from '../../src/core/errors/errors';
 
 describe('defineErrors', () => {
@@ -40,5 +41,29 @@ describe('defineErrors', () => {
 
   it('refuses to replace a standard error', () => {
     expect(() => defineErrors({ notFound: { status: 404, message: 'Mine.' } } as never)).toThrow(TypeError);
+  });
+
+  it('says which field of its data an error was given wrong, and which answer it does not define', () => {
+    const errors = defineErrors({
+      NOTE_LOCKED: {
+        status: 409,
+        message: 'The note is locked.',
+        dataSchema: t.Object({ minutes: t.Integer() }, { additionalProperties: false }),
+      },
+    });
+    const locked = errors.NOTE_LOCKED.create({ minutes: 5 });
+    expect(errors.validate(locked)).toBe(locked);
+    expect(() => errors.NOTE_LOCKED.create({ minutes: 'five' } as never)).toThrow(
+      'NOTE_LOCKED was given data its dataSchema does not declare: /minutes must be integer.'
+    );
+    expect(() => errors.validate({ ...locked, retryable: true })).toThrow(
+      'NOTE_LOCKED is not as errors.ts defines it: /retryable must be equal to constant.'
+    );
+    expect(() => errors.validate({ ...locked, code: 'NOTE_GONE' })).toThrow(
+      'errors.ts defines no NOTE_GONE, which a call answered.'
+    );
+    expect(() => errors.validate('The note is locked.')).toThrow(
+      'errors.ts defines no failure without a code, which a call answered.'
+    );
   });
 });

@@ -1,5 +1,5 @@
 /** These callbacks run after the transport has classified a bearer token. */
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { apiKey } from '../../src/api-key';
 import { authJwt } from '../../src/auth-jwt';
@@ -74,8 +74,20 @@ it('narrows verified claims to selected OAuth clients and an explicit organizati
   expect(principal({ ...claims, sub: undefined })).toBeNull();
 });
 
-describe('a verifier of its own', () => {
+describe('a signed token', () => {
   const ISSUER = 'https://auth.example.test';
+  /** What the log says of a mistake: a caller refused by one learns only that it was refused. */
+  const mistakes: string[] = [];
+  beforeEach(() => {
+    mistakes.length = 0;
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation((thrown: Error) => {
+      mistakes.push(String(thrown));
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   const segment = (part: object) => btoa(JSON.stringify(part)).replaceAll('=', '');
   const token = `${segment({ alg: 'RS256' })}.${segment({ iss: ISSUER })}.c2ln`;
   const request = new Request('https://notes.example.test/api/v1/notes', {
@@ -107,6 +119,28 @@ describe('a verifier of its own', () => {
       'FORBIDDEN',
       'UNAUTHORIZED',
       'UNAUTHORIZED',
+    ]);
+    // Neither a scope nobody granted nor a caller nobody knows is a mistake of the project.
+    expect(mistakes).toEqual([
+      'ProjectError: A verified credential names what is no caller: /* must not be present.',
+    ]);
+  });
+
+  it('says in the log why it admits nobody: the issuer has no keys, or principal breaks', async () => {
+    const unreadable = await admit({}, () => Promise.reject(new TypeError('fetch failed')));
+    expect(unreadable).toMatchObject({ ok: false, error: { code: 'UPSTREAM_UNAVAILABLE' } });
+    const principal = (read: unknown) => (read as { membership: { role: string } }).membership.role as never;
+    const broken = await admit({ principal }, async () => claims);
+    expect(broken).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } });
+    const unnamed = await admit(
+      { principal: () => ({ ...caller, actorId: undefined }) as never },
+      async () => claims
+    );
+    expect(unnamed).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } });
+    expect(mistakes).toEqual([
+      'TypeError: Unexpected in admission. Its message is withheld, since it may hold data.',
+      "TypeError: Cannot read properties of undefined (reading 'role')",
+      'ProjectError: A verified credential names what is no caller: /actorId must be string.',
     ]);
   });
 

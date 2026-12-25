@@ -2,6 +2,7 @@
  * The two ways senders that do not speak Standard Webhooks sign: an HMAC-SHA256 of the body, or of a timestamp and the
  * body. Each compares in constant time, over the exact bytes received.
  */
+import { ProjectError } from '../core/internal/checks';
 
 /** The most signatures one header may carry: a sender sends two while it rotates a secret. */
 const MAX_SIGNATURES = 8;
@@ -17,7 +18,7 @@ const bytesOfHex = (hex: string): Uint8Array<ArrayBuffer> | undefined =>
 /** Whether `signature`, in hexadecimal, is the HMAC-SHA256 of `message`. */
 const isSignedBy = async (secret: string, message: BufferSource, signature: string): Promise<boolean> => {
   if (!secret) {
-    throw new TypeError('A webhook secret is required; check the binding that holds it.');
+    throw new ProjectError('A webhook secret is required; check the binding that holds it.');
   }
   const digest = bytesOfHex(signature.trim());
   if (!digest) {

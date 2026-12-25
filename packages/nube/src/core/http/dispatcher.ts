@@ -29,7 +29,7 @@ import { isJwtShaped } from '../identity/access-tokens';
 import {
   createTokenAuthorization,
   isIssuerToken,
-  isScopeRefusal,
+  refusalReason,
   presentedToken,
 } from '../identity/admission';
 import type {
@@ -602,8 +602,16 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
 
     /** Logs, observes and captures a refusal the handler or a transport answers before any operation runs. */
     const recordRefusal = (error: Failure, refused: string | null): void => {
-      logAdmission(manifest, { operation: refused, requestId, surface, started, errorCode: error.code });
-      observed.end(endedWith(err(error)));
+      const reason = refusalReason(error);
+      logAdmission(manifest, {
+        operation: refused,
+        requestId,
+        surface,
+        started,
+        errorCode: error.code,
+        reason,
+      });
+      observed.end({ ok: false, status: manifest.errors.status(error.code), code: error.code, reason });
       captureRefusal(error, refused);
     };
 
@@ -680,7 +688,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
 
     /** The answer to a caller admission refused, which learns the scopes to ask for when a token would help. */
     const refusedCaller = (error: Failure, asked: readonly string[]): Response => {
-      if (!isScopeRefusal(error) && error.code !== 'UNAUTHORIZED') {
+      if (refusalReason(error) !== 'scope' && error.code !== 'UNAUTHORIZED') {
         return reject(error);
       }
       return reject(error, { scopes: asked });
@@ -969,6 +977,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       // A caller that asks for events reads them as the handler sends them, and the same response last.
       if (served.events && acceptsEvents(incoming)) {
         const eventResponse = await answerWithEvents({
+          operation: name,
           schema: served.events,
           maxEventBytes: operationOutputLimit(manifest, served),
           signal: incoming.signal,

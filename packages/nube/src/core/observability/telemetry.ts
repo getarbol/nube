@@ -184,8 +184,8 @@ export const reportThrown = (error: unknown, surface: string): void => {
 
 /**
  * Logs a request refused before any operation ran (`nube.admission.rejected`): the operation when known,
- * the request and trace ids, the surface, the timing and the failure code. Never a path, header or body. Under
- * `vp dev` the request's own line says it.
+ * the request and trace ids, the surface, the timing, the failure code and, for a credential, why it was refused. Never
+ * a path, header or body. Under `vp dev` the request's own line says it.
  */
 export const logAdmission = (
   manifest: { name: string; telemetry?: TelemetryConfig },
@@ -195,6 +195,7 @@ export const logAdmission = (
     surface: 'http' | 'mcp';
     started: number;
     errorCode: string;
+    reason?: string | undefined;
   }
 ): void => {
   if (inDevelopment()) {
@@ -209,6 +210,7 @@ export const logAdmission = (
     occurredAt: Date.now(),
     durationMicros: elapsedMicros(refusal.started),
     errorCode: refusal.errorCode,
+    reason: refusal.reason,
   });
 };
 

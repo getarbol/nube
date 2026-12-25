@@ -120,6 +120,37 @@ const accessToken = async (claims: Record<string, unknown> = {}, signer: Keys = 
 const call = async (token: string, dispatch = createHttpHandler(application(), { basePath: '/api' })) =>
   dispatch(new Request(`${ORIGIN}/api/v1/records`, { headers: { authorization: `Bearer ${token}` } }), {});
 
+it('says in the log why a credential was refused, and never in the answer', async () => {
+  const lines: { reason?: string }[] = [];
+  const log = vi.spyOn(console, 'warn').mockImplementation((line: string) => {
+    lines.push(JSON.parse(line) as { reason?: string });
+  });
+  const past = Math.floor(Date.now() / 1000) - 3600;
+  const refused = [
+    ['opaque', 'sk_0123456789'],
+    ['aud', await accessToken({ aud: `${ORIGIN}/mcp` })],
+    ['iss', await accessToken({ iss: `${ISSUER}/` })],
+    ['iss', await accessToken({ iss: 'https://another.example.test' }, stranger)],
+    ['exp', await accessToken({ exp: past })],
+    ['sub', await accessToken({ sub: undefined })],
+    ['signature', await accessToken({}, stranger)],
+    ['caller', await accessToken({ client_id: undefined })],
+  ] as const;
+  const details = new Set<unknown>();
+  for (const [, token] of refused) {
+    const response = await call(token);
+    expect(response.status).toBe(401);
+    details.add(((await response.json()) as { detail: unknown }).detail);
+  }
+  expect((await call(await accessToken({ scope: 'records:records:write' }))).status).toBe(403);
+  const dispatch = createHttpHandler(application(), { basePath: '/api' });
+  await dispatch(new Request(`${ORIGIN}/api/v1/records`), {});
+  expect(lines.map(({ reason }) => reason)).toEqual([...refused.map(([why]) => why), 'scope', 'missing']);
+  // Whoever presents a wrong token learns the same, whatever is wrong with it.
+  expect(details.size).toBe(1);
+  log.mockRestore();
+});
+
 it('publishes the REST API as its own resource at the base path', async () => {
   const dispatch = createHttpHandler(application(), { basePath: '/api' });
   const response = await dispatch(new Request(`${ORIGIN}/.well-known/oauth-protected-resource/api`), {});

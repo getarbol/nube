@@ -1,40 +1,13 @@
 /**
- * Schema validation: the check-only and the decoding validators, the guard that admits only bounded plain JSON, and
- * the reader of untrusted data such as a stored record or a provider's or a model's answer.
+ * Schema validation: the decoder of an operation's input, the guard that admits only bounded plain JSON, and the
+ * reader of untrusted data such as a stored record or a provider's or a model's answer.
  */
-import type { Static, TSchema } from 'typebox';
+import type { TSchema } from 'typebox';
 
 import { SchemaValidationError } from './input';
 import { decodeIssues, jsonPointer } from './issues';
 import type { StaticDecode } from './json-schema';
 import { DecodeUnsafe, HasCodec, MAX_ISSUES, Value } from './typebox';
-
-/**
- * Checks a value against a schema without decoding it: the value when it matches, else an `INVALID_INPUT`
- * failure without issues. Use `decodeInput` for input with defaults and codecs.
- */
-export const parseInput = <Schema extends TSchema>(schema: Schema, input: unknown) => {
-  if (Value.Check(schema, input)) {
-    return { ok: true as const, value: input };
-  }
-  return {
-    ok: false as const,
-    error: {
-      code: 'INVALID_INPUT' as const,
-      message: 'The input does not match its schema.',
-      retryable: false,
-      data: {},
-    },
-  };
-};
-
-/** Checks a value against a schema and returns it typed, or throws a TypeError that names no value. */
-export const parseSchema = <Schema extends TSchema>(schema: Schema, input: unknown): Static<Schema> => {
-  if (!Value.Check(schema, input)) {
-    throw new TypeError('Value does not match its schema');
-  }
-  return input;
-};
 
 /**
  * Whether a value is a bounded plain JSON tree, which TypeBox's traversals expect and every transport admits:
@@ -73,20 +46,10 @@ const boundedInput = (value: unknown, depth = 0, parents = new Set<object>()): b
 
 /**
  * Decodes input against its schema: admits only a bounded plain JSON tree, applies the declared defaults to a
- * copy, checks it, refinements included, and runs its codecs. Throws a `SchemaValidationError` (or TypeBox's
- * assertion error) when the input is refused, and whatever an owner codec throws otherwise. Output is checked,
- * never decoded: what a handler returns must already be canonical.
+ * copy, checks it, refinements included, and runs its codecs. `checked` is what the schema checked, before any codec
+ * ran. Throws a `SchemaValidationError` (or TypeBox's assertion error) when the input is refused, and whatever an owner
+ * codec throws otherwise. Output is checked, never decoded: what a handler returns must already be canonical.
  */
-export const decodeSchema = <Schema extends TSchema>(
-  schema: Schema,
-  input: unknown,
-  options: { dropUnknown?: boolean } = {}
-): StaticDecode<Schema> => {
-  const { value } = admitSchema(schema, input, options.dropUnknown === true);
-  return value;
-};
-
-/** Decodes input as `decodeSchema` does, and also answers what the schema checked, before any codec ran. */
 const admitSchema = <Schema extends TSchema>(
   schema: Schema,
   input: unknown,
@@ -110,7 +73,7 @@ const admitSchema = <Schema extends TSchema>(
 };
 
 /** Field issues a refusal carries: enough to correct the input, never an input value. */
-export interface InputIssue {
+interface InputIssue {
   /** RFC 6901 JSON Pointer to the refused field; empty for the whole input. */
   path: string;
   /** Why the field was refused, for people, at most 256 characters; it never contains the input value. */
@@ -120,7 +83,7 @@ export interface InputIssue {
 const MAX_ISSUE_TEXT = 256;
 
 /**
- * Decodes input as `decodeSchema` does and answers a refusal as the `INVALID_INPUT` failure, with its first
+ * Decodes input as `admitSchema` does and answers a refusal as the `INVALID_INPUT` failure, with its first
  * field issues: where the input failed and what was expected, never a value. A fault of an owner codec, an
  * error that refuses nothing, is thrown for the caller to report: it is the server's failure, not the input's.
  */
@@ -174,8 +137,8 @@ export type Checked<S extends TSchema> =
  */
 export const checkSchema = <S extends TSchema>(schema: S, input: unknown): Checked<S> => {
   try {
-    const decoded = decodeSchema(schema, input, { dropUnknown: true });
-    return { success: true, data: decoded };
+    const { value } = admitSchema(schema, input, true);
+    return { success: true, data: value };
   } catch (error) {
     const issues = decodeIssues(error);
     if (!issues) {

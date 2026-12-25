@@ -672,19 +672,26 @@ your own machine. Never paste a real token into a website.
 
 ## Troubleshooting
 
-The Worker answers with a code and never says which check refused a token. A 401 names the
+The Worker answers with a code and never tells its caller which check refused a token. A 401 names the
 protected-resource metadata in `WWW-Authenticate`, and a 403 for a missing scope names the scopes.
 
-| Answer                     | Usual cause                                                                                                                        | Change                                                                                |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| 401 `UNAUTHORIZED`         | Wrong `iss`: a trailing slash, another tenant, another environment's provider                                                      | Make `tokens.issuer` the exact `iss`                                                  |
-| 401 `UNAUTHORIZED`         | Wrong `aud`: an MCP token on the API or the reverse, another origin's or environment's token, an ID token, no audience requested   | Register and request the audience of the surface called                               |
-| 401 `UNAUTHORIZED`         | An opaque token, a token signed with HS256, or with a key the set lacks; no `kid` while the set holds several keys                 | Request the audience, sign with an asymmetric key the set publishes, name it in `kid` |
-| 401 `UNAUTHORIZED`         | No `sub`, no `client_id` or `azp`, or an organization that does not fit, such as a `sub` with `\|` and no `org_id`                 | Add the claims, or map them in `principal`                                            |
-| 401 `UNAUTHORIZED`         | Expired, no `Authorization: Bearer` header, or an `x-api-key` header; no `tokens.issuer` in this environment's build               | Renew the token, send it as a bearer token, set the issuer                            |
-| 403 `FORBIDDEN`            | Missing scope (`insufficient_scope`): not created, not granted, not requested, or spelled otherwise                                | Create and grant the exact scope string, then request a new token                     |
-| 403 `FORBIDDEN`            | No scope named: the operation's `actorKinds` excludes the caller, such as a client credentials token whose `sub` is not its client | Fix `sub`, map `actorKind` in `principal`, or widen `actorKinds`                      |
-| 503 `UPSTREAM_UNAVAILABLE` | Keys unreachable: no metadata names `tokens.issuer` exactly, it answers slowly or not at all, or `jwks_uri` is not HTTPS           | Fix the issuer or the metadata, or set `tokens.jwksUri`                               |
+Its log does tell you: `vp dev` prints the reason beside the code, `GET /api/v1/notes  401 UNAUTHORIZED (aud)  3 ms`, and a
+deployed Worker writes it as the `reason` of the request's `nube.admission.rejected` line.
+
+| Answer                     | Reason      | Usual cause                                                                                                                                          | Change                                                              |
+| -------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 401 `UNAUTHORIZED`         | `iss`       | A trailing slash, another tenant, another environment's provider; no `tokens.issuer` in this environment's build                                     | Make `tokens.issuer` the exact `iss`                                |
+| 401 `UNAUTHORIZED`         | `aud`       | An MCP token on the API or the reverse, another origin's or environment's token, an ID token, no audience requested                                  | Register and request the audience of the surface called             |
+| 401 `UNAUTHORIZED`         | `exp`       | It expired                                                                                                                                           | Renew the token                                                     |
+| 401 `UNAUTHORIZED`         | `signature` | Signed with HS256, or with a key the set lacks; no `kid` while the set holds several keys                                                            | Sign with an asymmetric key the set publishes, and name it in `kid` |
+| 401 `UNAUTHORIZED`         | `opaque`    | A token that is no JWT, which an issuer may give when no audience is requested, and no `apiKey` that reads it                                        | Request the audience, or read it in `apiKey`                        |
+| 401 `UNAUTHORIZED`         | `missing`   | No `Authorization: Bearer` header, or an `x-api-key` header                                                                                          | Send it as a bearer token                                           |
+| 401 `UNAUTHORIZED`         | `sub`       | No `sub`                                                                                                                                             | Add the claim                                                       |
+| 401 `UNAUTHORIZED`         | `caller`    | Verified, and nobody's: no `client_id` or `azp`, an organization that does not fit, such as a `sub` with `\|` and no `org_id`, or `null` of your own | Add the claims, or map them in `principal`                          |
+| 403 `FORBIDDEN`            | `scope`     | Missing scope (`insufficient_scope`): not created, not granted, not requested, or spelled otherwise                                                  | Create and grant the exact scope string, then request a new token   |
+| 403 `FORBIDDEN`            |             | No scope named: the operation's `actorKinds` excludes the caller, such as a client credentials token whose `sub` is not its client                   | Fix `sub`, map `actorKind` in `principal`, or widen `actorKinds`    |
+| 503 `UPSTREAM_UNAVAILABLE` |             | Keys unreachable: no metadata names `tokens.issuer` exactly, it answers slowly or not at all, or `jwks_uri` is not HTTPS                             | Fix the issuer or the metadata, or set `tokens.jwksUri`             |
 
 A 503 answers every token while the keys cannot be read, before its signature is checked, and the
-next request tries again.
+next request tries again. The error in the log says which issuer has no keys. An answer of `principal`, `apiKey` or
+`accessToken` that is no caller, and what they throw, is logged too, with the field that is wrong.

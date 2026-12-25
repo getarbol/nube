@@ -5,7 +5,7 @@
  */
 import { EncryptJWT, jwtDecrypt } from 'jose';
 
-import { refuse } from '../core/internal/checks';
+import { ProjectError, refuseMistake } from '../core/internal/checks';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
 
@@ -34,7 +34,7 @@ export interface DecryptionOptions extends EncryptionOptions {
 /** The key a secret stands for here: the same secret used for anything else opens nothing. */
 const keyOf = async (secret: Secret): Promise<CryptoKey> => {
   const text = await secretText('The key of encryption', secret);
-  refuse(text.length < 32, 'The key of encryption has at least 32 characters.');
+  refuseMistake(text.length < 32, 'The key of encryption has at least 32 characters.');
   const bytes = new TextEncoder().encode(text);
   return await crypto.subtle.deriveKey(
     {
@@ -83,5 +83,5 @@ export const decrypt = async (
       return opened.payload.credential;
     }
   }
-  throw new Error('No key of encryption opens this text for its owner.');
+  throw new ProjectError('No key of encryption opens this text for its owner.');
 };

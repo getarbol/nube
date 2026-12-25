@@ -35,6 +35,21 @@ An invalid signature, or a timestamp more than five minutes away, returns 401. H
 For a rotation, have `secret` return an array of active secrets, and remove the old one as soon as the sender switches. A
 secret of the account's Secrets Store is read as it comes: `secret: (env) => env.NOTES_WEBHOOK_SECRET.get()`.
 
+## When a delivery is refused
+
+Its sender learns the status alone. The log says why, in a `nube.webhook.rejected` line with the `requestId` and a `reason`:
+
+| `reason`                                   | Answer | What happened                                                                     |
+| ------------------------------------------ | ------ | --------------------------------------------------------------------------------- |
+| `missing`, `malformed`, `expired`          | 401    | Its Standard Webhooks headers: absent, unreadable, or more than five minutes away |
+| `mismatch`                                 | 401    | No active secret signed these bytes, or `verify` answered `false`                 |
+| `too_large`                                | 413    | The body is above `maxBytes`                                                      |
+| `invalid_length`, `aborted`, `read_failed` | 400    | The body could not be read                                                        |
+| `event`                                    | 400    | The sender is who it says, and `event` does not declare what it sent              |
+
+For `event`, the error beside the line names the field to correct, and never what it held:
+`A webhook was sent what its event does not declare: /noteId must be string.`
+
 ## One address for each account
 
 A `$name` segment of the file's path takes any value: `routes/webhooks/$provider/$account.post.ts` answers

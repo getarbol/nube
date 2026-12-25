@@ -9,6 +9,32 @@ export const refuse = (broken: unknown, message: string): void => {
   }
 };
 
+/**
+ * A mistake in the project's code or configuration that only a call shows: an answer its output does not declare, a
+ * binding that holds no secret. A deployed Worker withholds the message of any other error, since it may hold data; this
+ * one says what to correct in names of code alone, so it is logged. `logged` is the message for a log when the whole one
+ * names a key of the data.
+ */
+export class ProjectError extends TypeError {
+  override readonly name = 'ProjectError';
+  readonly #logged: string;
+  constructor(message: string, logged = message) {
+    super(message);
+    this.#logged = logged;
+  }
+  /** What a deployed Worker logs of it. */
+  get logged(): string {
+    return this.#logged;
+  }
+}
+
+/** Throws the mistake a call shows, when it shows it. */
+export const refuseMistake = (shown: unknown, message: string): void => {
+  if (shown) {
+    throw new ProjectError(message);
+  }
+};
+
 /** Refuses a field `owner` does not know, so a misspelled one is never ignored. `hint` says where others go. */
 export const refuseUnknownFields = (
   owner: string,

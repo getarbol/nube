@@ -36,7 +36,7 @@ import type { BinaryBody } from '../core/http/binary';
 import { routeGroup } from '../core/http/names';
 import type { HttpMethod } from '../core/http/names';
 import { declaredPermission } from '../core/identity/auth';
-import { isKebabCase } from '../core/internal/checks';
+import { ProjectError, isKebabCase, refuseMistake } from '../core/internal/checks';
 import { inSpan } from '../core/observability/telemetry';
 
 export { routeName } from '../core/http/names';
@@ -219,12 +219,12 @@ const operationOf = (
     let settled = false;
     let continuation: { value: unknown } | undefined;
     const next = async <D extends object>(fields: D) => {
-      if (pending || settled) {
-        throw new TypeError('Middleware must call next at most once');
-      }
-      if (Object.keys(fields).some((key) => Object.hasOwn(current, key))) {
-        throw new TypeError('Middleware cannot replace context fields');
-      }
+      refuseMistake(pending || settled, 'A middleware called next twice: what it wraps runs once.');
+      const taken = Object.keys(fields).filter((key) => Object.hasOwn(current, key));
+      refuseMistake(
+        taken.length,
+        `A middleware gave next ${taken.join(', ')}, which the context already has. Name what it adds something else.`
+      );
       pending = runFrom(index + 1, { ...current, ...fields });
       const downstream = await pending;
       const answer = { fields, value: downstream };
@@ -244,7 +244,9 @@ const operationOf = (
       return answer;
     }
     if (!continuation || answer !== continuation) {
-      throw new TypeError('Middleware must return what next answers, or throw one of its errors');
+      throw new ProjectError(
+        'A middleware answered something other than what next did. Write return await next({ … }), or throw one of its errors.'
+      );
     }
     return continuation.value;
   };

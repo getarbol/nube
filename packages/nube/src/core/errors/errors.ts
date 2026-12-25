@@ -6,10 +6,10 @@
 import { Type } from 'typebox';
 import type { Static, TLiteral, TSchema, TObject, TProperties, TUnion } from 'typebox';
 
-import { refuse } from '../internal/checks';
+import { isRecord, refuse, refuseMistake } from '../internal/checks';
+import { refuseMismatch } from '../schemas/issues';
 import type { SchemaKeywords } from '../schemas/json-schema';
 import { Value } from '../schemas/typebox';
-import { parseSchema } from '../schemas/validation';
 import { STANDARD_ERRORS } from './standard';
 
 /** The `data` of a failure whose code declares none: an empty object. */
@@ -152,7 +152,12 @@ const factory = <const D extends ErrorDefinition>(definition: D): ErrorFactory<D
   return {
     schema,
     create(...args) {
-      const details = parseSchema(dataSchema, args.at(0) ?? {});
+      const details = (args.at(0) ?? {}) as Static<DefinitionDataSchema<D>>;
+      refuseMismatch(
+        `${definition.code} was given data its dataSchema does not declare`,
+        dataSchema,
+        details
+      );
       return {
         code: definition.code,
         message: definition.message,
@@ -311,7 +316,16 @@ export const catalog = <const D extends Record<string, ErrorDefinition>>(
     definitions,
     status: (code: string) => byCode.get(code)?.status ?? 500,
     retryAfter: (code: string) => byCode.get(code)?.retryAfter,
-    validate: (error: unknown) => parseSchema(schema, error),
+    validate(error: unknown) {
+      const code = isRecord(error) && ERROR_CODE.test(String(error.code)) ? String(error.code) : undefined;
+      const declared = schema.anyOf.find((member) => member.properties.code.const === code);
+      refuseMistake(
+        !declared,
+        `errors.ts defines no ${code ?? 'failure without a code'}, which a call answered.`
+      );
+      refuseMismatch(`${code} is not as errors.ts defines it`, declared ?? schema, error);
+      return error as Static<typeof schema>;
+    },
   });
   return failureCatalog;
 };

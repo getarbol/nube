@@ -62,6 +62,9 @@ try {
 | `retryAfter`       | The seconds it asks to wait                                                                            |
 | `isOutcomeUnknown` | A `POST` or a `PATCH` may have been done although nobody said so: look before you repeat it            |
 
+When a service answers JSON that `answer` does not describe, the caller reads `UPSTREAM_UNAVAILABLE` and the log says which
+field to correct, never what it held: `A service answered what its call does not declare: /claims/*/id must be string.`
+
 For a website a person signs in to, with cookies and forms, use
 [`portalSession`](provider-integrations.md#a-website-without-an-api).
 

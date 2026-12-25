@@ -6,8 +6,8 @@ import { LOOPBACK_HOSTS, publicOrigin } from '../http/origin';
 import { isRecord, refuse } from '../internal/checks';
 import { reportUnexpected } from '../observability/telemetry';
 import type { BackgroundContext } from '../observability/telemetry';
-import { parseInput } from '../schemas/validation';
-import { isJwtShaped, namesIssuer, principalOf, verifyAccessToken } from './access-tokens';
+import { refuseMismatch } from '../schemas/issues';
+import { checkAccessToken, isJwtShaped, namesIssuer, principalOf } from './access-tokens';
 import type { AccessTokenPolicy } from './access-tokens';
 import { httpsIdentifier } from './oauth';
 import type { OAuthResource } from './oauth';
@@ -245,7 +245,27 @@ export const presentedToken = (request: Request) => {
   const token = bearerToken(request);
   return token && token.length <= MAX_TOKEN_LENGTH ? token : undefined;
 };
-const scopeRefusals = new WeakSet<Failure>();
+
+/** Why each credential was refused: for the log alone, since whoever presents one learns only its code. */
+const refusals = new WeakMap<Failure, string>();
+
+/**
+ * Refuses a credential: `scope` for one that lacks what the request needs, `missing` for none, `opaque` for one that is
+ * no JWT where the application has no `apiKey`, `caller` when it names nobody, and otherwise what its token fails.
+ */
+const refused = (reason: string): Result<never, Failure> => {
+  const failure =
+    reason === 'scope' ? standardErrors.forbidden.create() : standardErrors.unauthorized.create();
+  refusals.set(failure, reason);
+  return err(failure);
+};
+
+/**
+ * Why admission refused a credential, or undefined for a failure of something else. For a missing `scope`, a challenge
+ * may name the scopes that would admit the request.
+ */
+export const refusalReason = (failure: Failure): string | undefined => refusals.get(failure);
+
 /** The callers admitted with a JWT the issuer signed, whose token another service can verify again. */
 const issuerTokens = new WeakSet<Admitted>();
 
@@ -273,27 +293,11 @@ const admitAnswered = async (
     return err(standardErrors.upstreamUnavailable.create());
   }
   if (!isRecord(answered)) {
-    return err(standardErrors.unauthorized.create());
+    return admit(answered);
   }
   const { claims, ...caller } = answered;
-  if (claims !== undefined && !isRecord(claims)) {
-    return err(standardErrors.unauthorized.create());
-  }
-  return admit(caller, claims);
+  return claims === undefined || isRecord(claims) ? admit(caller, claims) : refused('caller');
 };
-
-/** A `FORBIDDEN` for a verified token that lacks the scope a request needs. */
-const lacksScope = (): Failure => {
-  const failure = standardErrors.forbidden.create();
-  scopeRefusals.add(failure);
-  return failure;
-};
-
-/**
- * Whether token admission refused `failure` for a missing scope, so a challenge may name the scopes that
- * would admit the request.
- */
-export const isScopeRefusal = (failure: Failure): boolean => scopeRefusals.has(failure);
 
 /**
  * The resource MCP clients request tokens for at the origin a request reached: `tokens.audience` when the
@@ -392,18 +396,27 @@ const grantsBy = ({ scope, scopeMatch = 'any' }: AdmissionRequirement) => {
     accepted === false || matchesScopes(accepted, scopes, scopeMatch);
 };
 
-/** Checks a caller strictly, whoever answered it: an issuer's claims, the application's code or a test double. */
+/**
+ * Checks a caller strictly, whoever answered it: an issuer's claims, the application's code or a test double. One that is
+ * no caller refuses the credential, and the log says which of its fields is wrong: whoever presents it cannot correct it.
+ */
 const strictAdmission =
   (admits: (scopes: readonly string[]) => boolean) =>
   (answered: unknown, claims?: Claims): Result<Admitted, Failure> => {
-    const resolved = parseInput(TokenPrincipal, answered);
-    if (!resolved.ok) {
-      return err(standardErrors.unauthorized.create());
+    if (answered === null || answered === undefined) {
+      return refused('caller');
     }
-    if (!admits(resolved.value.scopes)) {
-      return err(lacksScope());
+    try {
+      refuseMismatch('A verified credential names what is no caller', TokenPrincipal, answered);
+    } catch (error) {
+      reportUnexpected(error, 'admission');
+      return refused('caller');
     }
-    const admitted: Admitted = claims ? { ...resolved.value, claims } : resolved.value;
+    const caller = answered as TokenPrincipal;
+    if (!admits(caller.scopes)) {
+      return refused('scope');
+    }
+    const admitted: Admitted = claims ? { ...caller, claims } : caller;
     return ok(admitted);
   };
 
@@ -436,29 +449,30 @@ export const createTokenAuthorization = <E>(
     return developer;
   };
 
-  /** The claims of a token its issuer signed for this service, or `null` for a token it refuses. */
+  /** The claims of a token its issuer signed for this service, or what a token it refuses fails. */
   const verifiedClaims = async (
     token: string,
     machine: MachineTokenPolicy | undefined,
     request: Request,
     context: TokenResolutionContext<E>
-  ): Promise<Claims | null> => {
+  ): Promise<Result<Claims, string>> => {
     if (verify) {
-      return await verify(token);
+      const claims = await verify(token);
+      return claims ? ok(claims) : err('signature');
     }
     if (machine) {
-      return await verifyAccessToken(token, machine);
+      return await checkAccessToken(token, machine);
     }
     const { issuer, jwksUri } = policy;
     if (!issuer) {
-      return null;
+      return err('iss');
     }
-    const claims = await verifyAccessToken(token, {
+    const checked = await checkAccessToken(token, {
       issuer,
       audience: expectedAudiences(policy, http, request, context.surface),
       ...(jwksUri ? { jwksUri } : {}),
     });
-    return claims;
+    return checked;
   };
 
   /** The caller verified claims name, by the project's mapping or the standard one, or `null` to refuse it. */
@@ -512,26 +526,30 @@ export const createTokenAuthorization = <E>(
     const machine =
       !verify && policy.machine && namesIssuer(token, policy.machine.issuer) ? policy.machine : undefined;
     if (machine && !admitsMachines(requirement, context.surface)) {
-      return err(standardErrors.unauthorized.create());
+      return refused('caller');
     }
-    let claims: Claims | null;
+    let checked: Result<Claims, string>;
     try {
-      claims = await verifiedClaims(token, machine, request, context);
-    } catch {
+      checked = await verifiedClaims(token, machine, request, context);
+    } catch (error) {
+      // The issuer's keys could not be read, for every token alike.
+      reportUnexpected(error, 'admission');
       return err(standardErrors.upstreamUnavailable.create());
     }
-    if (!claims) {
-      return err(standardErrors.unauthorized.create());
+    if (!checked.ok) {
+      return refused(checked.error);
     }
     try {
       const admit = strictAdmission(grantsBy(requirement));
-      const admission = admit(await callerOf(claims, machine, context), claims);
+      const admission = admit(await callerOf(checked.value, machine, context), checked.value);
       if (admission.ok) {
         issuerTokens.add(admission.value);
       }
       return admission;
-    } catch {
-      return err(standardErrors.unauthorized.create());
+    } catch (error) {
+      // The project's `principal` refuses with null, so what it throws is a mistake in it.
+      reportUnexpected(error, 'admission');
+      return refused('caller');
     }
   };
 
@@ -544,15 +562,15 @@ export const createTokenAuthorization = <E>(
     const { apiKey } = policy;
     const admits = grantsBy(requirement);
     if (request.headers.has('x-api-key')) {
-      return err(standardErrors.unauthorized.create());
+      return refused('missing');
     }
     const developer = await developerOf(request, context);
     if (developer) {
-      return admits(developer.scopes) ? ok(developer) : err(lacksScope());
+      return admits(developer.scopes) ? ok(developer) : refused('scope');
     }
     const token = presentedToken(request);
     if (!token || !context) {
-      return err(standardErrors.unauthorized.create());
+      return refused('missing');
     }
     // A credential that is not a JWT is an API key or an opaque token: the application's `apiKey` knows it.
     // Without one, a test's stand-in for the issuer still reads it.
@@ -563,7 +581,7 @@ export const createTokenAuthorization = <E>(
         : await admitSigned(token, request, requirement, context);
     }
     if (!apiKey) {
-      return err(standardErrors.unauthorized.create());
+      return refused('opaque');
     }
     return await admitAnswered(() => apiKey(token, context), strictAdmission(admits));
   };

@@ -9,7 +9,7 @@ gives every request an id.
 `vp dev` prints one line for everything that finishes, whatever started it, and an error as it was thrown:
 
 ```text
-GET /api/v1/orders  401 UNAUTHORIZED  3 ms
+GET /api/v1/orders  401 UNAUTHORIZED (aud)  3 ms
 POST /api/v1/orders  ok  20 ms
 workflow fulfil-order › mark it paid  ok  8 ms
 workflow fulfil-order › book the carrier  failed  19 ms
@@ -23,7 +23,7 @@ POST /hooks/{provider}  ok  6 ms
 ```
 
 A line names the route a request reached, whatever became of it, and shows the path as it was asked for only when nothing
-answers there.
+answers there. In parentheses is [why a credential was refused](identity-providers.md#troubleshooting).
 
 It also shows the address of Cloudflare's
 [Local Explorer](https://developers.cloudflare.com/workers/local-development/local-explorer/),
@@ -101,11 +101,23 @@ const quotes = await tracing.enterSpan('compare carriers', async (span) => {
 An error nobody expected answers `INTERNAL_ERROR` to the caller and is logged twice, on purpose:
 
 1. **The error itself**, with `console.error`: its class and its stack, which Issues groups by and maps to your source
-   lines. Its message is kept when the engine wrote it and it names only code, such as
-   `Cannot read properties of undefined (reading 'cents')`. Any other message may hold a record, a URL or a query
-   parameter, so it reads `Unexpected in operation. Its message is withheld, since it may hold data.`
-2. **A `nube.unexpected` line**, which says which request it was: `surface`, `requestId`, the error's `name`, its
-   `causes`, its `issueCount` and `locations`.
+   lines. Its message is kept when it names only code: the engine's own, such as
+   `Cannot read properties of undefined (reading 'cents')`, and a `ProjectError`, below. Any other message may hold a
+   record, a URL or a query parameter, so it reads
+   `Unexpected in operation. Its message is withheld, since it may hold data.`
+2. **A `nube.unexpected` line**, which says which request it was: `surface`, `operation`, `requestId`, the error's
+   `name`, its `causes`, its `issueCount` and `locations`.
+
+A `ProjectError` is a mistake of the project that only a call shows, and its message says what to correct:
+
+```text
+ProjectError: Operation "getOrder" answered what its output does not declare: /lines/*/total must be integer.
+ProjectError: Operation "getOrder" answered ORDER_LOCKED, which its errors do not list. Write errors: ['ORDER_LOCKED'], beside the others it answers.
+ProjectError: A service answered what its call does not declare: /claims/*/id must be string.
+ProjectError: A webhook answered no signing secret: check the binding that holds it.
+```
+
+`*` stands for an index, or for a key that no schema declares, which may be data. `vp dev` shows it as it came.
 
 `vp dev` shows the original error, message and causes included. A cron, queue, email or Workflow that throws is thrown on,
 so Cloudflare records it and retries what it retries.
@@ -130,19 +142,21 @@ try {
 One JSON line per event, whose fields Workers Logs indexes: query `event = "nube.unexpected"`, then
 `requestId = "<id>"`. They are warnings, so the error beside them is what opens an issue.
 
-| `event`                                               | Fields besides `event`                                                                                 |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `nube.unexpected`                                     | `surface`, `requestId` when known, `name`, `causes`, `issueCount`, `locations`                         |
-| `nube.admission.rejected`                             | `service`, `operation`, `requestId`, `traceId`, `surface`, `occurredAt`, `durationMicros`, `errorCode` |
-| `nube.access.check_failed`, `nube.access.list_failed` | `requestId`, `action`, `resource` (its type, never its id), `reason`, `error`                          |
-| `nube.features.resolve_failed`                        | `requestId`, `reason`, `error`                                                                         |
-| `nube.workflow.step_failed`                           | `surface`, `step`                                                                                      |
-| `nube.capture.*`                                      | `requestId`; none for `switch_failed`                                                                  |
-| `nube.meter.*`                                        | The operation and request id, or the queue's name; never the usage. See [metering](metering.md)        |
+| `event`                                               | Fields besides `event`                                                                                           |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `nube.unexpected`                                     | `surface`, `operation` and `requestId` when known, `name`, `causes`, `issueCount`, `locations`                   |
+| `nube.admission.rejected`                             | `service`, `operation`, `requestId`, `traceId`, `surface`, `occurredAt`, `durationMicros`, `errorCode`, `reason` |
+| `nube.webhook.rejected`                               | `requestId`, `reason`. See [webhooks](webhooks.md#when-a-delivery-is-refused)                                    |
+| `nube.access.check_failed`, `nube.access.list_failed` | `requestId`, `action`, `resource` (its type, never its id), `reason`, `error`                                    |
+| `nube.features.resolve_failed`                        | `requestId`, `reason`, `error`                                                                                   |
+| `nube.workflow.step_failed`                           | `surface`, `step`                                                                                                |
+| `nube.capture.*`                                      | `requestId`; none for `switch_failed`                                                                            |
+| `nube.meter.*`                                        | The operation and request id, or the queue's name; never the usage. See [metering](metering.md)                  |
 
 `nube.admission.rejected` is written for each request refused before its operation runs: an unknown path, a missing or
 refused token, a missing scope, the rate limit, a body over its limit, or an input that cannot be read, such as a body that is
-no JSON. An input its schema refuses is the operation's own `INVALID_INPUT`, on its span. Under `vp dev` the request's own
+no JSON. `reason` says [why a credential was refused](identity-providers.md#troubleshooting), which its caller never
+learns. An input its schema refuses is the operation's own `INVALID_INPUT`, on its span. Under `vp dev` the request's own
 line says it all.
 
 No line, span or error holds a body, an input or output, a header, a URL, a query string, a token or a cookie. Hold your

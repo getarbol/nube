@@ -58,11 +58,13 @@ invocation with a named span for each step, and Workers Issues groups errors by 
 observers and no switch of Nube's own: the Worker's `observability` settings in `nube.config.ts` keep or drop each.
 
 - While developing, read what `vp dev` prints: a line for each request, tool call, task, cron, batch and Workflow step,
-  named by its route with its code, and each error whole. Then query the Local Explorer it names, over the tables `spans`
-  and `logs`: `POST /cdn-cgi/local/explorer/api/local/observability/query` with `{"sql":"SELECT name, outcome, duration_ms, error
+  named by its route with its code, and each error whole. A credential refused says why: `401 UNAUTHORIZED (aud)`. Then
+  query the Local Explorer it names, over the tables `spans` and `logs`: `POST /cdn-cgi/local/explorer/api/local/observability/query` with `{"sql":"SELECT name, outcome, duration_ms, error
   FROM spans ORDER BY start_ms DESC LIMIT 20"}`. Do this before you add a `console.log`.
 - In production, start from the issue, then its trace, then the Workers Logs query `event = "nube.unexpected"` and its
-  `requestId`. Refusals before execution are `nube.admission.rejected` with their `errorCode`.
+  `requestId`. A `ProjectError` is a mistake of the project, and its message names the operation and the field to correct.
+  Refusals before execution are `nube.admission.rejected` with their `errorCode` and, for a credential, the `reason`. A
+  webhook refused is `nube.webhook.rejected` with its `reason`.
 - Report an error you catch with `reportUnexpected(error, surface, requestId)`, so it opens an issue without its message.
 - Name a step worth timing with `tracing.enterSpan('compare carriers', …)` from `cloudflare:workers`: a constant name,
   ids and counts as attributes. Never add an OpenTelemetry SDK, and never invent a trace id.

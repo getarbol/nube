@@ -1,8 +1,9 @@
 /**
  * What may be said of an error outside the code that threw it: its class, where in the code it was thrown and, for
- * the engine's own errors, a message that names only code. Any other message may hold a record, a URL or a query
- * parameter, so it is withheld.
+ * the engine's own errors and a `ProjectError`, a message that names only code. Any other message may hold a record, a
+ * URL or a query parameter, so it is withheld.
  */
+import { ProjectError } from '../internal/checks';
 
 /** The built-in error names. */
 const BUILTIN_ERROR_NAMES: ReadonlySet<string> = new Set([
@@ -78,8 +79,11 @@ const ENGINE_MESSAGES = [
   String.raw`Invalid time value`,
 ].map((message) => new RegExp(`^${message}$`));
 
-/** The error's message when it is the engine's own and names only code; undefined for any other. */
-const engineMessage = (error: unknown): string | undefined => {
+/** The error's message when it names only code, as a `ProjectError`'s and the engine's own do; undefined for any other. */
+const codeMessage = (error: unknown): string | undefined => {
+  if (error instanceof ProjectError) {
+    return error.logged;
+  }
   const message = errorProperty(error, 'message');
   const isBuiltin = BUILTIN_ERROR_NAMES.has(String(errorProperty(error, 'name')));
   if (typeof message !== 'string' || !isBuiltin || !ENGINE_MESSAGES.some((known) => known.test(message))) {
@@ -118,7 +122,7 @@ export const reportableError = (error: unknown, context: string): Error => {
     return new Error(context);
   }
   const name = error instanceof Error ? safeErrorName(error) : 'NonError';
-  const message = engineMessage(error) ?? `${context}. Its message is withheld, since it may hold data.`;
+  const message = codeMessage(error) ?? `${context}. Its message is withheld, since it may hold data.`;
   const reported = new Error(message);
   const frames = error instanceof Error ? stackFrames(error, 20) : [];
   Object.defineProperty(reported, 'name', { value: name, enumerable: false });

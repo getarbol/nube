@@ -87,17 +87,34 @@ describe('createFetch', () => {
       refusal: undefined,
       status: 404,
     });
-    send.mockResolvedValueOnce(Response.json({ claims: 'none' }));
-    expect(await failureOf(acme('/claims', { answer: Claims }))).toMatchObject({
-      fault: 'unreadable',
-      status: 200,
-    });
     send.mockResolvedValueOnce(Response.json({ claims: [] }));
     expect(await failureOf(acme('/claims', { answer: Claims, maxBytes: 4 }))).toMatchObject({
       fault: 'unreadable',
     });
     send.mockRejectedValueOnce(new TypeError('connection lost'));
     expect(await failureOf(acme('/claims'))).toMatchObject({ fault: 'unreachable', status: undefined });
+  });
+
+  it('logs what an answer has that its call does not declare, for whoever wrote the schema', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    send.mockResolvedValueOnce(
+      Response.json({
+        claims: [
+          { id: 'ana', note: 'x' },
+          { id: 7, note: 'x' },
+        ],
+      })
+    );
+    expect(await failureOf(acme('/claims', { answer: Claims }))).toMatchObject({
+      code: 'UPSTREAM_UNAVAILABLE',
+      fault: 'unreadable',
+      status: 200,
+    });
+    expect(errors.mock.calls.map(([error]) => String(error))).toEqual([
+      'ProjectError: A service answered what its call does not declare: /claims/*/id must be string.',
+    ]);
+    vi.restoreAllMocks();
   });
 
   it('waits no longer than the call allows, and stops with the request', async () => {

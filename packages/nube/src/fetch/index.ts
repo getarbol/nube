@@ -10,6 +10,8 @@ import { standardErrors } from '../core/errors/errors';
 import { mediaType, readJsonResponse, retryAfterSeconds } from '../core/http/json';
 import { readBodyBytes } from '../core/http/read-body';
 import type { HttpBodyFailure } from '../core/http/read-body';
+import { reportUnexpected } from '../core/observability/telemetry';
+import { schemaMistake } from '../core/schemas/issues';
 import type { StaticDecode } from '../core/schemas/json-schema';
 import { checkSchema } from '../core/schemas/validation';
 
@@ -185,6 +187,13 @@ const answerOf = async (
   }
   const checked = checkSchema(answer, json.value);
   if (!checked.success) {
+    // The caller learns only that the service is unavailable, so the log says what to correct in the schema.
+    const fault = schemaMistake(
+      'A service answered what its call does not declare',
+      answer,
+      checked.error.issues
+    );
+    reportUnexpected(fault, 'fetch');
     throw failed('unreadable');
   }
   return checked.data;

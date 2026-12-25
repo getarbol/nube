@@ -1,12 +1,15 @@
 /**
  * Turns a refused decode into field issues whose paths start at the input's root, as the INVALID_INPUT
  * failure carries them: each of TypeBox's errors at its value's path, a missing or unexpected property at its
- * own, a refused union as one issue and a refinement's message at the value it refines.
+ * own, a refused union as one issue and a refinement's message at the value it refines. A value the project's own code
+ * gave is no input to refuse: its first issue is the `ProjectError` that says which field to correct.
  */
+import type { TSchema } from 'typebox';
 import type { TLocalizedValidationError } from 'typebox/error';
 
+import { ProjectError, isRecord } from '../internal/checks';
 import { pointerSegments } from './json-schema';
-import { AssertError } from './typebox';
+import { AssertError, Value } from './typebox';
 
 /**
  * One refused field: a code, a message that names the expectation and never the value, and the path to the
@@ -78,3 +81,41 @@ export const decodeIssues = (error: unknown, limit = Number.POSITIVE_INFINITY): 
 /** RFC 6901 JSON Pointer of an issue path; the empty string names the whole input. */
 export const jsonPointer = (path: readonly (string | number)[]): string =>
   path.map((part) => `/${String(part).replaceAll('~', '~0').replaceAll('/', '~1')}`).join('');
+
+/** The names of the fields a schema declares, at any depth. */
+const declaredFields = (schema: unknown): string[] => {
+  if (typeof schema !== 'object' || schema === null) {
+    return [];
+  }
+  const { properties } = schema as { properties?: unknown };
+  const declared = isRecord(properties) ? Object.keys(properties) : [];
+  return [...declared, ...Object.values(schema).flatMap(declaredFields)];
+};
+
+/** An issue's pointer for a log: `*` stands for what its schema does not name, an index or a key that may be data. */
+const declaredPointer = (schema: TSchema, path: SchemaIssue['path']): string => {
+  const declared = new Set(declaredFields(schema));
+  return jsonPointer(path.map((part) => (declared.has(String(part)) ? part : '*')));
+};
+
+/** The mistake of a value that breaks its schema, by its first issue: `<opening>: /items/0/total must be integer.` */
+export const schemaMistake = (
+  opening: string,
+  schema: TSchema,
+  [issue]: readonly SchemaIssue[]
+): ProjectError => {
+  const { code, message = 'does not match', path = [] } = issue ?? {};
+  const say = (pointer: string, rule: string) => `${opening}: ${pointer || 'the whole value'} ${rule}.`;
+  return new ProjectError(
+    say(jsonPointer(path), message),
+    // A refinement's message is the project's own text, which may quote the value it refused.
+    say(declaredPointer(schema, path), code === 'custom' ? 'breaks a rule of its own' : message)
+  );
+};
+
+/** Throws the mistake of a value the project's own code gave, when its schema refuses it. */
+export const refuseMismatch = (opening: string, schema: TSchema, value: unknown): void => {
+  if (!Value.Check(schema, value)) {
+    throw schemaMistake(opening, schema, schemaIssues(Value.Errors(schema, value)));
+  }
+};

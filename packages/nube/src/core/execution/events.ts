@@ -7,9 +7,9 @@
 import type { TSchema } from 'typebox';
 
 import { mediaType } from '../http/json';
-import { refuse } from '../internal/checks';
+import { refuseMistake } from '../internal/checks';
 import type { BackgroundContext } from '../observability/telemetry';
-import { Value } from '../schemas/typebox';
+import { refuseMismatch } from '../schemas/issues';
 
 /** Where a handler sends the events of a call whose caller asked for them. */
 export interface EventSink {
@@ -39,6 +39,8 @@ const frame = (data: unknown, name?: string): Uint8Array => {
 
 /** How a call that may send events is answered. */
 export interface EventAnswer<Outcome> {
+  /** The operation's name, which a mistake in an event is told by. */
+  operation: string;
   /** The schema of one event. */
   schema: TSchema;
   /** The most bytes one event may be, serialized. */
@@ -62,7 +64,7 @@ export interface EventAnswer<Outcome> {
  * with one named event, `result` or `error`, carrying the envelope a JSON answer would have had.
  */
 export const answerWithEvents = <Outcome>(answer: EventAnswer<Outcome>): Promise<Response> => {
-  const { schema, maxEventBytes, signal, background, run, respond, last } = answer;
+  const { operation, schema, maxEventBytes, signal, background, run, respond, last } = answer;
   let answerWith!: (response: Response) => void;
   let failWith!: (reason: unknown) => void;
   // The response starts at the call's first event or at its end, whichever comes first: the sink settles it.
@@ -100,9 +102,12 @@ export const answerWithEvents = <Outcome>(answer: EventAnswer<Outcome>): Promise
   };
   const events: EventSink = {
     send: (event) => {
-      refuse(!Value.Check(schema, event), 'Invalid operation event');
+      refuseMismatch(`Operation "${operation}" sent an event its events do not declare`, schema, event);
       const chunk = frame(event);
-      refuse(chunk.byteLength > maxEventBytes, 'Operation event exceeds its limit');
+      refuseMistake(
+        chunk.byteLength > maxEventBytes,
+        `Operation "${operation}" sent an event of ${chunk.byteLength} bytes, over its limit of ${maxEventBytes}. Send it in parts, or raise its maxOutputBytes.`
+      );
       write(chunk);
     },
     signal: reader.signal,

@@ -15,11 +15,10 @@ import { attachmentProblem, isAttachmentSchema } from '../http/binary';
 import type { BinaryBody } from '../http/binary';
 import type { Principal } from '../identity/admission';
 import { createAuth } from '../identity/auth';
-import { refuse } from '../internal/checks';
-import { reportUnexpected } from '../observability/telemetry';
+import { refuseMistake } from '../internal/checks';
+import { logUnexpected } from '../observability/telemetry';
 import type { BackgroundContext } from '../observability/telemetry';
-import { jsonPointer, schemaIssues } from '../schemas/issues';
-import { Value } from '../schemas/typebox';
+import { refuseMismatch } from '../schemas/issues';
 import { admitInput } from '../schemas/validation';
 import { accessOf, hasAccess } from './access';
 import type { AccessCheck } from './access';
@@ -183,20 +182,27 @@ const invocationOf = <E, C, O extends Record<string, OperationShape>>(
   return invocation;
 };
 
+/** A call's operation, and the name a mistake in it is told by. */
+interface Called {
+  readonly name: string;
+  readonly operation: OperationShape;
+}
+
 /**
  * A failure the call answers, from its context, middleware or handler: one of the catalog and, when the
  * operation declares its failures, a declared or standard one. A failure only admission answers, or a body's for
  * an operation that reads no byte body, is never the operation's.
  */
-const declaredFailure = (errors: ErrorCatalog, operation: OperationShape, answered: Failure): Failure => {
+const declaredFailure = (errors: ErrorCatalog, { name, operation }: Called, answered: Failure): Failure => {
   const failure = errors.validate(answered);
-  refuse(
-    ADMISSION_CODES.has(failure.code) || (BODY_CODES.has(failure.code) && operation.http?.body !== 'bytes'),
-    `Failure ${failure.code} is answered before an operation runs, never by it`
+  const { code } = failure;
+  refuseMistake(
+    ADMISSION_CODES.has(code) || (BODY_CODES.has(code) && operation.http?.body !== 'bytes'),
+    `Operation "${name}" answered ${code}, which only Nube answers, before an operation runs. Answer an error of errors.ts.`
   );
-  refuse(
-    operation.errors && !STANDARD_CODES.has(failure.code) && !operation.errors.includes(failure.code),
-    `Undeclared failure ${failure.code}`
+  refuseMistake(
+    operation.errors && !STANDARD_CODES.has(code) && !operation.errors.includes(code),
+    `Operation "${name}" answered ${code}, which its errors do not list. Write errors: ['${code}'], beside the others it answers.`
   );
   return failure;
 };
@@ -209,9 +215,7 @@ const runChain = async (
 ): Promise<Answer> => {
   let latest = -1;
   const runFrom = async (index: number): Promise<Answer> => {
-    if (index <= latest) {
-      throw new Error('Middleware next() may be called only once.');
-    }
+    refuseMistake(index <= latest, 'A middleware called next twice: what it wraps runs once.');
     latest = index;
     const middleware = chain[index];
     if (!middleware) {
@@ -223,40 +227,29 @@ const runChain = async (
 };
 
 /** Refuses an answer that is not exactly a success with its value or a failure with its error. */
-const checkAnswer = (answer: Answer): void => {
-  refuse(
+const checkAnswer = (name: string, answer: Answer): void => {
+  refuseMistake(
     !answer ||
       typeof answer.ok !== 'boolean' ||
       !Object.hasOwn(answer, 'ok') ||
       Object.keys(answer).length !== 2 ||
       !Object.hasOwn(answer, answer.ok ? 'value' : 'error'),
-    'Invalid operation result'
+    `Operation "${name}" answered neither ok(value) nor err(failure).`
   );
 };
 
 /** Refuses an output its operation's schema or limit does not admit. */
-const checkOutput = (
-  manifest: { operations: Readonly<Record<string, OperationShape>>; maxOutputBytes?: number },
-  operation: OperationShape,
-  output: unknown
-): void => {
-  const maxOutputBytes = operationOutputLimit(manifest, operation);
+const checkOutput = ({ name, operation }: Called, output: unknown, maxOutputBytes: number): void => {
   if (isAttachmentSchema(operation.output)) {
-    const problem = attachmentProblem(output, maxOutputBytes) ?? '';
-    refuse(problem, problem);
+    const problem = attachmentProblem(output, maxOutputBytes);
+    refuseMistake(problem, `Operation "${name}": ${problem}`);
     return;
   }
-  if (!Value.Check(operation.output, output)) {
-    const [issue] = schemaIssues(Value.Errors(operation.output, output));
-    const field = issue?.path.length ? jsonPointer(issue.path) : 'the answer';
-    const name = operationName(manifest.operations, operation);
-    throw new TypeError(
-      `Operation "${name}" answered what its output does not declare: ${field} ${issue?.message ?? 'does not match'}.`
-    );
-  }
-  refuse(
-    new TextEncoder().encode(JSON.stringify(output)).byteLength > maxOutputBytes,
-    'Operation output exceeds its limit'
+  refuseMismatch(`Operation "${name}" answered what its output does not declare`, operation.output, output);
+  const { byteLength } = new TextEncoder().encode(JSON.stringify(output));
+  refuseMistake(
+    byteLength > maxOutputBytes,
+    `Operation "${name}" answered ${byteLength} bytes, over its limit of ${maxOutputBytes}. Answer a page of it, or raise its maxOutputBytes.`
   );
 };
 
@@ -266,13 +259,14 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
   invocation: ReturnType<typeof invocationOf<E, C, O>>
 ): Promise<Answer> => {
   const { manifest, operation, call } = execution;
+  const called: Called = { name: operationName(manifest.operations, operation), operation };
   // Read before any project code runs, which could put another value in its place that no schema checked.
   const { input } = invocation;
   const context = operation.pipeline
     ? await operation.pipeline.context(invocation as never)
     : await manifest.context(invocation);
   if (!context.ok) {
-    return err(declaredFailure(manifest.errors, operation, context.error));
+    return err(declaredFailure(manifest.errors, called, context.error));
   }
   if (call) {
     call.context = context.value;
@@ -281,11 +275,11 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
   const answer = await runChain(chain, context.value, () =>
     (operation.execute as (context: C, input: unknown) => Promise<Answer>)(context.value as C, input)
   );
-  checkAnswer(answer);
+  checkAnswer(called.name, answer);
   if (!answer.ok) {
-    return err(declaredFailure(manifest.errors, operation, answer.error));
+    return err(declaredFailure(manifest.errors, called, answer.error));
   }
-  checkOutput(manifest, operation, answer.value);
+  checkOutput(called, answer.value, operationOutputLimit(manifest, operation));
   return answer;
 };
 
@@ -296,9 +290,9 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
  * middleware and the handler, then checks the result against the catalog, the declared errors, the output
  * schema and the output limit. A refused caller answers `FORBIDDEN`, a missing feature `FEATURE_NOT_ENABLED`, a
  * refused input `INVALID_INPUT` and a refused spend `USAGE_LIMIT_REACHED`; features or an access that cannot be
- * decided answer `UPSTREAM_UNAVAILABLE` or `UPSTREAM_TIMEOUT`. An unexpected error becomes `INTERNAL_ERROR`, reported while telemetry is on, and is never
- * thrown. `call` hands the admitted input and the prepared context to the recording points, which only the
- * Result would otherwise reach.
+ * decided answer `UPSTREAM_UNAVAILABLE` or `UPSTREAM_TIMEOUT`. An unexpected error becomes `INTERNAL_ERROR`, which the
+ * log explains, and is never thrown. `call` hands the admitted input and the prepared context to the recording points,
+ * which only the Result would otherwise reach.
  */
 export const executeOperation = async <E, C, O extends Record<string, OperationShape>>(
   execution: Execution<E, C, O>
@@ -320,7 +314,8 @@ export const executeOperation = async <E, C, O extends Record<string, OperationS
     if (error instanceof UnansweredError) {
       return err(error.failure);
     }
-    reportUnexpected(error, 'operation', principal.requestId);
+    const operation = operationName(manifest.operations, execution.operation);
+    logUnexpected(error, { surface: 'operation', operation, requestId: principal.requestId });
     return err(standardErrors.internal.create());
   }
 };

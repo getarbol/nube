@@ -22,8 +22,13 @@ export interface ObservedCall {
   organizationId?: string;
 }
 
-/** How a call ended: a failure by its code, or by the status alone when the answer is no problem of Nube's. */
-export type CallOutcome = { ok: true } | { ok: false; status: number; code?: string };
+/**
+ * How a call ended: a failure by its code, or by the status alone when the answer is no problem of Nube's. `reason` is why
+ * a credential was refused, which its caller never learns.
+ */
+export type CallOutcome =
+  | { ok: true }
+  | { ok: false; status: number; code?: string; reason?: string | undefined };
 
 /** How a call ended, by what it answered. */
 export const outcomeOf = (errors: Pick<ErrorCatalog, 'status'>, answer: Result<unknown, Failure>) =>
@@ -53,10 +58,13 @@ const annotateOutcome = (outcome: CallOutcome): void => {
   });
 };
 
+/** How a line says that a call failed: `404 NOTE_NOT_FOUND`, `401 UNAUTHORIZED (aud)`, or its status alone. */
+const failedWith = ({ status, code, reason }: Exclude<CallOutcome, { ok: true }>): string =>
+  [status, code, reason && `(${reason})`].filter(Boolean).join(' ');
+
 /** Under `vp dev`, a call's line: `POST /api/v1/notes  ok  12 ms`, `tools/call get_note  404 NOT_FOUND  3 ms`. */
 const showEnded = (name: string, outcome: CallOutcome, startedAt: number): void => {
-  const ended = outcome.ok ? 'ok' : [outcome.status, outcome.code].filter(Boolean).join(' ');
-  showFinished(name, ended, startedAt);
+  showFinished(name, outcome.ok ? 'ok' : failedWith(outcome), startedAt);
 };
 
 /** Runs a call in a span of its own, which says what it is and how it ended. Under `vp dev` it has a line too. */

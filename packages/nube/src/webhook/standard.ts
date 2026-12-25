@@ -7,6 +7,7 @@ import { Webhook, WebhookVerificationError } from 'standardwebhooks';
 
 import type { Failure } from '../core/errors/errors';
 import type { Result } from '../core/errors/result';
+import { ProjectError } from '../core/internal/checks';
 
 /** Why a webhook signature was refused: absent, malformed, outside the time tolerance, or not matching. */
 export const WEBHOOK_SIGNATURE_FAILURES = ['missing', 'malformed', 'expired', 'mismatch'] as const;
@@ -42,7 +43,7 @@ const failure = (reason: WebhookSignatureFailureReason): Result<never, WebhookSi
 const requireSecret = (secret: string | null | undefined): string => {
   // The key is what follows the optional prefix: `whsec_` alone is as empty as no secret.
   if (typeof secret !== 'string' || !secret.replace(/^whsec_/, '')) {
-    throw new TypeError('A webhook secret is required; check the binding that holds it.');
+    throw new ProjectError('A webhook secret is required; check the binding that holds it.');
   }
   return secret;
 };

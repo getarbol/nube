@@ -7,6 +7,7 @@ import { jwtVerify, SignJWT } from 'jose';
 
 import type { RegisteredEnv } from '../core/application/handler';
 import { mediaType } from '../core/http/json';
+import { ProjectError } from '../core/internal/checks';
 import type { SignedUrl } from '../core/schemas/fields';
 
 /** What a link's token is for: a token signed with the same secret for anything else opens no file. */
@@ -93,7 +94,7 @@ export const privateFiles = <E = RegisteredEnv>({
   const keyOf = async (env: E): Promise<Uint8Array> => {
     const text = await secret(env);
     if (text.length < 32) {
-      throw new TypeError(
+      throw new ProjectError(
         'The secret of privateFiles has at least 32 characters; check the binding that holds it.'
       );
     }
