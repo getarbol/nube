@@ -5,6 +5,11 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Changed, `authzenAccess` refuses an address below `auth0.com` or `fga.dev`: Auth0 FGA does not speak AuthZEN, and `auth0Access` asks
+it. OpenID AuthZEN is a standard for asking who may do what. It is not Auth0, the company, whose entry is `/auth0`.
+[One table](docs/guides/access.md#name-the-resources-and-who-decides) says what to use with WorkOS, Auth0, Clerk or any AuthZEN
+service.
+
 Added, [a guide for Auth0](docs/guides/auth0.md): what to create there, and the `app/auth.tsx` that signs people in to the web app.
 It renews a token in a hidden frame and keeps none where another script could read it, shows a page with a button when a sign-in
 fails, and starts the app again when another tab signs somebody else in.

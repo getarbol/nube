@@ -57,9 +57,10 @@ mechanism. Every line we write is ours to maintain.
 - Whether an organization has a feature (a plan entitlement, a flag, a connected integration) is not a
   scope. Projects name features with `defineFeatures` in `features.ts` and say where the answer comes
   from; a route declares `requires`, and execution asks once per request and answers `FEATURE_NOT_ENABLED`.
-- Whether a caller may touch one resource is asked in the shape of OpenID AuthZEN: `access.ts` names the resources
-  with `defineAccess` and who decides, a route declares `access`, and execution asks before the handler. A
-  provider that does not speak AuthZEN is translated in an entry of its own, `/workos`, without its SDK.
+- Whether a caller may touch one resource is asked in the shape of OpenID AuthZEN, a standard for asking who may do what.
+  It is not Auth0, the company, whose entry is `/auth0`. `access.ts` names the resources with `defineAccess` and who
+  decides, a route declares `access`, and execution asks before the handler. A provider that does not speak AuthZEN is
+  translated in an entry of its own, such as `/workos`, without its SDK.
 - Failures are RFC 9457 problem details with a stable `code`, `retryable` and `requestId`. A
   failure never becomes a successful empty answer, and an unexpected error's message is never
   sent.

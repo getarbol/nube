@@ -2,8 +2,9 @@
 
 A scope says what a caller may do in its organization. It cannot say that Ana may edit _this_ project. That
 second question is fine-grained authorization, FGA. Nube asks it the way
-[OpenID AuthZEN](https://openid.net/specs/authorization-api-1_0.html) writes it: a **subject**, an **action** and
-a **resource** answer a **decision**. So the contract of a route stays the same whoever decides.
+[OpenID AuthZEN](https://openid.net/specs/authorization-api-1_0.html), a standard for asking who may do what, writes
+it: a **subject**, an **action** and a **resource** answer a **decision**. So the contract of a route stays the same
+whoever decides. AuthZEN is not Auth0, the company, whose entry is `/auth0`.
 
 ## Choose where the decision lives
 
@@ -32,11 +33,14 @@ export default defineAccess({
 `nube prepare` types every rule and question from `resources`: an action it does not list is a type error, and the
 build refuses it.
 
-| Provider                                             | Decides with                                                                   |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `workosAccess` from `@arbol-ai/nube/workos`          | [WorkOS FGA](https://workos.com/docs/fga), which does not speak AuthZEN itself |
-| `authzenAccess` from `@arbol-ai/nube/access/authzen` | Any service that speaks AuthZEN                                                |
-| `{ evaluate, search }`                               | Your own code, such as a table of grants                                       |
+Who signs callers in and who decides are two choices, and a project may make each with another service:
+
+| I want to                                     | With WorkOS                                                                        | With Auth0                                                               | With Clerk                                                          | With any AuthZEN service                         |
+| --------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------ |
+| Admit callers, in `verifier.ts`               | `workosAuth`, of `/workos`                                                         | `auth0Auth`, of `/auth0`                                                 | `clerkAuth`, of `/clerk`                                            | Not what it is for: it never says who is calling |
+| Decide access to one resource, in `access.ts` | `workosAccess`, of `/workos`, which asks [WorkOS FGA](https://workos.com/docs/fga) | `auth0Access`, of `/auth0`, which asks [Auth0 FGA](https://docs.fga.dev) | Clerk has no such service: use your own code or any AuthZEN service | `authzenAccess`, of `/access/authzen`            |
+
+Your own code is an object with `{ evaluate, search }`, such as one that reads a table of grants.
 
 ## State the access in the route's contract
 
@@ -139,6 +143,8 @@ provider: authzenAccess({
 Nube posts to `/access/v1/evaluation` and `/access/v1/search/resource`, or to the `endpoints` you give, with the
 request id in `X-Request-ID`. The subject is `{ type: 'user' | 'service', id, properties: { organization_id } }`.
 The parent of a list travels in the resource's `properties.parent`.
+
+`authzenAccess` refuses an address below `auth0.com` or `fga.dev`. Auth0 FGA does not speak AuthZEN: `auth0Access` asks it.
 
 ## Decide with your own code
 

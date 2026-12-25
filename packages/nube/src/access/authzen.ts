@@ -1,6 +1,7 @@
 /**
  * `@arbol-ai/nube/access/authzen`: access decided by any service that speaks the OpenID AuthZEN Authorization
- * API 1.0 (https://openid.net/specs/authorization-api-1_0.html), its Policy Decision Point.
+ * API 1.0 (https://openid.net/specs/authorization-api-1_0.html), its Policy Decision Point. AuthZEN is a standard for
+ * asking who may do what. It is not Auth0, the company, whose entry is `/auth0`.
  */
 import type { RegisteredEnv } from '../core/application/handler';
 import type { AccessProvider } from '../core/execution/access';
@@ -12,6 +13,9 @@ const DEFAULT_ENDPOINTS = {
   evaluation: '/access/v1/evaluation',
   searchResource: '/access/v1/search/resource',
 };
+
+/** Where Auth0 and its FGA answer, neither of which speaks AuthZEN. */
+const AUTH0_HOST = /(?:^|\.)(?:auth0\.com|fga\.dev)$/;
 
 /** Where the service is, and how this Worker authenticates to it. */
 export interface AuthzenOptions<E> {
@@ -42,12 +46,17 @@ const nextToken = (page: unknown): string | undefined => {
 };
 
 /**
- * The provider of an `access.ts` whose decisions an AuthZEN service makes. The subject is the verified caller,
- * `user` or `service`, with its `organization_id` among the properties. A search's `parent` travels among the
- * resource's properties.
+ * The provider of an `access.ts` whose decisions an AuthZEN service makes. AuthZEN is OpenID's standard, not Auth0:
+ * `auth0Access`, of `/auth0`, asks Auth0 FGA. The subject is the verified caller, `user` or `service`, with its
+ * `organization_id` among the properties. A search's `parent` travels among the resource's properties.
  */
 export const authzenAccess = <E = RegisteredEnv>(options: AuthzenOptions<E>): Required<AccessProvider<E>> => {
   const base = serviceUrl(options.url);
+  if (AUTH0_HOST.test(new URL(base).hostname)) {
+    throw new TypeError(
+      'AuthZEN is a standard that Auth0 FGA does not speak: decide with auth0Access, from @arbol-ai/nube/auth0.'
+    );
+  }
   const endpoints = { ...DEFAULT_ENDPOINTS, ...options.endpoints };
   /** Sends one request, named by the request it is made for, which the service echoes. */
   const post = async (

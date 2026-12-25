@@ -192,8 +192,9 @@ Worker's headers or body. See the [resource example](https://github.com/getarbol
   `defineAccess`, and state `access: { action: 'edit', resource: 'project', id: 'projectId' }` in
   the contract, where `id` is an input field. Ask `access.check` in a handler only for a resource
   the input does not name, and `access.list` once for a list, never per row. `workosAccess` asks
-  WorkOS FGA and `authzenAccess` any AuthZEN service. Never call either API from a handler, and keep
-  the tenant filter in every query. See the
+  WorkOS FGA, `auth0Access` Auth0 FGA, and `authzenAccess` any service that speaks OpenID AuthZEN.
+  AuthZEN is a standard for asking who may do what. It is not Auth0, the company, whose entry is
+  `/auth0`. Never call such a service from a handler, and keep the tenant filter in every query. See the
   [access guide](https://github.com/getarbol/nube/blob/main/docs/guides/access.md).
 - The secret an `apiKey` uses to check keys with their issuer is a Worker secret, `bindings.secret()` in `env`. One the
   account's Secrets Store keeps is named in `secretsStore: { id, secrets }`.

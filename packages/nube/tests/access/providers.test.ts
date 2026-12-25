@@ -99,6 +99,23 @@ it('throws for whatever is no decision, whichever the service', async () => {
   expect(() => authzenAccess({ url: 'https://user:key@pdp.example.test' })).toThrow('HTTPS URL');
 });
 
+it('takes no address of Auth0 for an AuthZEN service, and says what asks Auth0 FGA', () => {
+  for (const url of [
+    'https://example.us.auth0.com',
+    'https://auth0.com/fga',
+    'https://api.us1.fga.dev/stores/store_1',
+  ]) {
+    expect(() => authzenAccess({ url })).toThrow('auth0Access, from @arbol-ai/nube/auth0');
+  }
+  for (const url of [
+    'https://notauth0.com',
+    'https://auth0.com.example.test',
+    'https://fga.example.test/auth0.com',
+  ]) {
+    expect(authzenAccess({ url })).toBeDefined();
+  }
+});
+
 it('asks once more a service that is out of reach, whichever it is, and never one that refused', async () => {
   const providers = [
     authzenAccess<{ KEY: string }>({ url: 'https://pdp.example.test' }),
