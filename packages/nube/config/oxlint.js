@@ -46,9 +46,10 @@ export default defineConfig({
   rules: {
     // Guardrails: each one has broken, or would silently weaken, a Nube service.
     'nube/no-fetch-redirect-error': 'error',
-    // What only the source shows of an operation: a failure it throws or drops, a generated example it
-    // keeps, and a query of a table with organizationId that the caller's organization does not filter.
+    // What only the source shows of an operation: a failure it throws or drops, an access it asks for and does
+    // not await, a generated example it keeps, and a query of a table with organizationId that the caller's organization does not filter.
     'nube/throw-error': 'error',
+    'nube/await-access': 'error',
     'nube/no-generated-description': 'warn',
     'nube/tenant-filter': 'error',
     'nube/tenant-input': 'warn',

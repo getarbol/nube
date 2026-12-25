@@ -98,7 +98,7 @@ workflow commands, package consumers, documentation and scheduled jobs for its c
    agent instructions intact. Run once after creating the hook or via the reviewed prepare step.
 3. Confirm the dispatcher with `vp hooks status` and inspect the resolved
    rules with `vp lint --print-config`. Check for
-   `nube/no-fetch-redirect-error`, `nube/throw-error` and `nube/tenant-filter`. When authorized to fix staged files, review the staged
+   `nube/no-fetch-redirect-error`, `nube/throw-error`, `nube/await-access` and `nube/tenant-filter`. When authorized to fix staged files, review the staged
    diff again after `vp staged`. Keep hooks free of tests, network calls and publication.
 
 Vite Plus may load development configuration while checking a production change. Nothing in
@@ -122,7 +122,7 @@ integrate the staged command there. A nested Worker does not need its own dispat
 
 - Use TypeScript's strict settings, `module: "preserve"`, `moduleResolution: "bundler"`,
   `isolatedModules`, `verbatimModuleSyntax` and `noEmit`.
-  Include `nube.config.ts`, root modules, source folders and `.nube/*.ts`. Add
+  Include `nube.config.ts`, root modules, source folders, `tests` and `.nube/*.ts`. Add
   `@cloudflare/workers-types` and the starter's tooling types. Web projects add DOM libraries,
   `vite/client` for CSS imports, `jsx: "react-jsx"` and `app/`. Follow the installed template
   when upgrading.

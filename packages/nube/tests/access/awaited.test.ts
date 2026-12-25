@@ -1,0 +1,132 @@
+/** A call that answers without waiting for what it asked of access fails, and its log names what to correct. */
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+
+import type { AccessCheck, AccessConfig, AccessProvider } from '../../src';
+import { defineAccess, defineHandler, nube, standardErrors } from '../../src';
+import { bindRoute } from '../../src/bind';
+import { createTestHandler } from '../../src/testing';
+
+const origin = 'https://projects.example.test';
+type Provider = Required<AccessProvider<unknown>>;
+const evaluate = vi.fn<Provider['evaluate']>();
+const register = vi.fn<Provider['register']>();
+const logged = vi.spyOn(console, 'error');
+beforeEach(() => {
+  evaluate.mockResolvedValue(true);
+  logged.mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.resetAllMocks();
+});
+
+type Background = { waitUntil: (promise: Promise<unknown>) => void };
+const background: Background = {
+  waitUntil: (promise) => {
+    void Promise.resolve(promise);
+  },
+};
+/** The status of a call whose handler does this with its access. */
+const statusOf = async (useAccess: (access: AccessCheck, stop: () => never) => unknown) => {
+  const access = defineAccess({
+    resources: { project: { actions: ['read', 'edit'], roles: ['project-editor'] } },
+    provider: { evaluate, register },
+  }) as AccessConfig;
+  const details = { name: 'projects', namespace: 'projects', title: 'Projects', version: '1', origin };
+  const base = nube({ ...details, tokens: {}, errors: standardErrors, access });
+  const move = defineHandler({
+    description: 'Move a project.',
+    permissions: false,
+    async handler({ access: asked, errors }) {
+      await useAccess(asked, () => {
+        throw errors.FORBIDDEN();
+      });
+    },
+  });
+  const app = base
+    .mount(bindRoute(base, move, { method: 'PUT', path: '/v1/project', name: 'moveProject' }))
+    .build();
+  const handler = createTestHandler(app, {
+    verify: async () => ({ sub: 'user_ana', org_id: 'org_acme', client_id: 'client_app' }),
+  });
+  const headers = { authorization: 'Bearer token' };
+  return (await handler(new Request(`${origin}/v1/project`, { method: 'PUT', headers }), {})).status;
+};
+const move = vi.fn<() => void>();
+
+it('fails a call that never awaited a decision, and names it in the log without the id', async () => {
+  evaluate.mockResolvedValue(false);
+  const status = await statusOf((access) => {
+    // oxlint-disable-next-line nube/await-access -- the mistake this is about.
+    if (!access.check('edit', 'project', 'project_7')) {
+      throw new Error('Never thrown: a promise is true.');
+    }
+    move();
+  });
+  expect(status).toBe(500);
+  expect(move).toHaveBeenCalledOnce();
+  const log = logged.mock.calls.flat().map((entry) => (entry instanceof Error ? entry.stack : String(entry)));
+  expect(log.join('\n')).toContain(
+    "access.check('edit', 'project', …) was never awaited, so its answer decided nothing. Write await before it."
+  );
+  expect(log.join('\n')).toContain('awaited.test.ts');
+  expect(log.join('\n')).not.toContain('project_7');
+});
+
+it.each<[string, (access: AccessCheck) => unknown]>([
+  [
+    'a decision kept and read as it is',
+    async (access) => {
+      const canEdit = access.check('edit', 'project', 'project_7');
+      return (await access.check('read', 'project', 'project_7')) && !canEdit;
+    },
+  ],
+  [
+    'a list filtered by decisions',
+    (access) => {
+      ['project_7'].filter((id) => access.check('read', 'project', id));
+    },
+  ],
+  [
+    'a write',
+    (access) => {
+      // oxlint-disable-next-line nube/await-access -- the mistake this is about.
+      access.register('project', 'project_7');
+    },
+  ],
+])('fails a call that never awaited %s', async (_name, useAccess) => {
+  expect(await statusOf(useAccess)).toBe(500);
+});
+
+it.each<[string, (access: AccessCheck) => unknown]>([
+  [
+    'awaited later',
+    async (access) => {
+      const canEdit = access.check('edit', 'project', 'project_7');
+      await access.check('read', 'project', 'project_7');
+      return await canEdit;
+    },
+  ],
+  ['returned', (access) => access.check('edit', 'project', 'project_7')],
+  [
+    'awaited together',
+    async (access) => {
+      await Promise.all([access.register('project', 'project_7'), access.register('project', 'project_8')]);
+    },
+  ],
+  ['followed', (access) => access.register('project', 'project_7').catch(() => {})],
+  ['followed to its end', (access) => access.register('project', 'project_7').finally(() => {})],
+  ['left to end after the answer', (access) => background.waitUntil(access.register('project', 'project_7'))],
+])('takes an answer %s', async (_name, useAccess) => {
+  expect(await statusOf(useAccess)).toBe(200);
+  expect(logged).not.toHaveBeenCalled();
+});
+
+it('answers the failure of a handler that stopped before it needed the decision', async () => {
+  const status = await statusOf((access, stop) => {
+    const canEdit = access.check('edit', 'project', 'project_7');
+    stop();
+    return canEdit;
+  });
+  expect(status).toBe(403);
+  expect(logged).not.toHaveBeenCalled();
+});

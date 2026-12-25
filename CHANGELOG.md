@@ -5,6 +5,12 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Breaking, for a call that asks `access` something and never awaits the answer: it answers `INTERNAL_ERROR`, and the log names the
+verb, the action and the type, with the stack of the line. A promise is always true, so `if (!access.check(…))` refuses nobody, and an
+`access.grant` that nobody awaits fails unseen. The new lint rule `nube/await-access` says so before the code runs. Awaited later, in a
+`Promise.all`, returned or handed to `waitUntil`, an answer is as good as before. See
+[Ask inside a handler](docs/guides/access.md#ask-inside-a-handler).
+
 Added, `auth0Auth` of `/auth0`: who signs callers in is Auth0, in one line of `verifier.ts`. It admits people at your own applications
 with what their roles grant, applications that people allowed, such as an MCP client, with no more than they allowed, and machines.
 Replace with it the `verifier.ts` that the guide showed for Auth0, if you copied that one. A machine's `principal.actorId` is then its

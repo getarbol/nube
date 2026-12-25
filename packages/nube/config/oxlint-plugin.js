@@ -59,6 +59,54 @@ const namesOrganization = (node) =>
       (part.type === 'Property' && nameOf(part.key) === 'organizationId')
   );
 
+/** What a handler asks and says of access, each one answered by a promise: the verbs of `AccessCheck`. */
+const ACCESS_VERBS = new Set([
+  'check',
+  'list',
+  'listActions',
+  'listPeople',
+  'register',
+  'unregister',
+  'grant',
+  'revoke',
+]);
+
+/**
+ * Whether the place an expression is in reads a promise as if it were its answer, or drops it. Awaited, returned, kept in
+ * a variable or handed to something else, such as `Promise.all`, it is somebody's to await.
+ */
+const isUnawaited = (node) => {
+  const { parent } = node;
+  switch (parent?.type) {
+    case 'ExpressionStatement':
+    case 'UnaryExpression':
+    case 'BinaryExpression': {
+      return true;
+    }
+    case 'IfStatement':
+    case 'WhileStatement':
+    case 'DoWhileStatement':
+    case 'ForStatement': {
+      return parent.test === node;
+    }
+    case 'ConditionalExpression': {
+      return parent.test === node || isUnawaited(parent);
+    }
+    case 'LogicalExpression': {
+      return parent.left === node || isUnawaited(parent);
+    }
+    case 'ChainExpression':
+    case 'ParenthesizedExpression':
+    case 'TSNonNullExpression':
+    case 'TSAsExpression': {
+      return isUnawaited(parent);
+    }
+    default: {
+      return false;
+    }
+  }
+};
+
 /** The value of a literal object's field: the `where` of `findMany({ where })`. */
 const field = (literal, name) => {
   if (literal?.type !== 'ObjectExpression') {
@@ -440,6 +488,30 @@ export default {
           ) {
             if (receivesErrors(enclosingFunction(node))) {
               context.report({ node, messageId: 'throwError' });
+            }
+          },
+        };
+      },
+    },
+    'await-access': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Require await on what a handler asks of access, since a promise is always true.',
+        },
+        messages: {
+          unawaited:
+            'Write await access.{{verb}}(…). It answers a promise, which is always true, and a failure of it would go unseen.',
+        },
+        schema: [],
+      },
+      create(context) {
+        return {
+          CallExpression(node) {
+            const { callee } = node;
+            const verb = callee.type === 'MemberExpression' ? nameOf(callee) : undefined;
+            if (ACCESS_VERBS.has(verb) && nameOf(callee.object) === 'access' && isUnawaited(node)) {
+              context.report({ node, messageId: 'unawaited', data: { verb } });
             }
           },
         };

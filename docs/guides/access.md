@@ -100,6 +100,11 @@ whoever repeats it:
 const canEdit = await access.check('edit', 'project', note.projectId);
 ```
 
+**Await every answer of `access`**, a write's too. A promise is always true, so `if (!access.check(…))` refuses nobody. `vp lint`
+[says so](lint-and-format.md#the-guardrails), and a call that answers with one never awaited is an `INTERNAL_ERROR` whose log names it.
+What the handler did by then stays done, so correct it when the lint says it. Start several and await them later, or together, as you
+like.
+
 For a list, ask for the ids once and filter the query with them. Never check row by row:
 
 ```ts

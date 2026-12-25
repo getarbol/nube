@@ -22,6 +22,7 @@ import { logUnexpected } from '../observability/telemetry';
 import type { BackgroundContext } from '../observability/telemetry';
 import { refuseMismatch } from '../schemas/issues';
 import { admitInput } from '../schemas/validation';
+import { awaitedAccess } from './access-answers';
 import { accessOf, hasAccess } from './access-check';
 import type { AccessCheck } from './access-check';
 import { UnansweredError } from './ask';
@@ -259,9 +260,12 @@ const checkOutput = ({ name, operation }: Called, output: unknown, maxOutputByte
 /** Prepares the context, runs the middleware and the handler, and checks what they answer. */
 const runOperation = async <E, C, O extends Record<string, OperationShape>>(
   execution: Execution<E, C, O>,
-  invocation: ReturnType<typeof invocationOf<E, C, O>>
+  answers: CallerAnswers,
+  admitted: unknown
 ): Promise<Answer> => {
   const { manifest, operation, call } = execution;
+  const { access, refuseUnawaited } = awaitedAccess(answers.access);
+  const invocation = invocationOf(execution, { ...answers, access }, admitted);
   const called: Called = { name: operationName(manifest.operations, operation), operation };
   // Read before any project code runs, which could put another value in its place that no schema checked.
   const { input } = invocation;
@@ -282,6 +286,7 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
   if (!answer.ok) {
     return err(declaredFailure(manifest.errors, called, answer.error));
   }
+  refuseUnawaited();
   checkOutput(called, answer.value, operationOutputLimit(manifest, operation));
   return answer;
 };
@@ -314,7 +319,7 @@ export const executeOperation = async <E, C, O extends Record<string, OperationS
     if (!admitted.ok) {
       return admitted;
     }
-    return await runOperation(execution, invocationOf(execution, answers, admitted.value));
+    return await runOperation(execution, answers, admitted.value);
   } catch (error) {
     // Features or an access that cannot be decided fail the call closed, whoever asked; the question logged why.
     if (error instanceof UnansweredError) {

@@ -51,6 +51,30 @@ describe('the nube oxlint plugin', () => {
     ],
   });
 
+  tester.run('await-access', plugin.rules['await-access'], {
+    valid: [
+      "async () => { if (!(await access.check('edit', 'note', id))) { throw errors.FORBIDDEN(); } };",
+      "async () => { const allowed = access.check('edit', 'note', id); await save(); return await allowed; };",
+      "async () => { await Promise.all(ids.map((id) => access.unregister('note', id))); };",
+      "async () => { await Promise.all([access.register('note', id), access.grant('note', id, grant)]); };",
+      "async () => { await (isNew ? access.register('note', id) : access.revoke('note', id, holder)); };",
+      "async () => isOwner || access.check('edit', 'note', id);",
+      "() => { background.waitUntil(access.unregister('note', id)); };",
+      // Another object's method, and another method of an access.
+      "() => { notes.register('note', id); access.log('note'); };",
+    ],
+    invalid: [
+      "if (!access.check('edit', 'note', id)) { throw errors.FORBIDDEN(); }",
+      "if (isShared && !context.access.check('edit', 'note', id)) { throw errors.FORBIDDEN(); }",
+      "if (isShared || access.check('edit', 'note', id)) { save(); }",
+      "const label = access.check('edit', 'note', id) ? 'Edit' : 'Read';",
+      "const isDenied = access.check('edit', 'note', id) === false;",
+      "access.register('note', id);",
+      "void access.grant('note', id, { user, role });",
+      "isLeaving && access.revoke('note', id, { user });",
+    ].map((code) => ({ code, errors: [{ messageId: 'unawaited' }] })),
+  });
+
   tester.run('no-generic-name', plugin.rules['no-generic-name'], {
     valid: [
       'const noteItems = listNotes(); const handleBooking = () => {};',

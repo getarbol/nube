@@ -204,7 +204,8 @@ Worker's headers or body. See the [resource example](https://github.com/getarbol
 - A resource grant is a separate decision. Name the resource and who decides in `access.ts` with
   `defineAccess`, and state `access: { action: 'edit', resource: 'project', id: 'projectId' }` in
   the contract, where `id` is an input field. Ask `access.check` in a handler only for a resource
-  the input does not name, and `access.list` once for a list, never per row. `workosAccess` asks
+  the input does not name, and `access.list` once for a list, never per row. Await every verb of `access`: a promise is
+  always true, and a call that answers without awaiting one fails with `INTERNAL_ERROR`. `workosAccess` asks
   WorkOS FGA, `auth0Access` Auth0 FGA, and `authzenAccess` any service that speaks OpenID AuthZEN.
   AuthZEN is a standard for asking who may do what. It is not Auth0, the company, whose entry is
   `/auth0`. With Auth0 FGA, every type of the authorization model declares `organization`, and the store is told who is a
