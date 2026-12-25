@@ -219,6 +219,20 @@ compiles in an application whose own errors have both. No Worker carries them, a
 language keep a table that `satisfies Record<StandardCode, string>`, a type of `/standard-errors`. See
 [Show them to people](docs/reference/standard-errors.md#show-them-to-people).
 
+Changed, the editor says more, and says it where the mistake is. Each field of a route's contract, of `errors.ts` and of what
+`verifier.ts` answers has words, `errors.NOTE_NOT_FOUND` shows the comment you wrote in `errors.ts`, and inside `http: { }` it completes
+the four fields there are. A misspelled `input.titel` is one error and no longer two, a field that does not exist lists those that do,
+and a wrong entry of `defineScopes` says what to write: `List what a caller may do: notes: ['read', 'write']`.
+
+Breaking: the `status` of an error is one of 4xx or 5xx that HTTP registers, in the type and in the build. `status: 200` compiled, and
+`status: 499` passed the build too: write the registered one that says what happened, such as 409 or 422. A definition kept apart,
+`const gone = { status: 404, … }`, stops the type check, since the compiler reads any number there: write `as const` after it, or the
+error in place.
+
+Breaking, for the type check alone: an error with the name of a standard one, such as `FORBIDDEN`, is refused in the editor. The build
+refused it already. Give it a name of its own, such as `NOTE_FORBIDDEN`, or throw the standard one, which every handler has:
+`throw errors.FORBIDDEN()`.
+
 Added, `createTestIssuer`, of `/testing`: it stands in for who issues tokens in a test of whom a project admits. It signs the claims
 you write with a key of its own and publishes that key where Nube looks for it, so `tokens.issuer` and `verifier.ts` run as in
 production, with no network. See [Testing](.agents/skills/nube/references/testing.md).

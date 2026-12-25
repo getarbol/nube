@@ -3,9 +3,11 @@
  * `@ts-expect-error` fails it once the mistake below it compiles.
  */
 import type { TObject, TProperties } from 'typebox';
-import { expect, it } from 'vite-plus/test';
+import { expect, expectTypeOf, it } from 'vite-plus/test';
 
 import { routeDeclarations } from '../../src/core/application/handler';
+import type { OperationErrors } from '../../src/core/application/handler';
+import type { StandardCode } from '../../src/core/errors/standard';
 import { defineHandler, defineTool, List, Nullable, t } from '../../src/index';
 import type { EventSink, Invocation } from '../../src/index';
 
@@ -402,4 +404,42 @@ it('hands the events of a handler to a helper of the project, by their own type 
     },
   });
   expect(typeof progress.handler).toBe('function');
+});
+
+it('reports a mistake in a handler where it is, and nowhere else', () => {
+  const route = defineHandler({
+    ...contract,
+    output: Note,
+    handler: ({ input }) => {
+      // @ts-expect-error -- the input has `noteId`.
+      const id = input.noteID;
+      return { id, object: 'note', title: 'Milk' };
+    },
+  });
+  expect(route.handler).toBeTypeOf('function');
+});
+
+it('hands every handler the standard errors an operation may answer, each with the data it takes', () => {
+  // Routing, admission and reading a body answer these, before a handler could.
+  type AnsweredBefore =
+    | 'NOT_FOUND'
+    | 'HTTP_METHOD_NOT_ALLOWED'
+    | 'UNAUTHORIZED'
+    | 'REQUEST_TOO_LARGE'
+    | 'UNSUPPORTED_MEDIA_TYPE';
+  expectTypeOf<keyof OperationErrors<never>>().toEqualTypeOf<Exclude<StandardCode, AnsweredBefore>>();
+  const route = defineHandler({
+    ...contract,
+    handler: ({ input, errors }) => {
+      if (input.noteId === 'locked') {
+        throw errors.FEATURE_NOT_ENABLED({ features: ['locks'] });
+      }
+      if (input.noteId === 'unlocked') {
+        // @ts-expect-error -- it says which features are missing.
+        throw errors.FEATURE_NOT_ENABLED();
+      }
+      throw errors.FORBIDDEN();
+    },
+  });
+  expect(route.handler).toBeTypeOf('function');
 });

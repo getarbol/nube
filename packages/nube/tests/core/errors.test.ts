@@ -39,8 +39,9 @@ describe('defineErrors', () => {
     ['message', { message: ' ' }, messageRule],
     ['message', { message: { 'en-GB': 'Gone.' } }, messageRule],
     ['message', { message: { en: 'Gone.', 'en-GB': ' ' } }, messageRule],
-    ['status', { status: 200 }, 'status takes the HTTP status of a failure, from 400 to 599.'],
-    ['status', { status: '410' }, 'status takes the HTTP status of a failure, from 400 to 599.'],
+    ['status', { status: 200 }, 'status takes the HTTP status of a failure, such as 404 or 409.'],
+    ['status', { status: '410' }, 'status takes the HTTP status of a failure, such as 404 or 409.'],
+    ['status', { status: 499 }, 'status takes the HTTP status of a failure, such as 404 or 409.'],
     [
       'retryable',
       { retryable: 'yes' },
@@ -67,11 +68,21 @@ describe('defineErrors', () => {
     );
   });
 
+  it('takes in the editor a status of HTTP alone, and only one the compiler knows', () => {
+    // @ts-expect-error -- 200 is no failure.
+    expect(() => defineErrors({ NOTE_GONE: { status: 200, message: 'Gone.' } })).toThrow('NOTE_GONE: status');
+    const gone = { status: 410, message: 'Gone.' };
+    // @ts-expect-error -- the compiler reads any number there: `as const` keeps the 410.
+    expect(defineErrors({ NOTE_GONE: gone }).NOTE_GONE).toBeDefined();
+    expect(defineErrors({ NOTE_GONE: { ...gone, status: 410 } }).status('NOTE_GONE')).toBe(410);
+  });
+
   it('refuses a name that is no code, and one another error or the catalog has', () => {
-    const gone = { status: 404, message: 'The note is gone.' };
+    const gone = { status: 404, message: 'The note is gone.' } as const;
     expect(() => defineErrors({ noteGone: gone })).toThrow(
       'noteGone: code takes capitals joined by underscores, such as NOTE_NOT_FOUND.'
     );
+    // @ts-expect-error -- a standard error has this code.
     expect(() => defineErrors({ NOT_FOUND: gone })).toThrow(
       'NOT_FOUND: another error has this code, a standard one or yours. Give it one of its own, such as NOTE_NOT_FOUND.'
     );

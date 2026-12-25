@@ -9,6 +9,24 @@
  * the bundler then drops the check from the Worker.
  */
 export type BuiltWorker = { NUBE_APPLICATION_CHECKED?: boolean };
+/**
+ * The type of a mistake, whose name says what to write: nothing has it, so an editor underlines what was written and
+ * shows the sentence. A text alone would not do: beside another text it is `never`, which says nothing.
+ */
+// oxlint-disable-next-line typescript/consistent-indexed-object-style -- the compiler would print the `Record`, not this name.
+export type Mistake<Sentence extends string> = { readonly [S in Sentence]: never };
+/**
+ * Refuses a field that `T` does not know in an object a declaration infers, which would otherwise take any, and lists those
+ * it knows: one by one, since of `keyof T` the compiler says just that.
+ */
+export type OnlyFieldsOf<T, Stated> = Stated extends object
+  ? Readonly<
+      Record<
+        Exclude<keyof Stated, keyof T>,
+        { readonly 'no such field, only': { [K in keyof T]-?: K }[keyof T] }
+      >
+    >
+  : unknown;
 
 /** Throws the rule's TypeError when it is broken. */
 export const refuse = (broken: unknown, message: string): void => {

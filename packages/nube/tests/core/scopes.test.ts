@@ -9,6 +9,7 @@ import {
   resolveScopeGroups,
   sharedGrants,
 } from '../../src/core/identity/scopes';
+import type { Mistake } from '../../src/core/internal/checks';
 
 describe('isScopeName', () => {
   it.each(['notes:notes:read', 'billing:invoice-lines:write', 'notes:notes:read:own'])(
@@ -137,6 +138,39 @@ describe('defineScopes', () => {
     expect(() => defineScopes('notebook', { notesRead: 'notes:read' })).toThrow(/NOTES_READ/);
     // @ts-expect-error a scope's name is UPPER_SNAKE_CASE
     expect(() => defineScopes('notebook', { Notes_Read: 'notes:read' })).toThrow(/UPPER_SNAKE_CASE/);
+  });
+
+  it('says in the editor what to write for each entry that is wrong, and nothing of the others', () => {
+    /** What `defineScopes` asks of the entries it is given. */
+    type Asked<T extends Record<string, string | readonly string[]>> = Parameters<
+      typeof defineScopes<'notebook', T>
+    >[1];
+    type Notebook = Asked<{
+      tags: ['read'];
+      notes: 'read';
+      Files: ['read'];
+      labels: ['Read'];
+      Tags_Read: 'tags:read';
+      TAGS_WRITE: 'Tags:Write';
+    }>;
+    expectTypeOf<Notebook['tags']>().toEqualTypeOf<['read']>();
+    expectTypeOf<Notebook['notes']>().toExtend<
+      Mistake<"List what a caller may do: notes: ['read', 'write']">
+    >();
+    expectTypeOf<Notebook['Files']>().toExtend<
+      Mistake<'Name the resource in lowercase kebab-case, such as care-plans'>
+    >();
+    expectTypeOf<Notebook['labels']>().toExtend<Mistake<'Name each action in lowercase, such as read'>>();
+    expectTypeOf<Notebook['Tags_Read']>().toExtend<
+      Mistake<'Name the scope in UPPER_SNAKE_CASE, such as NOTES_READ'>
+    >();
+    expectTypeOf<Notebook['TAGS_WRITE']>().toExtend<
+      Mistake<'Write the scope as <resource>:<action> in lowercase, such as notes:read'>
+    >();
+    // @ts-expect-error a resource lists its actions
+    expect(() => defineScopes('notebook', { notes: 'read' })).toThrow(
+      `defineScopes: notes is "read"; list what a caller may do, notes: ['read', 'write'].`
+    );
   });
 
   it('refuses scopes that are not <resource>:<action> in lowercase', () => {

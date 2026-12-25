@@ -1,6 +1,5 @@
 /** Verified actor and organization shared by every transport. */
 import { Type } from 'typebox';
-import type { Static } from 'typebox';
 
 import { isRecord } from '../internal/checks';
 import { OrganizationId, Uuid } from '../schemas/fields';
@@ -19,7 +18,16 @@ export const Principal = Type.Object(
   { additionalProperties: false }
 );
 /** Who calls: the actor, its kind, its organization and the request id. */
-export type Principal = Static<typeof Principal>;
+export type Principal = {
+  /** The id of who calls, as the issuer names it: a person's or a service's. */
+  actorId: string;
+  /** Whether a person calls or a service. An operation admits both unless its `actorKinds` says otherwise. */
+  actorKind: 'user' | 'service';
+  /** The organization the caller acts in: every query filters by it. */
+  organizationId: string;
+  /** The id of this request, which its answer and its log lines carry. */
+  requestId: string;
+};
 /** The id of the OAuth client a token was issued to, its `client_id`. */
 const ClientId = Type.String({ minLength: 1, maxLength: 255 });
 /** The words for what a caller may present. */
@@ -57,8 +65,24 @@ export const TokenPrincipal = Type.Object(
   },
   { additionalProperties: false }
 );
-/** What a verified token grants. */
-export type TokenPrincipal = Static<typeof TokenPrincipal>;
+/** What a verified credential grants: who calls and the scopes it holds, which `verifier.ts` answers. */
+export type TokenPrincipal = {
+  /** The id of who calls, as the issuer names it: a person's or a service's. */
+  actorId: string;
+  /** Whether a person calls or a service. */
+  actorKind: 'user' | 'service';
+  /** The organization the caller acts in: no call reads the data of another. */
+  organizationId: string;
+  /** The scopes the credential grants, each one whole: `notebook:notes:read`. `notebook:*` grants every one under it. */
+  scopes: string[];
+  /**
+   * The OAuth client the token was issued to, or the id of an API key. Without it a handler receives no `authority`, and
+   * `auth.permissions` is empty.
+   */
+  clientId?: string;
+  /** What the caller presented. An operation that states its `credentials` refuses a caller of whom nobody says it. */
+  credential?: Credential;
+};
 /** The claims of a verified token, as its issuer signed them. */
 export type Claims = Readonly<Record<string, unknown>>;
 /**
@@ -77,7 +101,10 @@ export const Refused = Type.Object(
   { additionalProperties: false }
 );
 /** A credential refused, and why. */
-export type Refused = Static<typeof Refused>;
+export type Refused = {
+  /** The reason, in one word written in the code: `tenant`. It goes to the log, and nobody else learns it. */
+  refused: Lowercase<string>;
+};
 
 /** Whether the answer about a credential refuses it and says why. */
 export const isRefused = (answer: unknown): answer is Refused => isRecord(answer) && 'refused' in answer;

@@ -7,7 +7,13 @@
  */
 import type { Static, TObject, TSchema } from 'typebox';
 
-import type { CreateArguments, ErrorDefinition, Failure, standardErrors } from '../errors/errors';
+import type {
+  CreateArguments,
+  ErrorDefinition,
+  Failure,
+  StandardDefinitions,
+  standardErrors,
+} from '../errors/errors';
 import type { StandardCode } from '../errors/standard';
 import type { AccessRule } from '../execution/access';
 import type { EventSink } from '../execution/events';
@@ -15,6 +21,7 @@ import type { FeatureName } from '../execution/features';
 import type { MeterFeature, OperationMeterInput } from '../execution/metering';
 import type { TokenPolicy } from '../identity/admission';
 import { refuse, refuseUnknownFields } from '../internal/checks';
+import type { OnlyFieldsOf } from '../internal/checks';
 import { schemaOf } from '../schemas/contract';
 import type { SchemaOf, SchemaOrFields } from '../schemas/contract';
 import type { StaticDecode } from '../schemas/json-schema';
@@ -44,33 +51,16 @@ type CatalogDefinitions =
 type CatalogCode = {
   [K in keyof CatalogDefinitions]: CatalogDefinitions[K] extends { code: infer C extends string } ? C : never;
 }[keyof CatalogDefinitions];
-/** The standard codes only routing and admission answer, before an operation runs: never a handler's. */
-type AdmissionCode = 'NOT_FOUND' | 'HTTP_METHOD_NOT_ALLOWED' | 'UNAUTHORIZED';
-/** The standard codes of reading a body, which a byte body's `read()` answers and a handler only returns. */
-type BodyCode = 'REQUEST_TOO_LARGE' | 'UNSUPPORTED_MEDIA_TYPE';
-/** The standard codes a handler, a context or middleware may answer itself. */
-type OperationStandardCode = Exclude<StandardCode, AdmissionCode | BodyCode>;
 /** The codes a declaration may list in `errors`: the catalog's own. */
 export type DomainCode = Exclude<CatalogCode, StandardCode>;
 /** The same as the compiler reports it: a project with no error of its own reads what to do, not `never`. */
 type ListedCode = [DomainCode] extends [never] ? 'declare the error in errors.ts first' : DomainCode;
-/** The definition of the registered catalog that has this code. */
-type DefinitionWithCode<Code> = Extract<
-  {
-    [K in keyof CatalogDefinitions]: CatalogDefinitions[K] extends { code: Code }
-      ? CatalogDefinitions[K]
-      : never;
-  }[keyof CatalogDefinitions],
-  ErrorDefinition
->;
-/** What building an error takes: the data its code declares, or any data when codes are untyped. */
-type ErrorArguments<Code extends string> = string extends CatalogCode
+/** What building an error takes: the data its definition declares, or any data when codes are untyped. */
+type ErrorArguments<Definition> = string extends CatalogCode
   ? [data?: Readonly<Record<string, unknown>>]
-  : CreateArguments<DefinitionWithCode<Code>>;
-/** The codes a handler may answer: the domain errors it lists and the standard ones an operation answers itself. */
-type AllowedCode<X> =
-  | (X extends { errors: readonly (infer C extends string)[] } ? C : never)
-  | OperationStandardCode;
+  : CreateArguments<Extract<Definition, ErrorDefinition>>;
+/** The domain errors a contract lists. */
+type ListedErrors<X> = X extends { errors: readonly (infer C extends string)[] } ? C : never;
 
 /**
  * An error of the catalog, which ends the call with its status and code: `throw errors.NOTE_NOT_FOUND()`. Thrown
@@ -88,10 +78,58 @@ export class OperationError<Code extends string = string> extends Error {
     this.failure = failure;
   }
 }
-/** The errors a declaration may answer, by code: each builds its error, with the data the code declares. */
-export type OperationErrors<Codes extends string> = {
-  readonly [Code in Codes]: (...details: ErrorArguments<Code>) => OperationError<Code>;
+/**
+ * The standard errors a handler, a context or middleware may answer itself, whatever its contract lists. The others are
+ * answered before any of them runs, or by reading a body.
+ */
+interface StandardOperationErrors {
+  /** 400: the input breaks a rule its schema cannot state. `issues` says which fields to correct. */
+  readonly INVALID_INPUT: (
+    ...details: CreateArguments<StandardDefinitions['invalidInput']>
+  ) => OperationError<'INVALID_INPUT'>;
+  /** 402: the organization has no usage left for what the call would spend. */
+  readonly USAGE_LIMIT_REACHED: () => OperationError<'USAGE_LIMIT_REACHED'>;
+  /** 403: the caller may not do this, whatever the scopes of its token. */
+  readonly FORBIDDEN: () => OperationError<'FORBIDDEN'>;
+  /** 403: the organization has not turned on the features named in `features`. */
+  readonly FEATURE_NOT_ENABLED: (
+    ...details: CreateArguments<StandardDefinitions['featureNotEnabled']>
+  ) => OperationError<'FEATURE_NOT_ENABLED'>;
+  /** 429: too many requests. The caller waits the seconds `Retry-After` says. */
+  readonly RATE_LIMITED: () => OperationError<'RATE_LIMITED'>;
+  /** 500: nothing the caller can correct. An exception nobody caught answers it already. */
+  readonly INTERNAL_ERROR: () => OperationError<'INTERNAL_ERROR'>;
+  /** 502: a write may have been applied and its answer was lost. The caller reads the resource before it repeats it. */
+  readonly OUTCOME_UNKNOWN: () => OperationError<'OUTCOME_UNKNOWN'>;
+  /** 503: a service this one needs could not answer. The caller may try again. */
+  readonly UPSTREAM_UNAVAILABLE: () => OperationError<'UPSTREAM_UNAVAILABLE'>;
+  /** 504: a service this one needs did not answer in time. The caller may try again. */
+  readonly UPSTREAM_TIMEOUT: () => OperationError<'UPSTREAM_TIMEOUT'>;
+}
+/** A function for each error, by its name in `errors.ts`, which is its code: so each keeps its comment and its place. */
+type ErrorBuilders<Definitions, Code extends keyof Definitions> = {
+  readonly [C in Code]: (...details: ErrorArguments<Definitions[C]>) => OperationError<C & string>;
 };
+/** The definition of the registered catalog that has this code. */
+type DefinitionWithCode<Code> = {
+  [K in keyof CatalogDefinitions]: CatalogDefinitions[K] extends { code: Code }
+    ? CatalogDefinitions[K]
+    : never;
+}[keyof CatalogDefinitions];
+/** The same for the errors that a `catalog` names otherwise than by their code. */
+type BuildersByCode<Code extends string> = {
+  readonly [C in Code]: (...details: ErrorArguments<DefinitionWithCode<C>>) => OperationError<C>;
+};
+/**
+ * The errors a declaration may answer, by code: the ones it lists and the standard ones any operation may. Each builds
+ * its error, with the data the code declares.
+ */
+export type OperationErrors<Listed extends string> = ErrorBuilders<
+  CatalogDefinitions,
+  Listed & keyof CatalogDefinitions
+> &
+  BuildersByCode<Exclude<Listed, keyof CatalogDefinitions>> &
+  StandardOperationErrors;
 
 /** A field a declaration names, or none when it leaves the field out (its type parameter stays `never`). */
 type Field<K extends string, T> = [T] extends [never] ? unknown : Record<K, T>;
@@ -130,7 +168,7 @@ export type HandlerArguments<C, I extends TSchema, X> = Omit<C, 'input' | 'body'
   /** The input, decoded against its schema. */
   readonly input: StaticDecode<I>;
   /** The errors it may answer, by code: `throw errors.TASK_NOT_FOUND()`. */
-  readonly errors: OperationErrors<AllowedCode<X>>;
+  readonly errors: OperationErrors<ListedErrors<X>>;
 } & (X extends { http: { body: 'bytes' } } ? { readonly body: RouteBody } : unknown) &
   DeclaredEvents<X>;
 /** What a handler answers: its output, at once or as a promise. */
@@ -280,15 +318,15 @@ type ContractMeter<I, O> = OperationMeterInput<
   RegisteredMeterFeature
 >;
 
-/** Refuses a field `T` does not know in an object a declaration infers, which would otherwise take any. */
-type OnlyFieldsOf<T, Stated> = Stated extends object
-  ? Record<Exclude<keyof Stated, keyof T>, never>
-  : unknown;
 /** What a route and a tool state alike, with the types their handler reads. */
 interface TypedContract<I, O, F, Handler> {
+  /** The input schema, or its fields: `{ noteId: NoteId.schema }`. None when it takes no input. */
   input?: I;
+  /** The output schema, or its fields. None when it answers the empty object. */
   output?: O;
+  /** The errors of `errors.ts` it may answer, by code, besides the standard ones: `['NOTE_NOT_FOUND']`. */
   errors?: F;
+  /** The usage a billable call is, sent to the application's meter once the call has answered. */
   meter?: ContractMeter<I, O>;
   /** The access the caller must have to the resource an input field identifies. */
   access?: AccessRule & { readonly id: AnyKey<Static<SchemaOf<I>>> };
@@ -305,9 +343,13 @@ interface RouteContract<I, O, F, H, M, E, N, V, Handler>
     TypedContract<I, O, F, Handler> {
   /** What the route does, for people and agents. */
   description: string;
-  http?: H & OnlyFieldsOf<HandlerHttp, H>;
-  mcp?: M & OnlyFieldsOf<HandlerMcp, M>;
+  /** The HTTP options besides the path and method, which its file names: `{ successStatus: 201 }`. */
+  http?: H & HandlerHttp & OnlyFieldsOf<HandlerHttp, H>;
+  /** Publishes the same operation as an MCP tool, by its name: `mcp: 'get_note'`. */
+  mcp?: M & (string | HandlerMcp | false) & OnlyFieldsOf<HandlerMcp, M>;
+  /** Whether it reads, writes or deletes: by default, GET reads, DELETE deletes and the rest write. */
   effect?: E;
+  /** The OpenAPI `operationId`, and its name in the client's types: by default, its method and path, such as `getNote`. */
   operationId?: N;
   /** The schema of one event the route may send while it works, through `events?.send(event)`, or its fields. */
   events?: V;
@@ -439,10 +481,14 @@ type UndeclaredBelow<Answer, Declared, Below extends readonly unknown[]> = [obje
 type OnlyDeclaredFields<H, O> = [O] extends [never]
   ? unknown
   : H extends (args: never) => infer Answer
-    ? [UndeclaredFields<Awaited<Answer>, OutputValue<O>>] extends [never]
-      ? unknown
-      : { 'fields the output does not declare': UndeclaredFields<Awaited<Answer>, OutputValue<O>> }
+    ? NamedFields<UndeclaredFields<Awaited<Answer>, OutputValue<O>>>
     : unknown;
+/** The type no handler has, which names the fields; none for `any`, whose own mistake TypeScript reports where it is. */
+type NamedFields<Undeclared> = [Undeclared] extends [never]
+  ? unknown
+  : unknown extends Undeclared
+    ? unknown
+    : { 'fields the output does not declare': Undeclared };
 
 /** Declares a route: `defineHandler({ ...contract, handler })`. */
 export type DeclareRoute<C> = <
@@ -482,14 +528,14 @@ export interface FolderMiddleware<C = RegisteredContext> {
   handler: (
     context: Omit<C, 'input'> & {
       input: Readonly<Record<string, string>>;
-      errors: OperationErrors<DomainCode | OperationStandardCode>;
+      errors: OperationErrors<DomainCode>;
     },
     next: <D extends object>(fields: D) => Promise<Continued<D>>
   ) => Promise<Continued<object>>;
 }
 /** Declares, as the default export of a `_middleware.ts`, what runs around every operation under its folder. */
 export const defineMiddleware = <const M extends FolderMiddleware>(
-  middleware: M & Record<Exclude<keyof M, keyof FolderMiddleware>, never>
+  middleware: M & FolderMiddleware & OnlyFieldsOf<FolderMiddleware, M>
 ): M => {
   refuseUnknownFields('defineMiddleware', middleware, ['errors', 'handler']);
   refuse(
@@ -561,6 +607,7 @@ interface ToolContract<I, O, F, E, Handler>
   extends
     Omit<ToolOptions, keyof TypedContract<I, O, F, Handler> | 'effect'>,
     TypedContract<I, O, F, Handler> {
+  /** Whether it reads, writes or deletes: its MCP hints and default scope follow it. */
   effect: E;
 }
 /** A tool's handler, with the context and the errors of its contract. */
@@ -592,7 +639,7 @@ export const isToolDeclaration = (value: unknown): boolean =>
 /** What preparing a call's context receives: the verified invocation and `errors`. */
 export type ContextArguments<E = RegisteredEnv> = Invocation<E> & {
   /** The errors that end the call instead of preparing its context: `throw errors.FORBIDDEN()`. */
-  readonly errors: OperationErrors<DomainCode | OperationStandardCode>;
+  readonly errors: OperationErrors<DomainCode>;
 };
 /** Every declaration `defineContext` returned. */
 const contexts = new WeakSet<object>();
@@ -645,7 +692,7 @@ const AUTH_FIELDS: ReadonlySet<string> = new Set([
  * that several projects share names the environment it reads: `defineAuth<IdentityEnv>(…)`.
  */
 export const defineAuth = <E = RegisteredEnv, const A extends AuthOptions<E> = AuthOptions<E>>(
-  auth: A & Record<Exclude<keyof A, keyof AuthOptions>, never>
+  auth: A & AuthOptions<E> & OnlyFieldsOf<AuthOptions, A>
 ): A => {
   refuseUnknownFields(
     'defineAuth',

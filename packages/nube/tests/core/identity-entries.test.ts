@@ -1,5 +1,6 @@
 /** These callbacks run after the transport has classified a bearer token. */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import type { Static } from 'typebox';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
 
 import { defineAuth } from '../../src';
 import { apiKey } from '../../src/api-key';
@@ -11,7 +12,7 @@ import {
   refusalReason,
 } from '../../src/core/identity/admission';
 import type { TokenPolicy } from '../../src/core/identity/admission';
-import type { TokenPrincipal } from '../../src/core/identity/principal';
+import type { Principal, Refused, TokenPrincipal } from '../../src/core/identity/principal';
 
 const caller = {
   actorId: 'reader',
@@ -90,6 +91,24 @@ it('says what a client is that acts for itself, and nothing of a person, whose t
     credential: 'machine',
   });
   expect(principalOf(claims)).not.toHaveProperty('credential');
+});
+
+it('writes out with words what the schema of a caller checks, field by field', () => {
+  expectTypeOf<Principal>().toEqualTypeOf<Static<typeof Principal>>();
+  expectTypeOf<TokenPrincipal>().toEqualTypeOf<Static<typeof TokenPrincipal>>();
+  expectTypeOf<Refused>().toEqualTypeOf<Static<typeof Refused>>();
+});
+
+it('refuses an option no verifier has, and keeps the type of those it is given', () => {
+  // @ts-expect-error -- the issuer is configuration.
+  expect(() => defineAuth({ issuer: 'https://auth.example.test', principal: principalOf })).toThrow(
+    /^defineAuth does not take issuer\. .* The issuer, its keys/
+  );
+  // @ts-expect-error -- it is called principal.
+  expect(() => defineAuth({ principle: () => null })).toThrow(/^defineAuth does not take principle\./);
+  // @ts-expect-error -- a caller has an actorId.
+  defineAuth({ principal: () => ({ ...caller, actorId: undefined }) });
+  expect(defineAuth({ principal: () => caller }).principal()).toBe(caller);
 });
 
 it('takes a reason written in the code, never a text read from a claim', () => {

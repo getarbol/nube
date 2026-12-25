@@ -26,7 +26,9 @@ export type ResourceAction<T extends ResourceName> = ProjectResources[T][number]
 /** The access a route needs: an action on the resource one of its input fields identifies. */
 export type AccessRule = {
   [T in ResourceName]: {
+    /** What the caller would do: one of the actions `access.ts` lists for the resource. */
     readonly action: ResourceAction<T>;
+    /** The type of the resource, as `access.ts` names it. */
     readonly resource: T;
     /** The input field that holds the resource's id, such as `projectId`. */
     readonly id: string;

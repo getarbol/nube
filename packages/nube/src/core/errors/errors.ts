@@ -7,7 +7,7 @@ import { Type } from 'typebox';
 import type { Static, TLiteral, TSchema, TObject, TProperties, TUnion } from 'typebox';
 
 import { isRecord, refuse, refuseMistake, refuseUnknownFields } from '../internal/checks';
-import type { BuiltWorker } from '../internal/checks';
+import type { BuiltWorker, Mistake, OnlyFieldsOf } from '../internal/checks';
 import { refuseMisplaced, schemaOf } from '../schemas/contract';
 import type { SchemaOf } from '../schemas/contract';
 import { refuseWrongFields } from '../schemas/declaration';
@@ -16,7 +16,15 @@ import type { SchemaKeywords } from '../schemas/json-schema';
 import { refuseWrongRules } from '../schemas/rules';
 import { Value } from '../schemas/typebox';
 import { STANDARD_ERRORS } from './standard';
+import type { StandardCode } from './standard';
 
+/** The statuses of a failure: those of 4xx and 5xx in use (iana.org/assignments/http-status-codes, read 2026-12-25). */
+const ERROR_STATUSES = [
+  400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 421, 422, 423,
+  424, 425, 426, 428, 429, 431, 451, 500, 501, 502, 503, 504, 505, 506, 507, 508, 511,
+] as const;
+/** One of `ERROR_STATUSES`, by a name: through `Extract` the compiler says `ErrorStatus`, and not its 38 numbers. */
+type ErrorStatus = Extract<(typeof ERROR_STATUSES)[number], number>;
 /** The `data` of a failure whose code declares none: an empty object. */
 export interface FailureData {}
 /**
@@ -34,10 +42,11 @@ export type Failure<Data = FailureData> = Omit<Static<typeof Failure>, 'data'> &
 export interface ErrorDefinition {
   /** The stable code clients branch on, such as `RATE_LIMITED`; unique within the catalog. */
   code: string;
-  /** The HTTP status that answers the failure, from 400 to 599. */
+  /** The HTTP status that answers the failure: one of 4xx or 5xx that HTTP registers. */
   status: number;
   /** A fixed message for people; it never carries request data. */
   message: string;
+  /** The message in each language, by its code: `{ en, es }`. */
   messages?: Readonly<Record<string, string>>;
   /** Whether the same request may succeed later; false when absent. */
   retryable?: boolean;
@@ -212,9 +221,14 @@ export type DefinedErrors<D extends Record<string, ErrorDefinition>> = Catalog<t
  */
 type ReservedName = keyof typeof STANDARD | keyof ErrorCatalog;
 /** The domain definitions as given, or, when they use a reserved name, a type that refuses each one. */
-export type WithoutReservedNames<D> = [Extract<keyof D, ReservedName>] extends [never]
+export type WithoutReservedNames<D, Reserved = ReservedName> = [Extract<keyof D, Reserved>] extends [never]
   ? D
-  : Readonly<Record<Extract<keyof D, ReservedName>, never>>;
+  : Readonly<
+      Record<
+        Extract<keyof D, Reserved>,
+        Mistake<'A standard error or the catalog itself has this name: use another, such as NOTE_FORBIDDEN'>
+      >
+    >;
 /** The catalog's own members, which no failure may be named after. */
 const CATALOG_MEMBERS = {
   schema: true,
@@ -233,20 +247,20 @@ type Translated = { readonly en: string } & { readonly [L in keyof ErrorLanguage
     Record<string, string>
   >;
 /** One error as `defineErrors` takes it. */
-type Localized = Omit<ErrorDefinition, 'code' | 'message' | 'messages' | 'dataSchema'> & {
+interface Localized extends Omit<ErrorDefinition, 'code' | 'status' | 'message' | 'messages' | 'dataSchema'> {
+  /** The HTTP status that answers it: one of 4xx or 5xx that HTTP registers, such as 404 or 409. */
+  status: ErrorStatus;
   /** The message for people: English, or English and its translations. It never carries request data. */
   message: ([keyof ErrorLanguages] extends [never] ? string : never) | Translated;
   /** What the failure's `data` holds, as a route says what it answers: its fields, or a `t.Object`. */
   dataSchema?: TObject<TProperties> | TProperties;
-};
+}
 /** A localized message's English text, and its translations. */
 type English<M> = M extends string ? M : M extends { en: infer T extends string } ? T : string;
 /** A message by language, with one that is only English under `en`. */
 type Translations<M> = M extends string ? { readonly en: M } : M;
 /** The object a definition says its data is, whether it gives its fields or the object. */
 type DataOf<E> = E extends { dataSchema: infer S } ? { dataSchema: SchemaOf<S> } : unknown;
-/** Refuses a field no definition has, which an inferred one would otherwise take: `retriable` for `retryable`. */
-type OnlyLocalized<E> = Readonly<Record<Exclude<keyof E, keyof Localized>, never>>;
 /** The definitions a catalog holds: each entry with its key as its `code`. */
 type Named<D extends Record<string, Localized>> = {
   [K in keyof D]: Omit<D[K], 'message' | 'dataSchema'> &
@@ -269,10 +283,8 @@ const definitionFields = () =>
       pattern: ERROR_CODE.source,
       description: 'capitals joined by underscores, such as NOTE_NOT_FOUND',
     }),
-    status: Type.Integer({
-      minimum: 400,
-      maximum: 599,
-      description: 'the HTTP status of a failure, from 400 to 599',
+    status: Type.Enum([...ERROR_STATUSES], {
+      description: 'the HTTP status of a failure, such as 404 or 409',
     }),
     message: Type.String({ pattern: '\\S', description: 'a sentence for people' }),
     messages: Type.Unknown(),
@@ -311,7 +323,11 @@ const checkStated = (dictionary: Readonly<Record<string, Localized>>): void => {
 
 /** A catalog of the application's own errors besides the standard ones, by code. */
 export const defineErrors = <const D extends Record<string, Localized>>(
-  dictionary: D & WithoutReservedNames<D> & { readonly [K in keyof D]: OnlyLocalized<D[K]> }
+  dictionary: D &
+    // A name is a code here, so those of the standard errors are taken too.
+    WithoutReservedNames<D, ReservedName | StandardCode> & {
+      readonly [K in keyof D]: Localized & OnlyFieldsOf<Localized, D[K]>;
+    }
 ): DefinedErrors<Named<D>> => {
   if ((globalThis as BuiltWorker).NUBE_APPLICATION_CHECKED !== true) {
     checkStated(dictionary);

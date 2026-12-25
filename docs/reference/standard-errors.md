@@ -35,7 +35,7 @@ holds something else, stops the build:
 
 | Field        | Takes                                                                                                |
 | ------------ | ---------------------------------------------------------------------------------------------------- |
-| `status`     | The HTTP status of a failure, from 400 to 599                                                        |
+| `status`     | The HTTP status of a failure, one of 4xx or 5xx that HTTP registers: `404`, `409`                    |
 | `message`    | A sentence for people, or `{ en, … }` with the same one in each language; a call answers `en`        |
 | `retryable`  | `true` when the same request may succeed later                                                       |
 | `retryAfter` | The seconds a client waits before it tries again                                                     |

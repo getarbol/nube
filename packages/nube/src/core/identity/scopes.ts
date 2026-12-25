@@ -3,6 +3,7 @@
  * request.
  */
 import { refuse } from '../internal/checks';
+import type { Mistake } from '../internal/checks';
 
 /** Whether a caller needs any one of several scopes (`any`, the default) or all of them. */
 export type ScopeMatch = 'any' | 'all';
@@ -83,10 +84,31 @@ const RESOURCE = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)*$/;
 /** One action of a resource: one lowercase kebab-case segment, such as `read` or `send-reminder`. */
 const ACTION = /^[a-z][a-z0-9-]*$/;
 
-/** What `defineScopes` reports, as the type of a value, when a scope's name is not UPPER_SNAKE_CASE. */
-type UppercaseName = 'Name the scope in UPPER_SNAKE_CASE, such as NOTES_READ';
-/** What `defineScopes` reports, as the type of a value, when a resource that lists actions is not lowercase. */
-type LowercaseResource = 'Name the resource in lowercase kebab-case, such as care-plans';
+/**
+ * An entry of `defineScopes` when it is right, or the sentence that says what to write. Each condition is on a tuple: on
+ * the types themselves it would be asked for every name with every entry, which a long list of scopes feels.
+ */
+type CheckedEntry<Name extends string, Entry> = [Entry] extends [readonly string[]]
+  ? [Name] extends [Lowercase<Name>]
+    ? [Entry] extends [readonly Lowercase<string>[]]
+      ? Entry
+      : Mistake<'Name each action in lowercase, such as read'>
+    : Mistake<'Name the resource in lowercase kebab-case, such as care-plans'>
+  : [Entry] extends [`${Lowercase<string>}:${Lowercase<string>}`]
+    ? [Name] extends [Uppercase<Name>]
+      ? Entry
+      : Mistake<'Name the scope in UPPER_SNAKE_CASE, such as NOTES_READ'>
+    : [Name] extends [Uppercase<Name>]
+      ? Mistake<'Write the scope as <resource>:<action> in lowercase, such as notes:read'>
+      : Mistake<`List what a caller may do: ${Name}: ['read', 'write']`>;
+
+/**
+ * What `defineScopes` asks of its scopes: nothing more when they are all lists in lowercase, which is asked of all of them
+ * at once, so that two hundred resources cost what two do. Else, what to write in each entry.
+ */
+type CheckedScopes<T> = [keyof T, T[keyof T]] extends [Lowercase<string>, readonly Lowercase<string>[]]
+  ? unknown
+  : { readonly [K in keyof T]: CheckedEntry<K & string, T[K]> };
 
 /** One entry of `defineScopes`: `notes: ['read', 'write']` for a resource, or `NOTES_READ: 'notes:read'`. */
 export type ScopeEntry = `${Lowercase<string>}:${Lowercase<string>}` | readonly Lowercase<string>[];
@@ -112,7 +134,7 @@ type Intersection<U> = (U extends unknown ? (value: U) => void : never) extends 
 type Flat<T> = { readonly [K in keyof T]: T[K] };
 
 /** The scopes `defineScopes` returns: each name maps to its full `<namespace>:<resource>:<action>` scope. */
-export type Scopes<N extends string, T extends Record<string, ScopeEntry>> = Flat<
+export type Scopes<N extends string, T extends Record<string, string | readonly string[]>> = Flat<
   Intersection<{ [K in keyof T & string]: EntryScopes<N, K, T[K]> }[keyof T & string]>
 >;
 
@@ -123,8 +145,12 @@ const scopeKey = (resource: string, action: string): string =>
 /** The name and the `<resource>:<action>` of every scope one entry of `defineScopes` declares. */
 const entryScopes = (name: string, value: unknown): (readonly [string, string])[] => {
   if (!Array.isArray(value)) {
-    refuse(!SCOPE_KEY.test(name), `defineScopes: ${name} is not UPPER_SNAKE_CASE; name it like NOTES_READ.`);
     const scope = String(value);
+    refuse(
+      !SCOPE_KEY.test(name) && !scope.includes(':'),
+      `defineScopes: ${name} is "${scope}"; list what a caller may do, ${name}: ['read', 'write'].`
+    );
+    refuse(!SCOPE_KEY.test(name), `defineScopes: ${name} is not UPPER_SNAKE_CASE; name it like NOTES_READ.`);
     return [[name, scope]];
   }
   refuse(
@@ -159,17 +185,12 @@ const entryScopes = (name: string, value: unknown): (readonly [string, string])[
  * });
  * ```
  */
-export const defineScopes = <const N extends string, const T extends Record<string, ScopeEntry>>(
+export const defineScopes = <
+  const N extends string,
+  const T extends Record<string, string | readonly string[]>,
+>(
   namespace: N,
-  scopes: T & {
-    readonly [K in keyof T]: T[K] extends readonly string[]
-      ? K extends Lowercase<K & string>
-        ? T[K]
-        : LowercaseResource
-      : K extends Uppercase<K & string>
-        ? T[K]
-        : UppercaseName;
-  }
+  scopes: T & CheckedScopes<T>
 ): Scopes<N, T> => {
   refuse(
     !/^[a-z][a-z0-9-]{1,63}$/.test(namespace),
