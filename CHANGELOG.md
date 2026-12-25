@@ -40,6 +40,18 @@ and what to write, and never a value: an answer its `output` does not declare, a
 secret, a service's answer or a webhook's event that its schema does not describe. A deployed Worker withheld it, and answered
 `INTERNAL_ERROR` with nothing to correct. `nube.unexpected` names the operation too.
 
+Breaking, every object of a contract admits the fields it declares and no other, at any depth, as its root did. A column nobody
+declared inside `note`, or in the rows of a list, reached the caller with a 200; now the type check names it, `note.ownerEmail`,
+and the call answers `INTERNAL_ERROR`. A caller's undeclared field there answers `INVALID_INPUT`. No contract writes
+`additionalProperties: false` any more; one that admits other fields says `additionalProperties: true`. An intersection closes as a
+whole, so the OpenAPI document writes a named schema in place where it is a part of one. See
+[What an object admits](docs/guides/schemas-and-validation.md#what-an-object-admits).
+
+Added, an error's `dataSchema` takes its fields alone, as `input` and `output` do: `dataSchema: { issues: FieldIssues }`.
+
+Fixed, a schema that says nothing of other fields can be the output of one route and the row of another's list. The build
+refused it as two shapes under one `$id`.
+
 Fixed, an issuer whose keys cannot be read, and an answer of `principal`, `apiKey` or `accessToken` that is no caller, are logged.
 Every request answered 503 or 401 and nothing said why.
 

@@ -134,15 +134,6 @@ describe('defineApp', () => {
     ],
     [{ scope: 'other:notes:read' }, /every scope is "notes:<resource>:<action>"/],
     [{ input: t.Object({}) }, /input and output are strict objects/],
-    [
-      {
-        output: t.Object(
-          { tags: t.Record(t.String({ pattern: '^[a-z]+$' }), t.String()) },
-          { additionalProperties: false }
-        ),
-      },
-      /a record whose keys follow a pattern/,
-    ],
     [{ task: { ttlMs: 0 } }, /task is true or \{ ttlMs \}/],
     [{ task: { ttlMs: 1000, extra: 1 } }, /task is true or \{ ttlMs \}/],
     [

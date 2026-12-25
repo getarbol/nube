@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vite-plus/test';
 
+import { schemaOf } from '../../src/core/schemas/contract';
 import { wireInput } from '../../src/core/schemas/input';
 import { decodeInput } from '../../src/core/schemas/validation';
 import { checkSchema, readSchema, t, withDefault } from '../../src/schemas';
@@ -39,5 +40,27 @@ describe('schemas read', () => {
     expect(decodeInput(Note, { title: 'a', extra: 1 }).ok).toBe(false);
     const Loose = t.Object({ title: t.String() }, { additionalProperties: true });
     expect(readSchema(Loose, { title: 'a', extra: 1 })).toStrictEqual({ title: 'a', extra: 1 });
+  });
+});
+
+describe('the issues of a refused value', () => {
+  const issuesOf = (schema: Parameters<typeof decodeInput>[0], value: unknown) => {
+    const decoded = decodeInput(schema, value);
+    return decoded.ok ? [] : decoded.error.data.issues.map(({ path, message }) => `${path} ${message}`);
+  };
+
+  it('name in an intersection what is wrong, never the fields beside it', () => {
+    const Priced = t.Intersect([
+      t.Object({ id: t.String(), quantity: t.Integer() }),
+      t.Object({ price: t.Number() }),
+    ]);
+    const Order = schemaOf({ lines: t.Array(Priced) });
+    const line = { id: 'line_1', quantity: 1, price: 2 };
+    const wrong = { ...line, quantity: 'one', price: 'two' };
+    expect(issuesOf(Order, { lines: [wrong, line, { ...line, note: '' }] })).toStrictEqual([
+      '/lines/0/quantity must be integer',
+      '/lines/0/price must be number',
+      '/lines/2/note must not be present',
+    ]);
   });
 });

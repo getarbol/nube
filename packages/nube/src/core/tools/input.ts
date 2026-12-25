@@ -11,6 +11,7 @@ import {
   localDefinition,
   patternError,
   refersOutside,
+  schemasIn,
   standaloneSchema,
   walkSchema,
 } from '../schemas/bundle';
@@ -32,10 +33,6 @@ export interface ToolInputFault {
 
 /** The names the Anthropic API takes for a field of a tool input. */
 const FIELD_NAME = /^[a-zA-Z0-9_.-]{1,64}$/;
-/** The keywords that hold schemas by name, which a listing rewrites one by one. */
-const SCHEMA_MAPS = ['properties', 'patternProperties', '$defs'] as const;
-/** The keywords that hold one schema or a list of them. */
-const SCHEMA_SLOTS = ['anyOf', 'oneOf', 'allOf', 'items', 'additionalProperties', 'not'] as const;
 /** The keywords that say what a value is; a schema with none of them admits anything. */
 const SHAPES = ['type', 'enum', 'const', '$ref', 'anyOf', 'oneOf', 'allOf', 'not'] as const;
 /** What to write in place of a type JSON has no value for. */
@@ -92,27 +89,8 @@ const listedNode = (node: JsonSchema): JsonSchema => {
 };
 
 /** A copy of a schema with every schema below it, and then itself, as hosts read it best. */
-const listed = (schema: unknown): unknown => {
-  if (!isRecord(schema)) {
-    return schema;
-  }
-  const copy: JsonSchema = { ...schema };
-  for (const key of SCHEMA_MAPS) {
-    const children = schema[key];
-    if (isRecord(children)) {
-      copy[key] = Object.fromEntries(Object.entries(children).map(([name, child]) => [name, listed(child)]));
-    }
-  }
-  for (const key of SCHEMA_SLOTS) {
-    const children = schema[key];
-    if (Array.isArray(children)) {
-      copy[key] = children.map(listed);
-    } else if (isRecord(children)) {
-      copy[key] = listed(children);
-    }
-  }
-  return listedNode(copy);
-};
+const listed = (schema: unknown): unknown =>
+  isRecord(schema) ? listedNode({ ...schema, ...schemasIn(schema, listed) }) : schema;
 
 /** One field of a listed union: the one schema every member that declares it gives it, or each as a choice. */
 const fieldChoices = (schemas: readonly JsonSchema[]): JsonSchema => {

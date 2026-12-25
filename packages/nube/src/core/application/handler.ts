@@ -6,8 +6,7 @@
  * derives what it leaves out (its name, scope, effect and title) and runs it through the same execution
  * path as every other operation.
  */
-import { Type } from 'typebox';
-import type { Static, TObject, TProperties, TSchema } from 'typebox';
+import type { Static, TObject, TSchema } from 'typebox';
 
 import type { CreateArguments, ErrorDefinition, Failure, standardErrors } from '../errors/errors';
 import type { STANDARD_ERRORS } from '../errors/standard';
@@ -16,6 +15,8 @@ import type { FeatureName } from '../execution/features';
 import type { MeterFeature, OperationMeterInput } from '../execution/metering';
 import type { TokenPolicy } from '../identity/admission';
 import { refuse, refuseUnknownFields } from '../internal/checks';
+import { schemaOf } from '../schemas/contract';
+import type { SchemaOf, SchemaOrFields } from '../schemas/contract';
 import type { StaticDecode } from '../schemas/json-schema';
 import type { ApplicationBuilder } from './builder';
 import type { Exposure, Invocation, OperationShape } from './manifest';
@@ -92,29 +93,6 @@ export class OperationError<Code extends string = string> extends Error {
 /** The errors a declaration may answer, by code: each builds its error, with the data the code declares. */
 export type OperationErrors<Codes extends string> = {
   readonly [Code in Codes]: (...details: ErrorArguments<Code>) => OperationError<Code>;
-};
-
-/** A TypeBox type rather than a record of fields. */
-type TypeBoxType = { readonly '~kind': string } | { readonly '~unsafe': unknown };
-/** Whether a value is a TypeBox type rather than a record of fields. */
-const isTypeBoxType = (candidate: object): candidate is TSchema =>
-  '~kind' in candidate || '~unsafe' in candidate;
-/** A schema, or the fields of a strict object schema. */
-export type SchemaOrFields = TSchema | TProperties;
-/** The schema `input` or `output` stands for: itself, or the strict object of its fields. */
-export type SchemaOf<S> = S extends TypeBoxType ? S : S extends TProperties ? TObject<S> : never;
-/** The schema `input` or `output` stands for, as `SchemaOf` types it: no fields is an empty strict object. */
-const schemaOf = (declared: SchemaOrFields | undefined): TSchema => {
-  if (declared === undefined) {
-    return Type.Object({}, { additionalProperties: false });
-  }
-  if (!isTypeBoxType(declared)) {
-    return Type.Object(declared, { additionalProperties: false });
-  }
-  if ('type' in declared && declared.type === 'object' && !('additionalProperties' in declared)) {
-    return Type.With(declared, { additionalProperties: false });
-  }
-  return declared;
 };
 
 /** A field a declaration names, or none when it leaves the field out (its type parameter stays `never`). */
@@ -347,10 +325,11 @@ const declare = (helperName: 'defineHandler' | 'defineTool', contract: Declarati
     Object.keys(CONTRACT_FIELDS[helperName]),
     ' It also takes handler.'
   );
+  const events = options.events && schemaOf(options.events);
   const declaration = Object.freeze({
-    options: Object.freeze(options),
-    input: schemaOf(input),
-    output: schemaOf(output),
+    options: Object.freeze({ ...options, ...(events ? { events } : {}) }),
+    input: schemaOf(input ?? {}),
+    output: schemaOf(output ?? {}),
     handler: output === undefined ? async (args: never) => (await handler(args)) ?? {} : handler,
   });
   return declaration;
@@ -381,23 +360,47 @@ type RouteHandler<C, I, O, X> = [O] extends [infer Output]
   : never;
 /** Every key of a type, or of each member of a union. */
 type AnyKey<T> = T extends unknown ? keyof T : never;
+/** What a type holds in one key, or each member of a union that has it. */
+type FieldOf<T, K> = T extends unknown ? (K extends keyof T ? T[K] : never) : never;
+/** The rows of a list, or of each member of a union that is one. */
+type RowOf<T> = T extends readonly (infer Row)[] ? Row : never;
 /**
- * The fields of an object another does not declare. Symbols are no fields: what a Durable Object answers carries
- * `Symbol.dispose`, which JSON never sends.
+ * The fields of an answer that JSON sends. Symbols and methods are none: what a Durable Object answers carries
+ * `Symbol.dispose`, and an instance of a class its functions.
  */
-type ExtraFields<Answer, Declared> = unknown extends Answer | Declared
+type SentKey<Answer> = {
+  [K in keyof Answer & string]: Answer[K] extends (...args: never) => unknown ? never : K;
+}[keyof Answer & string];
+/** How many objects and lists deep the compiler looks into an answer. The check of each answer looks into them all. */
+type Depth = [1, 1, 1, 1, 1, 1, 1, 1];
+/**
+ * The fields of an answer its output does not declare, by their path: `ownerEmail`, or `data.ownerEmail` for one in the
+ * rows of a list. An object the output declares as something else is TypeScript's to report.
+ */
+type UndeclaredFields<Answer, Declared, Below extends readonly unknown[] = Depth> = unknown extends
+  | Answer
+  | Declared
   ? never
-  : Answer extends object
-    ? Exclude<Extract<keyof Answer, string>, AnyKey<Declared>>
-    : never;
-/** The fields of an answer its output does not declare: its own, or `data.ownerEmail` for one in the items of a list. */
-type UndeclaredFields<Answer, Declared> =
-  | ExtraFields<Answer, Declared>
-  | (Answer extends { data: readonly (infer Row)[] }
-      ? Declared extends { data: readonly (infer DeclaredRow)[] }
-        ? `data.${ExtraFields<Row, DeclaredRow>}`
+  : Below extends readonly [unknown, ...infer Rest]
+    ? Answer extends readonly (infer Row)[]
+      ? UndeclaredBelow<Row, RowOf<Declared>, Rest>
+      : Answer extends object
+        ? UndeclaredKeys<Answer, Extract<Declared, object>, Rest>
         : never
-      : never);
+    : never;
+/** `UndeclaredFields` of one object: its own, then those of the objects both it and its output hold. */
+type UndeclaredKeys<Answer extends object, Declared, Below extends readonly unknown[]> = [Declared] extends [
+  never,
+]
+  ? never
+  : | Exclude<SentKey<Answer>, AnyKey<Declared>>
+    | {
+        [K in SentKey<Answer>]: `${K}.${UndeclaredBelow<Answer[K], FieldOf<Declared, K>, Below>}`;
+      }[SentKey<Answer>];
+/** `UndeclaredFields` of what a field or a list holds. One declared as `object` alone says nothing of its own. */
+type UndeclaredBelow<Answer, Declared, Below extends readonly unknown[]> = [object] extends [Declared]
+  ? never
+  : UndeclaredFields<Answer, Declared, Below>;
 /** Refuses a handler that answers a field its output does not declare, which would answer `INTERNAL_ERROR`. */
 type OnlyDeclaredFields<H, O> = [O] extends [never]
   ? unknown

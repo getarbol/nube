@@ -7,6 +7,8 @@ import { Type } from 'typebox';
 import type { Static, TLiteral, TSchema, TObject, TProperties, TUnion } from 'typebox';
 
 import { isRecord, refuse, refuseMistake } from '../internal/checks';
+import { schemaOf } from '../schemas/contract';
+import type { SchemaOf } from '../schemas/contract';
 import { refuseMismatch } from '../schemas/issues';
 import type { SchemaKeywords } from '../schemas/json-schema';
 import { Value } from '../schemas/typebox';
@@ -38,7 +40,7 @@ export interface ErrorDefinition {
   retryable?: boolean;
   /** The seconds a client waits before retrying, sent as `Retry-After`. */
   retryAfter?: number;
-  /** The strict object schema of the failure's `data`; without one, its data is the empty object. */
+  /** What the failure's `data` holds, an object; without one, its data is the empty object. */
   dataSchema?: TObject<TProperties>;
   /**
    * Whether an HTTP answer carries the failure's `data`, declared in the OpenAPI document. Without it, the only data it
@@ -226,19 +228,24 @@ export interface ErrorLanguages {}
 type Translated = { readonly en: string } & { readonly [L in keyof ErrorLanguages]: string } & Readonly<
     Record<string, string>
   >;
-type Localized = Omit<ErrorDefinition, 'code' | 'message' | 'messages'> & {
+type Localized = Omit<ErrorDefinition, 'code' | 'message' | 'messages' | 'dataSchema'> & {
   /** The message for people: English, or English and its translations. It never carries request data. */
   message: ([keyof ErrorLanguages] extends [never] ? string : never) | Translated;
+  /** What the failure's `data` holds, as a route says what it answers: its fields, or a `t.Object`. */
+  dataSchema?: TObject<TProperties> | TProperties;
 };
 /** A localized message's English text, and its translations. */
 type English<M> = M extends string ? M : M extends { en: infer T extends string } ? T : string;
 type Translations<M> = M extends string ? { readonly en: M } : M;
+/** The object a definition says its data is, whether it gives its fields or the object. */
+type DataOf<E> = E extends { dataSchema: infer S } ? { dataSchema: SchemaOf<S> } : unknown;
 type Named<D extends Record<string, Localized>> = {
-  [K in keyof D]: Omit<D[K], 'message'> & {
-    code: K & string;
-    message: English<D[K]['message']>;
-    messages: Translations<D[K]['message']>;
-  } extends infer Def extends ErrorDefinition
+  [K in keyof D]: Omit<D[K], 'message' | 'dataSchema'> &
+    DataOf<D[K]> & {
+      code: K & string;
+      message: English<D[K]['message']>;
+      messages: Translations<D[K]['message']>;
+    } extends infer Def extends ErrorDefinition
     ? Def
     : never;
 };
@@ -263,18 +270,25 @@ export const defineErrors = <const D extends Record<string, Localized>>(
   return catalog(Object.fromEntries(entries) as WithoutReservedNames<Named<D>>);
 };
 
+/** A definition whose data admits what it declares and nothing else, as every object of a contract does. */
+const closedData = (definition: ErrorDefinition): ErrorDefinition =>
+  definition.dataSchema
+    ? { ...definition, dataSchema: schemaOf(definition.dataSchema) as TObject<TProperties> }
+    : definition;
+
 /**
  * An error catalog from complete definitions, each with its own code and one English message, beside the
  * standard errors; `defineErrors` builds one from localized messages. It throws a TypeError for a name the
  * standard errors or the catalog's members use, a code that is not uppercase words joined by underscores, a
- * repeated code, a status outside 400 to 599, or a `dataSchema` that is not a strict object.
+ * repeated code, a status outside 400 to 599, or a `dataSchema` that is no object.
  */
 export const catalog = <const D extends Record<string, ErrorDefinition>>(
   domain: WithoutReservedNames<D>,
   standard: StandardDefinitions = STANDARD
 ): DefinedErrors<D> => {
   // The type refuses these names already; a caller without types, or one that casts, is refused here.
-  const own = domain as D;
+  const stated = Object.entries(domain as D).map(([name, definition]) => [name, closedData(definition)]);
+  const own = Object.fromEntries(stated) as D;
   refuse(
     Object.keys(own).some((name) => Object.hasOwn(STANDARD, name) || Object.hasOwn(CATALOG_MEMBERS, name)),
     'Domain errors cannot replace framework errors or catalog members.'
@@ -291,12 +305,10 @@ export const catalog = <const D extends Record<string, ErrorDefinition>>(
       byCode.has(definition.code) || !Number.isInteger(status) || status < 400 || status > 599,
       'Error definitions require unique codes and failure statuses.'
     );
+    const dataSchema = definition.dataSchema as SchemaKeywords | undefined;
     refuse(
-      'dataSchema' in definition &&
-        definition.dataSchema &&
-        ((definition.dataSchema as SchemaKeywords).type !== 'object' ||
-          (definition.dataSchema as SchemaKeywords).additionalProperties !== false),
-      'Domain error data must be a strict object schema.'
+      dataSchema && (dataSchema.type !== 'object' || dataSchema.additionalProperties !== false),
+      `${definition.code}: dataSchema is an object that admits the fields it declares alone, such as { minutes: t.Integer() }.`
     );
     refuse(
       definition.publicData !== undefined && (definition.publicData !== true || !definition.dataSchema),

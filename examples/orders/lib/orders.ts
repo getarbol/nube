@@ -19,7 +19,7 @@ export const Order = t.Object(
     status: OrderStatus,
     placedAt: t.String({ format: 'date-time', description: 'When it was placed.' }),
   },
-  { additionalProperties: false, $id: 'Order' }
+  { $id: 'Order' }
 );
 export type Order = Static<typeof Order>;
 

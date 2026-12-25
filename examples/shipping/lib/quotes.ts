@@ -7,7 +7,7 @@ export const Quote = t.Object(
     carrier: t.String({ description: 'Who carries it.' }),
     cents: t.Integer({ description: 'What it costs, in cents.' }),
   },
-  { additionalProperties: false, $id: 'Quote' }
+  { $id: 'Quote' }
 );
 export type Quote = Static<typeof Quote>;
 

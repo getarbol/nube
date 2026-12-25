@@ -31,7 +31,7 @@ export const Note = t.Object(
     object: NoteId.object,
     title: t.String({ minLength: 1, maxLength: 120, description: 'The title shown to readers.' }),
   },
-  { $id: 'Note', additionalProperties: false }
+  { $id: 'Note' }
 );
 export type Note = Static<typeof Note>;
 export const CreateNote = t.Pick(Note, ['title']);
@@ -145,7 +145,8 @@ The contract types its handler, so write the contract first and answer plain lit
   as a `const note = { object: 'note' }`, is typed on its own: annotate it, `const note: Note = …`, or return it directly.
 - `'declare this field in output'` means the route answers a value and declares no `output`.
 - `'fields the output does not declare': "ownerEmail"` means the answer has a field `output` lacks, often a column of a
-  query's row. Declare it, or select the columns the caller needs. At run time it would be `INTERNAL_ERROR`.
+  query's row, and `"note.ownerEmail"` one inside it. Declare it, or select the columns the caller needs. At run time it
+  would be `INTERNAL_ERROR`.
 - `'declare the error in errors.ts first'` means the project's catalog lacks the code. A code that `errors` leaves out is
   not on the handler's `errors` either.
 

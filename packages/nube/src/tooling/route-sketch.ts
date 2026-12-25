@@ -87,7 +87,7 @@ const resourceModule = ({ prefix, schema }: Resource): string =>
     '/** What every route and tool answers. Add its fields here, each with a description. */',
     `export const ${schema} = t.Object(`,
     `  { id: ${schema}Id.schema, object: ${schema}Id.object },`,
-    `  { $id: '${schema}', additionalProperties: false }`,
+    `  { $id: '${schema}' }`,
     ');',
     `export type ${schema} = Static<typeof ${schema}>;`,
     '',

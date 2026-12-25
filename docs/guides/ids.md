@@ -53,7 +53,7 @@ The same kind names the resource and its lists. `NoteId.object` is the literal `
 ```ts
 export const Note = t.Object(
   { id: NoteId.schema, object: NoteId.object, title: t.String({ description: 'The title.' }) },
-  { $id: 'Note', additionalProperties: false }
+  { $id: 'Note' }
 );
 
 // routes/v1/notes/index.get.ts

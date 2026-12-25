@@ -15,7 +15,7 @@ const Greeting = t.Object(
     object: t.Literal('greeting', { description: 'Always "greeting".' }),
     message: t.String({ description: 'The greeting to display.' }),
   },
-  { additionalProperties: false, $id: 'Greeting' }
+  { $id: 'Greeting' }
 );
 const greetings = Array.from({ length: 100 }, (_, index) => {
   const number = String(index + 1).padStart(3, '0');

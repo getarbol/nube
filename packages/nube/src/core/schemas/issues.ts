@@ -34,33 +34,57 @@ export class SchemaValidationError extends TypeError {
   }
 }
 
-/** Field issues for TypeBox's errors, in their order. */
+/** The fields an error names one by one: each one missing, or one nothing declares. */
+const namedFields = (error: TLocalizedValidationError): { message: string; names: string[] } | undefined => {
+  switch (error.keyword) {
+    case 'required': {
+      return { message: 'must be present', names: error.params.requiredProperties };
+    }
+    case 'additionalProperties': {
+      return { message: 'must not be present', names: error.params.additionalProperties };
+    }
+    case 'unevaluatedProperties': {
+      return { message: 'must not be present', names: error.params.unevaluatedProperties.map(String) };
+    }
+    default: {
+      return undefined;
+    }
+  }
+};
+
+/** An error's issues: one for each field it names, or one for the value it refused. */
+const errorIssues = (error: TLocalizedValidationError): SchemaIssue[] => {
+  const path = pointerSegments(error.instancePath);
+  const fields = namedFields(error);
+  if (fields) {
+    const { message, names } = fields;
+    return names.map((name) => ({ code: 'invalid_input', message, path: [...path, name] }));
+  }
+  if (error.keyword === '~refine') {
+    return [{ code: 'custom', message: error.params.message, path }];
+  }
+  // A field nothing declares is refused twice: by the object that names it and by the `false` schema it met.
+  const isRepeated = error.keyword === 'boolean' && error.schemaPath.endsWith('Properties');
+  return isRepeated ? [] : [{ code: 'invalid_input', message: error.message, path }];
+};
+
+/**
+ * Whether an error only repeats the one before it. The members of an intersection say which fields they declare when they
+ * admit the value: when one refuses a field, every field is taken for one that none declares.
+ */
+const isEcho = (error: TLocalizedValidationError, before?: TLocalizedValidationError): boolean =>
+  error.keyword === 'unevaluatedProperties' &&
+  `${before?.instancePath}/`.startsWith(`${error.instancePath}/`);
+
+/** Field issues for TypeBox's errors, in their order: a refused union is one, without what refused each member. */
 export const schemaIssues = (errors: readonly TLocalizedValidationError[]): SchemaIssue[] => {
   const unions = errors
     .filter((error) => error.keyword === 'anyOf')
     .map(({ schemaPath }) => `${schemaPath}/anyOf/`);
-  const issues: SchemaIssue[] = [];
-  for (const error of errors) {
-    if (unions.some((union) => error.schemaPath.startsWith(union))) {
-      continue;
-    }
-    const path = pointerSegments(error.instancePath);
-    if (error.keyword === 'required') {
-      for (const name of error.params.requiredProperties) {
-        issues.push({ code: 'invalid_input', message: 'must be present', path: [...path, name] });
-      }
-    } else if (error.keyword === 'additionalProperties') {
-      for (const name of error.params.additionalProperties) {
-        issues.push({ code: 'invalid_input', message: 'must not be present', path: [...path, name] });
-      }
-    } else if (error.keyword === '~refine') {
-      issues.push({ code: 'custom', message: error.params.message, path });
-    } else if (!(error.keyword === 'boolean' && error.schemaPath.endsWith('/additionalProperties'))) {
-      // An unexpected property is refused twice, by `additionalProperties` and by its `false` schema.
-      issues.push({ code: 'invalid_input', message: error.message, path });
-    }
-  }
-  return issues;
+  return errors
+    .filter(({ schemaPath }) => !unions.some((union) => schemaPath.startsWith(union)))
+    .filter((error, index, told) => !isEcho(error, told[index - 1]))
+    .flatMap(errorIssues);
 };
 
 /**

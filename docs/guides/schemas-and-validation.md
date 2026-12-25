@@ -26,7 +26,7 @@ export const Note = t.Object(
     title: NoteColumns.properties.title,
     body: NoteColumns.properties.body,
   },
-  { $id: 'Note', additionalProperties: false }
+  { $id: 'Note' }
 );
 export const CreateNote = t.Pick(Note, ['title', 'body']);
 export const UpdateNote = t.Partial(CreateNote);
@@ -38,9 +38,8 @@ as `t.String({ format: 'date-time' })` and answer `toISOString()`. The [database
 the table and the function that turns a row into a `Note`.
 
 Use `CreateNote` directly as `input` or spread `CreateNote.properties` alongside
-another field. Nube closes the object in either form. Use `t.Omit` to remove fields
-from a projection. Give a single shape one `$id`. Two conflicting shapes with the same
-name stop the build.
+another field. Use `t.Omit` to remove fields from a projection. Give a single shape one
+`$id`. Two conflicting shapes with the same name stop the build.
 
 `nube check` reports a missing description on public fields. A tool that agents already use may have to keep its published
 texts as they are: `undescribedFields: true` in that operation says that its fields go undescribed on purpose. Input and output are
@@ -51,6 +50,20 @@ Lists (`ListQuery` and `List`), deletes (`Deleted(NoteId)`) and naming a schema 
 name without a `Schema` suffix that is also its `$id`, follow the [API conventions](../../.agents/skills/nube/references/conventions.md#names). The build refuses
 an operation whose schemas carry a `$id` that is not PascalCase, since the `$id` is the schema's component
 in OpenAPI and its type in every generated SDK.
+
+## What an object admits
+
+An object of a contract admits the fields it declares and no other, at any depth, with nothing to write for it. The rule is
+the same for `input`, `output`, `events` and the `dataSchema` of an error:
+
+- A field a caller invents answers `INVALID_INPUT`, whose pointer names it: `/note/ownerEmail`.
+- A column the output does not declare never reaches a caller. The type check names it where it is answered,
+  `'fields the output does not declare': "note.ownerEmail"`; past it, the call answers `INTERNAL_ERROR` and
+  [the log says where](observability.md).
+
+An object that admits other fields says so with `additionalProperties`: `true`, or the schema of their values. The compiler
+does not see that option, so answer such an object as its `Static` type. One whose keys are the caller's own is a
+`t.Record(t.String(), value)`.
 
 ## Shared schemas
 

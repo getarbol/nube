@@ -4,7 +4,7 @@
  */
 import { expect, it } from 'vite-plus/test';
 
-import { defineHandler, defineTool, List, t } from '../../src/index';
+import { defineHandler, defineTool, List, Nullable, t } from '../../src/index';
 
 const Note = t.Object(
   { id: t.String(), object: t.Literal('note'), title: t.String(), pinned: t.Optional(t.Boolean()) },
@@ -91,6 +91,25 @@ it('refuses an answer its output does not declare, which would be a 500', () => 
       return { object: 'list', hasMore: false, data: rows };
     },
   });
+  const extraInMap = defineHandler({
+    ...contract,
+    output: { byId: t.Record(t.String(), Note) },
+    // @ts-expect-error -- `byId.….secret`: a row under each key.
+    handler: ({ input }) => {
+      const row = { id: input.noteId, object: 'note' as const, title: '', secret: 1 };
+      return { byId: Object.fromEntries([[row.id, row]]) };
+    },
+  });
+  const extraBelow = defineHandler({
+    ...contract,
+    output: { found: t.Object({ note: Nullable(Note), related: t.Array(t.Object({ note: Note })) }) },
+    // @ts-expect-error -- `found.related.note.secret` and `found.note.secret`: a row inside what the route answers.
+    async handler({ input }) {
+      const row = { id: input.noteId, object: 'note' as const, title: '', secret: 1 };
+      const note = await Promise.resolve(input.noteId ? row : null);
+      return { found: { note, related: [{ note: row }] } };
+    },
+  });
   const literal = defineHandler({
     ...contract,
     output: Note,
@@ -103,13 +122,24 @@ it('refuses an answer its output does not declare, which would be a 500', () => 
     handler: ({ input }) => ({ id: input.noteId }),
   });
   expect(
-    [wrong, extra, extraRow, extraInList, literal, undeclared].every(
+    [wrong, extra, extraRow, extraInList, extraInMap, extraBelow, literal, undeclared].every(
       ({ handler }) => typeof handler === 'function'
     )
   ).toBe(true);
 });
 
-it('takes an answer the compiler cannot see into, and one that carries symbols', () => {
+/** The JSON type database clients generate, which holds itself. */
+type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+/** A value of a class, of which JSON sends the fields. */
+class Price {
+  readonly amount = 5;
+  readonly currency = 'COP';
+  format() {
+    return `${this.amount} ${this.currency}`;
+  }
+}
+
+it('takes an answer the compiler cannot see into, and one that carries what JSON never sends', () => {
   const parsed = defineHandler({
     ...contract,
     output: Note,
@@ -133,6 +163,17 @@ it('takes an answer the compiler cannot see into, and one that carries symbols',
     output: Note,
     handler: ({ input }) => ({ id: input.noteId, object: 'note', title: '', [Symbol.dispose]: () => {} }),
   });
+  const settings = { theme: 'dark', tabs: ['notes'] } as Json;
+  const open = defineHandler({
+    ...contract,
+    output: { settings: t.Unsafe<Json>({}), meta: t.Unsafe<object>({ type: 'object' }) },
+    handler: ({ input }) => ({ settings, meta: { read: input.noteId } }),
+  });
+  const instance = defineHandler({
+    ...contract,
+    output: { price: t.Object({ amount: t.Number(), currency: t.String() }) },
+    handler: () => ({ price: new Price() }),
+  });
   const refused = defineHandler({
     ...contract,
     output: Note,
@@ -140,9 +181,8 @@ it('takes an answer the compiler cannot see into, and one that carries symbols',
       throw errors.FORBIDDEN();
     },
   });
-  expect([parsed, optional, disposable, refused].every(({ handler }) => typeof handler === 'function')).toBe(
-    true
-  );
+  const declarations = [parsed, optional, disposable, open, instance, refused];
+  expect(declarations.every(({ handler }) => typeof handler === 'function')).toBe(true);
 });
 
 it('refuses what a contract leaves out, misspells or never declared', () => {

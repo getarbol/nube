@@ -43,6 +43,36 @@ describe('defineErrors', () => {
     expect(() => defineErrors({ notFound: { status: 404, message: 'Mine.' } } as never)).toThrow(TypeError);
   });
 
+  it('takes the fields of its data as a route takes those of its output, and admits no other', () => {
+    const errors = defineErrors({
+      NOTE_LOCKED: {
+        status: 409,
+        message: 'The note is locked.',
+        dataSchema: { minutes: t.Integer(), by: t.Optional(t.Object({ name: t.String() })) },
+      },
+      NOTE_BUSY: {
+        status: 409,
+        message: 'Somebody edits the note.',
+        dataSchema: t.Object({ minutes: t.Integer() }),
+      },
+    });
+    expect(errors.NOTE_LOCKED.create({ minutes: 5, by: { name: 'Ana' } }).data).toEqual({
+      minutes: 5,
+      by: { name: 'Ana' },
+    });
+    // @ts-expect-error -- `minutes` is a number.
+    expect(() => errors.NOTE_LOCKED.create({ minutes: 'five' })).toThrow(/minutes must be integer/);
+    const person = { name: 'Ana', email: 'ana@example.test' };
+    expect(() => errors.NOTE_LOCKED.create({ minutes: 5, by: person })).toThrow(
+      'NOTE_LOCKED was given data its dataSchema does not declare: /by/email must not be present.'
+    );
+    expect(() => errors.NOTE_BUSY.create({ minutes: 5, ...person })).toThrow(/name must not be present/);
+    const list = { status: 409, message: 'Busy.', dataSchema: t.Array(t.String()) };
+    expect(() => defineErrors({ NOTE_BUSY: list as never })).toThrow(
+      'NOTE_BUSY: dataSchema is an object that admits the fields it declares alone, such as { minutes: t.Integer() }.'
+    );
+  });
+
   it('says which field of its data an error was given wrong, and which answer it does not define', () => {
     const errors = defineErrors({
       NOTE_LOCKED: {

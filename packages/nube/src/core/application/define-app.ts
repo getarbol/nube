@@ -490,10 +490,6 @@ const checkOperationContract = (
     `Operation "${name}": input and output are strict objects or unions of strict objects; the input of a GET or of a byte body is one strict object, whose fields travel in the query string. ${safety}`
   );
   refuse(
-    looseRecord(op.input) || looseRecord(op.output),
-    `Operation "${name}": a record whose keys follow a pattern takes additionalProperties: false, t.Record(key, value, { additionalProperties: false }), or a key outside the pattern passes unchecked.`
-  );
-  refuse(
     !admits(Task, op.task),
     `Operation "${name}": task is true or { ttlMs }, a positive integer of milliseconds up to a day.`
   );
@@ -617,28 +613,6 @@ export const checkMcpResourceNames = (mcp: Pick<McpConfiguration, 'guides' | 'sk
     );
     taken.add(name);
   }
-};
-
-/** The key patterns of `t.Record(t.String(), value)`, which every key matches, so every value is checked. */
-const ANY_KEYS: ReadonlySet<string> = new Set(['^.*$', '^(.*)$']);
-
-/** Whether a schema holds, at any depth, a record whose keys follow a pattern but that admits other keys. */
-const looseRecord = (schema: unknown): boolean => {
-  if (!schema || typeof schema !== 'object') {
-    return false;
-  }
-  const node = schema as Record<string, unknown>;
-  const patterns = node.patternProperties;
-  if (
-    patterns &&
-    typeof patterns === 'object' &&
-    node.additionalProperties !== false &&
-    Object.keys(patterns).some((pattern) => !ANY_KEYS.has(pattern))
-  ) {
-    return true;
-  }
-  // An array's values are its items.
-  return Object.values(node).some(looseRecord);
 };
 
 /** A strict object (`additionalProperties: false`), or, when `unions` is true, a union of strict objects. */

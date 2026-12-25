@@ -60,7 +60,7 @@ A schema marks a field with `secret: true`:
 input: {
   username: t.String(),
   password: t.String({ secret: true }),
-  logins: t.Array(t.Object({ user: t.String(), totpSecret: t.String({ secret: true }) }, { additionalProperties: false })),
+  logins: t.Array(t.Object({ user: t.String(), totpSecret: t.String({ secret: true }) })),
 },
 ```
 

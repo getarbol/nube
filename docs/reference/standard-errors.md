@@ -39,13 +39,13 @@ answered as `errors`, declared in the OpenAPI document and read by `ClientError.
 
 ```ts
 // errors.ts
-import { defineErrors, FieldIssues, t } from '@arbol-ai/nube';
+import { defineErrors, FieldIssues } from '@arbol-ai/nube';
 
 export default defineErrors({
   INVOICE_INCOMPLETE: {
     status: 422,
     message: 'The invoice is not complete.',
-    dataSchema: t.Object({ issues: FieldIssues }, { additionalProperties: false }),
+    dataSchema: { issues: FieldIssues },
   },
 });
 ```
@@ -67,7 +67,7 @@ to go on, such as the choices it can still take:
 SLOT_TAKEN: {
   status: 409,
   message: 'Somebody took that time.',
-  dataSchema: t.Object({ next: t.Array(t.String({ format: 'date-time' }), { maxItems: 5 }) }, { additionalProperties: false }),
+  dataSchema: { next: t.Array(t.String({ format: 'date-time' }), { maxItems: 5 }) },
   publicData: true,
 },
 ```

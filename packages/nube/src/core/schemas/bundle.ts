@@ -27,6 +27,52 @@ const SCHEMA_MAPS = {
 } as const;
 /** The keywords that hold a list of schemas, each one choice. */
 const SCHEMA_LISTS = ['anyOf', 'oneOf', 'allOf'] as const;
+/** The keywords that hold one schema, or a list of them. */
+const SCHEMA_SLOTS = [...SCHEMA_LISTS, 'items', 'prefixItems', 'additionalProperties', 'not'] as const;
+
+/** The pattern of a key that is any text. TypeBox writes `^.*$`, which leaves out a key with a line break. */
+export const ANY_KEY = '';
+
+/** The pattern of a map's keys and what each holds: a map is an object whose fields have no names of their own. */
+export const mapOf = (node: JsonSchema): [pattern: string, held: unknown] | undefined => {
+  const patterns = isRecord(node.patternProperties) ? Object.entries(node.patternProperties) : [];
+  return patterns.length === 1 && node.properties === undefined ? patterns[0] : undefined;
+};
+
+/** The schemas a keyword holds, a list or one for each name, each as `change` leaves it: the same value when none did. */
+const changedSchemas = (
+  held: unknown[] | JsonSchema,
+  change: (schema: unknown, name: string) => unknown
+): unknown[] | JsonSchema => {
+  const before = Object.entries(held);
+  const after = before.map(([name, schema]): [string, unknown] => [name, change(schema, name)]);
+  if (after.every(([, schema], index) => schema === before[index]?.[1])) {
+    return held;
+  }
+  return Array.isArray(held) ? after.map(([, schema]) => schema) : Object.fromEntries(after);
+};
+
+/**
+ * The keywords of a node below which `change` changed a schema, each with what it now holds. `change` takes every schema
+ * directly below the node, the keyword that holds it and its name there; one it answers as it was stays as it is.
+ */
+export const schemasIn = (
+  node: JsonSchema,
+  change: (schema: unknown, keyword: string, name?: string) => unknown
+): JsonSchema => {
+  const changed = [...Object.keys(SCHEMA_MAPS), ...SCHEMA_SLOTS].flatMap((keyword) => {
+    const held = node[keyword];
+    if (!isRecord(held) && !Array.isArray(held)) {
+      return [];
+    }
+    const holdsSeveral = Array.isArray(held) || keyword in SCHEMA_MAPS;
+    const after = holdsSeveral
+      ? changedSchemas(held, (schema, name) => change(schema, keyword, name))
+      : change(held, keyword);
+    return after === held ? [] : [[keyword, after] as const];
+  });
+  return Object.fromEntries(changed);
+};
 
 /** A schema, or the definition under its listing's `$defs` that its local `$ref` names. */
 export const localDefinition = (node: JsonSchema, listing: JsonSchema): JsonSchema => {

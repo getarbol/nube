@@ -109,10 +109,7 @@ import type { Static } from '@arbol-ai/nube';
 export const ReminderId = defineId('reminder');
 
 /** A message of the reminders queue: the reminder to deliver and its organization. */
-export const ReminderMessage = t.Object(
-  { organizationId: OrganizationId, reminderId: ReminderId.schema },
-  { additionalProperties: false }
-);
+export const ReminderMessage = t.Object({ organizationId: OrganizationId, reminderId: ReminderId.schema });
 export type ReminderMessage = Static<typeof ReminderMessage>;
 
 declare global {

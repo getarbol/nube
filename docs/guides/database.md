@@ -173,15 +173,12 @@ export const Note = t.Object(
     title: NoteColumns.properties.title,
     createdAt: t.String({ format: 'date-time', description: 'When the note was written.' }),
   },
-  { $id: 'Note', additionalProperties: false }
+  { $id: 'Note' }
 );
 export type Note = Static<typeof Note>;
 
 /** What creating a note takes. */
-export const CreateNote = t.Object(
-  { title: NoteColumns.properties.title },
-  { $id: 'CreateNote', additionalProperties: false }
-);
+export const CreateNote = t.Object({ title: NoteColumns.properties.title }, { $id: 'CreateNote' });
 export type CreateNote = Static<typeof CreateNote>;
 
 /** The note a row stores. */

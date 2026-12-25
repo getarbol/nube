@@ -66,7 +66,7 @@ export const Claim = t.Object(
     billedMinor: t.Integer({ minimum: 0, description: 'The billed amount, in cents.' }),
     submittedAt: t.String({ format: 'date-time', description: 'When the claim was submitted.' }),
   },
-  { $id: 'Claim', additionalProperties: false }
+  { $id: 'Claim' }
 );
 export type Claim = Static<typeof Claim>;
 ```

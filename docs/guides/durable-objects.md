@@ -42,7 +42,7 @@ export const Booking = t.Object(
     guestRef: GuestRef,
     bookedAt: t.String({ format: 'date-time', description: 'When the slot was booked.' }),
   },
-  { $id: 'Booking', additionalProperties: false }
+  { $id: 'Booking' }
 );
 /** One slot of a day, booked for a guest. */
 export type Booking = Static<typeof Booking>;

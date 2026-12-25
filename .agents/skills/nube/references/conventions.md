@@ -108,8 +108,9 @@ outlasts the wait. A route with no `output` answers `{}`.
 
 ### Body
 
-- One JSON object, sent as `application/json`, with `additionalProperties: false`. Another media
-  type answers `UNSUPPORTED_MEDIA_TYPE` (415); an empty body with no content type is `{}`.
+- One JSON object, sent as `application/json`. Every object of a contract admits the fields it declares and no
+  other, at any depth: write no `additionalProperties: false`, and `additionalProperties: true` on one that admits
+  others. Another media type answers `UNSUPPORTED_MEDIA_TYPE` (415); an empty body with no content type is `{}`.
 - A body over `maxBodyBytes`, or the application's limit, answers `REQUEST_TOO_LARGE` (413). An
   upload sets `http: { body: 'bytes' }` and calls `body.read()`. Its other fields travel in the query
   string, or in the header `http.headers` names for one, and read as a GET's do.

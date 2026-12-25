@@ -239,7 +239,7 @@ const EnabledFeatures = t.Object(
       description: "The features the caller's organization has enabled.",
     }),
   },
-  { additionalProperties: false, $id: 'EnabledFeatures' }
+  { $id: 'EnabledFeatures' }
 );
 
 export default defineHandler({

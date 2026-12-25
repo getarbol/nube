@@ -49,8 +49,6 @@ export type {
   OperationErrors,
   PreparedContext,
   RouteBody,
-  SchemaOf,
-  SchemaOrFields,
   ToolDeclaration,
   ToolOptions,
 } from './core/application/handler';
@@ -58,6 +56,7 @@ export type {
 // Schemas: TypeBox as `t`, the validators and the schemas services share.
 export { Type, Type as t } from 'typebox';
 export type { Static, TSchema } from 'typebox';
+export type { SchemaOf, SchemaOrFields } from './core/schemas/contract';
 export type { SchemaKeywords } from './core/schemas/json-schema';
 export { EmptyInput, OrganizationId, Uuid } from './schemas';
 export { defineId } from './core/schemas/ids';
