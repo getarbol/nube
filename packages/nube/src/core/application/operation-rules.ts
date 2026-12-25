@@ -28,6 +28,8 @@ import type { OperationShape } from './manifest';
 /** What the rules of one operation read of its application. */
 export interface OperationApplication {
   namespace: string;
+  /** What each field of an operation takes, as `operationFields()` builds it once for all of them. */
+  fields: ReturnType<typeof operationFields>;
   errors: ErrorCatalog;
   access: AccessConfig | undefined;
   /** The features `features.ts` declares, if any. */
@@ -63,7 +65,7 @@ export const meterFeature = () => t.String({ pattern: '^[A-Za-z][\\w.:-]{0,63}$'
  * What each field of an operation takes. One with no words is a schema or a scope, with rules of its own below, or what
  * its file and its binding give it. It is a function so that a deployed Worker, which checks nothing, never builds it.
  */
-const operationFields = () =>
+export const operationFields = () =>
   ({
     title: text("a short name for people, such as 'List notes'"),
     description: text('a sentence that says what the operation does, for people and agents'),
@@ -261,12 +263,10 @@ const checkScopes = (
 
 /** An operation's `errors`: domain codes of the catalog. */
 const checkFailures = (name: string, op: OperationShape, errors: ErrorCatalog): void => {
-  const domainCodes = new Set(
-    Object.values(errors.definitions)
-      .map(({ code }) => code)
-      .filter((code) => !STANDARD_CODES.has(code))
+  const definitions = Object.values(errors.definitions);
+  const unknown = op.errors?.find(
+    (code) => STANDARD_CODES.has(code) || !definitions.some((definition) => definition.code === code)
   );
-  const unknown = op.errors?.find((code) => !domainCodes.has(code));
   refuse(
     unknown !== undefined,
     `Operation "${name}": ${unknown} is not an error of errors.ts. Declare it there; the standard ones are allowed without listing them.`
@@ -517,12 +517,12 @@ const checkMeter = (
 
 /** Every rule one operation keeps. Its fields and its schemas come first: the rest read them. */
 export const checkOperation = (name: string, op: OperationShape, application: OperationApplication): void => {
-  const { errors, features, access, claimed, meter } = application;
+  const { fields, errors, features, access, claimed, meter } = application;
   refuse(
     !/^[a-z][a-zA-Z0-9]{0,99}$/.test(name),
     `Operation "${name}": the name of an operation is camelCase, up to 100 letters and digits, such as operationId: 'listNotes'.`
   );
-  refuseWrongFields(`Operation "${name}"`, op, operationFields());
+  refuseWrongFields(`Operation "${name}"`, op, fields);
   checkBinary(name, op);
   checkSchemas(name, op);
   checkScopes(name, op, application);

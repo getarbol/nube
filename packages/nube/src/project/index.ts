@@ -61,7 +61,10 @@ export const createProjectWorker = <E, C, O extends Record<string, OperationShap
     http: { method: 'GET' as const, path },
     handler,
   }));
-  createHttpRouteResolver([...Object.values(app.operations), ...sockets]);
+  // The dispatcher routes the operations. Here a router only refuses a socket at the address of one.
+  if (sockets.length) {
+    createHttpRouteResolver([...Object.values(app.operations), ...sockets]);
+  }
   const upgrades = createHttpRouteResolver(sockets);
   const base = options.http?.basePath ?? '/api';
   /** The project's socket a WebSocket upgrade below the base path asks for, or null. */

@@ -18,7 +18,7 @@ import { refuseWrongFields } from '../schemas/declaration';
 import { holdsSecrets } from '../schemas/secrets';
 import { Value } from '../schemas/typebox';
 import type { AppManifest, McpConfiguration, OperationShape } from './manifest';
-import { byteLimit, checkOperation, meterFeature } from './operation-rules';
+import { byteLimit, checkOperation, meterFeature, operationFields } from './operation-rules';
 
 /** Whether an icon is a path on the origin or an HTTPS URL, without credentials or a fragment. */
 const isIcon = (icon: string): boolean => {
@@ -143,6 +143,7 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   const claimed = { routes: new Set<string>(), tools: new Map<string, OperationShape[]>() };
   const application = {
     namespace,
+    fields: operationFields(),
     errors,
     access,
     features,

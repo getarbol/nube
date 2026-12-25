@@ -2,7 +2,7 @@
  * `@arbol-ai/nube/http-paths`: versioned route templates, path parameter decoding, and the router that
  * matches a request to exactly one operation, on rou3's route tree.
  */
-import { addRoute, createRouter, findRoute, routesOverlap } from 'rou3';
+import { addRoute, createRouter, findRoute } from 'rou3';
 
 import { refuse } from '../internal/checks';
 
@@ -123,32 +123,25 @@ interface Template<D> {
   route: Route<D>;
   /** Its segments after the leading slash. */
   segments: readonly string[];
-  /** Its rou3 pattern: `/v1/notes/:noteId`. */
-  pattern: string;
 }
-/** Two templates of one method that match a common path, in the order a refusal names them. */
-const overlapping = <D>(left: Template<D>, right: Template<D>): [Template<D>, Template<D>] | undefined => {
-  if (left.segments.length !== right.segments.length || !routesOverlap(left.pattern, right.pattern)) {
-    return undefined;
-  }
-  for (let index = left.segments.length - 1; index >= 0; index -= 1) {
-    const leftFixed = !left.segments[index]?.startsWith('{');
-    if (leftFixed !== !right.segments[index]?.startsWith('{')) {
-      return leftFixed ? [left, right] : [right, left];
-    }
-  }
-  return [left, right];
-};
-/** Refuses two templates of one method that could match the same path. */
+/** Whether a segment of a template is a parameter, `{noteId}`, which takes any value. */
+const isParameter = (segment = ''): boolean => segment.startsWith('{');
+/** Whether two templates match a common path. Almost every pair differs in the name of its resource, which settles it. */
+const overlap = <D>({ segments }: Template<D>, other: Template<D>): boolean =>
+  segments.length === other.segments.length &&
+  segments.every((segment, index) => {
+    const beside = other.segments[index];
+    return segment === beside || isParameter(segment) || isParameter(beside);
+  });
+/** Refuses two templates of one method that could match the same path. A Worker compares every pair as it starts. */
 const refuseOverlaps = <D extends HttpRouteDefinition>(templates: readonly Template<D>[]): void => {
-  const pairs = templates.flatMap((template, index) =>
-    templates.slice(0, index).map((other) => overlapping(other, template))
-  );
-  const pair = pairs.find((overlap) => overlap !== undefined);
-  if (pair) {
-    throw new TypeError(
-      `Ambiguous overlapping operation path templates: ${routeName(pair[0].route)} and ${routeName(pair[1].route)}`
-    );
+  for (const [index, template] of templates.entries()) {
+    const other = templates.slice(0, index).find((earlier) => overlap(earlier, template));
+    if (other) {
+      throw new TypeError(
+        `Ambiguous overlapping operation path templates: ${routeName(other.route)} and ${routeName(template.route)}`
+      );
+    }
   }
 };
 /** A matched route: its definition, its path template and its decoded path parameters. */
@@ -199,9 +192,8 @@ export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
       throw new TypeError(`Ambiguous operation path templates: ${routeName(same)} and ${routeName(route)}`);
     }
     shapes.set(shape, route);
-    const template: Template<D> = { route, segments, pattern: path.replaceAll(/\{(\w+)\}/g, ':$1') };
-    templates.set(method, [...(templates.get(method) ?? []), template]);
-    addRoute(router, method, template.pattern, route);
+    templates.set(method, [...(templates.get(method) ?? []), { route, segments }]);
+    addRoute(router, method, path.replaceAll(/\{(\w+)\}/g, ':$1'), route);
   }
   for (const declared of templates.values()) {
     refuseOverlaps(declared);

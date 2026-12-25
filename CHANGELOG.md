@@ -192,6 +192,11 @@ production, with no network. See [Testing](.agents/skills/nube/references/testin
 Changed, `app/routeTree.gen.ts` stays as TanStack Router writes it, unformatted: formatting it took longer than writing it, in
 `nube prepare`, in each build and each time `vp dev` found a page. The committed file changes once, the next time it is written.
 
+Changed, a Worker starts sooner: about 60 ms with 1,000 operations and 5 ms with 100, of the second of CPU Cloudflare gives it. It
+built its router twice, the second time to look for a WebSocket at the address of a route in a project with none, and compared the
+templates of its routes in a slower way. What `.build()` checks takes half the time, 230 ms in place of 460 with 1,000 operations: in
+`nube check`, each time the Worker of `vp dev` starts, and in each file of tests.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,
