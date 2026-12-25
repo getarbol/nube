@@ -384,6 +384,9 @@ written: the hash turned it off.
 
 Fixed, the build of a web app no longer prints a warning about `output.codeSplitting.groups[2]`, which was Nube's own.
 
+Fixed, the MCP server card and the OAuth client document answer `304` to a caller that has the current copy when its tag is weak, as
+Cloudflare makes it when it compresses an answer, or comes in a list. They compared it as text.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

@@ -8,6 +8,7 @@ import { isPublishedOperation, operationScopes } from '../application/manifest';
 import type { AppManifest, OperationShape } from '../application/manifest';
 import { standardErrors } from '../errors/errors';
 import type { Failure } from '../errors/errors';
+import { hasCurrentCopy } from '../http/entity-tags';
 import type { NativePaths, Transports } from '../http/routes';
 import { mcpAudience } from '../identity/admission';
 import { protectedResourceMetadata } from '../identity/oauth';
@@ -156,7 +157,7 @@ const publicDocument = (request: Request, { body, etag }: PublicText, type: stri
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers });
   }
-  if (request.headers.get('if-none-match') === etag) {
+  if (hasCurrentCopy(request, etag)) {
     return new Response(null, { status: 304, headers });
   }
   headers.set('content-type', type);
