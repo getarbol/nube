@@ -90,6 +90,8 @@ Follow an address that comes from outside the code, such as the `returnTo` of a 
   with a 200. Load a heavy component with React's `lazy`.
 - Give no `max-age` to `/assets/*` in `public/_headers`: the build writes a rule per file and refuses that one, which would
   also keep the HTML that answers for a file of another version.
+- Leave Vite's `chunkImportMap` off unless a measured download asks for it, and read the web apps guide first:
+  a file can keep its name with other contents.
 - The app's headers come from `public/_headers`, which applies to asset responses only. Add your
   identity provider's origin to `connect-src` when the app signs people in.
 

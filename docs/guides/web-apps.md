@@ -402,13 +402,37 @@ next page, its styles or a `lazy` component. Cloudflare answers `index.html` in 
 `reloadIfReplaced`, of `@arbol-ai/nube/client`, to the router as its `defaultOnCatch`.
 
 It asks the site which files it serves now. When they are others, it loads the app again at the same address, once, and the person
-sees the page they asked for. In the current version, or without a network, the error stays in view, so a fault of your own never
-becomes a page that reloads forever.
+sees the page they asked for. In the current version, or when the site does not answer, it does nothing and the error stays in view,
+so a fault of your own never becomes a page that reloads forever. For a script that is missing TanStack Router may reload once by
+itself, and without a network the person then sees the browser's own page.
 
 - The router calls `defaultOnCatch` only beside a `defaultErrorComponent`, or in a route with its own `errorComponent`. The page that
   failed has left the screen by then, so nothing written in it is lost. Text written outside the pages, such as in `__root.tsx`, is.
 - To report the error too, call it from a function of yours: `(error) => { report(error); reloadIfReplaced(); }`.
 - The router does not see an `import()` of your own, such as one in a click. Call it where you catch that one.
+
+### Keep the files that a deployment did not change
+
+A file's name is its content's hash, and it holds the names of the files it imports. A change in one therefore renames those that
+import it, up to the entry, and a visitor downloads them all again. Vite can keep those names in
+[an import map](https://vite.dev/config/build-options#build-chunkimportmap) in `index.html` instead, so only what changed is
+downloaded. Nube leaves it off, and works with it on:
+
+```ts
+// nube.config.ts
+vite: { build: { chunkImportMap: true } },
+```
+
+It is off because a file can keep its name with other contents, and a browser keeps the old ones for a year. In Vite 8.4.4 it
+happens when a package that was loaded with `import()` becomes part of the first page: the page that loads it asks for a stylesheet
+that is gone. Vite before 8.3.5 does it in more cases. Before you turn it on, and each time you do that to a package, compare two
+builds. A file of the same name must be the same, so this prints nothing:
+
+```sh
+diff -rq before/assets after/assets | grep '^Files'
+```
+
+Import maps do not apply inside a web worker, so try each one you have. Safari has them from 16.4.
 
 ## Response headers
 
