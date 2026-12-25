@@ -197,6 +197,9 @@ built its router twice, the second time to look for a WebSocket at the address o
 templates of its routes in a slower way. What `.build()` checks takes half the time, 230 ms in place of 460 with 1,000 operations: in
 `nube check`, each time the Worker of `vp dev` starts, and in each file of tests.
 
+Changed, the lint preset and a new workspace no longer say `options: { typeAware: false }`, which is what oxlint does when nobody
+says anything. A project that repeats it in a `lint` of its own can take it out.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

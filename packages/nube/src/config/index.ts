@@ -39,7 +39,7 @@ const presets = async (): Promise<Pick<UserConfig, 'fmt' | 'lint'>> => {
       import('@arbol-ai/nube/oxfmt'),
       import('@arbol-ai/nube/oxlint'),
     ]);
-    return { fmt, lint: { ...lint, options: { typeAware: false } } };
+    return { fmt, lint };
   } catch (error) {
     // Only a missing optional peer leaves the defaults: a preset that fails otherwise would silently drop the
     // guardrails it enforces.

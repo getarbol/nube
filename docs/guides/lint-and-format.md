@@ -25,8 +25,8 @@ in an existing project. Preserve commit guards and ignore the generated `.vite-h
 `defineConfig` in `nube.config.ts` puts the presets in the configuration that `vp check`, `vp lint` and
 `vp fmt` read, without loading the project's Vite plugins:
 
-- `lint`: `@arbol-ai/nube/oxlint`, without type-aware rules (`options: { typeAware: false }`), since
-  `tsc` checks the types in `vp run typecheck`.
+- `lint`: `@arbol-ai/nube/oxlint`. oxlint runs its type-aware rules only when `options: { typeAware: true }`
+  asks for them, and `tsc` checks the types in `vp run typecheck`.
 - `fmt`: `@arbol-ai/nube/oxfmt`.
 
 Each one applies unless the project sets its own under `vite`: a configuration with its own `vite.lint` keeps
@@ -149,7 +149,6 @@ export default defineConfig({
     lint: {
       extends: [lint, react],
       ignorePatterns: [...lint.ignorePatterns, 'app/generated/**'],
-      options: { typeAware: false },
     },
     fmt: { ...fmt, ignorePatterns: [...fmt.ignorePatterns, 'app/generated/**'] },
   },

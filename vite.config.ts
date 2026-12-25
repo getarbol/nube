@@ -32,7 +32,5 @@ export default defineConfig({
         },
       },
     ],
-    // Keep the established lint policy; TypeScript checks every workspace through the root check task.
-    options: { typeAware: false },
   },
 });

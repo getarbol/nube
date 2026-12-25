@@ -5,6 +5,6 @@ import { defineConfig } from 'vite-plus';
 /** One lint, one format and one commit check for every app and package. Each app has a nube.config.ts of its own. */
 export default defineConfig({
   fmt,
-  lint: { ...lint, options: { typeAware: false } },
+  lint,
   staged: { '*': 'vp check --fix' },
 });
