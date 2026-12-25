@@ -1,10 +1,17 @@
 /** These callbacks run after the transport has classified a bearer token. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
+import { defineAuth } from '../../src';
 import { apiKey } from '../../src/api-key';
 import { authJwt, principalOf } from '../../src/auth-jwt';
-import { checkTokenPolicy, createTokenAuthorization, isIssuerToken } from '../../src/core/identity/admission';
+import {
+  checkTokenPolicy,
+  createTokenAuthorization,
+  isIssuerToken,
+  refusalReason,
+} from '../../src/core/identity/admission';
 import type { TokenPolicy } from '../../src/core/identity/admission';
+import type { TokenPrincipal } from '../../src/core/identity/principal';
 
 const caller = {
   actorId: 'reader',
@@ -32,8 +39,8 @@ describe('API key grants', () => {
     const context = { env: {} };
     vi.useFakeTimers();
     try {
-      const grant = await admit('one', context);
-      grant?.scopes.push('notes:notes:write');
+      const grant = (await admit('one', context)) as TokenPrincipal;
+      grant.scopes.push('notes:notes:write');
       expect(await admit('one', context)).toEqual({ ...caller, credential: 'api_key' });
       expect(verify).toHaveBeenCalledTimes(1);
       await admit('one', { env: {} });
@@ -53,15 +60,17 @@ describe('API key grants', () => {
     expect(await apiKey({ verify: () => machine })('one', context)).toMatchObject({ credential: 'machine' });
   });
 
-  it('never caches a denial or a provider failure', async () => {
+  it('never caches a denial, a refusal with its reason or a provider failure', async () => {
     const verify = vi
       .fn()
       .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ refused: 'revoked' })
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue(caller);
     const admit = apiKey({ cacheTtlMs: 100, verify });
     const context = { env: {} };
     expect(await admit('one', context)).toBeNull();
+    expect(await admit('one', context)).toEqual({ refused: 'revoked' });
     await expect(admit('one', context)).rejects.toThrow('offline');
     expect(await admit('one', context)).toMatchObject(caller);
     expect(() => apiKey({ cacheTtlMs: -1, verify })).toThrow(RangeError);
@@ -74,6 +83,16 @@ it('says what a client is that acts for itself, and nothing of a person, whose t
     credential: 'machine',
   });
   expect(principalOf(claims)).not.toHaveProperty('credential');
+});
+
+it('takes a reason written in the code, never a text read from a claim', () => {
+  const written = defineAuth({
+    principal: (signed) => (signed.tenant ? principalOf(signed) : { refused: 'tenant' }),
+    apiKey: apiKey({ verify: async () => ({ refused: 'revoked' }) }),
+  });
+  expect(written.principal({})).toEqual({ refused: 'tenant' });
+  // @ts-expect-error -- the value of a claim is no reason.
+  defineAuth({ principal: (signed) => ({ refused: String(signed.tenant) }) });
 });
 
 it('narrows verified claims to selected OAuth clients and an explicit organization', () => {
@@ -139,6 +158,27 @@ describe('a signed token', () => {
     expect(mistakes).toEqual([
       'ProjectError: A verified credential names what is no caller: /* must not be present.',
     ]);
+  });
+
+  it('keeps out of the log a reason that is no name, such as a value the token carries', async () => {
+    const unnamed = ['user_01HZX3', 'ana@example.test', 'Ana Vega', 'acme-clinic', 'x'.repeat(33), '', 7];
+    for (const refused of unnamed) {
+      const outcome = await admit({ accessToken: () => ({ refused }) as never });
+      expect(!outcome.ok && [outcome.error.code, refusalReason(outcome.error)]).toEqual([
+        'UNAUTHORIZED',
+        'caller',
+      ]);
+    }
+    // A caller that is refused too is none, whatever it names.
+    const both = await admit({ accessToken: () => ({ ...caller, refused: 'azp' }) as never });
+    expect(!both.ok && refusalReason(both.error)).toBe('caller');
+    expect(new Set(mistakes)).toEqual(
+      new Set([
+        'ProjectError: A credential is refused with no name of a reason: /refused must match pattern "^[a-z][a-z_]{0,31}$".',
+        'ProjectError: A credential is refused with no name of a reason: /refused must be string.',
+        'ProjectError: A credential is refused with no name of a reason: /* must not be present.',
+      ])
+    );
   });
 
   it('says in the log why it admits nobody: the issuer has no keys, or principal breaks', async () => {

@@ -266,10 +266,10 @@ export default defineAuth({
   principal(claims) {
     const caller = principalOf(claims);
     const tenant = claims['https://example.com/tenant'];
-    if (!caller || typeof tenant !== 'string') {
-      return null;
+    if (typeof tenant !== 'string') {
+      return { refused: 'tenant' };
     }
-    return { ...caller, organizationId: tenant };
+    return caller && { ...caller, organizationId: tenant };
   },
 });
 ```
@@ -279,6 +279,10 @@ is the default mapping, exported so a project can start from it. `context` carri
 `request`, the `surface`, the `operation` an HTTP request reaches, by its name, and `applicationScopes`, every scope the
 application declares. Write a rule about one operation by its name, never by `request.url`: `/v1/note%73` reaches the same
 operation as `/v1/notes`.
+
+`{ refused: 'tenant' }` refuses the token too, and says why in your log, as Nube's own check does:
+`GET /api/v1/notes  401 UNAUTHORIZED (tenant)  3 ms`. The reason is a name you write, of up to 32 lowercase letters and `_`. The
+value of a claim is none, and the type refuses it. Whoever presents the token learns only that it is refused.
 
 A `TokenPrincipal` is strict: `actorId`, `actorKind` (`'user'` or `'service'`), `organizationId`,
 `scopes`, and an optional `clientId` and [`credential`](#choose-what-a-caller-may-present), and nothing else. `actorKind`
@@ -343,7 +347,7 @@ export default defineAuth({
 });
 ```
 
-`apiKey(key, context)` answers the caller or `null`, and owns the key's whole policy: check it with the
+`apiKey(key, context)` answers the caller, `null` or a refusal, and owns the key's whole policy: check it with the
 service that issued it, or against a digest you keep, and check expiry and tenant yourself. `context`
 carries the same `env`, `request`, `surface`, `operation` and `applicationScopes` as for `principal`.
 
@@ -351,7 +355,7 @@ carries the same `env`, `request`, `surface`, `operation` and `applicationScopes
   optional `claims` record. Those claims reach the handler's `claims` and `authority.claims`.
   Anything else, such as an extra field or an `actorKind` other than `'user'` or `'service'`,
   answers `UNAUTHORIZED`.
-- `null` answers `UNAUTHORIZED`.
+- `null` answers `UNAUTHORIZED`, and so does `{ refused: 'revoked' }`, whose reason [your log says](#map-another-issuers-claims).
 - A throw answers `UPSTREAM_UNAVAILABLE` (503, retryable): the service that knows the key did not
   answer, which is not an invalid key.
 - Scopes are admitted as for a token: an operation whose scope the key does not grant answers
@@ -383,8 +387,8 @@ key can work for that long, so leave it at zero when each request needs a fresh 
 ## Verify a token yourself
 
 A provider whose tokens come from several issuers, or that must be asked about each one, needs a check of its own.
-`accessToken(token, context)` in `defineAuth` replaces Nube's: it answers the caller as `apiKey` does, `null` refuses
-the token and a throw answers `UPSTREAM_UNAVAILABLE`. It owns the whole check, and takes the place of `principal` and
+`accessToken(token, context)` in `defineAuth` replaces Nube's: it answers the caller as `apiKey` does, `null` or a `refused`
+refuses the token and a throw answers `UPSTREAM_UNAVAILABLE`. It owns the whole check, and takes the place of `principal` and
 `tokens.machine`. `context.expected` is what Nube would have checked, the configured issuer and the resources this
 request's token may name:
 
@@ -398,7 +402,10 @@ export default defineAuth({
   async accessToken(token, { env, expected }) {
     const claims = expected && (await verifyAccessToken(token, expected));
     const caller = claims ? principalOf(claims) : null;
-    return caller && !(await isSuspended(env, caller)) ? { ...caller, claims } : null;
+    if (!claims || !caller) {
+      return null;
+    }
+    return (await isSuspended(env, caller)) ? { refused: 'suspended' } : { ...caller, claims };
   },
 });
 ```
@@ -409,7 +416,7 @@ tokens, machines and keys.
 `verifyAccessToken(token, { issuer, audience?, jwksUri? })` answers the verified claims of an access
 token, or `null` for a token it refuses, and throws when the issuer's metadata or keys cannot be read. Take the
 issuer and the audience from trusted configuration. `principalOf` only reads claims: alone it verifies nothing.
-The root also exports the types `AccessTokenPolicy`, `AccessTokenContext`, `Admitted`, `Claims`, `Credential`,
+The root also exports the types `AccessTokenPolicy`, `AccessTokenContext`, `Admitted`, `Refused`, `Claims`, `Credential`,
 `TokenPrincipal` and `TokenPolicy`. [Connect your identity provider](identity-providers.md#provider-notes) shows `apiKey`
 and `principal` for Auth0 and Clerk.
 

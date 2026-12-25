@@ -15,7 +15,7 @@ import { checkAccessToken, isJwtShaped, namesIssuer, principalOf } from './acces
 import type { AccessTokenPolicy } from './access-tokens';
 import { httpsIdentifier } from './oauth';
 import type { OAuthResource } from './oauth';
-import { TokenPrincipal, takesCredential } from './principal';
+import { Refused, TokenPrincipal, isRefused, takesCredential } from './principal';
 import type { Admitted, Claims, Credential, Principal } from './principal';
 import { matchesScopes, sharedGrants } from './scopes';
 import type { ScopeMatch } from './scopes';
@@ -97,27 +97,35 @@ export interface TokenPolicy<E = unknown> {
   development?: TokenDevelopment;
   /**
    * Reads the caller from the claims of a token the issuer signed, in place of `principalOf`, for an issuer
-   * that names its organization, scopes or client in claims of its own; `null` refuses the token.
+   * that names its organization, scopes or client in claims of its own; `null` refuses the token, and
+   * `{ refused: 'tenant' }` says why in the log.
    */
   principal?: (
     claims: Claims,
     context: TokenResolutionContext<E>
-  ) => TokenPrincipal | null | Promise<TokenPrincipal | null>;
+  ) => TokenPrincipal | Refused | null | Promise<TokenPrincipal | Refused | null>;
   /**
    * Verifies a JWT in place of Nube's own check against `issuer`, for a provider whose tokens come from several issuers
    * or that must be asked about each one: it answers the caller, with `claims` its handlers read, or `null` for a token
-   * it refuses. It owns the whole check: signature, issuer, audience, expiry and what the caller may do. A throw
-   * answers `UPSTREAM_UNAVAILABLE`, as for `apiKey`. It replaces `principal` and `machine`.
+   * it refuses, or `{ refused: 'azp' }` to say why in the log. It owns the whole check: signature, issuer, audience, expiry
+   * and what the caller may do. A throw answers `UPSTREAM_UNAVAILABLE`, as for `apiKey`. It replaces `principal` and
+   * `machine`.
    */
-  accessToken?: (token: string, context: AccessTokenContext<E>) => Admitted | null | Promise<Admitted | null>;
+  accessToken?: (
+    token: string,
+    context: AccessTokenContext<E>
+  ) => Admitted | Refused | null | Promise<Admitted | Refused | null>;
   /**
    * Checks a bearer credential that is not a JWT, such as an API key or an opaque machine token, with the
    * service that issued it: it answers the caller, with `claims` its handlers read, or `null` for a key it
-   * does not know, which answers `UNAUTHORIZED`. A throw means that service did not answer, which answers
-   * `UPSTREAM_UNAVAILABLE`, never `UNAUTHORIZED`. Without it, an opaque credential is refused. A JWT never
-   * reaches it: the issuer verifies those.
+   * does not know, which answers `UNAUTHORIZED`, or `{ refused: 'revoked' }` to say why in the log. A throw means
+   * that service did not answer, which answers `UPSTREAM_UNAVAILABLE`, never `UNAUTHORIZED`. Without it, an opaque
+   * credential is refused. A JWT never reaches it: the issuer verifies those.
    */
-  apiKey?: (key: string, context: TokenResolutionContext<E>) => Admitted | null | Promise<Admitted | null>;
+  apiKey?: (
+    key: string,
+    context: TokenResolutionContext<E>
+  ) => Admitted | Refused | null | Promise<Admitted | Refused | null>;
   /**
    * The protected-resource metadata URL a 401 challenge names, `WWW-Authenticate: Bearer
    * resource_metadata="…"`, when it is not the default document below the base path: a URL, a function of the
@@ -258,7 +266,7 @@ const refusals = new WeakMap<Failure, string>();
 
 /**
  * Refuses a credential that names no caller: `missing` for none, `opaque` for one that is no JWT where the application has
- * no `apiKey`, `caller` when it names nobody, and otherwise what its token fails.
+ * no `apiKey`, `caller` when it names nobody, and otherwise what its token fails or what the project's own check says.
  */
 const refused = (reason: string): Result<never, Failure> => {
   const failure = standardErrors.unauthorized.create();
@@ -292,9 +300,9 @@ const issuerTokens = new WeakSet<Admitted>();
 export const isIssuerToken = (admitted: Admitted): boolean => issuerTokens.has(admitted);
 
 /**
- * Admits the caller the application's own `apiKey` or `accessToken` answers: `null` and an answer that is not strictly
- * a caller refuse the credential, and a throw answers `UPSTREAM_UNAVAILABLE`, since whoever knows the credential did
- * not answer. The error is logged, so a mistake in the verifier never looks like an outage. The claims it returns
+ * Admits the caller the application's own `apiKey` or `accessToken` answers: `null`, a refusal and an answer that is not
+ * strictly a caller refuse the credential, and a throw answers `UPSTREAM_UNAVAILABLE`, since whoever knows the credential
+ * did not answer. The error is logged, so a mistake in the verifier never looks like an outage. The claims it returns
  * reach handlers as a token's do.
  */
 const admitAnswered = async (
@@ -375,7 +383,10 @@ const machineGrant = (policy: MachineTokenPolicy, claims: Claims): TokenPrincipa
 };
 
 /** A machine token's caller after `principal` mapped it: the same client and organization, with no scope it lacked. */
-const narrowMachine = (grant: TokenPrincipal, mapped: TokenPrincipal | null) => {
+const narrowMachine = (grant: TokenPrincipal, mapped: TokenPrincipal | Refused | null) => {
+  if (isRefused(mapped)) {
+    return mapped;
+  }
   if (
     mapped?.actorKind !== 'service' ||
     mapped.clientId !== grant.clientId ||
@@ -423,6 +434,7 @@ const admitTo = (requirement: AdmissionRequirement, caller: Admitted): Result<Ad
 /**
  * Checks a caller strictly, whoever answered it: an issuer's claims, the application's code or a test double. One that is
  * no caller refuses the credential, and the log says which of its fields is wrong: whoever presents it cannot correct it.
+ * A refusal is as strict, so a log never holds what is no name.
  */
 const strictAdmission =
   (requirement: AdmissionRequirement) =>
@@ -431,6 +443,10 @@ const strictAdmission =
       return refused('caller');
     }
     try {
+      if (isRefused(answered)) {
+        refuseMismatch('A credential is refused with no name of a reason', Refused, answered);
+        return refused(answered.refused);
+      }
       refuseMismatch('A verified credential names what is no caller', TokenPrincipal, answered);
     } catch (error) {
       reportUnexpected(error, 'admission');
@@ -496,12 +512,12 @@ export const createTokenAuthorization = <E>(
     return checked;
   };
 
-  /** The caller verified claims name, by the project's mapping or the standard one, or `null` to refuse it. */
+  /** The caller verified claims name, by the project's mapping or the standard one, or their refusal. */
   const callerOf = async (
     claims: Claims,
     machine: MachineTokenPolicy | undefined,
     context: TokenResolutionContext<E>
-  ): Promise<TokenPrincipal | null> => {
+  ): Promise<TokenPrincipal | Refused | null> => {
     if (!machine) {
       return policy.principal ? await policy.principal(claims, context) : principalOf(claims);
     }
@@ -568,7 +584,7 @@ export const createTokenAuthorization = <E>(
       }
       return admission;
     } catch (error) {
-      // The project's `principal` refuses with null, so what it throws is a mistake in it.
+      // The project's `principal` answers its refusals, so what it throws is a mistake in it.
       reportUnexpected(error, 'admission');
       return refused('caller');
     }

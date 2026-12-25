@@ -683,6 +683,7 @@ deployed Worker writes it as the `reason` of the request's `nube.admission.rejec
 | 401 `UNAUTHORIZED`         | `missing`    | No `Authorization: Bearer` header, or an `x-api-key` header                                                                                          | Send it as a bearer token                                           |
 | 401 `UNAUTHORIZED`         | `sub`        | No `sub`                                                                                                                                             | Add the claim                                                       |
 | 401 `UNAUTHORIZED`         | `caller`     | Verified, and nobody's: no `client_id` or `azp`, an organization that does not fit, such as a `sub` with `\|` and no `org_id`, or `null` of your own | Add the claims, or map them in `principal`                          |
+| 401 `UNAUTHORIZED`         | your own     | Your `principal`, `accessToken` or `apiKey` answered `{ refused: 'tenant' }`, whose name is the reason                                               | Meet the rule it names                                              |
 | 403 `FORBIDDEN`            | `scope`      | Missing scope (`insufficient_scope`): not created, not granted, not requested, or spelled otherwise                                                  | Create and grant the exact scope string, then request a new token   |
 | 403 `FORBIDDEN`            | `credential` | The operation's `credentials` lists others than the caller presented, or its verifier does not say what that was, or names no client                 | Call with one it lists, or state `credential` in `principal`        |
 | 403 `FORBIDDEN`            |              | No scope named: the operation's `actorKinds` excludes the caller, such as a client credentials token whose `sub` is not its client                   | Fix `sub`, map `actorKind` in `principal`, or widen `actorKinds`    |
@@ -690,5 +691,5 @@ deployed Worker writes it as the `reason` of the request's `nube.admission.rejec
 
 A 503 answers every token while the keys cannot be read, before its signature is checked, and the
 next request tries again. The error in the log says which issuer has no keys, or which status WorkOS answered
-`workosAuth`. An answer of `principal`, `apiKey` or `accessToken` that is no caller, and what they throw, is logged too,
-with the field that is wrong.
+`workosAuth`. An answer of `principal`, `apiKey` or `accessToken` that is neither a caller nor a refusal, and what they throw,
+is logged too, with the field that is wrong.

@@ -2,6 +2,7 @@
 import { Type } from 'typebox';
 import type { Static } from 'typebox';
 
+import { isRecord } from '../internal/checks';
 import { OrganizationId, Uuid } from '../schemas/fields';
 
 /**
@@ -51,6 +52,21 @@ export type Claims = Readonly<Record<string, unknown>>;
  * `apiKey` or `accessToken` of `verifier.ts` answers with it.
  */
 export type Admitted = TokenPrincipal & { claims?: Claims };
+/**
+ * A credential refused, and why: the name of the claim that is wrong, such as `azp`, or of the rule it breaks. For the log
+ * alone: whoever presents the credential learns only that it is refused. The type takes a name written in the code, never a
+ * text read from a claim.
+ */
+export const Refused = Type.Object(
+  // A short lowercase word: an id, an address or a sentence, which a claim may hold, is none.
+  { refused: Type.Unsafe<Lowercase<string>>(Type.String({ pattern: '^[a-z][a-z_]{0,31}$' })) },
+  { additionalProperties: false }
+);
+/** A credential refused, and why. */
+export type Refused = Static<typeof Refused>;
+
+/** Whether the answer about a credential refuses it and says why. */
+export const isRefused = (answer: unknown): answer is Refused => isRecord(answer) && 'refused' in answer;
 
 /**
  * Whether an operation admits what its caller presented, which is one of its `credentials` when it states them. A caller of

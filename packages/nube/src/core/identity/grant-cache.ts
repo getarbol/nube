@@ -1,7 +1,8 @@
 /** What a provider answered about a credential, kept for as long as a project says a revocation may wait. */
 import { sha256Hex } from '../internal/identifiers';
 import { keepLatest } from '../internal/latest';
-import type { Admitted } from './principal';
+import { isRefused } from './principal';
+import type { Admitted, Refused } from './principal';
 
 /** How many answers one environment keeps: past it, the oldest goes. */
 const CAPACITY = 256;
@@ -43,8 +44,8 @@ export const createGrantCache = () => {
 
   return async (
     { credential, env, cacheTtlMs }: GrantLookup,
-    ask: () => Admitted | null | Promise<Admitted | null>
-  ): Promise<Admitted | null> => {
+    ask: () => Admitted | Refused | null | Promise<Admitted | Refused | null>
+  ): Promise<Admitted | Refused | null> => {
     if (!cacheTtlMs || typeof env !== 'object' || !env) {
       return await ask();
     }
@@ -56,10 +57,10 @@ export const createGrantCache = () => {
       return structuredClone(kept.grant);
     }
     cache.delete(digest);
-    const grant = await ask();
-    if (grant) {
-      keep(cache, digest, grant, cacheTtlMs);
+    const answer = await ask();
+    if (answer && !isRefused(answer)) {
+      keep(cache, digest, answer, cacheTtlMs);
     }
-    return grant;
+    return answer;
   };
 };

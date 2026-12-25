@@ -42,8 +42,11 @@ The issuer, its keys and the audience stay in `nube.config.ts`: naming one here 
 
 | Need | Use | What still runs |
 | --- | --- | --- |
-| The issuer names its organization, scopes or client in claims of its own | `principal(claims, context)` returns a `TokenPrincipal`, or `null` to refuse | Signature, issuer, audience and expiry, before your mapping |
-| A credential that is not a JWT: an API key, an opaque token another service introspects | `apiKey(key, context)` returns a `TokenPrincipal` with optional `claims`, or `null` | Scope admission. A JWT never reaches it, and the issuer still verifies every JWT |
+| The issuer names its organization, scopes or client in claims of its own | `principal(claims, context)` returns a `TokenPrincipal`, or refuses | Signature, issuer, audience and expiry, before your mapping |
+| A credential that is not a JWT: an API key, an opaque token another service introspects | `apiKey(key, context)` returns a `TokenPrincipal` with optional `claims`, or refuses | Scope admission. A JWT never reaches it, and the issuer still verifies every JWT |
+
+Each refuses with `null`, or with `{ refused: 'tenant' }` to say why in the log alone: a lowercase name you write, never
+the value of a claim.
 
 For opaque keys, `apiKey({ prefix, verify })` from `@arbol-ai/nube/api-key` adapts
 `verify(key, env)` to this callback. Caching is off unless you set `cacheTtlMs`.
@@ -57,7 +60,7 @@ organization ID is a letter or digit followed by up to 127 letters, digits, `_` 
 answers 401. Return `clientId`: without one the handler receives no `authority`, `auth.permissions` is
 empty and an operation with `conditionalScopes` or `credentials` answers `FORBIDDEN`.
 
-`apiKey` answers the caller, or `null` for a key it does not know (401); a throw answers 503
+`apiKey` answers the caller, or refuses a key it does not know (401); a throw answers 503
 `UPSTREAM_UNAVAILABLE`, since the service that knows the key did not answer. It owns the key's
 whole policy: check it with the service that issued it or against a digest you keep, and check
 expiry and tenant yourself. The key is never forwarded as `authority.token`. Every credential

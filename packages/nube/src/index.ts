@@ -104,7 +104,7 @@ export type {
 
 // Tokens and scopes.
 export { Principal } from './core/identity/principal';
-export type { Admitted, Claims, Credential, TokenPrincipal } from './core/identity/principal';
+export type { Admitted, Claims, Credential, Refused, TokenPrincipal } from './core/identity/principal';
 export type {
   AccessTokenContext,
   MachineTokenPolicy,

@@ -155,6 +155,24 @@ it('says in the log why a credential was refused, and never in the answer', asyn
   log.mockRestore();
 });
 
+it("says in the log why the project's own check refuses, and never in the answer", async () => {
+  const reasons = loggedReasons();
+  const refusals: [string, string, Partial<TokenPolicy<Record<string, string>>>][] = [
+    ['tenant', await accessToken(), { principal: () => ({ refused: 'tenant' }) }],
+    ['suspended', await accessToken(), { accessToken: async () => ({ refused: 'suspended' }) }],
+    ['revoked', 'sk_0123456789', { apiKey: () => ({ refused: 'revoked' }) }],
+    // The project's word on a machine whose binding it already is.
+    ['paused', await accessToken(machineClaims), { machine, principal: () => ({ refused: 'paused' }) }],
+  ];
+  for (const [reason, credential, tokens] of refusals) {
+    const dispatch = createHttpHandler(application({ issuer: ISSUER, ...tokens }), { basePath: '/api' });
+    const response = await call(credential, dispatch);
+    expect(response.status).toBe(401);
+    expect(JSON.stringify([...response.headers, await response.text()])).not.toContain(reason);
+  }
+  expect(reasons).toEqual(refusals.map(([reason]) => reason));
+});
+
 /** Reads what a caller presented from a claim of its own, as a verifier does that knows its issuer. */
 const presenting = (claims: Claims): TokenPrincipal | null => {
   const caller = principalOf(claims);

@@ -131,6 +131,12 @@ its answer. An operation that asks refuses a caller of whom nobody says it. A ha
 Breaking, `/workos` no longer exports `credentialOf` and `WorkosCredential`. Where a handler compared `credentialOf(claims)`, state
 `credentials: ['session']` in its contract, or read `authority.credential`. The type is `Credential`, of the root.
 
+Added, `principal`, `accessToken` and `apiKey` say why they refuse a credential: `{ refused: 'tenant' }` in place of `null` puts that
+name in the log, `401 UNAUTHORIZED (tenant)`, and its caller still learns nothing. It is a name you write, never the value of a claim.
+Code that calls the `accessToken` or the `apiKey` of an entry itself passes a refusal on:
+`if (!caller || 'refused' in caller) { return caller; }`. See
+[Map another issuer's claims](docs/guides/authentication-and-scopes.md#map-another-issuers-claims).
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,
