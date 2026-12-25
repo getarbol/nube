@@ -10,7 +10,7 @@ import type { DefinedSession, SessionOptions, SessionProvider, SessionToken } fr
 /** Where WorkOS sends the browser back: one of the application's redirect URIs. */
 const CALLBACK = '/callback';
 
-/** The application at WorkOS that signs people in, neither of whose names is a secret, and what `defineSession` takes. */
+/** The application at WorkOS that signs people in, whose domain and client id are no secret, with what `defineSession` takes. */
 export interface WorkosSessionOptions extends Omit<SessionOptions, 'provider'> {
   /**
    * The domain of WorkOS's Authentication API, `auth-api.example.com`: your own, on the app's site, so that what renews a
