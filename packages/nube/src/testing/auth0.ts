@@ -140,9 +140,10 @@ export const createTestAuth0 = ({
     if (request.headers.get('authorization') !== `Bearer ${FGA_TOKEN}`) {
       return new Response(null, { status: 401 });
     }
-    // The address of an authorization model ends in its id, when `access.ts` names one.
-    const [question = ''] = pathname.replace(`/stores/${STORE}/`, '').split('/');
-    const held = store.answer(question, JSON.parse((await request.text()) || '{}'));
+    const held = store.answer(
+      pathname.replace(`/stores/${STORE}/`, ''),
+      JSON.parse((await request.text()) || '{}')
+    );
     return held ? Response.json(held) : new Response(null, { status: 400 });
   };
 

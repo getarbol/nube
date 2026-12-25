@@ -18,10 +18,21 @@ const roles = {
   'workspace-admin': ['workspace:read', 'project:read', 'project:share'],
   'project-editor': ['project:read', 'project:edit'],
   'project-viewer': ['project:read'],
+  // A role may be named like a type.
+  user: ['project:read'],
+  'folder-reader': ['folder:read'],
 };
 const projectRoles = ['project-editor', 'project-viewer'];
 const sales = { type: 'workspace', id: 'sales' };
 const atlas = { type: 'project', id: 'atlas' };
+const acme = { type: 'organization', id: 'org_ACME' };
+/** What `access.ts` says each type may be in, as the core tells it. */
+const parents = {
+  workspace: ['organization'],
+  project: ['workspace', 'folder'],
+  folder: ['organization', 'folder', 'project'],
+  note: [],
+};
 
 let auth0: ReturnType<typeof createTestAuth0>;
 /** Each request a store received: its address and its body. */
@@ -91,6 +102,22 @@ const giving = (subject: { type: 'user' | 'group'; id: string }, role = 'project
   role,
   roles: projectRoles,
 });
+/** Writes tuples in the store, or takes them, without the provider: `<user> <relation> <object>`. */
+const tell = async (what: 'writes' | 'deletes', ...tuples: string[]) => {
+  const keys = tuples.map((tuple) => {
+    const [user, relation, object] = tuple.split(' ');
+    return { user, relation, object };
+  });
+  const response = await fetch(`${auth0.env.FGA_API_URL}/stores/${auth0.env.FGA_STORE_ID}/write`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer token_FGA' },
+    body: JSON.stringify({ [what]: { tuple_keys: keys } }),
+  });
+  expect(response.ok).toBe(true);
+};
+/** What a store was asked since the last time, by the last word of each address. */
+const newlyAsked = () => sent.splice(0).map(({ url }) => url.slice(url.lastIndexOf('/') + 1));
+
 /** The project atlas in the workspace sales, with Ana as its editor. */
 const furnish = () => {
   auth0.register('workspace', 'sales');
@@ -146,10 +173,9 @@ describe('questions', () => {
     expect(await provider.search(listing('project', sales), elsewhere)).toEqual([]);
     const people = { action: { name: 'read' }, resource: atlas, roles: projectRoles };
     expect(await provider.searchPeople(people, elsewhere)).toEqual([]);
-    const organization = { type: 'organization', id: 'org_ACME' };
     auth0.grant('organization', 'org_ACME', { user: ANA, role: 'director' });
-    expect(await provider.evaluate(asking('invite', organization), contextOf())).toBe(true);
-    expect(await provider.evaluate(asking('invite', organization), elsewhere)).toBe(false);
+    expect(await provider.evaluate(asking('invite', acme), contextOf())).toBe(true);
+    expect(await provider.evaluate(asking('invite', acme), elsewhere)).toBe(false);
   });
 
   it('asks about the relation the settings give an action, and about a machine as a service', async () => {
@@ -168,6 +194,29 @@ describe('questions', () => {
       expect(await provider.evaluate(asking('read', { type: 'project', id }), contextOf())).toBe(false);
     }
     expect(await provider.search(listing('project'), contextOf('*'))).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
+  it('denies an id longer than a store holds, with its type, and asks about the longest', async () => {
+    furnish();
+    const provider = providerOf();
+    const longest = 'x'.repeat(256 - 'project:'.length);
+    const long = { type: 'project', id: `${longest}x` };
+    const somebody = `auth0|${'x'.repeat(512 - 'user:auth0|'.length)}`;
+    expect(await provider.evaluate(asking('read', long), contextOf())).toBe(false);
+    expect(await provider.evaluate(asking('read', atlas), contextOf(`${somebody}x`))).toBe(false);
+    expect(await provider.search(listing('project', long), contextOf())).toEqual([]);
+    await provider.unregister({ ...long, parents }, contextOf());
+    await expect(provider.register({ ...long, parent: sales, parents }, contextOf())).rejects.toThrow(
+      'nor one of over 256 characters'
+    );
+    expect(sent).toEqual([]);
+    expect(await provider.evaluate(asking('read', { ...long, id: longest }), contextOf(somebody))).toBe(
+      false
+    );
+    expect(newlyAsked()).toEqual(['token', 'batch-check']);
+    expect(await provider.grant(giving({ type: 'user', id: `${somebody}x` }), contextOf())).toBe(false);
+    expect(await provider.grant(giving({ type: 'group', id: 'x'.repeat(251) }), contextOf())).toBe(false);
     expect(sent).toEqual([]);
   });
 
@@ -194,10 +243,9 @@ describe('questions', () => {
     const context = contextOf();
     expect(await provider.search(listing('project', sales), context)).toEqual(['atlas']);
     expect(await provider.search(listing('project'), context)).toEqual(['atlas', 'borealis']);
-    const organization = { type: 'organization', id: 'org_ACME' };
-    expect(await provider.search(listing('workspace', organization), context)).toEqual(['support']);
+    expect(await provider.search(listing('workspace', acme), context)).toEqual(['support']);
     // A project in a workspace is not directly in the organization.
-    expect(await provider.search(listing('project', organization), context)).toEqual([]);
+    expect(await provider.search(listing('project', acme), context)).toEqual([]);
   });
 
   it('says who may, and the role each has on the resource itself, by a group too', async () => {
@@ -223,7 +271,7 @@ describe('writes', () => {
     auth0.sessionOf(ANA);
     auth0.grant('workspace', 'support', { user: ANA, role: 'workspace-admin' });
     const provider = providerOf();
-    await provider.register({ ...atlas, parent: sales }, contextOf());
+    await provider.register({ parents, ...atlas, parent: sales }, contextOf());
     expect(sent.at(-1)?.body).toEqual({
       writes: {
         tuple_keys: [{ user: 'workspace:sales', relation: 'workspace', object: 'project:atlas' }],
@@ -231,7 +279,7 @@ describe('writes', () => {
       },
     });
     expect(await provider.evaluate(asking('read', atlas), contextOf())).toBe(false);
-    await provider.register({ ...atlas, parent: { type: 'workspace', id: 'support' } }, contextOf());
+    await provider.register({ parents, ...atlas, parent: { type: 'workspace', id: 'support' } }, contextOf());
     expect(await provider.evaluate(asking('read', atlas), contextOf())).toBe(true);
     expect(await provider.search(listing('project', sales), contextOf())).toEqual([]);
   });
@@ -242,16 +290,120 @@ describe('writes', () => {
     const elsewhere = contextOf(EVA, 'org_OTHER');
     const own = { type: 'organization', id: 'org_OTHER' };
     const refusal = 'holds no such project of this organization';
-    await expect(provider.register({ ...atlas, parent: own }, elsewhere)).rejects.toThrow(refusal);
-    const added = { type: 'project', id: 'new', parent: sales };
+    await expect(provider.register({ parents, ...atlas, parent: own }, elsewhere)).rejects.toThrow(refusal);
+    const added = { type: 'project', id: 'new', parent: sales, parents };
     await expect(provider.register(added, elsewhere)).rejects.toThrow('holds no such workspace');
-    const foreign = { ...added, parent: { type: 'organization', id: 'org_ACME' } };
+    const foreign = { ...added, parent: acme };
     await expect(provider.register(foreign, elsewhere)).rejects.toThrow('holds no such organization');
     await expect(provider.register({ ...added, id: 'a b' }, contextOf())).rejects.toThrow('holds no id with');
     await expect(provider.grant(giving({ type: 'user', id: EVA }), elsewhere)).rejects.toThrow(refusal);
     await provider.revoke(giving({ type: 'user', id: ANA }), elsewhere);
-    await provider.unregister(sales, elsewhere);
+    await provider.unregister({ ...sales, parents }, elsewhere);
     expect(await provider.evaluate(asking('edit', atlas), contextOf())).toBe(true);
+  });
+
+  it('refuses to put a resource in what is in it, and moves it anywhere else', async () => {
+    auth0.register('folder', 'plans');
+    auth0.register('folder', 'drafts', { parent: { type: 'folder', id: 'plans' } });
+    auth0.register('folder', 'old', { parent: { type: 'folder', id: 'drafts' } });
+    auth0.register('folder', 'archive');
+    auth0.grant('folder', 'plans', { user: ANA, role: 'folder-reader' });
+    const provider = providerOf();
+    const move = async (id: string, parent: { type: string; id: string }) => {
+      await provider.register({ type: 'folder', id, parent, parents }, contextOf());
+    };
+    for (const id of ['plans', 'drafts', 'old']) {
+      // oxlint-disable-next-line no-await-in-loop -- each move starts from what the one before left.
+      await expect(move('plans', { type: 'folder', id })).rejects.toThrow(
+        'cannot be in a folder that is in it'
+      );
+    }
+    expect(await provider.evaluate(asking('read', { type: 'folder', id: 'old' }), contextOf())).toBe(true);
+    auth0.register('workspace', 'sales');
+    auth0.register('project', 'atlas', { parent: sales });
+    auth0.register('folder', 'notes', { parent: atlas });
+    const inNotes = { ...atlas, parent: { type: 'folder', id: 'notes' }, parents };
+    await expect(provider.register(inNotes, contextOf())).rejects.toThrow(
+      'A project cannot be in a folder that is in it'
+    );
+    await move('drafts', { type: 'folder', id: 'archive' });
+    expect(await provider.evaluate(asking('read', { type: 'folder', id: 'old' }), contextOf())).toBe(false);
+    await move('plans', { type: 'folder', id: 'old' });
+    expect(await provider.search(listing('folder', { type: 'folder', id: 'old' }), contextOf())).toEqual([
+      'plans',
+    ]);
+  });
+
+  it('asks what a folder will be in when it moves, and no more for what can be in nothing of its own', async () => {
+    furnish();
+    auth0.register('workspace', 'support');
+    auth0.register('folder', 'plans');
+    auth0.register('folder', 'archive');
+    const provider = providerOf();
+    const folder = { type: 'folder', id: 'plans', parent: { type: 'folder', id: 'archive' }, parents };
+    await provider.register(folder, contextOf());
+    const askedToMove = newlyAsked().filter((question) => question !== 'token');
+    expect(askedToMove.toSorted()).toEqual(['batch-check', 'read', 'read', 'write']);
+    await provider.register({ ...atlas, parent: { type: 'workspace', id: 'support' }, parents }, contextOf());
+    const asked = newlyAsked().filter((question) => question !== 'token');
+    expect(asked.toSorted()).toEqual(['batch-check', 'read', 'write']);
+  });
+
+  it('keeps a role that is named like a type when its resource moves', async () => {
+    furnish();
+    auth0.register('workspace', 'support');
+    auth0.grant('project', 'atlas', { user: LUIS, role: 'user' });
+    const provider = providerOf();
+    await provider.register({ ...atlas, parent: { type: 'workspace', id: 'support' }, parents }, contextOf());
+    expect(await provider.evaluate(asking('read', atlas), contextOf(LUIS))).toBe(true);
+    auth0.register('project', 'atlas', { parent: sales });
+    expect(await provider.evaluate(asking('read', atlas), contextOf(LUIS))).toBe(true);
+  });
+
+  it('places again, or forgets, what two writes that crossed left without an organization', async () => {
+    const provider = providerOf();
+    const [plans, drafts] = [
+      { type: 'folder', id: 'plans' },
+      { type: 'folder', id: 'drafts' },
+    ];
+    // Each was put in the other.
+    const crossed = ['folder:drafts folder folder:plans', 'folder:plans folder folder:drafts'];
+    const reader = `user:${ANA} folder-reader folder:drafts`;
+    await tell('writes', ...crossed, reader);
+    await provider.register({ ...plans, parent: acme, parents }, contextOf());
+    expect(await provider.evaluate(asking('read', drafts), contextOf())).toBe(true);
+    await tell('deletes', 'organization:org_ACME organization folder:plans');
+    await tell('writes', ...crossed);
+    await provider.unregister({ ...plans, parents }, contextOf());
+    await provider.register({ ...drafts, parent: acme, parents }, contextOf());
+    expect(await provider.evaluate(asking('read', drafts), contextOf())).toBe(false);
+    // Something was put in a folder while that was forgotten: forgetting it again finds what is left.
+    await tell('writes', 'folder:gone folder folder:late', `user:${ANA} folder-reader folder:late`);
+    await provider.unregister({ type: 'folder', id: 'gone', parents }, contextOf());
+    await provider.register({ type: 'folder', id: 'late', parent: acme, parents }, contextOf());
+    const late = asking('read', { type: 'folder', id: 'late' });
+    expect(await provider.evaluate(late, contextOf())).toBe(false);
+  });
+
+  it('leaves what another organization has where it is, whatever it is in there', async () => {
+    // access.ts no longer says that a project may be directly in the organization, as this one is.
+    auth0.register('project', 'borealis');
+    auth0.grant('project', 'borealis', { user: ANA, role: 'project-viewer' });
+    const borealis = { type: 'project', id: 'borealis', parents };
+    const elsewhere = contextOf(EVA, 'org_OTHER');
+    const provider = providerOf();
+    await tell('writes', 'organization:org_OTHER organization workspace:theirs');
+    await provider.unregister(borealis, elsewhere);
+    const theirs = { type: 'workspace', id: 'theirs' };
+    await expect(provider.register({ ...borealis, parent: theirs }, elsewhere)).rejects.toThrow(
+      'holds no such project'
+    );
+    expect(await provider.evaluate(asking('read', borealis), contextOf())).toBe(true);
+    // Its own organization moves it to where access.ts says.
+    auth0.register('workspace', 'sales');
+    await provider.register({ ...borealis, parent: sales }, contextOf());
+    expect(await provider.search(listing('project', acme), contextOf())).toEqual([]);
+    expect(await provider.search(listing('project', sales), contextOf())).toEqual(['borealis']);
   });
 
   it('leaves somebody with the role said and no other declared, however often it is said', async () => {
@@ -293,8 +445,10 @@ describe('writes', () => {
       auth0.grant('project', 'atlas', { user: `auth0|${index}`, role: 'project-viewer' });
     }
     const provider = providerOf();
-    await provider.unregister(atlas, contextOf());
-    await provider.register({ ...atlas, parent: sales }, contextOf());
+    await provider.unregister({ ...atlas, parents }, contextOf());
+    // It is forgotten already.
+    await provider.unregister({ ...atlas, parents }, contextOf());
+    await provider.register({ parents, ...atlas, parent: sales }, contextOf());
     const people = { action: { name: 'read' }, resource: atlas, roles: projectRoles };
     expect(await provider.searchPeople(people, contextOf())).toEqual([]);
   });
@@ -311,14 +465,16 @@ describe('writes', () => {
       writes += url.endsWith('/write') ? 1 : 0;
       return url.endsWith('/write') && writes > 50 ? new Response(null, { status: 429 }) : undefined;
     };
-    await expect(provider.unregister(sales, contextOf())).rejects.toThrow('api.us1.fga.dev answered 429.');
+    await expect(provider.unregister({ ...sales, parents }, contextOf())).rejects.toThrow(
+      'api.us1.fga.dev answered 429.'
+    );
+    // It asks for what is in each, by what access.ts says, and never for the model.
+    expect(new Set(newlyAsked())).toEqual(new Set(['token', 'batch-check', 'read', 'write']));
     instead = () => undefined;
-    await provider.unregister(sales, contextOf());
-    // It is forgotten already.
-    await provider.unregister(sales, contextOf());
-    await provider.register({ ...sales, parent: { type: 'organization', id: 'org_ACME' } }, contextOf());
+    await provider.unregister({ ...sales, parents }, contextOf());
+    await provider.register({ ...sales, parent: acme, parents }, contextOf());
     expect(await provider.search(listing('project', sales), contextOf())).toEqual([]);
-    await provider.register({ ...atlas, parent: sales }, contextOf());
+    await provider.register({ parents, ...atlas, parent: sales }, contextOf());
     expect(await provider.evaluate(asking('read', atlas), contextOf())).toBe(false);
   });
 });
@@ -371,6 +527,9 @@ describe('answers that decide nothing', () => {
     const crowd = Array.from({ length: 250 }, (_, index) => ({
       object: { type: 'user', id: `auth0|${index}` },
     }));
+    for (const { object: person } of crowd) {
+      auth0.sessionOf(person.id);
+    }
     await expect(named(crowd)).rejects.toThrow('lists 250 people at most');
     expect(await named(crowd.slice(1))).toHaveLength(249);
     await expect(named([{ wildcard: { type: 'user' } }])).rejects.toThrow('no list names everyone');

@@ -78,6 +78,8 @@ export interface AccessPlacement extends Pick<AccessEntity, 'type' | 'id'> {
   readonly name?: string;
   /** What it is in: `organization`, by its id, for one directly in it. */
   readonly parent: Pick<AccessEntity, 'type' | 'id'>;
+  /** The types each type of `access.ts` may be in, such as `{ project: ['workspace'] }`: none for one in the short form. */
+  readonly parents: Readonly<Record<string, readonly string[]>>;
 }
 /** A role for a person or a group on one resource. */
 export interface AccessGrant {
@@ -135,7 +137,7 @@ export interface AccessProvider<E = RegisteredEnv> {
   register?: (resource: AccessPlacement, context: AccessContext<E>) => void | Promise<void>;
   /** Forgets a resource, all that is in it and every role on them. One it does not hold is forgotten already. */
   unregister?: (
-    resource: Pick<AccessEntity, 'type' | 'id'>,
+    resource: Omit<AccessPlacement, 'name' | 'parent'>,
     context: AccessContext<E>
   ) => void | Promise<void>;
   /** Leaves the subject with `role` and no other of `roles` on the resource; `false` when it is not of the organization. */

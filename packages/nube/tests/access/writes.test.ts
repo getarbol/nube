@@ -64,16 +64,23 @@ it('tells the provider what exists, where it is and who has a role on it', async
   await said.grant('project', 'project_1', { group: 'group_sales', role: 'project-viewer' });
   await said.revoke('project', 'project_1', { user: 'user_luis' });
   await said.unregister('project', 'project_1');
+  const parents = {
+    workspace: ['organization'],
+    project: ['workspace'],
+    folder: ['organization', 'folder'],
+    // The short form does not say.
+    note: [],
+  };
   expect(told('register')).toEqual([
-    { ...workspace, parent: organization },
-    { ...project, parent: workspace, name: 'Atlas' },
+    { ...workspace, parent: organization, parents },
+    { ...project, parent: workspace, name: 'Atlas', parents },
   ]);
   expect(told('grant')).toEqual([
     { subject: { type: 'user', id: 'user_luis' }, resource: project, role: 'project-editor', roles },
     { subject: { type: 'group', id: 'group_sales' }, resource: project, role: 'project-viewer', roles },
   ]);
   expect(told('revoke')).toEqual([{ subject: { type: 'user', id: 'user_luis' }, resource: project, roles }]);
-  expect(told('unregister')).toEqual([project]);
+  expect(told('unregister')).toEqual([{ ...project, parents }]);
   expect(provider.grant.mock.calls[0]?.[1]).toMatchObject({
     principal: { organizationId: 'org_acme' },
     signal: expect.any(AbortSignal),

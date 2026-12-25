@@ -7,7 +7,7 @@ import { OperationError } from '../application/handler';
 import { standardErrors } from '../errors/errors';
 import { ProjectError, isRecord, refuseMistake } from '../internal/checks';
 import { inLanes } from '../internal/wait';
-import { mayBeTop, statedOf } from './access';
+import { parentsOf, statedOf } from './access';
 import type {
   AccessConfig,
   AccessResource,
@@ -20,7 +20,13 @@ import type {
   ResourceRole,
   WrittenResource,
 } from './access';
-import type { AccessEntity, AccessGrant, AccessPerson, AccessProvider } from './access-provider';
+import type {
+  AccessEntity,
+  AccessGrant,
+  AccessPerson,
+  AccessPlacement,
+  AccessProvider,
+} from './access-provider';
 import { answerTo } from './ask';
 import type { AskingCaller } from './ask';
 
@@ -311,6 +317,11 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
     }
     return stated;
   };
+  /** What each type may be in, for a provider that has to find what is in a resource. */
+  const parentsByType = (): AccessPlacement['parents'] => {
+    const { resources } = declared();
+    return Object.fromEntries(Object.keys(resources).map((type) => [type, parentsOf(resources, type)]));
+  };
   /** Asks the provider one thing, or tells it one, about a resource type and an action that `access.ts` declares. */
   const ask = async <Method extends keyof AccessProvider>(
     method: Method,
@@ -366,7 +377,8 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
   const verbs = {
     check: decide,
     async list(action: string, resource: string, parent?: Resource): Promise<readonly string[]> {
-      const within = parent ?? (mayBeTop(declared().resources, resource) ? organization : undefined);
+      const isTop = parentsOf(declared().resources, resource).includes('organization');
+      const within = parent ?? (isTop ? organization : undefined);
       const searched = { type: resource, ...(within ? { parent: within } : {}) };
       const request = { subject, action: { name: action }, resource: searched };
       return await ask('search', request, { action, resource });
@@ -395,11 +407,11 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
       id: string,
       { parent = organization, name }: { parent?: Resource; name?: string } = {}
     ): Promise<void> {
-      const placement = { type, id, parent, ...(name ? { name } : {}) };
+      const placement = { type, id, parent, ...(name ? { name } : {}), parents: parentsByType() };
       await write('register', placement, placement);
     },
     async unregister(type: string, id: string): Promise<void> {
-      await write('unregister', { type, id }, { type, id });
+      await write('unregister', { type, id, parents: parentsByType() }, { type, id });
     },
     async grant(
       type: string,

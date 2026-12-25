@@ -422,7 +422,9 @@ type project
 - **Every type declares `organization`.** A store holds the resources of all your customers, and people may be in several. So each
   question also asks whether the resource is of the caller's organization, and denies one that is not, whatever role they have on it.
 - **What a type is in** is a relation with the name of its `parent`, which `register` writes: `workspace`, or `organization` for a type
-  that states none.
+  that states none. `register` throws rather than move a resource into one that is in it.
+- **Two writes that cross**, such as a project registered in a workspace while that is unregistered, can leave a resource in nothing.
+  Nobody has access to it then. `register` it again to place it, or `unregister` it, or what it was in, to forget it.
 - **A role** is a relation by its name in `access.ts`, which `grant` and `revoke` write. A role that `access.ts` does not declare stays.
 - **An action** is a relation by its name too, which nobody writes. The setting `relation` names them otherwise:
   `` relation: (action) => `can_${action}` ``. One the model lacks fails with `UPSTREAM_UNAVAILABLE`, and the log says so.
@@ -441,16 +443,17 @@ type project
   to know what this one wrote.
 - **A list is whole, or an error.** FGA ends one of resources at 10,000 of a type and one of people at 250, or after three seconds,
   without saying that there are more, and an OpenFGA server ends both at 1,000. Nube throws at exactly any of those numbers.
-- **An id with a space, a colon or a `#`** fits in no store. `defineId` makes none. Such an id is denied, and `register` refuses it.
+- **An id with a space, a colon or a `#`** fits in no store, nor does one of over 256 characters with its type, or 512 for a person.
+  `defineId` makes none. Such an id is denied, and `register` refuses it.
 
-| A handler asks or says   | Requests to Auth0 FGA                                                                                                                                            |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check` or `listActions` | 1, which counts as one check for each action and one more                                                                                                        |
-| `list`                   | 2: two lists without a parent, and one list directly in the organization. 3 in any other parent, one of them a list. 1 more for each hundred that a parent holds |
-| `listPeople`             | 3, one of them a list, and 1 more list for each group that has a role on it                                                                                      |
-| `register`               | 3                                                                                                                                                                |
-| `grant` or `revoke`      | 2, or 3 to grant another person or a group                                                                                                                       |
-| `unregister`             | 4 for a resource with nothing in it, and 2 or more for each one that it holds                                                                                    |
+| A handler asks or says   | Requests to Auth0 FGA                                                                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check` or `listActions` | 1, which counts as one check for each action and one more                                                                                                                             |
+| `list`                   | 2: two lists without a parent, and one list directly in the organization. 3 in any other parent, one of them a list. 1 more for each hundred that a parent holds                      |
+| `listPeople`             | 4, one of them a list, and one that counts as a check for each person and each group. 1 more for each fifty of those, and 1 more list for each group whose role lets its people do it |
+| `register`               | 3. To move a resource of a type that can be in itself, such as a folder in a folder, 1 more for each one it will be in                                                                |
+| `grant` or `revoke`      | 2, or 3 to grant another person or a group                                                                                                                                            |
+| `unregister`             | 3, and 1 for each type that may be in it. For each one it holds, 2 and the same                                                                                                       |
 
 The [free trial](https://docs.fga.dev/subscription-plans) allows 20 checks a second and 10 lists of each kind a minute, and is not for
 production. `unregister` stops after three seconds or at a limit, with what is left still in its place: say it again to go on. When a

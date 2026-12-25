@@ -148,16 +148,6 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
       }
       return {};
     },
-    'authorization-models': () => {
-      const types = [...new Set(tuples.map(({ object: resource }) => typeOf(resource)))];
-      const placed = tuples.filter(isPlacement);
-      const relationsOf = (type: string) =>
-        placed
-          .filter(({ object: resource }) => typeOf(resource) === type)
-          .map(({ relation }) => [relation, {}]);
-      const definitions = types.map((type) => ({ type, relations: Object.fromEntries(relationsOf(type)) }));
-      return { authorization_models: [{ id: 'model_TEST', type_definitions: definitions }] };
-    },
   };
 
   const homeName = nameOf({ type: ORGANIZATION, id: home });

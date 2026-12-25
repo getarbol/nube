@@ -98,10 +98,9 @@ export const statedOf = (resources: AccessResources, type: string): AccessResour
   const resource = Object.hasOwn(resources, type) ? resources[type] : undefined;
   return resource && ('actions' in resource ? resource : { actions: resource });
 };
-/** Whether `access.ts` says that one may be directly in the organization. The short form does not say where one is. */
-export const mayBeTop = (resources: AccessResources, type: string): boolean =>
-  !Array.isArray(resources[type]) &&
-  [statedOf(resources, type)?.parent ?? 'organization'].flat().includes('organization');
+/** The types one may be in, `organization` among them for one directly in it. The short form does not say, so it has none. */
+export const parentsOf = (resources: AccessResources, type: string): readonly string[] =>
+  Array.isArray(resources[type]) ? [] : [statedOf(resources, type)?.parent ?? 'organization'].flat();
 
 /** Refuses a resource type that is misnamed, or whose actions, roles or parent nobody could decide by. */
 const checkResource = (type: string, resource: unknown, resources: object): void => {

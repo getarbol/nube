@@ -51,13 +51,18 @@ const RESOURCES = '/authorization/resources';
 const PROJECT = '/authorization/organizations/org_acme/resources/project/project_1';
 const project = { type: 'project', id: 'project_1' };
 const workspace = { type: 'workspace', id: 'workspace_1' };
+/** What the core says of each type of `access.ts`. */
+const parents = { workspace: ['organization'], project: ['workspace'] };
 const inWorkspace = { parent_resource_type_slug: 'workspace', parent_resource_external_id: 'workspace_1' };
 
 it('registers a resource where it is, by the project’s own id', async () => {
   answers = { [`POST ${RESOURCES}`]: {} };
-  await provider.register({ ...project, parent: workspace, name: 'Atlas' }, context());
+  await provider.register({ ...project, parents, parent: workspace, name: 'Atlas' }, context());
   // One directly in the organization names no parent, and what WorkOS shows of it is its id.
-  await provider.register({ ...workspace, parent: { type: 'organization', id: 'org_acme' } }, context());
+  await provider.register(
+    { ...workspace, parents, parent: { type: 'organization', id: 'org_acme' } },
+    context()
+  );
   const own = { organization_id: 'org_acme' };
   expect(asked.map(({ request, body }) => [request, body])).toEqual([
     [
@@ -79,9 +84,9 @@ it('moves the one it holds already, and names it anew only when it is told to', 
       { id: 'authz_resource_1', resource_type_slug: 'organization', organization_id: 'org_acme' },
     ],
   };
-  await provider.register({ ...project, parent: workspace }, context());
+  await provider.register({ ...project, parents, parent: workspace }, context());
   await provider.register(
-    { ...project, parent: { type: 'organization', id: 'org_acme' }, name: 'Atlas' },
+    { ...project, parents, parent: { type: 'organization', id: 'org_acme' }, name: 'Atlas' },
     context()
   );
   const moves = asked.filter(({ request }) => request.startsWith('PATCH'));
@@ -95,7 +100,7 @@ it('gives WorkOS the beginning of a name longer than it takes', async () => {
   answers = { [`POST ${RESOURCES}`]: {} };
   const named = async (name: string) => {
     asked = [];
-    await provider.register({ ...project, parent: workspace, name }, context());
+    await provider.register({ ...project, parents, parent: workspace, name }, context());
     return asked.map(({ body }) => (body as { name: string }).name).join('');
   };
   expect(await named('x'.repeat(60))).toBe('x'.repeat(48));
@@ -106,9 +111,9 @@ it('gives WorkOS the beginning of a name longer than it takes', async () => {
 
 it('forgets a resource with all that is in it, and one it does not hold', async () => {
   answers = { [`DELETE ${PROJECT}`]: 204 };
-  await provider.unregister(project, context());
+  await provider.unregister({ ...project, parents }, context());
   answers = {};
-  await provider.unregister(project, context());
+  await provider.unregister({ ...project, parents }, context());
   expect(asked).toEqual([
     { request: `DELETE ${PROJECT}`, query: { cascade_delete: 'true' }, body: undefined },
     { request: `DELETE ${PROJECT}`, query: { cascade_delete: 'true' }, body: undefined },
@@ -252,14 +257,14 @@ it('says what to do about a resource or a role WorkOS does not know', async () =
 
 it('keeps an id inside the path it is written in', async () => {
   answers = {};
-  await provider.unregister({ type: 'project', id: '../../org_other/resources?x' }, context());
+  await provider.unregister({ parents, type: 'project', id: '../../org_other/resources?x' }, context());
   expect(asked[0]?.request).toBe(
     'DELETE /authorization/organizations/org_acme/resources/project/..%2F..%2Forg_other%2Fresources%3Fx'
   );
   // One that a URL would resolve to another address names nothing, and nothing is asked.
   const toGroup = { ...toPerson('user_ana'), subject: { type: 'group' as const, id: '..' } };
   expect(await provider.grant(toGroup, context())).toBe(false);
-  await provider.unregister({ type: 'project', id: '..' }, context());
+  await provider.unregister({ parents, type: 'project', id: '..' }, context());
   expect(asked).toHaveLength(1);
 });
 

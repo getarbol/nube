@@ -42,9 +42,9 @@ export interface Tuple {
   readonly object: string;
 }
 /** What is asked of a store, and what it answers. */
-type Asked = 'batch-check' | 'list-objects' | 'list-users' | 'read' | 'write' | 'authorization-models';
+type Asked = 'batch-check' | 'list-objects' | 'list-users' | 'read' | 'write';
 /** Asks a store one thing. */
-export type AskFga = (asked: Asked, body?: object) => Promise<Readonly<Record<string, unknown>>>;
+export type AskFga = (asked: Asked, body: object) => Promise<Readonly<Record<string, unknown>>>;
 
 /** What each request says beside its own body: the model it is read by, and that no answer comes from a cache. */
 const FRESH = { consistency: 'HIGHER_CONSISTENCY' };
@@ -105,17 +105,12 @@ export const createFgaClient = () => {
         'content-type': 'application/json',
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       };
-      // The model is the one thing read by its address: the one named, or the latest.
-      const path = body ? asked : `${asked}${modelId ? `/${encodeURIComponent(modelId)}` : '?page_size=1'}`;
-      const sent = body && {
-        method: 'POST',
-        body: JSON.stringify({ ...body, ...commonOf(asked, modelId) }),
-      };
-      const url = `${base}/stores/${encodeURIComponent(storeId)}/${path}`;
+      const url = `${base}/stores/${encodeURIComponent(storeId)}/${asked}`;
+      const sent = JSON.stringify({ ...body, ...commonOf(asked, modelId) });
       // A question changes nothing, and a write ends the same when it is repeated.
       const answer = await askService(
         url,
-        { ...sent, headers, signal },
+        { method: 'POST', headers, body: sent, signal },
         // Any other failure says nothing of the token, which every other request asks with too.
         { absent: [400], repeat: true, onCredentialRefused: () => tokens.delete(`${base} ${clientId}`) }
       );
@@ -234,13 +229,4 @@ export const takeInOrder = async (ask: AskFga, tuples: readonly Tuple[]): Promis
   for (let start = 0; start < tuples.length; start += MAX_WRITTEN) {
     await writeTuples(ask, { taken: tuples.slice(start, start + MAX_WRITTEN) });
   }
-};
-
-/** The types the model declares with a relation of this name. */
-export const typesWith = async (ask: AskFga, relation: string): Promise<string[]> => {
-  const { authorization_model: named, authorization_models: latest } = await ask('authorization-models');
-  const [model] = named === undefined ? recordsOf(latest) : [named];
-  return recordsOf(isRecord(model) ? model.type_definitions : undefined).flatMap(({ type, relations }) =>
-    isRecord(relations) && Object.hasOwn(relations, relation) ? [String(type)] : []
-  );
 };

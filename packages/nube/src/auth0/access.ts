@@ -8,6 +8,7 @@ import type {
   AccessEntity,
   AccessGrant,
   AccessPerson,
+  AccessPlacement,
   AccessProvider,
 } from '../core/execution/access-provider';
 import type { Principal } from '../core/identity/principal';
@@ -23,7 +24,6 @@ import {
   pageOfTuples,
   peopleOf,
   takeInOrder,
-  typesWith,
   writeTuples,
 } from './fga';
 import type { AskFga, Tuple } from './fga';
@@ -53,16 +53,26 @@ type Resource = Pick<AccessEntity, 'type' | 'id'>;
 const ORGANIZATION = 'organization';
 /** The relation of an organization with its people, and of a group with its own. */
 const MEMBER = 'member';
-/** An id a store can hold, never the `*` that means everyone. Nobody was ever granted, nor given, any other. */
+/** An id a store can hold, never the `*` that means everyone. */
 const HELD_ID = /^(?!\*$)[^\s:#\p{Cc}]+$/u;
-const isHeld = (id: string): boolean => HELD_ID.test(id);
+/** The most characters a store holds of an object, its type among them, and of a user (https://docs.fga.dev/api/service). */
+const OBJECT_LENGTH = 256;
+const USER_LENGTH = 512;
+/** That of who has a role: a group is an object too. */
+const HOLDER_LENGTH = { user: USER_LENGTH, group: OBJECT_LENGTH };
 
 /** A resource or a person as a tuple names them. */
 const nameOf = ({ type, id }: Resource): string => `${type}:${id}`;
+/** Whether a store can hold it. Nobody was ever granted, nor given, what it cannot. */
+const isHeld = (named: Resource, length = OBJECT_LENGTH): boolean =>
+  HELD_ID.test(named.id) && nameOf(named).length <= length;
 /** The id in such a name. */
 const idIn = (name: string): string => name.slice(name.indexOf(':') + 1);
 /** Who calls, as a tuple names them: `user:auth0|ana`, or `service:<client id>`. */
-const callerName = ({ actorKind, actorId }: Principal): string => `${actorKind}:${actorId}`;
+const callerName = ({ actorKind, actorId }: Principal): string => nameOf({ type: actorKind, id: actorId });
+/** Whether a store can hold who calls. */
+const isCallerHeld = ({ actorKind, actorId }: Principal): boolean =>
+  isHeld({ type: actorKind, id: actorId }, USER_LENGTH);
 /** Who has a role, as a tuple names them: a person, or all who are in a group. */
 const holderName = ({ type, id }: AccessGrant['subject']): string =>
   type === 'group' ? `group:${id}#${MEMBER}` : `user:${id}`;
@@ -70,12 +80,12 @@ const holderName = ({ type, id }: AccessGrant['subject']): string =>
 const roleTuple =
   (subject: AccessGrant['subject'], resource: Resource) =>
   (role: string): Tuple => ({ user: holderName(subject), relation: role, object: nameOf(resource) });
-/**
- * Whether a tuple says what its object is in: the relation is the type of that, as in `workspace:sales` is the `workspace`
- * of `project:atlas`.
- */
-const isPlacement = ({ user, relation }: Tuple): boolean =>
+/** Whether a tuple's relation is the type of its user, as in `workspace:sales` is the `workspace` of `project:atlas`. */
+const isTyped = ({ user, relation }: Tuple): boolean =>
   user.startsWith(`${relation}:`) && !user.includes('#');
+/** Whether a tuple says what its object is in, and gives nobody a role that is named like a type. */
+const isPlacement = (tuple: Tuple, parents: readonly string[] = []): boolean =>
+  isTyped(tuple) && [ORGANIZATION, ...parents].includes(tuple.relation);
 
 /** Whether each resource is of the caller's organization. */
 const areOwn = async (
@@ -84,7 +94,9 @@ const areOwn = async (
   resources: readonly Resource[]
 ): Promise<boolean[]> => {
   const user = nameOf({ type: ORGANIZATION, id: organizationId });
-  const asked = resources.filter(({ type, id }) => type !== ORGANIZATION && isHeld(id)).map(nameOf);
+  const asked = resources
+    .filter((resource) => resource.type !== ORGANIZATION && isHeld(resource))
+    .map(nameOf);
   const answers = await holds(
     ask,
     asked.map((resource) => ({ user, relation: ORGANIZATION, object: resource }))
@@ -95,6 +107,40 @@ const areOwn = async (
       ? resource.id === organizationId
       : answers[asked.indexOf(nameOf(resource))] === true
   );
+};
+
+/** The types one may be in, however far up, and itself. */
+const typesAbove = (type: string, parents: AccessPlacement['parents']): ReadonlySet<string> => {
+  const types = new Set([type]);
+  // A set gives what is added to it while it is read, and each of them once.
+  for (const one of types) {
+    for (const parent of parents[one] ?? []) {
+      types.add(parent);
+    }
+  }
+  return types;
+};
+/** Whether a name is an organization's, which is in nothing. */
+const isOrganization = (name: string): boolean => name.startsWith(`${ORGANIZATION}:`);
+/** The names of a resource and of all it is in, up to its organization, or up to where nothing more is held. */
+const lineOf = async (ask: AskFga, resource: Resource): Promise<ReadonlySet<string>> => {
+  const names = new Set([nameOf(resource)]);
+  for (const name of names) {
+    // oxlint-disable-next-line no-await-in-loop -- what one is in is known once it is read.
+    const written = isOrganization(name) ? [] : await everyTuple(ask, { object: name });
+    for (const { user } of written.filter(isTyped)) {
+      names.add(user);
+    }
+  }
+  return names;
+};
+/**
+ * Whether no organization has a resource. Two writes that cross leave one like that: what was put in something while that was
+ * forgotten, or two that were put in each other. Saying again where it is, or that it is gone, settles it.
+ */
+const isNobodys = async (ask: AskFga, resource: Resource): Promise<boolean> => {
+  const line = await lineOf(ask, resource);
+  return ![...line].some(isOrganization);
 };
 
 /** Whether a role was given to a group. */
@@ -125,11 +171,11 @@ const roleByPerson = async (
 const forget = async (
   ask: AskFga,
   resource: Resource,
-  { typesIn, seen }: { typesIn: (type: string) => Promise<string[]>; seen: Set<string> }
+  { parents, seen }: { parents: AccessPlacement['parents']; seen: Set<string> }
 ): Promise<void> => {
   const name = nameOf(resource);
   seen.add(name);
-  for (const type of await typesIn(resource.type)) {
+  for (const type of Object.keys(parents).filter((one) => parents[one]?.includes(resource.type))) {
     let isMore: boolean;
     do {
       const { found, next } = await pageOfTuples(ask, {
@@ -139,18 +185,19 @@ const forget = async (
       });
       const children = found.filter(({ object }) => !seen.has(object));
       await Promise.all(
-        children.map(async ({ object }) => await forget(ask, { type, id: idIn(object) }, { typesIn, seen }))
+        children.map(async ({ object }) => await forget(ask, { type, id: idIn(object) }, { parents, seen }))
       );
       // What was forgotten is in no page, so the first one holds others.
       isMore = next !== undefined && children.length > 0;
     } while (isMore);
   }
+  const isPlace = (tuple: Tuple): boolean => isPlacement(tuple, parents[resource.type]);
   let isWhole: boolean;
   do {
     const { found, next } = await pageOfTuples(ask, { object: name });
     isWhole = !next;
-    const roles = found.filter((tuple) => !isPlacement(tuple));
-    await takeInOrder(ask, isWhole ? [...roles, ...found.filter(isPlacement)] : roles);
+    const roles = found.filter((tuple) => !isPlace(tuple));
+    await takeInOrder(ask, isWhole ? [...roles, ...found.filter(isPlace)] : roles);
   } while (!isWhole);
 };
 
@@ -204,8 +251,8 @@ export const auth0Access = <E = RegisteredEnv, S extends Auth0AccessSettings = A
     const { principal } = context;
     const isItself = resource.type === ORGANIZATION;
     if (
-      !isHeld(resource.id) ||
-      !isHeld(principal.actorId) ||
+      !isHeld(resource) ||
+      !isCallerHeld(principal) ||
       (isItself && resource.id !== principal.organizationId)
     ) {
       return [];
@@ -237,7 +284,7 @@ export const auth0Access = <E = RegisteredEnv, S extends Auth0AccessSettings = A
     },
     async search({ action, resource: { type, parent } }, context) {
       const { principal } = context;
-      if (!isHeld(principal.actorId) || (parent && !isHeld(parent.id))) {
+      if (!isCallerHeld(principal) || (parent && !isHeld(parent))) {
         return [];
       }
       const { ask, relation } = storeOf(context);
@@ -276,44 +323,51 @@ export const auth0Access = <E = RegisteredEnv, S extends Auth0AccessSettings = A
       );
       return people.map((id) => ({ id, ...given.get(id) }));
     },
-    async register({ type, id, parent }, context) {
+    async register({ type, id, parent, parents }, context) {
+      const resource = { type, id };
       refuseMistake(
-        !isHeld(id) || !isHeld(parent.id),
-        `Auth0 FGA holds no id with a space, a colon or a #, and this ${type} or its parent has one.`
+        !isHeld(resource) || !isHeld(parent),
+        `Auth0 FGA holds no id with a space, a colon or a #, nor one of over ${OBJECT_LENGTH} characters with its type: this ${type} or its parent has one.`
       );
       const { ask } = storeOf(context);
-      const named = { object: nameOf({ type, id }) };
+      const named = { object: nameOf(resource) };
       const [written, [isOwn, isParentOwn]] = await Promise.all([
         everyTuple(ask, named),
-        areOwn(ask, context.principal, [{ type, id }, parent]),
+        areOwn(ask, context.principal, [resource, parent]),
       ]);
-      const before = written.filter(isPlacement);
-      if (!isParentOwn || (before.length && !isOwn)) {
+      if (!isParentOwn || (written.length && !isOwn && !(await isNobodys(ask, resource)))) {
         const other = isParentOwn ? type : parent.type;
         throw new ProjectError(
           `Auth0 FGA holds no such ${other} of this organization: register what a resource is in before it, and make each id with defineId.`
         );
       }
       const placed: Tuple = { user: nameOf(parent), relation: parent.type, ...named };
-      await writeTuples(ask, { added: [placed], taken: before.filter(({ user }) => user !== placed.user) });
+      const taken = written.filter(
+        (tuple) => isPlacement(tuple, parents[type]) && tuple.user !== placed.user
+      );
+      const mayHoldIt = taken.length > 0 && typesAbove(parent.type, parents).has(type);
+      const line = mayHoldIt ? await lineOf(ask, parent) : undefined;
+      if (line?.has(named.object)) {
+        throw new ProjectError(
+          `A ${type} cannot be in a ${parent.type} that is in it: move that ${parent.type} out of it first.`
+        );
+      }
+      await writeTuples(ask, { added: [placed], taken });
     },
-    async unregister(resource, context) {
-      const { ask } = storeOf(context);
-      const [isOwn] = await areOwn(ask, context.principal, [resource]);
-      if (!isOwn) {
+    async unregister({ type, id, parents }, context) {
+      const resource = { type, id };
+      if (!isHeld(resource)) {
         return;
       }
-      const known = new Map<string, Promise<string[]>>();
-      const typesIn = async (type: string): Promise<string[]> => {
-        const types = known.get(type) ?? typesWith(ask, type);
-        known.set(type, types);
-        return await types;
-      };
-      await forget(ask, resource, { typesIn, seen: new Set() });
+      const { ask } = storeOf(context);
+      const [isOwn] = await areOwn(ask, context.principal, [resource]);
+      if (isOwn || (await isNobodys(ask, resource))) {
+        await forget(ask, resource, { parents, seen: new Set() });
+      }
     },
     async grant({ subject, resource, role, roles }, context) {
       const { principal } = context;
-      if (!isHeld(subject.id)) {
+      if (!isHeld(subject, HOLDER_LENGTH[subject.type])) {
         return false;
       }
       const { ask } = storeOf(context);
@@ -352,7 +406,7 @@ export const auth0Access = <E = RegisteredEnv, S extends Auth0AccessSettings = A
       const { ask } = storeOf(context);
       const [isOwn] = await areOwn(ask, context.principal, [resource]);
       // Somebody who is no longer of the organization keeps their roles, which are taken all the same.
-      if (isOwn && isHeld(subject.id) && roles.length) {
+      if (isOwn && isHeld(subject, HOLDER_LENGTH[subject.type]) && roles.length) {
         await writeTuples(ask, { taken: roles.map(roleTuple(subject, resource)) });
       }
     },
