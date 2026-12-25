@@ -5,7 +5,6 @@
  */
 import type { AccessCheck } from '../../src';
 import { defineAccess, defineHandler, t } from '../../src';
-import { authzenAccess } from '../../src/access/authzen';
 import { auth0Access, auth0Auth } from '../../src/auth0';
 import { workosAccess } from '../../src/workos';
 
@@ -35,16 +34,6 @@ const inFolder = { type: 'folder', id: 'folder_1' } as const;
 
 // @ts-expect-error -- no setting has the name `permissions`.
 export const misspelled = workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY, permissions: () => 'edit' }));
-/** The address and the credential of another service, which may wait for a secret. */
-export const authzen = [
-  authzenAccess((env) => ({ url: 'https://pdp.example.test', headers: { 'x-key': env.WORKOS_API_KEY } })),
-  authzenAccess(async () => ({ url: 'https://pdp.example.test', endpoints: { evaluation: '/evaluate' } })),
-  // @ts-expect-error -- no setting has the name `header`.
-  authzenAccess(async () => ({ url: 'https://pdp.example.test', header: {} })),
-  // @ts-expect-error -- no endpoint has the name `search`.
-  authzenAccess(() => ({ url: 'https://pdp.example.test', endpoints: { search: '/search' } })),
-];
-
 /** The store of Auth0 FGA, or an OpenFGA server, whose key may be in a Secrets Store. */
 export const auth0 = [
   auth0Access(() => ({

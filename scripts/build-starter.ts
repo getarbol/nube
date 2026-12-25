@@ -98,7 +98,6 @@ try {
       '-e',
       `
     import assert from 'node:assert/strict';
-    import { authzenAccess } from '@arbol-ai/nube/access/authzen';
     import { apiKey } from '@arbol-ai/nube/api-key';
     import { authJwt } from '@arbol-ai/nube/auth-jwt';
     import { auth0Access, auth0Auth } from '@arbol-ai/nube/auth0';
@@ -107,7 +106,7 @@ try {
     import { mcp } from '@arbol-ai/nube/mcp';
     import { verifyStandardWebhook, webhook } from '@arbol-ai/nube/webhook';
     import { workosAccess, workosAuth } from '@arbol-ai/nube/workos';
-    for (const entry of [authzenAccess, workosAccess, workosAuth, auth0Access, auth0Auth, clerkAuth, apiKey, authJwt, cors, mcp, webhook, verifyStandardWebhook]) {
+    for (const entry of [workosAccess, workosAuth, auth0Access, auth0Auth, clerkAuth, apiKey, authJwt, cors, mcp, webhook, verifyStandardWebhook]) {
       assert.equal(typeof entry, 'function');
     }
   `,

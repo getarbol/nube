@@ -208,8 +208,7 @@ The machine sends it as `authorization: Bearer ak_…`, to the HTTP API or to MC
 ## Decide access to one resource
 
 Clerk says what a role may do in the whole organization, not who may open one project. For that question, `access.ts` asks your own
-table of grants, or a service that speaks OpenID AuthZEN, as [Decide access to one resource](access.md) shows. AuthZEN is a standard for
-asking who may do what. It is not Auth0, the company, whose entry is `/auth0`.
+table of grants, as [Decide with your own code](access.md#decide-with-your-own-code) shows.
 
 ## Test it
 

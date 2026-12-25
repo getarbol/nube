@@ -24,14 +24,12 @@ when a caller is refused. The pages have the same headings in the same order.
 | A machine presents                    | A token of its own, or an API key                                           | A token of its own                                  | An API key of the organization                                                       |
 | An API key belongs to                 | An organization or a person                                                 | Auth0 issues none                                   | An organization                                                                      |
 | The scope `notebook:notes:read` is    | A permission of that name                                                   | A permission of that name, in each API              | The permission `org:notes:read` and, for an application, an OAuth scope of that name |
-| [One resource](access.md) is asked of | `workosAccess`                                                              | `auth0Access`                                       | Your own table, or any service that speaks OpenID AuthZEN                            |
+| [One resource](access.md) is asked of | `workosAccess`                                                              | `auth0Access`                                       | Your own table                                                                       |
 | A test stands in for it with          | `createTestWorkos`                                                          | `createTestAuth0`                                   | `createTestClerk`                                                                    |
 
 Two settings mean the same in the three entries. `sessions` admits people signed in to your own web app, over the HTTP API alone.
 `connect` admits people who allowed an application, such as an MCP client, and never beyond what they allowed. Leave one out and those
 callers are refused.
-
-AuthZEN is a standard for asking who may do what. It is not Auth0, the company, whose entry is `/auth0`.
 
 ### WorkOS
 

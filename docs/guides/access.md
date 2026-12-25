@@ -1,10 +1,8 @@
 # Decide access to one resource
 
-A scope says what a caller may do in its organization. It cannot say that Ana may edit _this_ project. That
-second question is fine-grained authorization, FGA. Nube asks it the way
-[OpenID AuthZEN](https://openid.net/specs/authorization-api-1_0.html), a standard for asking who may do what, writes
-it: a **subject**, an **action** and a **resource** answer a **decision**. So the contract of a route stays the same
-whoever decides. AuthZEN is not Auth0, the company, whose entry is `/auth0`.
+A scope says what a caller may do in its organization. It cannot say that Ana may edit _this_ project. That second
+question is fine-grained authorization, FGA. Nube asks it the same way whoever decides: a **subject**, an **action**
+and a **resource** answer a **decision**. So the contract of a route stays as it is when you change who that is.
 
 ## Choose where the decision lives
 
@@ -35,10 +33,10 @@ build refuses it.
 
 Who signs callers in and who decides are two choices, and a project may make each with another service:
 
-| I want to                                     | With WorkOS                                                                        | With Auth0                                                               | With Clerk                                                          | With any AuthZEN service                         |
-| --------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------ |
-| Admit callers, in `verifier.ts`               | `workosAuth`, of `/workos`                                                         | `auth0Auth`, of `/auth0`                                                 | `clerkAuth`, of `/clerk`                                            | Not what it is for: it never says who is calling |
-| Decide access to one resource, in `access.ts` | `workosAccess`, of `/workos`, which asks [WorkOS FGA](https://workos.com/docs/fga) | `auth0Access`, of `/auth0`, which asks [Auth0 FGA](https://docs.fga.dev) | Clerk has no such service: use your own code or any AuthZEN service | `authzenAccess`, of `/access/authzen`            |
+| I want to                                     | With WorkOS                                                                        | With Auth0                                                               | With Clerk                                   |
+| --------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------- |
+| Admit callers, in `verifier.ts`               | `workosAuth`, of `/workos`                                                         | `auth0Auth`, of `/auth0`                                                 | `clerkAuth`, of `/clerk`                     |
+| Decide access to one resource, in `access.ts` | `workosAccess`, of `/workos`, which asks [WorkOS FGA](https://workos.com/docs/fga) | `auth0Access`, of `/auth0`, which asks [Auth0 FGA](https://docs.fga.dev) | Clerk has no such service: use your own code |
 
 Your own code is an object with `{ evaluate, search }`, such as one that reads a table of grants.
 
@@ -464,25 +462,6 @@ resource holds hundreds, unregister them in parts first, from a [task](backgroun
 [OpenFGA](https://openfga.dev), the open source server that Auth0 FGA runs, takes the same model on your machine or on a server of your
 own. Name its `url` and its `storeId`, and give the key it asks for as `apiToken` in place of the client. HTTP is admitted on
 `localhost` alone. Try the model with [`fga model test`](https://docs.fga.dev/modeling/testing) before a store takes it.
-
-## Decide with an AuthZEN service
-
-```ts
-provider: authzenAccess((env) => ({
-  url: 'https://pdp.example.com',
-  headers: { authorization: `Bearer ${env.PDP_TOKEN}` },
-})),
-```
-
-Nube posts to `/access/v1/evaluation` and `/access/v1/search/resource`, or to the `endpoints` you give, with the
-request id in `X-Request-ID`. The subject is `{ type: 'user' | 'service', id, properties: { organization_id } }`.
-The parent of a list travels in the resource's `properties.parent`. The service has to compare `organization_id` with the organization
-of the resource, which the question names by its type and id alone, or a role in one customer's organization would open another's.
-
-When the token is in a Secrets Store, make the function `async` and write `await env.PDP_TOKEN.get()`. `access.listActions` asks
-the service about each action, and `access.listPeople` does not compile with it.
-
-`authzenAccess` refuses an address below `auth0.com` or `fga.dev`. Auth0 FGA does not speak AuthZEN: `auth0Access` asks it.
 
 ## Decide with your own code
 

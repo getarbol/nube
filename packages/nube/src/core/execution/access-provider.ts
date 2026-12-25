@@ -1,12 +1,12 @@
 /**
- * What whoever decides access is asked and answers, in the words of the OpenID AuthZEN Authorization API 1.0. A project
- * names its provider in `access.ts`: one of a policy service, through `/access/authzen` or `/workos`, or its own code.
+ * What whoever decides access is asked and answers: a subject, an action and a resource, and a decision. A project names
+ * its provider in `access.ts`: one of a policy service, through `/workos` or `/auth0`, or its own code.
  */
 import type { RegisteredEnv } from '../application/handler';
 import type { Principal } from '../identity/admission';
 import type { Claims } from '../identity/principal';
 
-/** A subject or a resource, as AuthZEN names both. */
+/** A subject or a resource: who asks, or what they ask about. */
 export interface AccessEntity {
   /** What it is, such as `project` in `access.ts`; the caller is a `user` or a `service`. */
   readonly type: string;
@@ -109,7 +109,7 @@ export interface AccessContext<E = RegisteredEnv> {
   readonly signal: AbortSignal;
 }
 /**
- * Who decides: a policy service, through `/workos`, `/auth0` or `/access/authzen`, or the project's own code. A
+ * Who decides: a policy service, through `/workos` or `/auth0`, or the project's own code. A
  * throw means it could not decide, which fails the call with `UPSTREAM_UNAVAILABLE` and is never a denial.
  *
  * `evaluate` is all a route's `access` needs. Each of the others is what one more verb of a handler's `access` asks. A

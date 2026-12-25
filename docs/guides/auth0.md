@@ -237,8 +237,6 @@ export default defineAuth({
 [Auth0 FGA](https://docs.fga.dev) says who may open one project, and `auth0Access` of the same entry asks it for `access.ts`. It is a
 product and an account of its own. [Decide with Auth0 FGA](access.md#decide-with-auth0-fga) has the model to give it.
 
-It does not speak AuthZEN, which is a standard for asking who may do what, and not Auth0, the company.
-
 ## Test it
 
 `createTestAuth0` stands in for your tenant, so a test proves whom your own `verifier.ts` admits, without a network or an account:

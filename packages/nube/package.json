@@ -122,10 +122,6 @@
       "types": "./dist/config/index.d.ts",
       "import": "./dist/config/index.js"
     },
-    "./access/authzen": {
-      "types": "./dist/access/authzen.d.ts",
-      "import": "./dist/access/authzen.js"
-    },
     "./api-key": {
       "types": "./dist/api-key/index.d.ts",
       "import": "./dist/api-key/index.js"

@@ -222,8 +222,7 @@ const forget = async (
 /**
  * The provider of an `access.ts` whose decisions Auth0 FGA makes, or an OpenFGA server of your own. The store's
  * authorization model declares each type of `access.ts`, its actions and its roles as relations, and `organization`: a
- * resource of another organization is denied whatever the model says of the person. Auth0 FGA does not speak AuthZEN,
- * OpenID's standard, which is what `authzenAccess` asks with.
+ * resource of another organization is denied whatever the model says of the person.
  *
  * @example
  * ```ts

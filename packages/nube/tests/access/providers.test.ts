@@ -1,11 +1,9 @@
 /**
- * The two providers an access.ts can name, against a stand-in for each service: what they send, and that only a
- * plain decision is one.
+ * `workosAccess`, against a stand-in for WorkOS: what it sends, and that only a plain decision is one.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
 import type { AccessContext } from '../../src';
-import { authzenAccess } from '../../src/access/authzen';
 import { reportableError } from '../../src/core/observability/diagnostics';
 import { pageOf } from '../../src/testing/workos';
 import { workosAccess } from '../../src/workos';
@@ -32,8 +30,7 @@ const contextOf = (claims: Record<string, unknown> = {}): AccessContext<{ KEY: s
   claims: { sub: 'user_ana', org_id: 'org_acme', organization_membership_id: MEMBERSHIP, ...claims },
   signal: new AbortController().signal,
 });
-/** The two providers, asked with the service's key. */
-const authzen = () => authzenAccess((_env: { KEY: string }) => ({ url: 'https://pdp.example.test' }));
+/** The provider, asked with the service's key. */
 const workos = () => workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
 const subject = { type: 'user', id: 'user_ana', properties: { organization_id: 'org_acme' } };
 const edit = { subject, action: { name: 'edit' }, resource: { type: 'project', id: 'project_7' } };
@@ -43,117 +40,25 @@ const received = (index: number) => {
   return { url: String(url), init, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined };
 };
 
-it('asks an AuthZEN service as the specification writes it', async () => {
-  const provider = authzenAccess(async ({ KEY }: { KEY: string }) => ({
-    url: 'https://pdp.example.test/tenant/',
-    headers: { authorization: `Bearer ${KEY}` },
-  }));
-  service.mockResolvedValueOnce(Response.json({ decision: true, context: { reason: 'owner' } }));
-  service.mockResolvedValueOnce(Response.json({ decision: false }));
-  expect(await provider.evaluate(edit, contextOf())).toBe(true);
-  expect(await provider.evaluate(edit, contextOf())).toBe(false);
-  const { url, init, body } = received(0);
-  expect(url).toBe('https://pdp.example.test/tenant/access/v1/evaluation');
-  expect(body).toEqual(edit);
-  expect(init).toMatchObject({ method: 'POST', redirect: 'manual' });
-  expect(new Headers(init?.headers).get('authorization')).toBe('Bearer service-key');
-  expect(new Headers(init?.headers).get('x-request-id')).toBe(contextOf().principal.requestId);
-});
-
-it('reads every page of an AuthZEN search, and answers no part of one', async () => {
-  const provider = authzen();
-  const search = { subject, action: { name: 'read' }, resource: { type: 'project' } };
-  const page = (id: string, next: string) =>
-    Response.json({ page: { next_token: next }, results: [{ type: 'project', id }] });
-  service.mockResolvedValueOnce(page('project_1', 'more')).mockResolvedValueOnce(page('project_2', ''));
-  expect(await provider.search(search, contextOf())).toEqual(['project_1', 'project_2']);
-  expect(received(1)).toMatchObject({
-    url: 'https://pdp.example.test/access/v1/search/resource',
-    body: { ...search, page: { token: 'more' } },
-  });
-  service.mockImplementation(async () => page('project_1', 'more'));
-  await expect(provider.search(search, contextOf())).rejects.toThrow('narrow it by its parent');
-  service.mockImplementation(async () => Response.json({ results: [{ type: 'user', id: 'user_1' }] }));
-  await expect(provider.search(search, contextOf())).rejects.toThrow('something other than a project');
-  service.mockImplementation(async () => Response.json({ results: [], page: { next_token: 7 } }));
-  await expect(provider.search(search, contextOf())).rejects.toThrow('page token that is no text');
-});
-
-it('throws for whatever is no decision, whichever the service', async () => {
-  const providers = [authzen(), workos()];
+it('throws for whatever is no decision', async () => {
+  const provider = workos();
   const answers = [
     () => new Response('denied', { status: 403 }),
     () => new Response(null, { status: 500 }),
     () => new Response(null, { status: 302, headers: { location: 'https://elsewhere.example.test' } }),
-    () => Response.json({ decision: 'true', authorized: 'true' }),
+    () => Response.json({ authorized: 'true' }),
     () => Response.json([]),
-    () => new Response('{"decision":true,"authorized":true}'),
+    () => new Response('{"authorized":true}'),
   ];
-  for (const provider of providers) {
-    for (const answer of answers) {
-      service.mockResolvedValueOnce(answer());
-      // oxlint-disable-next-line no-await-in-loop -- each answer belongs to one question.
-      await expect(provider.evaluate(edit, contextOf())).rejects.toThrow();
-    }
+  for (const answer of answers) {
+    service.mockResolvedValueOnce(answer());
+    // oxlint-disable-next-line no-await-in-loop -- each answer belongs to one question.
+    await expect(provider.evaluate(edit, contextOf())).rejects.toThrow();
   }
 });
 
-it('says which setting of an AuthZEN service is wrong, before it is asked', async () => {
-  const url = 'https://pdp.example.test';
-  // The compiler refuses the last two, which a cast lets through.
-  const mistakes: [settings: object, why: string][] = [
-    [{ url: 'http://pdp.example.test' }, 'reached at an HTTPS URL'],
-    [{ url: 'https://user:key@pdp.example.test' }, 'HTTPS URL without credentials'],
-    [{ url, header: {} }, 'authzenAccess does not take header. It takes url, headers, endpoints.'],
-    [{ url, endpoints: { search: '/search' } }, 'authzenAccess: endpoints does not take search.'],
-  ];
-  for (const [settings, why] of mistakes) {
-    const provider = authzenAccess((_env: { KEY: string }) => settings as never);
-    // oxlint-disable-next-line no-await-in-loop -- each mistake belongs to one provider.
-    await expect(provider.evaluate(edit, contextOf())).rejects.toMatchObject({
-      name: 'ProjectError',
-      message: expect.stringContaining(why),
-    });
-  }
-  expect(service).not.toHaveBeenCalled();
-});
-
-it('asks a service on this machine over HTTP, and no other', async () => {
-  service.mockImplementation(async () => Response.json({ decision: true }));
-  for (const url of ['http://localhost:8080', 'http://127.0.0.1:8080']) {
-    const provider = authzenAccess((_env: { KEY: string }) => ({ url }));
-    // oxlint-disable-next-line no-await-in-loop -- each address belongs to one provider.
-    expect(await provider.evaluate(edit, contextOf())).toBe(true);
-  }
-  expect(service).toHaveBeenCalledTimes(2);
-  const elsewhere = authzenAccess((_env: { KEY: string }) => ({ url: 'http://localhost.example.test' }));
-  await expect(elsewhere.evaluate(edit, contextOf())).rejects.toThrow('HTTP one on this machine');
-});
-
-it('takes no address of Auth0 for an AuthZEN service, and says what asks Auth0 FGA', async () => {
-  const ask = async (url: string) =>
-    await authzenAccess((_env: { KEY: string }) => ({ url })).evaluate(edit, contextOf());
-  const auth0 = [
-    'https://example.us.auth0.com',
-    'https://auth0.com/fga',
-    'https://api.us1.fga.dev/stores/store_1',
-  ];
-  for (const url of auth0) {
-    // oxlint-disable-next-line no-await-in-loop -- each address belongs to one provider.
-    await expect(ask(url)).rejects.toThrow('auth0Access, from @arbol-ai/nube/auth0');
-  }
-  expect(service).not.toHaveBeenCalled();
-  service.mockImplementation(async () => Response.json({ decision: true }));
-  const others = [
-    'https://notauth0.com',
-    'https://auth0.com.example.test',
-    'https://fga.example.test/auth0.com',
-  ];
-  await expect(Promise.all(others.map(ask))).resolves.toEqual([true, true, true]);
-});
-
-it('asks once more a service that is out of reach, whichever it is, and never one that refused', async () => {
-  const providers = [authzen(), workos()];
+it('asks once more a service that is out of reach, and never one that refused', async () => {
+  const provider = workos();
   const broken = () => {
     const body = new ReadableStream({ pull: (stream) => stream.error(new Error('connection lost')) });
     return new Response(body, { headers: { 'content-type': 'application/json' } });
@@ -166,24 +71,22 @@ it('asks once more a service that is out of reach, whichever it is, and never on
     },
   ];
   // oxlint-disable no-await-in-loop -- each question belongs to one outage.
-  for (const provider of providers) {
-    for (const outage of outages) {
-      service.mockReset();
-      service.mockImplementationOnce(outage);
-      service.mockResolvedValueOnce(Response.json({ decision: true, authorized: true }));
-      expect(await provider.evaluate(edit, contextOf())).toBe(true);
-      expect(received(1)).toEqual(received(0));
-      service.mockReset();
-      service.mockImplementation(outage);
-      await expect(provider.evaluate(edit, contextOf())).rejects.toThrow();
-      expect(service).toHaveBeenCalledTimes(2);
-    }
-    for (const status of [401, 403, 429, 500]) {
-      service.mockReset();
-      service.mockImplementation(async () => new Response(null, { status }));
-      await expect(provider.evaluate(edit, contextOf())).rejects.toThrow(`answered ${status}`);
-      expect(service).toHaveBeenCalledTimes(1);
-    }
+  for (const outage of outages) {
+    service.mockReset();
+    service.mockImplementationOnce(outage);
+    service.mockResolvedValueOnce(Response.json({ authorized: true }));
+    expect(await provider.evaluate(edit, contextOf())).toBe(true);
+    expect(received(1)).toEqual(received(0));
+    service.mockReset();
+    service.mockImplementation(outage);
+    await expect(provider.evaluate(edit, contextOf())).rejects.toThrow();
+    expect(service).toHaveBeenCalledTimes(2);
+  }
+  for (const status of [401, 403, 429, 500]) {
+    service.mockReset();
+    service.mockImplementation(async () => new Response(null, { status }));
+    await expect(provider.evaluate(edit, contextOf())).rejects.toThrow(`answered ${status}`);
+    expect(service).toHaveBeenCalledTimes(1);
   }
   // oxlint-enable no-await-in-loop
 });

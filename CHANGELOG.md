@@ -50,10 +50,9 @@ Breaking, `workosAccess` reads its settings from the environment, as `workosAuth
 `workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY }))` for `workosAccess({ apiKey: (env) => env.WORKOS_API_KEY })`. One it does not
 take is refused by name, by the compiler and by a call. `WorkosAccessOptions` is `WorkosAccessSettings`.
 
-Breaking, `authzenAccess` reads its settings the same way, so each environment can ask a service of its own: write
-`authzenAccess((env) => ({ url, headers: { authorization: … } }))` for `authzenAccess({ url, headers: (env) => ({ … }) })`, with an
-`async` function to wait for a secret. A wrong `url` is a `ProjectError` in the log of the call, and no longer an error of the build.
-`AuthzenOptions` is `AuthzenAccessSettings`.
+Breaking, `/access/authzen` is gone, with `authzenAccess` and `AuthzenOptions`. Another policy service is
+[an object of your own](docs/guides/access.md#decide-with-your-own-code) in `access.ts`, with `evaluate` and whatever else your handlers
+ask for.
 
 Breaking, `createTestWorkos` has no `verify`. Take `verify: workos.verify` out of `createTestHandler`, and your own `verifier.ts` admits
 the callers: state the `issuer` and the `origin` of `nube.config.ts` and hand the calls `{ ...workos.env, DB }`, under the names your
@@ -278,13 +277,6 @@ Changed, the handler of `createTestHandler` takes any text where `Env` has the o
 `createTestWorkos`, `createTestAuth0` and `createTestClerk` fits as it is. A new project's `tsconfig.json` includes `tests`: add it to
 yours, and `tsc` checks your tests too.
 
-Changed, `authzenAccess` also takes the address of a service on this machine over HTTP, such as `http://localhost:8080`.
-
-Changed, `authzenAccess` refuses an address below `auth0.com` or `fga.dev`: Auth0 FGA does not speak AuthZEN, and `auth0Access` asks
-it. OpenID AuthZEN is a standard for asking who may do what. It is not Auth0, the company, whose entry is `/auth0`.
-[One table](docs/guides/access.md#name-the-resources-and-who-decides) says what to use with WorkOS, Auth0, Clerk or any AuthZEN
-service.
-
 Changed, the starter signs people in from one file, `app/auth.tsx`. It exports `Authenticated`, `getAccessToken` and `useSession`,
 the same three for every identity provider, so a project changes provider there and no page notices. `app/main.tsx` makes the client,
 the query cache and the router inside `Authenticated`, so each person in each organization has their own. No build carries the
@@ -307,7 +299,7 @@ beside it. See [Files](docs/guides/files.md), which now shows how to take a file
 
 Changed, a built Worker does not check its errors again each time it starts: its build did, as it did the rest of the application.
 
-Changed, `/workos` and `/access/authzen` read answers of up to a megabyte, four times as much, and the log says of a larger one that it
+Changed, `/workos` reads answers of up to a megabyte, four times as much, and the log says of a larger one that it
 is. It said that the service answered no JSON object.
 
 Changed, the log lines of `access.ts` say which question was asked, in `verb`. A write that had no answer is

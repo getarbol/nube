@@ -1,9 +1,9 @@
 /**
- * Access to one resource, such as editing a project: what a token's scopes cannot say. The question and its
- * parts are those of the OpenID AuthZEN Authorization API 1.0 (a subject, an action and a resource answer a
- * decision), so any policy service can answer it. This module holds what a project states: its resources and who
- * decides, once, in `access.ts` with `defineAccess`, and the access a route needs, in its contract. What whoever
- * decides is asked is in `access-provider.ts`, and what execution and a handler ask in `access-check.ts`.
+ * Access to one resource, such as editing a project: what a token's scopes cannot say. The question and its parts
+ * are the same whoever decides: a subject, an action and a resource answer a decision. This module holds what a
+ * project states: its resources and who decides, once, in `access.ts` with `defineAccess`, and the access a route
+ * needs, in its contract. What whoever decides is asked is in `access-provider.ts`, and what execution and a
+ * handler ask in `access-check.ts`.
  */
 import type { RegisteredEnv } from '../application/handler';
 import { isRecord, refuse, refuseUnknownFields } from '../internal/checks';
@@ -80,7 +80,7 @@ export interface AccessConfig<
 > {
   /** The types access is decided on one by one, each with its actions: a rule or a question about any other does not compile. */
   resources: R;
-  /** Who decides: `workosAccess`, `auth0Access`, `authzenAccess` or an object of your own with `evaluate`. */
+  /** Who decides: `workosAccess`, `auth0Access` or an object of your own with `evaluate`. */
   provider: P;
 }
 
@@ -158,7 +158,7 @@ export const defineAccess = <
   }
   refuse(
     typeof access.provider?.evaluate !== 'function',
-    'access.ts: provider says who decides: workosAccess, auth0Access, authzenAccess or an object with evaluate.'
+    'access.ts: provider says who decides: workosAccess, auth0Access or an object with evaluate.'
   );
   return Object.freeze(access);
 };

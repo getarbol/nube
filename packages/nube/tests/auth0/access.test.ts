@@ -645,6 +645,7 @@ describe('the credential', () => {
   // The compiler refuses the ones it can see, which a cast lets through.
   it.each<[object, string]>([
     [{ url: 'http://api.us1.fga.dev' }, 'reached at an HTTPS URL'],
+    [{ url: 'https://user:key@api.us1.fga.dev' }, 'HTTPS URL without credentials'],
     [{ storeId: '' }, 'auth0Access takes a storeId'],
     [{ clientSecret: undefined }, 'and clientId and clientSecret for Auth0 FGA'],
     [{ clientId: undefined }, 'and clientId and clientSecret for Auth0 FGA'],

@@ -508,9 +508,8 @@ Verify that the record belongs to the authenticated organization and can still b
 record and another organization's record look the same: both answer the same declared error, such as `NOTE_NOT_FOUND`.
 
 When the decision lives elsewhere, such as a role a person holds on one project rather than on the whole
-organization, name the resource in `access.ts` and state it in the route's contract. Nube asks WorkOS, Auth0 FGA, any
-service that speaks OpenID AuthZEN or your own code before the handler runs, and answers a denial and an outage
-differently. AuthZEN is a standard for asking who may do what. It is not Auth0, the company, whose entry is `/auth0`.
+organization, name the resource in `access.ts` and state it in the route's contract. Nube asks WorkOS FGA, Auth0 FGA
+or your own code before the handler runs, and answers a denial and an outage differently.
 [Decide access to one resource](access.md) shows how to choose.
 
 ## Call another service

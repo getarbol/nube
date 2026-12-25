@@ -12,7 +12,6 @@ const entries = {
   'standard-errors': 'src/core/errors/standard.ts',
   'body/index': 'src/body/index.ts',
   'client/index': 'src/client/index.ts',
-  'access/authzen': 'src/access/authzen.ts',
 
   'api-key/index': 'src/api-key/index.ts',
   'auth-jwt/index': 'src/auth-jwt/index.ts',
