@@ -2,7 +2,7 @@
  * The roles WorkOS holds, each of a person's membership or of a group on one resource, changed so that the one a project
  * says is left in place of the others it declares.
  */
-import type { AccessGrant } from '../core/execution/access-provider';
+import type { AccessGrant, AccessPerson } from '../core/execution/access-provider';
 import { ProjectError, isRecord } from '../core/internal/checks';
 import { everyRecord } from './api';
 import type { AskWorkos } from './api';
@@ -25,6 +25,28 @@ const ownRoles = async (ask: AskWorkos, path: string, named: NamedResource): Pro
         !(isRecord(source) && source.type === 'group')
     )
     .map(({ role }) => (isRecord(role) ? role.slug : undefined));
+};
+
+/**
+ * The one of `roles` each membership has on a resource, of all that were given there. One given to the person comes before
+ * one of a group of theirs, since it is the one a project changes.
+ */
+export const roleByMembership = (
+  assignments: readonly Readonly<Record<string, unknown>>[],
+  roles: readonly string[]
+): ReadonlyMap<unknown, Pick<AccessPerson, 'role' | 'group'>> => {
+  const given = new Map<unknown, Pick<AccessPerson, 'role' | 'group'>>();
+  for (const { organization_membership_id: membership, role, source } of assignments) {
+    const slug = isRecord(role) ? role.slug : undefined;
+    const group = isRecord(source) && isRecord(source.group) ? source.group : undefined;
+    if (typeof slug === 'string' && roles.includes(slug) && (!group || !given.has(membership))) {
+      given.set(membership, {
+        role: slug,
+        ...(group ? { group: { id: String(group.id), name: String(group.name) } } : {}),
+      });
+    }
+  }
+  return given;
 };
 
 /**

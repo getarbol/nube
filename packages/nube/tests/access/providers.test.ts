@@ -176,6 +176,12 @@ it('tells the log of a deployed Worker which service gave no decision, and what 
   expect(await logged(() => Response.json({ authorized: 'yes' }))).toBe(
     'ProjectError: The service answered no decision.'
   );
+  expect(await logged(() => new Response('a page, and no JSON'))).toBe(
+    'ProjectError: api.workos.com answered no JSON object.'
+  );
+  expect(await logged(() => Response.json({ authorized: true, more: 'x'.repeat(1_048_576) }))).toBe(
+    'ProjectError: api.workos.com answered more than 1048576 bytes at once.'
+  );
 });
 
 it('asks no more once the time to answer is over', async () => {

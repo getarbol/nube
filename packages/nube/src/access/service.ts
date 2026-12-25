@@ -2,8 +2,8 @@
 import { readJsonResponse } from '../core/http/json';
 import { ProjectError, isRecord } from '../core/internal/checks';
 
-/** The largest answer read from a policy service. */
-const MAX_ANSWER_BYTES = 262_144;
+/** The largest answer read from a policy service: a page of a hundred people, each with all that it knows of them. */
+const MAX_ANSWER_BYTES = 1_048_576;
 /** The most pages a search reads, so one list never becomes an unbounded number of requests. */
 const MAX_PAGES = 10;
 /** What a service, or whatever stands before it, answers while it is out of reach: nothing was decided. */
@@ -68,6 +68,9 @@ const askOnce = async (
   const answer = await readJsonResponse(response, { maxBytes: MAX_ANSWER_BYTES, signal: init.signal });
   if (!answer.ok && answer.error.data?.reason === 'read_failed') {
     throw new OutOfReachError(`${host} broke off its answer.`);
+  }
+  if (!answer.ok && answer.error.data?.reason === 'too_large') {
+    throw new ProjectError(`${host} answered more than ${MAX_ANSWER_BYTES} bytes at once.`);
   }
   if (!answer.ok || !isRecord(answer.value)) {
     throw new ProjectError(`${host} answered no JSON object.`);

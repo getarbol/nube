@@ -235,6 +235,57 @@ A write with no answer fails the call as a question does, with the log line `nub
 
 Records that existed before are registered by an operation that goes through them. `register` takes one it holds already.
 
+## Show who has access and what will work
+
+`access.listActions` answers what the caller may do to one resource, for a page to show only the buttons that will work. The
+route behind each button still states its own `access`:
+
+```ts
+const actions = await access.listActions('project', input.projectId); // ['read', 'edit']
+```
+
+`access.listPeople` answers everyone who may do something to it, for the page where people share:
+
+```ts
+// routes/v1/projects/$projectId/people/index.get.ts
+const Person = t.Object({
+  id: t.String({ description: 'Their id.' }),
+  role: t.Optional(
+    t.Enum(['project-owner', 'project-editor', 'project-viewer'], {
+      description: 'Their role on the project itself. Absent when they may by one on what it is in.',
+    })
+  ),
+  group: t.Optional(
+    t.Object(
+      { id: t.String({ description: 'Its id.' }), name: t.String({ description: 'Its name.' }) },
+      { description: 'The group that was given the role.' }
+    )
+  ),
+  name: t.Optional(t.String({ description: 'What they are called.' })),
+  email: t.Optional(t.String({ description: 'Where they get their mail.' })),
+});
+
+export default defineHandler({
+  description: 'List who has access to a project.',
+  permissions: [Scope.PROJECTS_READ],
+  access: { action: 'share', resource: 'project', id: 'projectId' },
+  input: { projectId: ProjectId.schema },
+  output: { people: t.Array(Person) },
+  async handler({ input, access }) {
+    return { people: await access.listPeople('project', input.projectId, 'read') };
+  },
+});
+```
+
+- **Names and emails are personal data.** State an action such as `share` on the route that answers them, so whoever only reads
+  the project does not read its people. Nube writes none in a log.
+- **A role without a `group` is theirs**, and `grant` and `revoke` change it. One with a `group` is the group's, and changes for
+  everyone in it.
+- **Whoever has no role may by one further up**, such as an administrator of the workspace. Show them, since they have access, and
+  offer nothing to take back there.
+- **All of them or an error.** It reads ten pages, as `access.list` does. Past those, ask about an action that fewer may do, such
+  as `edit`.
+
 ## Decide with WorkOS
 
 `workosAccess` asks about the caller's **organization membership**, which holds the roles WorkOS assigns per
@@ -273,12 +324,14 @@ membership in the token. With it there:
 | A handler asks or says                             | Requests to WorkOS                                       |
 | -------------------------------------------------- | -------------------------------------------------------- |
 | `check`                                            | 1                                                        |
-| `check` on the organization itself                 | 2 the first time in a call, and then 1                   |
 | `list`                                             | 3, and 1 more for each hundred resources after the first |
+| `listActions`                                      | 1                                                        |
+| `listPeople`                                       | 2, and 1 more for each hundred people after the first    |
 | `register`                                         | 1, or 2 when WorkOS holds it already                     |
 | `unregister`                                       | 1                                                        |
 | `grant` or `revoke` for the caller, or for a group | 2                                                        |
 | `grant` or `revoke` for another person             | 3                                                        |
+| Any question about the organization itself         | 1 more, the first time in a call                         |
 
 Keep `WORKOS_API_KEY` in a Worker secret, declared with `bindings.secret()` or in `secretsStore`.
 
@@ -293,7 +346,8 @@ provider: authzenAccess({
 
 Nube posts to `/access/v1/evaluation` and `/access/v1/search/resource`, or to the `endpoints` you give, with the
 request id in `X-Request-ID`. The subject is `{ type: 'user' | 'service', id, properties: { organization_id } }`.
-The parent of a list travels in the resource's `properties.parent`.
+The parent of a list travels in the resource's `properties.parent`. `access.listActions` asks it about each action, and
+`access.listPeople` does not compile with it.
 
 `authzenAccess` refuses an address below `auth0.com` or `fga.dev`. Auth0 FGA does not speak AuthZEN: `auth0Access` asks it.
 
@@ -311,9 +365,10 @@ provider: {
 Answer `true` or `false` and nothing else. Throw when you could not decide: a throw is never a denial or a grant.
 
 It is asked before `context.ts` runs, so it reads `env` and the caller, and no `db` of the request. Add
-`search`, `register`, `unregister`, `grant` and `revoke` as your handlers need them: a verb the provider cannot answer is a type
-error where a handler calls it. When the grants are in a table of your own, write them in the handler instead, in the transaction
-that writes the row: then there is no order to keep.
+`search`, `searchPeople`, `register`, `unregister`, `grant` and `revoke` as your handlers need them: a verb the provider cannot
+answer is a type error where a handler calls it. `searchActions` answers `access.listActions` at once, which asks `evaluate` about
+each action without it. When the grants are in a table of your own, write them in the handler instead, in the transaction that
+writes the row: then there is no order to keep.
 
 ## Check it
 

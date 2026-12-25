@@ -138,6 +138,7 @@ export type {
   AccessContext,
   AccessEntity,
   AccessGrant,
+  AccessPerson,
   AccessPlacement,
   AccessProvider,
   AccessRequest,

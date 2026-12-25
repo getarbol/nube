@@ -1,6 +1,6 @@
 /**
- * What `workosAccess` sends WorkOS when a handler says what exists and who has a role: each request by its method, path and
- * body, against a stand-in that answers from a table.
+ * What `workosAccess` sends WorkOS when a handler says what exists and who has a role, and when it asks about one resource:
+ * each request by its method, path and body, against a stand-in that answers from a table.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
@@ -231,4 +231,102 @@ it('keeps an id inside the path it is written in', async () => {
   expect(await provider.grant(toGroup, context())).toBe(false);
   await provider.unregister({ type: 'project', id: '..' }, context());
   expect(asked).toHaveLength(1);
+});
+
+const PERMISSIONS = '/authorization/organization_memberships/om_ANA/resources';
+/** The organization's own resource, as WorkOS lists it. */
+const home = { id: 'authz_resource_1', resource_type_slug: 'organization', organization_id: 'org_acme' };
+const itself = { type: 'organization', id: 'org_acme' };
+
+it('asks once for all that the caller may do to a resource', async () => {
+  answers = {
+    [`GET ${PERMISSIONS}/project/project_1/permissions`]: [
+      { slug: 'project:read' },
+      { slug: 'project:edit' },
+      // What a role further up allows of another type.
+      { slug: 'workspace:read' },
+    ],
+    [`GET ${RESOURCES}`]: [home],
+    [`GET ${PERMISSIONS}/authz_resource_1/permissions`]: [{ slug: 'organization:invite' }],
+  };
+  const subject = { type: 'user', id: 'user_ana' };
+  const actions = ['read', 'edit', 'share'];
+  const mayDo = async (resource: AccessGrant['resource'], among = actions) =>
+    await provider.searchActions({ subject, resource, actions: among }, context());
+  expect(await mayDo(project)).toEqual(['read', 'edit']);
+  expect(asked).toHaveLength(1);
+  // The organization itself is asked about by the id WorkOS gave it.
+  expect(await mayDo(itself, ['invite', 'close'])).toEqual(['invite']);
+  // Whoever may do nothing to it, or asks about one that WorkOS does not hold, is told the same.
+  expect(await mayDo({ type: 'project', id: 'project_404' })).toEqual([]);
+});
+
+/** A member as WorkOS answers whoever may do something, with the parts of a person that nobody asked for. */
+const member = (person: string, user: object | null, more: object = {}) => ({
+  id: `om_${person}`,
+  user_id: `user_${person}`,
+  organization_id: 'org_acme',
+  status: 'active',
+  user: user && { id: `user_${person}`, metadata: { plan: 'gold' }, ...user },
+  ...more,
+});
+/** A role as WorkOS lists those given on one resource. */
+const givenTo = (person: string, role: string, group?: object) => ({
+  organization_membership_id: `om_${person}`,
+  role: { slug: role },
+  source: { type: group ? 'group' : 'direct', group: group ?? null },
+});
+
+it('answers who may do something, by whichever role, and what each one is on that resource', async () => {
+  const sales = { id: 'group_sales', name: 'Sales' };
+  answers = {
+    [`GET ${PROJECT}/organization_memberships`]: [
+      member('ana', { name: 'Ana Ruiz', email: 'ana@acme.example' }),
+      member('luis', { name: null, email: 'luis@acme.example' }),
+      member('eva', { name: 'Eva Sol', email: 'eva@acme.example' }),
+      member('ivan', null),
+      member('gone', { name: 'Gone', email: 'gone@acme.example' }, { status: 'inactive' }),
+      member('else', { name: 'Else', email: 'else@other.example' }, { organization_id: 'org_other' }),
+    ],
+    [`GET ${PROJECT}/role_assignments`]: [
+      // Her group's role comes first in the list, and her own is what a project changes.
+      givenTo('ana', 'project-viewer', sales),
+      givenTo('ana', 'project-editor'),
+      givenTo('luis', 'project-viewer', sales),
+      // A role that access.ts does not declare.
+      givenTo('eva', 'project-auditor'),
+    ],
+  };
+  const people = await provider.searchPeople(
+    { action: { name: 'read' }, resource: project, roles },
+    context()
+  );
+  expect(people).toEqual([
+    { id: 'user_ana', name: 'Ana Ruiz', email: 'ana@acme.example', role: 'project-editor' },
+    { id: 'user_luis', email: 'luis@acme.example', role: 'project-viewer', group: sales },
+    { id: 'user_eva', name: 'Eva Sol', email: 'eva@acme.example' },
+    { id: 'user_ivan' },
+  ]);
+  expect(asked.map(({ request }) => request).toSorted()).toEqual([
+    `GET ${PROJECT}/organization_memberships`,
+    `GET ${PROJECT}/role_assignments`,
+  ]);
+  const { query } = asked.find(({ request }) => request.endsWith('memberships')) ?? {};
+  // `direct` would leave out whoever may by a role on what the project is in.
+  expect(query).toMatchObject({ permission_slug: 'project:read', assignment: 'indirect' });
+});
+
+it('answers who may do something to the organization itself, and fails for a resource it does not hold', async () => {
+  answers = {
+    [`GET ${RESOURCES}`]: [home],
+    [`GET ${RESOURCES}/authz_resource_1/organization_memberships`]: [member('ana', { name: 'Ana Ruiz' })],
+  };
+  const invite = { action: { name: 'invite' }, resource: itself, roles: [] };
+  expect(await provider.searchPeople(invite, context())).toEqual([{ id: 'user_ana', name: 'Ana Ruiz' }]);
+  // With no role to say, nobody is asked who has which.
+  expect(asked).toHaveLength(2);
+  // Nobody is an answer about a project, and not about one that was never registered.
+  await expect(
+    provider.searchPeople({ action: { name: 'read' }, resource: project, roles }, context())
+  ).rejects.toThrow('404');
 });

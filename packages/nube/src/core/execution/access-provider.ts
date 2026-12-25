@@ -30,6 +30,29 @@ export interface AccessSearch {
     readonly parent?: Pick<AccessEntity, 'type' | 'id'>;
   };
 }
+/** Which of these actions may this subject do to this resource? */
+export interface AccessActionSearch extends Pick<AccessRequest, 'subject' | 'resource'> {
+  /** Every action `access.ts` declares for the type. */
+  readonly actions: readonly string[];
+}
+/** Who may do this to this resource? */
+export interface AccessPeopleSearch extends Pick<AccessRequest, 'action' | 'resource'> {
+  /** Every role `access.ts` declares for the type: those that a person may be said to have. */
+  readonly roles: readonly string[];
+}
+/** Someone who may do what was asked, whichever way they came to. */
+export interface AccessPerson<Role extends string = string> {
+  /** Their id, which is `auth.userId` when they call. */
+  readonly id: string;
+  /** Their role on this very resource. Whoever may by another means, such as a role on what it is in, has none here. */
+  readonly role?: Role;
+  /** The group that was given the role, for whoever has it as one of the group. */
+  readonly group?: { readonly id: string; readonly name: string };
+  /** What they are called, when whoever decides knows it. It is personal data, which no log is to hold. */
+  readonly name?: string;
+  /** Where they get their mail, when whoever decides knows it. It is personal data too. */
+  readonly email?: string;
+}
 /** A resource as whoever decides is to hold it. */
 export interface AccessPlacement extends Pick<AccessEntity, 'type' | 'id'> {
   /** What an administrator reads in the policy service's own screens. Left out, a new one has its id, and one held keeps its own. */
@@ -72,6 +95,16 @@ export interface AccessProvider<E = RegisteredEnv> {
     request: AccessSearch,
     context: AccessContext<E>
   ) => readonly string[] | Promise<readonly string[]>;
+  /** Which of `actions` the subject may do. Without it, `evaluate` is asked about each. */
+  searchActions?: (
+    request: AccessActionSearch,
+    context: AccessContext<E>
+  ) => readonly string[] | Promise<readonly string[]>;
+  /** The people who may do it, all of them: one that cannot answer them all throws. */
+  searchPeople?: (
+    request: AccessPeopleSearch,
+    context: AccessContext<E>
+  ) => readonly AccessPerson[] | Promise<readonly AccessPerson[]>;
   /** Holds a resource as it is told: a new one, or one it holds already, with another parent or name. */
   register?: (resource: AccessPlacement, context: AccessContext<E>) => void | Promise<void>;
   /** Forgets a resource, all that is in it and every role on them. One it does not hold is forgotten already. */

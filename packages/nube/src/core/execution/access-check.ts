@@ -5,12 +5,14 @@
  */
 import { OperationError } from '../application/handler';
 import { standardErrors } from '../errors/errors';
-import { ProjectError, refuseMistake } from '../internal/checks';
+import { ProjectError, isRecord, refuseMistake } from '../internal/checks';
 import { inLanes } from '../internal/wait';
 import { mayBeTop, statedOf } from './access';
 import type {
   AccessConfig,
+  AccessResource,
   AccessRule,
+  DeclaredRole,
   ProjectProvider,
   ResourceAction,
   ResourceName,
@@ -18,7 +20,7 @@ import type {
   ResourceRole,
   WrittenResource,
 } from './access';
-import type { AccessEntity, AccessGrant, AccessProvider } from './access-provider';
+import type { AccessEntity, AccessGrant, AccessPerson, AccessProvider } from './access-provider';
 import { answerTo } from './ask';
 import type { AskingCaller } from './ask';
 
@@ -108,6 +110,39 @@ interface AccessVerbs {
     parent?: AccessParent<T>
   ) => Promise<readonly string[]>;
   /**
+   * What the caller may do to one resource, of the actions `access.ts` lists, for a page to offer only what will work.
+   *
+   * @example
+   * ```ts
+   * const actions = await access.listActions('project', projectId);
+   * ```
+   * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#show-who-has-access-and-what-will-work)
+   */
+  listActions: <T extends ResourceName>(
+    /** The type of the resource, as `access.ts` names it. */
+    resource: T,
+    /** The project's own id of the resource. */
+    id: string
+  ) => Promise<ResourceAction<T>[]>;
+  /**
+   * Everyone who may do something to one resource, whether by a role on it, through a group or by what it is in. Their
+   * names and emails come with them when whoever decides knows them. It fails rather than answer a part of them.
+   *
+   * @example
+   * ```ts
+   * const people = await access.listPeople('project', projectId, 'read');
+   * ```
+   * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#show-who-has-access-and-what-will-work)
+   */
+  listPeople: <T extends ResourceName>(
+    /** The type of the resource, as `access.ts` names it. */
+    resource: T,
+    /** The project's own id of the resource. */
+    id: string,
+    /** What they may do: one of the actions `access.ts` lists for the type. */
+    action: ResourceAction<T>
+  ) => Promise<AccessPerson<DeclaredRole<T>>[]>;
+  /**
    * Has whoever decides hold a resource, or says where one it holds has moved. Register a new one before its row exists, so
    * no row is ever without its access.
    *
@@ -180,6 +215,9 @@ interface AccessVerbs {
 interface NeededMethod {
   check: 'evaluate';
   list: 'search';
+  // One without `searchActions` is asked about each action.
+  listActions: 'evaluate';
+  listPeople: 'searchPeople';
   register: 'register';
   unregister: 'unregister';
   grant: 'grant';
@@ -206,15 +244,20 @@ interface Asked<Method extends keyof AccessProvider> {
 }
 /** Whether an answer is a decision, and nothing that only looks like one. */
 const isDecision = (answer: unknown): answer is boolean => typeof answer === 'boolean';
-/** Whether an answer is a list of ids. */
-const areIds = (answer: unknown): answer is readonly string[] =>
-  Array.isArray(answer) && answer.every((id) => typeof id === 'string');
+/** Whether an answer is a list of texts: ids, or the names of actions. */
+const areTexts = (answer: unknown): answer is readonly string[] =>
+  Array.isArray(answer) && answer.every((text) => typeof text === 'string');
+/** Whether an answer is a list of people, each with an id. */
+const arePeople = (answer: unknown): answer is readonly AccessPerson[] =>
+  Array.isArray(answer) && answer.every((person) => isRecord(person) && typeof person.id === 'string');
 /** A write that ended is done, whatever it answers. */
 const isDone = (_answer: unknown): _answer is AnswerOf<'register'> => true;
 /** Each method of a provider, and how it is asked for. */
 const ASKED: { readonly [Method in keyof AccessProvider]-?: Asked<Method> } = {
   evaluate: { verb: 'check', event: 'nube.access.check_failed', isAnswer: isDecision },
-  search: { verb: 'list', event: 'nube.access.list_failed', isAnswer: areIds },
+  search: { verb: 'list', event: 'nube.access.list_failed', isAnswer: areTexts },
+  searchActions: { verb: 'listActions', event: 'nube.access.list_failed', isAnswer: areTexts },
+  searchPeople: { verb: 'listPeople', event: 'nube.access.list_failed', isAnswer: arePeople },
   register: { verb: 'register', event: 'nube.access.write_failed', isAnswer: isDone },
   unregister: { verb: 'unregister', event: 'nube.access.write_failed', isAnswer: isDone },
   grant: { verb: 'grant', event: 'nube.access.write_failed', isAnswer: isDecision },
@@ -260,19 +303,25 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
     }
     return access;
   };
-  /** The roles it declares for a resource type. */
-  const rolesOf = (type: string) => statedOf(declared().resources, type)?.roles ?? [];
+  /** What it states of a resource type, which the compiler says first is one of its own. */
+  const resourceOf = (type: string): AccessResource => {
+    const stated = statedOf(declared().resources, type);
+    if (!stated) {
+      throw new ProjectError(`access.ts declares no ${type}.`);
+    }
+    return stated;
+  };
   /** Asks the provider one thing, or tells it one, about a resource type and an action that `access.ts` declares. */
   const ask = async <Method extends keyof AccessProvider>(
     method: Method,
     request: RequestOf<Method>,
     { resource, action }: { resource: string; action?: string }
   ): Promise<AnswerOf<Method>> => {
-    const { resources, provider } = declared();
-    const actions = statedOf(resources, resource)?.actions;
+    const { provider } = declared();
+    const { actions } = resourceOf(resource);
     refuseMistake(
-      !actions || (action !== undefined && !actions.includes(action)),
-      `access.ts declares no ${action === undefined ? resource : `action ${action} of ${resource}`}.`
+      action !== undefined && !actions.includes(action),
+      `access.ts declares no action ${action} of ${resource}.`
     );
     const { verb, event, isAnswer } = ASKED[method] as Asked<Method>;
     const answering = provider[method] as ((...asked: unknown[]) => unknown) | undefined;
@@ -301,20 +350,45 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
     }
   };
 
+  /** One decision, made once per request. No resource has an empty id, so nobody has access to it. */
+  const decide = async (action: string, resource: string, id: string): Promise<boolean> => {
+    if (!id) {
+      return false;
+    }
+    const key = JSON.stringify([action, resource, id]);
+    const request = { subject, action: { name: action }, resource: { type: resource, id } };
+    const decision = decided.get(key) ?? ask('evaluate', request, { action, resource });
+    decided.set(key, decision);
+    return await decision;
+  };
+
   // Here a name is any text. What the compiler holds a project to is in `AccessCheck`.
   const verbs = {
-    async check(action: string, resource: string, id: string): Promise<boolean> {
-      const key = JSON.stringify([action, resource, id]);
-      const request = { subject, action: { name: action }, resource: { type: resource, id } };
-      const decision = decided.get(key) ?? ask('evaluate', request, { action, resource });
-      decided.set(key, decision);
-      return await decision;
-    },
+    check: decide,
     async list(action: string, resource: string, parent?: Resource): Promise<readonly string[]> {
       const within = parent ?? (mayBeTop(declared().resources, resource) ? organization : undefined);
       const searched = { type: resource, ...(within ? { parent: within } : {}) };
       const request = { subject, action: { name: action }, resource: searched };
       return await ask('search', request, { action, resource });
+    },
+    async listActions(type: string, id: string): Promise<string[]> {
+      const { actions } = resourceOf(type);
+      if (!declared().provider.searchActions) {
+        const answers = await Promise.all(actions.map(async (action) => await decide(action, type, id)));
+        return actions.filter((_, index) => answers[index]);
+      }
+      const request = { subject, resource: { type, id }, actions };
+      const allowed = id ? await ask('searchActions', request, { resource: type }) : [];
+      return actions.filter((action) => allowed.includes(action));
+    },
+    async listPeople(type: string, id: string, action: string): Promise<AccessPerson[]> {
+      const { roles = [] } = resourceOf(type);
+      const request = { action: { name: action }, resource: { type, id }, roles };
+      const people = id ? await ask('searchPeople', request, { action, resource: type }) : [];
+      // A role that access.ts does not declare is none a page could name or change, so whoever has it may by other means.
+      return people.map(({ role, group, ...person }) =>
+        role !== undefined && roles.includes(role) ? { ...person, role, ...(group ? { group } : {}) } : person
+      );
     },
     async register(
       type: string,
@@ -334,7 +408,7 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
     ): Promise<void> {
       const resource = { type, id };
       const granted = subjectOf(holder);
-      const roles = rolesOf(type);
+      const { roles = [] } = resourceOf(type);
       // The compiler says so first. A role that a cast let through never reaches the policy service, which may have it.
       refuseMistake(!roles.includes(role), `access.ts declares no such role of ${type}.`);
       refuseMistake(
@@ -346,8 +420,9 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
       }
     },
     async revoke(type: string, id: string, holder: AccessHolder): Promise<void> {
+      const { roles = [] } = resourceOf(type);
       const resource = { type, id };
-      await write('revoke', { subject: subjectOf(holder), resource, roles: rolesOf(type) }, resource);
+      await write('revoke', { subject: subjectOf(holder), resource, roles }, resource);
     },
   };
   return verbs satisfies Record<keyof AccessVerbs, unknown> as AccessCheck;
@@ -358,10 +433,6 @@ export const hasAccess = async (access: AccessCheck, rule: AccessRule, input: un
   const id = (input as Readonly<Record<string, unknown>>)[rule.id];
   if (typeof id !== 'string') {
     throw new ProjectError(`The input field ${rule.id} holds no resource id.`);
-  }
-  if (!id) {
-    // No resource has an empty id, so nobody has access to it.
-    return false;
   }
   return await access.check(rule.action, rule.resource, id);
 };

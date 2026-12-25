@@ -55,6 +55,8 @@ export type ResourceRole<T extends ResourceName> = NamesOf<
   'roles',
   'declare its roles in access.ts first'
 >;
+/** The roles `access.ts` declares for a type, or none. */
+export type DeclaredRole<T extends ResourceName> = NamesOf<T, 'roles', never> & string;
 /** The type of what one may be in: `organization` when `access.ts` does not say. */
 export type ResourceParent<T extends ResourceName> = NamesOf<T, 'parent', 'organization'>;
 

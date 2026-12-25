@@ -49,7 +49,12 @@ export const taken = async (asked: AccessCheck) => {
     // The short form does not say what a note is in.
     ...(await asked.list('read', 'note', { type: 'project', id: 'project_1' })),
   ];
-  return { may, ids };
+  const offered: ('read' | 'edit' | 'share')[] = await asked.listActions('project', 'project_1');
+  const people = await asked.listPeople('project', 'project_1', 'read');
+  // A role it answers is one that `grant` takes.
+  const given: ('project-editor' | 'project-viewer' | undefined)[] = people.map(({ role }) => role);
+  const names: (string | undefined)[] = people.map(({ name, group }) => name ?? group?.name);
+  return { may, ids, offered, given, names };
 };
 
 /** What it may not. */
@@ -76,8 +81,14 @@ export const refused = async (asked: AccessCheck) => {
   await asked.check('create-project', 'project', 'project_1');
   // @ts-expect-error -- a project is in a workspace.
   await asked.list('read', 'project', inFolder);
+  // @ts-expect-error -- `share` is an action of a project.
+  await asked.listPeople('workspace', 'workspace_1', 'share');
+  const [reader] = await asked.listPeople('note', 'note_1', 'read');
+  // @ts-expect-error -- the short form declares no roles, so nobody has one.
+  const role: string = reader?.role;
   // @ts-expect-error -- access.ts names no invoice.
   await asked.unregister('invoice', 'invoice_1');
+  return role;
 };
 
 const projectId = t.String({ description: 'The project.' });

@@ -148,8 +148,15 @@ compiler holds each call to them. A write that is repeated ends as it did the fi
 and someone who is not of the organization answers `INVALID_INPUT` with the correction `NOT_IN_ORGANIZATION`. See
 [Say what exists and who has a role](docs/guides/access.md#say-what-exists-and-who-has-a-role).
 
+Added, a handler asks what a page needs to know of one resource: `access.listActions('project', id)` answers what the caller may do
+to it, and `access.listPeople('project', id, 'read')` everyone who may, with their role there and their names and emails when WorkOS, or
+whoever decides, knows them. See [Show who has access and what will work](docs/guides/access.md#show-who-has-access-and-what-will-work).
+
 Added, `access.list` needs no parent for a type that `access.ts` says is directly in the organization, such as
 `workspace: { actions: ['read'] }`.
+
+Changed, `/workos` and `/access/authzen` read answers of up to a megabyte, four times as much, and the log says of a larger one that it
+is. It said that the service answered no JSON object.
 
 Changed, the log lines of `access.ts` say which question was asked, in `verb`. A write that had no answer is
 `nube.access.write_failed`.

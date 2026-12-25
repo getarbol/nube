@@ -218,6 +218,8 @@ Worker's headers or body. See the [resource example](https://github.com/getarbol
   - Make the id in the handler. `register` also moves what exists, so an id from the caller could be another's.
   - Ask `access.check` about each second resource the input names, such as the workspace a project moves to. List in the
     input's `role` only what its caller may give.
+- For a page, `access.listActions(type, id)` answers what the caller may do, so it shows only what will work, and
+  `access.listPeople(type, id, action)` who else may, with names and emails: state an access such as `share` on its route.
 - The secret an `apiKey` uses to check keys with their issuer is a Worker secret, `bindings.secret()` in `env`. One the
   account's Secrets Store keeps is named in `secretsStore: { id, secrets }`.
 
