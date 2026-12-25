@@ -1,5 +1,6 @@
 /** What a provider answered about a credential, kept for as long as a project says a revocation may wait. */
 import { sha256Hex } from '../internal/identifiers';
+import { keepLatest } from '../internal/latest';
 import type { Admitted } from './principal';
 
 /** How many answers one environment keeps: past it, the oldest goes. */
@@ -35,13 +36,9 @@ export const createGrantCache = () => {
   const caches = new WeakMap<object, Map<string, Kept>>();
 
   const keep = (cache: Map<string, Kept>, digest: string, grant: Admitted, cacheTtlMs: number) => {
-    const oldest = cache.size >= CAPACITY ? cache.keys().next().value : undefined;
-    if (oldest !== undefined) {
-      cache.delete(oldest);
-    }
     const expiry = grant.claims?.exp;
     const until = Math.min(Date.now() + cacheTtlMs, typeof expiry === 'number' ? expiry * 1000 : Infinity);
-    cache.set(digest, { until, grant: structuredClone(grant) });
+    keepLatest(cache, CAPACITY, digest, { until, grant: structuredClone(grant) });
   };
 
   return async (

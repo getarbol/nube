@@ -13,6 +13,7 @@ import { mcpAudience } from '../identity/admission';
 import { protectedResourceMetadata } from '../identity/oauth';
 import { refuse } from '../internal/checks';
 import { sha256Hex } from '../internal/identifiers';
+import { keepLatest } from '../internal/latest';
 import { createOpenApi } from './openapi';
 import { operationDocs } from './operation-docs';
 
@@ -229,15 +230,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
     }
     const body = JSON.stringify(build());
     const digest = await sha256Hex(body);
-    const built: PublicText = { body, etag: `"${digest.slice(0, 32)}"` };
-    if (publicTexts.size >= CONTRACT_TEXTS_KEPT * 2) {
-      const oldest = publicTexts.keys().next().value;
-      if (oldest !== undefined) {
-        publicTexts.delete(oldest);
-      }
-    }
-    publicTexts.set(key, built);
-    return built;
+    return keepLatest(publicTexts, CONTRACT_TEXTS_KEPT * 2, key, { body, etag: `"${digest.slice(0, 32)}"` });
   };
 
   /** The service as an origin names it: what the OAuth client and the Server Card describe. */
@@ -257,14 +250,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
       return kept;
     }
     const text = format === 'json' ? JSON.stringify(contract(origin)) : yamlText(contract(origin));
-    if (texts.size >= CONTRACT_TEXTS_KEPT) {
-      const oldest = texts.keys().next().value;
-      if (oldest !== undefined) {
-        texts.delete(oldest);
-      }
-    }
-    texts.set(key, text);
-    return text;
+    return keepLatest(texts, CONTRACT_TEXTS_KEPT, key, text);
   };
   /** RFC 9728 metadata of one resource at an origin: the scopes of the operations it serves, and the transports'. */
   const metadata = (

@@ -1,5 +1,6 @@
 /** What an address that keeps presenting unknown keys costs, and when it has to wait. */
 import { sha256Hex } from '../internal/identifiers';
+import { keepLatest } from '../internal/latest';
 
 /** A Workers rate limiting binding, as the handler asks it. */
 export interface Limiter {
@@ -22,16 +23,6 @@ const blockOf = (address: string): string => {
   return address.includes(':') ? [...head.split(':'), '', '', ''].slice(0, 4).join(':') : address;
 };
 
-/** Keeps an entry as the newest one, and forgets the oldest past the capacity. */
-const remember = <V>(kept: Map<string, V>, key: string, value: V): void => {
-  kept.delete(key);
-  kept.set(key, value);
-  const [oldest] = kept.keys();
-  if (kept.size > CAPACITY && oldest !== undefined) {
-    kept.delete(oldest);
-  }
-};
-
 /** The address a request came from, or null when it is unknown or the one that Workers share. */
 export const callerAddress = ({ headers }: Request): string | null => {
   const address = headers.get('cf-connecting-ip');
@@ -51,13 +42,15 @@ export const createRefusedKeys = () => {
     /** Whether an address presented too many and has to wait before a key not admitted before is looked at. */
     waits: async (address: string, key: string): Promise<boolean> =>
       (waiting.get(blockOf(address)) ?? 0) > Date.now() && !admitted.has(await sha256Hex(key)),
-    admit: async (key: string): Promise<void> => remember(admitted, await sha256Hex(key), true),
+    admit: async (key: string): Promise<void> => {
+      keepLatest(admitted, CAPACITY, await sha256Hex(key), true);
+    },
     refuse: async (address: string, key: string, limiter: Limiter): Promise<void> => {
       admitted.delete(await sha256Hex(key));
       const block = blockOf(address);
       const { success } = await limiter.limit({ key: await sha256Hex(`refused:${block}`) });
       if (!success) {
-        remember(waiting, block, Date.now() + WAIT_MS);
+        keepLatest(waiting, CAPACITY, block, Date.now() + WAIT_MS);
       }
     },
   };
