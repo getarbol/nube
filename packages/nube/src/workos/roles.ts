@@ -7,25 +7,34 @@ import { ProjectError, isRecord } from '../core/internal/checks';
 import { everyRecord } from './api';
 import type { AskWorkos } from './api';
 
-/** How a change of roles names the resource, by the project's own id. */
-interface NamedResource {
-  readonly resource_type_slug: string;
-  readonly resource_external_id: string;
-}
+/** A resource as WorkOS is told which: by its type and the project's own id, or by the id WorkOS gave it. */
+export type NamedResource =
+  | { readonly resource_type_slug: string; readonly resource_external_id: string }
+  | { readonly resource_id: string };
+/** A role as WorkOS lists it: whose it is, on what, and whether a group of theirs gives it. */
+type Assignment = Readonly<Record<string, unknown>>;
 
-/** The roles given to a membership itself on a resource, without those a group of the person gives them there. */
-const ownRoles = async (ask: AskWorkos, path: string, named: NamedResource): Promise<unknown[]> => {
-  const assignments = await everyRecord(ask, path, { mayBeAbsent: true, filters: { ...named } });
-  return assignments
-    .filter(
-      ({ resource, source }) =>
-        isRecord(resource) &&
-        resource.resource_type_slug === named.resource_type_slug &&
-        resource.external_id === named.resource_external_id &&
-        !(isRecord(source) && source.type === 'group')
-    )
-    .map(({ role }) => (isRecord(role) ? role.slug : undefined));
+/** The roles of one membership on one resource, those that a group gives it too. `path` is where WorkOS keeps all it has. */
+export const rolesOn = async (ask: AskWorkos, path: string, named: NamedResource): Promise<Assignment[]> => {
+  const assignments = await everyRecord(ask, path, { filters: { ...named } });
+  return assignments.filter(
+    ({ resource }) =>
+      isRecord(resource) &&
+      ('resource_id' in named
+        ? resource.id === named.resource_id
+        : resource.resource_type_slug === named.resource_type_slug &&
+          resource.external_id === named.resource_external_id)
+  );
 };
+
+/** Those of `roles` that a person has through a group and was not given themselves. */
+const onlyOfGroups = (assignments: readonly Assignment[], roles: readonly string[]): string[] =>
+  roles.filter((slug) => {
+    const sources = assignments.flatMap(({ role, source }) =>
+      isRecord(role) && role.slug === slug && isRecord(source) ? [source.type] : []
+    );
+    return sources.length > 0 && sources.every((type) => type === 'group');
+  });
 
 /**
  * The one of `roles` each membership has on a resource, of all that were given there. One given to the person comes before
@@ -60,25 +69,35 @@ export const setRole = async (
   role?: string
 ): Promise<void> => {
   const named = { resource_type_slug: resource.type, resource_external_id: resource.id };
-  // WorkOS refuses to take from a person a role that only a group gives them, so theirs are read first. A group has no such
-  // case, and the list of its roles takes no filter: the others are taken from it, and WorkOS skips those it does not have
-  // (https://workos.com/docs/reference/groups/role-assignment/patch-group-role-assignments).
-  const held = subject.type === 'user' ? await ownRoles(ask, path, named) : undefined;
-  const add = role === undefined || held?.includes(role) ? [] : [role];
-  const remove = roles.filter((other) => other !== role && (held?.includes(other) ?? true));
-  if (!add.length && !remove.length) {
-    return;
-  }
   const entryOf = (slug: string) => ({ role_slug: slug, ...named });
-  const changed = await ask(path, {
-    method: 'PATCH',
-    body: { add: add.map(entryOf), remove: remove.map(entryOf) },
-    mayBeAbsent: true,
-    repeat: true,
-  });
-  if (!changed) {
-    throw new ProjectError(
-      `WorkOS does not know this ${resource.type}, or a role access.ts declares for it: register the ${resource.type} before granting it, and create its roles in the WorkOS Dashboard.`
-    );
+  const add = role === undefined ? [] : [entryOf(role)];
+  const change = async (remove: readonly string[]): Promise<void> => {
+    if (!add.length && !remove.length) {
+      return;
+    }
+    const changed = await ask(path, {
+      method: 'PATCH',
+      body: { add, remove: remove.map(entryOf) },
+      mayBeAbsent: true,
+      repeat: true,
+    });
+    if (!changed) {
+      throw new ProjectError(
+        `WorkOS does not know this ${resource.type}, or a role access.ts declares for it: register the ${resource.type} before granting it, and create its roles in the WorkOS Dashboard.`
+      );
+    }
+  };
+  // Every other role is taken, whatever they have: a look at it first would miss what another change is about to add. WorkOS
+  // skips those they do not have (https://workos.com/docs/reference/fga/role-assignment/patch-role-assignments).
+  const others = roles.filter((other) => other !== role);
+  try {
+    await change(others);
+  } catch (error) {
+    // It rejects all of the change for a role that a person has through a group alone, which only the group can lose.
+    const ofGroups = subject.type === 'user' ? onlyOfGroups(await rolesOn(ask, path, named), others) : [];
+    if (!ofGroups.length) {
+      throw error;
+    }
+    await change(others.filter((other) => !ofGroups.includes(other)));
   }
 };

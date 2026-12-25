@@ -425,6 +425,25 @@ describe('the access of createTestWorkos', () => {
       () => workos.register('project', 'p1', { parent: { type: 'workspace', id: 'w1' } }),
     ],
     [
+      'a role of one type of resource given on another',
+      'project-editor is for resources of the type project',
+      () => {
+        holding({ roles });
+        workos.register('workspace', 'w1');
+        workos.register('project', 'p1', { parent: { type: 'workspace', id: 'w1' } });
+        workos.grant('project', 'p1', { user: 'user_ANA', role: 'project-editor' });
+        workos.grant('workspace', 'w1', { user: 'user_ANA', role: 'project-editor' });
+      },
+    ],
+    [
+      'a role of the organization given on a project',
+      'member is for resources of the type organization',
+      () => {
+        workos.register('project', 'p1');
+        workos.grant('project', 'p1', { user: 'user_ANA', role: 'member' });
+      },
+    ],
+    [
       'a group nobody made',
       'no group Sales',
       () => {

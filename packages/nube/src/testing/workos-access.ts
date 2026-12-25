@@ -74,6 +74,8 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
   const members = new Map<string, TestMember>();
   const groups = new Map<string, TestGroup>();
   let grants: readonly TestGrant[] = [];
+  /** The type of resource each role is for, which is that of the first one it was given on. */
+  const typeOfRole = new Map([[MEMBER, 'organization']]);
 
   /** The resource a request names, by WorkOS's id or by the project's own. `parent_` reads the one it says that is in. */
   const resourceOf = (asked: Asked, prefix: '' | 'parent_' = ''): TestResource | undefined => {
@@ -149,28 +151,56 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
     return 204;
   };
 
+  /** Whether a role is for resources of this type, the only one WorkOS lets it be given on. */
+  const isFor = (role: string, type: string): boolean => (typeOfRole.get(role) ?? type) === type;
   /** Leaves a membership or a group with one role on a resource. */
-  const give = (holder: string, { id: on }: TestResource, role: string): void => {
+  const give = (holder: string, { id: on, resource_type_slug: type }: TestResource, role: string): void => {
+    refuse(
+      !isFor(role, type),
+      `createTestWorkos: ${role} is for resources of the type ${typeOfRole.get(role)}, so WorkOS gives it on no ${type}: each role is for one type.`
+    );
+    typeOfRole.set(role, type);
     const others = grants.filter((grant) => grant.holder !== holder || grant.on !== on);
     grants = [...others, { id: newId('role_assignment'), holder, role, on }];
   };
-  /** Gives and takes back roles in one change, or in none when it names a resource or gives a role that is not there. */
-  const change = (holder: string, asked: Asked, sent: unknown): 204 | undefined => {
+  /**
+   * Gives and takes back roles in one change, or in none: when it names a resource or gives a role that is not there, and when
+   * it takes from a person what only a group gives them, for which WorkOS documents no status.
+   */
+  const change = (holder: string, asked: Asked, sent: unknown): number | undefined => {
     const { add = [], remove: taken = [] } = sent as Partial<Record<'add' | 'remove', readonly Asked[]>>;
     const named = (entries: readonly Asked[]) =>
       entries.map((entry) => ({
         role: entry.role_slug ?? '',
+        type: entry.resource_type_slug ?? '',
         on: resourceOf({ ...asked, ...entry })?.id ?? '',
       }));
     const given = named(add);
     const changed = [...given, ...named(taken)];
-    if (changed.some(({ on }) => !on) || given.some(({ role }) => !Object.hasOwn(roles, role))) {
+    if (
+      changed.some(({ on }) => !on) ||
+      given.some(({ role, type }) => !Object.hasOwn(roles, role) || !isFor(role, type))
+    ) {
       return undefined;
+    }
+    for (const { role, type } of given) {
+      typeOfRole.set(role, type);
+    }
+    const held = assignments().filter(({ organization_membership_id: owner }) => owner === holder);
+    const isOfGroups = named(taken).some(({ role, on }) => {
+      const sources = held.filter(({ role: { slug }, resource }) => slug === role && resource.id === on);
+      return sources.length > 0 && sources.every(({ source }) => source.type === 'group');
+    });
+    if (isOfGroups) {
+      return 422;
     }
     const isChanged = (grant: TestGrant): boolean =>
       grant.holder === holder && changed.some(({ role, on }) => grant.role === role && grant.on === on);
     const others = grants.filter((grant) => !isChanged(grant));
-    grants = [...others, ...given.map((grant) => ({ id: newId('role_assignment'), holder, ...grant }))];
+    grants = [
+      ...others,
+      ...given.map(({ role, on }) => ({ id: newId('role_assignment'), holder, role, on })),
+    ];
     return 204;
   };
   /** Every role as WorkOS lists them: one for each member who has it, given to them or to a group of theirs. */

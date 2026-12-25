@@ -2,6 +2,7 @@
  * Access decided by WorkOS Fine-Grained Authorization, whose subject is a person's membership of the organization and
  * whose resources are named by the project's own ids.
  */
+import { LongListError } from '../access/long-list';
 import { decisionOf } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
 import type {
@@ -19,7 +20,7 @@ import { refuseUnknownSettings } from '../core/internal/settings';
 import type { OnlySettingsOf } from '../core/internal/settings';
 import { activeMembership, anyMembership, everyRecord, isMembershipId, workosClient } from './api';
 import type { AskWorkos } from './api';
-import { roleByMembership, setRole } from './roles';
+import { roleByMembership, rolesOn, setRole } from './roles';
 
 /** How this Worker reaches WorkOS and names what it asks, by the WorkOS environment it runs with. */
 export interface WorkosAccessSettings {
@@ -67,9 +68,18 @@ const personOf = ({ user_id: id, user }: Readonly<Record<string, unknown>>): Acc
 
 /** Where WorkOS answers about a membership, whose id was checked or came from it. */
 const memberPath = (membership: string): string => `/authorization/organization_memberships/${membership}`;
+/** Where WorkOS keeps the roles of a membership. */
+const rolesPathOf = (membership: string): string => `${memberPath(membership)}/role_assignments`;
 /** Where WorkOS keeps a resource, named by the project's own id. */
 const pathOf = ({ type, id }: Resource, { organizationId }: Principal): string =>
   `/authorization/organizations/${encodeURIComponent(organizationId)}/resources/${encodeURIComponent(type)}/${encodeURIComponent(id)}`;
+
+/** Leaves out a list that is too long to be read whole, and no other failure. */
+const refuseUnlessLong = (error: unknown): undefined => {
+  if (!(error instanceof LongListError)) {
+    throw error;
+  }
+};
 
 /** Whether a resource is the caller's own organization. */
 const isItself = ({ type, id }: Resource, { organizationId }: Principal): boolean =>
@@ -217,7 +227,7 @@ export const workosAccess = <E = RegisteredEnv, S extends WorkosAccessSettings =
     const isCaller = id === actorId;
     const found = isCaller ? undefined : await find(ask, { userId: id, organizationId });
     const membership = isCaller ? await membershipOf(context) : found?.id;
-    return membership && `${memberPath(membership)}/role_assignments`;
+    return membership && rolesPathOf(membership);
   };
 
   return {
@@ -296,22 +306,34 @@ export const workosAccess = <E = RegisteredEnv, S extends WorkosAccessSettings =
       const { principal } = context;
       const { permission = permissionNamed } = settingsOf(context);
       const ask = asking(context);
-      const path = isItself(resource, principal)
-        ? `/authorization/resources/${encodeURIComponent(await organizationResourceOf(context))}`
+      const itself = isItself(resource, principal) ? await organizationResourceOf(context) : undefined;
+      const path = itself
+        ? `/authorization/resources/${encodeURIComponent(itself)}`
         : pathOf(resource, principal);
-      const [members, assignments] = await Promise.all([
+      const [members, everyRole] = await Promise.all([
         everyRecord(ask, `${path}/organization_memberships`, {
           // `direct`, which it takes when nobody says, would leave out whoever may by a role further up.
           filters: { permission_slug: permission(action.name, resource.type), assignment: 'indirect' },
         }),
-        roles.length ? everyRecord(ask, `${path}/role_assignments`, { filters: {} }) : [],
+        roles.length
+          ? everyRecord(ask, `${path}/role_assignments`, { filters: {} }).catch(refuseUnlessLong)
+          : [],
       ]);
-      const given = roleByMembership(assignments, roles);
-      return members
-        .filter(
-          ({ status, organization_id: owner }) => status === 'active' && owner === principal.organizationId
-        )
-        .map((member) => ({ ...personOf(member), ...given.get(member.id) }));
+      const people = members.filter(
+        ({ status, organization_id: owner }) => status === 'active' && owner === principal.organizationId
+      );
+      const named = itself
+        ? { resource_id: itself }
+        : { resource_type_slug: resource.type, resource_external_id: resource.id };
+      // Many more may have a role there than may do this. Where all those roles are too many, each person's are read.
+      const roleOf = everyRole && roleByMembership(everyRole, roles);
+      return await Promise.all(
+        people.map(async (member) => {
+          const id = String(member.id);
+          const own = roleOf ?? roleByMembership(await rolesOn(ask, rolesPathOf(id), named), roles);
+          return { ...personOf(member), ...own.get(id) };
+        })
+      );
     },
     async register({ type, id, name, parent }, context) {
       const { principal } = context;

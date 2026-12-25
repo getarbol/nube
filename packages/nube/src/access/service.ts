@@ -2,6 +2,7 @@
 import { readJsonResponse } from '../core/http/json';
 import { LOOPBACK_HOSTS } from '../core/http/origin';
 import { ProjectError, isRecord } from '../core/internal/checks';
+import { LongListError } from './long-list';
 
 /** The largest answer read from a policy service: a page of a hundred people, each with all that it knows of them. */
 const MAX_ANSWER_BYTES = 1_048_576;
@@ -153,5 +154,5 @@ export const everyPage = async <Found>(
     }
     cursor = next;
   }
-  throw new ProjectError('The service holds more than one list reads: narrow it by its parent.');
+  throw new LongListError('The service holds more than one list reads: narrow it by its parent.');
 };

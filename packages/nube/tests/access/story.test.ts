@@ -257,6 +257,16 @@ describe('a project that people share', () => {
     expect(await open(LUIS, id)).toBe('403 FORBIDDEN');
   });
 
+  it('leaves a person one role when two changes of theirs overlap', async () => {
+    const id = await project();
+    await Promise.all([share(ANA, id, LUIS, 'project-editor'), share(ANA, id, LUIS, 'project-viewer')]);
+    const { actions, people } = (await open(LUIS, id)) as { actions: string[]; people: string[] };
+    // Whichever came last, what they may do is what the page says they are.
+    expect(actions.includes('edit')).toBe(people.includes('user_LUIS project-editor'));
+    await share(ANA, id, LUIS);
+    expect(await open(LUIS, id)).toBe('403 FORBIDDEN');
+  });
+
   it('is shared with a group, whose people keep what they were given themselves', async () => {
     const id = await project();
     const sales = workos.group('Sales', [LUIS, EVA]);
@@ -265,6 +275,11 @@ describe('a project that people share', () => {
     expect(await open(LUIS, id)).toMatchObject({
       people: ['user_ANA project-owner', 'user_EVA project-editor', 'user_LUIS project-viewer in Sales'],
     });
+    // Luis has a role of his own beside that of his group, and loses his own alone.
+    await share(ANA, id, LUIS, 'project-editor');
+    expect(await open(LUIS, id)).toMatchObject({ actions: ['read', 'edit'] });
+    await share(ANA, id, LUIS);
+    expect(await open(LUIS, id)).toMatchObject({ actions: ['read'] });
     await share(ANA, id, sales);
     expect(await open(LUIS, id)).toBe('403 FORBIDDEN');
     expect(await open(EVA, id)).toMatchObject({ actions: ['read', 'edit'] });
@@ -326,7 +341,6 @@ describe('a call that fails half way', () => {
 
   it.each([
     ['who it is for', /organization_memberships\?user_id=user_LUIS/],
-    ['which role they have on it', /role_assignments\?resource_type_slug=project/],
     ['whether it took the change', /^PATCH .*role_assignments$/],
   ])('changes no role when WorkOS does not answer %s, and changes it the next time', async (_what, step) => {
     const id = await project();

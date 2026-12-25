@@ -7,8 +7,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import type { AccessContext, AccessGrant } from '../../src';
 import { workosAccess } from '../../src/workos';
 
-/** What WorkOS answers, by method and path: a JSON object, a list, or the status alone. Anything else is a 404. */
-let answers: Record<string, object | number>;
+/**
+ * What WorkOS answers, by method and path: a JSON object, a list, or the status alone, which may depend on what it was sent.
+ * Anything else is a 404.
+ */
+let answers: Record<string, object | number | ((body: never) => number)>;
 /** What it was asked, in order. */
 let asked: { request: string; query: Record<string, string>; body: unknown }[];
 
@@ -23,7 +26,8 @@ beforeEach(() => {
     expect(headers.has('content-type')).toBe(init.body !== undefined);
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
     asked.push({ request, query: Object.fromEntries(searchParams), body });
-    const answer = answers[request] ?? 404;
+    const stated = answers[request] ?? 404;
+    const answer = typeof stated === 'function' ? stated(body as never) : stated;
     if (typeof answer === 'number') {
       return new Response(null, { status: answer });
     }
@@ -137,31 +141,55 @@ const toPerson = (id: string, role = 'project-editor'): AccessGrant => ({
   roles,
 });
 
-it('leaves a person the one role given, and what a group or the Dashboard gave them', async () => {
+it('leaves a person the one role given, without a look at what they have', async () => {
   const path = rolesOf('om_ANA');
+  answers = { [`PATCH ${path}`]: 204 };
+  expect(await provider.grant(toPerson('user_ana'), context())).toBe(true);
+  await provider.revoke(toPerson('user_ana'), context());
+  // Her membership is in her token, so nothing more was asked: a look would miss what another change is about to give her.
+  expect(asked).toEqual([
+    {
+      request: `PATCH ${path}`,
+      query: {},
+      body: { add: [entry('project-editor')], remove: [entry('project-owner'), entry('project-viewer')] },
+    },
+    { request: `PATCH ${path}`, query: {}, body: { add: [], remove: roles.map(entry) } },
+  ]);
+});
+
+it('leaves with a group the role that a person has through it alone, for which WorkOS rejects the change', async () => {
+  const path = rolesOf('om_ANA');
+  const rejects = (...slugs: string[]) => ({
+    [`PATCH ${path}`]: (body: { remove: { role_slug: string }[] }) =>
+      body.remove.some(({ role_slug: slug }) => slugs.includes(slug)) ? 422 : 204,
+  });
   answers = {
+    ...rejects('project-owner'),
     [`GET ${path}`]: [
-      assignment('project-viewer'),
       assignment('project-owner', 'group'),
+      assignment('project-viewer', 'group'),
+      assignment('project-viewer'),
       // Not a role access.ts declares, nor of this project, whatever the question asked for.
-      assignment('project-support'),
-      assignment('project-owner', 'direct', { id: 'project_2' }),
+      assignment('project-support', 'group'),
+      assignment('project-viewer', 'group', { id: 'project_2' }),
     ],
-    [`PATCH ${path}`]: 204,
   };
   expect(await provider.grant(toPerson('user_ana'), context())).toBe(true);
-  expect(asked[0]).toMatchObject({
-    request: `GET ${path}`,
-    query: { resource_type_slug: 'project', resource_external_id: 'project_1' },
-  });
-  expect(asked[1]).toMatchObject({
-    request: `PATCH ${path}`,
-    body: { add: [entry('project-editor')], remove: [entry('project-viewer')] },
-  });
-  // Her membership is in her token, so nothing more was asked. One who has that role already is left alone.
+  expect(asked.map(({ request }) => request)).toEqual([`PATCH ${path}`, `GET ${path}`, `PATCH ${path}`]);
+  expect(asked[1]?.query).toMatchObject({ resource_type_slug: 'project', resource_external_id: 'project_1' });
+  expect(asked[2]?.body).toEqual({ add: [entry('project-editor')], remove: [entry('project-viewer')] });
+
+  // Somebody with nothing else to lose is left as they are.
+  answers = { ...rejects(...roles), [`GET ${path}`]: roles.map((role) => assignment(role, 'group')) };
+  asked = [];
+  await provider.revoke(toPerson('user_ana'), context());
   expect(asked).toHaveLength(2);
-  expect(await provider.grant(toPerson('user_ana', 'project-viewer'), context())).toBe(true);
-  expect(asked).toHaveLength(3);
+
+  // A change that WorkOS rejects for anything else fails.
+  answers = { ...rejects(...roles), [`GET ${path}`]: [assignment('project-viewer')] };
+  await expect(provider.revoke(toPerson('user_ana'), context())).rejects.toThrow(
+    'api.workos.com answered 422'
+  );
 });
 
 it('finds another person by their membership: active to be given a role, and any to lose it', async () => {
@@ -169,7 +197,6 @@ it('finds another person by their membership: active to be given a role, and any
   const membership = { id: 'om_LUIS', user_id: 'user_luis', organization_id: 'org_acme', status: 'active' };
   answers = {
     [`GET ${MEMBERSHIPS}`]: [membership],
-    [`GET ${path}`]: [assignment('project-viewer')],
     [`PATCH ${path}`]: 204,
   };
   expect(await provider.grant(toPerson('user_luis'), context())).toBe(true);
@@ -181,7 +208,10 @@ it('finds another person by their membership: active to be given a role, and any
     { user_id: 'user_luis', organization_id: 'org_acme', statuses: 'active' },
     { user_id: 'user_luis', organization_id: 'org_acme', statuses: 'active,inactive,pending' },
   ]);
-  expect(asked.at(-1)?.body).toEqual({ add: [], remove: [entry('project-viewer')] });
+  expect(asked.at(-1)).toMatchObject({
+    request: `PATCH ${path}`,
+    body: { add: [], remove: roles.map(entry) },
+  });
   // Someone the organization does not have, whoever WorkOS answers instead, is given nothing and loses nothing.
   const before = asked.length;
   answers[`GET ${MEMBERSHIPS}`] = [{ ...membership, organization_id: 'org_other' }];
@@ -314,6 +344,43 @@ it('answers who may do something, by whichever role, and what each one is on tha
   const { query } = asked.find(({ request }) => request.endsWith('memberships')) ?? {};
   // `direct` would leave out whoever may by a role on what the project is in.
   expect(query).toMatchObject({ permission_slug: 'project:read', assignment: 'indirect' });
+});
+
+it('asks each person which role they have when so many have one there that the list cannot be read whole', async () => {
+  const endless = { data: [givenTo('zoe', 'project-viewer')], list_metadata: { after: 'the-next' } };
+  const sharing = [member('ana', null), member('luis', null), member('gone', null, { status: 'inactive' })];
+  const own = { resource: { resource_type_slug: 'project', external_id: 'project_1' } };
+  answers = {
+    [`GET ${PROJECT}/organization_memberships`]: sharing,
+    [`GET ${PROJECT}/role_assignments`]: endless,
+    [`GET ${rolesOf('om_ana')}`]: [{ ...givenTo('ana', 'project-owner'), ...own }],
+    [`GET ${rolesOf('om_luis')}`]: [],
+  };
+  const share = { action: { name: 'share' }, resource: project, roles };
+  expect(await provider.searchPeople(share, context())).toEqual([
+    { id: 'user_ana', role: 'project-owner' },
+    { id: 'user_luis' },
+  ]);
+  expect(asked.filter(({ request }) => request.includes('/om_')).map(({ query }) => query)).toEqual([
+    expect.objectContaining({ resource_type_slug: 'project', resource_external_id: 'project_1' }),
+    expect.objectContaining({ resource_type_slug: 'project', resource_external_id: 'project_1' }),
+  ]);
+
+  // The organization itself is named by the id WorkOS gave it.
+  const root = `${RESOURCES}/authz_resource_1`;
+  answers = {
+    [`GET ${RESOURCES}`]: [home],
+    [`GET ${root}/organization_memberships`]: [member('ana', null)],
+    [`GET ${root}/role_assignments`]: endless,
+    [`GET ${rolesOf('om_ana')}`]: [{ ...givenTo('ana', 'administrator'), resource: home }],
+  };
+  const invite = { action: { name: 'invite' }, resource: itself, roles: ['administrator'] };
+  expect(await provider.searchPeople(invite, context())).toEqual([{ id: 'user_ana', role: 'administrator' }]);
+  expect(asked.at(-1)?.query).toMatchObject({ resource_id: 'authz_resource_1' });
+
+  // More people than a list reads is an error, never a part of them.
+  answers = { [`GET ${PROJECT}/organization_memberships`]: endless, [`GET ${PROJECT}/role_assignments`]: [] };
+  await expect(provider.searchPeople(share, context())).rejects.toThrow('narrow it by its parent');
 });
 
 it('answers who may do something to the organization itself, and fails for a resource it does not hold', async () => {
