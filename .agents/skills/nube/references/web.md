@@ -43,17 +43,24 @@ decisions:
 ## Sign people in
 
 `app/auth.tsx` is the only file that knows the identity provider, and exports `Authenticated`,
-`getAccessToken` and `useSession` for all of them. To add or change the provider, replace that file with
-the one in its [guide](https://github.com/getarbol/nube/blob/main/docs/guides/identity-providers.md), such as
+`getAccessToken` and `useSession` for all of them. To add or change the provider, give `defineSession` of
+`@arbol-ai/nube/react` the one in its
+[guide](https://github.com/getarbol/nube/blob/main/docs/guides/identity-providers.md), such as
 [Auth0's](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md), and leave the pages alone: they
-read who is signed in from `useSession`. The starter's knows only the developer of `vp dev`, and signs nobody
-in once it is built.
+read who is signed in from `useSession`. The starter gives it none: it knows only the developer of `vp dev`, and
+signs nobody in once it is built.
 
+- Keep that file to the provider. Nube starts the sign-in once, shows a failed one with a button, starts the app
+  again for another person or organization, and hides a page that comes back with Back until its token is
+  renewed for the same person. Write none of it, nor a listener of `pageshow`. What a team changes is an option:
+  `failed` and `loading`.
+- For any other provider, write a `SessionProvider` over the provider's own browser SDK: see
+  [another provider](https://github.com/getarbol/nube/blob/main/docs/guides/web-apps.md#another-provider).
 - Every API call sends what `getAccessToken` returns as a bearer: an access token for the API's audience at
   the origin the app is served from, `<origin>/api` by default, so a Preview asks for its own URL, and
   `null` when nobody is signed in. It never redirects, since a preload calls it. See [identity](identity.md).
 - After the API refuses a token the client asks once more, with `forceRefresh: true`, and sends the call
-  again: answer a new token then, and never write a retry on 401 of your own.
+  again: never write a retry on 401 of your own.
 - When the session has ended, calls fail with `UNAUTHORIZED`: offer a reload there, which signs the person in
   and comes back to the page.
 - A `VITE_` variable ships in the browser bundle: keep server credentials out of browser code, HTML, public

@@ -71,8 +71,8 @@ origin: 'https://notebook.example.com',
 tokens: { issuer: 'https://auth.example.com' },
 ```
 
-Grant the scope named in `auth.ts` in your identity provider, and replace `app/auth.tsx` with the file that signs people in
-there: until then a built app signs nobody in. See [authentication and scopes](guides/authentication-and-scopes.md) and
+Grant the scope named in `auth.ts` in your identity provider, and say in `app/auth.tsx` how it signs people in: until then a
+built app signs nobody in. See [authentication and scopes](guides/authentication-and-scopes.md) and
 [web apps](guides/web-apps.md#sign-people-in). Keep secret values out of shell history and Git.
 
 Use `--no-web` for an API alone and `--no-mcp` to leave out the agent transport.

@@ -69,140 +69,69 @@ since `app/main.tsx` and the pages know only [its three names](web-apps.md#sign-
 
 ```tsx
 // app/auth.tsx
+import { defineSession } from '@arbol-ai/nube/react';
+import type { SessionProvider } from '@arbol-ai/nube/react';
 import { Auth0Client, GenericError } from '@auth0/auth0-spa-js';
-import { Suspense, use } from 'react';
-import type { ReactNode } from 'react';
 
 /** Where Auth0 sends the browser back: one of the application's Allowed Callback URLs. */
 const CALLBACK = '/callback';
 /** What Auth0 answers when only the person can go on, on its own page. Any other error is a failure, never a sign-out. */
 const NEEDS_THE_PERSON = new Set(['login_required', 'consent_required', 'interaction_required']);
 
-const auth0 = new Auth0Client({
-  domain: 'auth.example.com',
-  clientId: 'YOUR_CLIENT_ID',
-  authorizationParams: {
-    // The API at the origin that serves the app, so a Preview asks for its own.
-    audience: `${location.origin}/api`,
-    redirect_uri: `${location.origin}${CALLBACK}`,
-  },
-  // A hidden frame that never answers is an address missing at Auth0 or in `_headers`: the SDK would wait a minute for it.
-  authorizeTimeoutInSeconds: 10,
-});
-
-/** The token `nube init` wrote to `.env.development.local`: a developer signs in nowhere. No build carries it. */
-const developer: unknown = import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN;
-
-/** Who is signed in, and the organization they chose, if Auth0 asked for one. */
-interface Person {
-  userId: string;
-  organizationId: string | null;
-}
-
-/** Whose tokens the SDK holds, or null when it holds none. */
-const readPerson = async (): Promise<Person | null> => {
-  const claims = await auth0.getIdTokenClaims();
-  return claims ? { userId: claims.sub, organizationId: claims.org_id ?? null } : null;
-};
-
-/** Leaves for Auth0's sign-in page, which comes back to the page the person is on. */
-const signIn = async () => {
-  const page = location.pathname === CALLBACK ? '/' : location.pathname + location.search + location.hash;
-  await auth0.loginWithRedirect({ appState: page });
-};
-
-/** Ends the session here and at Auth0, and comes back to the app: one of the application's Allowed Logout URLs. */
-const signOut = async () => {
-  if (typeof developer !== 'string') {
-    await auth0.logout({ logoutParams: { returnTo: location.origin } });
-  }
-};
-
-/** Whom the app starts for. It ends the sign-in the browser comes back from, and begins one when nobody is signed in. */
-const start = async (): Promise<Person | 'failed' | null> => {
-  if (typeof developer === 'string') {
-    return { userId: 'local-developer', organizationId: 'local-development' };
-  }
-  try {
-    if (location.pathname === CALLBACK) {
+const connect = (): SessionProvider => {
+  const auth0 = new Auth0Client({
+    domain: 'auth.example.com',
+    clientId: 'YOUR_CLIENT_ID',
+    authorizationParams: {
+      // The API at the origin that serves the app, so a Preview asks for its own.
+      audience: `${location.origin}/api`,
+      redirect_uri: `${location.origin}${CALLBACK}`,
+    },
+    // A frame that never answers is an address missing at Auth0 or in `_headers`: the SDK would wait a minute for it.
+    authorizeTimeoutInSeconds: 10,
+  });
+  /** Whose tokens the SDK holds, or null when it holds none. */
+  const readPerson = async () => {
+    const claims = await auth0.getIdTokenClaims();
+    return claims ? { userId: claims.sub, organizationId: claims.org_id ?? null } : null;
+  };
+  return {
+    start: async () => {
+      if (location.pathname !== CALLBACK) {
+        return undefined;
+      }
       const { appState } = await auth0.handleRedirectCallback<string>();
-      history.replaceState(null, '', appState ?? '/');
-    } else {
-      // Asks Auth0 in the hidden frame, and only where somebody signed in before.
-      await auth0.checkSession();
-    }
-    const person = await readPerson();
-    if (!person) {
-      await signIn();
-    }
-    return person;
-  } catch (error) {
-    console.error(error);
-    return 'failed';
-  }
+      return appState ?? '/';
+    },
+    getToken: async ({ forceRefresh }) => {
+      if (!(await readPerson())) {
+        // Asks Auth0 in the hidden frame, and only where somebody signed in before.
+        await auth0.checkSession();
+      }
+      if (!(await readPerson())) {
+        return null;
+      }
+      try {
+        const token = await auth0.getTokenSilently({ cacheMode: forceRefresh ? 'off' : 'on' });
+        const person = await readPerson();
+        return token && person ? { token, ...person } : null;
+      } catch (error) {
+        if (error instanceof GenericError && NEEDS_THE_PERSON.has(error.error)) {
+          return null;
+        }
+        throw error;
+      }
+    },
+    signIn: (page) => auth0.loginWithRedirect({ appState: page }),
+    signOut: () => auth0.logout({ logoutParams: { returnTo: location.origin } }),
+  };
 };
 
-/** Asked once, by the module: the code Auth0 comes back with is good once, and React may render a component twice. */
-const started = start();
-
-/** The access token of one call, or null when nobody is signed in. It never leaves for Auth0: a preload calls it too. */
-export const getAccessToken = async ({ forceRefresh }: { forceRefresh: boolean }): Promise<string | null> => {
-  if (typeof developer === 'string') {
-    return developer;
-  }
-  const shown = await started;
-  if (!shown || shown === 'failed') {
-    return null;
-  }
-  try {
-    const token = await auth0.getTokenSilently({ cacheMode: forceRefresh ? 'off' : 'on' });
-    const person = await readPerson();
-    if (person?.userId === shown.userId && person.organizationId === shown.organizationId) {
-      return token ?? null;
-    }
-    // Another tab signed somebody else in, or changed the organization: this one starts again for them.
-    location.reload();
-    return null;
-  } catch (error) {
-    if (error instanceof GenericError && NEEDS_THE_PERSON.has(error.error)) {
-      return null;
-    }
-    throw error;
-  }
-};
-
-/** Who is signed in and how they leave, for what is inside `Authenticated`. */
-export const useSession = (): Person & { signOut: () => Promise<void> } => {
-  const person = use(started);
-  if (!person || person === 'failed') {
-    throw new TypeError('useSession is for what is inside Authenticated.');
-  }
-  return { ...person, signOut };
-};
-
-const Session = ({ children }: { children: ReactNode }) => {
-  const person = use(started);
-  if (person === 'failed') {
-    // A person decides to try again: by itself, the page would do it forever.
-    return (
-      <main>
-        <h1>We could not sign you in</h1>
-        <button type="button" onClick={signIn}>
-          Try again
-        </button>
-      </main>
-    );
-  }
-  // Without a person the browser is on its way to Auth0's page.
-  return person && children;
-};
-
-/** Shows the app to a person who can call the API, and signs anyone else in. */
-export const Authenticated = ({ children }: { children: ReactNode }) => (
-  <Suspense fallback={null}>
-    <Session>{children}</Session>
-  </Suspense>
-);
+export const { Authenticated, getAccessToken, useSession } = defineSession({
+  provider: connect,
+  // Under `vp dev` everybody is the local developer. No build carries the token.
+  developmentToken: import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN,
+});
 ```
 
 Let the app reach Auth0, and hold its frame, in the policy of `public/_headers`:

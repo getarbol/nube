@@ -10,15 +10,19 @@ it. OpenID AuthZEN is a standard for asking who may do what. It is not Auth0, th
 [One table](docs/guides/access.md#name-the-resources-and-who-decides) says what to use with WorkOS, Auth0, Clerk or any AuthZEN
 service.
 
-Added, [a guide for Auth0](docs/guides/auth0.md): what to create there, and the `app/auth.tsx` that signs people in to the web app.
-It renews a token in a hidden frame and keeps none where another script could read it, shows a page with a button when a sign-in
-fails, and starts the app again when another tab signs somebody else in.
+Added, [a guide for Auth0](docs/guides/auth0.md): what to create there, and the provider that signs people in to the web app. It renews
+a token in a hidden frame and keeps none where another script could read it.
+
+Added, `@arbol-ai/nube/react`: `defineSession` answers who uses a web app, the same for every identity provider. It starts the sign-in
+once, shows a page with a button when one fails, and starts the app again when another tab signs somebody else in. When a person comes
+back to the page with Back, it is as they left it, with what they were writing, once the provider answers a new token for them. A
+provider is [an object with four functions](docs/guides/web-apps.md#another-provider) over its browser SDK.
 
 Changed, the starter signs people in from one file, `app/auth.tsx`. It exports `Authenticated`, `getAccessToken` and `useSession`,
 the same three for every identity provider, so a project changes provider there and no page notices. `app/main.tsx` makes the client,
-the query cache and the router inside `Authenticated`, so each person in each organization has their own, and a page the browser kept
-for Back starts again for whoever is signed in by then. No build carries the development token. A project created before
-keeps working: to have the same, take both files from [Sign people in](docs/guides/web-apps.md#sign-people-in).
+the query cache and the router inside `Authenticated`, so each person in each organization has their own. No build carries the
+development token. A project created before keeps working: to have the same, take both files from
+[Sign people in](docs/guides/web-apps.md#sign-people-in).
 
 Added, the browser client renews a token the API refuses. `getAccessToken` receives `{ forceRefresh: true }`, once for every call
 refused meanwhile, and each call is sent once more with the new token, a write too: Nube refuses a token before the operation runs.

@@ -63,18 +63,6 @@ const App = () => {
   );
 };
 
-// A browser keeps the page it leaves, for Back. It keeps this one hidden, and starts it again for whoever is signed in by then.
-window.addEventListener('pagehide', ({ persisted }) => {
-  if (persisted) {
-    document.documentElement.style.display = 'none';
-  }
-});
-window.addEventListener('pageshow', ({ persisted }) => {
-  if (persisted) {
-    location.reload();
-  }
-});
-
 const root = document.querySelector('#root');
 if (!root) {
   throw new TypeError('index.html needs a #root element.');
@@ -133,48 +121,55 @@ built app says that nobody can sign in yet:
 
 ```tsx
 // app/auth.tsx
-import type { ReactNode } from 'react';
+import { defineSession } from '@arbol-ai/nube/react';
 
-/** The token `nube init` wrote to `.env.development.local`, which Git ignores. No build carries it. */
-const developer: unknown = import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN;
-
-/** The access token of one call, or null when nobody is signed in. */
-export const getAccessToken = (): Promise<string | null> =>
-  Promise.resolve(typeof developer === 'string' ? developer : null);
-
-/** Who is signed in and how they leave, for what is inside `Authenticated`. */
-export const useSession = (): {
-  userId: string;
-  organizationId: string | null;
-  signOut: () => Promise<void>;
-} => ({ userId: 'local-developer', organizationId: 'local-development', signOut: async () => {} });
-
-/** Shows the app to a person who can call the API, and signs anyone else in. */
-export const Authenticated = ({ children }: { children: ReactNode }) =>
-  typeof developer === 'string' ? (
-    children
-  ) : (
-    <p>Nobody can sign in yet: app/auth.tsx has no identity provider.</p>
-  );
+export const { Authenticated, getAccessToken, useSession } = defineSession({
+  // The token `nube init` wrote to `.env.development.local`, which Git ignores. No build carries it.
+  developmentToken: import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN,
+});
 ```
 
 `nube init` writes one random token to `.dev.vars` as `DEVELOPMENT_TOKEN`, for the Worker, and to
 `.env.development.local` as `VITE_DEVELOPMENT_TOKEN`, for the app. Git ignores both files, no build carries the token, and
 the Worker admits it only on localhost under `vp dev`.
 
-To sign real people in, replace the file with the one in [your provider's guide](identity-providers.md), such as
-[Auth0's](auth0.md#sign-people-in-to-the-web-app), and add the provider's origin to the
-[response headers](#response-headers). With another provider, write the three names over its browser SDK, which owns the
-session, the sign-in screen and the redirect:
+To sign real people in, give it a `provider`, such as [Auth0's](auth0.md#sign-people-in-to-the-web-app), and add the provider's
+origin to the [response headers](#response-headers). What comes next is the same for every provider, and Nube does it:
+
+- **The app is for one person in one organization.** Another tab can sign somebody else in, or change the organization. The app
+  then starts again, before a call carries their token.
+- **A sign-in that failed waits for the person.** They see a page with a button, and the browser's console holds what the
+  provider answered. A page that tried again by itself would never stop.
+- **Back shows the page as the person left it**, with what they were writing. A browser keeps the page they leave for another
+  site: it comes back hidden, and is shown once the provider answers a new token for the same person. For anybody else, without
+  a network or after five seconds, the app starts again.
+
+| Option             | What it is                                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `developmentToken` | The token of the local developer. Keep `import.meta.env.DEV &&` before it, which leaves it out of a build |
+| `failed`           | Your own page for a sign-in that failed. It receives `signIn`, which tries again                          |
+| `loading`          | What a person sees until the app can be shown: nothing, unless you say otherwise                          |
+| `provider`         | How your identity provider signs people in                                                                |
+
+### Another provider
+
+For another provider, `provider` is a function that makes one object over the provider's own browser SDK, which owns the
+session, the sign-in screen and the redirect. The object is a `SessionProvider` of `@arbol-ai/nube/react`:
+
+| Function   | What it does                                                                                                                                                                                    |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start`    | Called once, before the others. Ends the sign-in the browser comes back from, and answers the `page` that `signIn` received, or `undefined` when it comes back from none. Throws when it failed |
+| `getToken` | Answers `{ token, userId, organizationId }`, with a new token for `forceRefresh`. `null` when only the person can go on, at the provider's page. Throws when the provider does not answer       |
+| `signIn`   | Leaves for the provider's page, to come back to `page`                                                                                                                                          |
+| `signOut`  | Ends the session here and at the provider, and comes back to the app                                                                                                                            |
 
 - Ask for an access token whose audience is the API at the origin the app is served from, `${location.origin}/api`, so a
   Preview asks for its own URL, and whose issuer is the `tokens.issuer` of `nube.config.ts`. See
   [Authentication and scopes](authentication-and-scopes.md).
-- Start and end the sign-in in the module, not in a component: the code a provider comes back with is good once, and React
-  renders a component twice under `vp dev`.
-- Show a page with a button when a sign-in fails. A page that tries again by itself never stops.
-- Compare whose token the SDK answers with whom the app started for, and reload the page when it is somebody else's: another
-  tab can sign another person in.
+- Read whose a token is once it has arrived, from what the SDK says of the person. The access token is the API's to read,
+  [never the app's](https://www.rfc-editor.org/rfc/rfc9068.html#section-6).
+- Carry the page in whatever the SDK gives back, such as its `state`. An address of another site is never followed: the app then
+  opens at its first page.
 - Never give a browser a client secret or an API key.
 
 ### When the API refuses the token

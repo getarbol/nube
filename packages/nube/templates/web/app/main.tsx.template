@@ -35,18 +35,6 @@ const App = () => {
   );
 };
 
-// A browser keeps the page it leaves, for Back. It keeps this one hidden, and starts it again for whoever is signed in by then.
-window.addEventListener('pagehide', ({ persisted }) => {
-  if (persisted) {
-    document.documentElement.style.display = 'none';
-  }
-});
-window.addEventListener('pageshow', ({ persisted }) => {
-  if (persisted) {
-    location.reload();
-  }
-});
-
 const root = document.querySelector('#root');
 if (!root) {
   throw new TypeError('index.html needs a #root element.');
