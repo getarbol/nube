@@ -11,9 +11,9 @@ describe('createHttpRouteResolver', () => {
   it.each([
     ['/v1/notes/{noteId}/archive', '/v1/notes/recent/{view}', 'notes/recent/archive'],
     ['/v1/{collection}/archive', '/v1/notes/{noteId}', 'notes/archive'],
-    ['/v1/notes/{noteId}', '/v1/{collection}/{id}', 'notes/7'],
-  ])('refuses %s beside %s, which both match %s', (first, second) => {
-    const refusal = `Ambiguous overlapping operation path templates: GET ${first} and GET ${second}`;
+    ['/v1/notes/{noteId}', '/v1/{collection}/{id}', 'notes/{noteId}'],
+  ])('refuses %s beside %s, which both match %s', (first, second, path) => {
+    const refusal = `GET ${first} and GET ${second} both match /v1/${path}, so nothing says which one answers. Rename one`;
     expect(() => router('/v1/tasks/{taskId}/files/{fileId}', first, second)).toThrow(refusal);
   });
 

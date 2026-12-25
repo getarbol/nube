@@ -112,6 +112,8 @@ export interface HttpRouteDefinition {
         path: string;
       }
     | undefined;
+  /** The file that declares it, from the project's root, which a refusal then names. */
+  file?: string;
 }
 /** The methods an operation route may use. */
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
@@ -121,9 +123,9 @@ interface Route<D> {
   definition: D;
   path: string;
 }
-/** A route as a refusal names it: its method and path template, `GET /v1/notes/{noteId}`. */
-const routeName = ({ definition, path }: Route<HttpRouteDefinition>): string =>
-  `${definition.http?.method} ${path}`;
+/** A route as a refusal names it: its method and path template, `GET /v1/notes/{noteId}`, after its file when it is known. */
+const routeName = ({ definition: { file, http }, path }: Route<HttpRouteDefinition>): string =>
+  file ? `${file} (${http?.method} ${path})` : `${http?.method} ${path}`;
 /** A template with parameters, as the overlap refusal compares it with the others of its method. */
 interface Template<D> {
   /** The route it serves. */
@@ -145,8 +147,11 @@ const refuseOverlaps = <D extends HttpRouteDefinition>(templates: readonly Templ
   for (const [index, template] of templates.entries()) {
     const other = templates.slice(0, index).find((earlier) => overlap(earlier, template));
     if (other) {
+      const path = template.segments.map((segment, at) =>
+        isParameter(segment) ? other.segments[at] : segment
+      );
       throw new TypeError(
-        `Ambiguous overlapping operation path templates: ${routeName(other.route)} and ${routeName(template.route)}`
+        `${routeName(other.route)} and ${routeName(template.route)} both match /${path.join('/')}, so nothing says which one answers. Rename one: two routes differ in their length, or in a segment that both write.`
       );
     }
   }

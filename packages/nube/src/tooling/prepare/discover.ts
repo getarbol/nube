@@ -7,7 +7,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import { formerName, routeName, toolName } from '../../core/http/names';
 import type { HttpMethod } from '../../core/http/names';
-import { operationPathParameters } from '../../core/http/paths';
+import { createHttpRouteResolver, operationPathParameters } from '../../core/http/paths';
+import type { HttpRouteDefinition } from '../../core/http/paths';
 import { isKebabCase } from '../../core/internal/checks';
 import { checkPlainPaths } from '../../project/plain-routes';
 import type { RouteNeighbors } from '../../project/plain-routes';
@@ -136,6 +137,7 @@ export const discoverRoutes = (
   folders: readonly { prefix: string; id: string }[]
 ) => {
   const owners = new Map<string, string>();
+  const claims: HttpRouteDefinition[] = [];
   const sources: OperationSource[] = [];
   let mcp = false;
   const modules = files.map(({ name, file }, index) => {
@@ -159,6 +161,7 @@ export const discoverRoutes = (
       );
     }
     owners.set(claim, file);
+    claims.push({ http: { method, path }, file: relative(root, file) });
     const became = successorOf(root, file, files);
     const declared = declarationExports(root, became?.file ?? file, 'defineHandler');
     mcp = declared.mcp || mcp;
@@ -179,6 +182,8 @@ export const discoverRoutes = (
       : '';
     return `bindRoute(base, ${identifier}, { method: ${quotedMethod}, path: ${quotedPath}, name: ${JSON.stringify(operation)}${folderMiddleware}${successor} })`;
   });
+  // The router the Worker starts with refuses two templates that match one path, and here it can name their files.
+  createHttpRouteResolver(claims);
   return { modules, mcp, sources };
 };
 

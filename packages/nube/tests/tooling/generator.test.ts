@@ -416,6 +416,14 @@ describe('prepareProject', () => {
     expect(() => prepareProject(linkedFile, 'production', options())).toThrow(/symlink/);
   });
 
+  it('names the files of two routes that match one path, and says what to rename', () => {
+    const root = notesProject();
+    write(root, 'routes/v1/$collection/archive.get.ts', route('Read what is archived.'));
+    expect(() => prepareProject(root, 'production', options())).toThrow(
+      'routes/v1/$collection/archive.get.ts (GET /v1/{collection}/archive) and routes/v1/notes/[noteId].get.ts (GET /v1/notes/{noteId}) both match /v1/notes/archive, so nothing says which one answers. Rename one: two routes differ in their length, or in a segment that both write.'
+    );
+  });
+
   it('keeps the previous output when a later prepare is refused', () => {
     const root = notesProject();
     prepareProject(root, 'production', options());
