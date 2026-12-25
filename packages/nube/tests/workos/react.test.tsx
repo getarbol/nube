@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { workosSession } from '../../src/workos/react';
+import { stubTabs } from '../react/tabs';
 
 const ANA = { id: 'user_ANA', organization: 'org_ACME' };
 const PAGE = '/notes?status=open#last';
@@ -49,6 +50,7 @@ const leave = vi.fn<(address: string | URL) => void>();
 const logged = vi.spyOn(console, 'error');
 
 beforeEach(() => {
+  stubTabs();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('fetch', answerSession);
   // The SDK renews in one tab at a time, by a lock that this browser does not have.

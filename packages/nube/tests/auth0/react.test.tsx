@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { auth0Session } from '../../src/auth0/react';
+import { stubTabs } from '../react/tabs';
 
 const ANA = { sub: 'auth0|ana', org_id: 'org_Acme' };
 const PAGE = '/notes?status=open#last';
@@ -58,6 +59,7 @@ const reload = vi.fn<() => void>();
 const logged = vi.spyOn(console, 'error');
 
 beforeEach(() => {
+  stubTabs();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.spyOn(location, 'reload').mockImplementation(reload);
   logged.mockImplementation(() => {});

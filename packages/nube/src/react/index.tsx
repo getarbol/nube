@@ -125,7 +125,7 @@ export const defineSession = ({
   let opened: ReturnType<typeof openSession> | undefined;
   /** Opened once: the code a provider comes back with is good once, and React may render a component twice. */
   const open = () => {
-    opened ??= openSession(connect());
+    opened ??= openSession(connect);
     return opened;
   };
   const Gate = ({ children }: { children: ReactNode }) => {
@@ -153,13 +153,15 @@ export const defineSession = ({
 const BACK_TIMEOUT_MS = 5000;
 
 /** The one session of the app: whom it started for, and the token of each call. */
-const openSession = (provider: SessionProvider) => {
-  /** Leaves to sign somebody in, and comes back to the page they are on. */
-  const signIn = () => provider.signIn(location.pathname + location.search + location.hash);
+const openSession = (connect: () => SessionProvider) => {
+  let provider: SessionProvider | undefined;
+  /** Leaves to sign somebody in, and comes back to the page they are on. Only a new page makes a provider that failed again. */
+  const signIn = async () =>
+    await (provider?.signIn(location.pathname + location.search + location.hash) ?? location.reload());
 
   const getAccessToken = async ({ forceRefresh = false }: { forceRefresh?: boolean } = {}) => {
     const session = await started;
-    if (!session || session === 'failed') {
+    if (!session || session === 'failed' || !provider) {
       return null;
     }
     const held = await provider.getToken({ forceRefresh });
@@ -182,9 +184,9 @@ const openSession = (provider: SessionProvider) => {
   };
 
   /** Ends the sign-in the browser comes back from, and answers the page it began at, where the app now is. */
-  const comeBack = async () => {
+  const comeBack = async (from: SessionProvider) => {
     try {
-      const page = await provider.start();
+      const page = await from.start();
       if (page !== undefined) {
         history.replaceState(null, '', localPath(page));
       }
@@ -198,17 +200,25 @@ const openSession = (provider: SessionProvider) => {
 
   /** Whom the app is for, or null when the browser leaves to sign somebody in. */
   const start = async (): Promise<Session | 'failed' | null> => {
-    const leaveHidden = hideForBack(isTheirs);
+    const page = guardPage(isTheirs);
     try {
-      const page = await comeBack();
-      const held = await provider.getToken({ forceRefresh: false });
+      const identity = connect();
+      provider = identity;
+      const returnedTo = await comeBack(identity);
+      const held = await identity.getToken({ forceRefresh: false });
       if (held) {
         const { userId, organizationId } = held;
-        return { userId, organizationId, signOut: () => leaveHidden(() => provider.signOut()) };
+        const tellSignOut = joinTabs(JSON.stringify([userId, organizationId]), page);
+        return {
+          userId,
+          organizationId,
+          signOut: () => page.leave(() => identity.signOut(), tellSignOut),
+        };
       }
-      if (page !== undefined) {
+      if (returnedTo !== undefined) {
         throw new Error('The provider signed somebody in, and answers no token for them.');
       }
+      say(openTabs(), NOBODY_HERE);
       await signIn();
       return null;
     } catch (error) {
@@ -220,25 +230,24 @@ const openSession = (provider: SessionProvider) => {
   return { started, signIn, getAccessToken };
 };
 
-/**
- * A browser keeps the page it leaves, for Back. This one comes back hidden until `isTheirs` says that it is still the same
- * person's, and then as they left it. For anybody else the app starts again. Answers how to leave by a sign-out.
- */
-const hideForBack = (isTheirs: () => Promise<boolean>) => {
+/** Hides the page from whoever it may not be for, shows it again to its own person, and leaves by a sign-out. */
+interface GuardedPage {
+  /** Hides it until `recheck`. */
+  hide: () => void;
+  /** Shows it as they left it when `isTheirs` says that it is still the same person's. For anybody else, the app starts again. */
+  recheck: () => Promise<void>;
+  /** Runs a sign-out, and `whenLeaving` once the browser does leave. */
+  leave: (signOut: () => Promise<void>, whenLeaving: () => void) => Promise<void>;
+}
+
+/** The page of the app, which a browser keeps for Back when it leaves: it comes back hidden, and is checked. */
+const guardPage = (isTheirs: () => Promise<boolean>): GuardedPage => {
   /** Shows the page again, while it is hidden. */
   let show: (() => void) | undefined;
   const hide = () => {
     show ??= hidePage();
   };
-  window.addEventListener('pagehide', ({ persisted }) => {
-    if (persisted) {
-      hide();
-    }
-  });
-  window.addEventListener('pageshow', async ({ persisted }) => {
-    if (!persisted) {
-      return;
-    }
+  const recheck = async () => {
     // Without a network no provider answers, so nobody waits for one.
     if (navigator.onLine && (await isTheirs())) {
       show?.();
@@ -246,23 +255,91 @@ const hideForBack = (isTheirs: () => Promise<boolean>) => {
     } else {
       location.reload();
     }
-  });
-
-  const hideUnlessAsked = (event: BeforeUnloadEvent) => {
-    if (!event.defaultPrevented && !event.returnValue) {
+  };
+  window.addEventListener('pagehide', ({ persisted }) => {
+    if (persisted) {
       hide();
     }
+  });
+  window.addEventListener('pageshow', async ({ persisted }) => {
+    if (persisted) {
+      await recheck();
+    }
+  });
+  return {
+    hide,
+    recheck,
+    leave: async (signOut, whenLeaving) => {
+      const hideUnlessAsked = (event: BeforeUnloadEvent) => {
+        if (!event.defaultPrevented && !event.returnValue) {
+          hide();
+          whenLeaving();
+        }
+      };
+      // Back paints the last frame the page had, before it can hide itself: after a sign-out, that one is blank already.
+      window.addEventListener('beforeunload', hideUnlessAsked, { once: true });
+      try {
+        await signOut();
+      } catch (error) {
+        window.removeEventListener('beforeunload', hideUnlessAsked);
+        throw error;
+      }
+    },
   };
-  return async (signOut: () => Promise<void>) => {
-    // Back paints the last frame the page had, before it can hide itself: after a sign-out, that one is blank already.
-    window.addEventListener('beforeunload', hideUnlessAsked, { once: true });
-    try {
-      await signOut();
-    } catch (error) {
-      window.removeEventListener('beforeunload', hideUnlessAsked);
-      throw error;
+};
+
+/** What a tab says beside whom it started for. */
+const NOBODY_HERE = 'nobody';
+const SIGNED_OUT = 'signed out';
+
+/** Where the tabs of this app tell each other something. */
+const openTabs = () => new BroadcastChannel('nube.session');
+const say = (tabs: BroadcastChannel, news: string) => {
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a channel reaches its own origin alone.
+  tabs.postMessage(news);
+};
+
+/**
+ * Keeps this tab for the person that the others are for. It hides when one signs out, and asks the provider once another
+ * starts, by when the session has ended there, or once somebody looks at it. Answers how to tell the others of a sign-out.
+ */
+const joinTabs = (whose: string, { hide, recheck }: GuardedPage) => {
+  let isSignedOut = false;
+  const recheckOnce = async () => {
+    isSignedOut = false;
+    await recheck();
+  };
+  const listen = async ({ data: news }: MessageEvent) => {
+    const isOther = news !== whose && news !== NOBODY_HERE;
+    if (isOther) {
+      hide();
+    }
+    if (news === SIGNED_OUT) {
+      isSignedOut = true;
+    } else if (isOther || isSignedOut) {
+      await recheckOnce();
     }
   };
+  const join = () => {
+    const joined = openTabs();
+    joined.addEventListener('message', listen);
+    return joined;
+  };
+  let tabs = join();
+  // A browser drops the page it keeps for Back when a message reaches it. One that comes back is checked in any case.
+  window.addEventListener('pagehide', () => tabs.close());
+  window.addEventListener('pageshow', ({ persisted }) => {
+    if (persisted) {
+      tabs = join();
+    }
+  });
+  document.addEventListener('visibilitychange', async () => {
+    if (isSignedOut && document.visibilityState === 'visible') {
+      await recheckOnce();
+    }
+  });
+  say(tabs, whose);
+  return () => say(tabs, SIGNED_OUT);
 };
 
 /** Hides the page, and answers how to show it as it was: a hidden one loses its scroll and its focus. */
@@ -314,6 +391,7 @@ const NOBODY: DefinedSession = {
 const SignInFailed = ({ signIn }: { signIn: () => Promise<void> }) => (
   <main>
     <h1>We could not sign you in</h1>
+    <p>If it happens again, check that your browser lets this site keep data.</p>
     <button type="button" onClick={signIn}>
       Try again
     </button>

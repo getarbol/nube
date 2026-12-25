@@ -185,8 +185,8 @@ To sign real people in, call your provider's entry there instead, with its setti
 [response headers](#response-headers) too. The file stays that short, because what comes next is the same for every provider and
 Nube does it:
 
-- **The app is for one person in one organization.** Another tab can sign somebody else in, or change the organization. The app
-  then starts again, before a call carries their token.
+- **The app is for one person in one organization, in every tab.** A sign-out in one tab hides the others at once, and when
+  somebody else signs in, or the organization changes, each starts again for them, before a call carries their token.
 - **A sign-in that failed waits for the person.** They see a page with a button, and the browser's console holds what the
   provider answered. A page that tried again by itself would never stop.
 - **Back shows the page as the person left it**, with what they were writing. A browser keeps the page they leave for another

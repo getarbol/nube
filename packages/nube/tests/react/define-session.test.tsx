@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { defineSession } from '../../src/react';
 import type { DefinedSession, SessionProvider, SessionToken } from '../../src/react';
+import { stubTabs } from './tabs';
 
 const ANA: SessionToken = { token: 'token-of-ana', userId: 'user_ana', organizationId: 'org_acme' };
 const LUIS: SessionToken = { token: 'token-of-luis', userId: 'user_luis', organizationId: 'org_acme' };
@@ -46,9 +47,12 @@ const address = () => location.pathname + location.search + location.hash;
 const reload = vi.fn<() => void>();
 const logged = vi.spyOn(console, 'error');
 const listen = vi.spyOn(window, 'addEventListener');
+/** The other tabs of the app. */
+let tabs: ReturnType<typeof stubTabs>;
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  tabs = stubTabs();
   vi.spyOn(location, 'reload').mockImplementation(reload);
   logged.mockImplementation(() => {});
   history.replaceState(null, '', PAGE);
@@ -121,7 +125,7 @@ describe('whom the app is shown to', () => {
     const provider = fakeProvider(null);
     provider.start.mockRejectedValue(new Error('access_denied'));
     await show(defineSession({ provider: () => provider }));
-    expect(readPage()).toBe('We could not sign you inTry again');
+    expect(readPage()).toMatch(/^We could not sign you in.*Try again$/);
     // The provider's answer is good once, so neither a reload nor the button sends it again.
     expect(address()).toBe('/');
     expect(provider.signIn).not.toHaveBeenCalled();
@@ -129,6 +133,18 @@ describe('whom the app is shown to', () => {
 
     await settle(() => document.querySelector('button')?.click());
     expect(provider.signIn).toHaveBeenCalledExactlyOnceWith('/');
+  });
+
+  it('shows that a provider could not be made, and makes it again when the person asks', async () => {
+    const connect = () => {
+      throw new Error('This page has no secure origin.');
+    };
+    await show(defineSession({ provider: connect }));
+    expect(readPage()).toContain('We could not sign you in');
+    expect(logged).toHaveBeenCalledWith(new Error('This page has no secure origin.'));
+
+    await settle(() => document.querySelector('button')?.click());
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('never goes round: a sign-in that ends without a token is a failure', async () => {
@@ -374,5 +390,92 @@ describe('a page the browser keeps for Back', () => {
       unload();
       expect(readPage()).toBe('Sign out');
     });
+
+    it('tells the other tabs, and only once the browser does leave', async () => {
+      await signedOut(() => Promise.resolve());
+      expect(tabs.said).toEqual([THEIRS]);
+      unload();
+      expect(tabs.said).toEqual([THEIRS, SIGNED_OUT]);
+    });
+  });
+});
+
+/** What a tab says when it starts for each, and when its person leaves. */
+const THEIRS = JSON.stringify([ANA.userId, ANA.organizationId]);
+const OF_LUIS = JSON.stringify([LUIS.userId, LUIS.organizationId]);
+const SIGNED_OUT = 'signed out';
+const NOBODY_HERE = 'nobody';
+
+describe('another tab of the app', () => {
+  const look = () => settle(() => document.dispatchEvent(new Event('visibilitychange')));
+  const say = (news: string) => settle(() => tabs.say(news));
+
+  it('hides this one when it signs out, and this one starts again once the session has ended', async () => {
+    const provider = fakeProvider(ANA);
+    await show(defineSession({ provider: () => provider }));
+    await say(SIGNED_OUT);
+    expect(readPage()).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+
+    provider.getToken.mockResolvedValue(null);
+    await say(NOBODY_HERE);
+    expect(reload).toHaveBeenCalledOnce();
+    expect(readPage()).toBeNull();
+  });
+
+  it('may not have signed out in the end: this one shows itself when somebody looks at it', async () => {
+    const provider = fakeProvider(ANA);
+    await show(defineSession({ provider: () => provider }));
+    await say(SIGNED_OUT);
+    await look();
+    expect(readPage()).toBe('The notes');
+    expect(provider.getToken).toHaveBeenLastCalledWith({ forceRefresh: true });
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('starts this one again when it signs somebody else in', async () => {
+    const provider = fakeProvider(ANA);
+    await show(defineSession({ provider: () => provider }));
+    provider.getToken.mockResolvedValue(LUIS);
+    await say(OF_LUIS);
+    expect(reload).toHaveBeenCalled();
+    expect(readPage()).toBeNull();
+  });
+
+  it('never makes two tabs take turns, with a provider that keeps a session in each', async () => {
+    await show(defineSession({ provider: () => fakeProvider(ANA) }));
+    await say(OF_LUIS);
+    expect(readPage()).toBe('The notes');
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('leaves this one alone when it starts for the same person, or for nobody', async () => {
+    const provider = fakeProvider(ANA);
+    await show(defineSession({ provider: () => provider }));
+    await say(THEIRS);
+    await say(NOBODY_HERE);
+    await look();
+    expect(readPage()).toBe('The notes');
+    expect(provider.getToken).toHaveBeenCalledOnce();
+  });
+
+  it('is not heard while the browser keeps this one for Back, and is again after', async () => {
+    const provider = fakeProvider(ANA);
+    await show(defineSession({ provider: () => provider }));
+    const goes = (type: string) =>
+      settle(() => window.dispatchEvent(Object.assign(new Event(type), { persisted: true })));
+    await goes('pagehide');
+    await say(OF_LUIS);
+    expect(provider.getToken).toHaveBeenCalledOnce();
+
+    await goes('pageshow');
+    expect(readPage()).toBe('The notes');
+    await say(SIGNED_OUT);
+    expect(readPage()).toBeNull();
+  });
+
+  it('hears that this one started for nobody', async () => {
+    await show(defineSession({ provider: () => fakeProvider(null) }));
+    expect(tabs.said).toEqual([NOBODY_HERE]);
   });
 });

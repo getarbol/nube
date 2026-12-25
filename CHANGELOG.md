@@ -50,7 +50,8 @@ is none, as in WorkOS's staging, and the browser's storage then keeps it.
 [Set the domain before the first real person signs in](docs/guides/workos.md#sign-people-in-to-the-web-app).
 
 Added, `@arbol-ai/nube/react`: `defineSession` answers who uses a web app, the same for every identity provider. It starts the sign-in
-once, shows a page with a button when one fails, and starts the app again when another tab signs somebody else in. When a person comes
+once, shows a page with a button when one fails, and keeps every tab for the same person: a sign-out in one hides the others at once,
+and each starts again when somebody else signs in. When a person comes
 back to the page with Back, it is as they left it, with what they were writing, once the provider answers a new token for them. A
 provider without an entry is [an object with four functions](docs/guides/web-apps.md#another-provider) over its browser SDK.
 

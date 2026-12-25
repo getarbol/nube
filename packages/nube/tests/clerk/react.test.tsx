@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { clerkSession } from '../../src/clerk/react';
+import { stubTabs } from '../react/tabs';
 
 const PAGE = '/notes?status=open#last';
 const settings = { publishableKey: 'pk_test_example' };
@@ -67,6 +68,7 @@ const assign = vi.fn<(url: string | URL) => void>();
 const logged = vi.spyOn(console, 'error');
 
 beforeEach(() => {
+  stubTabs();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.spyOn(location, 'reload').mockImplementation(reload);
   vi.spyOn(location, 'assign').mockImplementation(assign);
