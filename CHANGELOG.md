@@ -372,6 +372,11 @@ Breaking, for the build alone: it refuses a rule of `public/_headers` that keeps
 `/*` with a `max-age` or `immutable`. Delete that `Cache-Control`: the build writes a rule for each file named by its hash, which a
 browser keeps for a year. See [Response headers](docs/guides/web-apps.md#response-headers).
 
+Changed, in an app with more files than the 100 rules Cloudflare reads, a second visit waits for none of them: the files past the
+limit share a rule that lets a browser use its copy at once and ask about it after. It asked about each one first. An app with fewer
+files, a `public/assets/` folder or a file named without a hash keeps the rules it had. See
+[Response headers](docs/guides/web-apps.md#response-headers).
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

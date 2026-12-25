@@ -72,19 +72,34 @@ const refuseKeepingEveryAsset = (stated: readonly StatedRule[]): void => {
   }
 };
 
+/** For a file whose name is its content's hash: a browser keeps it for a year and never asks about it. */
+const KEPT = 'Cache-Control: public, max-age=31536000, immutable';
+/** For the files past Cloudflare's limit, by one rule: a browser uses the copy it has at once, and asks about it after. */
+const CHECKED_AFTER = 'Cache-Control: public, max-age=0, stale-while-revalidate=31536000';
+
+/** One rule of `_headers`. */
+const headerRule = (path: string, ...headers: readonly string[]): string =>
+  [`/${path}`, ...headers.map((header) => `  ${header}`), ''].join('\n');
+
 /**
- * The `_headers` rules that keep each hashed file of a build in a browser for a year, one for each file. Cloudflare joins the
- * values of every rule that matches, so a project that states another caching of its assets keeps it, and gets none of these.
+ * The `_headers` rules of the hashed files of a build, in the order a browser asks for them. Each has its own while Cloudflare
+ * reads that many. Past that, when `assets/` holds nothing else, one rule for the whole folder goes before them, and theirs drop
+ * its value: Cloudflare joins the values of every rule that matches. For the same reason a project that states another caching of
+ * its assets keeps it, and gets none of these.
  */
-export const immutableRules = (own: string, files: readonly string[]): string => {
+export const immutableRules = (own: string, files: readonly string[], nothingElse = false): string => {
   const stated = statedRules(own);
   refuseKeepingEveryAsset(stated);
   if (stated.some(({ path, caches }) => caches !== undefined && matchesAssets(path))) {
     return '';
   }
-  const rules = files
-    .slice(0, Math.max(0, MAX_HEADER_RULES - stated.length))
-    .map((file) => `/${file}\n  Cache-Control: public, max-age=31536000, immutable\n`);
+  const room = Math.max(0, MAX_HEADER_RULES - stated.length);
+  const sharesOneRule = nothingElse && files.length > room;
+  const ownRule = sharesOneRule ? ['! Cache-Control', KEPT] : [KEPT];
+  const rules = [
+    ...(sharesOneRule ? [headerRule('assets/*', CHECKED_AFTER)] : []),
+    ...files.map((file) => headerRule(file, ...ownRule)),
+  ].slice(0, room);
   return rules.length ? `\n${rules.join('')}` : '';
 };
 
@@ -223,7 +238,11 @@ const browserBuild = (): Plugin => {
       const [path, page] = [join(names.dir, '_headers'), join(names.dir, 'index.html')];
       const own = existsSync(path) ? readFileSync(path, 'utf-8') : '';
       const admitted = existsSync(page) ? admitInlineScripts(own, readFileSync(page, 'utf-8')) : own;
-      writeFileSync(path, `${admitted}${immutableRules(own, hashedFiles(names, bundle))}`);
+      // A file of `public/assets/`, or one named without a hash, changes and keeps its name.
+      const onlyHashed =
+        [names.entryFileNames, names.chunkFileNames, names.assetFileNames].every(hashes) &&
+        !existsSync(join(this.environment.config.publicDir, 'assets'));
+      writeFileSync(path, `${admitted}${immutableRules(own, hashedFiles(names, bundle), onlyHashed)}`);
     },
   };
 };
