@@ -188,29 +188,34 @@ describe("an invocation's span", () => {
       request: () => requestTo('/api/v1/notes/n_1', { headers: { authorization: '' } }),
       name: 'GET /api/v1/notes/{noteId}',
       code: 'UNAUTHORIZED',
+      reason: 'missing',
     },
     {
       refused: 'for its input',
       request: () => requestTo('/api/v1/notes/n_1?noteId=n_2'),
       name: 'GET /api/v1/notes/{noteId}',
       code: 'INVALID_INPUT',
+      reason: undefined,
     },
     {
       refused: 'for its method',
       request: () => requestTo('/api/v1/notes/n_1', { method: 'DELETE' }),
       name: 'DELETE',
       code: 'HTTP_METHOD_NOT_ALLOWED',
+      reason: undefined,
     },
     {
       refused: 'at a path nothing answers',
       request: () => requestTo('/api/v1/people/ana@example.test'),
       name: 'GET',
       code: 'NOT_FOUND',
+      reason: undefined,
     },
   ])('says why a request was refused $refused, which is no error of the server', async (refusal) => {
     const { span } = await traced(refusal.request());
     expect(span.name).toBe(refusal.name);
     expect(span.attributes).toMatchObject({ 'nube.outcome': 'failure', 'error.type': refusal.code });
+    expect(span.attributes['nube.reason']).toBe(refusal.reason);
     expect(span.status).toBeUndefined();
     expect(JSON.stringify(span)).not.toContain('ana@');
   });

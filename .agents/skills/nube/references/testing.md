@@ -11,6 +11,7 @@ before adding tests. Report static evidence separately.
 | Does the contract compile? | `vp run typecheck` and `vp exec nube check --json` | Generated application, tool names, effects and resolved grants |
 | Can the app ship? | `vp run verify` on the starter | Static checks plus a Worker and browser build where applicable |
 | Does a pure decision behave correctly? | `vp test run tests/permissions.test.ts` | Allowed and refused inputs, boundary cases, deterministic results |
+| Does `verifier.ts` admit who it should? | `createTestHandler` over `createTestIssuer`, without `verify` | The status each kind of caller gets, on tokens really signed |
 | Does the Worker behave correctly? | A separately authorized local exercise in [the local workflow](local.md) | A request, response and observed effect with isolated bindings |
 | Who can discover a tool? | Authorized local MCP client with two synthetic callers | `tools/list` and `tools/call` agree with the actual access policy |
 
@@ -76,8 +77,56 @@ const handler = createTestHandler(app, {
 ```
 
 Call it as `handler(request, env)` with `authorization: Bearer reader-token` and explicit
-fake bindings. To cover verification itself, sign short-lived tokens with a key pair made in
-the test and stub `fetch` for the issuer's metadata and key set. Never use a real token.
+fake bindings.
+
+`verify` takes the place of the issuer and of the project's `accessToken`. An operation that states `credentials` then refuses
+a person, since their claims do not say what they presented, unless your `principal` does. To prove whom `verifier.ts` admits,
+leave `verify` out and sign the tokens: `createTestIssuer` stands in for the issuer, and publishes its key where Nube looks for
+it. Never use a real token.
+
+```ts
+import { mcp } from '@arbol-ai/nube/mcp';
+import { createTestHandler, createTestIssuer } from '@arbol-ai/nube/testing';
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+
+import { app } from '../.nube/app';
+import { application, worker } from '../.nube/config';
+
+const issuer = createTestIssuer(application.tokens.issuer);
+const handler = createTestHandler(app, {
+  ...worker.http,
+  transports: [mcp({ scope: false })], // as above, when the project serves MCP
+});
+const env = {}; // the fake bindings the route reads
+const reader = {
+  sub: 'user_1',
+  client_id: 'client_web',
+  org_id: 'org_1234567890abcdef',
+  aud: `${application.origin}/api`,
+  scope: 'notebook:notes:read',
+};
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', issuer.fetch());
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+it.each([
+  ['a person who may read', reader, 200],
+  ['a person who may not', { ...reader, scope: 'notebook:notes:write' }, 403],
+  ['a token for the MCP server', { ...reader, aud: `${application.origin}/mcp` }, 401],
+])('answers %s', async (_caller, claims, status) => {
+  const headers = { authorization: `Bearer ${issuer.sign(claims)}` };
+  const request = new Request(`${application.origin}/api/v1/notes`, { headers });
+  expect((await handler(request, env)).status).toBe(status);
+});
+```
+
+`sign` fills `iss`, `iat` and an `exp` an hour away, unless the claims say otherwise. Its second argument does the same to the
+header, such as `{ typ: 'JWT' }`. A project that states `tokens.jwksUri` passes it on: `createTestIssuer(issuer, { jwksUri })`. A
+service that `verifier.ts` asks about a credential answers in the test too: `issuer.fetch(keyService)`.
 
 When callers sign in with WorkOS, `createTestWorkos` of the same entry stands in for it. It holds one organization, a token
 of every kind of caller `workosAuth` admits and the accounts the organization connected. The verifier's API keys, the

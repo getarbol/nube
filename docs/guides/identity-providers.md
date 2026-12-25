@@ -660,6 +660,9 @@ curl -i https://notebook.example.com/api/v1/notes -H "authorization: Bearer $ACC
 To compare a token's claims with this guide, decode its middle part, which is base64url JSON, on
 your own machine. Never paste a real token into a website.
 
+Whom `verifier.ts` admits needs no provider to prove: a test signs any claims with `createTestIssuer`, as
+[Testing](../../.agents/skills/nube/references/testing.md) shows.
+
 - [ ] `tokens.issuer`, the metadata's `issuer` and the tokens' `iss` are one string.
 - [ ] The metadata names an HTTPS `jwks_uri`, or `tokens.jwksUri` is set.
 - [ ] Access tokens are JWTs signed with an asymmetric algorithm.
@@ -679,7 +682,8 @@ The Worker answers with a code and never tells its caller which check refused a 
 protected-resource metadata in `WWW-Authenticate`, and a 403 for a missing scope names the scopes.
 
 Its log does tell you: `vp dev` prints the reason beside the code, `GET /api/v1/notes  401 UNAUTHORIZED (aud)  3 ms`, and a
-deployed Worker writes it as the `reason` of the request's `nube.admission.rejected` line.
+deployed Worker writes it as the `reason` of the request's `nube.admission.rejected` line and the `nube.reason` of the call's
+[span](observability.md#the-spans-of-a-call).
 
 | Answer                     | Reason       | Usual cause                                                                                                                                          | Change                                                              |
 | -------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |

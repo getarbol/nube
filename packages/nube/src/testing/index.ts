@@ -7,6 +7,7 @@ import type { Claims } from '../core/identity/principal';
 import type { BackgroundContext } from '../core/observability/telemetry';
 
 export { operationMatchesScopes, operationScopes } from '../core/application/manifest';
+export { createTestIssuer } from './issuer';
 export { createTestWorkos } from './workos';
 export type { TestLogins, TestWorkosOptions } from './workos';
 

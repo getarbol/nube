@@ -452,10 +452,11 @@ describe('the task store object', () => {
   });
 
   it('refuses to run a task for a caller its operation does not take, or of whom it knows nothing', async () => {
+    const reasons: unknown[] = [];
     observeThrough({
       development: true,
       enterSpan: (_name, work) => work(),
-      annotateSpan: () => {},
+      annotateSpan: ({ attributes }) => reasons.push(attributes?.['nube.reason']),
       recordException: () => {},
     });
     const printed = vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -474,6 +475,7 @@ describe('the task store object', () => {
     }
     observeThrough(undefined);
     expect(exports.runs).not.toHaveBeenCalled();
+    expect(reasons).toEqual(['credential', 'credential', 'credential']);
     expect(printed.mock.calls.flat()).toEqual(
       [1, 2, 3].map(() =>
         expect.stringMatching(/^task exportNotes {2}403 FORBIDDEN \(credential\) {2}\d+ ms$/)

@@ -123,9 +123,10 @@ nothing.
 Added, `credentials` in a contract, beside `actorKinds`: what a caller may present, such as `credentials: ['session']` for an
 operation that takes a password, which only a person at your own screen types. Any other caller is answered `FORBIDDEN`, over HTTP and
 MCP and when a task runs; `tools/list` does not show it the tool, the OpenAPI document lists the schemes of those credentials alone,
-and the log says `credential`. `workosAuth` says of each caller whether it presented a `session`, a `consent`, the token of a
-`machine` or an `api_key`; `principalOf` says `machine` of a client that acts for itself; a verifier of yours states `credential` in
-its answer. An operation that asks refuses a caller of whom nobody says it. A handler reads `authority.credential`. See
+and the log says `credential`. The span of a call says why its credential was refused too, as `nube.reason`, a task's included.
+`workosAuth` says of each caller whether it presented a `session`, a `consent`, the token of a `machine` or an `api_key`;
+`principalOf` says `machine` of a client that acts for itself; a verifier of yours states `credential` in its answer. An operation
+that asks refuses a caller of whom nobody says it. A handler reads `authority.credential`. See
 [Choose what a caller may present](docs/guides/authentication-and-scopes.md#choose-what-a-caller-may-present).
 
 Breaking, `/workos` no longer exports `credentialOf` and `WorkosCredential`. Where a handler compared `credentialOf(claims)`, state
@@ -157,6 +158,10 @@ there or in `/api-key`, throws a `ProjectError`, which is a `TypeError`, in plac
 Added, `defineAuth<IdentityEnv>(…)` names the environment a verifier reads, for a package that several services share. A package has
 no environment of its own, so the compiler refused the verifier there. See
 [Share it between services](docs/guides/identity-providers.md#share-it-between-services).
+
+Added, `createTestIssuer`, of `/testing`: it stands in for who issues tokens in a test of whom a project admits. It signs the claims
+you write with a key of its own and publishes that key where Nube looks for it, so `tokens.issuer` and `verifier.ts` run as in
+production, with no network. See [Testing](.agents/skills/nube/references/testing.md).
 
 ## 2.2.0 - 2026-12-24
 

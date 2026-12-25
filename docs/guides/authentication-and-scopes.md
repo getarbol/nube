@@ -415,6 +415,9 @@ export default defineAuth({
 WorkOS needs no code of yours: [`workosAuth`](identity-providers.md#workos) is this check for its sessions, Connect
 tokens, machines and keys.
 
+A test proves whom it admits on tokens really signed, with `createTestIssuer` and without the `verify` that would take its
+place. See [Testing](../../.agents/skills/nube/references/testing.md).
+
 `verifyAccessToken(token, { issuer, audience?, jwksUri? })` answers the verified claims of an access
 token, or `null` for a token it refuses, and throws when the issuer's metadata or keys cannot be read. Take the
 issuer and the audience from trusted configuration. `principalOf` only reads claims: alone it verifies nothing.

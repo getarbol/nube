@@ -58,7 +58,7 @@ const annotateOutcome = (outcome: CallOutcome): void => {
   }
   const failure = outcome.code ?? String(outcome.status);
   annotateSpan({
-    attributes: { 'nube.outcome': 'failure', 'error.type': failure },
+    attributes: { 'nube.outcome': 'failure', 'error.type': failure, 'nube.reason': outcome.reason },
     ...(outcome.status >= 500 ? { error: failure } : {}),
   });
 };

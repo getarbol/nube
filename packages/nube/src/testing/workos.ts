@@ -6,6 +6,7 @@ import { base64url } from 'jose';
 
 import type { Claims } from '../core/identity/principal';
 import type { VerifiedLogin } from '../workos/connections';
+import { fetchOf } from './issuer';
 
 /** Where `/workos` asks. */
 const API = 'https://api.workos.com';
@@ -190,15 +191,6 @@ export const createTestWorkos = ({ permissions, organizationId = 'org_TEST' }: T
      * The `fetch` of a test: WorkOS answers its own requests and `others` every other. Without `others`, a request to anyone
      * else fails as it does without a network.
      */
-    fetch:
-      (others?: (request: Request) => Response | Promise<Response>) =>
-      async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-        const request = new Request(input, init);
-        const known = await answer(request);
-        if (!known && !others) {
-          throw new TypeError(`Nothing answers ${request.method} ${request.url} in this test.`);
-        }
-        return known ?? (await others?.(request)) ?? new Response(null, { status: 404 });
-      },
+    fetch: fetchOf(answer),
   };
 };

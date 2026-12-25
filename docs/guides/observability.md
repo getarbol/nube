@@ -81,8 +81,9 @@ POST /api/v1/orders                 the invocation, named by its route, never by
 
 The span of a request, of each tool call and of each task carries `service.name`, `operation.name`, `nube.surface`,
 `organization.id`, `request.id`, `nube.outcome` and, for a failure, its code as `error.type`: the status, for a route
-outside a version. One refused before its operation ran says the same, with what was known by then. A 5xx marks it as an
-error; a refusal of the caller, a 4xx, does not. An MCP request that carries several calls is a failure when one of them is.
+outside a version. One refused before its operation ran says the same, with what was known by then, and a refused credential
+[why](identity-providers.md#troubleshooting), as `nube.reason`. A 5xx marks it as an error; a refusal of the caller, a 4xx,
+does not. An MCP request that carries several calls is a failure when one of them is.
 
 Name a step of your own with [Cloudflare's tracing](https://developers.cloudflare.com/workers/observability/traces/custom-spans/).
 Give it a constant name, and ids or counts as attributes:
