@@ -204,6 +204,18 @@ Changed, the `test` script of a new project is `vp test run --passWithNoTests`. 
 itself: write yours the same way, and each run saves one to two seconds, or five with 400 operations. `typecheck` still prepares,
 since `tsc` generates nothing.
 
+Changed, the web client types each route from the file that declares it, where it read the type of the whole application for each
+one: the type check no longer grows with the square of the project. With 1,000 pages and as many routes `tsc` takes 13 seconds in
+place of 19, and after an edit `tsc --incremental` takes 1.6 in place of 6.6. `createClient`, `Api`, `Input` and `Output` of
+`#nube/client` are used as before.
+
+Breaking, `/client` no longer exports `clientFor`, `ClientInput`, `ClientManifest`, `OperationName`, `ReadOperationName`,
+`OperationInput` and `OperationOutput`, which the generated client used. Write `Input<'createNote'>` and `Output<'listNotes'>`, of
+`#nube/client`.
+
+Fixed, a page can call `api.operationTasks.get` and `api.operationTasks.cancel`, the routes Nube adds to an application with a `task`.
+They were served, and typed as `never`.
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

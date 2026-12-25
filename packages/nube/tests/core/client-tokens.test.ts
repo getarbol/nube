@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 
 import { defineErrors, defineHandler, defineScopes, nube, t } from '../../src';
 import { bindRoute } from '../../src/bind';
-import { clientFor } from '../../src/client';
-import type { ClientOptions } from '../../src/client';
+import { clientOf } from '../../src/client';
+import type { ClientOptions, ClientRoute } from '../../src/client';
 import { problemType } from '../../src/core/http/problems';
 import { createTestHandler } from '../../src/testing';
 
@@ -22,66 +22,54 @@ const base = nube({
   errors,
 });
 const written: string[] = [];
+/** The routes of this service, by the method that calls each one. */
+const routes = {
+  read: defineHandler({
+    description: 'Read the notes.',
+    permissions: false,
+    output: { titles: t.Array(t.String(), { maxItems: 10 }) },
+    handler: () => ({ titles: [...written] }),
+  }),
+  create: defineHandler({
+    description: 'Create a note.',
+    permissions: false,
+    input: { title: t.String() },
+    output: { title: t.String() },
+    handler: ({ input }) => {
+      written.push(input.title);
+      return input;
+    },
+  }),
+  share: defineHandler({
+    description: 'Share the notes.',
+    permissions: [Scope.NOTES_SHARE],
+    output: { shared: t.Boolean() },
+    handler: () => ({ shared: true }),
+  }),
+  bring: defineHandler({
+    description: 'Bring the notes of another service.',
+    permissions: false,
+    errors: ['LOGIN_REFUSED'] as never,
+    output: { imported: t.Boolean() },
+    handler(call) {
+      throw (call.errors as unknown as Record<'LOGIN_REFUSED', () => Error>).LOGIN_REFUSED();
+    },
+  }),
+  put: defineHandler({
+    description: 'Keep a file.',
+    permissions: false,
+    http: { body: 'bytes' },
+    output: { text: t.String() },
+    handler: async ({ body }) => ({ text: new TextDecoder().decode(await body.read()) }),
+  }),
+};
 const app = base
   .mount(
-    bindRoute(
-      base,
-      defineHandler({
-        description: 'Read the notes.',
-        permissions: false,
-        output: { titles: t.Array(t.String(), { maxItems: 10 }) },
-        handler: () => ({ titles: [...written] }),
-      }),
-      { method: 'GET', path: '/v1/notes', name: 'readNotes' }
-    ),
-    bindRoute(
-      base,
-      defineHandler({
-        description: 'Create a note.',
-        permissions: false,
-        input: { title: t.String() },
-        output: { title: t.String() },
-        handler: ({ input }) => {
-          written.push(input.title);
-          return input;
-        },
-      }),
-      { method: 'POST', path: '/v1/notes', name: 'createNote' }
-    ),
-    bindRoute(
-      base,
-      defineHandler({
-        description: 'Share the notes.',
-        permissions: [Scope.NOTES_SHARE],
-        output: { shared: t.Boolean() },
-        handler: () => ({ shared: true }),
-      }),
-      { method: 'POST', path: '/v1/notes/share', name: 'shareNotes' }
-    ),
-    bindRoute(
-      base,
-      defineHandler({
-        description: 'Bring the notes of another service.',
-        permissions: false,
-        errors: ['LOGIN_REFUSED'] as never,
-        output: { imported: t.Boolean() },
-        handler(call) {
-          throw (call.errors as unknown as Record<'LOGIN_REFUSED', () => Error>).LOGIN_REFUSED();
-        },
-      }),
-      { method: 'POST', path: '/v1/notes/import', name: 'importNotes' }
-    ),
-    bindRoute(
-      base,
-      defineHandler({
-        description: 'Keep a file.',
-        permissions: false,
-        http: { body: 'bytes' },
-        output: { text: t.String() },
-        handler: async ({ body }) => ({ text: new TextDecoder().decode(await body.read()) }),
-      }),
-      { method: 'PUT', path: '/v1/file', name: 'putFile' }
-    )
+    bindRoute(base, routes.read, { method: 'GET', path: '/v1/notes', name: 'readNotes' }),
+    bindRoute(base, routes.create, { method: 'POST', path: '/v1/notes', name: 'createNote' }),
+    bindRoute(base, routes.share, { method: 'POST', path: '/v1/notes/share', name: 'shareNotes' }),
+    bindRoute(base, routes.bring, { method: 'POST', path: '/v1/notes/import', name: 'importNotes' }),
+    bindRoute(base, routes.put, { method: 'PUT', path: '/v1/file', name: 'putFile' })
   )
   .build();
 
@@ -110,6 +98,11 @@ const contract = {
     },
   },
 } as const;
+type Notes = (typeof contract)['groups']['notes'];
+/** The client of those routes, as the generated module types it. */
+interface Api {
+  notes: { [Method in keyof Notes]: ClientRoute<(typeof routes)[Method], Notes[Method]>['method'] };
+}
 
 /**
  * A page of this service, whose API admits the token `new` alone. Its session answers the token it holds, `old` at
@@ -129,7 +122,7 @@ const openPage = ({
     verify: async (bearer) =>
       bearer === 'new' ? { sub: 'user_1', client_id: 'web', org_id: 'org_1', scope: '' } : null,
   });
-  const api = clientFor<typeof app>()(contract, {
+  const api = clientOf<Api>(contract, {
     origin: 'https://notes.example.test',
     async getAccessToken({ forceRefresh }) {
       if (forceRefresh) {

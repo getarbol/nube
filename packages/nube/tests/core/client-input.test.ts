@@ -4,8 +4,8 @@ import { expect, it } from 'vite-plus/test';
 
 import { Attachment, defineHandler, nube, standardErrors, t } from '../../src';
 import { bindRoute } from '../../src/bind';
-import { clientFor } from '../../src/client';
-import type { ClientInput } from '../../src/client';
+import { clientOf } from '../../src/client';
+import type { ClientRoute } from '../../src/client';
 import { defineId } from '../../src/schemas';
 import { createTestHandler } from '../../src/testing';
 
@@ -33,12 +33,6 @@ const getNote = defineHandler({
   output: { title: t.String() },
   handler: () => ({ title: 'Groceries' }),
 });
-const app = base
-  .mount(
-    bindRoute(base, move, { method: 'POST', path: '/v1/notes/{noteId}/move', name: 'moveNote' }),
-    bindRoute(base, getNote, { method: 'GET', path: '/v1/notes/{noteId}', name: 'getNote' })
-  )
-  .build();
 const contract = {
   base: '/api',
   problems: {},
@@ -65,10 +59,18 @@ const contract = {
     },
   },
 } as const;
+type Notes = (typeof contract)['groups']['notes'];
+/** The client of those two routes, as the generated module types it. */
+interface Api {
+  notes: {
+    move: ClientRoute<typeof move, Notes['move']>['method'];
+    get: ClientRoute<typeof getNote, Notes['get']>['method'];
+  };
+}
 
 it('takes a route parameter as the address gives it, and other ids as their schema types them', async () => {
   const sent: [string, unknown][] = [];
-  const api = clientFor<typeof app>()(contract, {
+  const api = clientOf<Api>(contract, {
     origin: 'https://notes.example.test',
     getAccessToken: () => Promise.resolve('token'),
     fetch: async (input, init) => {
@@ -87,7 +89,7 @@ it('takes a route parameter as the address gives it, and other ids as their sche
 });
 
 it('gives a query that waits, from skipToken, the key its reads share', () => {
-  const api = clientFor<typeof app>()(contract, {
+  const api = clientOf<Api>(contract, {
     origin: 'https://notes.example.test',
     getAccessToken: () => Promise.resolve('token'),
   });
@@ -99,7 +101,7 @@ it('gives a query that waits, from skipToken, the key its reads share', () => {
 });
 
 it('types an input by the name of its operation as its method takes it', () => {
-  type Sent = ClientInput<typeof app, typeof contract, 'moveNote'>;
+  type Sent = ClientRoute<typeof move, Notes['move']>['input'];
   const params: { noteId: string } = { noteId: 'note_1' };
   const sent: Sent = { ...params, after: 'note_2' };
   // @ts-expect-error -- only the path field is any text.
@@ -139,25 +141,25 @@ it('sends each field as text the service reads back as the same value, and names
     verify: async () => ({ sub: 'user_1', client_id: 'web', org_id: 'org_1', scope: '' }),
   });
   const described = { input: { type: 'object', properties: {} }, invalidates: [], errors: [] } as const;
-  const api = clientFor<typeof service>()(
-    {
-      base: '/api',
-      problems: {},
-      groups: {
-        notes: {
-          search: { ...described, name: 'searchNotes', method: 'GET', path: '/v1/notes', effect: 'read' },
-          upload: {
-            ...described,
-            name: 'putFile',
-            method: 'PUT',
-            path: '/v1/file',
-            effect: 'write',
-            body: 'bytes',
-            headers: { name: 'x-name', years: 'x-years' },
-          },
-        },
-      },
+  const notes = {
+    search: { ...described, name: 'searchNotes', method: 'GET', path: '/v1/notes', effect: 'read' },
+    upload: {
+      ...described,
+      name: 'putFile',
+      method: 'PUT',
+      path: '/v1/file',
+      effect: 'write',
+      body: 'bytes',
+      headers: { name: 'x-name', years: 'x-years' },
     },
+  } as const;
+  const api = clientOf<{
+    notes: {
+      search: ClientRoute<typeof search, (typeof notes)['search']>['method'];
+      upload: ClientRoute<typeof upload, (typeof notes)['upload']>['method'];
+    };
+  }>(
+    { base: '/api', problems: {}, groups: { notes } },
     {
       origin: 'https://notes.example.test',
       getAccessToken: () => Promise.resolve('token'),
@@ -191,9 +193,17 @@ it('answers the file of a route whose output is Attachment as its Response', asy
     verify: async () => ({ sub: 'user_1', client_id: 'web', org_id: 'org_1', scope: '' }),
   });
   const input = { type: 'object', properties: {} } as const;
-  const described = { ...route, response: 'attachment', input, invalidates: [], errors: [], effect: 'read' };
-  const exports = { base: '/api', problems: {}, groups: { notes: { export: described } } } as const;
-  const api = clientFor<typeof service>()(exports, {
+  const described = {
+    ...route,
+    response: 'attachment',
+    input,
+    invalidates: [],
+    errors: [],
+    effect: 'read',
+  } as const;
+  const exports = { base: '/api', problems: {}, groups: { notes: { export: described } } };
+  type Exported = { notes: { export: ClientRoute<typeof exported, typeof described>['method'] } };
+  const api = clientOf<Exported>(exports, {
     origin: 'https://notes.example.test',
     getAccessToken: () => Promise.resolve('token'),
     fetch: (address, init) => dispatch(new Request(address, init), {}),

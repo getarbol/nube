@@ -17,6 +17,7 @@ import { isRecord } from '../core/internal/checks';
 import { wireInput } from '../core/schemas/input';
 import { workersStandIn } from './create';
 import type { PreparedProject } from './prepare';
+import { relativeModule } from './prepare/discover';
 
 /** Writes a generated file, unless it already says the same: Vite reloads what changes. */
 const emit = (root: string, name: string, content: string) => {
@@ -110,6 +111,59 @@ export const inputRules = (schema: unknown): unknown => {
   );
 };
 
+/** One route as a page calls it, `api.<group>.<method>`, and the file that declares it, which a task's own do not have. */
+interface CalledRoute {
+  operation: string;
+  group: string;
+  method: string;
+  file: string | undefined;
+}
+
+/** A name as the generated code writes it. */
+const quote = (name: string): string => JSON.stringify(name);
+
+/**
+ * `client.ts`: the contract the browser downloads, and the types a page calls it with. Each route's are read from the file
+ * that declares it. Read from the type of the application, each one would walk every operation there is, and the type check
+ * would grow with the square of the project.
+ */
+const clientModule = (contract: string, routes: readonly CalledRoute[]): string => {
+  const imports = routes.flatMap(({ file }, index) =>
+    file ? [`import type route_${index} from ${relativeModule(file)};`] : []
+  );
+  const typed = routes.map(({ operation, group, method, file }, index) => {
+    const declared = file ? `typeof route_${index}` : `AddedRoutes[${quote(operation)}]`;
+    return `  ${quote(operation)}: ClientRoute<${declared}, Groups[${quote(group)}][${quote(method)}]>;`;
+  });
+  const groups = Object.entries(Object.groupBy(routes, ({ group }) => group));
+  const source = [
+    "import { clientOf, type AddedRoutes, type ClientOptions, type ClientRoute } from '@arbol-ai/nube/client';",
+    ...imports,
+    `const contract=${contract} as const;`,
+    "type Groups=(typeof contract)['groups'];",
+    'interface Routes {',
+    ...typed,
+    '}',
+    'export interface Api {',
+    ...groups.flatMap(([group, called = []]) => [
+      `  ${quote(group)}: {`,
+      `    queryKey: readonly [${quote(group)}];`,
+      ...called.map(
+        ({ operation, method }) => `    ${quote(method)}: Routes[${quote(operation)}]['method'];`
+      ),
+      '  };',
+    ]),
+    '}',
+    'export const createClient=(options:ClientOptions)=>clientOf<Api>(contract,options);',
+    '/** What an operation takes, by its name: `Input<"createNote">`. */',
+    "export type Input<N extends keyof Routes>=Routes[N]['input'];",
+    '/** What an operation answers: `Output<"listNotes">["data"][number]` is one note of the list. */',
+    "export type Output<N extends keyof Routes>=Routes[N]['output'];",
+    '',
+  ];
+  return source.join('\n');
+};
+
 /** The emitted modules contain only public contract data and type-only imports of the Worker. */
 export const generateContract = async (prepared: PreparedProject): Promise<void> => {
   const { directory: root, basePath: base, webApp: web } = prepared;
@@ -133,6 +187,8 @@ export const generateContract = async (prepared: PreparedProject): Promise<void>
   if (!web) {
     return;
   }
+  const files = new Map(prepared.operations.map(({ route, file }) => [route, file]));
+  const routes: CalledRoute[] = [];
   const groups: Record<string, Record<string, unknown>> = {};
   const definitions = Object.values(app.errors.definitions);
   const problems = Object.fromEntries(
@@ -157,6 +213,7 @@ export const generateContract = async (prepared: PreparedProject): Promise<void>
       const text = `Operation "${name}": the web client already has api.${group}.${method}. Give this operation an operationId of its own.`;
       throw located(new TypeError(text), prepared);
     }
+    routes.push({ operation: name, group, method, file: files.get(`${op.http.method} ${op.http.path}`) });
     resource[method] = {
       name,
       ...op.http,
@@ -176,17 +233,5 @@ export const generateContract = async (prepared: PreparedProject): Promise<void>
       throw located(new TypeError(text), prepared);
     }
   }
-  const source = [
-    "import { clientFor, type ClientInput, type ClientOptions, type OperationName, type OperationOutput } from '@arbol-ai/nube/client';",
-    "import type { app } from './app';",
-    `const contract=${JSON.stringify({ groups, problems, base })} as const;`,
-    'export const createClient=(options:ClientOptions)=>clientFor<typeof app>()(contract,options);',
-    'export type Api=ReturnType<typeof createClient>;',
-    '/** What an operation takes, by its name: `Input<"createNote">`. */',
-    'export type Input<N extends OperationName<typeof app>>=ClientInput<typeof app,typeof contract,N>;',
-    '/** What an operation answers: `Output<"listNotes">["data"][number]` is one note of the list. */',
-    'export type Output<N extends OperationName<typeof app>>=OperationOutput<typeof app,N>;',
-    '',
-  ];
-  emit(root, 'client.ts', source.join('\n'));
+  emit(root, 'client.ts', clientModule(JSON.stringify({ groups, problems, base }), routes));
 };

@@ -284,7 +284,7 @@ const taskOperations = (scope: readonly [string, ...string[]], application: Task
   };
 };
 /** The operations `.build()` adds once an operation declares `task`: `getOperationTask` and `cancelOperationTask`. */
-type TaskOperations = ReturnType<typeof taskOperations>;
+export type TaskOperations = ReturnType<typeof taskOperations>;
 /** An application's operations, with the task operations when one of them declares `task`. */
 export type WithTaskOperations<Ops> = true extends {
   [K in keyof Ops]: Ops[K] extends { task: true | { ttlMs: number } } ? true : false;

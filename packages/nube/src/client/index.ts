@@ -2,44 +2,15 @@
 import { queryOptions, infiniteQueryOptions, mutationOptions, skipToken } from '@tanstack/react-query';
 import type { InfiniteData, MutationFunctionContext, QueryClient, SkipToken } from '@tanstack/react-query';
 
-import type { OperationShape } from '../core/application/manifest';
 import type { STANDARD_ERRORS } from '../core/errors/standard';
+import type { TaskOperations } from '../core/execution/tasks';
 import { readJsonResponse, mediaType } from '../core/http/json';
 import { isInputHeaderName, isPathParameterValue, operationPathParameters } from '../core/http/paths';
 import { isRecord } from '../core/internal/checks';
 import { isRequestId } from '../core/internal/identifiers';
 import { untilAborted } from '../core/internal/wait';
 import { pointerSegments } from '../core/schemas/json-schema';
-import type { Static } from '../schemas';
-
-/** The part of an application the client's types read: its operations. `typeof app` satisfies it. */
-export interface ClientManifest {
-  operations: Record<string, OperationShape>;
-}
-/** The operations the client calls: every one with an HTTP route. */
-export type OperationName<M extends ClientManifest> = Extract<
-  {
-    [K in keyof M['operations']]: M['operations'][K] extends { http: object } ? K : never;
-  }[keyof M['operations']],
-  string
->;
-/** The operations that read, POST searches included: what a read cache may own, whatever the method. */
-export type ReadOperationName<M extends ClientManifest> = {
-  [K in OperationName<M>]: M['operations'][K] extends { effect: 'read' } ? K : never;
-}[OperationName<M>];
-/** What an operation takes, as callers send it, path fields included. */
-export type OperationInput<M extends ClientManifest, K extends OperationName<M>> = Static<
-  M['operations'][K]['input']
->;
-/** What an operation answers: its output, or the Response of an attachment. */
-export type OperationOutput<
-  M extends ClientManifest,
-  K extends OperationName<M>,
-> = M['operations'][K] extends {
-  http: { response: 'attachment' };
-}
-  ? Response
-  : Static<M['operations'][K]['output']>;
+import type { Static, TSchema } from '../schemas';
 
 /** A caller can cancel a request before its deadline, including while its response is streaming. */
 export interface CallOptions {
@@ -149,14 +120,29 @@ interface Contract {
   problems: Readonly<Record<string, Problem>>;
   base: string;
 }
-/** The input of one route as the app sends it: what its schema defaults may be left out. */
-type Input<M extends ClientManifest, N extends OperationName<M>, R extends Description> = WireInput<
-  OperationInput<M, N>,
-  R['input'] extends { properties: infer Fields extends Record<string, unknown> }
-    ? { [K in keyof Fields]: Fields[K] extends { default: unknown } ? K : never }[keyof Fields]
-    : never,
-  PathField<R['path']>
->;
+/** What the client's types read of a route: its schemas, as the file that declares it exports them. */
+interface DeclaredRoute {
+  readonly input: TSchema;
+  readonly output: TSchema;
+}
+/** The routes no file of the project declares: those Nube adds to read and to cancel a task. */
+export type AddedRoutes = TaskOperations;
+/**
+ * One route as the generated client types it, from the file that declares it and what the contract says of it. It is an
+ * interface so that a page pays for the types of the routes it names, however many the project has.
+ */
+export interface ClientRoute<D extends DeclaredRoute, R extends Description> {
+  /** What it takes, as the app sends it: a field with a default may be left out, and one of the path is text. */
+  input: WireInput<Static<D['input']>, DefaultField<R['input']>, PathField<R['path']>>;
+  /** What it answers: its output, or the Response of an attachment. */
+  output: R extends { response: 'attachment' } ? Response : Static<D['output']>;
+  /** The method that calls it. */
+  method: Method<ClientRoute<D, R>['input'], ClientRoute<D, R>['output'], R>;
+}
+/** The fields of an input whose schema has a default. */
+type DefaultField<S> = S extends { properties: infer Fields extends Record<string, unknown> }
+  ? { [K in keyof Fields]: Fields[K] extends { default: unknown } ? K : never }[keyof Fields]
+  : never;
 /** The fields a path carries: `noteId` in `/v1/notes/{noteId}`. */
 type PathField<P> = P extends `${string}{${infer Name}}${infer Rest}` ? Name | PathField<Rest> : never;
 /**
@@ -168,51 +154,21 @@ type WireInput<I, D, P> = I extends object ? { [K in keyof WireFields<I, D, P>]:
 type WireFields<I, D, P> = Omit<I, Extract<D | P, keyof I>> &
   Partial<Pick<I, Extract<D, keyof I>>> &
   Record<Extract<P, keyof I>, string>;
-/** The route of a contract that answers an operation. */
-type RouteNamed<C extends Contract, N extends string> = {
-  [G in keyof C['groups']]: Extract<C['groups'][G][keyof C['groups'][G]], { name: N }>;
-}[keyof C['groups']];
-/** What the client's method of an operation takes, by the operation's name: a field with a default may be left out. */
-export type ClientInput<M extends ClientManifest, C extends Contract, N extends OperationName<M>> = Input<
-  M,
-  N,
-  RouteNamed<C, N>
->;
-/** The client: a method per route, by group. The `queryKey` of a group names all that is kept of its reads. */
-type Api<M extends ClientManifest, C extends Contract> = {
-  [G in keyof C['groups']]: {
-    [K in keyof C['groups'][G]]: C['groups'][G][K] extends infer R extends Description
-      ? R['name'] extends infer N extends OperationName<M>
-        ? Method<M, N, R>
-        : never
-      : never;
-  } & { queryKey: readonly [G] };
-};
 /** One route as the page calls it, with what TanStack Query takes: a read's query, or a write's mutation. */
-type Method<M extends ClientManifest, N extends OperationName<M>, R extends Description> = (R extends {
-  body: 'bytes';
-}
-  ? (input: Input<M, N, R>, options: BinaryCallOptions) => Promise<OperationOutput<M, N>>
-  : (input: Input<M, N, R>, options?: CallOptions) => Promise<OperationOutput<M, N>>) & {
+type Method<I, O, R extends Description> = (R extends { body: 'bytes' }
+  ? (input: I, options: BinaryCallOptions) => Promise<O>
+  : (input: I, options?: CallOptions) => Promise<O>) & {
   input: R['input'];
   /** Organization scopes only. A resource check or a conditional field can still refuse a call. */
   readonly permissions: R extends { permissions: infer S } ? S : readonly string[];
   readonly scopeMatch: R extends { scopeMatch: infer Match } ? Match : 'any' | 'all';
 } & (R['effect'] extends 'read'
-    ? Pick<
-        ReturnType<typeof queries<Input<M, N, R>, OperationOutput<M, N>, R['errors'][number]>>,
-        'queryOptions'
-      > &
-        ('hasMore' extends keyof OperationOutput<M, N>
-          ? Pick<
-              ReturnType<typeof queries<Input<M, N, R>, OperationOutput<M, N>, R['errors'][number]>>,
-              'infiniteQueryOptions'
-            >
+    ? Pick<ReturnType<typeof queries<I, O, R['errors'][number]>>, 'queryOptions'> &
+        ('hasMore' extends keyof O
+          ? Pick<ReturnType<typeof queries<I, O, R['errors'][number]>>, 'infiniteQueryOptions'>
           : object)
     : {
-        mutationOptions: () => ReturnType<
-          typeof mutation<Input<M, N, R>, OperationOutput<M, N>, R['errors'][number]>
-        >;
+        mutationOptions: () => ReturnType<typeof mutation<I, O, R['errors'][number]>>;
       });
 
 /** The call one route makes. */
@@ -613,23 +569,24 @@ const operation = (group: string, description: Description, { contract, options,
   return operationClient;
 };
 
-/** Bound once to the application's type. The browser takes only the generated public contract. */
-export const clientFor =
-  <M extends ClientManifest>() =>
-  <const C extends Contract>(contract: C, options: ClientOptions): Api<M, C> => {
-    const connection = { contract, options, withToken: tokenBearer(contract, options) };
-    return Object.fromEntries(
-      Object.entries(contract.groups).map(([name, methods]) => [
-        name,
-        {
-          queryKey: [name],
-          ...Object.fromEntries(
-            Object.entries(methods).map(([key, route]) => [key, operation(name, route, connection)])
-          ),
-        },
-      ])
-    ) as unknown as Api<M, C>;
-  };
+/**
+ * The client of a contract: a method per route, by group, as the generated module types them. The `queryKey` of a group
+ * names all that is kept of its reads.
+ */
+export const clientOf = <Api>(contract: Contract, options: ClientOptions): Api => {
+  const connection = { contract, options, withToken: tokenBearer(contract, options) };
+  return Object.fromEntries(
+    Object.entries(contract.groups).map(([name, methods]) => [
+      name,
+      {
+        queryKey: [name],
+        ...Object.fromEntries(
+          Object.entries(methods).map(([key, route]) => [key, operation(name, route, connection)])
+        ),
+      },
+    ])
+  ) as Api;
+};
 
 /** Why the API did not answer what a page asked: its HTTP status (0 when unreachable) and its stable code. */
 export type ClientProblem = { status: number; code: string };

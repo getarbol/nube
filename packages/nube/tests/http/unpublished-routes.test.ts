@@ -1,11 +1,10 @@
 /**
  * A route without `openapi: true` stays out of the published contract and nothing else: it is served,
- * scope-checked, named in OAuth discovery and called by the generated client like any other, whatever its path.
+ * scope-checked and named in OAuth discovery like any other, whatever its path.
  */
 import { describe, expect, it } from 'vite-plus/test';
 
 import { defineErrors, nube, ok, t } from '../../src';
-import type { OperationName } from '../../src/client';
 import { registerOperation } from '../../src/core/application/builder';
 import { createOpenApi } from '../../src/core/documents/openapi';
 import { createTestHandler } from '../../src/testing';
@@ -109,10 +108,5 @@ describe('a route that is not published', () => {
       );
     expect((await call('admin')).status).toBe(200);
     expect((await call('reader')).status).toBe(403);
-  });
-
-  it('is an operation of the generated client', () => {
-    const names: OperationName<typeof app>[] = ['listNotes', 'reindexNotes', 'noteStats'];
-    expect(names).toHaveLength(3);
   });
 });
