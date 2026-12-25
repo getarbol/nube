@@ -71,7 +71,7 @@ export interface UsageRequest<Feature extends string = MeterFeature> {
 /** What a check answers: whether to go on and, when the provider said, the balance left. */
 export interface UsageVerdict {
   allowed: boolean;
-  balance?: number;
+  balance?: number | undefined;
 }
 
 /** Sends one batch of usage events to a billing provider; a rejection in the queue consumer retries the batch. */

@@ -23,19 +23,19 @@ import { boundQueues, consumedQueue, ownExports, withFileBindings, workerExports
 /** Where the Worker runs: `development` under `vp dev`, `production` in every build. */
 export type Phase = 'development' | 'production';
 
-/** How the service's callers prove who they are. */
+/** How the service's callers prove who they are. An address may come from a variable of the build that is not set. */
 export interface TokenOptions {
   /**
    * The authorization server that issues the API's access tokens, exactly as their `iss` claim names it, such
    * as `https://auth.example.com`: any OAuth 2.0 or OpenID Connect issuer that signs JWT access tokens.
    */
-  issuer?: string;
+  issuer?: string | undefined;
   /** Where the issuer publishes its signing keys, when its metadata does not name it. */
-  jwksUri?: string;
+  jwksUri?: string | undefined;
   /** Where the issuer signs a person in, for the OpenAPI document: `<issuer>/authorize` unless stated. */
-  authorizationUrl?: string;
+  authorizationUrl?: string | undefined;
   /** Where the issuer answers tokens, for the OpenAPI document: `<issuer>/token` unless stated. */
-  tokenUrl?: string;
+  tokenUrl?: string | undefined;
   /**
    * The development token `vp dev` accepts, in the binding `DEVELOPMENT_TOKEN` unless this names another; `false` for
    * none. No deployed Worker carries it.
@@ -147,7 +147,9 @@ export type EnvironmentOptions = Partial<Omit<NubeOptions, 'name' | 'namespace' 
  * `nube.*` lines, Workers traces, whose spans Nube names, and Workers Issues, which groups failures; query
  * strings are redacted.
  */
-const observability = (own: WorkerConfig['observability'] = {}): WorkerConfig['observability'] => {
+const observability = (
+  own: WorkerConfig['observability'] = {}
+): NonNullable<WorkerConfig['observability']> => {
   const enabled = own.enabled ?? true;
   return {
     enabled,
@@ -196,10 +198,12 @@ const workerSettings = (options: NubeOptions): Omit<WorkerConfig, 'name' | 'entr
   return worker as Omit<WorkerConfig, 'name' | 'entrypoint' | 'env'>;
 };
 
+/** The fields of `T` that have a value. */
+type Defined<T> = { [K in keyof T]?: Exclude<T[K], undefined> };
 /** The entries of `fields` whose value is defined. */
-const defined = <T extends object>(fields: T): Partial<T> => {
+const defined = <T extends object>(fields: T): Defined<T> => {
   const kept = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
-  return kept as Partial<T>;
+  return kept as Defined<T>;
 };
 
 /** Whether the project is a web app: `index.html` at its root, which Vite builds for the browser. */
@@ -678,7 +682,7 @@ export const workerConfig = (
     env: {
       ...deployedBindings(workerEnv(options, phase), service, name, environment),
       ...nubeBindings(root, options, environment),
-    } as WorkerConfig['env'],
+    } as NonNullable<WorkerConfig['env']>,
     triggers: workerTriggers(worker.triggers ?? [], discovered, usage, environment),
     ...workerExports(project, environment, worker.exports, {
       worker: name,

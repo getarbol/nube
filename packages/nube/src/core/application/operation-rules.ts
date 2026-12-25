@@ -28,10 +28,10 @@ import type { OperationShape } from './manifest';
 export interface OperationApplication {
   namespace: string;
   errors: ErrorCatalog;
-  access?: AccessConfig;
+  access: AccessConfig | undefined;
   /** The features `features.ts` declares, if any. */
   features: readonly string[] | undefined;
-  meter?: { features?: readonly string[]; check?: unknown };
+  meter: { features?: readonly string[]; check?: unknown } | undefined;
   /** The routes and tool names earlier operations took. */
   claimed: { routes: Set<string>; tools: Map<string, OperationShape[]> };
   /** Whether a scope is one the application may require. */

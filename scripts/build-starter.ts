@@ -119,8 +119,8 @@ export const logins = workosLogins({
   assert.equal(contract, readFileSync(join(cwd, '.nube/openapi.json'), 'utf-8'));
   assert.deepEqual(JSON.parse(contract).servers, [{ url: 'https://starter.example.test/api' }]);
   // Preview omits the Queue. Type-check the files as generated, without regenerating the default mode.
-  const typecheck = () =>
-    execFileSync(join(cwd, 'node_modules/.bin/tsc'), ['-p', '.'], { cwd, stdio: 'inherit' });
+  const typecheck = (...flags: string[]) =>
+    execFileSync(join(cwd, 'node_modules/.bin/tsc'), ['-p', '.', ...flags], { cwd, stdio: 'inherit' });
   typecheck();
   execFileSync(join(cwd, 'node_modules/.bin/vp'), ['build', '--mode', 'preview'], {
     cwd,
@@ -156,6 +156,8 @@ export const logins = workosLogins({
   writeFileSync(created, contractText);
   assert.equal(JSON.parse(cli('check', '--json')).routes.length, 9);
   typecheck();
+  // `tsc --init` turns this on in a project that adopts Nube, whose generated modules nobody there can correct.
+  typecheck('--exactOptionalPropertyTypes');
   execFileSync(join(cwd, 'node_modules/.bin/vp'), ['check'], { cwd, stdio: 'inherit' });
 } finally {
   rmSync(directory, { recursive: true, force: true });

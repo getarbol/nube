@@ -172,8 +172,8 @@ export const handleMcp = async ({
     return subscriptionResponse;
   }
   const icon = iconOf(application);
-  const skills = application.mcp?.skills ?? [];
-  const skillToolName = skills.length ? application.mcp?.skillTool : undefined;
+  const { instructions, guides = [], skills = [], skillTool: namedSkillTool } = application.mcp ?? {};
+  const skillToolName = skills.length ? namedSkillTool : undefined;
 
   /**
    * The tool a caller may run under a name, which is the one its organization is offered. One it lacks a feature for is
@@ -253,7 +253,7 @@ export const handleMcp = async ({
           ...(icon ? { icons: [icon] } : {}),
         },
         {
-          instructions: application.mcp?.instructions,
+          ...(instructions === undefined ? {} : { instructions }),
           // The lists change only with a deployment, and a stateless server sends no notifications:
           // listChanged stays false, which the SDK would otherwise declare true, so a
           // `subscriptions/listen` stream closes at once instead of waiting for changes that never come.
@@ -297,7 +297,7 @@ export const handleMcp = async ({
           () => answer(() => ({ contents: [{ uri, mimeType, text: contractText(extension) }] }))
         );
       }
-      for (const guide of application.mcp?.guides ?? []) {
+      for (const guide of guides) {
         const uri = `${application.origin}/guides/${guide.name}`;
         server.registerResource(guide.name, uri, { title: guide.title, mimeType: 'text/markdown' }, () =>
           answer(() => ({ contents: [{ uri, mimeType: 'text/markdown', text: guide.text }] }))

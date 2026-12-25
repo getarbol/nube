@@ -79,9 +79,9 @@ export interface ListQuery<Id extends string = string> {
   /** How many items the page holds at most. */
   limit: number;
   /** An item id: the page starts with the item after it, in the list's order. */
-  startingAfter?: Id;
+  startingAfter?: Id | undefined;
   /** An item id: the page ends with the item before it, in the list's order. */
-  endingBefore?: Id;
+  endingBefore?: Id | undefined;
 }
 
 /** The fields a list's filters may not redeclare. */
@@ -157,12 +157,12 @@ export interface List<Item> {
  */
 export const List = <Item extends TSchema>(item: Item, options: { $id?: string } = {}): TList<Item> => {
   const itemId = (item as { $id?: unknown }).$id;
-  const name = options.$id ?? (typeof itemId === 'string' ? `${itemId}List` : undefined);
+  const name = options.$id ?? (typeof itemId === 'string' ? `${itemId}List` : '');
   refuse(
-    name === undefined || !LIST_ID.test(name),
-    name === undefined
-      ? 'List: name the item with a $id, such as t.Object({ … }, { $id: "Note" }), or pass { $id: "NoteList" }.'
-      : `List "${name}" needs a PascalCase schema name, such as NoteList.`
+    !LIST_ID.test(name),
+    name
+      ? `List "${name}" needs a PascalCase schema name, such as NoteList.`
+      : 'List: name the item with a $id, such as t.Object({ … }, { $id: "Note" }), or pass { $id: "NoteList" }.'
   );
   const list = Type.Object(
     {

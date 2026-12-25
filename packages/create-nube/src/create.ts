@@ -114,9 +114,9 @@ export const initArguments = (
 /** What creating a project needs from where it runs: the person, in a terminal, the Nube CLI and output. */
 export interface CreateIo {
   /** Asks the person running it; absent outside a terminal. */
-  ask?: Ask;
+  ask?: Ask | undefined;
   /** The user agent of the package manager that runs the command, `npm_config_user_agent`. */
-  userAgent?: string;
+  userAgent?: string | undefined;
   /** Runs `nube` with these arguments, throwing when it fails. */
   nube: (args: readonly string[]) => void;
   /** Shows text to the person. */

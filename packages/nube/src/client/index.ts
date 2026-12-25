@@ -525,7 +525,12 @@ const operation = (group: string, description: Description, contract: Contract, 
     signal.throwIfAborted();
     const { url, headers, body, upload } = prepareRequest(route, input, callOptions, serviceUrl);
     upload?.onUploadProgress?.(0);
-    const response = await send(url, { method: route.method, signal, headers, body });
+    const response = await send(url, {
+      method: route.method,
+      signal,
+      headers,
+      ...(body === undefined ? {} : { body }),
+    });
     if (route.attachment && response.ok) {
       const answer = attachmentAnswer(response);
       upload?.onUploadProgress?.(1);

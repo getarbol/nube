@@ -444,7 +444,7 @@ describe('meter', () => {
   });
 
   it('refuses a meter without send, a check it lacks, an unlisted feature or a bad option', () => {
-    expect(() => application({ send: undefined })).toThrow(/send as a function/);
+    expect(() => application({ send: undefined as never })).toThrow(/send as a function/);
     expect(() => application({}, lookupMeter(true))).toThrow(/state check in meter\.ts/);
     expect(() => application({ features: ['ai_tokens'] })).toThrow(/not one meter\.ts lists/);
     expect(() => application({}, 'pages')).toThrow(/not one meter\.ts lists/);

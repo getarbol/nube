@@ -27,27 +27,27 @@ export interface ProjectModules<E> extends ProjectEvents<E> {
 }
 
 /**
- * The queue modules, with the meter's queue when `nube.config.ts` declares one with `meter: { queue: true }`: its
+ * The project's modules, with the meter's queue when `nube.config.ts` declares one with `meter: { queue: true }`: its
  * consumer hands each batch to `deliverUsage`.
  */
 const withUsageQueue = <E, C, O extends Record<string, OperationShape>>(
-  app: AppManifest<E, C, O>,
-  queues: ProjectModules<E>['queues']
-): ProjectModules<E>['queues'] => {
-  const { meter } = app;
+  { meter }: AppManifest<E, C, O>,
+  modules: ProjectModules<E>
+): ProjectModules<E> => {
   if (!meter?.queue) {
-    return queues;
+    return modules;
   }
   const { name } = meter.queue;
-  if (queues && Object.hasOwn(queues, name)) {
+  if (modules.queues && Object.hasOwn(modules.queues, name)) {
     throw new TypeError(`queues/${name} and the meter both consume the queue ${name}: keep one of them.`);
   }
-  return {
-    ...queues,
+  const queues: ProjectModules<E>['queues'] = {
+    ...modules.queues,
     [name]: async (batch, env) => {
       await deliverUsage(batch, env, meter);
     },
   };
+  return { ...modules, queues };
 };
 
 /** Compose discovered modules through the existing runtime. */
@@ -79,7 +79,7 @@ export const createProjectWorker = <E, C, O extends Record<string, OperationShap
   };
   const worker = createWorker(app, {
     ...options,
-    handlers: projectHandlers({ ...modules, queues: withUsageQueue(app, modules.queues) }, options.handlers),
+    handlers: projectHandlers(withUsageQueue(app, modules), options.handlers),
     http: { ...options.http, ...(sockets.length ? { upgrade } : {}) },
     routes,
   });

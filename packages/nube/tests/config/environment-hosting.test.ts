@@ -18,7 +18,7 @@ const options = (environments: NubeOptions['environments']): NubeOptions => ({
   compatibilityDate: '2026-12-21',
   origin: 'https://lookups.example.test',
   tokens: { issuer: 'https://auth.example.test' },
-  environments,
+  ...(environments ? { environments } : {}),
 });
 
 /** Where a Worker configuration is served. */

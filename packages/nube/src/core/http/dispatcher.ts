@@ -562,7 +562,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       surface,
       ...(operation ? { operation } : {}),
       applicationScopes,
-      background,
+      ...(background ? { background } : {}),
     });
     const context: RouteContext = {
       requestId,

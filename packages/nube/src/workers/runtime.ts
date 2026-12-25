@@ -8,7 +8,7 @@ import type { DurableObject } from 'cloudflare:workers';
 import type { AppManifest, OperationShape } from '../core/application/manifest';
 import type { TaskStore } from '../core/execution/tasks';
 import { createRequestDispatcher } from '../core/http/dispatcher';
-import type { HttpOptions, HttpRoute } from '../core/http/dispatcher';
+import type { HttpOptions, HttpRoute, HttpTransport } from '../core/http/dispatcher';
 import { annotateSpan, observeThrough, reportThrown, showFinished } from '../core/observability/telemetry';
 import type { SpanAnnotation } from '../core/observability/telemetry';
 import { tasksObject } from './tasks';
@@ -57,7 +57,7 @@ export interface WorkerOptions<E> {
   /** The Worker's other handlers (`scheduled`, `queue`, …), merged into the default export. */
   handlers?: Omit<ExportedHandler<E>, 'fetch'>;
   /** Protocol transports served beside the operations, such as `mcp()`. */
-  transports?: HttpOptions<E>['transports'];
+  transports?: readonly HttpTransport[];
   /** The HTTP handler's other options: origins, `basePath`, `healthPath`, `audiences` and `fallback`. */
   http?: Omit<HttpOptions<E>, 'transports' | 'routes' | 'annotate'>;
   /**
@@ -147,11 +147,8 @@ export const createWorker = <E, C, O extends Record<string, OperationShape>>(
     ? application
     : { ...application, telemetry: { ...application.telemetry, traceId: nativeTraceId } };
   observeThrough(workersRuntime(options.development === true));
-  const dispatch = createRequestDispatcher(manifest, {
-    ...options.http,
-    transports: options.transports,
-    routes: options.routes,
-  });
+  const { http, transports = [], routes = {} } = options;
+  const dispatch = createRequestDispatcher(manifest, { ...http, transports, routes });
   const complete = withOwnExports<E>(options.own);
   const handler: Record<string, unknown> = {
     fetch: (request: Request, env: E, ctx: ExecutionContext) => dispatch(request, complete(env), ctx),
