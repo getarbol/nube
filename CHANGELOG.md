@@ -412,7 +412,8 @@ as one is evaluated module by module, and a warning says why.
 Changed, `vp build` builds the browser and the Worker with one configuration, Vite's `builder.sharedConfigBuild`, so a plugin in
 `vite.plugins` is one instance for both, as it is under `vp dev`. One that keeps something of each build keeps it
 [by `this.environment`](https://vite.dev/guide/api-environment-plugins#per-environment-state-in-plugins), and reads
-`this.environment.config.build`: `config.build` is the browser's.
+`this.environment.config.build`: `config.build` is the browser's. With `vite: { builder: { sharedConfigBuild: false } }` each build
+has instances of its own, and prepares the project again.
 
 Changed, the web client types each route from the file that declares it, where it read the type of the whole application for each
 one: the type check no longer grows with the square of the project. With 1,000 pages and as many routes `tsc` takes 13 seconds in

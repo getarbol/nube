@@ -16,7 +16,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { build, createServer, isRunnableDevEnvironment } from 'vite';
+import { build, createServer, isRunnableDevEnvironment, resolveConfig } from 'vite';
 import type { InlineConfig, Plugin, Rolldown, ViteDevServer } from 'vite';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
@@ -158,6 +158,14 @@ describe.skipIf(!built)('an open project', { timeout: 30_000 }, () => {
     rmSync(join(root, removed));
     await openProject(root, OPTIONS, 'production');
     expect(pages()).toEqual(['getNote.md']);
+  });
+
+  it('builds the browser and the Worker with one configuration, unless the project says otherwise', async () => {
+    const config = await configured(notesProject().root);
+    const sharesConfiguration = async (own: InlineConfig) =>
+      (await resolveConfig({ ...config, ...own }, 'build')).builder?.sharedConfigBuild;
+    expect(await sharesConfiguration({})).toBe(true);
+    expect(await sharesConfiguration({ builder: { sharedConfigBuild: false } })).toBe(false);
   });
 
   it('gives the client what a schema of lib/ says, and what a new file says that corrects a contract', async () => {
