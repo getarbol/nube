@@ -32,8 +32,8 @@ vp test run tests/greetings.test.ts
 
 `vp test` generates `.nube/` before it runs, as `vp dev` does, so nothing prepares it first.
 
-Keep tests in `tests/` outside file-based route discovery. Include that directory in
-`tsconfig.json` to typecheck test files. Import `it`, `expect` and `vi` from `vite-plus/test`.
+Keep tests in `tests/` outside file-based route discovery. `tsc` checks them when `tsconfig.json` includes `tests`, as a new
+project's does: add it to an older one. Import `it`, `expect` and `vi` from `vite-plus/test`.
 Vite Plus supplies Vitest. Start with its defaults. Put any necessary `test` options
 under `vite` in `nube.config.ts`. For a project that deliberately keeps every test
 under one folder, `vite: { test: { include: ['tests/**/*.test.ts'] } }` restricts discovery there.

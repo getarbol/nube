@@ -15,6 +15,14 @@ export { createTestIssuer } from './issuer';
 export { createTestWorkos } from './workos';
 export type { TestLogins, TestWorkosOptions } from './workos';
 
+/** Any text in place of a certain one, and everything else as it is. */
+type AnyText<T> = T extends string ? string : T;
+/**
+ * The environment a test hands over: that of the project, where a text it configures may be any other. `Env` types
+ * `bindings.text('client_1')` as `'client_1'`, and a stand-in has values of its own.
+ */
+type TestEnv<E> = { [Name in keyof E]: AnyText<E[Name]> };
+
 /** What `createTestHandler` takes: the handler's options, and the stand-in for the issuer. */
 export interface TestHandlerOptions<E> extends HttpOptions<E> {
   /**
@@ -45,7 +53,8 @@ export const createTestHandler = <E, C, O extends Record<string, OperationShape>
   { verify, ...options }: TestHandlerOptions<E> = {}
 ) => {
   const dispatch = createRequestDispatcher(manifest, options, verify ? { verify } : {});
-  return (request: Request, env: E, background?: BackgroundContext) => dispatch(request, env, background);
+  return (request: Request, env: TestEnv<E>, background?: BackgroundContext) =>
+    dispatch(request, env as E, background);
 };
 
 /**

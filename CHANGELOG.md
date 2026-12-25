@@ -11,6 +11,10 @@ verb, the action and the type, with the stack of the line. A promise is always t
 `Promise.all`, returned or handed to `waitUntil`, an answer is as good as before. See
 [Ask inside a handler](docs/guides/access.md#ask-inside-a-handler).
 
+Changed, the handler of `createTestHandler` takes any text where `Env` has the one of `bindings.text('…')`, so the `env` of
+`createTestWorkos`, `createTestAuth0` and `createTestClerk` fits as it is. A new project's `tsconfig.json` includes `tests`: add it to
+yours, and `tsc` checks your tests too.
+
 Added, `auth0Auth` of `/auth0`: who signs callers in is Auth0, in one line of `verifier.ts`. It admits people at your own applications
 with what their roles grant, applications that people allowed, such as an MCP client, with no more than they allowed, and machines.
 Replace with it the `verifier.ts` that the guide showed for Auth0, if you copied that one. A machine's `principal.actorId` is then its

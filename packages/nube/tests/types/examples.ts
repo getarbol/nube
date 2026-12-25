@@ -50,13 +50,14 @@ declare global {
   /** What `nube.config.ts` binds. */
   interface ExampleEnv {
     WORKOS_API_KEY: string;
-    AUTH0_CLIENT_ID: string;
+    // As `bindings.text` types them: a test has other values.
+    AUTH0_CLIENT_ID: 'client_auth0';
     FGA_API_URL: string;
     FGA_STORE_ID: string;
     FGA_CLIENT_ID: string;
     FGA_CLIENT_SECRET: string;
     WORKOS_SESSION_ISSUER: string;
-    WORKOS_CLIENT_ID: string;
+    WORKOS_CLIENT_ID: 'client_workos';
     WORKOS_CONNECT_CLIENT_ID: string;
     WORKOS_CONNECT_CLIENT_SECRET: string;
     CLERK_SECRET_KEY: string;
