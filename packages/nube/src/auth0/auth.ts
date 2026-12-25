@@ -21,11 +21,13 @@ const OWN_CLIENT = /^(?!tpc_)[\w-]+$/;
 /** Whom a service admits beside machines, by the Auth0 tenant its environment runs with. */
 export interface Auth0AuthSettings {
   /**
-   * Admits people signed in to your own applications, over the HTTP API alone, with all that their roles grant. `clients`
-   * are the client ids of those applications, such as the web app's: `[env.AUTH0_CLIENT_ID]`. Left out, they are admitted
-   * as `connect` admits anybody else, or refused.
+   * Admits people signed in to your own applications, over the HTTP API alone, with all that their roles grant. Left out,
+   * they are admitted as `connect` admits anybody else, or refused.
    */
-  sessions?: { clients: readonly string[] };
+  sessions?: {
+    /** The client ids of those applications, such as the web app's: `[env.AUTH0_CLIENT_ID]`. */
+    clients: readonly string[];
+  };
   /**
    * Admits people who allowed an application, such as an MCP client, never beyond what they allowed. Left out, they are
    * refused.

@@ -1,6 +1,6 @@
 /**
  * Checks what the doc comments of Nube tell an editor. Each `@example` becomes a file of `packages/nube/tests/types`, which
- * the type check that follows compiles, so an example breaks with the API it shows; `examples.d.ts` there has the names of
+ * the type check that follows compiles, so an example breaks with the API it shows; `examples.ts` there has the names of
  * the project an example is part of. Each `@see` leads to a page of this repository, and to a heading it has.
  */
 import { existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

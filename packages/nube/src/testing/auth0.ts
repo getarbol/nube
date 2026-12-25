@@ -189,11 +189,15 @@ export const createTestAuth0 = ({
     sessionOf: (
       /** Their id as Auth0 writes it, such as `auth0|ANA`: the `principal.actorId` of a handler. */
       userId: string,
-      /** Another organization, such as another customer's, or other scopes than everybody's. */
       {
         organizationId: organization = organizationId,
         permissions: granted = permissions,
-      }: { organizationId?: string; permissions?: readonly string[] } = {}
+      }: {
+        /** Another organization, such as another customer's. */
+        organizationId?: string;
+        /** The scopes their roles grant, when they are not everybody's. */
+        permissions?: readonly string[];
+      } = {}
     ): string => sessionOf(userId, organization, granted),
     /** Registers a resource that is there before the test starts, or moves one, as `access.register` does. */
     register: (
@@ -201,8 +205,17 @@ export const createTestAuth0 = ({
       resource: ResourceName,
       /** The project's own id of it. */
       id: string,
-      /** What it is in, which is the organization itself when it is left out. */
-      { parent }: { parent?: { type: ResourceName; id: string } } = {}
+      {
+        parent,
+      }: {
+        /** What it is in: the organization itself without it. */
+        parent?: {
+          /** The type of that resource, as `access.ts` names it. */
+          type: ResourceName;
+          /** The project's own id of it. */
+          id: string;
+        };
+      } = {}
     ): void => {
       store.register({ type: resource, id }, parent);
     },
@@ -212,8 +225,11 @@ export const createTestAuth0 = ({
       resource: ResourceName,
       /** The project's own id of the resource. */
       id: string,
-      /** Who is given the role, `{ user }` or `{ group }`, and which of `roles`. A person is a member from then on. */
-      grant: AccessHolder & { role: string }
+      /** Who is given the role, `{ user }` or `{ group }`. A person is a member from then on. */
+      grant: AccessHolder & {
+        /** Which of `roles`. */
+        role: string;
+      }
     ): void => {
       store.grant({ type: resource, id }, grant);
     },

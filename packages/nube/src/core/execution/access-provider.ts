@@ -8,23 +8,37 @@ import type { Claims } from '../identity/principal';
 
 /** A subject or a resource, as AuthZEN names both. */
 export interface AccessEntity {
+  /** What it is, such as `project` in `access.ts`; the caller is a `user` or a `service`. */
   readonly type: string;
   /** Its id, unique within its type: the caller's actor id, or the project's own id of the resource. */
   readonly id: string;
+  /** What else a policy may decide by: the caller has its `organization_id` here. */
   readonly properties?: Readonly<Record<string, unknown>>;
 }
 /** One question: may this subject do this to this resource? */
 export interface AccessRequest {
   /** The verified caller, `user` or `service`, with its `organization_id` among the properties. */
   readonly subject: AccessEntity;
-  readonly action: { readonly name: string };
+  /** What the subject would do, by its name in `access.ts`, such as `edit`. */
+  readonly action: {
+    /** One of the actions the resource's type declares. */
+    readonly name: string;
+  };
+  /** What it would do it to, by the project's own id. */
   readonly resource: AccessEntity;
 }
 /** Which resources of a type may this subject do this to? */
 export interface AccessSearch {
+  /** The verified caller, as in `AccessRequest`. */
   readonly subject: AccessEntity;
-  readonly action: { readonly name: string };
+  /** What the subject would do, by its name in `access.ts`, such as `edit`. */
+  readonly action: {
+    /** One of the actions the resources' type declares. */
+    readonly name: string;
+  };
+  /** Which resources are asked for. */
   readonly resource: {
+    /** Their type, as `access.ts` names it. */
     readonly type: string;
     /** The resource the ones searched are in, such as their workspace. */
     readonly parent?: Pick<AccessEntity, 'type' | 'id'>;
@@ -47,7 +61,12 @@ export interface AccessPerson<Role extends string = string> {
   /** Their role on this very resource. Whoever may by another means, such as a role on what it is in, has none here. */
   readonly role?: Role;
   /** The group that was given the role, for whoever has it as one of the group. */
-  readonly group?: { readonly id: string; readonly name: string };
+  readonly group?: {
+    /** The id the policy service gave it, which `grant` takes. */
+    readonly id: string;
+    /** What the organization calls it. */
+    readonly name: string;
+  };
   /** What they are called, when whoever decides knows it. It is personal data, which no log is to hold. */
   readonly name?: string;
   /** Where they get their mail, when whoever decides knows it. It is personal data too. */
@@ -63,7 +82,12 @@ export interface AccessPlacement extends Pick<AccessEntity, 'type' | 'id'> {
 /** A role for a person or a group on one resource. */
 export interface AccessGrant {
   /** Who is given it: a person by their user id, or a group by the id the policy service gave it. */
-  readonly subject: { readonly type: 'user' | 'group'; readonly id: string };
+  readonly subject: {
+    /** Whether `id` is a person's or a group's. */
+    readonly type: 'user' | 'group';
+    /** The user id of the verified token, or the id the policy service gave the group. */
+    readonly id: string;
+  };
   /** The resource it is on, by the project's own id. */
   readonly resource: Pick<AccessEntity, 'type' | 'id'>;
   /** The role, one of `roles`. */
@@ -73,7 +97,9 @@ export interface AccessGrant {
 }
 /** What a provider may read of the request besides the question. */
 export interface AccessContext<E = RegisteredEnv> {
+  /** The Worker's bindings, with the policy service's key among them. */
   readonly env: E;
+  /** The verified caller, with its scopes and organization. */
   readonly principal: Principal;
   /** The claims of the caller's token, as its issuer signed them; empty when admission kept none. */
   readonly claims: Claims;
