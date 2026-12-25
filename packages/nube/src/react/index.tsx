@@ -6,6 +6,7 @@
 import { createContext, Suspense, use, useContext } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 
+import { localPath } from '../core/http/local-path';
 import { untilAborted } from '../core/internal/wait';
 
 /** An access token, and whose it is. */
@@ -22,7 +23,8 @@ export interface SessionToken {
 export interface SessionProvider {
   /**
    * Called once, before the others. It ends the sign-in the browser comes back from, and answers the `page` that `signIn`
-   * received; undefined when the browser comes back from none. It throws when that sign-in failed.
+   * received; undefined when the browser comes back from none. It throws when that sign-in failed. Anything but an address
+   * of this app that begins with `/` opens its first page.
    */
   start: () => Promise<string | undefined>;
   /**
@@ -145,16 +147,6 @@ export const defineSession = ({
     getAccessToken: (request) => open().getAccessToken(request),
     useSession,
   };
-};
-
-/**
- * The page of this app that a provider came back to, and the first one when it names another site: a provider may carry the
- * page in an address, where anybody can write.
- */
-const localPath = (page: string): string => {
-  const { origin, pathname, search, hash } = new URL(page, location.origin);
-  // A path that begins with two slashes is the address of another site.
-  return origin === location.origin && !pathname.startsWith('//') ? pathname + search + hash : '/';
 };
 
 /** How long a page that came back stays hidden while its provider answers. Past that, a reload says more than a blank page. */

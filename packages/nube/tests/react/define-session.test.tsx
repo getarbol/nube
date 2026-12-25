@@ -108,7 +108,8 @@ describe('whom the app is shown to', () => {
     '//elsewhere.example/notes',
     String.raw`/\elsewhere.example/notes`,
     '/..//elsewhere.example/notes',
-  ])('comes back to its own first page when the provider names another site: %s', async (page) => {
+    'notes',
+  ])('comes back to its own first page when the provider names no page of it: %s', async (page) => {
     history.replaceState(null, '', '/callback?code=good-once');
     await show(defineSession({ provider: () => fakeProvider(ANA, page) }));
     expect(location.href).toBe(`${location.origin}/`);
