@@ -28,14 +28,25 @@ interface Sent {
 /** The most relations a store answers at once, and the most tuples it writes. */
 const MAX_CHECKED = 50;
 const MAX_WRITTEN = 40;
+/** The most characters of an object and of a user, each with its type. */
+const OBJECT_LENGTH = 256;
+const USER_LENGTH = 512;
 const ORGANIZATION = 'organization';
 const MEMBER = 'member';
 
 const nameOf = ({ type, id }: Named): string => `${type}:${id}`;
 const typeOf = (name: string): string => name.slice(0, name.indexOf(':'));
 const idOf = (name: string): string => name.slice(name.indexOf(':') + 1);
-/** Whether a tuple says what its object is in: the relation is the type of that. */
-const isPlacement = ({ user, relation }: Tuple): boolean => typeOf(user) === relation && !user.includes('#');
+/** Refuses a name, `<type>:<id>`, that no store takes. */
+const checkName = (name: string, length = OBJECT_LENGTH): void => {
+  refuse(
+    name.length > length || !/^[^\s:#]+:(?!\*$)[^\s:#]+$/.test(name),
+    `createTestAuth0: a store holds no ${name}. An id has no space, colon or #, and at most ${length} characters with its type.`
+  );
+};
+/** Whether a store takes what a request names, which may name less than a whole tuple. */
+const isShort = ({ user = '', object: resource = '' }: Partial<Tuple>): boolean =>
+  user.length <= USER_LENGTH && resource.length <= OBJECT_LENGTH;
 const isSame = (one: Tuple, other: Tuple): boolean =>
   one.user === other.user && one.relation === other.relation && one.object === other.object;
 
@@ -56,17 +67,25 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
   };
   const isKnownRole = (role: string): boolean => Object.hasOwn(roles, role);
 
+  /** Whether a tuple says what its object is in, by the type of that. A role may be named like a type. */
+  const isPlacement = ({ user, relation }: Tuple): boolean =>
+    typeOf(user) === relation && !user.includes('#') && !isKnownRole(relation);
+
   /** Whether the model would declare the relation of a tuple. */
   const isDeclared = (tuple: Tuple): boolean =>
     isPlacement(tuple) || tuple.relation === MEMBER || isKnownRole(tuple.relation);
 
   /** A resource and all it is in, up to its organization. */
-  const lineOf = (name: string): readonly string[] => [
-    name,
-    ...tuples
-      .filter((tuple) => tuple.object === name && isPlacement(tuple))
-      .flatMap(({ user }) => lineOf(user)),
-  ];
+  const lineOf = (name: string): readonly string[] => {
+    const line = new Set([name]);
+    // A set gives what is added to it while it is read, and each once: two may be in each other.
+    for (const one of line) {
+      for (const { user } of tuples.filter((tuple) => tuple.object === one && isPlacement(tuple))) {
+        line.add(user);
+      }
+    }
+    return [...line];
+  };
   /** The names a role may have been given to that reach somebody: theirs, and that of each group they are in. */
   const namesOf = (user: string): readonly string[] => [
     user,
@@ -144,19 +163,27 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
   const homeName = nameOf({ type: ORGANIZATION, id: home });
   /** Puts a person in an organization, which a store has to be told. */
   const join = (userId: string, organizationId = home): void => {
-    refuse(
-      !/^[\w-]+\|[^\s:#]+$/.test(userId),
-      `createTestAuth0: ${userId} is no person Auth0 signs in, whose id is a connection and one of their own, such as auth0|TEST.`
-    );
+    checkName(`user:${userId}`, USER_LENGTH);
     add({ user: `user:${userId}`, relation: MEMBER, object: `${ORGANIZATION}:${organizationId}` });
   };
 
   return {
     /** What the store answers, or undefined for what it refuses: more than it takes, or what its model does not declare. */
-    answer: (asked: string, sent: Sent): object | undefined => answers[asked]?.(sent),
+    answer(asked: string, sent: Sent): object | undefined {
+      const { checks = [], tuple_key: about = {}, writes, deletes, user = '' } = sent;
+      const named = [
+        ...checks.map(({ tuple_key: tuple }) => tuple),
+        ...(writes?.tuple_keys ?? []),
+        ...(deletes?.tuple_keys ?? []),
+        about,
+        { user, object: sent.object ? nameOf(sent.object) : '' },
+      ];
+      return named.every(isShort) ? answers[asked]?.(sent) : undefined;
+    },
     join,
     register(resource: Named, parent: Named | undefined): void {
       const [name, within] = [nameOf(resource), parent ? nameOf(parent) : homeName];
+      checkName(name);
       if (!lineOf(within).includes(homeName) || lineOf(within).includes(name)) {
         throw new TypeError(`This test cannot put ${name} in ${within}: register what holds it first.`);
       }
@@ -165,6 +192,7 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
     },
     group(id: string, people: readonly string[]): void {
       const group = `group:${id}`;
+      checkName(group);
       add({ user: homeName, relation: ORGANIZATION, object: group });
       for (const userId of people) {
         join(userId);

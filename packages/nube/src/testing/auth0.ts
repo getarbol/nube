@@ -114,6 +114,10 @@ export const createTestAuth0 = ({
   /** Tokens in Auth0's own profile, which says nothing in its header. */
   const JWT = { typ: 'JWT' };
   const sessionOf = (userId: string, organization: string, granted: readonly string[]): string => {
+    refuse(
+      !/^[\w-]+\|./.test(userId),
+      `createTestAuth0: ${userId} is no person Auth0 signs in, whose id is a connection and one of their own, such as auth0|TEST.`
+    );
     store.join(userId, organization);
     const claims = { sub: userId, azp: webApp, aud: [`${origin}/api`, `${issuer}userinfo`] };
     const grants = { scope: 'openid profile email', permissions: granted };
@@ -219,7 +223,10 @@ export const createTestAuth0 = ({
     ): void => {
       store.register({ type: resource, id }, parent);
     },
-    /** Gives a person or a group its one role on a resource before the test starts, as `access.grant` does. */
+    /**
+     * Gives a person or a group its one role on a resource before the test starts, as `access.grant` does. The person may be
+     * one that another service signs in.
+     */
     grant: (
       /** The type of the resource, as `access.ts` names it. */
       resource: ResourceName,

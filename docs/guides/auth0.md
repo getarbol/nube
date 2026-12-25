@@ -287,6 +287,8 @@ it.each([
   call, such as `${origin}/mcp`: a token opens one of the two.
 - **`roles`**, `auth0.register` and `auth0.grant` say what each person may open, when `access.ts` asks Auth0 FGA. See
   [Check it](access.md#check-it).
+- **When another service signs people in** and Auth0 FGA decides, its stand-in answers first: `workos.fetch(auth0.fetch())`, with
+  `{ ...auth0.env, ...workos.env }`. `auth0.grant` and `auth0.group` take the ids of that service.
 - **Give `fetch` a function** when your own code asks Auth0 or anyone else: `auth0.fetch((request) => …)` answers the rest.
 
 A test says nothing of your tenant. Before you ship, sign in at [an isolated environment](staging.md).

@@ -10,8 +10,9 @@ import { auth0Access, auth0Auth } from '../../src/auth0';
 import type { Auth0AuthSettings } from '../../src/auth0';
 import { bindRoute } from '../../src/bind';
 import { mcp } from '../../src/mcp';
-import { createTestAuth0, createTestHandler } from '../../src/testing';
+import { createTestAuth0, createTestHandler, createTestWorkos } from '../../src/testing';
 import type { TestAuth0Options } from '../../src/testing';
+import { workosAuth } from '../../src/workos';
 
 type Env = ReturnType<typeof createTestAuth0>['env'];
 const ORIGIN = 'https://notebook.example.test';
@@ -62,15 +63,15 @@ const access = defineAccess({
   })) as AccessProvider,
 });
 
-/** The project, with the settings of its `verifier.ts`. */
-const applicationOf = (settings: (env: Env) => Auth0AuthSettings) => {
+/** The project, with what its `verifier.ts` gives `defineAuth`. */
+const applicationWith = (policy: Parameters<typeof defineAuth<Env>>[0]) => {
   const base = nube<Env>({
     name: 'notebook',
     namespace: 'notebook',
     title: 'Notebook',
     version: '1',
     origin: ORIGIN,
-    tokens: { issuer: ISSUER, ...defineAuth<Env>(auth0Auth<Env>(settings)) },
+    tokens: { issuer: ISSUER, ...defineAuth<Env>(policy) },
     errors: defineErrors({}),
     access,
   });
@@ -85,6 +86,8 @@ const applicationOf = (settings: (env: Env) => Auth0AuthSettings) => {
     )
     .build();
 };
+const applicationOf = (settings: (env: Env) => Auth0AuthSettings) =>
+  applicationWith(auth0Auth<Env>(settings));
 const everyone = applicationOf((env) => ({ sessions: { clients: [env.AUTH0_CLIENT_ID] }, connect: {} }));
 
 /** Auth0, with a person who may read notes unless the test says otherwise. */
@@ -244,6 +247,32 @@ describe('what they reach', () => {
     expect(await call(auth0, ana)).toMatchObject({ scopes: NOTES_READ });
   });
 
+  it('decides about people that another service signs in', async () => {
+    const auth0 = createTestAuth0({ issuer: ISSUER, origin: ORIGIN, permissions: [], roles });
+    const workos = createTestWorkos({ issuer: ISSUER, origin: ORIGIN, permissions: [] });
+    vi.stubGlobal('fetch', workos.fetch(auth0.fetch()));
+    const app = applicationWith(
+      workosAuth<Env>(() => ({
+        apiKey: workos.env.WORKOS_API_KEY,
+        sessions: { issuer: workos.env.WORKOS_SESSION_ISSUER, clients: [workos.env.WORKOS_CLIENT_ID] },
+      }))
+    );
+    auth0.register('project', 'project_1');
+    auth0.group('owners', ['user_ANA']);
+    auth0.grant('project', 'project_1', { group: 'owners', role: 'project-owner' });
+    auth0.grant('project', 'project_1', { user: 'user_LUIS', role: 'project-viewer' });
+    const path = '/v1/projects/project_1/people';
+    const answered = await call(auth0, workos.sessionOf('user_ANA'), {
+      app,
+      path,
+      body: { userId: 'user_LUIS' },
+    });
+    expect(answered).toMatchObject({ people: ['user_ANA project-owner', 'user_LUIS project-viewer'] });
+    expect(
+      await call(auth0, workos.sessionOf('user_LUIS'), { app, path, body: { userId: 'user_ANA' } })
+    ).toBe('403 FORBIDDEN');
+  });
+
   it('says what a test forgot, before anything is asked', () => {
     const auth0 = auth0Of({ roles });
     const role = 'project-owner';
@@ -257,5 +286,32 @@ describe('what they reach', () => {
     expect(() => auth0.grant('project', 'project_1', { group: 'owners', role })).toThrow('group() makes one');
     const parent = { type: 'workspace', id: 'workspace_1' };
     expect(() => auth0.register('project', 'project_1', { parent })).toThrow('register what holds it first');
+    const long = 'x'.repeat(249);
+    expect(() => auth0.register('project', long)).toThrow('at most 256 characters with its type');
+    expect(() => auth0.group('the owners', [])).toThrow('has no space');
+    expect(() => auth0.grant('project', 'project_1', { user: '*', role })).toThrow('a store holds no user:*');
+  });
+
+  it('refuses a request about an id longer than a store takes', async () => {
+    const auth0 = auth0Of({ roles });
+    const ask = async (question: string, asked: object) => {
+      const response = await fetch(`${auth0.env.FGA_API_URL}/stores/${auth0.env.FGA_STORE_ID}/${question}`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer token_FGA' },
+        body: JSON.stringify(asked),
+      });
+      return response.status;
+    };
+    const about = (length: number) => ({
+      user: 'user:auth0|ANA',
+      relation: 'read',
+      object: `project:${'x'.repeat(length - 'project:'.length)}`,
+    });
+    const checking = (length: number) => ({ checks: [{ correlation_id: '0', tuple_key: about(length) }] });
+    expect(await ask('batch-check', checking(256))).toBe(200);
+    expect(await ask('batch-check', checking(257))).toBe(400);
+    expect(await ask('read', { tuple_key: about(257) })).toBe(400);
+    const user = `user:${'x'.repeat(508)}`;
+    expect(await ask('list-objects', { user, relation: 'read', type: 'project' })).toBe(400);
   });
 });
