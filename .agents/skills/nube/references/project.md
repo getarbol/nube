@@ -52,6 +52,7 @@ notebook/
   app/
     main.tsx                   API client, query cache and router, one of each for the person signed in
     auth.tsx                   who signs people in: the only file that knows the identity provider
+    page-error.tsx             what stands in the place of a page that failed
     routeTree.gen.ts           written by the router plugin
     routes/__root.tsx
     routes/notes/$id.tsx

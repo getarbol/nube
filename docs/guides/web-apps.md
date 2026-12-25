@@ -30,6 +30,7 @@ router for the person signed in:
 
 ```tsx
 // app/main.tsx
+import { reloadIfReplaced } from '@arbol-ai/nube/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode, useState } from 'react';
@@ -38,13 +39,20 @@ import { createRoot } from 'react-dom/client';
 import { createClient } from '#nube/client';
 
 import { Authenticated, getAccessToken } from './auth';
+import { PageError } from './page-error';
 import { routeTree } from './routeTree.gen';
 
 /** What one person in one organization uses. It is made inside `Authenticated`, so nobody finds what another read. */
 const createApp = () => {
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
   const api = createClient({ queryClient, getAccessToken });
-  const router = createRouter({ routeTree, context: { api, queryClient }, defaultPreload: 'intent' });
+  const router = createRouter({
+    routeTree,
+    context: { api, queryClient },
+    defaultPreload: 'intent',
+    defaultErrorComponent: PageError,
+    defaultOnCatch: reloadIfReplaced,
+  });
   return { queryClient, router };
 };
 
@@ -81,6 +89,44 @@ the client or the router at the top of a module, and never keep there what a per
 
 `index.html` holds `<div id="root"></div>` and the module entry `/app/main.tsx`. Keep domain components
 under `app/features/`.
+
+- `staleTime` is how long a page uses an answer without asking again. With none, a page asks for its data in the loader and once
+  more when it is shown. After 30 seconds it shows what it has and asks again. A write through the client asks at once.
+- `reloadIfReplaced` is for [a page left open during a deployment](#a-page-left-open-during-a-deployment).
+- `PageError` stands in the place of a page that failed, and offers to sign in when the session ended. The rest stays in view:
+
+```tsx
+// app/page-error.tsx
+export const PageError = ({ error }: ErrorComponentProps) => {
+  const router = useRouter();
+  const { reset } = useQueryErrorResetBoundary();
+  // Their session ended, so asking again fails again. A reload signs them in and comes back to this page.
+  if (error instanceof ClientError && error.code === 'UNAUTHORIZED') {
+    return (
+      <div role="alert">
+        <p>Sign in again to open this page.</p>
+        <button type="button" onClick={() => location.reload()}>
+          Sign in
+        </button>
+      </div>
+    );
+  }
+  /** Asks again for what failed: the queries of the page's components, and its loader. */
+  const tryAgain = () => {
+    reset();
+    return router.invalidate();
+  };
+  return (
+    <div role="alert">
+      <p>This page could not be opened.</p>
+      {import.meta.env.DEV ? <pre>{String(error)}</pre> : null}
+      <button type="button" onClick={tryAgain}>
+        Try again
+      </button>
+    </div>
+  );
+};
+```
 
 Generate a public SDK from the opt-in OpenAPI document. The browser client is for the
 project's own app and includes every HTTP route, even when omitted from OpenAPI. Keep that
@@ -190,7 +236,8 @@ no page handles it:
   own, whatever its status, are never sent again.
 
 Once the session itself has ended, each call fails with `UNAUTHORIZED` and the page stays, with whatever the person was
-writing. A reload signs them in and comes back to the same page: offer it where the app shows that error.
+writing. A reload signs them in and comes back to the same page. The starter's `PageError` offers it for a page that could not be
+opened; offer it too where the app shows that a write failed.
 
 ### Take people back to where they were
 
@@ -351,20 +398,8 @@ assets: {
 ## A page left open during a deployment
 
 A deployment replaces the files of the app, and a page somebody left open still asks for those of its version: the code of the
-next page, its styles or a `lazy` component. Cloudflare answers `index.html` in their place, and that page fails. Give
-`reloadIfReplaced` to the router:
-
-```tsx
-import { reloadIfReplaced } from '@arbol-ai/nube/client';
-
-const router = createRouter({
-  routeTree,
-  context: { api, queryClient },
-  defaultPreload: 'intent',
-  defaultErrorComponent: PageError,
-  defaultOnCatch: reloadIfReplaced,
-});
-```
+next page, its styles or a `lazy` component. Cloudflare answers `index.html` in their place, and that page fails. The starter gives
+`reloadIfReplaced`, of `@arbol-ai/nube/client`, to the router as its `defaultOnCatch`.
 
 It asks the site which files it serves now. When they are others, it loads the app again at the same address, once, and the person
 sees the page they asked for. In the current version, or without a network, the error stays in view, so a fault of your own never

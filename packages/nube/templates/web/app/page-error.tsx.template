@@ -1,0 +1,35 @@
+import { ClientError } from '@arbol-ai/nube/client';
+import { useQueryErrorResetBoundary } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
+import type { ErrorComponentProps } from '@tanstack/react-router';
+
+/** What stands in the place of a page that failed. The rest of the app stays in view. */
+export const PageError = ({ error }: ErrorComponentProps) => {
+  const router = useRouter();
+  const { reset } = useQueryErrorResetBoundary();
+  // Their session ended, so asking again fails again. A reload signs them in and comes back to this page.
+  if (error instanceof ClientError && error.code === 'UNAUTHORIZED') {
+    return (
+      <div role="alert">
+        <p>Sign in again to open this page.</p>
+        <button type="button" onClick={() => location.reload()}>
+          Sign in
+        </button>
+      </div>
+    );
+  }
+  /** Asks again for what failed: the queries of the page's components, and its loader. */
+  const tryAgain = () => {
+    reset();
+    return router.invalidate();
+  };
+  return (
+    <div role="alert">
+      <p>This page could not be opened.</p>
+      {import.meta.env.DEV ? <pre>{String(error)}</pre> : null}
+      <button type="button" onClick={tryAgain}>
+        Try again
+      </button>
+    </div>
+  );
+};

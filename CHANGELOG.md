@@ -421,6 +421,11 @@ instead of showing an error. In a project you already have, give it to the route
 beside a `defaultErrorComponent`. See
 [A page left open during a deployment](docs/guides/web-apps.md#a-page-left-open-during-a-deployment).
 
+Changed, the web starter: a page that failed shows `app/page-error.tsx` in its place, with a button to try again, or to sign in when the
+session ended, and a page left open during a deployment loads the new version. A page uses an answer for 30 seconds before asking again (`staleTime`), so the starter's
+list is asked for once instead of twice. In a project you already have, copy both files from the
+[guide](docs/guides/web-apps.md).
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,
