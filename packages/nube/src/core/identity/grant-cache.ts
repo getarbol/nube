@@ -1,4 +1,5 @@
 /** What a provider answered about a credential, kept for as long as a project says a revocation may wait. */
+import { refuseMistake } from '../internal/checks';
 import { sha256Hex } from '../internal/identifiers';
 import { keepLatest } from '../internal/latest';
 import { isRefused } from './principal';
@@ -9,11 +10,12 @@ const CAPACITY = 256;
 /** The longest an answer is kept: five minutes. */
 const MAX_TTL_MS = 300_000;
 
-/** Refuses a time no answer may be kept for. */
-export const checkCacheTtl = (cacheTtlMs: number): void => {
-  if (!Number.isSafeInteger(cacheTtlMs) || cacheTtlMs < 0 || cacheTtlMs > MAX_TTL_MS) {
-    throw new RangeError(`cacheTtlMs must be between 0 and ${MAX_TTL_MS}.`);
-  }
+/** Refuses a time no answer may be kept for, which `owner` states. */
+export const checkCacheTtl = (owner: string, cacheTtlMs: number): void => {
+  refuseMistake(
+    !Number.isSafeInteger(cacheTtlMs) || cacheTtlMs < 0 || cacheTtlMs > MAX_TTL_MS,
+    `${owner}: cacheTtlMs takes whole milliseconds, from 0 to ${MAX_TTL_MS}.`
+  );
 };
 
 /** An answer and when it stops being one. */

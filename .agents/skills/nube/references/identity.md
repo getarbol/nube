@@ -72,7 +72,8 @@ has both `defineAuth` examples, and
 [Connect your identity provider](https://github.com/getarbol/nube/blob/main/docs/guides/identity-providers.md#provider-notes) shows `principal` and
 `apiKey` for Auth0 and Clerk. With WorkOS, write `defineAuth(workosAuth((env) => …))` from
 `@arbol-ai/nube/workos`: it admits its sessions, Connect tokens, machines and API keys, and asks WorkOS what is left of
-each grant. Never write that check by hand.
+each grant. Never write that check by hand. In a package that several services share, `defineAuth<IdentityEnv>(…)` names the
+environment it reads.
 
 Keep client secrets at the calling service and send only the resulting token over HTTPS.
 Never replace verification with a JWT decoder that skips the signature, a header carrying

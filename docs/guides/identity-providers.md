@@ -372,6 +372,10 @@ acting for a person are refused.
   long, so set it only where that is acceptable. The signature, the audience and the expiry are checked every
   time, and no answer is kept past the expiry of its token or key.
 - **Secrets** are Worker secrets or those of `secretsStore`: pass the binding itself, and Nube reads it.
+- **A mistake in the settings.** The compiler refuses a setting that does not exist, where you write it. What only the
+  environment shows, such as a variable it does not have, answers every caller `UPSTREAM_UNAVAILABLE`, and the log says what
+  to correct:
+  `ProjectError: workosAuth: sessions takes the issuer of a session and the client ids of the applications it admits.`
 
 A handler reads the membership as `claims.organization_membership_id`, whatever credential the person used, and
 [`workosAccess`](access.md#decide-with-workos), from the same entry, decides access to one resource with it.
@@ -401,8 +405,8 @@ export interface IdentityEnv {
 
 export const issuer = 'https://auth.example.com';
 
-export default defineAuth(
-  workosAuth<IdentityEnv>((env) => ({
+export default defineAuth<IdentityEnv>(
+  workosAuth((env) => ({
     apiKey: env.WORKOS_API_KEY,
     sessions: { issuer: 'https://api.workos.com/user_management/client_app', clients: ['client_app'] },
     connect: { introspection: { client_gateway: env.WORKOS_CONNECT_CLIENT_SECRET } },
@@ -416,6 +420,10 @@ Each service then has one line, and `tokens: { issuer }` in its `nube.config.ts`
 // verifier.ts
 export { default } from '@acme/identity';
 ```
+
+`defineAuth<IdentityEnv>` gives `env` its type, since a package has no environment of its own. Name it there and not on
+`workosAuth`, where the compiler would then miss a misspelled setting. A service that lacks one of those bindings does not
+compile, and the error names it.
 
 ### Auth0
 
@@ -690,6 +698,6 @@ deployed Worker writes it as the `reason` of the request's `nube.admission.rejec
 | 503 `UPSTREAM_UNAVAILABLE` |              | Keys unreachable: no metadata names `tokens.issuer` exactly, it answers slowly or not at all, or `jwks_uri` is not HTTPS                             | Fix the issuer or the metadata, or set `tokens.jwksUri`             |
 
 A 503 answers every token while the keys cannot be read, before its signature is checked, and the
-next request tries again. The error in the log says which issuer has no keys, or which status WorkOS answered
-`workosAuth`. An answer of `principal`, `apiKey` or `accessToken` that is neither a caller nor a refusal, and what they throw,
-is logged too, with the field that is wrong.
+next request tries again. The error in the log says which issuer has no keys, which status WorkOS answered `workosAuth`, or
+which of its settings is wrong. An answer of `principal`, `apiKey` or `accessToken` that is neither a caller nor
+a refusal, and what they throw, is logged too, with the field that is wrong.

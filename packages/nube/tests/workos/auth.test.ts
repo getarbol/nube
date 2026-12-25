@@ -597,27 +597,65 @@ describe('what WorkOS does not answer', () => {
     expect(await admission(token)).toBe('UNAUTHORIZED');
   });
 
-  it('is told apart from settings that would admit nobody', async () => {
-    const wrong: Partial<WorkosAuthSettings>[] = [
-      { sessions: { issuer: SESSIONS, clients: [''] } },
-      { sessions: { issuer: '', clients: ['client_APP'] } },
-      { connect: { introspection: {} } },
-      { sessions: { issuer: AUTHKIT, clients: ['client_APP'] } },
-      { cacheTtlMs: 300_001 },
-      { apiKey: '' },
+  it('is told apart from wrong settings, which the log of a deployed Worker names', async () => {
+    const noSession =
+      'sessions takes the issuer of a session and the client ids of the applications it admits.';
+    const wrong: [changes: Partial<WorkosAuthSettings>, said: string][] = [
+      [{ sessions: { issuer: SESSIONS, clients: [''] } }, noSession],
+      [{ sessions: { issuer: '', clients: ['client_APP'] } }, noSession],
+      [
+        { sessions: { issuer: AUTHKIT, clients: ['client_APP'] } },
+        'sessions.issuer is the iss of a session, never the AuthKit domain that tokens.issuer names.',
+      ],
+      [
+        { connect: { introspection: {} } },
+        'connect.introspection takes the client secret of a first-party application, by its client id.',
+      ],
+      [
+        { scopeGroups: ['notebook'] },
+        'scopeGroups takes <group>:<namespace> pairs, such as integrations:notebook.',
+      ],
+      [{ cacheTtlMs: 300_001 }, 'cacheTtlMs takes whole milliseconds, from 0 to 300000.'],
+      [{ apiKey: '' }, 'apiKey answered no secret.'],
     ];
     const token = await signed(session);
-    expect(await Promise.all(wrong.map((changes) => admission(token, { changes })))).toEqual(
-      wrong.map(() => 'UPSTREAM_UNAVAILABLE')
-    );
-    const { accessToken } = workosAuth<typeof env>(() => ({
-      ...settings,
-      sessions: { issuer: SESSIONS, clients: [''] },
-    }));
-    const request = new Request(API);
-    const context = { env, request, surface: 'http' as const, applicationScopes: [], expected: undefined };
-    await expect(accessToken(token, context)).rejects.toThrow('client ids of the applications it admits');
+    for (const [changes, said] of wrong) {
+      // oxlint-disable-next-line no-await-in-loop -- the log is read after each one.
+      expect(await admission(token, { changes })).toBe('UPSTREAM_UNAVAILABLE');
+      expect(String(vi.mocked(console.error).mock.lastCall?.[0])).toBe(`ProjectError: workosAuth: ${said}`);
+    }
   });
+});
+
+it('takes the settings it declares and no other, for the compiler and for a call', async () => {
+  const { apiKey } = settings;
+  const sessions = { issuer: SESSIONS, clients: ['client_APP'] };
+  const connect = { introspection: { client_GATEWAY: 'gateway-secret' } };
+  const context = {
+    env,
+    request: new Request(API),
+    surface: 'http' as const,
+    applicationScopes: [],
+    expected: undefined,
+  };
+  const chosen = workosAuth((own: typeof env) =>
+    own.NAME === 'notes' ? { apiKey, sessions, connect } : { apiKey, scopeGroups: ['integrations:notes'] }
+  );
+  expect(await chosen.apiKey('sk_org', context)).toMatchObject({ actorId: 'org_ACME' });
+  const misspelled = [
+    // @ts-expect-error -- it is called scopeGroups.
+    workosAuth(() => ({ apiKey, scopeGroup: ['integrations:notes'] })),
+    // @ts-expect-error -- it is called clients.
+    workosAuth(() => ({ apiKey, sessions: { ...sessions, client: 'client_APP' } })),
+    // @ts-expect-error -- the issuer of consents is tokens.issuer.
+    workosAuth(() => ({ apiKey, connect: { ...connect, issuer: AUTHKIT } })),
+  ];
+  const refusals = await Promise.allSettled(misspelled.map((auth) => auth.apiKey('sk_org', context)));
+  expect(refusals.map((refusal) => refusal.status === 'rejected' && String(refusal.reason))).toEqual([
+    'ProjectError: workosAuth does not take scopeGroup. It takes apiKey, sessions, connect, scopeGroups, cacheTtlMs.',
+    'ProjectError: workosAuth: sessions does not take client. It takes issuer, clients, jwksUri.',
+    'ProjectError: workosAuth: connect does not take issuer. It takes introspection, clients.',
+  ]);
 });
 
 it('keeps an answer only for as long as the project says a revocation may wait', async () => {

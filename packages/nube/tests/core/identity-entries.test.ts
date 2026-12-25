@@ -73,7 +73,14 @@ describe('API key grants', () => {
     expect(await admit('one', context)).toEqual({ refused: 'revoked' });
     await expect(admit('one', context)).rejects.toThrow('offline');
     expect(await admit('one', context)).toMatchObject(caller);
-    expect(() => apiKey({ cacheTtlMs: -1, verify })).toThrow(RangeError);
+  });
+
+  it('refuses to keep a caller for a time nobody chose', () => {
+    for (const cacheTtlMs of [-1, 0.5, Number.NaN, 300_001]) {
+      expect(() => apiKey({ cacheTtlMs, verify: () => caller })).toThrow(
+        'apiKey: cacheTtlMs takes whole milliseconds, from 0 to 300000.'
+      );
+    }
   });
 });
 
@@ -93,6 +100,20 @@ it('takes a reason written in the code, never a text read from a claim', () => {
   expect(written.principal({})).toEqual({ refused: 'tenant' });
   // @ts-expect-error -- the value of a claim is no reason.
   defineAuth({ principal: (signed) => ({ refused: String(signed.tenant) }) });
+});
+
+it('reads the environment a package names, for a verifier several projects share', () => {
+  interface IdentityEnv {
+    IDENTITY_KEY: string;
+  }
+  const verifier = defineAuth<IdentityEnv>({
+    apiKey: apiKey({ verify: (key, env) => (key === env.IDENTITY_KEY ? caller : null) }),
+  });
+  expect(verifier.apiKey).toBeTypeOf('function');
+  // @ts-expect-error -- the package's environment has no such secret.
+  defineAuth<IdentityEnv>({ apiKey: (_key, { env }) => env.OTHER_KEY });
+  // @ts-expect-error -- it is called apiKey.
+  expect(() => defineAuth<IdentityEnv>({ apikey: () => null })).toThrow(/^defineAuth does not take apikey\./);
 });
 
 it('narrows verified claims to selected OAuth clients and an explicit organization', () => {

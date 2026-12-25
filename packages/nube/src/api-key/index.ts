@@ -17,7 +17,7 @@ export interface ApiKeyOptions<E> {
  * an `api_key`, unless `verify` says what else it is.
  */
 export const apiKey = <E = RegisteredEnv>({ prefix = '', verify, cacheTtlMs = 0 }: ApiKeyOptions<E>) => {
-  checkCacheTtl(cacheTtlMs);
+  checkCacheTtl('apiKey', cacheTtlMs);
   const cached = createGrantCache();
   return async (key: string, { env }: { env: E }): Promise<Admitted | Refused | null> => {
     if (!key || !key.startsWith(prefix)) {

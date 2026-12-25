@@ -10,10 +10,12 @@ import type { AccessTokenContext, TokenPolicy } from '../core/identity/admission
 import { checkCacheTtl, createGrantCache } from '../core/identity/grant-cache';
 import type { Admitted, Claims, Credential } from '../core/identity/principal';
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
-import { ProjectError, isRecord, refuse } from '../core/internal/checks';
+import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
 import { sha256Hex } from '../core/internal/identifiers';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
+import { refuseUnknownSettings } from '../core/internal/settings';
+import type { OnlySettingsOf } from '../core/internal/settings';
 import { activeMembership, everyRecord, isMembershipId, workosClient } from './api';
 import type { AskWorkos } from './api';
 
@@ -319,27 +321,32 @@ const keyCaller = async (
     : null;
 };
 
-/** Refuses settings that would admit nobody, such as a variable the environment does not have. */
-const checkSettings = ({ sessions, connect, scopeGroups, cacheTtlMs = 0 }: WorkosAuthSettings): void => {
-  refuse(
+/** Refuses a setting it does not take, and those that would admit nobody, such as a variable the environment does not have. */
+const checkSettings = (stated: WorkosAuthSettings): void => {
+  const { sessions, connect, scopeGroups, cacheTtlMs = 0 } = stated;
+  refuseUnknownSettings('workosAuth', stated, ['apiKey', 'sessions', 'connect', 'scopeGroups', 'cacheTtlMs']);
+  refuseUnknownSettings('workosAuth: sessions', sessions, ['issuer', 'clients', 'jwksUri']);
+  refuseUnknownSettings('workosAuth: connect', connect, ['introspection', 'clients']);
+  refuseMistake(
     sessions &&
       (!sessions.issuer || !sessions.clients.length || !sessions.clients.every((id) => CLIENT.test(id))),
     'workosAuth: sessions takes the issuer of a session and the client ids of the applications it admits.'
   );
-  refuse(
+  refuseMistake(
     connect && !Object.keys(connect.introspection).length,
     'workosAuth: connect.introspection takes the client secret of a first-party application, by its client id.'
   );
-  refuse(
+  refuseMistake(
     scopeGroups?.some((pair) => !SCOPE_GROUP.test(pair)),
     'workosAuth: scopeGroups takes <group>:<namespace> pairs, such as integrations:notebook.'
   );
-  checkCacheTtl(cacheTtlMs);
+  checkCacheTtl('workosAuth', cacheTtlMs);
 };
 
 /**
  * What `defineAuth` takes in a `verifier.ts` whose callers sign in with WorkOS. `settings` reads the Worker's
  * environment, so each one names its own WorkOS environment; `tokens.issuer` in `nube.config.ts` is the AuthKit domain.
+ * In a shared package, `defineAuth<E>` names the environment: with `workosAuth<E>` the compiler reads no setting's name.
  *
  * ```ts
  * export default defineAuth(
@@ -351,14 +358,14 @@ const checkSettings = ({ sessions, connect, scopeGroups, cacheTtlMs = 0 }: Worko
  * );
  * ```
  */
-export const workosAuth = <E = RegisteredEnv>(
-  settings: (env: E) => WorkosAuthSettings
+export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = WorkosAuthSettings>(
+  settings: (env: E) => S & OnlySettingsOf<WorkosAuthSettings, S>
 ): Required<Pick<TokenPolicy<E>, 'accessToken' | 'apiKey'>> => {
   const cached = createGrantCache();
 
   /** The settings of this environment, and the caller WorkOS answers for a credential while its answer is kept. */
   const environment = (env: E) => {
-    const stated = settings(env);
+    const stated: WorkosAuthSettings = settings(env);
     checkSettings(stated);
     const { cacheTtlMs = 0 } = stated;
     const current = async (
@@ -375,7 +382,7 @@ export const workosAuth = <E = RegisteredEnv>(
   return {
     async accessToken(token, context) {
       const { sessions, connect, groups, current } = environment(context.env);
-      refuse(
+      refuseMistake(
         sessions && connect && sessions.issuer === context.expected?.issuer,
         'workosAuth: sessions.issuer is the iss of a session, never the AuthKit domain that tokens.issuer names.'
       );

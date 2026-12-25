@@ -43,6 +43,13 @@ export const refuseMistake = (shown: unknown, message: string): void => {
   }
 };
 
+/** Says which fields of an object `owner` does not take, and nothing when it takes them all. */
+export const unknownFields = (owner: string, stated: object, fields: Iterable<string>): string => {
+  const known = [...fields];
+  const unknown = Object.keys(stated).filter((field) => !known.includes(field));
+  return unknown.length ? `${owner} does not take ${unknown.join(', ')}. It takes ${known.join(', ')}.` : '';
+};
+
 /** Refuses a field `owner` does not know, so a misspelled one is never ignored. `hint` says where others go. */
 export const refuseUnknownFields = (
   owner: string,
@@ -50,12 +57,8 @@ export const refuseUnknownFields = (
   fields: Iterable<string>,
   hint = ''
 ): void => {
-  const known = [...fields];
-  const unknown = Object.keys(stated).filter((field) => !known.includes(field));
-  refuse(
-    unknown.length,
-    `${owner} does not take ${unknown.join(', ')}. It takes ${known.join(', ')}.${hint}`
-  );
+  const unknown = unknownFields(owner, stated, fields);
+  refuse(unknown, `${unknown}${hint}`);
 };
 
 /** Whether an untrusted value is an object with fields: neither null nor an array. */

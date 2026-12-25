@@ -618,9 +618,10 @@ const AUTH_FIELDS: ReadonlySet<string> = new Set([
  * from its claims, for an issuer with claims of its own, or `accessToken` verifies it whole, for a provider with
  * several issuers; any other credential, such as an API key, goes to `apiKey`, which checks it with the service that
  * issued it and answers the caller or `null`. The issuer, its
- * keys and the audience stay in configuration: any of them here throws a TypeError rather than overriding it.
+ * keys and the audience stay in configuration: any of them here throws a TypeError rather than overriding it. A package
+ * that several projects share names the environment it reads: `defineAuth<IdentityEnv>(…)`.
  */
-export const defineAuth = <const A extends AuthOptions>(
+export const defineAuth = <E = RegisteredEnv, const A extends AuthOptions<E> = AuthOptions<E>>(
   auth: A & Record<Exclude<keyof A, keyof AuthOptions>, never>
 ): A => {
   refuseUnknownFields(

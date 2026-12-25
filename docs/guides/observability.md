@@ -116,6 +116,7 @@ ProjectError: Operation "getOrder" answered ORDER_LOCKED, which its errors do no
 ProjectError: A service answered what its call does not declare: /claims/*/id must be string.
 ProjectError: A webhook answered no signing secret: check the binding that holds it.
 ProjectError: api.workos.com answered 401. Check the credential this Worker sends it.
+ProjectError: workosAuth: scopeGroups takes <group>:<namespace> pairs, such as integrations:notebook.
 ```
 
 `*` stands for an index, or for a key that no schema declares, which may be data. `vp dev` shows it as it came.

@@ -146,6 +146,18 @@ organization in its token. The protected-resource metadata and every challenge n
 and for nothing else, and no caller needs to hold one. Before, that took a `challenge` and `resources` of your own. See
 [OAuth discovery](docs/guides/authentication-and-scopes.md#oauth-discovery).
 
+Breaking, the settings of `workosAuth` are exact: one it does not take, such as `scopeGroup`, is a type error where it is written,
+inside `sessions` and `connect` too, and a call refuses it by name. The compiler reads them in `workosAuth((env) => …)`, without a
+type argument.
+
+Changed, the log of a deployed Worker says what is wrong with the settings of `workosAuth`: `ProjectError: workosAuth: sessions takes
+the issuer of a session and the client ids of the applications it admits.` It withheld that message. A `cacheTtlMs` out of range,
+there or in `/api-key`, throws a `ProjectError`, which is a `TypeError`, in place of a `RangeError`.
+
+Added, `defineAuth<IdentityEnv>(…)` names the environment a verifier reads, for a package that several services share. A package has
+no environment of its own, so the compiler refused the verifier there. See
+[Share it between services](docs/guides/identity-providers.md#share-it-between-services).
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,
