@@ -49,10 +49,23 @@ describe('createFetch', () => {
   });
 
   it('refuses a path that would leave the service', async () => {
-    for (const path of ['claims', '/claims/../admin', '/claims/%2e%2E/admin', '/claims/..']) {
-      await expect(acme(path)).rejects.toThrow(TypeError);
+    const leaves = ['claims', '/claims/../admin', '/claims/%2e%2E/admin', '/claims/..'];
+    const endsEarly = [
+      '/claims/..?full=1',
+      '/claims/.#lines',
+      '/claims/%2E%2e?full=1',
+      '/claims/..\\admin',
+      '/..\\admin',
+    ];
+    for (const path of [...leaves, ...endsEarly]) {
+      await expect(acme(path), path).rejects.toThrow(TypeError);
     }
     expect(send).not.toHaveBeenCalled();
+    for (const path of ['/claims/...', '/claims/.well-known', '/claims/a..b?full=..', '/claims?from=../a']) {
+      send.mockResolvedValueOnce(new Response(null, { status: 204 }));
+      await acme(path);
+    }
+    expect(send).toHaveBeenCalledTimes(4);
   });
 
   it('answers what the call asked for: JSON without other fields, bytes, the response or nothing', async () => {

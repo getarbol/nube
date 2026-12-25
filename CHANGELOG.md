@@ -113,6 +113,9 @@ Every request answered 503 or 401 and nothing said why.
 Fixed, a project with `exactOptionalPropertyTypes` in its `tsconfig.json`, which `tsc --init` writes, compiles. It failed in
 `.nube/app.ts`, which nobody edits, and wherever a page loaded an infinite query.
 
+Fixed, `createFetch` refuses a path with a `.` or `..` segment wherever the path ends: before a query or a fragment too, as its guide
+says.
+
 Fixed, the log says which service of `access.ts` or `/workos` gave no answer, and its status: `api.workos.com answered 401. Check
 the credential this Worker sends it.` A deployed Worker withheld that message, and `workosConnections` and `workosLogins` logged
 nothing.

@@ -133,7 +133,7 @@ export interface CallOptions<A extends Expected = undefined> extends Pick<
 }
 
 /** A `.` or `..` in a path, spelled either way: a URL resolves it to an address the caller did not write. */
-const DOT_SEGMENT = /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i;
+const DOT_SEGMENT = /[/\\](?:\.|%2e){1,2}(?:[/\\?#]|$)/i;
 
 /** The address of a call: the service's origin and path, then the call's own, which can never leave them. */
 const addressOf = (origin: string, path: string, query: CallOptions['query'] = {}): URL => {
