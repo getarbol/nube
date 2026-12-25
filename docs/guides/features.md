@@ -49,9 +49,9 @@ fails to compile. Routes import it through a `#features` alias; add it to `impor
 }
 ```
 
-`resolve` receives `{ principal, claims, env, features }`: the verified caller (its `organizationId`,
+`resolve` receives `{ principal, claims, env, features, signal }`: the verified caller (its `organizationId`,
 `actorId`, `actorKind` and `requestId`), the claims of its verified token (empty when there are none), the
-Worker's bindings and every slug `features.ts` declares. It answers the slugs the organization has enabled, at
+Worker's bindings, every slug `features.ts` declares and a signal that aborts when its time to answer ends. It answers the slugs the organization has enabled, at
 once or as a promise. A slug `features.ts` does not declare is ignored.
 
 `defineFeatures` refuses, when the module loads, a name that is not UPPER_SNAKE_CASE, a slug that does not

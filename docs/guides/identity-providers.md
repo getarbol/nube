@@ -197,7 +197,8 @@ A scope is a string an operation declares, `<namespace>:<resource>:<action>`, su
 `notebook:notes:read`. Nube keeps no list of scopes and never asks the provider for one. Create
 exactly these strings at the provider, on the API and MCP audiences that serve them, and grant them
 there to the people, usually through roles, and to the clients that need them. A scope matches
-exactly, letter case included, with no wildcards. A provider that prefixes or rewrites scope names
+exactly, letter case included, and a caller may also be granted a wildcard, such as `notebook:*`:
+[Declare required scopes](authentication-and-scopes.md#declare-required-scopes) says which count. A provider that prefixes or rewrites scope names
 needs a [`principal`](#when-the-provider-uses-claims-of-its-own) that maps them back.
 
 Find the project's scopes in:
