@@ -512,12 +512,12 @@ describe('requires in the documents', () => {
   it('documents FEATURE_NOT_ENABLED and x-requires for an operation that requires features alone', () => {
     const document = createOpenApi(application()) as {
       paths: Record<string, Record<string, Record<string, unknown>>>;
-      components: { responses: Record<string, unknown> };
+      components: { schemas: Record<string, unknown> };
     };
     const sync = document.paths['/v1/events/sync']?.post ?? {};
     expect(sync['x-requires']).toEqual(['calendar-sync']);
     expect(JSON.stringify(sync.responses)).toContain('FeatureNotEnabledProblem');
-    expect(document.components.responses).toHaveProperty('FeatureNotEnabled');
+    expect(document.components.schemas).toHaveProperty('FeatureNotEnabledProblem');
   });
 
   it('states the required features in the operation Markdown', () => {

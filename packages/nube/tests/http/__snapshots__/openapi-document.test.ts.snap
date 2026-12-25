@@ -19,21 +19,6 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
       },
     },
     "responses": {
-      "FeatureNotEnabled": {
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/FeatureNotEnabledProblem",
-            },
-          },
-        },
-        "description": "The organization does not have this feature enabled.",
-        "headers": {
-          "X-Request-Id": {
-            "$ref": "#/components/headers/RequestId",
-          },
-        },
-      },
       "Forbidden": {
         "content": {
           "application/problem+json": {
@@ -74,42 +59,6 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
         },
         "description": "The request does not match the published schema.",
         "headers": {
-          "X-Request-Id": {
-            "$ref": "#/components/headers/RequestId",
-          },
-        },
-      },
-      "NoteArchived": {
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/NoteArchivedProblem",
-            },
-          },
-        },
-        "description": "The note is archived.",
-        "headers": {
-          "Retry-After": {
-            "$ref": "#/components/headers/RetryAfter",
-          },
-          "X-Request-Id": {
-            "$ref": "#/components/headers/RequestId",
-          },
-        },
-      },
-      "NoteLocked": {
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/NoteLockedProblem",
-            },
-          },
-        },
-        "description": "The note is locked.",
-        "headers": {
-          "Retry-After": {
-            "$ref": "#/components/headers/RetryAfter",
-          },
           "X-Request-Id": {
             "$ref": "#/components/headers/RequestId",
           },
@@ -1205,7 +1154,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
                 },
               },
             },
-            "description": "Successful operation.",
+            "description": "Successful operation. With \`Prefer: respond-async\`, a call that outlasts a short wait answers \`202\` with its task, which \`getOperationTask\` reads at its \`Location\`.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId",

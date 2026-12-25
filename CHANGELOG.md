@@ -49,6 +49,10 @@ whole, so the OpenAPI document writes a named schema in place where it is a part
 
 Added, an error's `dataSchema` takes its fields alone, as `input` and `output` do: `dataSchema: { issues: FieldIssues }`.
 
+Fixed, the OpenAPI document publishes no response that no operation answers: two errors of one status left one each. An
+operation that declares `task` says how it answers `Prefer: respond-async`, and the page of a `DELETE` whose path says it all
+no longer lists the failures of reading a body.
+
 Added, `problemTypes` in `nube.config.ts`: what the `type` of a problem starts with, such as the page that documents your errors.
 A service that moves from Maximus keeps the addresses its installed clients know its failures by. See
 [The address of a problem](docs/reference/wire-formats.md#the-address-of-a-problem).

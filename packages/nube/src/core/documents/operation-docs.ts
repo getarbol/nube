@@ -91,7 +91,7 @@ export const operationDocs = <E, C, O extends Record<string, OperationShape>>(
     index.push(
       `- [${name}](${base}${path}) — ${operation.description}${features && ` Requires the features ${features}.`}`
     );
-    const answered = errors.filter(({ code }) => documentsFailure(operation, http.method !== 'GET', code));
+    const answered = errors.filter(({ code }) => documentsFailure(operation, code));
     for (const documented of answered) {
       documented.operations.push(name);
     }

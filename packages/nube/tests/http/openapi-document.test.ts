@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import { Attachment, createOpenApi, t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';
+import { operationDocs } from '../../src/core/documents/operation-docs';
 import { defineErrors } from '../../src/core/errors/errors';
 import { ok } from '../../src/core/errors/result';
 import { defineFeatures } from '../../src/core/execution/features';
@@ -161,6 +162,40 @@ describe('createOpenApi', () => {
   it('writes the document of every kind of route', () => {
     const document = createOpenApi(application());
     expect(document).toMatchSnapshot();
+  });
+
+  it('publishes the components it refers to, and no other', () => {
+    const { paths, components } = createOpenApi(application()) as Record<string, Record<string, object>>;
+    const { securitySchemes: _named, ...referable } = components ?? {};
+    const published = Object.entries(referable).flatMap(([kind, named]) =>
+      Object.keys(named).map((name) => `#/components/${kind}/${name}`)
+    );
+    const text = JSON.stringify([paths, referable]);
+    const referred = new Set([...text.matchAll(/"\$ref":"([^"]+)"/g)].map(([, reference]) => reference));
+    expect(published.toSorted()).toEqual([...referred].toSorted());
+  });
+
+  it('gives each operation the failures its Markdown page lists', () => {
+    const app = application();
+    const { paths } = createOpenApi(app) as {
+      paths: Record<string, Record<string, { operationId: string; responses: Record<string, unknown> }>>;
+    };
+    const errors = JSON.parse(operationDocs(app, '/api')['/errors.json']) as {
+      status: number;
+      operations: string[];
+    }[];
+    const operations = Object.values(paths).flatMap((methods) => Object.values(methods));
+    const documented = operations.map(({ operationId, responses }) => [
+      operationId,
+      Object.keys(responses).filter((status) => Number(status) >= 400),
+    ]);
+    const listed = operations.map(({ operationId }) => {
+      const answered = errors.filter((failure) => failure.operations.includes(operationId));
+      return [operationId, [...new Set(answered.map(({ status }) => String(status)))].toSorted()];
+    });
+    expect(documented).toEqual(listed);
+    // Its path carries all it takes, so it has no body to refuse.
+    expect(Object.fromEntries(documented).deleteNote).not.toEqual(expect.arrayContaining(['413']));
   });
 
   it('offers each credential the service admits, for a gateway or a generator with no rule of ours', () => {

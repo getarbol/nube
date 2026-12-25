@@ -11,7 +11,8 @@ request ID is in `X-Request-Id`.
 The response is the declared resource. A list is
 `{ "object": "list", "data": [...], "hasMore": true }`, paged with the `limit`, `startingAfter`
 and `endingBefore` query fields. A download has the declared media type. A streaming caller uses
-`Accept: text/event-stream`. A task-capable operation may accept `Prefer: respond-async`.
+`Accept: text/event-stream`. An operation that declares `task` answers
+`Prefer: respond-async` with `202` and its [task](../guides/mcp.md#answer-a-task) when the work outlasts a short wait.
 
 ## HTTP failure
 
