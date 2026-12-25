@@ -3,7 +3,7 @@
  * `send` as background work, so it always states what the caller received and never changes it.
  */
 import { operationScopes, ownName } from '../application/manifest';
-import type { InvocationAuthority, OperationShape } from '../application/manifest';
+import type { InvocationAuthority, OperationName, OperationShape } from '../application/manifest';
 import type { ErrorCatalog, Failure } from '../errors/errors';
 import type { Result } from '../errors/result';
 import type { ExecutionCall } from '../execution/execution';
@@ -38,7 +38,7 @@ export interface CaptureInvocation<E, C = AnyContext> {
    * The operation's own name, at a former address of its route too, whose record keeps the name of that address; null
    * when a refusal names none.
    */
-  readonly operation: string | null;
+  readonly operation: OperationName | null;
   /** The transport that admitted the call. */
   readonly surface: CaptureRecord['surface'];
   /** The verified caller; null when the refusal came before it was verified. */

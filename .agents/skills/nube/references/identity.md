@@ -50,6 +50,10 @@ Each refuses with `null`, or with `{ refused: 'tenant' }` to say why in the log 
 the value of a claim. When the issuer has a scope of its own that a token needs, such as one that puts the organization in
 it, name it in `issuerScopes`: an MCP client asks for the scopes your metadata and challenges name and for no other.
 
+Write a rule about one operation by its name, `context.operation === 'createNote'`, never by `request.url`, which has
+several spellings. The type check refuses a name no operation has, here and in `context.ts`, a middleware, `meter.ts` and
+`capture.ts`.
+
 For opaque keys, `apiKey({ prefix, verify })` from `@arbol-ai/nube/api-key` adapts
 `verify(key, env)` to this callback. Caching is off unless you set `cacheTtlMs`.
 For JWTs, `authJwt({ requireOrganization: true, clients })` from `@arbol-ai/nube/auth-jwt`

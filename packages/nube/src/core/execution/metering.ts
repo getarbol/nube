@@ -3,7 +3,7 @@
  * declared `meter` of an operation once it has answered, and `usage.track()` from its handler.
  */
 import { ownName } from '../application/manifest';
-import type { OperationShape } from '../application/manifest';
+import type { OperationName, OperationShape } from '../application/manifest';
 import { standardErrors } from '../errors/errors';
 import type { Failure } from '../errors/errors';
 import type { Result } from '../errors/result';
@@ -32,7 +32,7 @@ export interface UsageData {
   /** How many of the feature's units the call used; never a price, which the provider's plan decides. */
   value: number;
   /** The operation that used them, by its own name, at a former address of its route too. */
-  operation: string;
+  operation: OperationName;
   /** The id of the request, which the service's logs carry. */
   requestId: string;
   /** Its labels: ids and short codes, such as a model's name, never text a person wrote. */
@@ -66,7 +66,7 @@ export interface UsageRequest<Feature extends string = MeterFeature> {
   /** The units the call would spend: 1 unless the operation or the handler says how many. */
   value: number;
   /** The operation asking, by its own name, at a former address of its route too. */
-  operation: string;
+  operation: OperationName;
 }
 
 /** What a check answers: whether to go on and, when the provider said, the balance left. */
@@ -291,7 +291,7 @@ interface UsageOrigin {
   /** The application's configured origin, which names the producer. */
   source: string;
   principal: Principal;
-  operation: string;
+  operation: OperationName;
 }
 
 /** The event one use is. */

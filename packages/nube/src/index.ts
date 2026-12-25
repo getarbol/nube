@@ -12,6 +12,7 @@ export type { ApplicationBuilder, ApplicationConfiguration } from './core/applic
 export type {
   AppManifest,
   Exposure,
+  OperationName,
   OperationShape,
   OperationScope,
   OperationMiddleware,

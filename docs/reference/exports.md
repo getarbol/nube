@@ -7,7 +7,7 @@ also a type of the same name.
 
 | What              | Exports                                                                                                                                                                                                                                |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Routes and tools  | `defineHandler`, `defineTool`, `defineMiddleware`, `defineContext`, `defineAuth`, `routeDeclarations`                                                                                                                                  |
+| Routes and tools  | `defineHandler`, `defineTool`, `defineMiddleware`, `defineContext`, `defineAuth`, `routeDeclarations`; the type `OperationName`                                                                                                        |
 | Scopes and tokens | `defineScopes`, `matchesScopes`, `verifyAccessToken`, `principalOf`, `Principal`; the types `ScopeName`, `Credential` and `Refused`                                                                                                    |
 | Features          | `defineFeatures`, `fromClaims`; the types `FeatureName`, `DefinedFeatures`, `FeatureConfig`, `FeatureResolver`, `FeatureResolveContext`, `FeatureCheck`                                                                                |
 | Access            | `defineAccess`; the types `AccessCheck`, `AccessConfig`, `AccessContext`, `AccessEntity`, `AccessProvider`, `AccessRequest`, `AccessRule`, `AccessSearch`, `ResourceName`                                                              |
@@ -61,5 +61,5 @@ No entry wraps the database: a project imports `drizzle-orm`, `pg` and its Hyper
 Generated imports belong to the project. Use `#nube/errors` for `messages` and
 `#nube/routes/<folder>` for the handler declaration typed by
 [folder middleware](../../.agents/skills/nube/references/routes.md#choose-the-narrowest-place-to-load-data). A
-web app also gets `#nube/client` for `createClient` and `Api`. Rebuild these modules with
-`nube prepare` whenever the source contract changes.
+web app also gets `#nube/client` for `createClient` and `Api`. `.nube/names.d.ts` lists the project's operations, which
+`OperationName` is one of. Rebuild these modules with `nube prepare` whenever the source contract changes.

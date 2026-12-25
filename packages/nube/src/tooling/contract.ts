@@ -1,6 +1,6 @@
 /**
- * Loads the application a project declares and writes what follows from it into `.nube/`: the OpenAPI document, the
- * page of each operation, the browser's contract and the messages of its errors.
+ * Loads the application a project declares and writes what follows from it into `.nube/`: the names of its operations, the
+ * OpenAPI document, the page of each operation, the browser's contract and the messages of its errors.
  */
 import { existsSync, readFileSync, writeFileSync, lstatSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,6 +19,7 @@ import { wireInput } from '../core/schemas/input';
 import { workersStandIn } from './create';
 import type { PreparedProject } from './prepare';
 import { relativeModule } from './prepare/discover';
+import { namesModule } from './prepare/modules';
 
 /** Writes a generated file, unless it already says the same: Vite reloads what changes. */
 const emit = (root: string, name: string, content: string) => {
@@ -222,9 +223,10 @@ const clientModule = (contract: string, routes: readonly CalledRoute[]): string 
  * public contract data and type-only imports of the Worker.
  */
 export const generateContract = async (prepared: PreparedProject): Promise<LoadedProject> => {
-  const { directory: root, basePath: base, webApp: web } = prepared;
+  const { directory: root, basePath: base, mode, webApp: web } = prepared;
   const loaded = await loadProject(prepared);
   const { app } = loaded;
+  emit(root, 'names.d.ts', namesModule(mode, app.operations));
   const document = createOpenApi(base ? { ...app, origin: `${app.origin}${base}` } : app);
   emit(root, 'openapi.json', `${JSON.stringify(document, null, 2)}\n`);
   // Every route, published or not: the project's own reference, which the Worker never serves.

@@ -191,6 +191,12 @@ Changed, an operation keeps its own name for every rule at its former address to
 capture say `getNotesSearchByPost`. A rule that names `getNotesSearchByPost` names `getNotesSearch` instead. See
 [Move a route](docs/guides/api-first.md#move-a-route).
 
+Breaking, for the type check alone: the `operation` a rule reads, in `verifier.ts`, `context.ts`, a middleware, `meter.ts` and
+`dimensions`, is the name of one of the project's operations, `OperationName`, and no longer any text. A comparison with a name that
+none has, `operation === 'createNte'`, was never true, and nothing said so; now it stops the type check. Write one the editor
+completes, which `nube prepare` lists in `.nube/names.d.ts`; at a former address of a route, that is the operation's own. Code that
+several services share reads it as text: `const name: string | undefined = operation`.
+
 Added, `createTestIssuer`, of `/testing`: it stands in for who issues tokens in a test of whom a project admits. It signs the claims
 you write with a key of its own and publishes that key where Nube looks for it, so `tokens.issuer` and `verifier.ts` run as in
 production, with no network. See [Testing](.agents/skills/nube/references/testing.md).

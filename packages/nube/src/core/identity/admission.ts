@@ -2,6 +2,7 @@
  * Who calls: reads the bearer token of a request, has it checked by the issuer's keys, by a client-credentials issuer or
  * by the project's `defineAuth`, and admits the caller with the scopes the request needs, or says why not.
  */
+import type { OperationName } from '../application/manifest';
 import { standardErrors } from '../errors/errors';
 import type { Failure } from '../errors/errors';
 import { err, ok } from '../errors/result';
@@ -34,7 +35,7 @@ export interface TokenResolutionContext<E = unknown> {
    * transport's messages name theirs. A rule about one operation compares this, never `request.url`: a path may be written
    * in several ways.
    */
-  readonly operation?: string;
+  readonly operation?: OperationName;
   /**
    * Every scope the application declares (its operations' scopes and conditional scopes, and each transport's
    * scope), for an `apiKey` or `principal` that maps its own grants onto them. They are what the application can grant, never

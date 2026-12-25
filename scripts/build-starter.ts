@@ -139,6 +139,21 @@ export default defineMeter({ features: ['greetings'], send: async () => {} });
 export default defineCapture({ send: async () => {} });
 `
   );
+  // A rule names an operation the project has. `verifier.ts` is part of the application, so its names cannot come from it.
+  writeFileSync(
+    join(cwd, 'verifier.ts'),
+    `import { defineAuth, principalOf } from '@arbol-ai/nube';
+
+export default defineAuth({
+  principal: (claims, { operation }) => {
+    const isListed = operation === 'listGreetings';
+    // @ts-expect-error -- no operation has this name.
+    const isMistaken = operation === 'listGreeting';
+    return isListed || isMistaken ? principalOf(claims) : null;
+  },
+});
+`
+  );
   // The published types hand the project's own Env to what an entry makes, though nothing here names it.
   writeFileSync(
     join(cwd, 'logins.ts'),

@@ -2,7 +2,7 @@
 import { dirname, join, relative, sep } from 'node:path';
 
 import type { ProjectOptions } from '.';
-import type { McpConfiguration } from '../../core/application/manifest';
+import type { McpConfiguration, OperationShape } from '../../core/application/manifest';
 import { generatedModule, objectLiteral, relativeModule, withoutExtension } from './discover';
 
 /** The root modules that complete the application, by what each one is, as paths from the project's root. */
@@ -190,6 +190,30 @@ export const registerModule = (mode: string, modules: ApplicationModules): strin
       ...when(access, '    access: typeof access;'),
       '  }',
       '}',
+    ]
+  );
+  return text;
+};
+
+/**
+ * `names.d.ts`: the names of the application's operations, for a rule of the project to compare. They are text, and not read
+ * from the application's types, since the modules that hold those rules are part of the application.
+ */
+export const namesModule = (mode: string, operations: Readonly<Record<string, OperationShape>>): string => {
+  // No rule reads the name of a former address.
+  const names = Object.keys(operations).filter((name) => operations[name]?.became === undefined);
+  const union = names.map((name) => `\n      | ${JSON.stringify(name)}`).join('') || ' never';
+  const text = generatedModule(
+    mode,
+    [],
+    [
+      'declare global {',
+      '  interface NubeRegister {',
+      `    operations:${union};`,
+      '  }',
+      '}',
+      '',
+      'export {};',
     ]
   );
   return text;

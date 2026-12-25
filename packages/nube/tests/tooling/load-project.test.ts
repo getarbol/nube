@@ -1,6 +1,6 @@
 /**
- * Loading a project's application: as one module, the file and the line a refusal or an exception names, and the rules of
- * an input the browser takes.
+ * Loading a project's application: as one module, the file and the line a refusal or an exception names, the
+ * names a project's rules compare, and the rules of an input the browser takes.
  */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,7 +9,9 @@ import { dirname, join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 
 import { t } from '../../src';
+import type { OperationShape } from '../../src/core/application/manifest';
 import { inputRules, loadProject } from '../../src/tooling/contract';
+import { namesModule } from '../../src/tooling/prepare/modules';
 
 const directories: string[] = [];
 afterEach(() => {
@@ -154,6 +156,19 @@ it('evaluates module by module a project it cannot as one, and says why', async 
   expect(warn).toHaveBeenCalledExactlyOnceWith(
     expect.stringMatching(/module by module, because as one it fails: .*"subtitle" is not exported by/s)
   );
+});
+
+it('lists the operations a rule may name, and never a former address, whose rules read the own name', () => {
+  const operations = { listNotes: {}, createNote: {}, createNoteByPut: { became: 'createNote' } };
+  const listed = namesModule('production', operations as unknown as Record<string, OperationShape>);
+  expect(listed).toContain(`
+  interface NubeRegister {
+    operations:
+      | "listNotes"
+      | "createNote";
+  }
+`);
+  expect(namesModule('production', {})).toContain('    operations: never;\n');
 });
 
 it('gives the browser the rules of an input without the words about them', () => {

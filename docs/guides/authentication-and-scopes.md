@@ -285,7 +285,8 @@ export default defineAuth({
 is the default mapping, exported so a project can start from it. `context` carries `env`, the
 `request`, the `surface`, the `operation` an HTTP request reaches, by its name, and `applicationScopes`, every scope the
 application declares. Write a rule about one operation by its name, never by `request.url`: `/v1/note%73` reaches the same
-operation as `/v1/notes`, and so does the [former address](api-first.md#move-a-route) of its route.
+operation as `/v1/notes`, and so does the [former address](api-first.md#move-a-route) of its route. The editor completes the
+name, and the type check refuses one no operation has.
 
 `{ refused: 'tenant' }` refuses the token too, and says why in your log, as Nube's own check does:
 `GET /api/v1/notes  401 UNAUTHORIZED (tenant)  3 ms`. The reason is a name you write, of up to 32 lowercase letters and `_`. The

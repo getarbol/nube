@@ -127,8 +127,8 @@ integrate the staged command there. A nested Worker does not need its own dispat
   `vite/client` for CSS imports, `jsx: "react-jsx"` and `app/`. Follow the installed template
   when upgrading.
 - Declare bindings in `env` of `nube.config.ts` using `cf/config`. Run `nube prepare` after
-  changing bindings, middleware, context, schemas or permissions. Check the generated
-  `env.d.ts`, `register.d.ts` and the nearest generated route module. Correct the source
+  changing bindings, middleware, context, schemas, permissions or the name of an operation. Check the generated
+  `env.d.ts`, `register.d.ts`, `names.d.ts` and the nearest generated route module. Correct the source
   if inference is missing. Avoid shadow interfaces, manual global declarations and casts.
 - Keep `.nube/`, `.cloudflare/`, build output, `.dev.vars` and local environment
   files out of Git. A web app's route tree, `app/routeTree.gen.ts`, is written by TanStack

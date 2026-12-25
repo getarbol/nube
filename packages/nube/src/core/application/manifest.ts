@@ -86,7 +86,7 @@ export interface Invocation<Env> {
    */
   readonly access: AccessCheck;
   /** The operation's own name, at a former address of its route too: `createNote`. Never taken from caller input. */
-  readonly operation?: string;
+  readonly operation?: OperationName;
   /** What the operation does, as it declares: `read`, `write` or `delete`. */
   readonly effect?: 'read' | 'write' | 'delete';
   /** The id of the task the call runs as, when it runs as one: the task store sets it, never caller input. */
@@ -121,11 +121,19 @@ export const operationMatchesScopes = (
   declaration.scope === false || matchesScopes(operationScopes(declaration), granted, declaration.scopeMatch);
 
 /**
+ * The name of one of the project's operations, such as `'createNote'`, which `nube prepare` lists in `.nube/names.d.ts`: a
+ * rule that names an operation the project does not have stops the type check. Any text where nothing is prepared.
+ */
+export type OperationName = NubeRegister extends { operations: infer Name extends string } ? Name : string;
+
+/**
  * The name every rule of a project knows an operation by, given the one it is declared under: its own, at a former address
  * of its route too. Its log lines, spans and records keep the declared one, which says who still calls that address.
  */
-export const ownName = (name: string, declaration: Pick<OperationShape, 'became'> | undefined): string =>
-  declaration?.became ?? name;
+export const ownName = (
+  name: string,
+  declaration: Pick<OperationShape, 'became'> | undefined
+): OperationName => declaration?.became ?? name;
 
 /** Where and to whom an operation is reachable. */
 export interface Exposure {
