@@ -100,9 +100,13 @@ const serve = async (root: string) => {
   await eventually(() =>
     expect(Object.keys(server.watcher.getWatched())).toEqual(expect.arrayContaining(folders))
   );
+  const { client: browser } = server.environments;
   return {
     seen,
     told: vi.spyOn(worker.hot, 'send'),
+    toldBrowser: vi.spyOn(browser.hot, 'send'),
+    /** A module of `.nube/` as the browser downloads it. */
+    downloads: async (module: string) => (await browser.transformRequest(`/.nube/${module}`))?.code,
     loads: async <T>(module: string): Promise<T> => await worker.runner.import(join(root, '.nube', module)),
   };
 };
@@ -121,6 +125,26 @@ describe.skipIf(!built)('an open project', { timeout: 30_000 }, () => {
     expect(readFileSync(written, 'utf-8')).not.toContain('development');
     await eventually(() => expect(seen).toContain(written));
     expect(await tokens()).toHaveProperty('development');
+  });
+
+  it('serves the browser its own client and errors, whatever another command writes', async () => {
+    const { root, write } = notesProject();
+    const { seen, downloads, toldBrowser } = await serve(root);
+    const modules = ['client.ts', 'errors.ts'];
+    const before = await Promise.all(modules.map(downloads));
+    expect(before).toEqual([expect.stringContaining('getNote'), expect.stringContaining('FORBIDDEN')]);
+    toldBrowser.mockClear();
+    for (const module of modules) {
+      write(`.nube/${module}`, 'export const other = true;\n');
+    }
+    await eventually(() =>
+      expect(seen).toEqual(expect.arrayContaining(modules.map((module) => join(root, '.nube', module))))
+    );
+    expect(await Promise.all(modules.map(downloads))).toEqual(before);
+    expect(toldBrowser).not.toHaveBeenCalled();
+    write('lib/notes.ts', 'export const longest = 120;\n');
+    await eventually(() => expect(toldBrowser).toHaveBeenCalled());
+    expect(await downloads('client.ts')).toMatch(/"?maxLength"?: ?120/);
   });
 
   it('gives the client what a schema of lib/ says, and what a new file says that corrects a contract', async () => {

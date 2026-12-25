@@ -22,9 +22,9 @@ export type OpenProject = Awaited<ReturnType<typeof openProject>>;
  * writes `.nube/`: the modules its Worker is built from, then the OpenAPI document, operation pages and typed client of the
  * application they compose.
  *
- * Whoever serves or builds the Worker reads its modules from here and never from `.nube/`, which holds what the last command
- * wrote: `nube check` beside `vp dev` writes the ones of production, and `vp dev` beside a build the ones that admit the
- * development token.
+ * Whoever serves or builds the Worker and the web app reads their modules from here and never from `.nube/`, which holds what
+ * the last command wrote: `nube check` beside `vp dev` writes the ones of production, and `vp dev` beside a build the ones that
+ * admit the development token.
  */
 export const openProject = async (
   root: string,
@@ -34,8 +34,12 @@ export const openProject = async (
 ) => {
   const readProject = async () => {
     const prepared = prepareProject(root, phase, projectOptions(root, options, phase, environment));
-    const { app, files } = await generateContract(prepared);
-    return { prepared, app, files: new Set(files) };
+    const { app, files, generated } = await generateContract(prepared);
+    return {
+      prepared: { ...prepared, generated: new Map([...prepared.generated, ...generated]) },
+      app,
+      files: new Set(files),
+    };
   };
   let current = await readProject();
   /** Whether `current` is what the files say: not while they are read again, nor while what they say is refused. */

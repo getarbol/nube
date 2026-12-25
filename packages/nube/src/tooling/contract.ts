@@ -342,30 +342,48 @@ const clientModule = (contract: string, routes: readonly CalledRoute[]): string 
   return source.join('\n');
 };
 
-/**
- * Writes what follows from the application of a project, and answers what it evaluated. The emitted modules contain only
- * public contract data and type-only imports of the Worker.
- */
-export const generateContract = async (prepared: PreparedProject): Promise<LoadedProject> => {
-  const { directory: root, basePath: base, mode, webApp: web } = prepared;
-  const loaded = await loadProject(prepared);
-  const { app } = loaded;
-  emit(root, 'names.d.ts', namesModule(mode, app.operations));
-  const document = createOpenApi(base ? { ...app, origin: `${app.origin}${base}` } : app);
-  emit(root, 'openapi.json', `${JSON.stringify(document, null, 2)}\n`);
-  // Every route, published or not: the project's own reference, which the Worker never serves.
-  const docs = operationDocs(app, base, (operation) => operation.http !== undefined);
+/** Writes the page of each operation, by its path. */
+const writePages = (root: string, pages: Readonly<Record<string, string>>): void => {
   const directory = join(root, '.nube/operations');
   if (existsSync(directory) && lstatSync(directory).isSymbolicLink()) {
     throw new TypeError('Invalid operations directory.');
   }
   mkdirSync(directory, { recursive: true });
-  for (const [path, content] of Object.entries(docs)) {
+  for (const [path, content] of Object.entries(pages)) {
     emit(root, path.slice(1), content);
   }
-  emit(root, 'errors.ts', messagesModule(app.errors.definitions));
+};
+
+/** What follows from the application of a project. */
+export interface GeneratedContract extends LoadedProject {
+  /** The modules a page imports, `client.ts` and `errors.ts`, as `PreparedProject.generated` has the Worker's. */
+  generated: ReadonlyMap<string, string>;
+}
+
+/**
+ * Writes what follows from the application of a project, and answers what it evaluated. The emitted modules contain only
+ * public contract data and type-only imports of the Worker.
+ */
+export const generateContract = async (prepared: PreparedProject): Promise<GeneratedContract> => {
+  const { directory: root, basePath: base, mode, webApp: web } = prepared;
+  const loaded = await loadProject(prepared);
+  const { app } = loaded;
+  const generated = new Map<string, string>();
+  const emitModule = (name: string, content: string) => {
+    emit(root, name, content);
+    generated.set(normalizePath(join(root, '.nube', name)), content);
+  };
+  emit(root, 'names.d.ts', namesModule(mode, app.operations));
+  const document = createOpenApi(base ? { ...app, origin: `${app.origin}${base}` } : app);
+  emit(root, 'openapi.json', `${JSON.stringify(document, null, 2)}\n`);
+  // Every route, published or not: the project's own reference, which the Worker never serves.
+  writePages(
+    root,
+    operationDocs(app, base, (operation) => operation.http !== undefined)
+  );
+  emitModule('errors.ts', messagesModule(app.errors.definitions));
   if (!web) {
-    return loaded;
+    return { ...loaded, generated };
   }
   const files = new Map(prepared.operations.map(({ route, file }) => [route, file]));
   const routes: CalledRoute[] = [];
@@ -416,6 +434,6 @@ export const generateContract = async (prepared: PreparedProject): Promise<Loade
       throw located(new TypeError(text), prepared);
     }
   }
-  emit(root, 'client.ts', clientModule(JSON.stringify({ groups, problems, base }), routes));
-  return loaded;
+  emitModule('client.ts', clientModule(JSON.stringify({ groups, problems, base }), routes));
+  return { ...loaded, generated };
 };

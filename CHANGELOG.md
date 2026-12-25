@@ -435,7 +435,7 @@ They were served, and typed as `never`.
 
 Fixed, `vp dev` goes on admitting the development token while another command prepares the project: after a `nube check` or a
 `vp build` beside it, every call answered 401 until a file of the project changed. Each command now loads the modules it prepared
-itself, and `.nube/` holds what the last one wrote.
+itself, for the browser as for the Worker, and `.nube/` holds what the last one wrote.
 
 Fixed, `vp dev` writes the typed client again when what a contract imports changes, such as a schema of `lib/`. The Worker had the
 change, and the client kept the types and rules of before until a route changed.
