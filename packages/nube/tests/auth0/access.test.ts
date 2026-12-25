@@ -262,6 +262,48 @@ describe('questions', () => {
       { id: LUIS, role: 'project-viewer', group },
     ]);
   });
+
+  it('lists the people of a group only when its role is why they may, and somebody has none of their own', async () => {
+    furnish();
+    auth0.group('everybody', [LUIS, EVA]);
+    auth0.grant('project', 'atlas', { group: 'everybody', role: 'project-viewer' });
+    const provider = providerOf();
+    const people = async (action: string) => {
+      const asked = { action: { name: action }, resource: atlas, roles: projectRoles };
+      const found = await provider.searchPeople(asked, contextOf());
+      return [found, newlyAsked().filter((question) => question === 'list-users').length];
+    };
+    expect(await people('edit')).toEqual([[{ id: ANA, role: 'project-editor' }], 1]);
+    auth0.group('editors', [ANA]);
+    auth0.grant('project', 'atlas', { group: 'editors', role: 'project-editor' });
+    expect(await people('edit')).toEqual([[{ id: ANA, role: 'project-editor' }], 1]);
+    auth0.grant('project', 'atlas', { group: 'editors', role: 'project-viewer' });
+    auth0.grant('workspace', 'sales', { user: LUIS, role: 'workspace-admin' });
+    expect(await people('share')).toEqual([[{ id: LUIS }], 1]);
+    const group = { id: 'everybody', name: 'everybody' };
+    expect(await people('read')).toEqual([
+      expect.arrayContaining([
+        { id: ANA, role: 'project-editor' },
+        { id: EVA, role: 'project-viewer', group },
+        { id: LUIS, role: 'project-viewer', group },
+      ]),
+      3,
+    ]);
+  });
+
+  it('names nobody who left the organization, and the caller whether the store was told of them or not', async () => {
+    furnish();
+    auth0.grant('project', 'atlas', { user: LUIS, role: 'project-viewer' });
+    const asked = { action: { name: 'read' }, resource: atlas, roles: projectRoles };
+    const namesFor = async (userId: string) => {
+      const people = await providerOf().searchPeople(asked, contextOf(userId));
+      return people.map(({ id }) => id);
+    };
+    expect(await namesFor(ANA)).toEqual([ANA, LUIS]);
+    await tell('deletes', `user:${LUIS} member organization:org_ACME`);
+    expect(await namesFor(ANA)).toEqual([ANA]);
+    expect(await namesFor(LUIS)).toEqual([ANA, LUIS]);
+  });
 });
 
 describe('writes', () => {

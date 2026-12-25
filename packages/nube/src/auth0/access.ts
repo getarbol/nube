@@ -143,25 +143,43 @@ const isNobodys = async (ask: AskFga, resource: Resource): Promise<boolean> => {
   return ![...line].some(isOrganization);
 };
 
-/** Whether a role was given to a group. */
-const isGroups = ({ user }: Tuple): boolean => user.startsWith('group:');
-/** The role of each person on a resource. One given to the person comes before one of a group of theirs, which they cannot lose alone. */
-const roleByPerson = async (
+/** What is known of someone's role on a resource. */
+type Role = Pick<AccessPerson, 'role' | 'group'>;
+/**
+ * The people of the organization among those the store lists, each with their role on the resource. One given to the person
+ * comes before one of a group of theirs, which they cannot lose alone.
+ */
+const peopleOfOrganization = async (
   ask: AskFga,
-  given: readonly Tuple[]
-): Promise<ReadonlyMap<string, Pick<AccessPerson, 'role' | 'group'>>> => {
+  { actorId, organizationId }: Principal,
+  { listed, given, relation }: { listed: readonly string[]; given: readonly Tuple[]; relation: string }
+): Promise<AccessPerson[]> => {
+  const own = given
+    .filter(({ user }) => user.startsWith('user:'))
+    .map(({ user, relation: role }) => [idIn(user), { role }] as const);
+  const named = new Map<string, Role>(own);
+  const isEveryoneNamed = listed.every((id) => named.has(id));
+  const groups = isEveryoneNamed ? [] : given.filter(({ user }) => user.startsWith('group:'));
+  // The caller's token says that they are of it, whether the store was told or not.
+  const others = listed.filter((id) => id !== actorId);
+  const organization = nameOf({ type: ORGANIZATION, id: organizationId });
+  const answers = await holds(ask, [
+    ...others.map((id) => ({ user: `user:${id}`, relation: MEMBER, object: organization })),
+    ...groups.map(({ user, object }) => ({ user, relation, object })),
+  ]);
+  const gone = new Set(others.filter((_, index) => !answers[index]));
+  // Everyone in a group that may is on the list, so theirs is no longer than it. The role of any other is not why they may.
+  const able = groups.filter((_, index) => answers[others.length + index]);
   const ofGroups = await Promise.all(
-    given.filter(isGroups).map(async ({ user, relation: role }) => {
+    able.map(async ({ user, relation: role }) => {
       const id = idIn(user).replace(`#${MEMBER}`, '');
       const people = await peopleOf(ask, { type: 'group', id, relation: MEMBER });
       // A store knows a group by its id alone.
       return people.map((person) => [person, { role, group: { id, name: id } }] as const);
     })
   );
-  const own = given
-    .filter(({ user }) => user.startsWith('user:'))
-    .map(({ user, relation: role }) => [idIn(user), { role }] as const);
-  return new Map<string, Pick<AccessPerson, 'role' | 'group'>>([...ofGroups.flat(), ...own]);
+  const roles = new Map<string, Role>([...ofGroups.flat(), ...own]);
+  return listed.filter((id) => !gone.has(id)).map((id) => ({ id, ...roles.get(id) }));
 };
 
 /**
@@ -309,19 +327,18 @@ export const auth0Access = <E = RegisteredEnv, S extends Auth0AccessSettings = A
     },
     async searchPeople({ action, resource, roles }, context) {
       const { ask, relation } = storeOf(context);
-      const [isOwn] = await areOwn(ask, context.principal, [resource]);
+      const { principal } = context;
+      const [isOwn] = await areOwn(ask, principal, [resource]);
       if (!isOwn) {
         return [];
       }
-      const [people, written] = await Promise.all([
-        peopleOf(ask, { ...resource, relation: relation(action.name, resource.type) }),
+      const permission = relation(action.name, resource.type);
+      const [listed, written] = await Promise.all([
+        peopleOf(ask, { ...resource, relation: permission }),
         roles.length ? everyTuple(ask, { object: nameOf(resource) }) : [],
       ]);
-      const given = await roleByPerson(
-        ask,
-        written.filter((tuple) => roles.includes(tuple.relation))
-      );
-      return people.map((id) => ({ id, ...given.get(id) }));
+      const given = written.filter((tuple) => roles.includes(tuple.relation));
+      return await peopleOfOrganization(ask, principal, { listed, given, relation: permission });
     },
     async register({ type, id, parent, parents }, context) {
       const resource = { type, id };

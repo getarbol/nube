@@ -431,10 +431,12 @@ type project
 - **Who is in an organization** the store has to be told, as `user:<id> member organization:<org_id>`. Without it, `access.grant` answers
   `NOT_IN_ORGANIZATION` for anybody but the caller, whose token says it.
   [Auth0 Relationship Sync](https://docs.fga.dev/relationship-sync/use-cases/b2b-organizations) writes exactly that when people join and
-  leave, and is in Early Access. Without it, write it yourself, with FGA's SDK, where your project adds a member. Somebody who left
-  keeps no access here once their token expires, since each question is about the organization of the token.
+  leave, and is in Early Access. Without it, write it yourself, with FGA's SDK, where your project adds a member, and take it where
+  your project removes one. `access.listPeople` names nobody the store does not have as a member, but for the caller. Somebody who left
+  keeps their access until their token expires, since each question is about the organization of the token.
 - **A group** is an object of the type `group` with its `organization` and its `member`s, written the same way. Its id is what
   `access.grant` takes and all that `access.listPeople` knows of it, so its `name` is the id. People have no name or email there either.
+  Somebody without a role of their own has that of their group when it lets them do what was asked.
 - **A machine** is `service:<client id>`. Add `type service` to the model and to the roles it may have, and write its role yourself:
   `access.grant` gives them to people and groups.
 - **`modelId`** holds the Worker to one model, so that a new one takes effect with a deployment. Left out, the store's latest decides.
