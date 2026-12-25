@@ -321,7 +321,7 @@ it.each([
 - **Somebody else** is `workos.sessionOf('user_EVA', { organizationId: 'org_OTHER' })`, a session of another customer, who must not read the
   first one's notes. `role` gives them a role of `roles` in the whole organization.
 - **Who may open one project** is in [Check it](access.md#check-it), with the same stand-in, and the accounts an organization connected are
-  in [Test it](provider-integrations.md#test-it).
+  in [Test it](provider-integrations.md#test).
 - **`workos.asked`** lists what WorkOS was asked, who calls included, and `workos.outage.isDown = true` makes it stop answering.
 - **Give `fetch` a function** when your own code asks WorkOS or anyone else: `workos.fetch((request) => …)` answers the rest.
 

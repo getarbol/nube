@@ -15,7 +15,7 @@ import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
 import { sha256Hex } from '../core/internal/identifiers';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
-import { refuseUnknownSettings } from '../core/internal/settings';
+import { refuseUnknownSettings, refuseUnsetNames } from '../core/internal/settings';
 import type { OnlySettingsOf } from '../core/internal/settings';
 import { activeMembership, everyRecord, isMembershipId, workosClient } from './api';
 import type { AskWorkos } from './api';
@@ -390,8 +390,9 @@ const checkSettings = (stated: WorkosAuthSettings): void => {
     'workosAuth: connect.introspection takes the client secret of a first-party application, by its client id.'
   );
   // An empty list closes the HTTP API to every application. One with no id in it, or no list, is a variable nobody set.
-  refuseMistake(
-    connect && 'clients' in connect && (connect.clients?.some((id) => !id) ?? true),
+  refuseUnsetNames(
+    connect,
+    'clients',
     'workosAuth: connect.clients takes the client ids of the applications the HTTP API admits.'
   );
   refuseMistake(
