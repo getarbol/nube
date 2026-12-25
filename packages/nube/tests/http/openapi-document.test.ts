@@ -1,3 +1,4 @@
+import type { TSchema } from 'typebox';
 /**
  * The whole OpenAPI document of a service that uses every kind of route: a GET with a list query, a JSON body
  * beside path parameters, a DELETE without a body, a byte upload with header metadata, an attachment, events,
@@ -6,7 +7,8 @@
  */
 import { describe, expect, it } from 'vite-plus/test';
 
-import { Attachment, createOpenApi, t } from '../../src';
+import { Attachment, createOpenApi, defineHandler, t } from '../../src';
+import { bindRoute } from '../../src/bind';
 import { nube, registerOperation } from '../../src/core/application/builder';
 import { operationDocs } from '../../src/core/documents/operation-docs';
 import { defineErrors } from '../../src/core/errors/errors';
@@ -173,6 +175,49 @@ describe('createOpenApi', () => {
     const text = JSON.stringify([paths, referable]);
     const referred = new Set([...text.matchAll(/"\$ref":"([^"]+)"/g)].map(([, reference]) => reference));
     expect(published.toSorted()).toEqual([...referred].toSorted());
+  });
+
+  it("gives an upload's body the media types the field that reads its Content-Type lists", () => {
+    const upload = (contentType: TSchema) => {
+      const base = nube({
+        name: 'notes',
+        namespace: 'notes',
+        title: 'Notes',
+        version: '1',
+        origin: ORIGIN,
+        tokens: {},
+        errors: defineErrors({}),
+      });
+      const route = defineHandler({
+        description: 'Upload a scan.',
+        permissions: false,
+        openapi: true,
+        input: { contentType, name: t.String({ description: 'Its name.' }) },
+        http: { body: 'bytes', headers: { contentType: 'Content-Type', name: 'x-file-name' } },
+        handler: () => ({}),
+      });
+      const app = base
+        .mount(bindRoute(base, route, { method: 'POST', path: '/v1/scans', name: 'uploadScan' }))
+        .build();
+      const { paths } = createOpenApi(app) as {
+        paths: Record<
+          string,
+          { post?: { parameters: { name: string }[]; requestBody: { content: object } } }
+        >;
+      };
+      const { parameters = [], requestBody } = paths['/v1/scans']?.post ?? {};
+      expect(parameters.map(({ name }) => name)).toEqual(['Content-Type', 'x-file-name']);
+      return requestBody?.content;
+    };
+    const bytes = { schema: { type: 'string', format: 'binary' } };
+    const images = { 'image/png': bytes, 'image/jpeg': bytes };
+    const description = 'What the scan is.';
+    const literals = [t.Literal('image/png'), t.Literal('image/jpeg')];
+    expect(upload(t.Enum(['image/png', 'image/jpeg'], { description }))).toEqual(images);
+    expect(upload(t.Union(literals, { description }))).toEqual(images);
+    const any = { 'application/octet-stream': bytes };
+    expect(upload(t.String({ description, pattern: '^image/' }))).toEqual(any);
+    expect(upload(t.Union([...literals, t.String()], { description }))).toEqual(any);
   });
 
   it('gives each operation the failures its Markdown page lists', () => {

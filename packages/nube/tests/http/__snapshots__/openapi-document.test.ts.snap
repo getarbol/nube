@@ -794,7 +794,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
         "responses": {
           "200": {
             "content": {
-              "application/octet-stream": {
+              "*/*": {
                 "schema": {
                   "format": "binary",
                   "type": "string",

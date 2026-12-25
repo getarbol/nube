@@ -339,8 +339,30 @@ const parameter = ({
   return { name, in: location, required, description, ...style, schema };
 };
 
-/** The content of a byte body or of an attachment. */
-const BYTES = { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } };
+/** A file's bytes, in the form OpenAPI 3.0 gave them, which every generator still reads. */
+const BYTES = { schema: { type: 'string', format: 'binary' } };
+
+/** The media types a field that reads `Content-Type` lists; nothing for one that takes a pattern or any text. */
+const listedTypes = ({
+  anyOf,
+  enum: listed,
+  const: only,
+}: SchemaKeywords): readonly unknown[] | undefined => {
+  if (anyOf) {
+    const types = anyOf.map(listedTypes);
+    return types.includes(undefined) ? undefined : types.flat();
+  }
+  return only === undefined ? listed : [only];
+};
+
+/**
+ * An upload's body, of the media types its contract lists. The field that reads `Content-Type` stays a parameter too, which
+ * OpenAPI has tools ignore: some generators do not, and their clients ask the caller for the type.
+ */
+const byteBody = (contentType: SchemaKeywords | undefined): object => {
+  const types = (contentType && listedTypes(contentType)) ?? ['application/octet-stream'];
+  return { required: true, content: Object.fromEntries(types.map((type) => [String(type), BYTES])) };
+};
 
 /**
  * Where an operation's input travels: its path parameters, then a byte body's query and header metadata, a
@@ -373,6 +395,7 @@ const requestContract = (
   if (readsSingleFields(http)) {
     const query = queryFields(op);
     const headers = http.headers ?? {};
+    const typeField = Object.keys(headers).find((field) => headers[field]?.toLowerCase() === 'content-type');
     const fieldParameters = fields.map(([field, schema]) => {
       const header = Object.hasOwn(headers, field) ? headers[field] : undefined;
       return parameter({
@@ -386,7 +409,9 @@ const requestContract = (
     });
     return {
       parameters: [...pathParameters, ...fieldParameters],
-      ...(http.body === 'bytes' ? { requestBody: { required: true, content: BYTES } } : {}),
+      ...(http.body === 'bytes'
+        ? { requestBody: byteBody(typeField ? properties[typeField] : undefined) }
+        : {}),
     };
   }
   const located = pathParameters.length ? { parameters: pathParameters } : {};
@@ -462,7 +487,8 @@ const successResponse = (
   }
   return {
     description: 'Successful operation.',
-    content: BYTES,
+    // Of any media type: the file's own is in `Content-Type`.
+    content: { '*/*': BYTES },
     headers: {
       ...headers,
       'Content-Type': { schema: { type: 'string' }, description: 'Validated attachment media type.' },

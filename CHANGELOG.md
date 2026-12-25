@@ -49,6 +49,10 @@ whole, so the OpenAPI document writes a named schema in place where it is a part
 
 Added, an error's `dataSchema` takes its fields alone, as `input` and `output` do: `dataSchema: { issues: FieldIssues }`.
 
+Fixed, the OpenAPI document gives an upload the media types its contract lists in the field that reads `Content-Type`. It said
+`application/octet-stream`, which a generated client sent and the route refused. A file a route answers is `*/*`, of any media
+type, since its own is in `Content-Type`.
+
 Fixed, the OpenAPI document publishes no response that no operation answers: two errors of one status left one each. An
 operation that declares `task` says how it answers `Prefer: respond-async`, and the page of a `DELETE` whose path says it all
 no longer lists the failures of reading a body.

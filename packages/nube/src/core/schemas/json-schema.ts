@@ -16,6 +16,8 @@ export interface SchemaKeywords extends TSchema {
   type?: string | string[];
   description?: string;
   default?: unknown;
+  enum?: readonly unknown[];
+  const?: unknown;
   properties?: Record<string, SchemaKeywords>;
   required?: string[];
   additionalProperties?: boolean | SchemaKeywords;
