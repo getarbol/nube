@@ -39,14 +39,26 @@ const externalId = ({
   return id;
 };
 
+/** Whether a resource is the caller's own organization. */
+const isItself = ({ type, id }: Resource, { organizationId }: Principal): boolean =>
+  type === 'organization' && id === organizationId;
+
+/** Asks once per request, however many of its questions need the answer. */
+const oncePerRequest = <E, T>(ask: (context: AccessContext<E>) => Promise<T>) => {
+  const answers = new WeakMap<Principal, Promise<T>>();
+  return async (context: AccessContext<E>): Promise<T> => {
+    const answer = answers.get(context.principal) ?? ask(context);
+    answers.set(context.principal, answer);
+    return await answer;
+  };
+};
+
 /** The provider of an `access.ts` whose decisions WorkOS makes. */
 export const workosAccess = <E = RegisteredEnv>(
   options: WorkosAccessOptions<E>
 ): Required<AccessProvider<E>> => {
   const { permission = (action, resource) => `${resource}:${action}` } = options;
   const membershipClaim = options.membershipClaim ?? 'organization_membership_id';
-  /** The membership of each request's caller, looked up once however many questions the request asks. */
-  const memberships = new WeakMap<Principal, Promise<string | undefined>>();
 
   /** WorkOS, asked as this environment within the request's time. */
   const asking =
@@ -57,11 +69,11 @@ export const workosAccess = <E = RegisteredEnv>(
     };
 
   /** The id of the caller's active membership of its organization, or undefined when it has none. */
-  const lookUpMembership = async (context: AccessContext<E>): Promise<string | undefined> => {
+  const activeMembershipOf = oncePerRequest(async (context: AccessContext<E>) => {
     const { actorId: userId, organizationId } = context.principal;
     const membership = await activeMembership(asking(context), { userId, organizationId });
     return membership?.id;
-  };
+  });
 
   /** The membership the verified token names for this very caller, or else the one WorkOS answers. */
   const membershipOf = async (context: AccessContext<E>): Promise<string | undefined> => {
@@ -75,10 +87,24 @@ export const workosAccess = <E = RegisteredEnv>(
     if (ownClaims && isMembershipId(claimed)) {
       return claimed;
     }
-    const pending = memberships.get(principal) ?? lookUpMembership(context);
-    memberships.set(principal, pending);
-    return await pending;
+    return await activeMembershipOf(context);
   };
+
+  /**
+   * The id WorkOS gave the resource of the caller's organization, which it makes with the organization. It is found by its
+   * type: its external id is the organization's id only while the organization has no external id of its own
+   * (https://github.com/workos/emulate/blob/main/docs/behavior.md).
+   */
+  const organizationResourceOf = oncePerRequest(async (context: AccessContext<E>) => {
+    const { organizationId } = context.principal;
+    const [own] = await everyRecord(asking(context), '/authorization/resources', {
+      filters: { organization_id: organizationId, resource_type_slug: 'organization' },
+    });
+    if (own?.organization_id !== organizationId || own.resource_type_slug !== 'organization') {
+      throw new ProjectError('WorkOS answered no resource of the organization itself.');
+    }
+    return String(own.id);
+  });
 
   /**
    * Whether a membership has a permission on a resource, whichever of its roles gives it. The permission may be one of what
@@ -96,8 +122,9 @@ export const workosAccess = <E = RegisteredEnv>(
         repeat: true,
         body: {
           permission_slug: slug,
-          resource_type_slug: resource.type,
-          resource_external_id: resource.id,
+          ...(isItself(resource, context.principal)
+            ? { resource_id: await organizationResourceOf(context) }
+            : { resource_type_slug: resource.type, resource_external_id: resource.id }),
         },
       }
     );
@@ -106,10 +133,11 @@ export const workosAccess = <E = RegisteredEnv>(
   };
 
   /** The id WorkOS gave a resource of the caller's organization, or undefined for one it does not hold. */
-  const resourceIdOf = async (
-    { type, id }: Resource,
-    context: AccessContext<E>
-  ): Promise<string | undefined> => {
+  const resourceIdOf = async (named: Resource, context: AccessContext<E>): Promise<string | undefined> => {
+    if (isItself(named, context.principal)) {
+      return await organizationResourceOf(context);
+    }
+    const { type, id } = named;
     const { organizationId } = context.principal;
     const found = await everyRecord(asking(context), '/authorization/resources', {
       filters: { organization_id: organizationId, resource_type_slug: type, resource_external_id: id },
@@ -145,23 +173,34 @@ export const workosAccess = <E = RegisteredEnv>(
       if (!parentId) {
         return [];
       }
+      const { organizationId } = context.principal;
+      const isTop = isItself(parent, context.principal);
       // What WorkOS lists for a member leaves out what a role further up than the parent gives
       // (https://workos.com/docs/fga/resource-discovery), so whoever may do it on the parent is given all that is in it.
-      const [path, asked] = mayOnAll
+      // What is directly in the organization may name no parent (https://workos.com/docs/fga/quick-start), which no filter
+      // could ask for: its whole type is read, and what is in something else is left out below.
+      const [path, filters]: [path: string, filters: Record<string, string>] = mayOnAll
         ? [
             '/authorization/resources',
-            { organization_id: context.principal.organizationId, resource_type_slug: type },
+            {
+              organization_id: organizationId,
+              resource_type_slug: type,
+              ...(isTop ? {} : { parent_resource_id: parentId }),
+            },
           ]
         : [
             `/authorization/organization_memberships/${encodeURIComponent(membership)}/resources`,
-            { permission_slug: slug },
+            { permission_slug: slug, parent_resource_id: parentId },
           ];
-      const children = await everyRecord(asking(context), path, {
-        mayBeAbsent: true,
-        filters: { ...asked, parent_resource_id: parentId },
-      });
+      const children = await everyRecord(asking(context), path, { mayBeAbsent: true, filters });
+      const parents: unknown[] = isTop ? [parentId, null] : [parentId];
       return children
-        .filter((child) => child.resource_type_slug === type && child.parent_resource_id === parentId)
+        .filter(
+          (child) =>
+            child.organization_id === organizationId &&
+            child.resource_type_slug === type &&
+            parents.includes(child.parent_resource_id)
+        )
         .map(externalId);
     },
   };

@@ -129,6 +129,9 @@ resource.
   the organization. WorkOS documents that it [does not list those yet](https://workos.com/docs/fga/resource-discovery), so Nube asks
   first whether the caller may do it on the parent, which means on all that is in it. That is three requests, and one more for
   each hundred resources after the first.
+- **The organization itself** is a resource that WorkOS makes, for what no single project decides. Name its actions, such as
+  `organization: ['invite']`, and ask with `access.check('invite', 'organization', auth.organizationId)`. It costs one more
+  request in each call that asks. A scope answers the same from the token, at no cost, whenever the action has one.
 - **Services are denied.** A client credentials token or an organization API key has no membership. Declare
   `actorKinds: ['user']` on the route so the contract says it, or give services scopes of their own.
 

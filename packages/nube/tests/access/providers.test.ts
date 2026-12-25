@@ -304,6 +304,58 @@ it('lists all that is in a parent for whoever may do it there, which WorkOS woul
   });
 });
 
+it('asks WorkOS about the organization itself by its own resource, which may have an external id of its own', async () => {
+  const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
+  const own = resourceOf('acme-4711', { resource_type_slug: 'organization', parent_resource_id: null });
+  const workspaceOf = (id: string, stated: object) =>
+    resourceOf(id, { resource_type_slug: 'workspace', parent_resource_id: own.id, ...stated });
+  const held = [
+    // One names no parent and another the organization. Neither what is in a workspace nor another's is one of them.
+    workspace,
+    workspaceOf('workspace_2', {}),
+    workspaceOf('workspace_inside', { parent_resource_id: workspace.id }),
+    workspaceOf('workspace_elsewhere', { parent_resource_id: null, organization_id: 'org_other' }),
+  ];
+  let mayOnAll = true;
+  service.mockImplementation(async (input) => {
+    const { pathname, searchParams } = new URL(String(input));
+    if (pathname.endsWith('/check')) {
+      return Response.json({ authorized: mayOnAll });
+    }
+    const isOwn = searchParams.get('resource_type_slug') === 'organization';
+    return Response.json(pageOf(isOwn ? [own] : held, searchParams));
+  });
+  const context = contextOf();
+  const itself = { type: 'organization', id: 'org_acme' };
+  const invite = { ...edit, action: { name: 'invite' }, resource: itself };
+  expect(await provider.evaluate(invite, context)).toBe(true);
+  expect(Object.fromEntries(new URL(received(0).url).searchParams)).toMatchObject({
+    organization_id: 'org_acme',
+    resource_type_slug: 'organization',
+  });
+  expect(received(1).body).toEqual({ permission_slug: 'organization:invite', resource_id: own.id });
+  // What is directly in it is told apart here, since it may name no parent. The resource is asked for once in a request.
+  const search = { ...inWorkspace, resource: { type: 'workspace', parent: itself } };
+  expect(await provider.search(search, context)).toEqual(['workspace_1', 'workspace_2']);
+  expect(service).toHaveBeenCalledTimes(4);
+  expect(received(2).body).toEqual({ permission_slug: 'workspace:read', resource_id: own.id });
+  expect(new URL(received(3).url).searchParams.has('parent_resource_id')).toBe(false);
+  // For whoever may do it on some of them, WorkOS wants the parent named.
+  mayOnAll = false;
+  expect(await provider.search(search, context)).toEqual(['workspace_1', 'workspace_2']);
+  expect(new URL(received(5).url).pathname).toContain(`/organization_memberships/${MEMBERSHIP}/resources`);
+  expect(new URL(received(5).url).searchParams.get('parent_resource_id')).toBe(own.id);
+  // Another organization's id is never answered with the caller's own.
+  await provider.evaluate({ ...invite, resource: { ...itself, id: 'org_other' } }, context);
+  expect(received(6).body).toMatchObject({ resource_external_id: 'org_other' });
+  // Without that resource there is no answer, which is not a denial.
+  for (const answered of [[], [{ ...own, organization_id: 'org_other' }], [workspace]]) {
+    service.mockImplementation(async () => Response.json({ data: answered }));
+    // oxlint-disable-next-line no-await-in-loop -- each answer replaces the one before.
+    await expect(provider.evaluate(invite, contextOf())).rejects.toThrow('no resource of the organization');
+  }
+});
+
 it('lists for anyone else what WorkOS says was shared with them', async () => {
   const provider = workosAccess<{ KEY: string }>({ apiKey: ({ KEY }) => KEY });
   const projects = [resourceOf('project_2'), resourceOf('project_5')];
