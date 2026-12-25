@@ -1,6 +1,7 @@
 /** Extra claim requirements for verifier.ts, after issuer, signature, expiry and audience verification. */
 import { principalOf } from '../core/identity/access-tokens';
 import type { Claims, TokenPrincipal } from '../core/identity/principal';
+import { refuseUnsetNames } from '../core/internal/settings';
 
 export { verifyAccessToken, principalOf } from '../core/identity/access-tokens';
 export type { AccessTokenPolicy } from '../core/identity/access-tokens';
@@ -27,6 +28,11 @@ interface AuthJwtOptions {
  * export default defineAuth({ principal: authJwt({ requireOrganization: true, clients: ['client_web'] }) });
  */
 export const authJwt = (options: AuthJwtOptions = {}) => {
+  refuseUnsetNames(
+    options,
+    'clients',
+    'authJwt: clients takes the client ids of the applications it admits.'
+  );
   const clients = options.clients && new Set(options.clients);
   const principal = (claims: Claims): TokenPrincipal | null => {
     if (options.requireOrganization && (typeof claims.org_id !== 'string' || !claims.org_id.trim())) {

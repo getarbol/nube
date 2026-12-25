@@ -517,6 +517,11 @@ describe('settings', () => {
       'connect.clients takes the client ids of the applications the HTTP API admits.',
     ],
     [
+      'clients that the environment does not have',
+      { connect: { clients: undefined as never } },
+      'connect.clients takes the client ids of the applications the HTTP API admits.',
+    ],
+    [
       'a publishable key',
       { secretKey: 'pk_live_invented' },
       'secretKey takes the secret key of the instance, sk_…, never its publishable key or the key of a machine.',

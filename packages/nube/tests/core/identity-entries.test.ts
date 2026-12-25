@@ -153,6 +153,17 @@ it('narrows verified claims to selected OAuth clients and an explicit organizati
   expect(principal({ ...claims, sub: undefined })).toBeNull();
 });
 
+it.each([undefined, null, 'client', ['client', '']])(
+  'refuses a list of clients that is stated and is none: %j',
+  (clients) => {
+    expect(() => authJwt({ clients } as never)).toThrow(
+      'authJwt: clients takes the client ids of the applications it admits.'
+    );
+    expect(authJwt({ clients: [] })(claims)).toBeNull();
+    expect(authJwt({})(claims)).toMatchObject({ organizationId: 'org_a' });
+  }
+);
+
 describe('a signed token', () => {
   const ISSUER = 'https://auth.example.test';
   /** What the log says of a mistake: a caller refused by one learns only that it was refused. */

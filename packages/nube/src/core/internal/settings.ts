@@ -20,6 +20,19 @@ export type OnlySettingsOf<T, Stated> = {
     : 'no setting has this name';
 };
 
+/**
+ * Refuses a list of names that is stated and holds none, such as a variable the environment does not have, or an empty
+ * name: leaving a setting out may mean any, and that has to be written.
+ */
+export const refuseUnsetNames = (stated: object | undefined, setting: string, mistake: string): void => {
+  if (!stated || !Object.hasOwn(stated, setting)) {
+    return;
+  }
+  const names: unknown = (stated as Readonly<Record<string, unknown>>)[setting];
+  const areNames = Array.isArray(names) && names.every((name) => typeof name === 'string' && name !== '');
+  refuseMistake(!areNames, mistake);
+};
+
 /** Refuses a setting `owner` does not take, for the settings no type check read. */
 export const refuseUnknownSettings = (
   owner: string,

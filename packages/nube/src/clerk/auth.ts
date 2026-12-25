@@ -17,7 +17,7 @@ import { sharedGrants } from '../core/identity/scopes';
 import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
-import { refuseUnknownSettings } from '../core/internal/settings';
+import { refuseUnknownSettings, refuseUnsetNames } from '../core/internal/settings';
 import type { OnlySettingsOf } from '../core/internal/settings';
 import { clerkClient, isDevelopment } from './api';
 import type { AskClerk } from './api';
@@ -247,8 +247,9 @@ const checkSettings = (stated: ClerkAuthSettings): void => {
     !(sessions?.origins ?? []).every(isWebOrigin),
     'clerkAuth: sessions.origins takes origins as a browser writes them, without a path, such as https://app.example.com.'
   );
-  refuseMistake(
-    connect?.clients && !connect.clients.every(Boolean),
+  refuseUnsetNames(
+    connect,
+    'clients',
     'clerkAuth: connect.clients takes the client ids of the applications the HTTP API admits.'
   );
   checkCacheTtl('clerkAuth', cacheTtlMs);
