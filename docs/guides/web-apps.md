@@ -191,6 +191,19 @@ no page handles it:
 Once the session itself has ended, each call fails with `UNAUTHORIZED` and the page stays, with whatever the person was
 writing. A reload signs them in and comes back to the same page: offer it where the app shows that error.
 
+### Take people back to where they were
+
+A sign-in leaves the page a person was on, and the address of that page comes back with them. Follow it through `localPath`:
+
+```tsx
+import { localPath } from '@arbol-ai/nube/client';
+
+router.history.push(localPath(returnTo));
+```
+
+It answers an address of this site, such as `/notes/7?tab=files`, as it is, and `/` for anything else, a whole address with its
+`https://` among them: keep `location.pathname + location.search`. Use it for any address your code did not write.
+
 ## Preload on intent
 
 ```tsx

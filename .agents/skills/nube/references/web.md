@@ -67,6 +67,9 @@ provider: it knows only the developer of `vp dev`, and signs nobody in once it i
   admitted only on localhost under `vp dev`.
 - Register the app's exact HTTPS origin and redirect URI with your identity provider for each environment.
 
+Follow an address that comes from outside the code, such as the `returnTo` of a sign-in, through
+`localPath` of `@arbol-ai/nube/client`: it answers a page of this site, or `/`.
+
 ## Keep the Worker's paths and headers
 
 - Only the API base path, the health path, `/.well-known`, `/mcp`, the OAuth client document and

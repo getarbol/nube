@@ -393,6 +393,10 @@ browser that asks again and has the current file gets a `304`. See [Link to a pr
 Fixed, a browser plays the audio and video that `privateFiles` serves, and moves inside them, in a project whose `compatibilityDate`
 is 2025-12-03 or later. The part a player asked for answered `Content-Range: bytes NaN-…`, which Chrome and Firefox refuse.
 
+Added, `localPath` in `@arbol-ai/nube/client`: the page of this site that an address names, and `/` when it names none. Follow through
+it the `returnTo` of a sign-in, or any other address your code did not write. See
+[Take people back to where they were](docs/guides/web-apps.md#take-people-back-to-where-they-were).
+
 ## 2.2.0 - 2026-12-24
 
 Added, `FieldIssues`: an error of the project that takes it as the `issues` of its `dataSchema` says which fields to correct,

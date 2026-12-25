@@ -622,3 +622,6 @@ export const whenAccepted =
 
 /** The queue of writes to one record. */
 export const oneAtATime = (kind: string, id: string) => ({ id: `${kind}:${id}` });
+
+// The page of this site that an address from outside names, such as the one a sign-in returns to.
+export { localPath } from '../core/http/local-path';
