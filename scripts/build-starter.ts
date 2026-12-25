@@ -69,8 +69,11 @@ try {
   // `verify` checks the types and builds at once: what one says is read whole, and its failure is that of `verify`.
   mkdirSync(join(cwd, 'lib'), { recursive: true });
   writeFileSync(join(cwd, 'lib/wrong.ts'), 'export const wrong: string = 1;\n');
-  const env = { ...process.env, NO_COLOR: '1' };
-  const refused = spawnSync('bun', ['run', 'verify'], { cwd, env, encoding: 'utf-8' });
+  const refused = spawnSync('bun', ['run', 'verify'], {
+    cwd,
+    env: { ...env, NO_COLOR: '1' },
+    encoding: 'utf-8',
+  });
   rmSync(join(cwd, 'lib/wrong.ts'));
   assert.notEqual(refused.status, 0);
   assert.match(
