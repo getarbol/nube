@@ -55,6 +55,54 @@ describe('a rule nothing keeps', () => {
     expect(checkField(t.String({ secret: 'yes' }))).toThrow('input.field: secret takes true, or nothing.');
   });
 
+  it.each([
+    ['a type JSON lacks', t.BigInt(), 'JSON has no value of the type "bigint". Write t.String({ pattern: '],
+    [
+      'a field that is never there',
+      t.Undefined(),
+      'JSON has no value of the type "undefined". Write t.Optional(',
+    ],
+    [
+      'a misspelled type, one of several',
+      t.Unsafe({ type: ['strin', 'null'] }),
+      'JSON has no value of the type "strin". Write one of string, number, ',
+    ],
+    [
+      'a map whose keys have a wrong pattern',
+      t.Record(t.String({ pattern: '^\\d\\-$' }), t.String()),
+      'the pattern of its keys does not compile: Invalid ',
+    ],
+    ['an enum of nothing', t.Enum([]), 'its enum is empty, so no value passes.'],
+    [
+      'crossed limits',
+      t.Integer({ minimum: 9, maximum: 1 }),
+      'its minimum is over its maximum, so no value passes.',
+    ],
+    [
+      'crossed lengths',
+      t.String({ minLength: 9, maxLength: 1 }),
+      'its minLength is over its maxLength, so no value passes.',
+    ],
+    ['a negative length', t.String({ minLength: -1 }), 'minLength takes a whole number, 0 or more.'],
+    [
+      'a length in text',
+      t.Array(t.String(), { maxItems: '80' as never }),
+      'maxItems takes a whole number, 0 or more.',
+    ],
+    [
+      'a required field nobody declares',
+      t.Unsafe({
+        type: 'object',
+        properties: { a: { type: 'string' } },
+        required: ['b'],
+        additionalProperties: false,
+      }),
+      'it requires b, a field it does not declare, so no value passes.',
+    ],
+  ])('refuses %s, which no call could meet', (_, field, sentence) => {
+    expect(checkField(field)).toThrow(`${OPERATION}: input.field: ${sentence}`);
+  });
+
   it('names every field at once, one on each line', () => {
     const input = t.Object({ tags: t.Array(t.String({ max: 3 })), done: t.Boolean({ min: 1 }) });
     expect(() => refuseWrongRules(OPERATION, { input })).toThrow(
@@ -117,6 +165,15 @@ describe('a rule something keeps', () => {
   });
 
   it.each([
+    [
+      'limits that meet',
+      t.Object({ code: t.String({ minLength: 4, maxLength: 4 }), n: t.Integer({ minimum: -5 }) }),
+    ],
+    ['several types', t.Unsafe({ type: ['string', 'null'] })],
+    [
+      'a required field that an open object leaves out',
+      t.Unsafe({ type: 'object', properties: {}, required: ['b'], additionalProperties: true }),
+    ],
     ['a note of the project', t.String({ 'x-order': 1 })],
     ["OpenAPI's formats", t.Tuple([t.Integer({ format: 'int64' }), t.String({ format: 'password' })])],
     [

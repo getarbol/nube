@@ -7,7 +7,7 @@ import type { TSchema } from 'typebox';
 import { Format } from 'typebox/format';
 
 import { isRecord, refuse } from '../internal/checks';
-import { walkSchema } from './bundle';
+import { JSON_TYPES, walkSchema } from './bundle';
 import type { JsonSchema } from './bundle';
 import { jsonPointer, schemaIssues } from './issues';
 import { Value, fillDefaults } from './typebox';
@@ -61,19 +61,67 @@ const patternError = (pattern: string): string | undefined => {
   }
 };
 
+/** What to write in place of a type JSON has no value for. */
+const TYPE_FIXES: Readonly<Record<string, string>> = {
+  bigint: 't.String({ pattern: "^-?[0-9]+$" }) and convert it in the handler, or t.Integer()',
+  undefined: 't.Optional(…) on the field, which leaves it out',
+  void: 't.Optional(…) on the field, which leaves it out',
+};
+/** What is wrong with the types of a node: one JSON has no value for passes nothing a caller could send or read. */
+const wrongTypes = ({ type }: JsonSchema): string[] =>
+  [type]
+    .flat()
+    .filter((name) => name !== undefined && !JSON_TYPES.has(name))
+    .map(
+      (name) =>
+        `JSON has no value of the type ${JSON.stringify(name)}. Write ${TYPE_FIXES[String(name)] ?? `one of ${[...JSON_TYPES].join(', ')}`}`
+    );
+
+/** The keywords that count, by what they count: each takes a whole number, from none up. */
+const COUNTS = ['Length', 'Items', 'Properties'];
+/** What is wrong with the limits of a node: no value is within them. */
+const wrongLimits = (node: JsonSchema): string[] => {
+  const { enum: choices, required, properties, additionalProperties, patternProperties } = node;
+  const uncounted = COUNTS.flatMap((counted) => [`min${counted}`, `max${counted}`]).filter(
+    (keyword) =>
+      node[keyword] !== undefined && !(Number.isInteger(node[keyword]) && Number(node[keyword]) >= 0)
+  );
+  const crossed = [
+    ['minimum', 'maximum'],
+    ...COUNTS.map((counted) => [`min${counted}`, `max${counted}`]),
+  ].filter(([least = '', most = '']) => Number(node[least]) > Number(node[most]));
+  const isClosed = isRecord(properties) && additionalProperties === false && patternProperties === undefined;
+  const missing = isClosed && Array.isArray(required) ? required.filter((name) => !(name in properties)) : [];
+  return [
+    ...uncounted.map((keyword) => `${keyword} takes a whole number, 0 or more`),
+    ...crossed.map(([least, most]) => `its ${least} is over its ${most}, so no value passes`),
+    ...missing.map((name) => `it requires ${name}, a field it does not declare, so no value passes`),
+    ...(Array.isArray(choices) && !choices.length ? ['its enum is empty, so no value passes'] : []),
+  ];
+};
+
 /** What is wrong with the rules of a node: none of them does what it says. */
 const wrongRules = (node: JsonSchema): string[] => {
-  const { format, pattern, secret } = node;
-  const faults = unreadKeywords(node);
+  const { format, pattern, patternProperties, secret } = node;
+  const faults = [...unreadKeywords(node), ...wrongTypes(node), ...wrongLimits(node)];
   const formats = [...Format.Entries().map(([name]) => name), ...words(HINTS)];
   if (typeof format === 'string' && !formats.includes(format)) {
     faults.push(
       `no format is called "${format}", so any value passes. Write ${formats.join(', ')}, or a rule of yours with t.Refine`
     );
   }
-  const error = typeof pattern === 'string' ? patternError(pattern) : undefined;
-  if (error !== undefined) {
-    faults.push(`its pattern does not compile: ${error}`);
+  const patterns = Object.keys(isRecord(patternProperties) ? patternProperties : {}).map((keys) => [
+    'the pattern of its keys',
+    keys,
+  ]);
+  if (typeof pattern === 'string') {
+    patterns.push(['its pattern', pattern]);
+  }
+  for (const [owner, source = ''] of patterns) {
+    const error = patternError(source);
+    if (error !== undefined) {
+      faults.push(`${owner} does not compile: ${error}`);
+    }
   }
   if (secret !== undefined && typeof secret !== 'boolean') {
     faults.push('secret takes true, or nothing');

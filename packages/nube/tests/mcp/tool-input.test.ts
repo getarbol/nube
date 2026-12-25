@@ -68,7 +68,6 @@ describe('MCP tool inputs', () => {
   it('refuses what hosts refuse, each at its field', () => {
     const input = strict({
       anything: t.Unknown(),
-      total: Type.Unsafe<bigint>({ type: 'bigint' }),
       author: Type.Unsafe<string>({ $ref: 'https://schemas.example.test/author.json' }),
       pair: t.Tuple([t.String(), t.Number()]),
       'given name': t.String(),
@@ -78,7 +77,6 @@ describe('MCP tool inputs', () => {
     expect(paths).toStrictEqual([
       'input.given name',
       'input.anything',
-      'input.total',
       'input.author',
       'input.pair',
       'input.tags[]',

@@ -66,15 +66,14 @@ describe('MCP tool outputs', () => {
     ]);
   });
 
-  it('refuses a type JSON has no value for and a foreign reference', () => {
+  it('refuses a foreign reference', () => {
     const output = t.Object(
       {
-        total: Type.Unsafe<bigint>({ type: 'bigint' }),
         author: Type.Unsafe<string>({ $ref: 'https://schemas.example.test/author.json' }),
       },
       { additionalProperties: false }
     );
-    expect(faultsOf(strict({}), output).map(({ path }) => path)).toEqual(['output.total', 'output.author']);
+    expect(faultsOf(strict({}), output).map(({ path }) => path)).toEqual(['output.author']);
   });
 
   it('names the operation, the tool, each field and the way back to HTTP', () => {

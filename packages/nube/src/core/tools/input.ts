@@ -7,7 +7,6 @@ import type { TSchema } from 'typebox';
 import { isRecord } from '../internal/checks';
 import {
   canonical,
-  JSON_TYPES,
   localDefinition,
   refersOutside,
   schemasIn,
@@ -34,12 +33,6 @@ export interface ToolInputFault {
 const FIELD_NAME = /^[a-zA-Z0-9_.-]{1,64}$/;
 /** The keywords that say what a value is; a schema with none of them admits anything. */
 const SHAPES = ['type', 'enum', 'const', '$ref', 'anyOf', 'oneOf', 'allOf', 'not'] as const;
-/** What to write in place of a type JSON has no value for. */
-const TYPE_FIXES: Readonly<Record<string, string>> = {
-  bigint: 't.String({ pattern: "^-?[0-9]+$" }) and convert it in the handler, or t.Integer()',
-  undefined: 't.Optional(…) on the field, which leaves it out',
-  void: 't.Optional(…) on the field, which leaves it out',
-};
 
 /** Each operation input's listing, built once: an application's operations never change. */
 const listings = new WeakMap<TSchema, ToolInputSchema>();
@@ -167,19 +160,6 @@ export const toolInputSchema = (input: TSchema): ToolInputSchema => {
   return listing;
 };
 
-/** How a fault names a type no JSON value has, and what to write for it. */
-const foreignType = (path: string, types: readonly unknown[]): ToolInputFault => {
-  const [first] = types;
-  const typeList = types.map((type) => JSON.stringify(type)).join(', ');
-  const fix =
-    TYPE_FIXES[String(first)] ?? 'a string, number, integer, boolean, array or object the handler converts';
-  return {
-    path,
-    problem: `the type ${typeList}, which JSON has no value for: MCP requires a valid JSON Schema and the Anthropic API checks it`,
-    fix,
-  };
-};
-
 /** A field that says nothing about its value. */
 const untyped = (path: string): ToolInputFault => ({
   path,
@@ -207,11 +187,8 @@ export const toolInputFaults = (listing: JsonSchema): ToolInputFault[] => {
     if (!isRecord(node)) {
       return;
     }
-    const types = [node.type].flat().filter((type) => type !== undefined);
-    const foreign = types.filter((type) => !JSON_TYPES.has(type));
-    if (foreign.length) {
-      faults.push(foreignType(path, foreign));
-    } else if (!SHAPES.some((keyword) => keyword in node)) {
+    const types = new Set([node.type].flat());
+    if (!SHAPES.some((keyword) => keyword in node)) {
       faults.push(untyped(path));
     }
     if (refersOutside(node, listing)) {
@@ -221,14 +198,13 @@ export const toolInputFaults = (listing: JsonSchema): ToolInputFault[] => {
         fix: 'the schema itself, or a t.Cyclic definition, which lists under $defs',
       });
     }
-    if (types.includes('array') && (Array.isArray(node.items) || node.prefixItems !== undefined)) {
+    if (types.has('array') && (Array.isArray(node.items) || node.prefixItems !== undefined)) {
       faults.push({
         path,
-        problem:
-          'a tuple, a list with a schema for each position, in a form JSON Schema 2020-12 dropped: the Anthropic and OpenAI APIs refuse it',
+        problem: 'a tuple, a list with a schema for each position: the Anthropic and OpenAI APIs refuse it',
         fix: 'an object with a named field for each position, or t.Array(item, { minItems, maxItems })',
       });
-    } else if (types.includes('array') && node.items === undefined) {
+    } else if (types.has('array') && node.items === undefined) {
       faults.push({
         path,
         problem: 'an array that does not say what its items are: OpenAI and Gemini refuse it',

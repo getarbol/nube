@@ -90,13 +90,15 @@ of another library, says nothing that Nube can check or publish. The editor mark
 
 The build also refuses a rule that nothing would keep, and names its field:
 
-| Written                             | Refused because                                                                 |
-| ----------------------------------- | ------------------------------------------------------------------------------- |
-| `t.String({ maxLenght: 80 })`       | JSON Schema has no such rule, so a text of any length would pass                |
-| `t.String({ maximum: 80 })`         | It is a rule of numbers, and this is a text                                     |
-| `t.String({ format: 'datetime' })`  | No format has that name, so any text would pass                                 |
-| `t.String({ pattern: '[' })`        | It is no regular expression, so every call would fail                           |
-| `withDefault(NoteStatus, 'opened')` | The schema refuses its own default, and so every call that leaves the field out |
+| Written                                               | Refused because                                                                 |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `t.String({ maxLenght: 80 })`                         | JSON Schema has no such rule, so a text of any length would pass                |
+| `t.String({ maximum: 80 })`                           | It is a rule of numbers, and this is a text                                     |
+| `t.String({ format: 'datetime' })`                    | No format has that name, so any text would pass                                 |
+| `t.String({ pattern: '[' })`                          | It is no regular expression, so every call would fail                           |
+| `t.BigInt()`, `t.Undefined()`, `t.Void()`             | JSON has no such value: write a text, an integer or `t.Optional(…)`             |
+| `t.Integer({ minimum: 9, maximum: 1 })`, `t.Enum([])` | No value passes                                                                 |
+| `withDefault(NoteStatus, 'opened')`                   | The schema refuses its own default, and so every call that leaves the field out |
 
 It takes every keyword of JSON Schema 2020-12 and of OpenAPI 3.1. A note of your own starts with `x-`, such as
 `t.String({ 'x-order': 1 })`, and is published with the schema. For a rule of your own, see

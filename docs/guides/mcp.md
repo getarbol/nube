@@ -96,7 +96,6 @@ Every call is still checked against the operation's exact input.
 | --------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `t.Any()` or `t.Unknown()`, at any depth                                    | Gemini requires a type; OpenAI has refused a field without it | `t.Object({ … })`, `t.Record(t.String(), t.String())`, or `t.String()` holding JSON        |
 | `t.Tuple([...])`                                                            | Anthropic and OpenAI                                          | An object with a named field for each position, or `t.Array(item, { minItems, maxItems })` |
-| `t.BigInt()`, `t.Undefined()`, `t.Void()` and other types JSON lacks        | MCP requires a valid JSON Schema, and Anthropic checks it     | A string or integer the handler converts; `t.Optional(…)` for a field that can be absent   |
 | A root union with a member that is no object, or a root `t.Intersect`       | Anthropic refuses `anyOf`, `oneOf` and `allOf` at the root    | One strict object, or a union of strict objects                                            |
 | A field name outside 1 to 64 letters, digits, `_`, `.` and `-`              | Anthropic                                                     | A name such as `given_name`, with the original in the description                          |
 | An array that declares no `items`                                           | OpenAI and Gemini                                             | `t.Array(item)`                                                                            |
@@ -154,12 +153,11 @@ Operation "listNotes": agents cannot use the output of its MCP tool "list_notes"
 Or keep the route on HTTP (omit mcp) and give agents their own tool in mcp/tools/ that calls the same function: vp exec nube gen tool <name>.
 ```
 
-| In the output                                                        | Why                                                               | Write instead                                                            |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| An array at the root with no `maxItems`                              | The result can outgrow the host's budget and be cut off           | `List(Item)` with `ListQuery(ItemId)`, or `t.Array(item, { maxItems })`  |
-| A `List` whose input has no `limit` and `startingAfter`              | The agent cannot ask for the next page                            | `input: ListQuery(ItemId, { …filters })`                                 |
-| `t.BigInt()`, `t.Undefined()`, `t.Void()` and other types JSON lacks | MCP requires a valid JSON Schema; a client that compiles it fails | An RFC 3339 string for a time, base64 text for bytes, a string or number |
-| A `$ref` to a schema outside the listing                             | MCP forbids a client to fetch it                                  | The schema itself, or a `t.Cyclic` definition                            |
+| In the output                                           | Why                                                     | Write instead                                                           |
+| ------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------- |
+| An array at the root with no `maxItems`                 | The result can outgrow the host's budget and be cut off | `List(Item)` with `ListQuery(ItemId)`, or `t.Array(item, { maxItems })` |
+| A `List` whose input has no `limit` and `startingAfter` | The agent cannot ask for the next page                  | `input: ListQuery(ItemId, { …filters })`                                |
+| A `$ref` to a schema outside the listing                | MCP forbids a client to fetch it                        | The schema itself, or a `t.Cyclic` definition                           |
 
 An array below the root, such as a note's `tags`, is part of one item and is not refused; bound it with
 `maxItems` when it can grow. An output is always a strict object, which MCP requires of `outputSchema`.
