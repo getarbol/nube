@@ -60,6 +60,8 @@ const OWN_TOKEN: readonly (readonly [name: Lowercase<string>, holds: (claims: Cl
   // A key whose proof should come with the token, which Nube does not check.
   ['cnf', ({ cnf }) => cnf === undefined],
   ['sub', (claims) => isMachine(claims) || (typeof claims.sub === 'string' && PERSON.test(claims.sub))],
+  // An AI agent that calls for itself, whose id may be written like a person's. The RFC 9068 profile says it in `sub_profile`.
+  ['gty', (claims) => isMachine(claims) || claims.gty !== 'client-credentials'],
   [
     'sub_profile',
     (claims) => [undefined, isMachine(claims) ? 'service' : 'user'].includes(claims.sub_profile as undefined),
@@ -112,7 +114,7 @@ const checkSettings = (stated: Auth0AuthSettings): void => {
     'auth0Auth: sessions.clients takes the client ids of your own applications. One that starts with tpc_ or is a URL is a third party.'
   );
   refuseMistake(
-    connect?.clients && !connect.clients.every(Boolean),
+    connect && 'clients' in connect && !connect.clients?.every(Boolean),
     'auth0Auth: connect.clients takes the client ids of the applications the HTTP API admits.'
   );
 };

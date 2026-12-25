@@ -89,7 +89,8 @@ Each names its organization in `org_id`. In a handler `authority.clientId` is th
 - **`sessions`** opens the HTTP API to people at the applications it lists, which are your own. It refuses the id of a third party,
   which starts with `tpc_` or is a URL.
 - **`connect`** opens MCP and the HTTP API to applications that people allowed. `connect: { clients: ['…'] }` holds the HTTP API to the
-  ones it lists. MCP admits whichever the person allowed, your own web app among them.
+  ones it lists. MCP admits whichever the person allowed, your own web app among them. A list the environment does not have is a
+  mistake, and never means any.
 - **Leave out** either to refuse that kind of credential. Machines are always admitted: a route for people alone says
   `actorKinds: ['user']`.
 - **`organizationId`** is for a service whose tenant has no Auth0 Organizations: `organizationId: 'acme'` makes everybody of that one,
@@ -101,7 +102,10 @@ Each names its organization in `org_id`. In a handler `authority.clientId` is th
 - **Always refused**: a visitor, an [AI agent](https://auth0.com/docs/ai-agents-mcp/agent-as-principal/agent-identity-in-tokens), whether
   it acts for itself or for a person, and a token
   [bound to a key](https://auth0.com/docs/secure/sender-constraining/demonstrating-proof-of-possession-dpop), whose proof Nube does
-  not check.
+  not check. When your tenant has agents and the API uses the
+  [RFC 9068 profile](https://auth0.com/docs/secure/tokens/access-tokens/access-token-profiles), set `agent_subject_claims: 'auth0-v1'`
+  on the API. Its tokens then say that a caller is an agent, which those of Auth0's own profile always say, and Nube needs it to
+  refuse one.
 - **A mistake in the settings.** The compiler refuses a setting that does not exist, where you write it. What only the environment
   shows, such as a client id it does not have, answers `UNAUTHORIZED` to everybody, and the log says what to correct.
 
@@ -292,18 +296,18 @@ A test says nothing of your tenant. Before you ship, sign in at [an isolated env
 The caller gets the same 401 for every reason. The log says [which one it was](identity-providers.md#troubleshooting), and these are
 Auth0's own:
 
-| Reason               | What it means                                                                                             | What to do                                                                                                                     |
-| -------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `org_id`             | The token names no organization, or names one where the settings state `organizationId`                   | Have the application prompt for an organization, or sign a [machine's](#let-machines-call) own                                 |
-| `connect`            | The person came by an application, and the settings leave out `connect`. `sessions` may not list your own | List your own application in `sessions.clients`, or state `connect`, if it should be admitted                                  |
-| `client_id`          | `connect.clients` does not list the application, or the token names none                                  | Add it, if the HTTP API should admit it                                                                                        |
-| `opaque`             | It is no JWT: whoever asked for it named no API                                                           | Ask with `audience`, or turn on the [compatibility profile](#let-mcp-clients-connect) for one that sends `resource`            |
-| `aud`                | The token is for the other API, such as one for the MCP server at `/api`                                  | Ask for the address that is called                                                                                             |
-| `iss`                | It was asked for at another domain of the tenant, or `tokens.issuer` lacks the final slash                | Use one domain everywhere, and write it as Auth0 does                                                                          |
-| `sub`, `sub_profile` | A visitor, an AI agent or a guest of one                                                                  | Nothing: they are not callers of this service                                                                                  |
-| `act`                | Somebody else, such as an AI agent, acts in the person's place                                            | Nothing: only the person may                                                                                                   |
-| `cnf`                | The token is bound to a key                                                                               | Leave the API's [sender constraining](https://auth0.com/docs/secure/sender-constraining/configure-sender-constraining) at none |
-| `caller`             | A setting is wrong, and the log says which                                                                | Correct it in `verifier.ts`, or give the environment its variable                                                              |
+| Reason                      | What it means                                                                                             | What to do                                                                                                                     |
+| --------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `org_id`                    | The token names no organization, or names one where the settings state `organizationId`                   | Have the application prompt for an organization, or sign a [machine's](#let-machines-call) own                                 |
+| `connect`                   | The person came by an application, and the settings leave out `connect`. `sessions` may not list your own | List your own application in `sessions.clients`, or state `connect`, if it should be admitted                                  |
+| `client_id`                 | `connect.clients` does not list the application, or the token names none                                  | Add it, if the HTTP API should admit it                                                                                        |
+| `opaque`                    | It is no JWT: whoever asked for it named no API                                                           | Ask with `audience`, or turn on the [compatibility profile](#let-mcp-clients-connect) for one that sends `resource`            |
+| `aud`                       | The token is for the other API, such as one for the MCP server at `/api`                                  | Ask for the address that is called                                                                                             |
+| `iss`                       | It was asked for at another domain of the tenant, or `tokens.issuer` lacks the final slash                | Use one domain everywhere, and write it as Auth0 does                                                                          |
+| `sub`, `gty`, `sub_profile` | A visitor, an AI agent or a guest of one                                                                  | Nothing: they are not callers of this service                                                                                  |
+| `act`                       | Somebody else, such as an AI agent, acts in the person's place                                            | Nothing: only the person may                                                                                                   |
+| `cnf`                       | The token is bound to a key                                                                               | Leave the API's [sender constraining](https://auth0.com/docs/secure/sender-constraining/configure-sender-constraining) at none |
+| `caller`                    | A setting is wrong, and the log says which                                                                | Correct it in `verifier.ts`, or give the environment its variable                                                              |
 
 A 403 with the reason `scope` is a role without the permission, a consent without the scope, or an API without **Add Permissions in the
 Access Token**, whose tokens grant a person nothing.

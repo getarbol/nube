@@ -221,6 +221,19 @@ describe('refusals', () => {
     expect(await admission(issuer.sign({ ...session, ...change }))).toBe(`UNAUTHORIZED ${reason}`);
   });
 
+  it('refuses an agent that calls for itself, whose id is written like a person', async () => {
+    const agent: Claims = { ...machine, sub: 'vendor|assistant', permissions: [NOTES_READ] };
+    expect(await admission(issuer.sign(agent, { typ: 'JWT' }))).toBe('UNAUTHORIZED gty');
+    // How the RFC 9068 profile says the same, once the API asks for the claims of agents.
+    const { azp: client_id, gty: _, ...standard } = agent;
+    const said = { ...standard, client_id, sub_profile: 'ai_agent' };
+    expect(await admission(issuer.sign(said))).toBe('UNAUTHORIZED sub_profile');
+    // A person's token says how it was renewed there.
+    expect(await admission(issuer.sign({ ...session, gty: 'refresh_token' }))).toMatchObject({
+      actorKind: 'user',
+    });
+  });
+
   it('refuses a machine that acts for a person or says it is one', async () => {
     expect(await admission(issuer.sign({ ...machine, act: { sub: 'x' } }))).toBe('UNAUTHORIZED act');
     expect(await admission(issuer.sign({ ...machine, sub_profile: 'user' }))).toBe(
@@ -250,6 +263,7 @@ describe('refusals', () => {
     [{ sessions: { clients: ['https://assistant.example.test/client.json'] } }, 'is a third party'],
     [{ sessions: { clients: ['A'], origins: [] } }, 'auth0Auth: sessions does not take origins'],
     [{ connect: { clients: [''] } }, 'connect.clients takes the client ids'],
+    [{ connect: { clients: undefined } }, 'connect.clients takes the client ids'],
     [{ connect: { introspection: {} } }, 'auth0Auth: connect does not take introspection'],
     [{ secretKey: 'x' }, 'auth0Auth does not take secretKey'],
   ])('admits nobody by the settings %j, and says what to correct', async (changes, why) => {
