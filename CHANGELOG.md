@@ -5,6 +5,10 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+Added, [a guide for Auth0](docs/guides/auth0.md): what to create there, and the `app/auth.tsx` that signs people in to the web app.
+It renews a token in a hidden frame and keeps none where another script could read it, shows a page with a button when a sign-in
+fails, and starts the app again when another tab signs somebody else in.
+
 Changed, the starter signs people in from one file, `app/auth.tsx`. It exports `Authenticated`, `getAccessToken` and `useSession`,
 the same three for every identity provider, so a project changes provider there and no page notices. `app/main.tsx` makes the client,
 the query cache and the router inside `Authenticated`, so each person in each organization has their own, and a page the browser kept

@@ -44,9 +44,10 @@ decisions:
 
 `app/auth.tsx` is the only file that knows the identity provider, and exports `Authenticated`,
 `getAccessToken` and `useSession` for all of them. To add or change the provider, replace that file with
-the one in its [guide](https://github.com/getarbol/nube/blob/main/docs/guides/identity-providers.md) and leave
-the pages alone: they read who is signed in from `useSession`. The starter's knows only the developer of
-`vp dev`, and signs nobody in once it is built.
+the one in its [guide](https://github.com/getarbol/nube/blob/main/docs/guides/identity-providers.md), such as
+[Auth0's](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md), and leave the pages alone: they
+read who is signed in from `useSession`. The starter's knows only the developer of `vp dev`, and signs nobody
+in once it is built.
 
 - Every API call sends what `getAccessToken` returns as a bearer: an access token for the API's audience at
   the origin the app is served from, `<origin>/api` by default, so a Preview asks for its own URL, and

@@ -411,6 +411,8 @@ compile, and the error names it.
 
 ### Auth0
 
+[Auth0](auth0.md) says what to create there, and signs people in to the web app. This is whom the Worker admits.
+
 Auth0 issues no API keys for your API: every credential is a JWT, so no `apiKey` is needed.
 
 - `permissions` holds the caller's permissions only when the API enables RBAC and **Add Permissions

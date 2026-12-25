@@ -162,9 +162,10 @@ export const Authenticated = ({ children }: { children: ReactNode }) =>
 `.env.development.local` as `VITE_DEVELOPMENT_TOKEN`, for the app. Git ignores both files, no build carries the token, and
 the Worker admits it only on localhost under `vp dev`.
 
-To sign real people in, replace the file with the one in [your provider's guide](identity-providers.md), and add the
-provider's origin to the [response headers](#response-headers). With another provider, write the three names over its browser
-SDK, which owns the session, the sign-in screen and the redirect:
+To sign real people in, replace the file with the one in [your provider's guide](identity-providers.md), such as
+[Auth0's](auth0.md#sign-people-in-to-the-web-app), and add the provider's origin to the
+[response headers](#response-headers). With another provider, write the three names over its browser SDK, which owns the
+session, the sign-in screen and the redirect:
 
 - Ask for an access token whose audience is the API at the origin the app is served from, `${location.origin}/api`, so a
   Preview asks for its own URL, and whose issuer is the `tokens.issuer` of `nube.config.ts`. See
