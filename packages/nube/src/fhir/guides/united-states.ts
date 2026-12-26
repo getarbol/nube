@@ -36,7 +36,8 @@ import type {
 import { defineExtension } from './extension';
 import type { ExtensionProfile } from './extension';
 import { defineProfile } from './profile';
-import type { Codes, Profile } from './profile';
+import type { Profile } from './profile';
+import type { Codes } from './rules';
 
 /** The extension `extension-DocumentReference.attester`: http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.attester. */
 export const ExtensionDocumentReferenceAttester: ExtensionProfile = defineExtension({

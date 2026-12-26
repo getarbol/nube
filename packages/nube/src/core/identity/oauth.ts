@@ -9,10 +9,7 @@ import { refuse } from '../internal/checks';
  * configuration and never by the request's host.
  */
 export interface OAuthResource<E = unknown> {
-  /**
-   * The resource identifier clients request tokens for, an HTTPS URL, or a function of the env that answers
-   * it.
-   */
+  /** The resource identifier clients request tokens for, an HTTPS URL, or a function of the env that answers it. */
   audience: string | ((env: E) => string);
   /** The name a person reads for the resource, its `resource_name`: the application's title by default. */
   name?: string;

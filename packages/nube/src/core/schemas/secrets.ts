@@ -183,18 +183,14 @@ const visitArray = (
   elements: readonly unknown[],
   tree: SchemaTree
 ): unknown[] => {
-  const tuple = leaves.some((leaf) => Array.isArray(leaf.items));
-  const kept: unknown[] = [];
-  for (const [position, element] of elements.entries()) {
-    const schemas = leaves.flatMap((leaf) => itemSchemas(leaf, position));
-    const visited = schemas.length ? visit(schemas, element, tree) : REMOVED;
-    if (visited !== REMOVED) {
-      kept.push(visited);
-    } else if (tuple) {
-      kept.push(null);
-    }
-  }
-  return kept;
+  const isTuple = leaves.some((leaf) => Array.isArray(leaf.items));
+  return elements
+    .map((element, position) => {
+      const schemas = leaves.flatMap((leaf) => itemSchemas(leaf, position));
+      const visited = schemas.length ? visit(schemas, element, tree) : REMOVED;
+      return visited === REMOVED && isTuple ? null : visited;
+    })
+    .filter((visited) => visited !== REMOVED);
 };
 
 /**
@@ -222,11 +218,8 @@ const fieldSchemas = (leaf: SchemaNode, key: string): readonly unknown[] => {
 
 /** A pattern of `patternProperties`, compiled once in unicode mode, as TypeBox compiles it to check a value. */
 const compiled = (pattern: string): RegExp => {
-  let expression = patterns.get(pattern);
-  if (!expression) {
-    expression = new RegExp(pattern, 'u');
-    patterns.set(pattern, expression);
-  }
+  const expression = patterns.get(pattern) ?? new RegExp(pattern, 'u');
+  patterns.set(pattern, expression);
   return expression;
 };
 
@@ -236,15 +229,11 @@ const visitObject = (
   fields: Readonly<Record<string, unknown>>,
   tree: SchemaTree
 ): Record<string, unknown> => {
-  const kept: [string, unknown][] = [];
-  for (const [key, field] of Object.entries(fields)) {
+  const visited = Object.entries(fields).map(([key, field]) => {
     const schemas = leaves.flatMap((leaf) => fieldSchemas(leaf, key));
-    const visited = schemas.length ? visit(schemas, field, tree) : REMOVED;
-    if (visited !== REMOVED) {
-      kept.push([key, visited]);
-    }
-  }
-  return Object.fromEntries(kept);
+    return [key, schemas.length ? visit(schemas, field, tree) : REMOVED] as const;
+  });
+  return Object.fromEntries(visited.filter(([, field]) => field !== REMOVED));
 };
 
 /**

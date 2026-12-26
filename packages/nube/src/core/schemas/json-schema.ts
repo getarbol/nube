@@ -7,9 +7,8 @@ export type { StaticDecode } from 'typebox';
 export type { StaticEncode } from 'typebox';
 
 /**
- * A schema's JSON Schema keywords, as Nube reads them to publish, route and check a contract. TypeBox 1.x
- * types a schema without its options, so a service reads one through this view:
- * `(schema as SchemaKeywords).pattern`.
+ * A schema's JSON Schema keywords, as Nube reads them to publish, route and check a contract. TypeBox 1.x types a
+ * schema without its options, so a service reads one through this view: `(schema as SchemaKeywords).pattern`.
  *
  * @see https://json-schema.org/understanding-json-schema/keywords
  */

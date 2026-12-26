@@ -1,10 +1,7 @@
 import type { AccessHolder } from '../core/execution/access-check';
 /**
- * WorkOS for a project's tests: an organization,
- * its callers, its accounts and what Fine-Grained
- * Authorization decides. The project's own
- * `verifier.ts` and `policy.ts` read signed tokens;
- * only what WorkOS holds is invented.
+ * WorkOS for a project's tests: an organization, its callers, its accounts and what Fine-Grained Authorization
+ * decides. The project's own `verifier.ts` and `policy.ts` read signed tokens; only what WorkOS holds is invented.
  */
 import type { ResourceName } from '../core/execution/policy';
 import type { Claims } from '../core/identity/principal';

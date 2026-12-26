@@ -159,20 +159,15 @@ const thrownErrors = new WeakMap<
   Readonly<Record<string, (data?: unknown) => OperationError>>
 >();
 /** The errors of a catalog by code, each building one with the data its code declares. */
-const errorsOf = (catalog: ErrorCatalog) => {
-  const known = thrownErrors.get(catalog);
-  if (known) {
-    return known;
-  }
-  const factories = catalog as unknown as Record<string, { create: (data?: unknown) => Failure }>;
-  const builders = Object.entries(catalog.definitions).flatMap(([name, { code }]) => {
-    const factory = factories[name];
-    return factory ? [[code, (data?: unknown) => new OperationError(factory.create(data))] as const] : [];
+const errorsOf = (catalog: ErrorCatalog) =>
+  thrownErrors.getOrInsertComputed(catalog, () => {
+    const factories = catalog as unknown as Record<string, { create: (data?: unknown) => Failure }>;
+    const builders = Object.entries(catalog.definitions).flatMap(([name, { code }]) => {
+      const factory = factories[name];
+      return factory ? [[code, (data?: unknown) => new OperationError(factory.create(data))] as const] : [];
+    });
+    return Object.freeze(Object.fromEntries(builders));
   });
-  const errors = Object.freeze(Object.fromEntries(builders));
-  thrownErrors.set(catalog, errors);
-  return errors;
-};
 
 /** What project code answers, or the catalog error it threw. Anything else it throws is unexpected and goes on. */
 const answerOf = async <T>(project: () => T | Promise<T>): Promise<T | OperationError> => {

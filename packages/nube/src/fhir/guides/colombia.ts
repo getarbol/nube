@@ -28,7 +28,8 @@ import type { DocumentGuide } from './document';
 import { defineExtension } from './extension';
 import type { ExtensionProfile } from './extension';
 import { defineProfile } from './profile';
-import type { Codes, Profile } from './profile';
+import type { Profile } from './profile';
+import type { Codes } from './rules';
 
 /** What the guide names in another way than HL7 and WHO do. */
 const renames = {

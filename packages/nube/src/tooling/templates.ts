@@ -58,16 +58,11 @@ export const formatJson = (value: unknown, indent = '', key = ''): string => {
 };
 
 /** Every template file of a layer, by the path it takes in the project. */
-const templateFiles = (template: string): Map<string, string> => {
-  const files = new Map<string, string>();
-  for (const file of readdirSync(template, { recursive: true, withFileTypes: true })) {
-    if (file.isFile() && file.name.endsWith('.template')) {
-      const source = resolve(file.parentPath, file.name);
-      files.set(relative(template, source).replace(/\.template$/, ''), source);
-    }
-  }
-  return files;
-};
+const templateFiles = (template: string): (readonly [path: string, source: string])[] =>
+  readdirSync(template, { recursive: true, withFileTypes: true })
+    .filter((file) => file.isFile() && file.name.endsWith('.template'))
+    .map((file) => resolve(file.parentPath, file.name))
+    .map((source) => [relative(template, source).replace(/\.template$/, ''), source]);
 
 /** A template's text with each placeholder replaced by what it stands for. */
 const filledTemplate = (text: string, placeholders: Readonly<Record<string, string>>): string => {

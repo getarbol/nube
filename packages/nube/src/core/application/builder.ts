@@ -1,7 +1,6 @@
 /**
- * The fluent builder. `nube()` starts an application, `.derive()` and `.use()` prepare each call,
- * route and tool declarations bind to that base, `.mount()` composes their resource modules, and
- * `.build()` checks the result.
+ * The fluent builder. `nube()` starts an application, `.derive()` and `.use()` prepare each call, route and tool
+ * declarations bind to that base, `.mount()` composes their resource modules, and `.build()` checks the result.
  */
 import type { TSchema } from 'typebox';
 
@@ -24,10 +23,7 @@ import type {
   Intersection,
 } from './manifest';
 
-/**
- * What `nube()` takes: the application without its operations, context and middleware, which the builder
- * adds.
- */
+/** What `nube()` takes: the application without its operations, context and middleware, which the builder adds. */
 export type ApplicationConfiguration<E> = Omit<
   AppManifest<E, Invocation<E>, Record<never, never>>,
   'context' | 'operations' | 'middleware'

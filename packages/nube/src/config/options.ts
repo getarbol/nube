@@ -215,9 +215,8 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
 export type EnvironmentOptions = Partial<Omit<NubeOptions, 'name' | 'namespace' | 'environments'>>;
 
 /**
- * The Worker's observability, on by default: Workers Logs with invocation logs, which index Nube's
- * `nube.*` lines, Workers traces, whose spans Nube names, and Workers Issues, which groups failures; query
- * strings are redacted.
+ * The Worker's observability, on by default: Workers Logs with invocation logs, which index Nube's `nube.*` lines,
+ * Workers traces, whose spans Nube names, and Workers Issues, which groups failures; query strings are redacted.
  */
 const observability = (
   own: WorkerConfig['observability'] = {}

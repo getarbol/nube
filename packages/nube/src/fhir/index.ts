@@ -1,7 +1,6 @@
 /**
  * `@arbol-ai/nube/fhir`: HL7 FHIR R4 as schemas, each with its type; codes, units and diagnoses; and the documents of
- * Colombia and the United States.
- * It needs no Worker runtime.
+ * Colombia and the United States. It needs no Worker runtime.
  *
  * @see [docs/guides/fhir.md](https://github.com/getarbol/nube/blob/main/docs/guides/fhir.md)
  */
@@ -19,11 +18,13 @@ export {
 export type { KnownOrganization } from './people';
 export { ColombianDocumentType, UsDocumentType } from '../core/schemas/documents';
 export { defineDocument } from './guides/document';
-export type { DocumentGuide, DocumentParts, EmptyReason } from './guides/document';
+export type { DocumentGuide, DocumentParts } from './guides/document';
 export { defineExtension } from './guides/extension';
 export type { ExtensionProfile } from './guides/extension';
 export { defineProfile } from './guides/profile';
-export type { DocumentRules, ElementRule, Profile, ProfileRules, Written } from './guides/profile';
+export type { Profile, Written } from './guides/profile';
+export type { DocumentRules, ElementRule, ProfileRules } from './guides/rules';
+export type { EmptyReason } from './guides/section';
 export { readResource } from './read-resource';
 export type { KnownResource } from './read-resource';
 export { readObservedValue } from './observed-value';

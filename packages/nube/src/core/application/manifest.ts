@@ -361,10 +361,7 @@ export interface McpConfiguration<Env = unknown> {
   instructions?: string;
   /** Markdown usage guides, each served as a resource and as a prompt. */
   guides?: readonly McpGuide[];
-  /**
-   * Agent Skills served through the MCP Skills extension as `skill://<name>/SKILL.md`, the same for every
-   * caller.
-   */
+  /** Agent Skills served through the MCP Skills extension as `skill://<name>/SKILL.md`, the same for every caller. */
   skills?: readonly McpSkill[];
   /**
    * An R2 binding with more skills, each a folder `<name>/SKILL.md` beside the files it names, which change without a
@@ -397,10 +394,7 @@ interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationSha
    */
   groups?: Readonly<Record<string, string>>;
 
-  /**
-   * The service's version: OpenAPI `info.version`, the MCP server version and the `version` that `/health`
-   * reports.
-   */
+  /** The service's version: OpenAPI `info.version`, the MCP server version and the `version` that `/health` reports. */
   version: string;
   /** The service's production HTTPS origin, which its documents and its tokens' audience name. */
   origin: string;

@@ -29,7 +29,8 @@ import type { DocumentGuide } from './document';
 import { defineExtension } from './extension';
 import type { ExtensionProfile } from './extension';
 import { defineProfile, VitalSigns } from './profile';
-import type { Codes, Profile } from './profile';
+import type { Profile } from './profile';
+import type { Codes } from './rules';
 
 /** The extension `note`: http://hl7.org/fhir/StructureDefinition/note. */
 export const ExtensionNote: ExtensionProfile = defineExtension({

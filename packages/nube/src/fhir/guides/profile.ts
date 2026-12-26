@@ -1,69 +1,11 @@
-/** Writes a resource as a guide asks for it. A guide is data, of scripts/generate-guides.ts. Nothing is made up. */
-import type { Composition, Observation, Resource as AnyResource } from '../r4/index';
-import type { ResourceType } from '../resource';
-
-/** The codes a guide closes an element to, each with the name it gives it. */
-export type Codes = readonly (readonly [code: string, display: string])[];
-
-/** What a guide asks of an element, beyond what FHIR does. */
-export interface ElementRule {
-  /** The rule this one adds to: that of an extension, wherever it goes. */
-  readonly from?: ElementRule;
-  /** Whether it is a list. */
-  readonly list?: true;
-  /** How many it has at least. */
-  readonly min?: number;
-  /** How many it has at most. None, with 0. */
-  readonly max?: number;
-  /** The one value it takes, or what its value has at least. */
-  readonly only?: unknown;
-  /** The codes it takes. */
-  readonly codes?: Codes;
-  /** The profiles, or the types, of the resources it may point to. */
-  readonly targets?: readonly string[];
-  /** The types a choice takes, such as `DateTime` of `onset[x]`. */
-  readonly types?: readonly string[];
-  /** What it asks of its own fields. */
-  readonly parts?: Readonly<Record<string, ElementRule>>;
-  /** The kinds of value a list has, by the name the guide gives each. */
-  readonly slices?: Readonly<Record<string, ElementRule>>;
-  /** Whether the list takes no other kind. */
-  readonly closed?: true;
-  /** Whether it changes what the rest means, as HL7 says of `clinicalStatus` or `doNotPerform`: without it, a resource says another thing. */
-  readonly modifies?: true;
-}
-
-/** What a guide asks of one type of resource. */
-export interface ProfileRules<R extends AnyResource = AnyResource> {
-  /** The name the guide gives it. */
-  readonly name: string;
-  /** The type of resource it is about. */
-  readonly resourceType: R['resourceType'];
-  /** Its address, which a resource says in `meta.profile`. */
-  readonly url: string;
-  /** What the guide names in another way than HL7 and WHO do. */
-  readonly renames?: Readonly<Record<string, string>>;
-  /** What it asks of each field. */
-  readonly parts: Readonly<Record<string, ElementRule>>;
-}
-
-/** What a guide asks of a document. */
-export interface DocumentRules {
-  /** The name of the document. */
-  readonly name: string;
-  /** How it writes its first page: who, when, and its sections. */
-  readonly composition: ProfileRules<Composition>;
-  /** How it writes each resource, or the types it takes as they are. */
-  readonly profiles: readonly (ProfileRules | ResourceType)[];
-  /** The profiles of which it always has a resource. */
-  readonly required: readonly string[];
-  /** Whether it takes no other resource. */
-  readonly closed?: true;
-  /** The section of the conditions that are over, when it has one. */
-  readonly past?: string;
-  /** Where its number is from, in `Bundle.identifier.system`. */
-  readonly identifierSystem?: string;
-}
+/** Writes a resource as a guide asks for it. Nothing is made up: what nobody said is in `missing`. */
+import type { Observation, Resource as AnyResource } from '../r4/index';
+import { agreement, DISAGREES, sliceFor } from './agreement';
+import { fixedList, fixedValue, withFixed, withNames } from './fixed';
+import { isObject, partsOf, slicesOf, WORDING } from './rules';
+import type { ElementRule, Fields, ProfileRules } from './rules';
+import { pathsOf, when } from './step';
+import type { Step } from './step';
 
 /** A resource, or a whole document, as `write` gives it. */
 export interface Written<R extends AnyResource> {
@@ -77,34 +19,28 @@ export interface Written<R extends AnyResource> {
   /** What was said and the guide has no place for: `Patient.telecom`, or a whole resource of a document. It is not in the answer. */
   leftOut: string[];
 }
+
 /** A resource as a guide asks for it, such as `PatientRDA`. Each guide has its own entry: `@arbol-ai/nube/fhir/colombia`. */
 export interface Profile<R extends AnyResource = AnyResource> extends ProfileRules<R> {
   /** The resource as the guide asks for it: `PatientRDA.write(patient)`. The one given is not changed. */
   readonly write: (resource: R) => Written<R>;
 }
 
-type Fields = Record<string, unknown>;
-type Named = readonly [name: string, rule: ElementRule];
-interface Report {
-  readonly missing: string[];
-  readonly leftOut: string[];
-  /** The values in `leftOut` without which the resource means another thing. */
-  readonly changed: string[];
+/** The object a field is of, its rule and its place. */
+interface Owner {
+  readonly rule: ElementRule;
+  readonly said: Fields;
+  readonly path: string;
 }
 
 const HL7 = 'http://hl7.org/fhir/';
 const ABSENT = `${HL7}StructureDefinition/data-absent-reason`;
-/** The fields that say how a guide words a thing, and nothing of the patient: the guide's own words take their place. */
-const WORDING = new Set(['id', 'display', 'title']);
-/** The fields that say whose a code is, what it is called and what is pointed to. */
-const NAMING = new Set(['system', 'display', 'reference']);
-/** Those that are the whole of what holds them. */
-const HOLDERS = new Set(['coding', 'reference']);
+const NOTHING: Step<Fields> = { said: {}, notes: [] };
 
-const isObject = (said: unknown): said is Fields =>
-  typeof said === 'object' && said !== null && !Array.isArray(said);
 const isBlank = (said: unknown): boolean =>
   said === undefined || (typeof said === 'object' && said !== null && Object.keys(said).length === 0);
+const withoutBlanks = (said: Fields): Fields =>
+  Object.fromEntries(Object.entries(said).filter(([, held]) => !isBlank(held)));
 /** Whether nothing is said, or only why it is not known, as `readResource` marks what a source left blank. */
 const isUnsaid = (said: unknown): boolean => {
   if (Array.isArray(said)) {
@@ -116,345 +52,238 @@ const isUnsaid = (said: unknown): boolean => {
   const { extension = [], ...others } = said;
   return isBlank(others) && [extension].flat().every((one) => isObject(one) && one['url'] === ABSENT);
 };
-
-/** A rule with what the one it starts from asks for. */
-const wholeRule = ({ from, ...rule }: ElementRule): ElementRule => {
-  if (!from) {
-    return rule;
-  }
-  const start = wholeRule(from);
-  return { ...start, ...rule, parts: { ...start.parts, ...rule.parts } };
-};
-const partsOf = (rule: ElementRule): Named[] =>
-  Object.entries(rule.parts ?? {}).map(([name, part]) => [name, wholeRule(part)]);
-/** The kinds of value a list has, each with its whole rule. */
-export const slicesOf = (rule: ElementRule): Named[] =>
-  Object.entries(rule.slices ?? {}).map(([name, slice]) => [name, wholeRule(slice)]);
-
-/** Whether a value has all that a guide fixes for it, but for how it words it. */
-const holds = (said: unknown, only: unknown): boolean => {
-  if (Array.isArray(only)) {
-    return Array.isArray(said) && only.every((one) => said.some((other) => holds(other, one)));
-  }
-  return isObject(only)
-    ? isObject(said) &&
-        Object.entries(only).every(([name, one]) => WORDING.has(name) || holds(said[name], one))
-    : said === only;
-};
-/** The codes a value says: its own, that of a `Coding`, or those of a `CodeableConcept`. */
-const codesIn = (said: unknown): unknown[] => {
-  if (!isObject(said)) {
-    return [said];
-  }
-  return Array.isArray(said['coding']) ? said['coding'].flatMap(codesIn) : [said['code']];
-};
-const hasCode = (codes: Codes, said: unknown): boolean =>
-  codesIn(said).some((code) => codes.some(([known]) => known === code));
-
-const DISAGREES = -1;
-/** The sum of how much some values agree, or -1 when one disagrees. */
-const together = (agreed: readonly number[]): number =>
-  agreed.includes(DISAGREES) ? DISAGREES : agreed.reduce((sum, one) => sum + one, 0);
-
-const agreedWhen = (isSaid: boolean): number => (isSaid ? 1 : DISAGREES);
-
-/** How much of what a rule fixes a value says too, or -1 when it says another thing. */
-const agreement = (rule: ElementRule, said: unknown): number =>
-  together([
-    rule.only === undefined ? 0 : agreedWhen(holds(said, rule.only)),
-    rule.codes ? agreedWhen(hasCode(rule.codes, said)) : 0,
-    ...(isObject(said) ? partsOf(rule).map(([name, part]) => fieldAgreement(name, part, said)) : []),
-  ]);
-/** The same of a field of a value. */
-const fieldAgreement = (name: string, part: ElementRule, said: Fields): number => {
-  const held = said[name];
-  if (held === undefined) {
-    // Nobody knows whose a code without its system is, and an extension is known by its address.
-    const isUnknown = part.only !== undefined && part.min !== undefined;
-    return isUnknown && (name === 'url' || (name === 'system' && 'code' in said)) ? DISAGREES : 0;
-  }
-  if (part.max === 0 || WORDING.has(name)) {
-    return 0;
-  }
-  return part.list ? listAgreement(part, held) : agreement(part, held);
-};
-/** The same of a list, which agrees when one of its values does. */
-const listAgreement = (rule: ElementRule, said: unknown): number => {
-  const slices = slicesOf(rule).map(([, slice]) => slice);
-  const kinds = slices.length > 0 ? slices : [{ ...rule, slices: {} }];
-  const agreed = [said].flat().map((one) => Math.max(...kinds.map((kind) => agreement(kind, one))));
-  const takesOthers = agreed.length === 0 || (slices.length > 0 && !rule.closed);
-  return Math.max(...agreed, takesOthers ? 0 : DISAGREES);
-};
-/** How much of what a profile fixes a resource says too, or -1 when it says another thing. */
-export const agreementWith = ({ parts }: ProfileRules, resource: AnyResource): number =>
-  agreement({ parts }, resource);
-
-/** The kind of a list that a value is of: of those it does not contradict, the one it says most of. */
-export const sliceFor = (slices: readonly Named[], said: unknown): Named | undefined => {
-  let best: Named | undefined;
-  let most = DISAGREES;
-  for (const named of slices) {
-    const agreed = agreement(named[1], said);
-    if (agreed > most) {
-      [best, most] = [named, agreed];
-    }
-  }
-  return best;
-};
-
-/** The value of an element for which a guide leaves one alone, such as the type of a document, and `undefined` otherwise. */
-const fixedValue = ({ only, parts }: ElementRule): unknown => {
-  if (only !== undefined) {
-    return only;
-  }
-  // A code goes with its system and its name, also when the guide only says which they are.
-  const asked = partsOf({ parts: parts ?? {} }).filter(
-    ([name, { min, only: one }]) => min || name === 'coding' || (NAMING.has(name) && one !== undefined)
-  );
-  // A section is what it holds, and not its title.
-  if (parts?.['entry'] || asked.every(([name, { min }]) => !min && !HOLDERS.has(name))) {
-    return undefined;
-  }
-  const fields = asked.map(([name, part]) => [name, part.list ? fixedList(part) : fixedValue(part)] as const);
-  return fields.some(([, fixed]) => fixed === undefined) ? undefined : Object.fromEntries(fields);
-};
-const fixedList = (rule: ElementRule): unknown[] | undefined => {
-  const slices = slicesOf(rule).flatMap(([, slice]) => (slice.min ? [slice] : []));
-  const fixed = (slices.length > 0 ? slices : [{ ...rule, slices: {} }]).map(fixedValue);
-  return fixed.includes(undefined) ? undefined : fixed;
-};
-
-/** A value with what a guide fixes for it, in the guide's words. */
-const withFixed = (said: unknown, only: unknown): unknown => {
-  if (Array.isArray(only) && Array.isArray(said)) {
-    return said.map((one) => withFixed(one, only.find((other) => holds(one, other)) ?? {}));
-  }
-  if (!isObject(only) || !isObject(said)) {
-    return only;
-  }
-  const fixed = Object.entries(only).map(([name, one]) => [name, withFixed(said[name], one)]);
-  return { ...said, ...Object.fromEntries(fixed) };
-};
-/** A value with the names a guide gives its codes. */
-const withNames = (codes: Codes, said: unknown): unknown => {
-  if (!isObject(said)) {
-    return said;
-  }
-  if (Array.isArray(said['coding'])) {
-    return { ...said, coding: said['coding'].map((one) => withNames(codes, one)) };
-  }
-  const known = codes.find(([code]) => code === said['code']);
-  // A `Quantity` has a code too, that of its unit, and no name for it.
-  return known && !('value' in said) ? { ...said, display: known[1] } : said;
-};
 /** Whether a value goes whole or not at all: a code without its system, or an extension without its address, says nothing. */
 const isWhole = ({ only, codes, parts }: ElementRule): boolean =>
   [only, codes, parts?.['system']?.only, parts?.['url']?.only].some((fixed) => fixed !== undefined);
 
+/** An object with each field as its rule asks. */
+const writeFields = (rule: ElementRule, said: Fields, path: string): Step<Fields> => {
+  const fields = partsOf(rule).map(([name, part]) => writeField(name, part, { rule, said, path }));
+  return {
+    said: withoutBlanks(Object.assign({}, said, ...fields.map((field) => field.said))),
+    notes: fields.flatMap(({ notes }) => notes),
+  };
+};
+
+/** What a rule makes of a field: the fields it changes, by name. */
+const writeField = (name: string, part: ElementRule, owner: Owner): Step<Fields> => {
+  if (name.endsWith('[x]')) {
+    return writeChoice(name.replace('[x]', ''), part, owner);
+  }
+  if (part.max === 0) {
+    return leaveOut([name, `_${name}`], part, owner);
+  }
+  if (name.startsWith('_')) {
+    return writeBeside(name, part, owner);
+  }
+  if (WORDING.has(name) && part.only !== undefined) {
+    // An id is only for a guide that asks for one, or a resource that has it.
+    const isAsked = name !== 'id' || part.min !== undefined || owner.said[name] !== undefined;
+    return isAsked ? { said: { [name]: part.only }, notes: [] } : NOTHING;
+  }
+  const rule = name === 'system' ? { ...part, min: 1 } : part;
+  const { said, notes } = writeElement(rule, owner.said[name], `${owner.path}.${name}`);
+  return { said: { [name]: said }, notes };
+};
+
+/** Fields the guide has no place for. */
+const leaveOut = (
+  names: readonly string[],
+  { modifies }: ElementRule,
+  { said, path }: Owner
+): Step<Fields> => {
+  const held = names.filter((name) => Object.hasOwn(said, name));
+  const changes = (name: string): boolean =>
+    modifies === true && !name.startsWith('_') && !isUnsaid(said[name]) && said[name] !== false;
+  return {
+    said: Object.fromEntries(held.map((name) => [name, undefined])),
+    notes: held.flatMap((name) => [
+      ...when(changes(name), ['changed', `${path}.${name}`]),
+      ['leftOut', `${path}.${name}`] as const,
+    ]),
+  };
+};
+
+/** The extensions of a primitive value: those of `gender` are in `_gender`, and only a value that is there needs them. */
+const writeBeside = (name: string, part: ElementRule, owner: Owner): Step<Fields> => {
+  const beside = name.slice(1);
+  const rule = owner.rule.parts?.[beside];
+  const written = rule ? writeField(beside, rule, owner).said : {};
+  const held = owner.said[name];
+  if (isBlank({ ...owner.said, ...written }[beside]) && isBlank(held)) {
+    return NOTHING;
+  }
+  const { said, notes } = writeFields(part, isObject(held) ? held : {}, `${owner.path}.${beside}`);
+  return { said: { [name]: said }, notes };
+};
+
+/** A choice, whose field has the name of its type: `onsetDateTime` is of `onset[x]`. */
+const writeChoice = (start: string, rule: ElementRule, owner: Owner): Step<Fields> => {
+  const { min = 0, max, types } = rule;
+  const choice = new RegExp(`^_?${start}([A-Z].*)$`, 'u');
+  const said = Object.keys(owner.said).filter((field) => choice.test(field));
+  const isTaken = (field: string): boolean =>
+    max !== 0 && types?.includes(choice.exec(field)?.[1] ?? '') !== false;
+  const refused = leaveOut(
+    said.filter((field) => !isTaken(field)),
+    rule,
+    owner
+  );
+  const isMissing = min > 0 && !said.some((field) => !field.startsWith('_') && isTaken(field));
+  return {
+    ...refused,
+    notes: [...refused.notes, ...when(isMissing, ['missing', `${owner.path}.${start}[x]`])],
+  };
+};
+
+/** The value of a field, or its list. */
+const writeElement = (rule: ElementRule, said: unknown, path: string): Step => {
+  const { list, min = 0, modifies } = rule;
+  if (isUnsaid(said)) {
+    const unsaid = list && min > 0 ? writeList(rule, [], path) : writeUnsaid(rule, path);
+    return isBlank(unsaid.said) ? { ...unsaid, said } : unsaid;
+  }
+  const written = list ? writeList(rule, [said].flat(), path) : writeOne(rule, said, path);
+  if (!isBlank(written.said)) {
+    return written;
+  }
+  // It says another thing than the guide takes, and the guide's own value would be a lie.
+  const lost = modifies ? when(true, ['changed', path]) : when(min > 0 && !list, ['missing', path]);
+  return { ...written, notes: [...written.notes, ...lost] };
+};
+
+/** An element that nobody said: what the guide fixes for it, unless it changes the meaning of the rest. */
+const writeUnsaid = (rule: ElementRule, path: string): Step => {
+  if (!rule.min || rule.list) {
+    return { said: undefined, notes: [] };
+  }
+  const only = rule.modifies ? undefined : fixedValue(rule);
+  return { said: only, notes: when(only === undefined, ['missing', path]) };
+};
+
+/** One value, or nothing when the guide has no place for it. */
+const writeOne = (rule: ElementRule, said: unknown, path: string): Step => {
+  if (isWhole(rule) && agreement(rule, said) === DISAGREES) {
+    return { said: undefined, notes: [['leftOut', path]] };
+  }
+  const fixed = rule.only === undefined ? said : withFixed(said, rule.only);
+  const named = rule.codes ? withNames(rule.codes, fixed) : fixed;
+  return isObject(named) && rule.parts ? writeFields(rule, named, path) : { said: named, notes: [] };
+};
+
+/** A value of a list, and the kind it is of. */
+interface Kept extends Step {
+  readonly kind: string;
+}
+const countOf = (kept: readonly Kept[], kind: string): number =>
+  kept.filter((one) => one.kind === kind && !isBlank(one.said)).length;
+
+/** The values of a list, each as the kind it is of. A kind takes as many as the guide says. */
+const keptOf = (rule: ElementRule, said: readonly unknown[], path: string): Kept[] => {
+  const { slices: _, ...any } = rule;
+  const slices = slicesOf(rule);
+  const kept: Kept[] = [];
+  for (const [index, one] of said.entries()) {
+    const free = slices.filter(([kind, { max = Infinity }]) => countOf(kept, kind) < max);
+    const [kind = '', slice] = sliceFor(free, one) ?? [];
+    const place = slice ? `${path}:${kind}` : `${path}[${index}]`;
+    const isRefused = !slice && slices.length > 0 && rule.closed;
+    const written: Step = isRefused
+      ? { said: undefined, notes: [['leftOut', place]] }
+      : writeOne(slice ?? any, one, place);
+    kept.push({ kind, ...written });
+  }
+  return kept;
+};
+
 /** What a list still lacks, by its place: with its value when the guide leaves one alone. */
 const lackedBy = (
   rule: ElementRule,
-  counts: Map<string, number>,
-  isSaid: boolean,
+  kept: readonly Kept[],
   path: string
-): [string, unknown][] => {
-  const slices = slicesOf(rule).filter(([name, { min = 0 }]) => (counts.get(name) ?? 0) < min);
+): [path: string, only: unknown][] => {
+  const slices = slicesOf(rule).filter(([kind, { min = 0 }]) => countOf(kept, kind) < min);
   if (slices.length > 0) {
-    return slices.map(([name, slice]) => [`${path}:${name}`, fixedValue(slice)]);
+    return slices.map(([kind, slice]) => [`${path}:${kind}`, fixedValue(slice)]);
   }
-  const count = [...counts.values()].reduce((sum, one) => sum + one, 0);
-  if (count >= (rule.min ?? 0)) {
+  if (kept.filter(({ said }) => !isBlank(said)).length >= (rule.min ?? 0)) {
     return [];
   }
-  const only = isSaid ? undefined : fixedList(rule);
+  const only = kept.length > 0 ? undefined : fixedList(rule);
   return (only ?? [undefined]).map((one) => [path, one]);
 };
 
-/** Writes the fields of a value as the rules of a profile ask, and reports what it lacks and what has no place. */
-const writerOf = ({ missing, leftOut, changed }: Report) => {
-  const writeParts = (rule: ElementRule, said: Fields, path: string): Fields => {
-    const fields = new Map(Object.entries(said));
-    for (const [name, part] of partsOf(rule)) {
-      writePart(fields, name, part, path);
-    }
-    return Object.fromEntries([...fields].filter(([, held]) => !isBlank(held)));
+const writeList = (rule: ElementRule, said: readonly unknown[], path: string): Step<unknown[]> => {
+  const { max = Infinity } = rule;
+  const kept = keptOf(rule, said, path);
+  const written = kept.map((one) => one.said).filter((one) => !isBlank(one));
+  const lacked = lackedBy(rule, kept, path);
+  return {
+    said: [...written.slice(0, max), ...lacked.map(([, only]) => only).filter((only) => only !== undefined)],
+    notes: [
+      ...kept.flatMap(({ notes }) => notes),
+      ...lacked.flatMap(([place, only]) => when(only === undefined, ['missing', place])),
+      ...written.slice(max).map((_one, index) => ['leftOut', `${path}[${max + index}]`] as const),
+    ],
   };
-
-  /** Takes fields out of a value, and says which of them had something. */
-  const leaveOut = (
-    fields: Map<string, unknown>,
-    names: readonly string[],
-    { modifies }: ElementRule,
-    path: string
-  ): void => {
-    for (const name of names) {
-      const held = fields.get(name);
-      const isSaid = !name.startsWith('_') && !isUnsaid(held) && held !== false;
-      changed.push(...(modifies && isSaid ? [`${path}.${name}`] : []));
-      leftOut.push(...(fields.delete(name) ? [`${path}.${name}`] : []));
-    }
-  };
-
-  /** The extensions of a primitive value: those of `gender` are in `_gender`. */
-  const writeBeside = (fields: Map<string, unknown>, name: string, part: ElementRule, path: string): void => {
-    const owner = name.slice(1);
-    const held = fields.get(name);
-    if (!isBlank(fields.get(owner)) || !isBlank(held)) {
-      fields.set(name, writeParts(part, isObject(held) ? held : {}, `${path}.${owner}`));
-    }
-  };
-
-  const writePart = (fields: Map<string, unknown>, name: string, part: ElementRule, path: string): void => {
-    if (name.endsWith('[x]')) {
-      writeChoice(fields, name.replace('[x]', ''), part, path);
-    } else if (part.max === 0) {
-      leaveOut(fields, [name, `_${name}`], part, path);
-    } else if (name.startsWith('_')) {
-      writeBeside(fields, name, part, path);
-    } else if (WORDING.has(name) && part.only !== undefined) {
-      const isAsked = name !== 'id' || part.min !== undefined || fields.has(name);
-      fields.set(name, isAsked ? part.only : undefined);
-    } else {
-      const rule = name === 'system' ? { ...part, min: 1 } : part;
-      fields.set(name, writeElement(rule, fields.get(name), `${path}.${name}`));
-    }
-  };
-
-  /** A choice, whose field has the name of its type: `onsetDateTime` is of `onset[x]`. */
-  const writeChoice = (
-    fields: Map<string, unknown>,
-    start: string,
-    rule: ElementRule,
-    path: string
-  ): void => {
-    const { min = 0, max, types } = rule;
-    const typeOf = (field: string): string | undefined =>
-      new RegExp(`^_?${start}([A-Z].*)$`, 'u').exec(field)?.[1];
-    const said = [...fields.keys()].filter((field) => typeOf(field) !== undefined);
-    const refused = said.filter((field) => max === 0 || types?.includes(typeOf(field) ?? '') === false);
-    leaveOut(fields, refused, rule, path);
-    if (min > 0 && !said.some((field) => !field.startsWith('_') && fields.has(field))) {
-      missing.push(`${path}.${start}[x]`);
-    }
-  };
-
-  const writeElement = (rule: ElementRule, said: unknown, path: string): unknown => {
-    if (isUnsaid(said)) {
-      const only = rule.list && rule.min ? writeList(rule, [], path) : writeUnsaid(rule, path);
-      return isBlank(only) ? said : only;
-    }
-    const written = rule.list ? writeList(rule, [said].flat(), path) : writeOne(rule, said, path);
-    if (isBlank(written)) {
-      // It says another thing than the guide takes, and the guide's own value would be a lie.
-      changed.push(...(rule.modifies ? [path] : []));
-      missing.push(...(rule.min && !rule.list && !rule.modifies ? [path] : []));
-    }
-    return written;
-  };
-  /** An element that nobody said: what the guide fixes for it, unless it changes the meaning of the rest. */
-  const writeUnsaid = (rule: ElementRule, path: string): unknown => {
-    const only = rule.min && !rule.list && !rule.modifies ? fixedValue(rule) : undefined;
-    if (rule.min && !rule.list && only === undefined) {
-      missing.push(path);
-    }
-    return only;
-  };
-
-  /** One value, or `undefined` when the guide has no place for it. */
-  const writeOne = (rule: ElementRule, said: unknown, path: string): unknown => {
-    if (isWhole(rule) && agreement(rule, said) === DISAGREES) {
-      leftOut.push(path);
-      return undefined;
-    }
-    const fixed = rule.only === undefined ? said : withFixed(said, rule.only);
-    const named = rule.codes ? withNames(rule.codes, fixed) : fixed;
-    return isObject(named) && rule.parts ? writeParts(rule, named, path) : named;
-  };
-
-  const writeList = (rule: ElementRule, said: readonly unknown[], path: string): unknown[] => {
-    const { slices: _, ...any } = rule;
-    const slices = slicesOf(rule);
-    const counts = new Map<string, number>();
-    const written = said.flatMap((one, index) => {
-      const free = slices.filter(([name, { max = Infinity }]) => (counts.get(name) ?? 0) < max);
-      const [name = '', slice] = sliceFor(free, one) ?? [];
-      const place = slice ? `${path}:${name}` : `${path}[${index}]`;
-      if (!slice && slices.length > 0 && rule.closed) {
-        leftOut.push(place);
-        return [];
-      }
-      const asked = writeOne(slice ?? any, one, place);
-      if (isBlank(asked)) {
-        return [];
-      }
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-      return [asked];
-    });
-    const lacked = lackedBy(rule, counts, said.length > 0, path);
-    const { max = Infinity } = rule;
-    missing.push(...lacked.flatMap(([place, only]) => (only === undefined ? [place] : [])));
-    leftOut.push(...written.slice(max).map((_one, index) => `${path}[${max + index}]`));
-    return [...written.slice(0, max), ...lacked.flatMap(([, only]) => (only === undefined ? [] : [only]))];
-  };
-  return { writeParts };
-};
-
-/** Whether a receiver knows an extension: HL7's, the guide's, and those inside another. */
-const isKnownTo = (guide: string, extension: unknown): boolean => {
-  const url = isObject(extension) ? extension['url'] : undefined;
-  return typeof url === 'string' && (!url.includes(':') || url.startsWith(HL7) || url.startsWith(guide));
 };
 
 /** Says a resource in the names of a guide, without the extensions that only its own service knows. */
-export const translatorTo = (
-  { renames = {}, url }: ProfileRules,
-  leftOut: string[]
-): ((said: unknown, path: string) => unknown) => {
+export const inWordsOf = ({ renames = {}, url }: ProfileRules, resource: AnyResource, path: string): Step => {
   const guide = url.slice(0, url.lastIndexOf('/') + 1);
-  const translateField = (name: string, held: unknown, path: string): unknown => {
-    if ((name === 'system' || name === 'url') && typeof held === 'string') {
-      return renames[held] ?? held;
-    }
-    const translated = translate(held, path);
-    if (name !== 'extension' || !Array.isArray(translated)) {
-      return translated;
-    }
-    const isKept = translated.map((one) => isKnownTo(guide, one));
-    leftOut.push(...isKept.flatMap((kept, index) => (kept ? [] : [`${path}[${index}]`])));
-    return translated.filter((_, index) => isKept[index]);
+  const nameOf = (address: string): string => renames[address] ?? address;
+  /** Whether a receiver knows an extension: HL7's, the guide's, and those inside another. */
+  const isKnown = (extension: unknown): boolean => {
+    const address = isObject(extension) ? extension['url'] : undefined;
+    return (
+      typeof address === 'string' &&
+      (!address.includes(':') || [HL7, guide].some((start) => nameOf(address).startsWith(start)))
+    );
   };
-  const translate = (said: unknown, path: string): unknown => {
+  const translate = (said: unknown, name = ''): unknown => {
     if (Array.isArray(said)) {
-      return said.map((one, index) => translate(one, `${path}[${index}]`));
+      return said.filter((one) => name !== 'extension' || isKnown(one)).map((one) => translate(one));
+    }
+    if (isObject(said)) {
+      return withoutBlanks(
+        Object.fromEntries(Object.entries(said).map(([field, held]) => [field, translate(held, field)]))
+      );
+    }
+    return typeof said === 'string' && (name === 'system' || name === 'url') ? nameOf(said) : said;
+  };
+  /** Where the extensions are that only the service knows. */
+  const unknownIn = (said: unknown, place: string, name = ''): string[] => {
+    if (Array.isArray(said)) {
+      const unknown = said.flatMap((one, index) =>
+        name === 'extension' && !isKnown(one) ? [`${place}[${index}]`] : []
+      );
+      return [...said.flatMap((one, index) => unknownIn(one, `${place}[${index}]`)), ...unknown];
     }
     return isObject(said)
-      ? Object.fromEntries(
-          Object.entries(said)
-            .map(([name, held]) => [name, translateField(name, held, `${path}.${name}`)] as const)
-            .filter(([, held]) => !isBlank(held))
-        )
-      : said;
+      ? Object.entries(said).flatMap(([field, held]) => unknownIn(held, `${place}.${field}`, field))
+      : [];
   };
-  return translate;
+  return {
+    said: translate(resource),
+    notes: unknownIn(resource, path).map((place) => ['leftOut', place]),
+  };
 };
 
-/** What `write` answers, with what a document needs to know: whether the resource still means the same. */
-export const profiled = <R extends AnyResource>(
-  profile: ProfileRules<R>,
-  resource: R
-): Report & { resource: R } => {
-  const report: Report = { missing: [], leftOut: [], changed: [] };
+/** A resource by the rules of a profile, with the notes of all that did not go as it was said. */
+export const writeWith = <R extends AnyResource>(profile: ProfileRules<R>, resource: R): Step<R> => {
   const { resourceType, parts, url } = profile;
-  const said = translatorTo(profile, report.leftOut)(resource, resourceType) as Fields;
-  const { id, ...fields } = writerOf(report).writeParts({ parts }, said, resourceType);
-  const written = {
-    resourceType,
-    ...(id === undefined ? {} : { id }),
-    ...fields,
-    meta: { profile: [url] },
+  const words = inWordsOf(profile, resource, resourceType);
+  const { said, notes } = writeFields({ parts }, words.said as Fields, resourceType);
+  const { id, ...fields } = said;
+  return {
+    said: {
+      resourceType,
+      ...(id === undefined ? {} : { id }),
+      ...fields,
+      meta: { profile: [url] },
+    } as unknown as R,
+    notes: [...words.notes, ...notes],
   };
-  return { resource: written as unknown as R, ...report };
 };
 
 /**
@@ -468,8 +297,12 @@ export const defineProfile = <R extends AnyResource>(
 ): Profile<R> => ({
   ...rules,
   write: (resource) => {
-    const { missing, changed, ...written } = profiled(rules, resource);
-    return { ...written, missing: [...missing, ...changed] };
+    const { said, notes } = writeWith(rules, resource);
+    return {
+      resource: said,
+      missing: [...pathsOf(notes, 'missing'), ...pathsOf(notes, 'changed')],
+      leftOut: pathsOf(notes, 'leftOut'),
+    };
   },
 });
 

@@ -310,10 +310,7 @@ export interface HandlerDeclaration<
   readonly handler: (args: HandlerArguments<C, I, X>) => HandlerAnswer<O>;
 }
 
-/**
- * A contract's `meter`: a feature the project lists, and functions of the contract's own output and decoded
- * input.
- */
+/** A contract's `meter`: a feature the project lists, and functions of the contract's own output and decoded input. */
 type ContractMeter<I, O> = OperationMeterInput<
   Static<OutputSchema<O>>,
   StaticDecode<SchemaOf<I>>,

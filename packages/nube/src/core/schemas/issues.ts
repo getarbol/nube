@@ -7,10 +7,7 @@ import { pointerSegments } from './json-schema';
 import { admitsValue, AssertError, MAX_ISSUES, Value } from './typebox';
 import { tellUnions } from './unions';
 
-/**
- * One refused field: a code, a message that names the expectation and never the value, and the path to the
- * field.
- */
+/** One refused field: a code, a message that names the expectation and never the value, and the path to the field. */
 export interface SchemaIssue {
   /** The kind of issue, such as `invalid_input` for a schema mismatch or `custom` for a refinement. */
   code: string;

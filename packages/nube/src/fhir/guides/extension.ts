@@ -1,6 +1,6 @@
 /** An extension of a guide: what only one country asks for, written from what the clinic knows, a code or a text. */
 import type { Extension } from '../extension';
-import type { ElementRule } from './profile';
+import type { ElementRule } from './rules';
 
 /** An extension as a guide asks for it, such as `ExtensionPatientNationality`. */
 export interface ExtensionProfile extends ElementRule {

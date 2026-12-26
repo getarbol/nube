@@ -8,18 +8,14 @@ import { describeError, reportableError } from './diagnostics';
 
 /** Where background work goes: the runtime's `waitUntil`, such as a Worker's ExecutionContext. */
 export interface BackgroundContext {
-  /**
-   * Keeps `promise` running after the response, as a Worker's `ctx.waitUntil` does. Best effort: never
-   * durable.
-   */
+  /** Keeps `promise` running after the response, as a Worker's `ctx.waitUntil` does. Best effort: never durable. */
   waitUntil: (promise: Promise<unknown>) => void;
 }
 /** Where the trace id of Nube's log lines comes from. */
 export interface TelemetryConfig {
   /**
-   * Returns the trace id of the active span. `createWorker` sets it to the span Workers traces, so a project
-   * never sets it; a runtime of its own reads its active span, never a request header, and never generates
-   * one.
+   * Returns the trace id of the active span. `createWorker` sets it to the span Workers traces, so a project never
+   * sets it; a runtime of its own reads its active span, never a request header, and never generates one.
    */
   traceId?: () => string | null;
 }

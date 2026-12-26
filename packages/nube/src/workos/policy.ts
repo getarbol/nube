@@ -88,11 +88,8 @@ const isItself = ({ type, id }: Resource, { organizationId }: Principal): boolea
 /** Asks once per request, however many of its questions need the answer. */
 const oncePerRequest = <E, T>(ask: (context: AccessContext<E>) => Promise<T>) => {
   const answers = new WeakMap<Principal, Promise<T>>();
-  return async (context: AccessContext<E>): Promise<T> => {
-    const answer = answers.get(context.principal) ?? ask(context);
-    answers.set(context.principal, answer);
-    return await answer;
-  };
+  return async (context: AccessContext<E>): Promise<T> =>
+    await answers.getOrInsertComputed(context.principal, () => ask(context));
 };
 
 /** The permission an action is in WorkOS, unless the settings name it otherwise. */

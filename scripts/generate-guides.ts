@@ -552,7 +552,6 @@ export const ${name}: DocumentGuide = defineDocument({ name: '${name}', composit
 const renames = ${JSON.stringify(guide.renames)};`;
   const documents = isNamed(': DocumentGuide');
   const makers = ['defineProfile', ...(isNamed(' VitalSigns,') ? ['VitalSigns'] : [])];
-  const kinds = ['Codes', 'Profile'].filter((name) => isNamed(`: ${name}`));
   return `/**
  * ${guide.about}
  *
@@ -563,8 +562,8 @@ import type { ${[...types].toSorted().join(', ')} } from '../r4/index';
 ${documents ? `import { defineDocument } from './document';\nimport type { DocumentGuide } from './document';\n` : ''}import { defineExtension } from './extension';
 import type { ExtensionProfile } from './extension';
 import { ${makers.join(', ')} } from './profile';
-import type { ${kinds.join(', ')} } from './profile';
-
+import type { Profile } from './profile';
+${isNamed(': Codes') ? `import type { Codes } from './rules';\n` : ''}
 ${[...(guide.renames ? [renames] : []), ...all].join('\n')}
 `;
 };

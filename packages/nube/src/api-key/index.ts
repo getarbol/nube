@@ -12,9 +12,8 @@ export interface ApiKeyOptions<E> {
    */
   prefix?: string;
   /**
-   * Whose key it is: the caller with its scopes, `null` for a key you do not know, or `{ refused: 'revoked' }` to
-   * say why in the log. Throw when you could not find out: that answers `UPSTREAM_UNAVAILABLE`, never
-   * `UNAUTHORIZED`.
+   * Whose key it is: the caller with its scopes, `null` for a key you do not know, or `{ refused: 'revoked' }` to say
+   * why in the log. Throw when you could not find out: that answers `UPSTREAM_UNAVAILABLE`, never `UNAUTHORIZED`.
    */
   verify: (key: string, env: E) => Admitted | Refused | null | Promise<Admitted | Refused | null>;
   /**

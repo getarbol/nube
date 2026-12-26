@@ -105,26 +105,21 @@ const withOwnExports = <E>(own: WorkerOptions<E>['own']): ((env: E) => E) => {
   }
   const completed = new WeakMap<object, E>();
   const exported = own.exports as Record<string, unknown>;
-  return (env) => {
-    const known = completed.get(env as object);
-    if (known) {
-      return known;
-    }
-    const bound = Object.entries(own.bindings).map(([key, binding]) => {
-      if ('missing' in binding) {
-        return [key, missingBinding(binding.missing)];
-      }
-      const { exportName, props } = binding;
-      const target = exported[exportName];
-      if (target === undefined) {
-        throw new TypeError(`${key}: the Worker exports no ${exportName}.`);
-      }
-      return [key, props ? (target as (options: { props: object }) => unknown)({ props }) : target];
+  return (env) =>
+    completed.getOrInsertComputed(env as object, () => {
+      const bound = Object.entries(own.bindings).map(([key, binding]) => {
+        if ('missing' in binding) {
+          return [key, missingBinding(binding.missing)];
+        }
+        const { exportName, props } = binding;
+        const target = exported[exportName];
+        if (target === undefined) {
+          throw new TypeError(`${key}: the Worker exports no ${exportName}.`);
+        }
+        return [key, props ? (target as (options: { props: object }) => unknown)({ props }) : target];
+      });
+      return { ...env, ...Object.fromEntries(bound) } as E;
     });
-    const complete = { ...env, ...Object.fromEntries(bound) } as E;
-    completed.set(env as object, complete);
-    return complete;
-  };
 };
 
 /** What an event's span is named after, in constant words: its schedule or its queue, never a message or an address. */

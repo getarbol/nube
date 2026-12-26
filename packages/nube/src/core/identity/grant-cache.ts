@@ -70,11 +70,8 @@ const answerUnderWay = async (grants: Grants, digest: string): Promise<Admitted 
 export const createGrantCache = () => {
   const environments = new WeakMap<object, Grants>();
 
-  const grantsOf = (env: object): Grants => {
-    const grants = environments.get(env) ?? { kept: new Map(), asking: new Map() };
-    environments.set(env, grants);
-    return grants;
-  };
+  const grantsOf = (env: object): Grants =>
+    environments.getOrInsertComputed(env, () => ({ kept: new Map(), asking: new Map() }));
 
   const keep = ({ kept }: Grants, digest: string, grant: Admitted, cacheTtlMs: number) => {
     const expiry = grant.claims?.exp;

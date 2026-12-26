@@ -8,11 +8,7 @@
  * check, never through a function, so the bundler drops the check.
  */
 export type BuiltWorker = { NUBE_APPLICATION_CHECKED?: boolean };
-/**
- * The type of a mistake, whose name says what to
- * write: an editor underlines the mistake and shows
- * the sentence.
- */
+/** The type of a mistake, whose name says what to write: an editor underlines the mistake and shows the sentence. */
 // oxlint-disable-next-line typescript/consistent-indexed-object-style -- the compiler would print the `Record`, not this name.
 export type Mistake<Sentence extends string> = { readonly [S in Sentence]: never };
 /**

@@ -200,10 +200,7 @@ const resolveEnabled = async <E>(
   return enabled;
 };
 
-/**
- * The features of one request's organization, as `features` (the object `defineFeatures` returned) answers
- * them.
- */
+/** The features of one request's organization, as `features` (the object `defineFeatures` returned) answers them. */
 export const featureAccess = <E>(
   features: unknown,
   request: AskingCaller<E>,

@@ -40,26 +40,20 @@ type ToolOperation = OperationShape & { mcp: NonNullable<OperationShape['mcp']> 
 const definitions = new WeakMap<OperationShape, Tool>();
 
 /** The tool an operation lists as. */
-const toolDefinition = (op: ToolOperation): Tool => {
-  let tool = definitions.get(op);
-  if (!tool) {
-    tool = {
-      name: op.mcp.name,
-      title: op.title,
-      description: op.description,
-      inputSchema: toolInputSchema(op.input),
-      outputSchema: toolOutputSchema(op.output),
-      annotations: {
-        readOnlyHint: op.effect === 'read',
-        destructiveHint: op.effect === 'delete',
-        idempotentHint: op.mcp.idempotent,
-        openWorldHint: mcpOpenWorld(op.mcp),
-      },
-    };
-    definitions.set(op, tool);
-  }
-  return tool;
-};
+const toolDefinition = (op: ToolOperation): Tool =>
+  definitions.getOrInsertComputed(op, () => ({
+    name: op.mcp.name,
+    title: op.title,
+    description: op.description,
+    inputSchema: toolInputSchema(op.input),
+    outputSchema: toolOutputSchema(op.output),
+    annotations: {
+      readOnlyHint: op.effect === 'read',
+      destructiveHint: op.effect === 'delete',
+      idempotentHint: op.mcp.idempotent,
+      openWorldHint: mcpOpenWorld(op.mcp),
+    },
+  }));
 
 /**
  * How many JSON-RPC messages a body carries: each message of a batch, which only 2025-03-26 clients send,

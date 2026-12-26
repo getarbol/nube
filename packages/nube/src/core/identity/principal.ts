@@ -4,10 +4,7 @@ import { Type } from 'typebox';
 import { isRecord } from '../internal/checks';
 import { OrganizationId, Uuid } from '../schemas/fields';
 
-/**
- * Who calls, as every operation receives it: the actor, its kind, its verified organization and the request
- * id.
- */
+/** Who calls, as every operation receives it: the actor, its kind, its verified organization and the request id. */
 export const Principal = Type.Object(
   {
     actorId: Type.String({ minLength: 1, maxLength: 255 }),
@@ -33,10 +30,8 @@ const ClientId = Type.String({ minLength: 1, maxLength: 255 });
 /** The words for what a caller may present. */
 export const CREDENTIALS = ['session', 'consent', 'machine', 'api_key'] as const;
 /**
- * What a caller presented: a person's
- * `session`, the `consent` a person
- * gave an application, the token of a
- * `machine` or an `api_key`.
+ * What a caller presented: a person's `session`, the `consent` a person gave an application, the token of a `machine`
+ * or an `api_key`.
  */
 export type Credential = (typeof CREDENTIALS)[number];
 /** What a caller of each kind presents: a person signs in or allows an application, a machine is a service, a key is either's. */
@@ -54,20 +49,8 @@ export const usableCredentials = ({
 }): Credential[] =>
   credentials.filter((credential) => actorKinds.some((kind) => PRESENTED[kind].includes(credential)));
 /**
- * What a
- * verified token
- * grants: the
- * caller, its
- * scopes, the
- * client it was
- * issued to and,
- * when it is
- * known, what
- * was presented.
- * A `principal`
- * or `apiKey` of
- * `verifier.ts`
- * returns this.
+ * What a verified token grants: the caller, its scopes, the client it was issued to and, when it is known, what was
+ * presented. A `principal` or `apiKey` of `verifier.ts` returns this.
  */
 export const TokenPrincipal = Type.Object(
   {

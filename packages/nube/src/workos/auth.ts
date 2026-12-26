@@ -8,12 +8,8 @@ import type { Admitted, Claims, Credential, Refused } from '../core/identity/pri
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
 import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
 /**
- * Callers WorkOS signs in, asked about
- * live: a session, an application a
- * person allowed, a machine and an API
- * key. A token says the most it may do
- * and WorkOS what is left of that, so
- * a removed role stops working.
+ * Callers WorkOS signs in, asked about live: a session, an application a person allowed, a machine and an API key. A
+ * token says the most it may do and WorkOS what is left of that, so a removed role stops working.
  */
 import { nowMs, readInstant } from '../core/internal/clock';
 import { sha256Hex } from '../core/internal/identifiers';
@@ -446,8 +442,7 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
     const stated: WorkosAuthSettings = settings(env);
     checkSettings(stated);
     const { cacheTtlMs = DEFAULT_CACHE_TTL_MS } = stated;
-    const lastMemberships = memberships.get(env as object) ?? new Map<string, string>();
-    memberships.set(env as object, lastMemberships);
+    const lastMemberships = memberships.getOrInsertComputed(env as object, () => new Map());
     const current = async (
       credential: string,
       ask: (workos: AskWorkos, key: string) => Promise<Admitted | Refused>

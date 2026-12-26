@@ -147,9 +147,8 @@ export interface HttpTransport {
   /** The scope a caller needs to use the transport, given the application's namespace. */
   scope: (namespace: string) => string | false;
   /**
-   * The largest body the transport admits, given the operations the caller may run and the application's
-   * limit. Omit it to keep the application's limit; a transport that raises it must enforce `bodyLimit` per
-   * invocation.
+   * The largest body the transport admits, given the operations the caller may run and the application's limit. Omit
+   * it to keep the application's limit; a transport that raises it must enforce `bodyLimit` per invocation.
    */
   maxBodyBytes?: (operations: readonly [string, OperationShape][], fallback: number) => number;
   /** Answers one request at `path`, after its token, rate limit and body have been admitted. */

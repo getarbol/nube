@@ -48,9 +48,8 @@ export interface NativePaths<E> {
   /** Distinct RFC 9728 discovery documents, by absolute path. */
   readonly resources: ReadonlyMap<string, OAuthResource<E>>;
   /**
-   * Where the REST API's own RFC 9728 document is served, `/.well-known/oauth-protected-resource<basePath>`,
-   * when the application has a base path, other than `/mcp`, and answers discovery at the origin's root;
-   * else null.
+   * Where the REST API's own RFC 9728 document is served, `/.well-known/oauth-protected-resource<basePath>`, when the
+   * application has a base path, other than `/mcp`, and answers discovery at the origin's root; else null.
    */
   readonly restMetadata: string | null;
 }
@@ -113,10 +112,7 @@ export interface Transports {
   readonly mcp: HttpTransport | undefined;
 }
 
-/**
- * Checks the transports: one per path, at most one MCP transport, and one whenever the application configures
- * MCP.
- */
+/** Checks the transports: one per path, at most one MCP transport, and one whenever the application configures MCP. */
 export const httpTransports = (
   transports: readonly HttpTransport[] = [],
   mcpConfigured = false

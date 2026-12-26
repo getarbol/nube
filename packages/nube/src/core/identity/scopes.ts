@@ -1,7 +1,4 @@
-/**
- * Scope names and matching: the namespaced form every scope takes, and whether granted scopes admit a
- * request.
- */
+/** Scope names and matching: the namespaced form every scope takes, and whether granted scopes admit a request. */
 import { refuse } from '../internal/checks';
 import type { Mistake } from '../internal/checks';
 

@@ -9,23 +9,19 @@ import { prepareConfiguredProject } from '../config/project';
 import { isPublishedOperation, operationScopes } from '../core/application/manifest';
 import type { OperationShape } from '../core/application/manifest';
 import { isRecord } from '../core/internal/checks';
-import { walkSchema } from '../core/schemas/bundle';
+import { schemaPlaces } from '../core/schemas/bundle';
 import { wireInput } from '../core/schemas/input';
 import { assertValidOpenApi } from './openapi';
 
 /** The paths of the public fields of `schema` without a description. */
-const fieldsWithoutWords = (schema: unknown, root: string): string[] => {
-  const paths: string[] = [];
-  walkSchema(schema, root, (node, path) => {
-    const properties = isRecord(node) && isRecord(node.properties) ? node.properties : {};
-    for (const [field, value] of Object.entries(properties)) {
-      if (!isRecord(value) || typeof value.description !== 'string' || !value.description.trim()) {
-        paths.push(`${path}.${field}`);
-      }
-    }
-  });
-  return paths;
-};
+const fieldsWithoutWords = (schema: unknown, root: string): string[] =>
+  schemaPlaces(schema, root).flatMap(({ node, path }) =>
+    Object.entries(isRecord(node) && isRecord(node.properties) ? node.properties : {})
+      .filter(
+        ([, field]) => !isRecord(field) || typeof field.description !== 'string' || !field.description.trim()
+      )
+      .map(([name]) => `${path}.${name}`)
+  );
 
 /** The public fields a contract leaves without a description, unless it says that they go undescribed. */
 export const undescribed = (operation: OperationShape): string | undefined => {

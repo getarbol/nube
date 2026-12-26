@@ -126,30 +126,28 @@ const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
   return [...named, ...choices, ...positions, ...held, ...excluded];
 };
 
-/**
- * Visits a schema and each one below it once, with the path a fault names it by: `input.filters[]`, `input.kind
- * (choice 2)`.
- */
-export const walkSchema = (
-  listing: unknown,
-  root: string,
-  visit: (node: unknown, path: string, parent?: JsonSchema) => void
-): void => {
-  const seen = new Set<object>();
-  const walk = (node: unknown, path: string, parent?: JsonSchema): void => {
-    if (isRecord(node) && seen.has(node)) {
-      return;
-    }
-    visit(node, path, parent);
+/** A schema, the path a fault names it by, such as `input.filters[]` or `input.kind (choice 2)`, and what holds it. */
+interface SchemaPlace {
+  readonly node: unknown;
+  readonly path: string;
+  readonly parent?: JsonSchema;
+}
+/** A schema and each one below it, once, in the order they are declared. */
+export const schemaPlaces = (listing: unknown, root: string): SchemaPlace[] => {
+  const seen = new Set<unknown>();
+  const placesFrom = (place: SchemaPlace): SchemaPlace[] => {
+    const { node, path } = place;
     if (!isRecord(node)) {
-      return;
+      return [place];
+    }
+    if (seen.has(node)) {
+      return [];
     }
     seen.add(node);
-    for (const [child, childPath] of schemasBelow(node, path)) {
-      walk(child, childPath, node);
-    }
+    const below = schemasBelow(node, path);
+    return [place, ...below.flatMap(([child, at]) => placesFrom({ node: child, path: at, parent: node }))];
   };
-  walk(listing, root);
+  return placesFrom({ node: listing, path: root });
 };
 
 /**

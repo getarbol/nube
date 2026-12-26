@@ -77,8 +77,7 @@ export interface UsageRequest<Feature extends string = MeterFeature> {
 /** What a check answers: whether to go on and, when the provider said, the balance left. */
 export interface UsageVerdict {
   /**
-   * `false` answers `USAGE_LIMIT_REACHED`, and the handler of an operation that asked with `meter.check` never
-   * runs.
+   * `false` answers `USAGE_LIMIT_REACHED`, and the handler of an operation that asked with `meter.check` never runs.
    */
   allowed: boolean;
   /** The units left, when the provider says. Nube reads nothing in it: it is for the handler that asked. */
@@ -382,19 +381,10 @@ const evaluated = new WeakMap<object, UsageEvent<string>[]>();
  * Every usage event a call is, in order: its operation's declared `meter` when it answered its output, then
  * what its handler tracked, whatever it answered.
  */
-export const callUsage = <E>(
-  application: MeterApplication<E>,
-  metered: MeteredCall
-): UsageEvent<string>[] => {
-  const key = metered.call ?? metered.result;
-  const known = evaluated.get(key);
-  if (known) {
-    return known;
-  }
-  const built = buildUsage(application as MeterApplication<unknown>, metered);
-  evaluated.set(key, built);
-  return built;
-};
+export const callUsage = <E>(application: MeterApplication<E>, metered: MeteredCall): UsageEvent<string>[] =>
+  evaluated.getOrInsertComputed(metered.call ?? metered.result, () =>
+    buildUsage(application as MeterApplication<unknown>, metered)
+  );
 
 /** The usage events of one call, as `callUsage` describes them. */
 const buildUsage = (application: MeterApplication<unknown>, metered: MeteredCall): UsageEvent<string>[] => {

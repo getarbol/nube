@@ -19,18 +19,14 @@ const HEADER = { alg: 'ES256', kid: 'test-key', typ: 'at+jwt' };
 /** The two halves of a key pair. */
 type KeyPair = Record<'publicKey' | 'privateKey', KeyObject>;
 /**
- * One pair for each issuer, so what another one signed is
- * refused. Each test of a file signs with the same one,
- * since a Worker keeps an issuer's keys.
+ * One pair for each issuer, so what another one signed is refused. Each test of a file signs with the same one, since
+ * a Worker keeps an issuer's keys.
  */
 const keyPairs = new Map<string, KeyPair>();
 
 /** The keys of an issuer, made once. */
-const keyPairOf = (issuer: string): KeyPair => {
-  const keys = keyPairs.get(issuer) ?? generateKeyPairSync('ec', { namedCurve: 'P-256' });
-  keyPairs.set(issuer, keys);
-  return keys;
-};
+const keyPairOf = (issuer: string): KeyPair =>
+  keyPairs.getOrInsertComputed(issuer, () => generateKeyPairSync('ec', { namedCurve: 'P-256' }));
 
 /** Whoever answers a request of a test, or undefined for one it knows nothing of. */
 export type TestAnswer = (request: Request) => Response | undefined | Promise<Response | undefined>;

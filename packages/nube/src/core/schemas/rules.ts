@@ -6,7 +6,7 @@ import type { TSchema } from 'typebox';
 import { Format } from 'typebox/format';
 
 import { isRecord, refuse } from '../internal/checks';
-import { JSON_TYPES, walkSchema } from './bundle';
+import { JSON_TYPES, schemaPlaces } from './bundle';
 import type { JsonSchema } from './bundle';
 import { jsonPointer, schemaIssues } from './issues';
 import { Value, fillDefaults } from './typebox';
@@ -95,43 +95,41 @@ const wrongLimits = (node: JsonSchema): string[] => {
   ];
 };
 
-/** What is wrong with the rules of a node: none of them does what it says. */
-const wrongRules = (node: JsonSchema): string[] => {
-  const { format, pattern, patternProperties, secret } = node;
-  const faults = [...unreadKeywords(node), ...wrongTypes(node), ...wrongLimits(node)];
-  const formats = [...Format.Entries().map(([name]) => name), ...words(HINTS)];
-  if (typeof format === 'string' && !formats.includes(format)) {
-    faults.push(
-      `no format is called "${format}", so any value passes. Write ${formats.join(', ')}, or a rule of yours with t.Refine`
-    );
-  }
-  const patterns = Object.keys(isRecord(patternProperties) ? patternProperties : {}).map((keys) => [
-    'the pattern of its keys',
-    keys,
-  ]);
-  if (typeof pattern === 'string') {
-    patterns.push(['its pattern', pattern]);
-  }
-  for (const [owner, source = ''] of patterns) {
+/** What is wrong with the patterns of a node: they do not compile. */
+const wrongPatterns = ({ pattern, patternProperties }: JsonSchema): string[] =>
+  [
+    ...Object.keys(isRecord(patternProperties) ? patternProperties : {}).map(
+      (keys) => ['the pattern of its keys', keys] as const
+    ),
+    ...(typeof pattern === 'string' ? [['its pattern', pattern] as const] : []),
+  ].flatMap(([owner, source]) => {
     const error = patternError(source);
-    if (error !== undefined) {
-      faults.push(`${owner} does not compile: ${error}`);
-    }
-  }
-  if (secret !== undefined && typeof secret !== 'boolean') {
-    faults.push('secret takes true, or nothing');
-  }
-  return faults;
+    return error === undefined ? [] : [`${owner} does not compile: ${error}`];
+  });
+
+/** What is wrong with the format of a node: nothing knows it, so any value passes. */
+const wrongFormat = ({ format }: JsonSchema): string[] => {
+  const formats = [...Format.Entries().map(([name]) => name), ...words(HINTS)];
+  return typeof format !== 'string' || formats.includes(format)
+    ? []
+    : [
+        `no format is called "${format}", so any value passes. Write ${formats.join(', ')}, or a rule of yours with t.Refine`,
+      ];
 };
 
+/** What is wrong with the rules of a node: none of them does what it says. */
+const wrongRules = (node: JsonSchema): string[] => [
+  ...unreadKeywords(node),
+  ...wrongTypes(node),
+  ...wrongLimits(node),
+  ...wrongFormat(node),
+  ...wrongPatterns(node),
+  ...(['undefined', 'boolean'].includes(typeof node.secret) ? [] : ['secret takes true, or nothing']),
+];
+
 /** Whether a schema refers to another, which a part of a recursive one cannot be read without. */
-const holdsReference = (schema: JsonSchema): boolean => {
-  let isHeld = false;
-  walkSchema(schema, '', (node) => {
-    isHeld ||= isRecord(node) && '$ref' in node;
-  });
-  return isHeld;
-};
+const holdsReference = (schema: JsonSchema): boolean =>
+  schemaPlaces(schema, '').some(({ node }) => isRecord(node) && '$ref' in node);
 /** What a node says of its own default, once the defaults of its fields are filled in, as a call does. */
 const wrongDefault = (node: JsonSchema): string[] => {
   if (node.default === undefined || holdsReference(node)) {
@@ -152,13 +150,11 @@ const wrongDefault = (node: JsonSchema): string[] => {
  */
 export const refuseWrongRules = (declaration: string, schemas: Record<string, unknown>): void => {
   for (const faultsOf of [wrongRules, wrongDefault]) {
-    const faults: string[] = [];
-    for (const [place, schema] of Object.entries(schemas)) {
-      walkSchema(schema, place, (node, path) => {
-        const wrong = isRecord(node) ? faultsOf(node) : [];
-        faults.push(...wrong.map((fault) => `${declaration}: ${path}: ${fault}.`));
-      });
-    }
+    const faults = Object.entries(schemas)
+      .flatMap(([place, schema]) => schemaPlaces(schema, place))
+      .flatMap(({ node, path }) =>
+        isRecord(node) ? faultsOf(node).map((fault) => `${declaration}: ${path}: ${fault}.`) : []
+      );
     refuse(faults.length, faults.join('\n'));
   }
 };

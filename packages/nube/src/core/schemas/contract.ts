@@ -5,7 +5,7 @@ import { StringKey, Type } from 'typebox';
 import type { TObject, TProperties, TSchema } from 'typebox';
 
 import { isRecord, refuse } from '../internal/checks';
-import { ANY_KEY, mapOf, schemasIn, walkSchema } from './bundle';
+import { ANY_KEY, mapOf, schemaPlaces, schemasIn } from './bundle';
 import type { JsonSchema } from './bundle';
 
 /** The keywords that say what a value is. In a record of fields, each is the name of one and holds its schema. */
@@ -93,16 +93,13 @@ const unnamed = (schema: unknown): unknown => {
 };
 
 /** The definitions of a recursive schema that an intersection in it adds fields to. */
-const extendedDefinitions = (schema: JsonSchema): ReadonlySet<unknown> => {
-  const extended = new Set<unknown>();
-  walkSchema(schema, '', (node) => {
-    const parts = isRecord(node) && Array.isArray(node.allOf) ? node.allOf : [];
-    for (const part of parts.filter(isRecord)) {
-      extended.add(part.$ref);
-    }
-  });
-  return extended;
-};
+const extendedDefinitions = (schema: JsonSchema): ReadonlySet<unknown> =>
+  new Set(
+    schemaPlaces(schema, '')
+      .flatMap(({ node }) => (isRecord(node) && Array.isArray(node.allOf) ? node.allOf : []))
+      .filter(isRecord)
+      .map(({ $ref }) => $ref)
+  );
 
 /** Every schema already closed: several operations share a schema, and it is copied once. */
 const closures = new WeakMap<object, unknown>();
@@ -153,16 +150,11 @@ export const schemaOf = (declared: SchemaOrFields): TSchema =>
  * The paths of what is no schema in one. JSON Schema that a project writes itself below a `t.Unsafe` need say nothing, nor
  * what a `t.Never` excludes, which is everything.
  */
-const misplaced = (schema: unknown, root: string): string[] => {
-  const paths: string[] = [];
-  walkSchema(schema, root, (node, path, parent) => {
+const misplaced = (schema: unknown, root: string): string[] =>
+  schemaPlaces(schema, root).flatMap(({ node, path, parent }) => {
     const isExpected = parent === undefined || ('~kind' in parent && !('not' in parent));
-    if (typeof node !== 'boolean' && !isSchema(node) && isExpected) {
-      paths.push(path);
-    }
+    return typeof node !== 'boolean' && !isSchema(node) && isExpected ? [path] : [];
   });
-  return paths;
-};
 
 /**
  * Refuses a declaration that holds something else where a schema goes: a text, a constructor, a schema of another library
