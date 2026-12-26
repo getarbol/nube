@@ -18,13 +18,11 @@ last. An operation that declares `task` answers
 ## HTTP failure
 
 Every failure, from a missing token to an unexpected error, answers the same RFC 9457 shape with
-`application/problem+json` and `Content-Language: en`. The status in the body matches the HTTP
-status.
+`application/problem+json`. The status in the body matches the HTTP status.
 
 ```json
 {
   "type": "urn:nube:problem:notebook:note-not-found",
-  "title": "The note was not found.",
   "status": 404,
   "code": "NOTE_NOT_FOUND",
   "retryable": false,
@@ -32,30 +30,28 @@ status.
 }
 ```
 
-| Field       | For           | Meaning                                                                                                                              |
-| ----------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `code`      | The front end | Stable across releases: branch on it, and look up its translation in `#nube/errors`.                                                 |
-| `title`     | People        | The catalog's fixed message, in English. It never contains input values.                                                             |
-| `type`      | Clients       | A URI that names the failure whatever the language: [its address](#the-address-of-a-problem).                                        |
-| `retryable` | Clients       | Whether repeating the same request may succeed. Respect `Retry-After` when present.                                                  |
-| `requestId` | Support       | The id `X-Request-Id` repeats, and the one the service's logs and traces carry.                                                      |
-| `detail`    | Developers    | What to do next, when the framework knows: send a token, the scope a token lacks, the methods a route allows. Never shown to people. |
-| `errors`    | Forms         | One entry per field to correct, of an `INVALID_INPUT` or an error of yours that [says so](standard-errors.md#input-corrections).     |
-| `data`      | Clients       | What the error's `dataSchema` declares.                                                                                              |
-| `features`  | Clients       | `FEATURE_NOT_ENABLED` only: the slugs of the required features the organization has not enabled.                                     |
+| Field       | For       | Meaning                                                                                                                          |
+| ----------- | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `code`      | Everybody | What happened, stable across releases: branch on it. A screen [words it](standard-errors.md#show-them-to-people).                |
+| `type`      | Clients   | A URI that names the failure: [its address](#the-address-of-a-problem).                                                          |
+| `retryable` | Clients   | Whether repeating the same request may succeed. Respect `Retry-After` when present.                                              |
+| `requestId` | Support   | The id `X-Request-Id` repeats, and the one the service's logs and traces carry.                                                  |
+| `errors`    | Forms     | One entry per field to correct, of an `INVALID_INPUT` or an error of yours that [says so](standard-errors.md#input-corrections). |
+| `data`      | Clients   | What the error's `dataSchema` declares.                                                                                          |
+| `features`  | Clients   | `FEATURE_NOT_ENABLED` only: the slugs of the required features the organization has not enabled.                                 |
 
 A JSON body is `application/json`. A request with no body and no `Content-Type` is the empty input
 `{}`, whatever its method, so the schema names any required field.
 
-Each `errors` entry has a JSON Pointer `pointer` and a safe `detail`, optionally a rule `code`.
+Each `errors` entry has a JSON Pointer `pointer` and a `detail` that says what the field takes and never what was sent, optionally a rule
+`code`.
 The empty pointer means the whole input; `~1` stands for a slash and `~0` for a tilde.
 
 [Standard errors](standard-errors.md) lists each standard code, its status, whether it is retryable
 and what a caller does about it.
 
 In the browser, `createClient` throws a `ClientError` with `code` (typed: the operation's own
-failures and the standard ones), `status`, `retryable`, `requestId`, `issues` for a form and
-`detail` for the console.
+failures and the standard ones), `status`, `retryable`, `requestId` and `issues` for a form.
 
 ### The address of a problem
 

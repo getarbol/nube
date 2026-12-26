@@ -27,7 +27,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             },
           },
         },
-        "description": "The token does not authorize this operation.",
+        "description": "FORBIDDEN",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/RequestId",
@@ -42,7 +42,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             },
           },
         },
-        "description": "The service could not complete the operation.",
+        "description": "INTERNAL_ERROR",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/RequestId",
@@ -57,7 +57,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             },
           },
         },
-        "description": "The request does not match the published schema.",
+        "description": "INVALID_INPUT",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/RequestId",
@@ -72,7 +72,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             },
           },
         },
-        "description": "The operation may have been applied; check its result before repeating it.",
+        "description": "OUTCOME_UNKNOWN",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/RequestId",
@@ -87,7 +87,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             },
           },
         },
-        "description": "The request rate limit was exceeded. Try again later.",
+        "description": "RATE_LIMITED",
         "headers": {
           "Retry-After": {
             "$ref": "#/components/headers/RetryAfter",
@@ -105,7 +105,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             },
           },
         },
-        "description": "The request exceeds the allowed size.",
+        "description": "REQUEST_TOO_LARGE",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/RequestId",
@@ -120,7 +120,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             },
           },
         },
-        "description": "A valid access token is required.",
+        "description": "UNAUTHORIZED",
         "headers": {
           "WWW-Authenticate": {
             "description": "Bearer challenge and resource metadata.",
@@ -141,7 +141,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             },
           },
         },
-        "description": "The request content type is not supported.",
+        "description": "UNSUPPORTED_MEDIA_TYPE",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/RequestId",
@@ -156,7 +156,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             },
           },
         },
-        "description": "The upstream service did not respond before its deadline.",
+        "description": "UPSTREAM_TIMEOUT",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/RequestId",
@@ -171,7 +171,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             },
           },
         },
-        "description": "The upstream service could not complete the request.",
+        "description": "UPSTREAM_UNAVAILABLE",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/RequestId",
@@ -186,7 +186,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             },
           },
         },
-        "description": "The organization has no usage left for this operation.",
+        "description": "USAGE_LIMIT_REACHED",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/RequestId",
@@ -214,10 +214,6 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "properties": {},
             "type": "object",
           },
-          "message": {
-            "description": "What went wrong, for people; it never contains input values.",
-            "type": "string",
-          },
           "retryable": {
             "description": "Whether repeating the same request may succeed.",
             "type": "boolean",
@@ -225,7 +221,6 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
         },
         "required": [
           "code",
-          "message",
           "retryable",
           "data",
         ],
@@ -495,14 +490,10 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
         ],
       },
       "Problem": {
-        "description": "RFC 9457 problem details. Branch on \`code\`; show \`title\` to people; \`detail\` tells a developer what to do next.",
+        "description": "RFC 9457 problem details. Branch on \`code\`, which says what happened: whoever shows it to people words it.",
         "properties": {
           "code": {
             "description": "The failure code, stable across releases.",
-            "type": "string",
-          },
-          "detail": {
-            "description": "What a developer does next about this occurrence.",
             "type": "string",
           },
           "requestId": {
@@ -519,12 +510,8 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "minimum": 400,
             "type": "integer",
           },
-          "title": {
-            "description": "What went wrong, for people; it never contains input values.",
-            "type": "string",
-          },
           "type": {
-            "description": "Names the failure, whatever language \`title\` is in.",
+            "description": "Names the failure by its code.",
             "format": "uri",
             "type": "string",
           },
@@ -532,7 +519,6 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
         "required": [
           "type",
           "status",
-          "title",
           "code",
           "retryable",
           "requestId",
@@ -1039,7 +1025,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
                 },
               },
             },
-            "description": "The note is locked. The note is archived.",
+            "description": "NOTE_LOCKED, NOTE_ARCHIVED",
             "headers": {
               "Retry-After": {
                 "$ref": "#/components/headers/RetryAfter",
@@ -1302,7 +1288,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
                 },
               },
             },
-            "description": "The token does not authorize this operation. The organization does not have this feature enabled.",
+            "description": "FORBIDDEN, FEATURE_NOT_ENABLED",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId",
@@ -1331,7 +1317,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
                 },
               },
             },
-            "description": "The note is locked. The note is archived.",
+            "description": "NOTE_LOCKED, NOTE_ARCHIVED",
             "headers": {
               "Retry-After": {
                 "$ref": "#/components/headers/RetryAfter",

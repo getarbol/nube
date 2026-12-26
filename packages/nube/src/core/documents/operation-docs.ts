@@ -1,17 +1,15 @@
 /** The Markdown an agent or a person reads of the public operations: `llms.txt` and a page for each of them. */
 import { isPublishedOperation, operationScopes } from '../application/manifest';
 import type { AppManifest, OperationShape } from '../application/manifest';
-import { translations } from '../http/problems';
 import { usableCredentials } from '../identity/principal';
 import type { Credential } from '../identity/principal';
 import { wireInput } from '../schemas/input';
-import { documentsFailure } from './openapi';
+import { answeredErrors, documentsFailure } from './openapi';
 
 /** A documented error of the catalog, and the operations that may answer it. */
 interface DocumentedError {
   code: string;
   status: number;
-  message: unknown;
   operations: string[];
 }
 
@@ -107,12 +105,10 @@ export const operationDocs = <E, C, O extends Record<string, OperationShape>>(
 ) => {
   const index = [`# ${app.title}`, '', app.description ?? '', '', '## Operations', ''];
   const permissions = ['# Permissions', '', '| Operation | Required |', '| --- | --- |'];
-  const errors: DocumentedError[] = Object.values(app.errors.definitions).map((definition) => ({
-    code: definition.code,
-    status: definition.status,
-    message: translations(definition),
-    operations: [],
-  }));
+  const definitions = answeredErrors(app.errors, app.operations);
+  const errors = new Map<string, DocumentedError>(
+    definitions.map(({ code, status }) => [code, { code, status, operations: [] }])
+  );
   const pages: Record<string, string> = {};
   for (const [name, operation] of Object.entries(app.operations)) {
     const { http } = operation;
@@ -126,16 +122,17 @@ export const operationDocs = <E, C, O extends Record<string, OperationShape>>(
     );
     const needs = `${features && ` Requires the features ${features}.`}${callers && ` Only ${callers} may call it.`}`;
     index.push(`- [${name}](${base}${path}) — ${operation.description}${needs}`);
-    const answered = errors.filter(({ code }) => documentsFailure(operation, code));
-    for (const documented of answered) {
-      documented.operations.push(name);
+    const codes = definitions
+      .filter((definition) => documentsFailure(operation, definition))
+      .map(({ code }) => code);
+    for (const code of codes) {
+      errors.get(code)?.operations.push(name);
     }
-    const codes = answered.map(({ code }) => code);
     pages[path] = operationPage(operation, `${http.method} ${base}${http.path}`, codes);
   }
   const llmsText = `${index.join('\n')}\n`;
   const permissionsPage = `${permissions.join('\n')}\n`;
-  const errorsJson = JSON.stringify(errors, null, 2);
+  const errorsJson = JSON.stringify([...errors.values()], null, 2);
   return {
     ...pages,
     '/llms.txt': llmsText,

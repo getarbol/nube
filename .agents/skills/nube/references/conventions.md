@@ -323,11 +323,11 @@ may have happened: reconcile before retrying), and the retryable `UPSTREAM_UNAVA
 answered and what a caller does.
 
 - Declare an error of your own once in `errors.ts` with
-  `defineErrors` (status, message for people, optional `retryable` and data schema), list it in
+  `defineErrors`, `NOTE_NOT_FOUND: 404` or its fields (`status`, `retryable`, `retryAfter`, `dataSchema`), list it in
   the route's `errors` and `throw errors.NOTE_NOT_FOUND()`. Never throw an `Error` for an
   expected outcome: it answers `INTERNAL_ERROR`.
-- A message never carries request data. Translations reach the generated client: the app shows
-  `messages[error.code][locale]` from `#nube/errors`, and the API answers in English.
+- An error has no message, in any language: its code says what happened, and the app words it. A field to correct says what it
+  takes, never what was sent.
 - Another tenant's private record answers exactly like a missing one.
 
 ## OpenAPI and discovery

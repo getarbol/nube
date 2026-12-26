@@ -250,7 +250,6 @@ describe('requires over HTTP', () => {
       retryable: false,
       features: ['calendar-sync'],
     });
-    expect(String(problem.detail)).toContain('An administrator of the organization can enable them');
     expect(runs.syncEvents).not.toHaveBeenCalled();
   });
 

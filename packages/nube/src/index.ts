@@ -117,7 +117,6 @@ export type { BinaryBody, BodyFailure } from './core/http/binary';
 // Results and the error catalog.
 export { ok, err, isResult, Result } from './core/errors/result';
 export type { Success, FailureResult, TResult } from './core/errors/result';
-export type { ErrorLanguages } from './core/errors/errors';
 export { defineErrors, Failure, FieldIssues, standardErrors } from './core/errors/errors';
 export type {
   FailureData,

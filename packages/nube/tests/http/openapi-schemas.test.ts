@@ -53,7 +53,7 @@ const Shape = {
 /** The document of a service that takes every shape, answers it and says it of an error. */
 const documentOf = () => {
   const errors = defineErrors({
-    NOTE_LOCKED: { status: 409, message: 'The note is locked.', dataSchema: { pair: Shape.pair } },
+    NOTE_LOCKED: { status: 409, dataSchema: { pair: Shape.pair } },
   });
   const base = nube({
     name: 'notes',

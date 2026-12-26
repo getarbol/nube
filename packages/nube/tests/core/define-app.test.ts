@@ -17,7 +17,7 @@ const send = async () => {};
 /** The service's configuration, changed by `patch`. */
 const configuration = (patch: Record<string, unknown> = {}) => {
   const errors = defineErrors({
-    NOTE_LOCKED: { status: 409, message: 'The note is locked.' },
+    NOTE_LOCKED: 409,
   });
   const base = {
     name: 'notes',

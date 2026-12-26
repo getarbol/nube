@@ -69,16 +69,14 @@ interface FieldIssue {
 interface Problem {
   /** The URI that identifies it, which may be a page a developer can read. */
   type: string;
-  /** The error's message, for the person who called. */
-  title: string;
   /** Its HTTP status. */
   status: number;
   /** Whether the same call may succeed later. */
   retryable: boolean;
 }
-/** What a call throws when the API answers a problem: branch on its `code`, and show its message or its translation. */
+/** What a call throws when the API answers a problem: branch on its `code`, which is its `message` too, and word it. */
 export class ClientError<C extends string = string> extends Error {
-  /** What to branch on: it never changes with the message. */
+  /** What to branch on: it never changes. */
   readonly code: C;
   /** What the contract says of that code. */
   readonly problem: Problem;
@@ -86,8 +84,6 @@ export class ClientError<C extends string = string> extends Error {
   readonly requestId: string;
   /** The fields to correct, of an `INVALID_INPUT`; empty for any other error. */
   readonly issues: readonly FieldIssue[];
-  /** What a developer does next, as the API said it: for logs and the console, never for people. */
-  readonly detail: string | undefined;
   /** What the error's `dataSchema` declares, as the OpenAPI document says; `undefined` for an error that declares none. */
   readonly data: unknown;
 
@@ -95,15 +91,14 @@ export class ClientError<C extends string = string> extends Error {
     code: C,
     problem: Problem,
     /** What this one answer said. */
-    occurrence: Pick<ClientError, 'requestId'> & Partial<Pick<ClientError, 'issues' | 'detail' | 'data'>>
+    occurrence: Pick<ClientError, 'requestId'> & Partial<Pick<ClientError, 'issues' | 'data'>>
   ) {
-    super(problem.title);
+    super(code);
     this.name = 'ClientError';
     this.code = code;
     this.problem = problem;
     this.requestId = occurrence.requestId;
     this.issues = occurrence.issues ?? [];
-    this.detail = occurrence.detail;
     this.data = occurrence.data;
   }
   /** The HTTP status it answered. */
@@ -508,8 +503,6 @@ const decodeIssue = (issue: unknown): FieldIssue | null => {
   }
   return { pointer, path, detail, ...(typeof code === 'string' ? { code } : {}) };
 };
-/** The longest `detail` a failure keeps from a response. */
-const MAX_DETAIL_LENGTH = 500;
 /** An unexpected body keeps its response status and correlation id, never its untrusted text. */
 const refusal = (response: Response, body: unknown, problems: Contract['problems']) => {
   const id = response.headers.get('x-request-id');
@@ -524,8 +517,7 @@ const refusal = (response: Response, body: unknown, problems: Contract['problems
       known &&
       body.status === response.status &&
       known.status === body.status &&
-      known.type === body.type &&
-      typeof body.title === 'string'
+      known.type === body.type
     ) {
       const issues = Array.isArray(body.errors)
         ? body.errors
@@ -533,13 +525,12 @@ const refusal = (response: Response, body: unknown, problems: Contract['problems
             .map(decodeIssue)
             .filter((part) => part !== null)
         : [];
-      const detail = typeof body.detail === 'string' ? body.detail.slice(0, MAX_DETAIL_LENGTH) : undefined;
-      return new ClientError(body.code, known, { requestId, issues, detail, data: body.data });
+      return new ClientError(body.code, known, { requestId, issues, data: body.data });
     }
   }
   const unexpected = new ClientError(
     'INTERNAL_ERROR',
-    { status: response.status, type: 'about:blank', retryable: false, title: 'Unexpected response.' },
+    { status: response.status, type: 'about:blank', retryable: false },
     { requestId }
   );
   return unexpected;
@@ -568,7 +559,7 @@ export const formIssues = (
 };
 
 /** What the API says of a call without a token, for a contract written by hand that does not. */
-const NOBODY: Problem = { type: 'about:blank', title: 'Nobody is signed in.', status: 401, retryable: false };
+const NOBODY: Problem = { type: 'about:blank', status: 401, retryable: false };
 
 /** Whether the API refused the token itself: a project's own error cannot take this code, whatever its status. */
 const isTokenRefusal = (error: unknown): boolean =>

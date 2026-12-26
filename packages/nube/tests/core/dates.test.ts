@@ -14,7 +14,6 @@ const STORED: StaticEncode<typeof Visit> = { day: '2026-12-20', startedAt: '2026
 const errors = defineErrors({
   DAY_TAKEN: {
     status: 409,
-    message: 'That day is taken.',
     dataSchema: { next: t.Array(Day, { maxItems: 5 }) },
   },
 });

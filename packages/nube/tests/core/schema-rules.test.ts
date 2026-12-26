@@ -132,9 +132,9 @@ describe('a rule nothing keeps', () => {
     );
     expect(() => service.build()).toThrow(`${OPERATION}: input.title: maxLenght is no rule of a string`);
     const dataSchema = { by: t.String({ maxLenght: 80 }) };
-    expect(() =>
-      defineErrors({ NOTE_LOCKED: { status: 409, message: 'The note is locked.', dataSchema } })
-    ).toThrow('NOTE_LOCKED: dataSchema.by: maxLenght is no rule of a string');
+    expect(() => defineErrors({ NOTE_LOCKED: { status: 409, dataSchema } })).toThrow(
+      'NOTE_LOCKED: dataSchema.by: maxLenght is no rule of a string'
+    );
   });
 });
 

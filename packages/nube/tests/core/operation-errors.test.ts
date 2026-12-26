@@ -15,25 +15,23 @@ import {
 } from '../../src';
 import { bindContext, bindRoute } from '../../src/bind';
 import { createOpenApi } from '../../src/core/documents/openapi';
+import { operationDocs } from '../../src/core/documents/operation-docs';
 import { delay } from '../../src/core/internal/wait';
 import { createTestHandler } from '../../src/testing';
 
 const origin = 'https://notes.example.test';
 const catalog = defineErrors({
-  NOTE_NOT_FOUND: { status: 404, message: 'No note has that id.' },
+  NOTE_NOT_FOUND: 404,
   NOTE_LOCKED: {
     status: 409,
-    message: 'Another person is editing this note.',
     dataSchema: t.Object({ minutes: t.Integer() }, { additionalProperties: false }),
   },
   NOTE_MOVED: {
     status: 409,
-    message: 'The note is in another notebook.',
     dataSchema: t.Object({ notebook: t.String() }, { additionalProperties: false }),
   },
   NOTE_INCOMPLETE: {
     status: 422,
-    message: 'The note is not complete.',
     dataSchema: t.Object({ issues: FieldIssues }, { additionalProperties: false }),
   },
 });
@@ -161,7 +159,7 @@ it('answers a thrown error with its status, code and data, however deep it was t
   });
   expect(missing).toMatchObject({
     status: 404,
-    body: { code: 'NOTE_NOT_FOUND', title: 'No note has that id.' },
+    body: { code: 'NOTE_NOT_FOUND', retryable: false },
   });
   const rollback = vi.fn();
   /** A database's transaction: an exception rolls it back, as any driver does. */
@@ -339,4 +337,30 @@ it('refuses a middleware that hides a failure, and one that does not wait, once 
   );
   expect(hurried).toMatchObject({ status: 500, body: { code: 'INTERNAL_ERROR' } });
   expect(done).toHaveBeenCalledOnce();
+});
+
+it('documents an error that integrations share only where a contract lists it', () => {
+  const route = (errors?: readonly string[]) =>
+    defineHandler({
+      title: 'Look up an affiliation',
+      description: 'Look up an affiliation.',
+      permissions: false,
+      openapi: true,
+      ...(errors ? { errors: errors as never } : {}),
+      output: { active: t.Boolean() },
+      handler: () => ({ active: true }),
+    } as never);
+  const at = (name: string) => ({ method: 'GET', path: `/v1/${name}`, name }) as const;
+  const app = base
+    .mount(
+      bindRoute(base, route(['CONNECTION_NOT_FOUND']), at('listed')),
+      bindRoute(base, route(), at('unlisted'))
+    )
+    .build();
+  const pages: Record<string, unknown> = operationDocs(app, '');
+  expect(pages['/errors.json']).toContain('CONNECTION_NOT_FOUND');
+  expect(pages['/errors.json']).not.toContain('SESSION_EXPIRED');
+  expect(pages['/operations/listed.md']).toContain('CONNECTION_NOT_FOUND');
+  expect(pages['/operations/unlisted.md']).not.toContain('CONNECTION_NOT_FOUND');
+  expect(JSON.stringify(createOpenApi(app))).toContain('ConnectionNotFoundProblem');
 });

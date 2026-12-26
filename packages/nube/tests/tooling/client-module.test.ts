@@ -24,7 +24,7 @@ import { bindRoute } from ${JSON.stringify(join(SOURCE, 'bind/index.ts'))};
 
 const base = nube({
   name: 'notes', namespace: 'notes', title: 'Notes', version: '1', origin: 'https://notes.example.test',
-  tokens: {}, errors: defineErrors({ EXPORT_BUSY: { status: 409, message: 'Another export is running.' } }),
+  tokens: {}, errors: defineErrors({ EXPORT_BUSY: 409 }),
 });
 const exportNotes = defineHandler({
   description: 'Export the notes. Text such as */ closes no comment.',
@@ -72,7 +72,7 @@ it('types each route from the file that declares it, and the ones a task adds fr
        *
        * \`POST /api/v1/exports\`, with \`notes:notes:read\`.
        *
-       * @throws \`EXPORT_BUSY\` (409): Another export is running.
+       * @throws \`EXPORT_BUSY\` (409)
        * @see {@link route_0 | routes/v1/exports.post.ts}
        */
       "exportNotes": Routes["exportNotes"]['method'];

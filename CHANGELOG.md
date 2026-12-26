@@ -5,6 +5,22 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+### Errors
+
+An error is its code. It has no message, in English or in any other language.
+
+- `defineErrors({ NOTE_NOT_FOUND: 404 })` takes the status alone, or `{ status, retryable, retryAfter, dataSchema }`.
+- Nube has the errors that integrations with a portal share, such as `CONNECTION_NOT_FOUND` and `CREDENTIALS_REJECTED`: a route lists them, and
+  `errors.ts` does not declare them. See [Errors of integrations](docs/reference/standard-errors.md#errors-of-integrations).
+
+Breaking:
+
+- `message` is refused in `errors.ts`. Take it out, and word the code in the screen that shows it.
+- An HTTP problem has no `title` and no `detail`, and an answer has no `Content-Language`. `errors` still says which field is wrong and what it takes.
+- `#nube/errors` and `ErrorLanguages` are gone. A `Failure` has no `message`, `ClientError` no `detail` nor `problem.title`, and its `message` is the code.
+- A web client that an earlier version generated takes a problem without `title` for `INTERNAL_ERROR`. A service publishes its page and its API together, so only a page
+  that was open during the release meets it, until it is reloaded.
+
 ### Examples
 
 [`examples/`](examples/README.md) is two services of a clinic: `payer`, an integration that stores nothing, and `clinic`, a health record in FHIR with each piece of Cloudflare once.

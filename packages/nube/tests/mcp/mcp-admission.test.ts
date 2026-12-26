@@ -47,7 +47,7 @@ const runs = {
 
 /** The errors the notes service answers besides the standard ones. */
 const errors = defineErrors({
-  NOTE_NOT_FOUND: { status: 404, message: 'The note does not exist.' },
+  NOTE_NOT_FOUND: 404,
 });
 
 /**

@@ -74,7 +74,6 @@ export default defineHandler({
 export default defineErrors({
   RECORD_INCOMPLETE: {
     status: 409,
-    message: 'The record lacks data that this document asks for. Fill it in and try again.',
     dataSchema: { missing: t.Array(t.String(), { maxItems: 1000 }) },
   },
 });

@@ -33,7 +33,6 @@ export const httpBodyFailure = (reason: HttpBodyFailureReason): HttpBodyFailure 
   }
   return {
     code: 'HTTP_BODY_INVALID',
-    message: 'HTTP body could not be decoded',
     retryable: false,
     data: { reason },
   };

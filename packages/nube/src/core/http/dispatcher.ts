@@ -252,10 +252,9 @@ export interface TestAdmission {
   verify?: (token: string) => Promise<Claims | null>;
 }
 
-/** How a refusal before execution is answered: the scopes to ask for, a detail and extra headers. */
+/** How a refusal before execution is answered: the scopes to ask for and extra headers. */
 interface Refusal {
   scopes?: readonly string[];
-  detail?: string;
   headers?: HeadersInit;
 }
 
@@ -354,20 +353,6 @@ const checkOptions = <E>(options: HttpOptions<E>): void => {
   );
 };
 
-/** What a developer does next about an admission refusal. */
-const admissionDetail = (code: string, request: Request, scopes: readonly string[] | undefined) => {
-  if (code === 'UNAUTHORIZED') {
-    if (request.headers.has('authorization')) {
-      return 'The access token was refused: it is expired, malformed, or issued by another issuer or for another API.';
-    }
-    return 'Send an access token in the Authorization header: `Authorization: Bearer <token>`.';
-  }
-  if (code === 'FORBIDDEN' && scopes?.length) {
-    return `The access token lacks the scope this operation requires: ${scopes.join(', ')}.`;
-  }
-  return undefined;
-};
-
 /** Answers failures as RFC 9457 problems with their status, `Retry-After` and challenge. */
 const createProblems = <E, C, O extends Record<string, OperationShape>>(
   manifest: AppManifest<E, C, O>,
@@ -428,18 +413,17 @@ const createProblems = <E, C, O extends Record<string, OperationShape>>(
     return parts.length ? `Bearer ${parts.join(', ')}` : 'Bearer';
   };
 
-  /** The failure's problem response, with a detail of this occurrence. */
+  /** The failure's problem response. */
   const failure = (
     refusedWith: Failure,
     requestId: string,
     context: TokenResolutionContext<E>,
-    { scopes, detail, headers: supplied }: Refusal = {}
+    { scopes, headers: supplied }: Refusal = {}
   ): Response => {
     const error = manifest.errors.validate(refusedWith);
     const status = manifest.errors.status(error.code);
     const headers = new Headers(supplied);
     headers.set('content-type', 'application/problem+json');
-    headers.set('content-language', 'en');
     headers.set('cache-control', 'private, no-store');
     headers.set('x-content-type-options', 'nosniff');
     headers.set('x-request-id', requestId);
@@ -454,7 +438,7 @@ const createProblems = <E, C, O extends Record<string, OperationShape>>(
       const seconds = error.code === 'RATE_LIMITED' ? (manifest.rateLimit?.retryAfter ?? retry) : retry;
       headers.set('retry-after', String(seconds));
     }
-    return Response.json(body(error, requestId, detail), { status, headers });
+    return Response.json(body(error, requestId), { status, headers });
   };
 
   return { failure, body };
@@ -474,7 +458,7 @@ const problemBody =
       Object.values(manifest.errors.definitions).map((definition) => [definition.code, definition])
     )
   ) =>
-  (refusedWith: Failure, requestId: string, detail?: string) => {
+  (refusedWith: Failure, requestId: string) => {
     const error = manifest.errors.validate(refusedWith);
     const definition = definitions.get(error.code);
     const body = problem(manifest, manifest.errors.status(error.code), error, {
@@ -482,7 +466,6 @@ const problemBody =
       dataFields: definition && dataFields(definition),
       requestId,
       retryable: error.retryable,
-      ...(detail ? { detail } : {}),
     });
     return body;
   };
@@ -649,11 +632,10 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       captureRefusal(error, refused);
     };
 
-    /** A refusal before execution: logged, captured and answered with what the developer does next. */
+    /** A refusal before execution: logged, captured and answered. */
     const reject = (error: Failure, refusal: Refusal = {}): Response => {
       recordRefusal(error, operation);
-      const detail = refusal.detail ?? admissionDetail(error.code, incoming, refusal.scopes);
-      return failure(error, requestId, resolution(), { ...refusal, ...(detail ? { detail } : {}) });
+      return failure(error, requestId, resolution(), refusal);
     };
 
     /** A plain route by its path, or a redirect to one for a GET written with a trailing slash. */
@@ -705,7 +687,6 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       if (allowed.length) {
         return reject(standardErrors.methodNotAllowed.create(), {
           headers: { allow: allowed.join(', ') },
-          detail: `${url.pathname} answers ${allowed.join(', ')}, not ${incoming.method}.`,
         });
       }
       if (options.fallback && !reservedPath(url.pathname, local)) {
@@ -715,9 +696,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
         observed.answered(fallback);
         return fallback;
       }
-      return reject(standardErrors.notFound.create(), {
-        detail: `No operation answers ${incoming.method} ${url.pathname}; the OpenAPI document lists the routes.`,
-      });
+      return reject(standardErrors.notFound.create());
     };
 
     /** The answer to a caller admission refused, which learns the scopes to ask for when a token would help. */

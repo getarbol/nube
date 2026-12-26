@@ -129,20 +129,15 @@ describe.skipIf(!built)('an open project', { timeout: 30_000 }, () => {
     expect(await tokens()).toHaveProperty('development');
   });
 
-  it('serves the browser its own client and errors, whatever another command writes', async () => {
+  it('serves the browser its own client, whatever another command writes', async () => {
     const { root, write } = notesProject();
     const { seen, downloads, toldBrowser } = await serve(root);
-    const modules = ['client.ts', 'errors.ts'];
-    const before = await Promise.all(modules.map(downloads));
-    expect(before).toEqual([expect.stringContaining('getNote'), expect.stringContaining('FORBIDDEN')]);
+    const before = await downloads('client.ts');
+    expect(before).toContain('getNote');
     toldBrowser.mockClear();
-    for (const module of modules) {
-      write(`.nube/${module}`, 'export const other = true;\n');
-    }
-    await eventually(() =>
-      expect(seen).toEqual(expect.arrayContaining(modules.map((module) => join(root, '.nube', module))))
-    );
-    expect(await Promise.all(modules.map(downloads))).toEqual(before);
+    write('.nube/client.ts', 'export const other = true;\n');
+    await eventually(() => expect(seen).toContain(join(root, '.nube/client.ts')));
+    expect(await downloads('client.ts')).toBe(before);
     expect(toldBrowser).not.toHaveBeenCalled();
     write('lib/notes.ts', 'export const longest = 120;\n');
     await eventually(() => expect(toldBrowser).toHaveBeenCalled());
