@@ -1,6 +1,6 @@
 /** Dates: text in JSON and `Temporal` in code. */
 import { Type } from 'typebox';
-import type { StaticDecode } from 'typebox';
+import type { StaticDecode, TOptional } from 'typebox';
 
 import { named } from './named';
 
@@ -36,6 +36,36 @@ export const Day = named(
 );
 /** A day of the calendar in code: a `Temporal.PlainDate`. */
 export type Day = StaticDecode<typeof Day>;
+
+/**
+ * The `from` and `to` of a list, each optional: `ListQuery(VisitId, { status: t.Optional(VisitStatus), ...dateRange(Day) })`.
+ * Days include both; instants include `from` and leave out `to`.
+ */
+export const dateRange = <D extends typeof Day | typeof Timestamp>(
+  date: D
+): { from: TOptional<D>; to: TOptional<D> } => ({
+  from: Type.Optional(
+    Type.With(date, { description: 'Only what is at this date or after it.' })
+  ) as TOptional<D>,
+  to: Type.Optional(
+    Type.With(date, {
+      description: `Only what is before this date${date.$id === 'Day' ? ', or on it' : ''}.`,
+    })
+  ) as TOptional<D>,
+});
+
+const compare = (one: Day | Timestamp, other: Day | Timestamp): number =>
+  one instanceof Temporal.PlainDate
+    ? Temporal.PlainDate.compare(one, other as Day)
+    : Temporal.Instant.compare(one, other as Timestamp);
+
+/** Whether a date is in what a caller asked with `dateRange`. */
+export const isInDateRange = <D extends Day | Timestamp>(
+  date: D,
+  { from, to }: { from?: D | undefined; to?: D | undefined }
+): boolean =>
+  (!from || compare(date, from) >= 0) &&
+  (!to || compare(date, to) < (date instanceof Temporal.PlainDate ? 1 : 0));
 
 /** The order in which a source writes a day. */
 export type DayOrder = 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY/MM/DD';

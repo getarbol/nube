@@ -6,7 +6,19 @@ import { Type } from 'typebox';
 import { Value } from 'typebox/value';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { defineId, List, ListQuery, ListLimit, listOf, listRange, sliceList } from '../../src';
+import {
+  dateRange,
+  Day,
+  defineId,
+  isInDateRange,
+  List,
+  ListQuery,
+  ListLimit,
+  listOf,
+  listRange,
+  sliceList,
+  Timestamp,
+} from '../../src';
 
 interface Note {
   id: string;
@@ -176,5 +188,36 @@ describe('ListQuery and List', () => {
     expect(List(Note, { $id: 'ArchivedNoteList' }).$id).toBe('ArchivedNoteList');
     expect(() => List(Type.Object({ id: Type.String() }))).toThrow(/name the item with a \$id/);
     expect(() => List(Type.String(), { $id: 'note-list' })).toThrow(TypeError);
+  });
+});
+
+describe('dateRange', () => {
+  const day = (text: string) => Temporal.PlainDate.from(text);
+  const instant = (text: string) => Temporal.Instant.from(text);
+
+  it('is the from and the to of a list, each optional and a date in code', () => {
+    const query = ListQuery(NoteId, dateRange(Day));
+    const { from, to } = Value.Decode(query, { limit: 10, from: '2026-12-01' });
+    expect(String(from)).toBe('2026-12-01');
+    expect(to).toBeUndefined();
+    expect(Value.Check(query, { limit: 10, to: '01/12/2026' })).toBe(false);
+    expect(dateRange(Timestamp).to.description).toBe('Only what is before this date.');
+  });
+
+  it('includes both days', () => {
+    const december = { from: day('2026-12-01'), to: day('2026-12-31') };
+    expect(
+      ['2026-11-30', '2026-12-01', '2026-12-31', '2027-01-01'].map((text) =>
+        isInDateRange(day(text), december)
+      )
+    ).toEqual([false, true, true, false]);
+    expect(isInDateRange(day('2026-12-01'), {})).toBe(true);
+  });
+
+  it('leaves out the last instant', () => {
+    const hour = { from: instant('2026-12-01T10:00:00Z'), to: instant('2026-12-01T11:00:00Z') };
+    expect(
+      ['10:00:00', '10:59:59', '11:00:00'].map((time) => isInDateRange(instant(`2026-12-01T${time}Z`), hour))
+    ).toEqual([true, true, false]);
   });
 });

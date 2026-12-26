@@ -26,7 +26,7 @@ export {
   HealthRegime,
   Sex,
 } from '../core/schemas/payer-codes';
-export { Day, readDay, readTimestamp, Timestamp } from '../core/schemas/dates';
+export { dateRange, Day, isInDateRange, readDay, readTimestamp, Timestamp } from '../core/schemas/dates';
 export type { DayOrder } from '../core/schemas/dates';
 export { payerMapping } from '../core/schemas/payer-mapping';
 export type {
