@@ -61,6 +61,8 @@ export const Resource: Type.TUnsafe<AnyResource> = Type.Unsafe<AnyResource>({
   },
   additionalProperties: true,
 });
+/** A FHIR resource of any type. */
+export type Resource = AnyResource;
 
 /** The fields of every resource. */
 const baseFields = (name: string) => ({
