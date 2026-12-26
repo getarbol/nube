@@ -437,33 +437,12 @@ const checkRoute = (name: string, op: OperationShape, routes: Set<string>): void
   routes.add(route);
 };
 
-/** The code of an error the operation may answer whose data marks a field `secret: true`. */
-const secretFailure = (op: OperationShape, errors: ErrorCatalog): string | undefined =>
-  Object.values(errors.definitions).find(
-    ({ code, dataSchema }) =>
-      dataSchema !== undefined &&
-      holdsSecrets(dataSchema) &&
-      (op.errors === undefined || STANDARD_CODES.has(code) || op.errors.includes(code))
-  )?.code;
-
-/**
- * What a task keeps until it expires, its result or its failure, which marks nothing secret. The store answers a failure
- * under the generic schema, which carries no mark: capture could not leave a marked field of its data out.
- */
-const checkTask = (name: string, op: OperationShape, errors: ErrorCatalog): void => {
-  if (!op.task) {
-    return;
-  }
+/** A task keeps its result until it expires, which marks nothing secret. */
+const checkTask = (name: string, op: OperationShape): void =>
   refuse(
-    holdsSecrets(op.output),
+    op.task && holdsSecrets(op.output),
     `Operation "${name}": a task keeps its result until it expires, so its output marks nothing secret: true.`
   );
-  const leaking = secretFailure(op, errors);
-  refuse(
-    leaking,
-    `Operation "${name}": a task keeps its failure until it expires, so the data of ${leaking} marks nothing secret: true.`
-  );
-};
 
 /** Whether an organization offered one tool is not offered the other. */
 const hides = ({ requires = [] }: OperationShape, { mcp }: OperationShape): boolean =>
@@ -498,11 +477,6 @@ const checkTool = (name: string, op: OperationShape, { claimed, errors }: Operat
   );
   checkToolInput(name, mcp.name, op.input);
   checkToolOutput(name, mcp.name, op.input, op.output);
-  const leaking = secretFailure(op, errors);
-  refuse(
-    leaking,
-    `Operation "${name}": an agent reads the data of a tool's failure, so that of ${leaking} marks nothing secret: true.`
-  );
 };
 
 /**
@@ -549,7 +523,7 @@ export const checkOperation = (name: string, op: OperationShape, application: Op
   checkFeatures(name, op, features);
   checkAccessRule(name, op, policy);
   checkRoute(name, op, claimed.routes);
-  checkTask(name, op, errors);
+  checkTask(name, op);
   checkTool(name, op, application);
   checkMeter(name, op, meter);
 };

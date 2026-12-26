@@ -48,8 +48,11 @@ describe('defineErrors', () => {
       'retryable takes true when the same request may succeed later, or false.',
     ],
     ['retryAfter', { retryAfter: -1 }, 'retryAfter takes the seconds a client waits before it tries again.'],
-    ['publicData', { publicData: 'yes' }, 'publicData takes true, to answer its data over HTTP too.'],
-    ['publicData', { publicData: true }, 'publicData answers what dataSchema holds, and it has none.'],
+    [
+      'a secret in its data',
+      { dataSchema: { key: t.String({ secret: true }) } },
+      'whoever calls receives its data, so leave out what is secret: true.',
+    ],
     [
       'dataSchema',
       { dataSchema: { by: { name: t.String() } } },
@@ -64,7 +67,7 @@ describe('defineErrors', () => {
     // @ts-expect-error -- `retriable` is misspelled.
     const misspelled = () => defineErrors({ NOTE_BUSY: { status: 409, message: 'Busy.', retriable: true } });
     expect(misspelled).toThrow(
-      'NOTE_BUSY does not take retriable. It takes status, message, retryable, retryAfter, dataSchema, publicData.'
+      'NOTE_BUSY does not take retriable. It takes status, message, retryable, retryAfter, dataSchema.'
     );
   });
 

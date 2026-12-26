@@ -15,6 +15,7 @@ import { refuseMismatch } from '../schemas/issues';
 import type { SchemaKeywords, StaticDecode } from '../schemas/json-schema';
 import { named } from '../schemas/named';
 import { refuseWrongRules } from '../schemas/rules';
+import { holdsSecrets } from '../schemas/secrets';
 import { inJson, Value } from '../schemas/typebox';
 import { STANDARD_ERRORS } from './standard';
 import type { StandardCode } from './standard';
@@ -59,11 +60,6 @@ export interface ErrorDefinition {
   retryAfter?: number;
   /** What the failure's `data` holds, an object; without one, its data is the empty object. */
   dataSchema?: TObject<TProperties>;
-  /**
-   * Whether an HTTP answer carries the failure's `data`, declared in the OpenAPI document. Without it, the only data it
-   * carries is the fields to correct of `FieldIssues`. An MCP tool's error always carries its data.
-   */
-  publicData?: true;
 }
 /**
  * Every failure, whatever its code: the shape each catalog's failures narrow, which every service's errors
@@ -118,6 +114,18 @@ const MissingFeatures = Type.Object(
   },
   { additionalProperties: false }
 );
+/**
+ * What a caller receives as an error's `data`: all that its `dataSchema` declares. The fields to correct and the missing
+ * features have a place of their own in the answer.
+ */
+export const answeredData = ({ dataSchema }: ErrorDefinition): TObject | undefined => {
+  const { issues, ...others } = dataSchema?.properties ?? {};
+  const fields =
+    (issues as SchemaKeywords | undefined)?.$id === 'FieldIssues' ? others : dataSchema?.properties;
+  return dataSchema === MissingFeatures || !fields || Object.keys(fields).length === 0
+    ? undefined
+    : Type.Object(fields, { additionalProperties: false });
+};
 /** A failure code: uppercase words joined by underscores, as clients branch on it and observations carry it. */
 const ERROR_CODE = /^[A-Z][A-Z0-9_]{0,80}$/;
 /** The standard errors as a catalog defines them. */
@@ -308,7 +316,6 @@ const definitionFields = () =>
     dataSchema: Type.Optional(
       Type.Unknown({ description: 'the fields of its data, such as { minutes: t.Integer() }' })
     ),
-    publicData: Type.Optional(Type.Literal(true, { description: 'true, to answer its data over HTTP too' })),
   }) satisfies Record<keyof ErrorDefinition, TSchema>;
 
 /** What a message says in each language: a text alone is English. */
@@ -361,9 +368,8 @@ export const defineErrors = <const D extends Record<string, Localized>>(
 
 /** Refuses a definition no caller could be answered with. */
 const checkDefinition = (definition: ErrorDefinition): void => {
-  const { code, dataSchema, publicData } = definition;
+  const { code, dataSchema } = definition;
   refuseWrongFields(code, definition, definitionFields());
-  refuse(publicData && !dataSchema, `${code}: publicData answers what dataSchema holds, and it has none.`);
   if (!dataSchema) {
     return;
   }
@@ -373,6 +379,10 @@ const checkDefinition = (definition: ErrorDefinition): void => {
   refuse(
     type !== 'object' || additionalProperties !== false,
     `${code}: dataSchema is an object that admits the fields it declares alone, such as { minutes: t.Integer() }.`
+  );
+  refuse(
+    holdsSecrets(dataSchema),
+    `${code}: whoever calls receives its data, so leave out what is secret: true.`
   );
 };
 

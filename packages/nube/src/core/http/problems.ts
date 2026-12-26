@@ -54,19 +54,23 @@ const NEXT_STEP: Partial<Record<StandardCode, string>> = {
 export interface ProblemContext {
   /** The failure's data lists fields to correct. */
   correctsFields?: boolean;
-  /** The failure's data is for the caller. */
-  publicData?: boolean;
+  /** The names of the data the answer carries, when the error declares some. */
+  dataFields?: readonly string[] | undefined;
   requestId: string;
   retryable: boolean;
   detail?: string;
 }
 
+/** The fields of a value that have these names. */
+const pick = (fields: object, names: readonly string[]) =>
+  Object.fromEntries(Object.entries(fields).filter(([name]) => names.includes(name)));
+
 /**
  * A failure as RFC 9457 problem details: `type`, `status`, `title` (the catalog's fixed message) and `code`,
  * which a client branches on, then `retryable`, the `requestId` the response's `x-request-id` repeats, and a
  * `detail` that tells a developer what to do. Only validated data crosses the HTTP boundary: the fields to
- * correct as `errors`, and the missing features of `FEATURE_NOT_ENABLED` as `features`. An
- * error of the project sends its data only when it says `publicData`; any other stays in native results.
+ * correct as `errors`, the missing features of `FEATURE_NOT_ENABLED` as `features`, and as `data` what the error's
+ * `dataSchema` declares.
  */
 export const problem = (
   application: ProblemOwner,
@@ -90,7 +94,7 @@ export const problem = (
     ...(detail ? { detail } : {}),
     retryable: context.retryable,
     requestId: context.requestId,
-    ...(context.publicData ? { data } : {}),
+    ...(context.dataFields ? { data: pick(data, context.dataFields) } : {}),
   };
   if (code === 'FEATURE_NOT_ENABLED' && features) {
     return { ...base, features: [...features] };

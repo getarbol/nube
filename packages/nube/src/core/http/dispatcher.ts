@@ -20,7 +20,7 @@ import type {
 } from '../application/manifest';
 import { createDiscovery, METADATA_PATH } from '../documents/discovery';
 import type { DiscoveryOptions } from '../documents/discovery';
-import { correctsFields, standardErrors } from '../errors/errors';
+import { answeredData, correctsFields, standardErrors } from '../errors/errors';
 import type { ErrorDefinition, Failure } from '../errors/errors';
 import { err } from '../errors/result';
 import type { Result } from '../errors/result';
@@ -467,6 +467,12 @@ const createProblems = <E, C, O extends Record<string, OperationShape>>(
   return { failure, body };
 };
 
+/** The names of the data an error's answer carries. */
+const dataFields = (definition: ErrorDefinition): string[] | undefined => {
+  const answered = answeredData(definition);
+  return answered && Object.keys(answered.properties);
+};
+
 /** The RFC 9457 problem of a catalog failure, as a response or an event carries it. */
 const problemBody =
   <E, C, O extends Record<string, OperationShape>>(
@@ -480,7 +486,7 @@ const problemBody =
     const definition = definitions.get(error.code);
     const body = problem(manifest, manifest.errors.status(error.code), error, {
       correctsFields: definition !== undefined && correctsFields(definition),
-      publicData: definition?.publicData ?? false,
+      dataFields: definition && dataFields(definition),
       requestId,
       retryable: error.retryable,
       ...(detail ? { detail } : {}),

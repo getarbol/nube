@@ -15,7 +15,6 @@ import { isHttpsOrigin, isToolName, refuse } from '../internal/checks';
 import type { BuiltWorker } from '../internal/checks';
 import { bundleSchemas } from '../schemas/bundle';
 import { refuseWrongFields } from '../schemas/declaration';
-import { holdsSecrets } from '../schemas/secrets';
 import { Value } from '../schemas/typebox';
 import { declaredScopes } from './manifest';
 import type { AppManifest, McpConfiguration, OperationShape } from './manifest';
@@ -170,10 +169,6 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
     schemas.map(([, schema]) => schema),
     schemas.map(([name]) => name)
   );
-  const leaking = Object.values(errors.definitions).find(
-    ({ dataSchema, publicData }) => publicData && dataSchema && holdsSecrets(dataSchema)
-  );
-  refuse(leaking, `${leaking?.code}: the caller receives its data, so it marks nothing secret: true.`);
   checkGuidance(mcp, claimed.tools);
   checkTokenPolicy(tokens);
   tokens.checkScopes?.(declaredScopes(Object.values(operations)));

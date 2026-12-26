@@ -407,15 +407,15 @@ describe('a day', () => {
   });
 
   it('has its hour in the time zone where it was written', () => {
-    const read = readTimestamp('DD/MM/YYYY', 'America/Bogota');
-    expect(String(read('20/12/2026 14:30'))).toBe('2026-12-20T19:30:00Z');
-    expect(String(read('20/12/2026, 2:30:05 p. m.'))).toBe('2026-12-20T19:30:05Z');
-    expect(String(read('20/12/2026 12:05 AM'))).toBe('2026-12-20T05:05:00Z');
+    const readBogota = readTimestamp('DD/MM/YYYY', 'America/Bogota');
+    expect(String(readBogota('20/12/2026 14:30'))).toBe('2026-12-20T19:30:00Z');
+    expect(String(readBogota('20/12/2026, 2:30:05 p. m.'))).toBe('2026-12-20T19:30:05Z');
+    expect(String(readBogota('20/12/2026 12:05 AM'))).toBe('2026-12-20T05:05:00Z');
     expect(String(readTimestamp('MM/DD/YYYY', 'America/New_York')('07/04/2026 09:00'))).toBe(
       '2026-07-04T13:00:00Z'
     );
     for (const text of ['20/12/2026', '20/12/2026 24:00', '20/12/2026 13:00 pm', '31/02/2026 10:00', '']) {
-      expect(read(text)).toBeUndefined();
+      expect(readBogota(text)).toBeUndefined();
     }
   });
 });

@@ -88,7 +88,7 @@ export class ClientError<C extends string = string> extends Error {
   readonly issues: readonly FieldIssue[];
   /** What a developer does next, as the API said it: for logs and the console, never for people. */
   readonly detail: string | undefined;
-  /** What the error's `publicData` sent, as the OpenAPI document declares it; `undefined` for any other error. */
+  /** What the error's `dataSchema` declares, as the OpenAPI document says; `undefined` for an error that declares none. */
   readonly data: unknown;
 
   constructor(

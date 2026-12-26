@@ -9,7 +9,7 @@ import type { TSchema } from 'typebox';
 
 import { BODY_CODES, STANDARD_CODES, isPublishedOperation, operationScopes } from '../application/manifest';
 import type { AppManifest, OperationShape } from '../application/manifest';
-import { correctsFields, MAX_FIELD_ISSUES } from '../errors/errors';
+import { answeredData, correctsFields, MAX_FIELD_ISSUES } from '../errors/errors';
 import type { ErrorDefinition } from '../errors/errors';
 import { STANDARD_ERRORS } from '../errors/standard';
 import { TASK_GROUP, TASK_GROUP_DESCRIPTION } from '../execution/tasks';
@@ -600,9 +600,10 @@ const MISSING_FEATURES = {
     'The required features the organization has not enabled. An administrator of the organization enables them.',
 };
 
-/** The component that describes one failure: a problem with its own `type`, `status`, `code` and public data. */
+/** The component that describes one failure: a problem with its own `type`, `status`, `code` and data. */
 const problemSchema = (failure: ErrorDefinition, { application, components }: SharedParts) => {
-  const { code, status, dataSchema, publicData } = failure;
+  const { code, status } = failure;
+  const answered = answeredData(failure);
   const own = {
     type: 'object',
     properties: {
@@ -610,10 +611,10 @@ const problemSchema = (failure: ErrorDefinition, { application, components }: Sh
       status: { const: status },
       code: { const: code },
       ...(correctsFields(failure) ? { errors: CORRECTIONS } : {}),
-      ...(publicData ? { data: dataSchema } : {}),
+      ...(answered ? { data: answered } : {}),
       ...(code === STANDARD_ERRORS.featureNotEnabled.code ? { features: MISSING_FEATURES } : {}),
     },
-    ...(publicData ? { required: ['data'] } : {}),
+    ...(answered ? { required: ['data'] } : {}),
   };
   return components.add(`${pascalCase(code)}Problem`, { allOf: [components.add('Problem', PROBLEM), own] });
 };

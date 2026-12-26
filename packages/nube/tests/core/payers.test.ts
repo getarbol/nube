@@ -5,16 +5,8 @@ import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
 import { toolInputSchema } from '../../src/core/tools/input';
 import { toolOutputFaults, toolOutputSchema } from '../../src/core/tools/output';
 import { ColombianDocument } from '../../src/fhir/index';
-import type {
-  PatientSummary} from '../../src/schemas/index';
-import {
-  Affiliation,
-  Authorization,
-  List,
-  ListQuery,
-  sliceList,
-  t,
-} from '../../src/schemas/index';
+import type { PatientSummary } from '../../src/schemas/index';
+import { Affiliation, Authorization, List, ListQuery, sliceList, t } from '../../src/schemas/index';
 
 const patient: t.Static<typeof PatientSummary> = {
   documentType: 'CC',

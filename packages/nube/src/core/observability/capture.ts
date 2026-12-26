@@ -152,15 +152,6 @@ const recordedOutput = (schema: OperationShape['output'], value: unknown): unkno
   return withoutSecrets(schema, value) ?? null;
 };
 
-/** The failure's data a record carries, without what its code's schema marks. */
-const recordedFailureData = (errors: ErrorCatalog, failure: Failure): unknown => {
-  const schema = Object.values(errors.definitions).find(({ code }) => code === failure.code)?.dataSchema;
-  if (!schema || !holdsSecrets(schema)) {
-    return failure.data ?? null;
-  }
-  return withoutSecrets(schema, failure.data) ?? null;
-};
-
 /** What the `dimensions` callback names for this call: bounded identifiers, or nothing when it throws. */
 const recordedDimensions = <E>(
   application: CaptureApplication<E>,
@@ -270,15 +261,10 @@ const recordedCaller = async ({ principal, verified, call }: CapturedCall) => ({
 });
 
 /** The contents of a call, when the project captures them: what it read, and what it answered. */
-const recordedPayloads = (
-  errors: ErrorCatalog,
-  declared: OperationShape | undefined,
-  { result, call }: CapturedCall
-) => {
+const recordedPayloads = (declared: OperationShape | undefined, { result, call }: CapturedCall) => {
   const input = declared ? recordedInput(declared.input, call?.admitted) : null;
   if (!result.ok) {
-    const failureData = recordedFailureData(errors, result.error);
-    return { input, output: null, failureData };
+    return { input, output: null, failureData: result.error.data };
   }
   const output = declared ? recordedOutput(declared.output, result.value) : null;
   return { input, output, failureData: null };
@@ -309,7 +295,7 @@ const buildRecord = async <E>(
     dimensions: recordedDimensions(application, env, captured),
     usage: recordedUsage(application, captured),
     ...(application.capture?.payloads === 'all'
-      ? recordedPayloads(application.errors, declared, captured)
+      ? recordedPayloads(declared, captured)
       : { input: null, output: null, failureData: null }),
   };
   return record;

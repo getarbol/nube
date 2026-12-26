@@ -147,14 +147,14 @@ const fieldReader = (
   field: PayerField | PayerDetail
 ): Reader => {
   const titles = [field.title ?? []].flat();
-  const read = valueReader(schema, field);
+  const readShownValue = valueReader(schema, field);
   return (entryOf) => {
     const entries = titles.flatMap((title) => entryOf(title) ?? []);
     const text = entries.flatMap((entry) => entry.text ?? []).join(' ');
     if (!text) {
       return { facts: {}, taken: entries, blank: entries.length > 0 ? [`${path}${name}`] : [] };
     }
-    const fact = read(text);
+    const fact = readShownValue(text);
     const admitted = fact !== undefined && admitsValue(schema, inJson(schema, fact));
     if (coded) {
       const facts = { [name]: admitted ? fact : 'custom', [ownName(name)]: text };
