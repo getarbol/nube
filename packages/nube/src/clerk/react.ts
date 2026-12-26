@@ -1,7 +1,6 @@
 /**
- * `@arbol-ai/nube/clerk/react`: Clerk as who signs people in to a web app, for its `app/auth.tsx`. Clerk's own browser SDK
- * keeps the session and renews its token each minute. The page loads that SDK from the instance, as Clerk's own React SDK
- * does, so the app's bundle does not carry it.
+ * `@arbol-ai/nube/clerk/react`: Clerk for `app/auth.tsx`. The page loads Clerk's SDK from the instance, so the app's
+ * bundle does not carry it.
  */
 import { loadClerkJSScript } from '@clerk/shared/loadClerkJsScript';
 import type { HeadlessBrowserClerk } from '@clerk/shared/types';

@@ -13,7 +13,7 @@ together at one version. Dates are the dates of the release commits.
 - **Results**: `readObservedValue('<0.5', { unit: 'mg/dL' })` puts a number, a range, a ratio, a boolean or a text in its field of the `Observation`.
 - **Codes**: `Icd10`, `Icd10Cm`, `Icd11`, `Cups`, `Cum`, `Cpt`, `Loinc`, `SnomedCt` and the others have the same members, `Code`, `Coding`, `coding` and `read`. `defineCodeSystem` makes one of your own.
 - **Diagnoses**: `Diagnosis` is a code of CIE-10, CIE-11 or one of each.
-- **People**: the identity documents, insurers and providers of [Colombia and the United States](docs/guides/fhir.md#people).
+- **People**: `documentIdentifier`, `readDocuments`, `payerReference` and `providerReference` serve [Colombia and the United States](docs/guides/fhir.md#people) alike.
 - **Any source**: `readResource` puts each fact in its field, and what FHIR has no field for in an extension.
 - **Any country**: [`write`](docs/guides/interoperability.md) says one record as each asks for it: `AmbulatoryRDA.write(visit)`, `UsCorePatient.write(patient)`, `SummaryIPS.write(visit)`.
 

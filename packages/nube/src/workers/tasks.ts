@@ -1,7 +1,6 @@
 /**
- * The task store and its executor: one SQLite Durable Object per task keeps it and runs it from its alarm, at
- * once and at most once, so no task waits for another. The input is never stored: it stays in the object's
- * memory until the alarm starts the task.
+ * The task store: one Durable Object for each task, which runs it from its alarm once at most. The input is never
+ * stored: it waits in memory until the alarm.
  */
 import { DurableObject } from 'cloudflare:workers';
 

@@ -1,7 +1,6 @@
 /**
- * `@arbol-ai/nube/encryption`: keeps in your own database the credentials your customers give you. `encrypt` makes of one a
- * text that only a key of the project opens, and only for the owner it was encrypted for. The text is a JWE (RFC 7516), so
- * any library of the standard reads it.
+ * `@arbol-ai/nube/encryption`: keeps your customers' credentials in your own database. Only a key of the project opens
+ * one, and only for the owner it was encrypted for. The text is a JWE (RFC 7516).
  */
 import { EncryptJWT, jwtDecrypt } from 'jose';
 

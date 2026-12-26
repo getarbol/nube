@@ -63,8 +63,8 @@ const fields = (member: JsonSchema): Record<string, JsonSchema> =>
   (member.properties ?? {}) as Record<string, JsonSchema>;
 
 /**
- * A union of objects as one object: every member's fields, a field required when every member requires it, and a field
- * the members declare differently as their choices. A member that is a map says what any other key holds.
+ * A union of objects as one object, for a tool: every member's fields, required when every member requires them. A
+ * field the members declare differently is a choice.
  */
 const mergedMembers = (root: JsonSchema, members: readonly JsonSchema[]): JsonSchema => {
   const names = [...new Set(members.flatMap((member) => Object.keys(fields(member))))];

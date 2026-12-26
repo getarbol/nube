@@ -1,7 +1,6 @@
 /**
- * `@arbol-ai/nube/react`: who uses a web app, for its `app/auth.tsx`. An identity provider says how it signs a person in and
- * answers a token. What is the same for every provider is here: the app is shown to one person in one organization, and
- * starts again for anybody else.
+ * `@arbol-ai/nube/react`: who uses a web app, for its `app/auth.tsx`. The app is shown to one person in one
+ * organization, and starts again for anybody else.
  */
 import { createContext, Suspense, use, useContext } from 'react';
 import type { ComponentType, ReactNode } from 'react';
@@ -22,9 +21,8 @@ export interface SessionToken {
 /** An identity provider, written over its own browser SDK, which keeps the session and its tokens. */
 export interface SessionProvider {
   /**
-   * Called once, before the others. It ends the sign-in the browser comes back from, and answers the `page` that `signIn`
-   * received; undefined when the browser comes back from none. It throws when that sign-in failed. Anything but an address
-   * of this app that begins with `/` opens its first page.
+   * Called once, first. It ends the sign-in the browser comes back from and answers the `page` that `signIn` received,
+   * or undefined. It throws when that sign-in failed.
    */
   start: () => Promise<string | undefined>;
   /**
@@ -300,8 +298,8 @@ const say = (tabs: BroadcastChannel, news: string) => {
 };
 
 /**
- * Keeps this tab for the person that the others are for. It hides when one signs out, and asks the provider once another
- * starts, by when the session has ended there, or once somebody looks at it. Answers how to tell the others of a sign-out.
+ * Keeps this tab for the person the others are for: it hides when one signs out, and asks the provider when another
+ * starts or somebody looks at it. Answers how to tell the others of a sign-out.
  */
 const joinTabs = (whose: string, { hide, recheck }: GuardedPage) => {
   let isSignedOut = false;

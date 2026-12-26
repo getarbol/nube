@@ -1,8 +1,6 @@
 /**
- * The codes of what a payer says, and the words that say each. Two words that say different things have two codes,
- * and a doubtful word has none.
- *
- * Those of an affiliation are of Colombia's register, BDUA; those of an authorization, of the portals and of X12 278.
+ * The codes of what a payer says, and the words that say each. Two words that say different things have two codes.
+ * They come from Colombia's register, BDUA, from the portals and from X12 278.
  */
 import { Type } from 'typebox';
 import type { Static, TEnum } from 'typebox';

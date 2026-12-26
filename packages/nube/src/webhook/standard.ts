@@ -1,7 +1,6 @@
 /**
- * Standard Webhooks, the one signature scheme Nube speaks: `@arbol-ai/nube/webhook` verifies and signs deliveries
- * with these. The specification's own `standardwebhooks` package does the cryptography. A refusal carries only a
- * closed reason: never the body, a header's value or the secret.
+ * Standard Webhooks, over the specification's own `standardwebhooks` package. A refusal carries a closed reason alone,
+ * never the body, a header or the secret.
  */
 import { Webhook, WebhookVerificationError } from 'standardwebhooks';
 

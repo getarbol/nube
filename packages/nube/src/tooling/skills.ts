@@ -1,7 +1,6 @@
 /**
- * The Nube skill where coding agents look for skills. `.agents/skills/nube` is the shared location that
- * Codex, Cursor, Gemini CLI and other Agent Skills clients read; Claude Code reads only `.claude/skills`, so
- * `.claude/skills/nube` links there too.
+ * The Nube skill where coding agents look for it: `.agents/skills/nube`, and a link in `.claude/skills/nube` for the
+ * one that reads only there.
  */
 import { existsSync, lstatSync, mkdirSync, readlinkSync, symlinkSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';

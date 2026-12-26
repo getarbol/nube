@@ -219,9 +219,8 @@ const readerWith = (extensionUrl: string) => {
 };
 
 /**
- * What a source says, as a FHIR resource. Name each fact as FHIR does, in whatever shape the source has.
- *
- * What FHIR has no field for is an extension of its name. A required field nobody said has `data-absent-reason`.
+ * What a source says, as a FHIR resource. Name each fact as FHIR does, in any shape. What FHIR has no field for is an
+ * extension, and a required field nobody said has `data-absent-reason`.
  *
  * @see [docs/guides/fhir.md](https://github.com/getarbol/nube/blob/main/docs/guides/fhir.md#read-what-a-source-says)
  * @example

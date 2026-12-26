@@ -76,9 +76,8 @@ export const readJsonResponse = async (
 };
 
 /**
- * The seconds a `Retry-After` value asks a client to wait, as delta seconds or as an HTTP date relative to
- * `nowMs`, rounded up and held between 0 and `maximum` (an hour by default); undefined when the value is
- * absent or unreadable. It is a hint: it never makes repeating a write safe.
+ * The seconds a `Retry-After` asks to wait, a number or an HTTP date, between 0 and `maximum`; undefined when it is
+ * unreadable. It never makes repeating a write safe.
  */
 export const retryAfterSeconds = (
   header: string | null,

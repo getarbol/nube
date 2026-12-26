@@ -740,8 +740,7 @@ const AUTH_FIELDS: ReadonlySet<string> = new Set([
 ]);
 /**
  * What only this project's sign-in needs, in `verifier.ts`: `principal` reads the caller from a JWT's claims,
- * `accessToken` verifies one whole, and `apiKey` checks a key and answers the caller or `null`. The issuer and the
- * audience stay in the configuration.
+ * `accessToken` verifies a whole one and `apiKey` checks a key.
  *
  * @see [docs/guides/authentication-and-scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#map-another-issuers-claims)
  * @example

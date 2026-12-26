@@ -1,7 +1,6 @@
 /**
- * `@arbol-ai/nube/mcp`: the MCP transport. It serves the operations that declare `mcp` as tools over
- * Streamable HTTP, through a server the official SDK builds for each request. The SDK loads on the first MCP
- * request, so the Worker's other requests never evaluate it.
+ * `@arbol-ai/nube/mcp`: serves the operations that declare `mcp` as tools, over Streamable HTTP. The official SDK
+ * loads on the first MCP request alone.
  */
 import type { HttpTransport } from '../core/http/dispatcher';
 

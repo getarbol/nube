@@ -21,10 +21,7 @@ const KINDS = {
   service: { holder: 'a service', everybody: 'a service that acts for itself' },
 } as const;
 
-/**
- * Who may call beside what the scopes say, when the contract states it, and nothing for one that admits everybody. In words:
- * whoever reads a page knows neither the names of a contract nor why a call with the right scopes was refused.
- */
+/** Who may call beside what the scopes say, in words, and nothing for a contract that admits everybody. */
 const callersOf = (operation: OperationShape): string => {
   const { actorKinds, credentials } = operation;
   // Both kinds are everybody.

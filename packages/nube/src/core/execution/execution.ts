@@ -110,9 +110,8 @@ const mayRun = ({
 };
 
 /**
- * The input a call runs with, or why it may not run: a feature the organization has not enabled, an input the
- * schema refuses, a resource the caller may not touch, or units the organization cannot spend. An owner codec
- * that fails is the server's error and throws.
+ * The input a call runs with, or why it may not run: a missing feature, a refused input, a resource out of reach or no
+ * units left. An owner codec that fails is the server's error.
  */
 const admitCall = async <E, C, O extends Record<string, OperationShape>>(
   execution: Execution<E, C, O>,
@@ -194,9 +193,8 @@ interface Called {
 }
 
 /**
- * A failure the call answers, from its context, middleware or handler: one of the catalog and, when the
- * operation declares its failures, a declared or standard one. A failure only admission answers, or a body's for
- * an operation that reads no byte body, is never the operation's.
+ * A failure the call may answer: one of the catalog and, when the operation declares its failures, a declared or
+ * standard one.
  */
 const declaredFailure = (errors: ErrorCatalog, { name, operation }: Called, answered: Failure): Failure => {
   const failure = errors.validate(answered);
@@ -294,15 +292,9 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
 };
 
 /**
- * The execution path every transport shares: checks that the caller may run the operation, that its
- * organization has enabled every feature the operation `requires`, decodes the input, asks whether the caller
- * has the `access` it states and the meter's `check` when it declares one, prepares the context, runs the
- * middleware and the handler, then checks the result against the catalog, the declared errors, the output
- * schema and the output limit. A refused caller answers `FORBIDDEN`, a missing feature `FEATURE_NOT_ENABLED`, a
- * refused input `INVALID_INPUT` and a refused spend `USAGE_LIMIT_REACHED`; features or an access that cannot be
- * decided answer `UPSTREAM_UNAVAILABLE` or `UPSTREAM_TIMEOUT`. An unexpected error becomes `INTERNAL_ERROR`, which the
- * log explains, and is never thrown. `call` hands the admitted input and the prepared context to the recording points,
- * which only the Result would otherwise reach.
+ * The path every call takes: scopes, features, input, access and meter, then the context, the middleware and the
+ * handler, then the check of the answer. It never throws: an unexpected error is `INTERNAL_ERROR`, and the log
+ * explains it.
  */
 export const executeOperation = async <E, C, O extends Record<string, OperationShape>>(
   execution: Execution<E, C, O>

@@ -1,7 +1,6 @@
 /**
- * `@arbol-ai/nube/workers`: turns an application into a Cloudflare Worker: its fetch handler, its other event
- * handlers and the task store. Workers Logs, traces and Issues observe every handler natively; Nube names the span
- * of each invocation and of the steps in it.
+ * `@arbol-ai/nube/workers`: turns an application into a Cloudflare Worker, with its fetch handler, its other event
+ * handlers and its task store. Nube names the span of each invocation.
  */
 import type { DurableObject } from 'cloudflare:workers';
 
@@ -146,9 +145,8 @@ const eventSpan = (event: string, payload: unknown): SpanAnnotation & { name: st
 };
 
 /**
- * Turns an application into a Cloudflare Worker: `handler` (export it as default) serves HTTP and the other
- * handlers you pass. A failure of another handler is described in a `nube.unexpected` line, then thrown on for the
- * platform to retry and to record with its stack, as it would be without Nube.
+ * Turns an application into a Cloudflare Worker: export `handler` as default. A failure of another handler is logged
+ * and thrown on, so the platform retries it.
  */
 export const createWorker = <E, C, O extends Record<string, OperationShape>>(
   /** What `.build()` answered. */

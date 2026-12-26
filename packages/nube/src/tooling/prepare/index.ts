@@ -1,7 +1,6 @@
 /**
- * `nube prepare`: turns a project's files and what its `nube.config.ts` states into the modules of
- * `.nube/`, which the Worker and the type checker load. Discovery parses application modules and never
- * runs them, so preparing a project executes none of its code and keeps filesystem code out of the Worker.
+ * `nube prepare`: writes the modules of `.nube/` from a project's files and its `nube.config.ts`. It reads those files
+ * and never runs them.
  */
 import { existsSync, lstatSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -68,9 +67,8 @@ export interface ProjectOptions {
     meter?: { queue: { binding: string; name: string } };
   };
   /**
-   * The API's base path and the health path the Worker serves, the token audiences its API accepts besides
-   * `<origin><basePath>`, the origins it answers when it is pinned to them, and whether the project is a web
-   * app (`index.html` at its root), whose build Cloudflare serves as static assets.
+   * What the Worker serves: its base path, health path, token audiences and pinned origins, and whether the project is
+   * a web app.
    */
   worker: {
     http: {
@@ -169,9 +167,8 @@ const discoverWebApp = (root: string, project: ProjectOptions): boolean => {
 };
 
 /**
- * The modules that complete the application `nube.config.ts` configures, each optional. `auth.ts` names the
- * scopes with `defineScopes`, whose `Scope` types every operation's permissions; `features.ts` names the features
- * with `defineFeatures`, whose `Feature` joins the application and types every route's `requires`.
+ * The optional modules that complete the application. `auth.ts` names the scopes that type `permissions`, and
+ * `features.ts` the features that type `requires`.
  */
 const applicationModules = (root: string, project: ProjectOptions): ApplicationModules => {
   const found = Object.fromEntries(ROOT_MODULES.map((name) => [name, rootModule(root, name)]));

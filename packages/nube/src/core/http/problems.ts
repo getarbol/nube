@@ -66,11 +66,8 @@ const pick = (fields: object, names: readonly string[]) =>
   Object.fromEntries(Object.entries(fields).filter(([name]) => names.includes(name)));
 
 /**
- * A failure as RFC 9457 problem details: `type`, `status`, `title` (the catalog's fixed message) and `code`,
- * which a client branches on, then `retryable`, the `requestId` the response's `x-request-id` repeats, and a
- * `detail` that tells a developer what to do. Only validated data crosses the HTTP boundary: the fields to
- * correct as `errors`, the missing features of `FEATURE_NOT_ENABLED` as `features`, and as `data` what the error's
- * `dataSchema` declares.
+ * A failure as RFC 9457 problem details. A client branches on `code`, and `detail` tells a developer what to do. Only
+ * validated data goes out: `errors`, `features` and, as `data`, what the error's `dataSchema` declares.
  */
 export const problem = (
   application: ProblemOwner,

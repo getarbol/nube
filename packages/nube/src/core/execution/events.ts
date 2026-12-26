@@ -1,8 +1,6 @@
 /**
- * Streamed answers. An operation that declares `events` may send events while it works; a caller that asks for
- * them over HTTP (`Accept: text/event-stream`) reads them as Server-Sent Events, and the call's ordinary answer
- * arrives as the last one. The call is admitted, checked, recorded and captured exactly as any other: the
- * stream is only how its answer travels.
+ * Streamed answers. An operation that declares `events` sends them as Server-Sent Events to a caller that asks for
+ * `text/event-stream`, and its ordinary answer is the last one.
  */
 import type { TSchema } from 'typebox';
 
@@ -60,10 +58,8 @@ export interface EventAnswer<Outcome> {
 }
 
 /**
- * Answers a call that may send events. Until its first event the call has no response: one that ends first is
- * answered as any other, so a refusal or a missing record keeps its HTTP status. Its first event starts a
- * `200 text/event-stream` response; each event is a message whose data is the event as JSON, and the stream ends
- * with one named event, `result` or `error`, carrying the envelope a JSON answer would have had.
+ * Answers a call that may send events. One that ends before its first event keeps its HTTP status; after it, the
+ * stream is a `200` that ends with one `result` or `error`.
  */
 export const answerWithEvents = <Outcome>(answer: EventAnswer<Outcome>): Promise<Response> => {
   const { operation, schema, maxEventBytes, signal, background, run, respond, last } = answer;

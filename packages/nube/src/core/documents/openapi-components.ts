@@ -1,7 +1,6 @@
 /**
- * The named components of an OpenAPI document, as SDK generators read them: each request body, success
- * envelope and failure a component whose name says what it holds (`CreateNoteBody`, `NoteResponse`,
- * `NoteNotFoundError`), so the types and methods a generator writes read as the API does.
+ * The named components of an OpenAPI document. Each name says what it holds, `CreateNoteBody` or `NoteNotFoundError`,
+ * since an SDK generator names its types by them.
  */
 import { canonical } from '../schemas/bundle';
 

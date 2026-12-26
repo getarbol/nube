@@ -1,6 +1,6 @@
 /**
- * Asks the project's own code, or a service it calls, a question a call cannot go on without: whether an
- * organization has a feature, or whether a caller may touch a resource. No answer is never taken for one.
+ * Asks the project's code, or a service it calls, something a call cannot go on without. No answer is never taken for
+ * one.
  */
 import { standardErrors } from '../errors/errors';
 import type { Failure } from '../errors/errors';

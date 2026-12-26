@@ -1,6 +1,6 @@
 /**
- * Access decided by Auth0 FGA, or by OpenFGA, the open source server it runs. A store holds the resources of every
- * organization together, so nothing here is asked or told of one without its organization, by the relation of that name.
+ * Access decided by Auth0 FGA, or by an OpenFGA server. A store holds every organization's resources, so each question
+ * names the organization of the resource.
  */
 import type { RegisteredEnv } from '../core/application/handler';
 import type {
@@ -135,8 +135,8 @@ const lineOf = async (ask: AskFga, resource: Resource): Promise<ReadonlySet<stri
   return names;
 };
 /**
- * Whether no organization has a resource. Two writes that cross leave one like that: what was put in something while that was
- * forgotten, or two that were put in each other. Saying again where it is, or that it is gone, settles it.
+ * Whether a resource has no organization, as two writes that cross can leave it. Saying again where it is, or that
+ * it is gone, settles it.
  */
 const isNobodys = async (ask: AskFga, resource: Resource): Promise<boolean> => {
   const line = await lineOf(ask, resource);
@@ -183,8 +183,8 @@ const peopleOfOrganization = async (
 };
 
 /**
- * Forgets a resource and all that is in it, from the bottom up: a resource goes once nothing is in it, and what says where
- * it is goes last, so that repeating what was cut short finds the rest. It reads a page at a time and never needs them all.
+ * Forgets a resource and all that is in it, from the bottom up and a page at a time. What says where it is goes last,
+ * so a repeated call finds the rest.
  */
 const forget = async (
   ask: AskFga,
@@ -220,9 +220,8 @@ const forget = async (
 };
 
 /**
- * The provider of an `policy.ts` whose decisions Auth0 FGA makes, or an OpenFGA server of your own. The store's
- * authorization model declares each type of `policy.ts`, its actions and its roles as relations, and `organization`: a
- * resource of another organization is denied whatever the model says of the person.
+ * The provider of a `policy.ts` decided by Auth0 FGA, or by an OpenFGA server. The store's model declares each type,
+ * action and role of `policy.ts`, and `organization`: a resource of another organization is always denied.
  *
  * @example
  * ```ts

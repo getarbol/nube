@@ -1,13 +1,7 @@
 /**
- * `@arbol-ai/nube/mcp/oauth`: a service's connection to an external MCP server that asks for OAuth, from the
- * server's URL to a token that stays valid and is revoked on disconnect. The official client SDK does the
- * protocol: discovery (RFC 9728, RFC 8414 and OpenID Connect), client registration (RFC 7591), PKCE, the code
- * and refresh requests. This module adds what a multi-tenant server needs around it: every endpoint is HTTPS,
- * the issuer and the resource are the ones the connection was authorized for, a callback is used once, and a
- * connection can be revoked (RFC 7009). The caller gives `fetch` and the storage, which holds secrets: it
- * encrypts them, scopes them to a tenant and refuses private addresses.
- *
- * No error, and nothing this module does, carries a token, a code or an answer's body.
+ * `@arbol-ai/nube/mcp/oauth`: a service's connection to an external MCP server that asks for OAuth. The official SDK
+ * does the protocol. This adds what many tenants need: HTTPS alone, the same issuer and resource as at first, a
+ * callback used once and a way to revoke. Give it a storage that encrypts, since it holds secrets.
  */
 import {
   checkResourceAllowed,

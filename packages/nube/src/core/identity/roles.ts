@@ -1,6 +1,6 @@
 /**
- * The roles a project starts with: a name for the scopes a kind of person needs. They are for whoever grants scopes, the
- * identity provider. No operation asks for a role, so a customer can have one of their own with no change of code.
+ * The roles a project starts with: a name for the scopes a kind of person needs. No operation asks for a role, so a
+ * customer can have its own.
  */
 import { refuse } from '../internal/checks';
 import { isScopeGrant } from './scopes';
@@ -17,8 +17,8 @@ type CheckedRoles<T> = { readonly [K in keyof T]: RoleEntries<Exclude<keyof T & 
 export type Roles<Name extends string = string> = Readonly<Record<Name, readonly string[]>>;
 
 /**
- * Names the roles a project starts with, in `auth.ts`, by the scopes each one holds. A role takes those of another by its
- * name, once that one is declared. `nube roles` shows what each may call, and creates them in WorkOS.
+ * Names the roles a project starts with, in `auth.ts`, by their scopes. A role takes those of another declared before
+ * it. `nube roles` shows them, and creates them in WorkOS.
  *
  * @see [docs/guides/scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/scopes.md)
  * @example

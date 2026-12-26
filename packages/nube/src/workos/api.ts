@@ -53,9 +53,8 @@ export const workosClient =
   };
 
 /**
- * Every object of a list WorkOS answers in pages, or none for a list that may be absent and is. The order is stated, since
- * the default one, `normal`, has the next page in `before`, and a list that follows `after` ends at its first page
- * (https://workos.com/docs/reference/fga/access-check/list-resources).
+ * Every object of a list WorkOS answers in pages. The order is stated, since the default has the next page in `before`
+ * and this follows `after` (https://workos.com/docs/reference/fga/access-check/list-resources).
  */
 export const everyRecord = async (
   ask: AskWorkos,

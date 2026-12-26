@@ -1,7 +1,6 @@
 /**
- * `nube openapi`: the OpenAPI document of a project's Worker, the one it serves, as a file beside its
- * sources: the contract the project's clients are generated from. `--check` keeps it current and valid
- * OpenAPI 3.1 in CI.
+ * `nube openapi`: the OpenAPI document of a project's Worker, as a file its clients are generated from. `--check`
+ * keeps it current in CI.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';

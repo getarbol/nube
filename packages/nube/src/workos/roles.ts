@@ -59,8 +59,8 @@ export const roleByMembership = (
 };
 
 /**
- * Leaves someone with `role` alone of the `roles` a project declares, or with none of them when it is left out, on one
- * resource and in a single change. `path` is where WorkOS keeps the roles of that membership or group.
+ * Leaves someone with `role` alone of the `roles` a project declares, or with none when it is left out, on one
+ * resource and in one change.
  */
 export const setRole = async (
   ask: AskWorkos,
@@ -87,8 +87,8 @@ export const setRole = async (
       );
     }
   };
-  // Every other role is taken, whatever they have: a look at it first would miss what another change is about to add. WorkOS
-  // skips those they do not have (https://workos.com/docs/reference/fga/role-assignment/patch-role-assignments).
+  // Every other role is taken, whatever they have: a look first would miss what another change is about to add. WorkOS
+  // skips those they lack (https://workos.com/docs/reference/fga/role-assignment/patch-role-assignments).
   const others = roles.filter((other) => other !== role);
   try {
     await change(others);

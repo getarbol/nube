@@ -1,7 +1,6 @@
 /**
- * `@arbol-ai/nube/fetch`: calls to a service that is not yours. `createFetch` binds its address and its credential once.
- * Each call is bounded in time and in size and its answer is checked where it arrives, so what a handler holds is what the
- * schema says, or an `UpstreamError` that callers of the API already understand.
+ * `@arbol-ai/nube/fetch`: calls to a service that is not yours. Each one is bounded in time and size, and its answer
+ * is checked, so a handler holds what the schema says or an `UpstreamError`.
  */
 import type { TSchema } from 'typebox';
 
@@ -26,9 +25,8 @@ const DEFAULTS = { timeoutMs: 15_000, maxBytes: 4 * 1024 * 1024 };
 const MAX_REFUSAL_BYTES = 64 * 1024;
 
 /**
- * Why a service gave nothing usable. `timeout`: no whole answer in time. `unreachable`: the connection failed or broke.
- * `refused`: it answered a status that is not a success, a redirect included. `unreadable`: it answered a success that is
- * not what the call asked for, or is too large.
+ * Why a service gave nothing usable. `timeout`: no whole answer in time. `unreachable`: the connection failed.
+ * `refused`: a status that is no success, or a redirect. `unreadable`: another shape, or too large.
  */
 export type UpstreamFault = 'timeout' | 'unreachable' | 'refused' | 'unreadable';
 
@@ -64,9 +62,9 @@ const failureOf = (fault: UpstreamFault, isOutcomeUnknown: boolean) => {
 };
 
 /**
- * What a call throws when the service did not answer what was asked. Left alone in a handler, it answers the standard
- * `UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE` or, for a write whose answer was lost, `OUTCOME_UNKNOWN`: none names the
- * service. Catch it to say more: `if (error.status === 404)`.
+ * What a call throws when the service did not answer what was asked. Left alone, it answers `UPSTREAM_TIMEOUT`,
+ * `UPSTREAM_UNAVAILABLE` or, for a write whose answer was lost, `OUTCOME_UNKNOWN`. Catch it to say more:
+ * `if (error.status === 404)`.
  */
 export class UpstreamError extends OperationError {
   /** Why it failed. */

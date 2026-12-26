@@ -1,8 +1,6 @@
 /**
- * The MCP server a request to `/mcp` meets, built with the official SDK: one stateless server per request
- * lists the caller's tools and runs them through the shared execution path, and serves the OpenAPI document
- * and the guides as resources, the guides as prompts and the skills through the Skills extension. `mcp()`
- * loads this module on the first MCP request, so a Worker's other requests never evaluate the SDK.
+ * The MCP server of a request to `/mcp`, built with the official SDK: tools through the shared execution, the guides
+ * and OpenAPI as resources, and the skills. `mcp()` loads it on the first MCP request.
  */
 import { createMcpHandler, McpServer, ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
 import type { Tool } from '@modelcontextprotocol/server';
@@ -219,10 +217,7 @@ export const handleMcp = async ({
     }
   };
 
-  /**
-   * The tool a caller may run under a name, which is the one its organization is offered. One it lacks a feature for is
-   * selected too, so the call says which. A refusal records what the caller asked for and tells it nothing more.
-   */
+  /** The tool a caller may run under a name. One it lacks a feature for is found too, so the call says which. */
   const callableTool = async (name: string): Promise<[string, ToolOperation]> => {
     const named = visible.filter(([, op]) => op.mcp.name === name);
     const isAsked = named.some(([, op]) => op.mcp.unless !== undefined);
@@ -299,9 +294,8 @@ export const handleMcp = async ({
         },
         {
           ...(instructions === undefined ? {} : { instructions }),
-          // The lists change only with a deployment, and a stateless server sends no notifications:
-          // listChanged stays false, which the SDK would otherwise declare true, so a
-          // `subscriptions/listen` stream closes at once instead of waiting for changes that never come.
+          // The lists change only with a deployment, so `listChanged` is false: the SDK would say true, and a client
+          // would wait for changes that never come.
           capabilities: {
             tools: { listChanged: false },
             resources: { listChanged: false },

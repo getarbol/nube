@@ -1,7 +1,6 @@
 /**
- * Agent Skills kept in an R2 bucket, where a person changes them without a deployment: each is a folder,
- * `<name>/SKILL.md` beside the files it names. They are read when a client asks for skills, never for another call, and
- * kept in the isolate for a minute.
+ * Agent Skills kept in an R2 bucket, where a person changes them without a deployment. Each is a folder,
+ * `<name>/SKILL.md`, read when a client asks for skills and kept for a minute.
  */
 import { memorySkillFiles, SkillCatalog, SkillsExtension } from '@modelcontextprotocol/server/ext/skills';
 import type { Skill, SkillReadResult } from '@modelcontextprotocol/server/ext/skills';

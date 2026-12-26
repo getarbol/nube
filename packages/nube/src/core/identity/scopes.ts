@@ -97,8 +97,8 @@ const RESOURCE = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)*$/;
 const ACTION = /^[a-z][a-z0-9-]*$/;
 
 /**
- * An entry of `defineScopes` when it is right, or the sentence that says what to write. Each condition is on a tuple: on
- * the types themselves it would be asked for every name with every entry, which a long list of scopes feels.
+ * An entry of `defineScopes` when it is right, or the sentence that says what to write. Each condition is on a tuple,
+ * which keeps a long list fast to check.
  */
 type CheckedEntry<Name extends string, Entry> = [Entry] extends [readonly string[]]
   ? [Name] extends [Lowercase<Name>]
@@ -115,8 +115,8 @@ type CheckedEntry<Name extends string, Entry> = [Entry] extends [readonly string
       : Mistake<`List what a caller may do: ${Name}: ['read', 'write']`>;
 
 /**
- * What `defineScopes` asks of its scopes: nothing more when they are all lists in lowercase, which is asked of all of them
- * at once, so that two hundred resources cost what two do. Else, what to write in each entry.
+ * What `defineScopes` asks of its scopes: nothing more when all are lists in lowercase, which is asked of all at once.
+ * Else, what to write in each entry.
  */
 type CheckedScopes<T> = [keyof T, T[keyof T]] extends [Lowercase<string>, readonly Lowercase<string>[]]
   ? unknown
@@ -183,11 +183,9 @@ const entryScopes = (name: string, value: unknown): (readonly [string, string])[
 };
 
 /**
- * Names a service's scopes once, as an enum: `Scope.NOTES_READ` is `'notebook:notes:read'`, typed as that
- * literal. A resource lists its actions, `notes: ['read', 'write']`, and names `NOTES_READ` and
- * `NOTES_WRITE`; `care-plans: ['approve']` names `CARE_PLANS_APPROVE`. An UPPER_SNAKE_CASE name maps one
- * scope of its own, `NOTES_READ_OWN: 'notes:read:own'`. Values are lowercase kebab-case and the namespace is
- * added in front. The issuer grants the full scope; the framework keeps no list of them.
+ * Names a service's scopes once: `notes: ['read']` gives `Scope.NOTES_READ`, which is `'notebook:notes:read'`. An
+ * UPPER_SNAKE_CASE name maps one scope of its own, `NOTES_READ_OWN: 'notes:read:own'`. The namespace is added in
+ * front.
  *
  * @see [docs/guides/scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/scopes.md)
  * @example

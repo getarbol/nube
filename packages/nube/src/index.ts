@@ -1,9 +1,6 @@
 /**
- * `@arbol-ai/nube`: the core. A project declares its routes with `defineHandler` and its tools with
- * `defineTool`, and `nube.config.ts` configures the application they join. Code that composes
- * a Worker by hand builds the application with the builder `nube()` and serves it with
- * `createHttpHandler` (or `createWorker` from `@arbol-ai/nube/workers`). Every optional capability is its
- * own entry and depends on this one, never the other way round.
+ * `@arbol-ai/nube`: the core. Declare routes with `defineHandler` and tools with `defineTool`; to compose a Worker by
+ * hand, use `nube()` and `createHttpHandler`. Every optional capability is an entry of its own.
  */
 
 // The fluent builder and what it builds.

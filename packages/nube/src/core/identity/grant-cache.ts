@@ -52,8 +52,8 @@ const keptGrant = ({ kept }: Grants, digest: string): Admitted | undefined => {
 };
 
 /**
- * The answer to what another request is asking about the same credential, or nothing when nobody asks or it takes too
- * long. It looks on a timer of its own: the promise of another request never settles once that request is cancelled.
+ * The answer another request is waiting for about the same credential, or nothing. It has a timer of its own, since
+ * the promise of a cancelled request never settles.
  */
 const answerUnderWay = async (grants: Grants, digest: string): Promise<Admitted | undefined> => {
   while ((grants.asking.get(digest) ?? 0) > nowMs()) {
@@ -64,9 +64,8 @@ const answerUnderWay = async (grants: Grants, digest: string): Promise<Admitted 
 };
 
 /**
- * Asks once per credential and environment while the answer is kept, also when many requests bring the credential at once.
- * It keeps only a grant, never a refusal or a failure, under a digest of the credential, never past the `exp` of its
- * claims, and hands each caller a copy.
+ * Asks once for each credential, also when many requests bring it at once. It keeps only a grant, never a refusal,
+ * under a digest and never past its `exp`, and each caller gets a copy.
  */
 export const createGrantCache = () => {
   const environments = new WeakMap<object, Grants>();

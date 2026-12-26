@@ -8,9 +8,12 @@ import type { Admitted, Claims, Credential, Refused } from '../core/identity/pri
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
 import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
 /**
- * Callers WorkOS signs in, asked about live: a person's AuthKit session, the token of an application a person allowed
- * (Connect), a machine's token (Connect M2M) and an API key. A token says who calls and the most it may do; WorkOS
- * says what is left of that now, so a removed role, membership, consent or application stops working at once.
+ * Callers WorkOS signs in, asked about
+ * live: a session, an application a
+ * person allowed, a machine and an API
+ * key. A token says the most it may do
+ * and WorkOS what is left of that, so
+ * a removed role stops working.
  */
 import { nowMs, readInstant } from '../core/internal/clock';
 import { sha256Hex } from '../core/internal/identifiers';
@@ -57,9 +60,8 @@ export interface WorkosAuthSettings {
    */
   connect?: {
     /**
-     * The client secret of each application that can say whether a consent still stands, by client id. The first is one
-     * of your own (first-party) and answers for every client without a secret, as MCP clients are. An application with a
-     * secret answers for itself alone, so list it too.
+     * The client secret of each application that can say whether a consent still stands, by client id. The first is
+     * one of your own, and answers for every client without a secret. One with a secret answers for itself alone.
      */
     introspection: Readonly<Record<string, Secret>>;
     /** The only applications the HTTP API admits, when given. MCP admits whichever the person allowed. */
@@ -123,9 +125,8 @@ const answeredPermissions = (list: unknown): string[] => {
 };
 
 /**
- * What makes claims a person's own. WorkOS signs several families of tokens with one key, so a valid signature does not say
- * it: `sid` and `auth_time` are what every token of a sign-in has, an agent's names another `sub_profile` and a widget's a
- * `sub_type`. `act` and `impersonator` name who acts in the person's place.
+ * What makes claims a person's own. WorkOS signs several kinds of token with one key: only a sign-in has `sid` and
+ * `auth_time`, an agent's has another `sub_profile`, a widget's a `sub_type`, and `act` names who acts for the person.
  */
 const PERSONAL: ClaimChecks = [
   ['sid', ({ sid }) => typeof sid === 'string'],
@@ -420,9 +421,8 @@ const checkSettings = (stated: WorkosAuthSettings): void => {
 };
 
 /**
- * What `defineAuth` takes in a `verifier.ts` whose callers sign in with WorkOS. `settings` reads the Worker's
- * environment, so each one names its own WorkOS environment; `tokens.issuer` in `nube.config.ts` is the AuthKit domain.
- * In a shared package, `defineAuth<E>` names the environment: with `workosAuth<E>` the compiler reads no setting's name.
+ * What `defineAuth` takes in a `verifier.ts` whose callers sign in with WorkOS. `tokens.issuer` in `nube.config.ts` is
+ * the AuthKit domain. In a shared package, name the environment in `defineAuth<E>`.
  *
  * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md)
  * @example

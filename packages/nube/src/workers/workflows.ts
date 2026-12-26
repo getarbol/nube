@@ -1,7 +1,6 @@
 /**
- * A project's Workflow classes as the Worker exports them: each run and each of its steps has a span named after
- * it, and a step that fails is logged with its stack, since Workflows retries it without a word. What a class does
- * stays Cloudflare's: Nube changes neither its steps nor their answers.
+ * A project's Workflow classes as the Worker exports them. Each run and each step has a span, and a step that fails is
+ * logged, since Workflows retries it without a word.
  */
 import type { WorkflowEntrypoint, WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 

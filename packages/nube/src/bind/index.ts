@@ -1,8 +1,6 @@
 /**
- * `@arbol-ai/nube/bind`: what the generated `.nube/` modules use to bind file declarations to the
- * application. A route takes its path and method from its filename, a tool its name from its file, and
- * `context.ts` prepares every call. What a route or tool leaves out is derived here, once: its operation name,
- * effect, scope, title and tool hints. Runtime-neutral: importing it never loads workerd or build tooling.
+ * `@arbol-ai/nube/bind`: how the generated `.nube/` modules join each file to the application. What a route or a tool
+ * leaves out comes from its file name.
  */
 import type { TSchema } from 'typebox';
 

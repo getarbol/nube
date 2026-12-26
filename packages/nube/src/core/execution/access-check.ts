@@ -1,7 +1,6 @@
 /**
- * Access to one resource as execution and a handler ask it: before a route's handler runs, over HTTP and MCP alike, and
- * inside it for a resource its contract does not name. A denial is `FORBIDDEN`; no answer is never a grant. A handler also
- * says here what exists and who has a role on it, to the provider that decides by it.
+ * Access to one resource, asked before a route's handler runs and inside it. A denial is `FORBIDDEN`, and no answer is
+ * never a grant.
  */
 import { OperationError } from '../application/handler';
 import { standardErrors } from '../errors/errors';
@@ -131,8 +130,8 @@ interface AccessVerbs {
     id: string
   ) => Promise<ResourceAction<T>[]>;
   /**
-   * Everyone who may do something to one resource, whether by a role on it, through a group or by what it is in. Their
-   * names and emails come with them when whoever decides knows them. It fails rather than answer a part of them.
+   * Everyone who may do something to one resource, by a role on it, through a group or by what it is in. It fails
+   * rather than answer a part of them.
    *
    * @example
    * ```ts

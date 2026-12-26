@@ -1,6 +1,6 @@
 /**
- * The development token `vp dev` accepts from localhost: a random value in `.dev.vars`, which Git ignores and only
- * its owner reads. A new project gets one, and so does a clone of one, the first time its server starts.
+ * The development token `vp dev` accepts from localhost: a random text in `.dev.vars`, which Git ignores and only its
+ * owner reads.
  */
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
@@ -38,8 +38,8 @@ export const localVariable = (root: string, name: string): string | undefined =>
   [SECRETS, ...ENVIRONMENT_FILES].map((file) => variableIn(root, file, name)).find(Boolean);
 
 /**
- * Gives a project its development token when nothing states one, and its web app the same one. Answers the files it
- * wrote. A project that keeps its secrets in `.env` is left alone: a new `.dev.vars` would hide them.
+ * Gives a project, and its web app, a development token when nothing states one. A project that keeps its secrets in
+ * `.env` is left alone: a new `.dev.vars` would hide them.
  */
 export const ensureDevelopmentToken = (root: string, binding: string, webApp: boolean): string[] => {
   const written: string[] = [];

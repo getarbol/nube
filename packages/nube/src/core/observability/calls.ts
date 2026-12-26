@@ -1,7 +1,6 @@
 /**
- * How a call is seen: the name and attributes of its span, how it ended and its line under `vp dev`. A request is a
- * call, and so are each tool an MCP request calls and each task. Whatever is said of one is a constant name, an id or
- * a code: never a path requested, an input or an output.
+ * How a call is seen: its span, how it ended and its line under `vp dev`. What is said of one is a constant name, an
+ * id or a code, never a path, an input or an output.
  */
 import type { ErrorCatalog, Failure } from '../errors/errors';
 import type { Result } from '../errors/result';

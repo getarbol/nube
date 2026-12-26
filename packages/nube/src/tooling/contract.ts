@@ -58,8 +58,8 @@ const isProjectFrame = (root: string, line: string): boolean =>
   !/\/(?:node_modules|\.nube)\//.test(line);
 
 /**
- * A refusal, or an exception of the project's own code, as the person who wrote it needs it: the file it comes from
- * first, and only the project's lines of its stack. NUBE_DEBUG=1 keeps the original as its cause.
+ * A refusal, or an exception of the project's own code, by the file it comes from and the project's lines of its
+ * stack. `NUBE_DEBUG=1` keeps the original as its cause.
  */
 const located = (error: unknown, { directory, operations }: LoadedFrom): unknown => {
   if (!(error instanceof Error)) {
@@ -97,10 +97,7 @@ const bundlingRefusal = (error: unknown, directory: string): unknown => {
   return refusal;
 };
 
-/**
- * Leaves the packages out of the module a project is evaluated as, which imports them from the root. One that is another
- * file from the module that imports it, as when a package of the workspace has its own version, goes in.
- */
+/** Leaves the packages out of the module a project is evaluated as. One whose version is not the root's goes in. */
 const packagesOutside = (entry: string): Plugin => {
   /** The file the root has of each package. */
   const rootFiles = new Map<string, Promise<string | undefined>>();
@@ -189,9 +186,8 @@ export const loadModule = async (root: string, file: string): Promise<Readonly<R
 };
 
 /**
- * Evaluates the application `.nube/app.ts` composes, in Node, with the project's own modules. They are evaluated as one:
- * Vite answers one module at a time, which for a thousand routes takes several times what evaluating them does. When the
- * one throws they are evaluated one by one, which says the file and the line of what is wrong.
+ * Evaluates the application of `.nube/app.ts` in Node, as one module, which is several times faster than one by one.
+ * When it throws, one by one says the file and the line.
  */
 export const loadProject = async (prepared: LoadedFrom): Promise<LoadedProject> => {
   const { directory: root } = prepared;
@@ -303,9 +299,8 @@ const groupType = (group: string): string =>
   `${group.charAt(0).toUpperCase()}${group.slice(1)}Client`.replaceAll(/\W/g, '_').replace(/^\d/, '_$&');
 
 /**
- * `client.ts`: the contract the browser downloads, and the types a page calls it with. Each route's are read from the file
- * that declares it. Read from the type of the application, each one would walk every operation there is, and the type check
- * would grow with the square of the project.
+ * `client.ts`: the contract the browser downloads, and its types. Each route's are read from its own file: read from
+ * the application, the type check would grow with the square of the project.
  */
 const clientModule = (contract: string, routes: readonly CalledRoute[]): string => {
   const imports = routes.flatMap(({ file }, index) =>

@@ -1,6 +1,6 @@
 /**
- * What an Auth0 FGA store holds in a test, tuples, and what it answers about them. A test states no authorization model: what
- * each role lets people do reaches all that is in the resource it was given on, as the model of the guide has it.
+ * What an Auth0 FGA store holds in a test, and what it answers. A role reaches all that is in the resource it was
+ * given on.
  */
 import type { Tuple } from '../auth0/fga';
 import type { AccessHolder } from '../core/execution/access-check';

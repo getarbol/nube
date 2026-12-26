@@ -18,13 +18,8 @@ const ROOT_MODULE = new RegExp(`^(?:(?:${ROOT_MODULES.join('|')})\\.(?:ts|mts|js
 export type OpenProject = Awaited<ReturnType<typeof openProject>>;
 
 /**
- * Opens the project at `root` for a phase, `development` under `vp dev` alone, and the environment a build names. It
- * writes `.nube/`: the modules its Worker is built from, then the OpenAPI document, operation pages and typed client of the
- * application they compose.
- *
- * Whoever serves or builds the Worker and the web app reads their modules from here and never from `.nube/`, which holds what
- * the last command wrote: `nube check` beside `vp dev` writes the ones of production, and `vp dev` beside a build the ones that
- * admit the development token.
+ * Opens the project at `root` for a phase and an environment, and writes `.nube/`. Whoever builds or serves reads the
+ * modules from the answer, never from `.nube/`, which holds what the last command wrote.
  */
 export const openProject = async (
   root: string,
@@ -69,8 +64,8 @@ export const openProject = async (
       return next;
     },
     /**
-     * Whether a file is one the application is made of, or may be: one of a directory or a root module Nube looks for, one
-     * it imports, such as a schema of `lib/`, and any but a page while it is refused, since the file that corrects it may be new.
+     * Whether a file is one the application is made of, or may be. While the application is refused any file but a
+     * page is, since the one that corrects it may be new.
      */
     isSource: (file: string): boolean => {
       const [first = '', ...rest] = relative(root, file).split(/[\\/]/);
@@ -84,8 +79,8 @@ export const openProject = async (
 };
 
 /**
- * Prepares the project at `directory` for the mode `stated`, `development` or the environment a build names, as the CLI
- * does: with the pages' route tree, which Vite's plugin writes in `vp dev` and `vp build`. None is the one a build takes.
+ * Prepares the project at `directory` for a mode, as the CLI does, with the route tree of its pages. Without one, it
+ * is a build's.
  */
 export const prepareConfiguredProject = async (directory: string, stated?: string) => {
   const root = resolve(directory);

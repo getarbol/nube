@@ -44,11 +44,8 @@ export const httpsIdentifier = (identifier: string, issuer: boolean): boolean =>
 };
 
 /**
- * The RFC 9728 document of one resource: its `resource`, `resource_name` (the application's `title` unless it has a
- * name), `authorization_servers`, `bearer_methods_supported` (`header`) and `scopes_supported`, read from
- * configuration and the env, never from the request. It throws a TypeError when the audience or an issuer is not an
- * HTTPS URL without credentials or a fragment (an issuer also without a query), when no issuer is named, or when a
- * scope is malformed.
+ * The RFC 9728 document of one resource, read from the configuration and never from the request. It throws a TypeError
+ * for an audience or an issuer that is no HTTPS URL, or a malformed scope.
  */
 export const protectedResourceMetadata = <E>(resource: OAuthResource<E>, env: E, title: string) => {
   const audience = typeof resource.audience === 'function' ? resource.audience(env) : resource.audience;

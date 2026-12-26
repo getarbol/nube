@@ -510,9 +510,8 @@ export const projectOptions = (
       }),
       version,
       origin: options.origin,
-      // A Worker Preview, whose URL no build knows and which no Service Binding reaches, an environment apart
-      // served at a workers.dev host no build knows, and `vp dev` name the origin each request reached; a deployed
-      // Worker keeps its own, so a Service Binding's caller cannot choose the audience by the host it writes.
+      // Whether a Worker names the origin each request reached: a Preview, a workers.dev host and `vp dev`. A deployed
+      // Worker keeps its own, so a Service Binding's caller cannot choose the audience.
       ...(namesRequestOrigin(phase, resolved) ? { requestOrigin: true } : {}),
       // The MCP audience is `<origin>/mcp` at the origin `requestOrigin` decides, read on each request.
       tokens: defined({

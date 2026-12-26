@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/workos/react`: WorkOS as who signs people in to a web app, for its `app/auth.tsx`. WorkOS's own SDK keeps
- * the access token in memory. What renews it is a cookie that no script reads, once the project has a domain for it.
+ * `@arbol-ai/nube/workos/react`: WorkOS for `app/auth.tsx`. Its SDK keeps the access token in memory, and a cookie no
+ * script reads renews it once the project has a domain for it.
  */
 import { createClient, LoginRequiredError, NoSessionError } from '@workos-inc/authkit-js';
 
@@ -13,9 +13,9 @@ const CALLBACK = '/callback';
 /** The application at WorkOS that signs people in, whose domain and client id are no secret, with what `defineSession` takes. */
 export interface WorkosSessionOptions extends Omit<SessionOptions, 'provider'> {
   /**
-   * The domain of WorkOS's Authentication API, `auth-api.example.com`: your own, on the app's site, so that what renews a
-   * session is a cookie no script reads. It is not the AuthKit domain. `false` where WorkOS takes none, as in its staging:
-   * the browser's storage then keeps it, where any script of the page reads it, so sign only invented people in.
+   * The domain of WorkOS's Authentication API on your own site, `auth-api.example.com`, so that a cookie no script
+   * reads renews a session. It is not the AuthKit domain. With `false`, as in staging, any script of the page can read
+   * what renews it: sign only invented people in.
    */
   domain: string | false;
   /** The client id of the application, one of those that `sessions.clients` of `workosAuth` admits. */

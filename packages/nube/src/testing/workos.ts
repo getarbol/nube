@@ -1,8 +1,10 @@
 import type { AccessHolder } from '../core/execution/access-check';
 /**
- * WorkOS for a project's tests: an organization, every kind of caller `workosAuth` admits, what Fine-Grained Authorization
- * decides about its people and the accounts it connected. The project's own `verifier.ts` and `policy.ts` decide about each,
- * over signed tokens: what is invented is what WorkOS holds.
+ * WorkOS for a project's tests: an organization,
+ * its callers, its accounts and what Fine-Grained
+ * Authorization decides. The project's own
+ * `verifier.ts` and `policy.ts` read signed tokens;
+ * only what WorkOS holds is invented.
  */
 import type { ResourceName } from '../core/execution/policy';
 import type { Claims } from '../core/identity/principal';
@@ -26,9 +28,8 @@ const WEB_APP = 'client_APP';
 const DEFAULT_LIMIT = 10;
 
 /**
- * One page of a list, whose records go from the newest, as WorkOS answers it. The next page is in `after` when `order` is
- * `desc`. `normal`, the order of a list whose question states none, has it in `before`
- * (https://workos.com/docs/reference/fga/access-check/list-resources).
+ * One page of a list, the newest first. The next page is in `after` when `order` is `desc`, and in `before` when the
+ * question states none (https://workos.com/docs/reference/fga/access-check/list-resources).
  */
 export const pageOf = (records: readonly { id: string }[], query: URLSearchParams): object => {
   const next = (query.get('order') ?? 'normal') === 'normal' ? 'before' : 'after';
@@ -78,9 +79,9 @@ export interface TestWorkosOptions {
    */
   sessions?: NonNullable<WorkosAuthSettings['sessions']>;
   /**
-   * The permissions of each role, as your WorkOS Dashboard has them: `{ 'project-owner': ['project:read', 'project:edit'] }`.
-   * A role lets whoever has it do that to the resource it was given on and to all that is in it. Left out, there is no role
-   * but `member`.
+   * The permissions of each role, as your WorkOS Dashboard has them:
+   * `{ 'project-owner': ['project:read', 'project:edit'] }`. A role reaches all that is in the resource it was given
+   * on. Left out, there is only `member`.
    */
   roles?: Readonly<Record<string, readonly string[]>>;
 }
@@ -304,8 +305,8 @@ export const createTestWorkos = ({
     /** Makes WorkOS stop answering, and answer again. */
     outage,
     /**
-     * The token of a session of anybody, for a test of what one person may do and another may not. They are a member of the
-     * organization from then on, with the role they had there: `member`, until the test says another.
+     * The token of a session of anybody, for what one person may do and another may not. They are a member of the
+     * organization from then on, as `member` unless the test says another role.
      */
     sessionOf: (
       /** Their id as WorkOS writes it, such as `user_ANA`: the `principal.actorId` of a handler. */

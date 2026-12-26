@@ -109,11 +109,8 @@ export interface AccessContext<E = RegisteredEnv> {
   readonly signal: AbortSignal;
 }
 /**
- * Who decides: a policy service, through `/workos` or `/auth0`, or the project's own code. A
- * throw means it could not decide, which fails the call with `UPSTREAM_UNAVAILABLE` and is never a denial.
- *
- * `evaluate` is all a route's `access` needs. Each of the others is what one more verb of a handler's `access` asks. A
- * write that is repeated ends as it did the first time.
+ * Who decides: a policy service, through `/workos` or `/auth0`, or the project's own code. A throw is
+ * `UPSTREAM_UNAVAILABLE`, never a denial. Only `evaluate` is required, and a repeated write ends as the first did.
  */
 export interface PolicyProvider<E = RegisteredEnv> {
   /** Whether the subject may do it. Anything but `true` or `false` is no answer, and fails the call. */

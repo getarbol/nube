@@ -1,7 +1,4 @@
-/**
- * What `.build()` refuses of one operation: a field that holds something it does not take, a schema that is none, and what
- * two fields cannot say together. Each refusal names the operation and the field, and says what to write.
- */
+/** What `.build()` refuses of one operation. Each refusal names the operation and the field, and says what to write. */
 import { Type as t } from 'typebox';
 import type { TSchema } from 'typebox';
 
@@ -64,8 +61,8 @@ export const byteLimit = () =>
 export const meterFeature = () => t.String({ pattern: '^[A-Za-z][\\w.:-]{0,63}$' });
 
 /**
- * What each field of an operation takes. One with no words is a schema or a scope, with rules of its own below, or what
- * its file and its binding give it. It is a function so that a deployed Worker, which checks nothing, never builds it.
+ * What each field of an operation takes. It is a function so that a deployed Worker, which checks nothing, never
+ * builds it.
  */
 export const operationFields = () =>
   ({
@@ -193,8 +190,8 @@ export const operationFields = () =>
   }) satisfies Record<keyof OperationShape, TSchema>;
 
 /**
- * What keeps a schema from being an object that declares its fields, a map or a union of such objects, and what to write
- * instead; nothing for one that is. Only fields have names, which a caller reads and a later version adds to.
+ * Why a schema is not an object with fields, a map or a union of them, and what to write instead; nothing for one that
+ * is.
  */
 const rootFault = (node: SchemaKeywords, place: 'input' | 'output' | 'events'): string | undefined => {
   // A TypeBox Cyclic is the definition its reference names.

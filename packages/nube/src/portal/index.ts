@@ -1,7 +1,6 @@
 /**
- * `@arbol-ai/nube/portal`: a session with a website that has no API, for a Worker that reads what a person reads there. It
- * keeps the site's cookies as a browser does, and goes only where the project says: a redirect is answered, or followed to
- * an address the project admits.
+ * `@arbol-ai/nube/portal`: a session with a website that has no API. It keeps the site's cookies as a browser does,
+ * and goes only where the project admits.
  */
 import { CookieJar } from 'tough-cookie';
 import type { SerializedCookieJar } from 'tough-cookie';
@@ -21,8 +20,8 @@ export interface PortalOptions {
   /** Where it answers, `https://portal.acme.example`. The path of a visit is read against it. */
   origin: string;
   /**
-   * Whether a visit may reach an address: only those of `origin` by default. It is asked before anything is sent, for a
-   * followed redirect too, so no cookie or password leaves for another address. Throw in it to say why one is refused.
+   * Whether a visit may reach an address: only those of `origin` by default. It is asked before anything is sent, so
+   * no cookie or password leaves for another site.
    */
   admits?: (url: URL) => boolean;
   /** What every request sends, such as its `user-agent`. */
@@ -80,8 +79,8 @@ export interface Page {
 /** A session with a website. */
 export interface PortalSession {
   /**
-   * Opens a page or sends a form, once: nothing is repeated. It throws an `UpstreamError` when no whole answer comes in
-   * time or the address is not admitted. After a form, its `isOutcomeUnknown` says that the website may have taken it.
+   * Opens a page or sends a form, once. It throws an `UpstreamError` when no whole answer comes, and its
+   * `isOutcomeUnknown` says that the website may have taken the form.
    */
   readonly visit: (path: string, options?: VisitOptions) => Promise<Page>;
   /** The cookies it keeps, for a later session to go on with. They open the account: guard them as its password. */

@@ -1,8 +1,6 @@
 /**
- * An application's OpenAPI 3.1 document, as its origin serves it and as SDK generators read it: one tag per
- * group of routes, and every request body, result and failure a named component, so a generated client reads
- * `createNote(body: CreateNoteBody): Note`. `x-requires` and `x-access` carry what OpenAPI cannot say: the
- * features an operation requires and the access it asks for.
+ * An application's OpenAPI 3.1 document. Everything has a name, so a generated client reads
+ * `createNote(body: CreateNoteBody): Note`. `x-requires` and `x-access` carry what OpenAPI cannot say.
  */
 import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
@@ -107,21 +105,14 @@ interface OpenApiDocument {
 }
 
 /**
- * The document the origin serves at `/openapi.json`: every operation that declares an HTTP route and
- * says `openapi: true`, under one tag per group. Each request body, result and problem uses a named
- * schema. Standard security requirements describe the permissions a caller needs.
- *
- * Every schema reference in it is a local `#/components/schemas/<name>` pointer: the `$id`-named
- * schemas of its paths and components (TypeBox Cyclic/Ref) become components, as `bundleSchemas`
- * describes. A schema `$id` that takes the name of a component the document writes itself, and a component
- * named as a generator names an operation's own types, such as `CreateNoteResponse`, throw a TypeError.
+ * The document at `/openapi.json`: every route that says `openapi: true`, one tag for each group. A schema with an
+ * `$id` is a component of that name, and an `$id` the document needs for itself throws a TypeError.
  */
 export const createOpenApi = <E, C, O extends Record<string, OperationShape>>(
   manifest: AppManifest<E, C, O>
 ): Record<string, unknown> => {
   const document = bundledDocument(openApiDocument(manifest), manifest);
-  // A JSON round trip leaves the wire contract alone, which JSON and YAML serve. It comes last: before the schemas are
-  // bundled, it would write each named one again in every place that uses it.
+  // A JSON round trip, last: before the schemas are bundled it would write each named one in every place that uses it.
   // oxlint-disable-next-line unicorn/prefer-structured-clone
   return JSON.parse(JSON.stringify(document)) as Record<string, unknown>;
 };
@@ -516,9 +507,8 @@ interface SharedParts {
   responses: Record<string, FailureResponse>;
 }
 /**
- * The failures an operation documents, one response per status, in catalog order: the standard errors
- * its route can meet, never routing's (an unknown path or method) and, when it sends no body, never a
- * body's; then the domain errors it declares, or every one when it declares none.
+ * The failures an operation documents, one response for each status: the standard ones its route can meet, and the
+ * ones it declares, or all of them when it declares none.
  */
 const failureResponses = (
   op: OperationShape,
@@ -692,9 +682,8 @@ const operationSecurity = (op: OperationShape, tokens: DocumentedTokens) => {
 };
 
 /**
- * The credentials the document's operations name. `oauth2` lists what each scope allows, where OpenAPI has it, so a
- * gateway that joins several services or an SDK generator needs no extension of ours. The issuer's own metadata is the
- * authority on its endpoints; a client of the API finds it through the protected-resource metadata (RFC 9728).
+ * The credentials the document names. `oauth2` lists what each scope allows; the issuer's own metadata says where its
+ * endpoints are.
  */
 const securitySchemes = (scopes: Record<string, string>, tokens: DocumentedTokens) => {
   const issuer = (tokens.issuer ?? tokens.machine?.issuer ?? '').replace(/\/$/, '');

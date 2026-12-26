@@ -1,7 +1,6 @@
 /**
- * `nube gen`: a new file for a route, an MCP tool or a piece of Cloudflare's platform, named and placed by the
- * conventions prepare reads, that runs as it is and is there to fill in. An existing module is never overwritten,
- * and neither is a route a file already answers.
+ * `nube gen`: a new file for a route, a tool or a piece of Cloudflare's platform, which runs as it is and is there to
+ * fill in. It never overwrites a file.
  */
 import { existsSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -138,9 +137,8 @@ const checkUnclaimed = (root: string, method: string, path: string): void => {
 };
 
 /**
- * Writes `routes/<path>.<method>.ts` for one member of a collection or what it does, `routes/<path>/index.<method>.ts`
- * for a collection or a path that is already a folder, and, for the first route of a resource, the module of `lib/`
- * that its routes share. The route is an MCP tool too when `tool` names it.
+ * Writes a route: `routes/<path>/index.<method>.ts` for a collection, `routes/<path>.<method>.ts` for one member or an
+ * action, and the first time the module of `lib/` its routes share. It is a tool too when `tool` names it.
  */
 export const generateRoute = (directory: string, method: string, path: string, tool?: string) => {
   const root = resolve(directory);

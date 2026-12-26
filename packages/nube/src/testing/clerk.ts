@@ -1,7 +1,6 @@
 /**
- * Clerk for a project's tests: an organization, a person who works in it, an application the person allowed and an API key
- * of the organization. The project's own `verifier.ts` decides about each, over signed tokens: what is invented is what
- * Clerk holds.
+ * Clerk for a project's tests: an organization, a person, an application they allowed and an API key. The project's
+ * own `verifier.ts` reads signed tokens; only what Clerk holds is invented.
  */
 import { decodeJwt } from 'jose';
 

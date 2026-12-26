@@ -78,9 +78,8 @@ export class ApplicationBuilder<E, C, Ops extends Record<string, OperationShape>
     this.root = parent instanceof ApplicationBuilder ? parent.root : definition;
   }
   /**
-   * Adds what `resolve` returns to the context of every operation declared after it. It runs after admission
-   * and before the middleware; a failure it returns answers the call. Derive before declaring operations: on
-   * a builder that already has one, it throws a TypeError.
+   * Adds what `resolve` returns to the context of every operation declared after it. It runs after admission and
+   * before the middleware. Derive before you declare operations.
    */
   derive<D extends object>(
     resolve: (context: C) => Promise<Result<D, Failure>>
@@ -120,11 +119,7 @@ export class ApplicationBuilder<E, C, Ops extends Record<string, OperationShape>
     );
     return withMiddleware;
   }
-  /**
-   * Adds the operations of resource modules built from the same application; each keeps the context and
-   * middleware it was declared with. A module of another application, or two that declare one operation, throw
-   * a TypeError. Mount every module in one call: a call copies what is mounted so far.
-   */
+  /** Adds the operations of modules built from the same application. Mount every module in one call. */
   mount<const M extends readonly ResourceModule<E>[]>(
     ...modules: M & DistinctOperations<Ops, M>
   ): ApplicationBuilder<E, C, Ops & MountedOperations<M>> {
@@ -156,10 +151,8 @@ export class ApplicationBuilder<E, C, Ops extends Record<string, OperationShape>
   }
 }
 /**
- * Starts an application: its name, scope namespace, title, version, origin, token policy and error catalog,
- * and its optional limits, rate limit, telemetry and MCP configuration. Chain `.derive()` and
- * `.use()` to prepare each call. Bind routes and tools to the same base, compose them with `.mount()`,
- * then call `.build()`.
+ * Starts an application from its configuration. Prepare each call with `.derive()` and `.use()`, join its routes and
+ * tools with `.mount()` and end with `.build()`.
  */
 export const nube = <E>(
   configuration: ApplicationConfiguration<E>
@@ -171,9 +164,8 @@ export const nube = <E>(
   });
 
 /**
- * Declares an operation: a camelCase name no other operation uses, its definition (scope, words, effect,
- * schemas and exposure) and its handler, which receives the prepared context and the decoded input and
- * returns a Result. A name declared twice throws a TypeError, `Duplicate operation: <name>`.
+ * Declares an operation: a camelCase name of its own, its definition and its handler, which receives the context and
+ * the decoded input and answers a Result.
  */
 export const registerOperation = <
   E,

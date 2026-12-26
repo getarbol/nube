@@ -1,8 +1,7 @@
 /**
- * What an organization connected at another service, such as its accounts at a provider's portal, with WorkOS as the only
- * record. An authorization resource of the type `integration` says that an account is connected, and an object of the
- * Vault holds its login, encrypted. The service where a person connects an account writes both; the Worker that signs in
- * with it only reads them.
+ * What an organization connected at another service, with WorkOS as the only record: a resource of the type
+ * `integration` says that an account is connected, and an object of the Vault holds its login. The Worker that signs
+ * in with it only reads them.
  */
 import { Type } from 'typebox';
 import type { Static, TObject, TSchema } from 'typebox';
@@ -261,9 +260,8 @@ export interface WorkosLogins<E, L extends TSchema> {
 }
 
 /**
- * The logins organizations connected at one provider, which the Vault holds as `<provider>-<organization id>`, with the key
- * of the connection. `VerifiedLogin` is the output of the operation that proves a login, and `verified` its answer: the
- * service that connects the account seals it as it is.
+ * The logins organizations connected at one provider, in the Vault as `<provider>-<organization id>`. `VerifiedLogin`
+ * is what the operation that proves a login answers, and `verified` its answer.
  *
  * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md)
  * @example

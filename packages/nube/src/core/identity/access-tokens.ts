@@ -24,10 +24,8 @@ export interface AccessTokenPolicy {
 const BASE64URL_SEGMENT = /^[A-Za-z0-9_-]+$/;
 
 /**
- * Whether a bearer credential is shaped like a JWT (RFC 7519's compact form): three non-empty base64url
- * segments, the first a JSON object with a string `alg`, as `jose` decodes it. It says nothing about the
- * signature: a JWT-shaped token is verified against the issuer, and anything else is an opaque credential, such
- * as an API key.
+ * Whether a credential is shaped like a JWT. It says nothing of the signature: a JWT is verified against the issuer,
+ * and anything else is an opaque credential, such as an API key.
  */
 export const isJwtShaped = (token: string): boolean => {
   const segments = token.split('.');
@@ -167,9 +165,8 @@ export const checkAccessToken = async (
 };
 
 /**
- * Verifies an access token: its signature against the issuer's published keys, by an asymmetric algorithm,
- * its `iss`, its `aud` when the policy names any, its expiry and that it names a subject. It throws when the
- * issuer's metadata or keys cannot be read, which is an unavailable dependency and never a refusal.
+ * Verifies an access token: its signature, `iss`, `aud`, expiry and subject. It throws when the issuer's keys cannot
+ * be read, which is an outage and never a refusal.
  */
 export const verifyAccessToken = async (
   /** The bearer, without `Bearer `. */
@@ -196,8 +193,8 @@ const granted = (value: unknown): string[] => {
 };
 
 /**
- * The caller a verified token's claims name, by the claims issuers agree on. A subject that is its own client is a
- * `machine` (RFC 9068, section 2.2). Of a person nothing says whether they signed in here or allowed an application.
+ * The caller a verified token names. A subject that is its own client is a `machine` (RFC 9068, section 2.2). Nothing
+ * says whether a person signed in here or allowed an application.
  */
 export const principalOf = (claims: Claims): TokenPrincipal | null => {
   const actorId = text(claims.sub);

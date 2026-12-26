@@ -4,8 +4,8 @@
 const NOWHERE = 'https://local.invalid';
 
 /**
- * An address of this site, such as `/notes/7?tab=files`, as it is, and `/` for anything else. Follow through it any address that came
- * from outside your code, such as the `returnTo` of a sign-in: `router.history.push(localPath(returnTo))`.
+ * An address of this site as it is, and `/` for anything else. Use it for any address from outside your code:
+ * `router.history.push(localPath(returnTo))`.
  */
 export const localPath = (address: unknown): string => {
   if (typeof address !== 'string' || !address.startsWith('/')) {

@@ -21,11 +21,8 @@ const compareWithTheSite = async (): Promise<void> => {
 };
 
 /**
- * Loads the app again, at the same address, when a page failed because a deployment replaced the version it runs, whose files are
- * gone. In the current version, or when the site does not answer, it does nothing and the error stays in view.
- *
- * Give it to the router as `defaultOnCatch`, beside a `defaultErrorComponent`: the page that failed has left the screen by then, so
- * nothing written in it is lost. Call it also where you catch an `import()` of your own.
+ * Loads the app again when a page failed because a deployment replaced its files, and does nothing otherwise. Give it
+ * to the router as `defaultOnCatch`, and call it where you catch an `import()` of your own.
  *
  * @see [docs/guides/web-apps.md](https://github.com/getarbol/nube/blob/main/docs/guides/web-apps.md#a-page-left-open-during-a-deployment)
  */

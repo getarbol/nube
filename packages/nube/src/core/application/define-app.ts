@@ -1,7 +1,6 @@
 /**
- * What `.build()` refuses of an application. Every rule it must keep is checked once, at construction, so a service that
- * breaks one never starts: each refusal is a TypeError that says what to write. `operation-rules.ts` holds the rules of
- * one operation.
+ * What `.build()` refuses of an application. Each rule is checked once, so a service that breaks one never starts, and
+ * the error says what to write.
  */
 import { Type as t } from 'typebox';
 import type { TSchema } from 'typebox';

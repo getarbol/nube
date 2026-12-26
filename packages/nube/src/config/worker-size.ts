@@ -1,6 +1,6 @@
 /**
- * What a built Worker carries. Vite leaves out the code nothing uses, and what is left of a large package is there because a
- * module imports it: only the project can say whether each isolate needs it as it starts.
+ * What a built Worker carries. What is left of a large package is there because a module imports it, and only the
+ * project knows whether each isolate needs it as it starts.
  */
 
 /** A file of a build, as Rolldown describes it. */

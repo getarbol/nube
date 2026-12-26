@@ -1,6 +1,6 @@
 /**
- * Who calls: reads the bearer token of a request, has it checked by the issuer's keys, by a client-credentials issuer or
- * by the project's `defineAuth`, and admits the caller with the scopes the request needs, or says why not.
+ * Who calls: reads the bearer token, has it checked by the issuer's keys or by the project's `defineAuth`, and admits
+ * the caller or says why not.
  */
 import type { OperationName } from '../application/manifest';
 import { standardErrors } from '../errors/errors';
@@ -31,15 +31,13 @@ export interface TokenResolutionContext<E = unknown> {
   /** Where the request arrived: `mcp` at a transport's path, such as `/mcp`, else `http`. */
   readonly surface: 'http' | 'mcp';
   /**
-   * The operation an HTTP request reaches, by its own name, at a former address of its route too, such as `createNote`; a
-   * transport's messages name theirs. A rule about one operation compares this, never `request.url`: a path may be written
-   * in several ways.
+   * The operation an HTTP request reaches, such as `createNote`. Compare this and never `request.url`, since a path
+   * may be written in several ways.
    */
   readonly operation?: OperationName;
   /**
-   * Every scope the application declares (its operations' scopes and conditional scopes, and each transport's
-   * scope), for an `apiKey` or `principal` that maps its own grants onto them. They are what the application can grant, never
-   * what the caller holds.
+   * Every scope the application declares, for an `apiKey` or a `principal` that maps its own grants onto them. They
+   * are what it can grant, never what the caller holds.
    */
   readonly applicationScopes: readonly string[];
   /** Keeps work running after the response, such as the Worker's `ExecutionContext`. */
@@ -48,9 +46,8 @@ export interface TokenResolutionContext<E = unknown> {
 /** What `accessToken` and `apiKey` see beside the credential: the request, and what the configuration expects of its tokens. */
 export interface AccessTokenContext<E = unknown> extends TokenResolutionContext<E> {
   /**
-   * The check Nube makes itself without an `accessToken`, `verifyAccessToken(token, context.expected)`: the issuer of
-   * `tokens` and the resources this request's token may name, which the service that knows an opaque token answers of it
-   * (RFC 7662). Undefined when the configuration names no issuer.
+   * What Nube would check by itself, for `verifyAccessToken(token, context.expected)`: the issuer and the resources
+   * this request's token may name. Undefined when the configuration names no issuer.
    */
   readonly expected:
     | (AccessTokenPolicy & {
@@ -102,9 +99,8 @@ export interface MachineTokenPolicy {
  */
 export interface TokenPolicy<E = unknown> {
   /**
-   * The resource MCP clients request tokens for, which a token's `aud` names, when it is not the default
-   * `<request origin>/mcp`: the origin the request reached, so production and each Worker Preview are resources
-   * of their own. State it only to pin MCP to one URL, such as a proxy's that clients reach in its place.
+   * The resource MCP clients request tokens for, when it is not `<request origin>/mcp`. State it only to pin MCP to
+   * one URL, such as a proxy's.
    */
   audience?: string;
   /** The authorization server that issues the access tokens, exactly as their `iss` claim names it. */
@@ -120,8 +116,7 @@ export interface TokenPolicy<E = unknown> {
   /** The token `vp dev` admits in place of a signed one. The generated Worker carries it in development alone. */
   development?: TokenDevelopment;
   /**
-   * Reads the caller from the claims of a token the issuer signed, in place of `principalOf`, for an issuer
-   * that names its organization, scopes or client in claims of its own; `null` refuses the token, and
+   * Reads the caller from a verified token whose issuer has claims of its own. `null` refuses the token, and
    * `{ refused: 'tenant' }` says why in the log.
    */
   principal?: (
@@ -129,30 +124,26 @@ export interface TokenPolicy<E = unknown> {
     context: TokenResolutionContext<E>
   ) => TokenPrincipal | Refused | null | Promise<TokenPrincipal | Refused | null>;
   /**
-   * Verifies a JWT in place of Nube's own check against `issuer`, for a provider whose tokens come from several issuers
-   * or that must be asked about each one: it answers the caller, with `claims` its handlers read, or `null` for a token
-   * it refuses, or `{ refused: 'azp' }` to say why in the log. It owns the whole check: signature, issuer, audience, expiry
-   * and what the caller may do. A throw answers `UPSTREAM_UNAVAILABLE`, as for `apiKey`. It replaces `principal` and
-   * `machine`.
+   * Verifies a whole JWT in place of Nube: signature, issuer, audience, expiry and what the caller may do. `null`
+   * refuses it, `{ refused: 'azp' }` says why in the log, and a throw is `UPSTREAM_UNAVAILABLE`. It replaces
+   * `principal` and `machine`.
    */
   accessToken?: (
     token: string,
     context: AccessTokenContext<E>
   ) => Admitted | Refused | null | Promise<Admitted | Refused | null>;
   /**
-   * Checks a bearer credential that is not a JWT, such as an API key or an opaque machine token, with the
-   * service that issued it: it answers the caller, with `claims` its handlers read, or `null` for a key it
-   * does not know, which answers `UNAUTHORIZED`, or `{ refused: 'revoked' }` to say why in the log. A throw means
-   * that service did not answer, which answers `UPSTREAM_UNAVAILABLE`, never `UNAUTHORIZED`. Without it, an opaque
-   * credential is refused. A JWT never reaches it: the issuer verifies those.
+   * Checks a credential that is no JWT, such as an API key, with the service that issued it. `null` is `UNAUTHORIZED`,
+   * `{ refused: 'revoked' }` says why in the log, and a throw is `UPSTREAM_UNAVAILABLE`. Without it, these credentials
+   * are refused.
    */
   apiKey?: (
     key: string,
     context: AccessTokenContext<E>
   ) => Admitted | Refused | null | Promise<Admitted | Refused | null>;
   /**
-   * Scopes of the issuer's own that a client asks for beside the operations', such as the one that puts the organization in
-   * its token. The metadata and the challenges name them. No caller needs to hold one: that is what an operation's scopes say.
+   * Scopes of the issuer's own that a client asks for too, such as the one that puts the organization in its token. No
+   * caller needs to hold one.
    */
   issuerScopes?: readonly string[];
   /**
@@ -161,10 +152,9 @@ export interface TokenPolicy<E = unknown> {
    */
   checkScopes?: (applicationScopes: readonly string[]) => void;
   /**
-   * The protected-resource metadata URL a 401 challenge names, `WWW-Authenticate: Bearer
-   * resource_metadata="…"`, when it is not the default document below the base path: a URL, a function of the
-   * request that answers one, or `null` for a plain `Bearer` challenge. Set it when the API and its OAuth
-   * resource have different origins or paths, and whenever `resources` lists any.
+   * The metadata URL a 401 challenge names, when it is not the default: a URL, a function of the request, or `null`
+   * for a plain `Bearer`. Set it when the API and its OAuth resource have different origins or paths, or when
+   * `resources` lists any.
    */
   resourceMetadataUrl?: string | null | ((context: TokenResolutionContext<E>) => string | null);
   /** Optional WWW-Authenticate value for a 401 or 403 refusal, including a missing-scope failure. */
@@ -313,8 +303,8 @@ export const presentedToken = (request: Request) => {
 const refusals = new WeakMap<Failure, string>();
 
 /**
- * Refuses a credential that names no caller: `missing` for none, `opaque` for one that is no JWT where the application has
- * no `apiKey`, `caller` when it names nobody, and otherwise what its token fails or what the project's own check says.
+ * Refuses a credential that names no caller, and says why: `missing`, `opaque`, `caller`, or what its token or the
+ * project's check fails.
  */
 const refused = (reason: string): Result<never, Failure> => {
   const failure = standardErrors.unauthorized.create();
@@ -348,10 +338,8 @@ const issuerTokens = new WeakSet<Admitted>();
 export const isIssuerToken = (admitted: Admitted): boolean => issuerTokens.has(admitted);
 
 /**
- * Admits the caller the application's own `apiKey` or `accessToken` answers: `null`, a refusal and an answer that is not
- * strictly a caller refuse the credential, and a throw answers `UPSTREAM_UNAVAILABLE`, since whoever knows the credential
- * did not answer. The error is logged, so a mistake in the verifier never looks like an outage. The claims it returns
- * reach handlers as a token's do.
+ * Admits the caller of the project's `apiKey` or `accessToken`. Anything that is not strictly a caller is refused, and
+ * a throw is `UPSTREAM_UNAVAILABLE` and logged, so a mistake never looks like an outage.
  */
 const admitAnswered = async (
   answer: () => unknown,
@@ -389,8 +377,8 @@ export interface HttpAudiences {
 }
 
 /**
- * The audiences a token must name on a request: the MCP audience at its origin for MCP and for an API without
- * a resource of its own, else the REST resource at its origin and the fixed others. Each is compared whole.
+ * The audiences a token must name on a request, each compared whole: the MCP resource for MCP and for an API without
+ * one of its own, else the REST one and the fixed others.
  */
 const expectedAudiences = <E>(
   policy: TokenPolicy<E>,
@@ -479,11 +467,7 @@ const admitTo = (requirement: AdmissionRequirement, caller: Admitted): Result<Ad
   return grants(requirement, caller.scopes) ? ok(caller) : err(forbiddenFor('scope'));
 };
 
-/**
- * Checks a caller strictly, whoever answered it: an issuer's claims, the application's code or a test double. One that is
- * no caller refuses the credential, and the log says which of its fields is wrong: whoever presents it cannot correct it.
- * A refusal is as strict, so a log never holds what is no name.
- */
+/** Checks a caller strictly, whoever answered it. The log says which field is wrong and never holds its value. */
 const strictAdmission =
   (requirement: AdmissionRequirement) =>
   (answered: unknown, claims?: Claims): Result<Admitted, Failure> => {

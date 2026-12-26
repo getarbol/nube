@@ -4,14 +4,14 @@
  */
 
 /**
- * What Nube's plugin writes into the bundle `vp build` makes of a project's Worker, and nothing else sets: the build made
- * every check of a declaration on this very application. Compare it in the `if` around a check, never through a function:
- * the bundler then drops the check from the Worker.
+ * Set only in the Worker that `vp build` makes, whose application is already checked. Compare it in the `if` around a
+ * check, never through a function, so the bundler drops the check.
  */
 export type BuiltWorker = { NUBE_APPLICATION_CHECKED?: boolean };
 /**
- * The type of a mistake, whose name says what to write: nothing has it, so an editor underlines what was written and
- * shows the sentence. A text alone would not do: beside another text it is `never`, which says nothing.
+ * The type of a mistake, whose name says what to
+ * write: an editor underlines the mistake and shows
+ * the sentence.
  */
 // oxlint-disable-next-line typescript/consistent-indexed-object-style -- the compiler would print the `Record`, not this name.
 export type Mistake<Sentence extends string> = { readonly [S in Sentence]: never };
@@ -36,10 +36,9 @@ export const refuse = (broken: unknown, message: string): void => {
 };
 
 /**
- * A mistake in the project's code or configuration that only a call shows: an answer its output does not declare, a
- * binding that holds no secret, a credential a service refuses. A deployed Worker withholds the message of any other
- * error, since it may hold data; this one says what to correct in names of code alone, so it is logged. `logged` is the
- * message for a log when the whole one names a key of the data.
+ * A mistake in the project's code or configuration that only a call shows. A deployed Worker withholds the message of
+ * any other error; this one names code alone, so it is logged. `logged` is the message for the log when the whole one
+ * names a key of the data.
  */
 export class ProjectError extends TypeError {
   override readonly name: string = 'ProjectError';

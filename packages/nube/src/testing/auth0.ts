@@ -1,7 +1,6 @@
 /**
- * Auth0 for a project's tests: an organization, every kind of caller `auth0Auth` admits, and what Auth0 FGA decides about its
- * people. The project's own `verifier.ts` and `policy.ts` decide about each, over signed tokens: what is invented is what
- * Auth0 holds.
+ * Auth0 for a project's tests: an organization, its callers and what Auth0 FGA decides about them. The project's own
+ * `verifier.ts` and `policy.ts` read signed tokens; only what Auth0 holds is invented.
  */
 import type { Auth0AuthSettings } from '../auth0/auth';
 import type { AccessHolder } from '../core/execution/access-check';
@@ -60,8 +59,9 @@ export interface TestAuth0Options {
    */
   sessions?: NonNullable<Auth0AuthSettings['sessions']>;
   /**
-   * The relations of each role, as your authorization model has them: `{ 'project-owner': ['project:read', 'project:edit'] }`.
-   * A role lets whoever has it do that to the resource it was given on and to all that is in it. Left out, there is no role.
+   * The relations of each role, as your authorization model has them:
+   * `{ 'project-owner': ['project:read', 'project:edit'] }`. A role reaches all that is in the resource it was given
+   * on.
    */
   roles?: Readonly<Record<string, readonly string[]>>;
 }

@@ -1,7 +1,6 @@
 /**
- * An operation's output as an MCP tool lists it, and the rules that keep it usable by an agent. A client
- * compiles a tool's `outputSchema` to check each result, so a schema that does not compile fails every call
- * of the tool.
+ * An operation's output as an MCP tool lists it. A client compiles its `outputSchema`, so one that does not compile
+ * fails every call of the tool.
  */
 import type { TSchema } from 'typebox';
 

@@ -19,8 +19,9 @@ const HEADER = { alg: 'ES256', kid: 'test-key', typ: 'at+jwt' };
 /** The two halves of a key pair. */
 type KeyPair = Record<'publicKey' | 'privateKey', KeyObject>;
 /**
- * One pair for each issuer, so what another one signed is refused as in production. A Worker keeps an issuer's keys for its
- * life, which in a test is that of its file, so each test of the file signs with the same.
+ * One pair for each issuer, so what another one signed is
+ * refused. Each test of a file signs with the same one,
+ * since a Worker keeps an issuer's keys.
  */
 const keyPairs = new Map<string, KeyPair>();
 
@@ -83,8 +84,8 @@ export const createTestIssuer = (
   return {
     issuer,
     /**
-     * A signed token of an hour: a claim replaces `iss`, `iat` or `exp`, and one that is undefined is left out. `header` does
-     * the same to its header, such as the `typ` of a provider whose tokens do not say `at+jwt`.
+     * A signed token of an hour. A claim replaces `iss`, `iat` or `exp`, and an undefined one is left out. `header`
+     * does the same to its header.
      */
     sign: (claims: Claims, header: JWSHeaderParameters = {}): string => {
       const now = Math.floor(nowMs() / 1000);

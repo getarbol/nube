@@ -8,9 +8,8 @@ import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import type { CountryCode } from 'libphonenumber-js';
 
 /**
- * Reads the phone numbers of a country in E.164: `readPhone('CO')('300 123 4567')` is `+573001234567`, and `readPhone('US')('(212)
- * 555-0123')` is `+12125550123`. A number that says its own country keeps it. A text that is no number of today, that has two, or that
- * has an extension stays as it is, so a `PhoneNumber` refuses it.
+ * Reads the phone numbers of a country in E.164: `readPhone('CO')('300 123 4567')` is `+573001234567`. A number that
+ * says its own country keeps it. A text that is no number stays as it is, so a `PhoneNumber` refuses it.
  */
 export const readPhone =
   (

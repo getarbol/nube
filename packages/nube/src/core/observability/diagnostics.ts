@@ -1,7 +1,6 @@
 /**
- * What may be said of an error outside the code that threw it: its class, where in the code it was thrown and, for
- * the engine's own errors and a `ProjectError`, a message that names only code. Any other message may hold a record, a
- * URL or a query parameter, so it is withheld.
+ * What may be said of an error outside the code that threw it: its class, where it was thrown and a message that names
+ * only code. Any other message may hold a record, so it is withheld.
  */
 import { ProjectError } from '../internal/checks';
 
@@ -118,9 +117,8 @@ const stackFrames = (error: Error, limit: number): string[] => {
 };
 
 /**
- * An error to log in place of the one thrown: the same class and the same stack, so Workers Logs and Issues point
- * at the source line and group it, with a message only when that names nothing but code. `context` says where it
- * was caught, in constant words, and is the whole message when nothing was thrown.
+ * An error to log in place of the one thrown: the same class and stack, and its message only when it names nothing but
+ * code. `context` says where it was caught, in constant words.
  */
 export const reportableError = (error: unknown, context: string): Error => {
   if (error === undefined) {

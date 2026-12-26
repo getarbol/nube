@@ -1,14 +1,13 @@
 /**
- * What a handler asked or told of access, and whether it waited for the answer. A promise is always true, so
- * `if (!access.check(…))` refuses nobody, and the compiler says nothing of it: a call that answers with something of its
- * access never awaited fails instead.
+ * What a handler asked of access, and whether it waited for the answer. A promise is always true, so
+ * `if (!access.check(…))` refuses nobody: a call that never awaits one fails.
  */
 import { ProjectError } from '../internal/checks';
 import type { AccessCheck } from './access-check';
 
 /**
- * The answer to one question, which says when somebody waits for it. It is no native promise: `await` and a Worker's
- * `waitUntil` read `then` of any other object that has one, and take a native one without reading anything of it.
+ * The answer to one question, which knows whether somebody waits for it. It is no native promise, since `await` takes
+ * one of those without calling `then`.
  */
 const observed = (answer: Promise<unknown>, onAwaited: () => void): Promise<unknown> => {
   const method = <Name extends 'then' | 'catch' | 'finally'>(name: Name): Promise<unknown>[Name] => {

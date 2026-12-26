@@ -1,7 +1,6 @@
 /**
- * What a file gives its Worker with nothing declared: `durable-objects/`, `workflows/` and `queues/` each export
- * or consume by the file's name and bind it to `env`, `env.DAY_SCHEDULE` for `durable-objects/day-schedule.ts`.
- * What the options state always wins, and an environment apart from production gets its own.
+ * What a file gives its Worker with nothing declared: `durable-objects/day-schedule.ts` is `env.DAY_SCHEDULE`, and so
+ * with `workflows/` and `queues/`. What the options state wins.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -225,9 +224,8 @@ export const ownExports = (
 };
 
 /**
- * What the Worker exports: a Durable Object class for each module of `durable-objects/`, over SQLite, a Workflow for
- * each of `workflows/`, on the schedule it states, and whatever the options state, which wins. Only production and
- * development follow a schedule, and a Worker Preview exports no Workflow.
+ * What the Worker exports: a class for each module of `durable-objects/` and `workflows/`, and whatever the options
+ * state, which wins. Only production and development follow a schedule.
  */
 export const workerExports = (
   project: BuiltProject,

@@ -37,8 +37,8 @@ export const configurationModule = (mode: string, project: ProjectOptions): stri
   );
 
 /**
- * `env.d.ts`: the bindings each mode declares, which Cloudflare's own inference turns into `Env`: a JSON value is
- * also its own literal type. A binding to one of the Worker's own classes is typed by the class.
+ * `env.d.ts`: the bindings of each mode, which Cloudflare's own inference turns into `Env`. A binding to a class of
+ * the Worker is typed by the class.
  */
 export const environmentModule = (
   mode: string,
@@ -101,9 +101,8 @@ export const folderModules = (
 };
 
 /**
- * `base.ts`: the application `nube.config.ts` configures, completed by the project's own modules. `defineAuth`,
- * `defineCapture` and `defineMeter` run again: whatever those modules export, only their code joins. Only a
- * project with a capture or meter module loads that entry.
+ * `base.ts`: the application of `nube.config.ts` with the project's own modules. `defineAuth`, `defineCapture` and
+ * `defineMeter` run again, so only what they take joins.
  */
 export const baseModule = (
   mode: string,
@@ -158,11 +157,8 @@ export const baseModule = (
 };
 
 /**
- * `register.d.ts`: the registry every declaration is typed by. It holds the base's context, the application (its
- * token policy and shared scopes), the error catalog, the bindings, the features `meter.ts` lists, which a route's
- * `meter` and `usage.track()` name, the scopes `auth.ts` names, which its `permissions` take, and the features
- * `features.ts` names, which its `requires` and `features.has()` take, and the resources `policy.ts` names, which
- * its `access` and `access.check()` take.
+ * `register.d.ts`: the registry that types every declaration: the context, the errors, the bindings, the scopes of
+ * `auth.ts`, the features of `features.ts` and `meter.ts`, and the resources of `policy.ts`.
  */
 export const registerModule = (mode: string, modules: ApplicationModules): string => {
   const { errors, meter, scopes, features, policy } = modules;
@@ -197,8 +193,8 @@ export const registerModule = (mode: string, modules: ApplicationModules): strin
 };
 
 /**
- * `names.d.ts`: the names of the application's operations, for a rule of the project to compare. They are text, and not read
- * from the application's types, since the modules that hold those rules are part of the application.
+ * `names.d.ts`: the names of the operations, for a rule of the project to compare. They are text, since reading them
+ * from the application's types would be a cycle.
  */
 export const namesModule = (mode: string, operations: Readonly<Record<string, OperationShape>>): string => {
   // No rule reads the name of a former address.

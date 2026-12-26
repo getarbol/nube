@@ -1,9 +1,7 @@
 /**
- * The MCP Tasks extension (`io.modelcontextprotocol/tasks`, revision 2026-07-28) on the official SDK, in the
- * wire format `@modelcontextprotocol/ext-tasks` defines: the declared extension, `tasks/get`, `tasks/cancel`,
- * and the task filter of `subscriptions/listen`. They are a few lines of their own rather than that package's
- * guards, which load all of zod. `@arbol-ai/nube/mcp/tasks` exports them, so a server that relays another's
- * tasks, through a `TaskAccess` of its own, serves the same methods.
+ * The MCP Tasks extension (`io.modelcontextprotocol/tasks`, revision 2026-07-28): `tasks/get`, `tasks/cancel` and the
+ * task filter of `subscriptions/listen`. They are written here because `@modelcontextprotocol/ext-tasks` loads all of
+ * zod. A server that relays another's tasks uses them too.
  */
 import {
   classifyInboundRequest,
@@ -225,8 +223,8 @@ const states = async function* states(tasks: TaskAccess, current: readonly TaskS
 };
 
 /**
- * The caller's tasks among `taskIds`, each read once: a task that cannot be read is left out like an unknown
- * one, and when that leaves none, the failure is thrown, so an outage never reads as an unknown task.
+ * The caller's tasks among `taskIds`. One that cannot be read is left out, and when none is left the failure is
+ * thrown, so an outage never reads as an unknown task.
  */
 const currentTasks = async (tasks: TaskAccess, taskIds: readonly string[]): Promise<TaskState[]> => {
   const answers = await Promise.allSettled([...new Set(taskIds)].map((taskId) => tasks.get(taskId)));

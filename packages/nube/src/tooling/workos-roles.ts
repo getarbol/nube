@@ -1,6 +1,6 @@
 /**
- * `nube roles --workos`: what a WorkOS environment lacks of the scopes and the roles of `auth.ts`, and with `--push`, what
- * creates it. It deletes no permission and no role, and leaves alone what a role holds of other services.
+ * `nube roles --workos`: what a WorkOS environment lacks of the scopes and roles of `auth.ts`, and with `--push`, what
+ * creates it. It deletes nothing.
  */
 import { recordsOf } from '../access/service';
 import { everyRecord, workosClient } from '../workos/api';

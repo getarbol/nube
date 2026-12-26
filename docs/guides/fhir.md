@@ -135,13 +135,13 @@ export const ana: Patient = {
 
 The type of the document says the country, so each function serves both:
 
-| You want                    | Write                                                              |
-| --------------------------- | ------------------------------------------------------------------ |
-| A document as an input      | `IdentityDocument`, or `ColombianDocument` or `UsDocument` alone   |
-| It as an `Identifier`       | `documentIdentifier({ documentType: 'CC', documentNumber: '…' })`  |
+| You want                     | Write                                                             |
+| ---------------------------- | ----------------------------------------------------------------- |
+| A document as an input       | `IdentityDocument`, or `ColombianDocument` or `UsDocument` alone  |
+| It as an `Identifier`        | `documentIdentifier({ documentType: 'CC', documentNumber: '…' })` |
 | The documents of a `Patient` | `readDocuments(patient.identifier)`                               |
-| An insurer                  | `payerReference({ country: 'CO', code: 'EPS010', name })`          |
-| A provider                  | `providerReference({ country: 'US', code: '1234567893', name })`   |
+| An insurer                   | `payerReference({ country: 'CO', code: 'EPS010', name })`         |
+| A provider                   | `providerReference({ country: 'US', code: '1234567893', name })`  |
 
 | Colombia | What it is                                   | The United States | What it is                                                |
 | -------- | -------------------------------------------- | ----------------- | --------------------------------------------------------- |

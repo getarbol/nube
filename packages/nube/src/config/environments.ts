@@ -22,9 +22,8 @@ export const isPreview = ({ name, apart }: Pick<Environment, 'name' | 'apart'>):
 const SHARED_ALONE = ['name', 'namespace', 'environments'] as const;
 
 /**
- * The kinds of binding that name nothing of production's, neither its data nor what it proves itself with, which an
- * environment apart inherits as they are: a Worker secret has a value of its own in each, and an OIDC token says that a
- * Preview asked for it. Any other, and any kind Cloudflare adds, is refused until the environment states its own.
+ * The kinds of binding that name nothing of production's, so another environment inherits them. Any other, and any
+ * that Cloudflare adds, is refused until the environment states its own.
  */
 const INHERITED: ReadonlySet<string> = new Set([
   'ai',
@@ -53,9 +52,8 @@ const INHERITED: ReadonlySet<string> = new Set([
 const CREATED: ReadonlySet<string> = new Set(['d1', 'kv', 'r2']);
 
 /**
- * The kinds that carry a credential's one value, whichever environment binds them: a Preview that inherits one acts as
- * production does. https://developers.cloudflare.com/workers/previews/resources/ (read on 2026-12-23) has a Preview
- * name another secret and another certificate.
+ * The kinds that carry one credential, whichever environment binds them: a Preview that inherits one acts as
+ * production does. https://developers.cloudflare.com/workers/previews/resources/
  */
 const CREDENTIALS: Readonly<Record<string, string>> = {
   'mtls-certificate': "the shared client certificate, which production's Worker is known by",
@@ -188,8 +186,7 @@ const checkEnvironments = (environments: NonNullable<NubeOptions['environments']
       );
     }
   }
-  // Every Preview has a URL of its own that no build knows, and names the origin each request reached: an origin
-  // stated for them would name none of them, only change what OpenAPI and the meter's events say production is.
+  // Each Preview names the origin its request reached: no build knows its URL, so one stated for them would name none.
   const previews: unknown = environments[PREVIEWS];
   if (isRecord(previews) && previews.origin !== undefined) {
     throw new TypeError(

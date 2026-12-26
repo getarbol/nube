@@ -21,10 +21,8 @@ export type BodyFailure = Failure & {
 /** The raw body of an operation declared with `http.body: 'bytes'`, read on demand. */
 export interface BinaryBody {
   /**
-   * Reads the body within the operation's byte limit, once: every call answers the first read's result.
-   * `UNSUPPORTED_MEDIA_TYPE` for a compressed body, `REQUEST_TOO_LARGE` beyond the limit and `INVALID_INPUT`
-   * for a malformed length or a body that broke off or was aborted. Call it once the handler has admitted the
-   * resource the body is for.
+   * Reads the body once, within the operation's limit: every call answers the first read. Call it once the handler has
+   * admitted the resource the body is for.
    */
   read: () => Promise<Result<Uint8Array<ArrayBuffer>, BodyFailure>>;
 }
@@ -88,11 +86,7 @@ const validFilename = (filename: unknown): boolean => {
 /** The fields of an `Attachment`, and no other. */
 const ATTACHMENT_FIELDS = ['body', 'contentType', 'filename', 'byteLength'];
 
-/**
- * What keeps an output from being an `Attachment` within `maxBytes`, by the field at fault, or undefined: exactly its
- * four fields, bytes of exactly `byteLength` or an unlocked stream, a media type of at most 255 characters, and a
- * filename of 1 to 512 without control characters, slashes or backslashes. Execution checks it before sending any.
- */
+/** Why an output is not an `Attachment` within `maxBytes`, by the field at fault, or undefined. */
 export const attachmentProblem = (output: unknown, maxBytes: number): string | undefined => {
   const keys = isRecord(output) ? Object.keys(output) : [];
   if (keys.length !== ATTACHMENT_FIELDS.length || !keys.every((key) => ATTACHMENT_FIELDS.includes(key))) {
@@ -110,12 +104,7 @@ export const attachmentProblem = (output: unknown, maxBytes: number): string | u
     : "An attachment's filename has 1 to 512 characters, with no slash or control character.";
 };
 
-/**
- * The response that serves an attachment: its bytes with `content-type`, `content-length`, an RFC 8187
- * `content-disposition`, `cache-control: private, no-store`, a sandboxing `content-security-policy` and
- * `x-content-type-options: nosniff`. A stream is held to exactly `byteLength` bytes, so a handler can send
- * neither more nor fewer than it declared.
- */
+/** The response that serves an attachment, never cached and in a sandbox. A stream sends exactly `byteLength` bytes. */
 export const attachmentResponse = (file: Attachment, status = 200): Response => {
   // RFC 8187 excludes these characters even though encodeURIComponent leaves them unchanged.
   const encodedFilename = encodeURIComponent(file.filename).replaceAll(
@@ -141,10 +130,8 @@ export const attachmentResponse = (file: Attachment, status = 200): Response => 
 };
 
 /**
- * The body held to its declared length by Workers' `FixedLengthStream`, which errors on too many or too few
- * bytes and makes the runtime send that Content-Length instead of a chunked body
- * (developers.cloudflare.com/workers/runtime-apis/streams/transformstream/#fixedlengthstream). A runtime
- * without it, such as Node in tests, sends the body with the explicit header.
+ * The body held to its declared length by Workers' `FixedLengthStream`. Node has none, so there the header says it.
+ * https://developers.cloudflare.com/workers/runtime-apis/streams/transformstream/#fixedlengthstream
  */
 const attachmentStream = (
   body: ReadableStream<Uint8Array>,

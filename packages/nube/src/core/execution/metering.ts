@@ -449,9 +449,8 @@ const forward = async <E>(
 };
 
 /**
- * Delivers a call's events. With the queue bound, one `sendBatch`: the queue keeps what it accepts and its
- * consumer retries, delays and dead-letters as configured. Without it, one `send` after the response. Neither
- * path retries on its own; what fails is logged with the events' ids.
+ * Delivers a call's events: to the queue when one is bound, which retries them, or in one `send` after the response,
+ * which does not. What fails is logged with the events' ids.
  */
 const deliver = async <E>(
   meter: MeterConfig<E>,
@@ -675,9 +674,8 @@ const isUsageEvent = (body: unknown): body is UsageEvent<string> =>
   typeof body.data.value === 'number';
 
 /**
- * The usage queue's consumer: each event through `onEvent`, then one `send` of the batch the queue delivered,
- * whose size the consumer's `maxBatchSize` bounds. A failed `send` retries every message, so the queue's
- * `maxRetries`, `retryDelay` and dead-letter queue decide what happens next.
+ * The usage queue's consumer: each event through `onEvent`, then one `send` of the batch. A failed `send` retries
+ * every message, as the queue is configured to.
  */
 export const deliverUsage = async <E>(
   batch: UsageBatch,

@@ -1,8 +1,5 @@
 /**
- * `@arbol-ai/nube/schemas`: the browser-safe schema vocabulary: TypeBox (`t`), its types, the validators
- * and the shared identifier schemas, with nothing that needs a Worker runtime. A contract module that
- * browsers import (a Dashboard reading an API's limits, a widget's settings) imports from here rather than
- * the package root.
+ * `@arbol-ai/nube/schemas`: TypeBox (`t`), the validators and the shared schemas, for code that a browser imports too.
  */
 export { Type, Type as t } from 'typebox';
 export type { TSchema } from 'typebox';

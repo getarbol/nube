@@ -26,10 +26,8 @@ type TestEnv<E> = { [Name in keyof E]: AnyText<E[Name]> };
 /** What `createTestHandler` takes: the handler's options, and the stand-in for the issuer. */
 export interface TestHandlerOptions<E> extends HttpOptions<E> {
   /**
-   * Stands in for the issuer's signature check, and for the `accessToken` of `verifier.ts`: the claims of a token, or `null`
-   * to refuse it. No claim says what a person presented, so an operation that states `credentials` refuses them, unless the
-   * `principal` of `verifier.ts` says it. Test that operation without `verify`: over your provider's stand-in, such as
-   * `createTestWorkos`, or over `createTestIssuer` when that `principal` is your own. Left out, `verifier.ts` decides.
+   * Stands in for the check of a token: its claims, or `null` to refuse it. It cannot say what a person presented, so
+   * test an operation that states `credentials` without it, over `createTestWorkos` or `createTestIssuer`.
    */
   verify?: (token: string) => Promise<Claims | null>;
 }
