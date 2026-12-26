@@ -394,6 +394,10 @@ seconds before asking again (`staleTime`), so the starter's list is asked for on
 the focus until its answer arrives (`startTransition`). In a project you already have, copy `app/main.tsx` and `app/page-error.tsx`
 from the [guide](docs/guides/web-apps.md).
 
+Fixed, a route generated for the resource a new project comes with, `nube gen route post /v1/greetings`, builds as it is. The starter's id
+and schema are in `lib/greetings.ts`, which generated routes share; it had them inside its one route, and the build refused two schemas
+named `Greeting`.
+
 Fixed, a `t.Tuple` is published as JSON Schema 2020-12 and OpenAPI 3.1 write it, with `prefixItems`, in the OpenAPI document and in
 the output of an MCP tool. It had the form of an earlier version, which a client that validates the document refused.
 

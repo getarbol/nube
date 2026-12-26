@@ -543,6 +543,14 @@ describe.skipIf(!built)('scaffold', () => {
     expect(prepareProject(root, 'production', options()).changed).toBe(false);
   });
 
+  it('gives a route generated in a new project the schema of the one it came with', () => {
+    const root = join(temporaryDirectory(), 'notes');
+    scaffold(root, 'notes', { web: false, monorepo: false });
+    const { file, resource } = generateRoute(root, 'post', '/v1/greetings');
+    expect(resource).toBeUndefined();
+    expect(readFileSync(file, 'utf-8')).toContain("import { Greeting } from '#lib/greetings';");
+  });
+
   it('never overwrites an existing directory, and takes only a kebab-case name', () => {
     const existing = temporaryDirectory();
     expect(() => scaffold(existing, 'notes')).toThrow(Error);
