@@ -1,7 +1,6 @@
 /**
- * What an organization connected at another service, with WorkOS as the only record: a resource of the type
- * `integration` says that an account is connected, and an object of the Vault holds its login. The Worker that signs
- * in with it only reads them.
+ * What an organization connected at another service, kept in WorkOS alone: a resource of the type `integration` says
+ * that an account is connected, and an object of the Vault holds its login.
  */
 import { Type } from 'typebox';
 import type { Static, TObject, TSchema } from 'typebox';

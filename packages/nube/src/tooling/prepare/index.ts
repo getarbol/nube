@@ -242,9 +242,8 @@ const checkProject = (root: string, output: string): void => {
 };
 
 /**
- * Prepares the project at `directory` for a mode, `development` under `vp dev` and `production` for every
- * build: discovers its modules, refuses what would build a Worker other than the one its files describe, and
- * writes `.nube/`. A refusal never replaces the previous output.
+ * Prepares the project at `directory` for a mode, `development` or `production`: discovers its modules, refuses what
+ * would build a Worker other than the one its files describe, and writes `.nube/`, or leaves it as it was.
  */
 export const prepareProject = (directory: string, mode: string, project: ProjectOptions): PreparedProject => {
   const root = resolve(directory);

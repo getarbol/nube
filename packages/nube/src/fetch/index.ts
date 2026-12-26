@@ -6,7 +6,7 @@ import type { TSchema } from 'typebox';
 
 import { OperationError } from '../core/application/handler';
 import { standardErrors } from '../core/errors/errors';
-import { mediaType, readJsonResponse, retryAfterSeconds } from '../core/http/json';
+import { mediaType, readJsonResponse, readRetryAfter } from '../core/http/json';
 import { readBodyBytes } from '../core/http/read-body';
 import type { HttpBodyFailure } from '../core/http/read-body';
 import { hasDotSegment } from '../core/internal/checks';
@@ -17,7 +17,7 @@ import type { StaticDecode } from '../core/schemas/json-schema';
 import { checkSchema } from '../core/schemas/validation';
 
 export { publicDestination } from '../core/http/destination';
-export { retryAfterSeconds } from '../core/http/json';
+export { readRetryAfter } from '../core/http/json';
 
 /** How long a call waits and how much it reads, unless the service or the call says otherwise. */
 const DEFAULTS = { timeoutMs: 15_000, maxBytes: 4 * 1024 * 1024 };
@@ -265,7 +265,7 @@ export const createFetch =
     if (!response.ok) {
       const json = await readJsonResponse(response, { maxBytes: MAX_REFUSAL_BYTES, signal });
       const refusal = json.ok ? json.value : undefined;
-      const retryAfter = retryAfterSeconds(response.headers.get('retry-after'), nowMs());
+      const retryAfter = readRetryAfter(response.headers.get('retry-after'), nowMs());
       throw new UpstreamError('refused', { method, refusal, retryAfter, status: response.status });
     }
     try {

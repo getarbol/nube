@@ -61,6 +61,14 @@ Breaking, each thing is in one place:
 | `routeDeclarations` and `MiddlewareData`, of the package root              | `/bind`, for generated code: run `nube prepare` |
 | `/http-paths` and `/names`                                                 | Removed                                         |
 
+Breaking, a verb means [one thing in every entry](docs/reference/exports.md#names):
+
+| Before                              | Now                    |
+| ----------------------------------- | ---------------------- |
+| `retryAfterSeconds`, of `/fetch`    | `readRetryAfter`       |
+| `taskSubscription`, of `/mcp/tasks` | `readTaskSubscription` |
+| `attachTasks`, of `/mcp/tasks`      | `serveTasks`           |
+
 ### Faster and smaller
 
 - A list of 50 FHIR patients is answered in a third of the time, and one of 50 notes in three fifths.
@@ -71,7 +79,8 @@ Breaking, each thing is in one place:
 ### Also
 
 - `Conversation` and `Message` are [a chat, a thread or a call](docs/guides/schemas-and-validation.md#conversations-and-messages) in one shape.
-- [One name for each thing](.agents/skills/nube/references/conventions.md#one-name-for-each-thing) says how each fact is written.
+- [One name for each thing](.agents/skills/nube/references/conventions.md#one-name-for-each-thing) says how each fact is written, and
+  [Choose a new name](.agents/skills/nube/references/conventions.md#choose-a-new-name) how to add one.
 - `AGENTS.md` and `SECURITY.md` follow [Go's policy](https://go.dev/blog/llm-era): a person reviews the work and answers for it, and no AI tool is an author.
 
 ## 3.0.0 - 2026-12-26

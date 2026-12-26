@@ -1,7 +1,6 @@
 /**
  * The documents that say how to reach a service: its index, OpenAPI, protected-resource metadata (RFC 9728),
- * `llms.txt`, a page for each operation, the web app's OAuth client and the MCP Server Card. Each names the origin the
- * request reached.
+ * `llms.txt`, a page for each operation and the MCP Server Card. Each names the origin the request reached.
  */
 import { isPublishedOperation, operationScopes } from '../application/manifest';
 import type { AppManifest, OperationShape } from '../application/manifest';

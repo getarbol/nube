@@ -253,10 +253,9 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
       }
       const { organizationId } = context.principal;
       const isTop = isItself(parent, context.principal);
-      // WorkOS leaves out what a role further up than the parent gives
-      // (https://workos.com/docs/fga/resource-discovery), so whoever may do it on the parent is given all that is in
-      // it. What is in the organization may name no parent (https://workos.com/docs/fga/quick-start), so its whole
-      // type is read and the rest left out below.
+      // WorkOS leaves out what a role above the parent gives (https://workos.com/docs/fga/resource-discovery), so whoever
+      // may do it on the parent gets all in it. What is in the organization may name no parent
+      // (https://workos.com/docs/fga/quick-start), so its whole type is read, and filtered below.
       const [path, filters]: [path: string, filters: Record<string, string>] = mayOnAll
         ? [
             '/authorization/resources',

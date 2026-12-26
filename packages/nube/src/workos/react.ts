@@ -13,9 +13,9 @@ const CALLBACK = '/callback';
 /** The application at WorkOS that signs people in, whose domain and client id are no secret, with what `defineSession` takes. */
 export interface WorkosSessionOptions extends Omit<SessionOptions, 'provider'> {
   /**
-   * The domain of WorkOS's Authentication API on your own site, `auth-api.example.com`, so that a cookie no script
-   * reads renews a session. It is not the AuthKit domain. With `false`, as in staging, any script of the page can read
-   * what renews it: sign only invented people in.
+   * The domain of WorkOS's Authentication API on your own site, `auth-api.example.com`, not the AuthKit one: a cookie
+   * no script reads renews a session. With `false` any script of the page can read what renews it: sign only invented
+   * people in.
    */
   domain: string | false;
   /** The client id of the application, one of those that `sessions.clients` of `workosAuth` admits. */

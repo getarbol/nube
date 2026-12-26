@@ -96,7 +96,8 @@ Write short, functional TypeScript. A function is a `const` arrow, `const isSlot
 has no braces. Values are `const` and derived (`map`, `filter`, `Object.fromEntries`) instead of changed. Name a step
 when its name tells the reader something, not to return it on the next line. Refuse early. Join modules that hold half
 of one thing: a file is worth its name when it is worth opening on its own. The contributor skill lists the
-exceptions. Lint refuses `function` declarations, names that fit anything (`data`, `item`, `handle`), more than 15
+exceptions. A public name starts with one of the verbs of [Names](docs/reference/exports.md#names), each with one meaning, or is the
+noun of the value it makes. Lint refuses `function` declarations, names that fit anything (`data`, `item`, `handle`), more than 15
 points of cognitive complexity, 3 nested blocks or 4 parameters in a function: name a step, never raise the limit.
 
 ## Check and ship

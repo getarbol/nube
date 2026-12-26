@@ -1,7 +1,6 @@
 /**
- * The MCP Tasks extension (`io.modelcontextprotocol/tasks`, revision 2026-07-28): `tasks/get`, `tasks/cancel` and the
- * task filter of `subscriptions/listen`. They are written here because `@modelcontextprotocol/ext-tasks` loads all of
- * zod. A server that relays another's tasks uses them too.
+ * The MCP Tasks extension (`io.modelcontextprotocol/tasks`, revision 2026-07-28), for Nube's tasks and for a server
+ * that relays another's. Written here because `@modelcontextprotocol/ext-tasks` loads all of zod.
  */
 import {
   classifyInboundRequest,
@@ -52,7 +51,7 @@ const TaskIdParams: StandardSchemaV1<unknown, { taskId: string }> = {
 /**
  * Declares the Tasks extension on `server` and serves `tasks/get` and `tasks/cancel` for the caller's tasks.
  */
-export const attachTasks = (server: McpServer, tasks: TaskAccess): void => {
+export const serveTasks = (server: McpServer, tasks: TaskAccess): void => {
   server.server.registerCapabilities({ extensions: { [TASKS_EXTENSION]: {} } });
   const find = async (method: 'get' | 'cancel', taskId: string) => {
     const task = await tasks[method](taskId);
@@ -81,7 +80,7 @@ interface TaskSubscription {
 }
 
 /** The task subscription an MCP request is, or undefined for any other. */
-export const taskSubscription = (request: Request, body: string): TaskSubscription | undefined => {
+export const readTaskSubscription = (request: Request, body: string): TaskSubscription | undefined => {
   if (!body.includes('subscriptions/listen')) {
     return undefined;
   }

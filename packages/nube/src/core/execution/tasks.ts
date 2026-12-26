@@ -1,7 +1,6 @@
 /**
- * Tasks, for the operations that declare `task`: a call that outlasts a short wait answers a task, as MCP Tasks and
- * `Prefer: respond-async` (RFC 7240) define it, and the work goes on in the `NUBE_TASKS` Durable Object. A task
- * belongs to its caller and runs once at most.
+ * Tasks: a call that outlasts a short wait answers a task, as MCP Tasks and `Prefer: respond-async` (RFC 7240) define
+ * it, and the `NUBE_TASKS` Durable Object goes on. A task runs once at most.
  */
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { Type as t } from 'typebox';

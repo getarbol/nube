@@ -1,9 +1,6 @@
 /**
- * What a payer says of a person, with the same names for every payer.
- *
- * - Nothing is null: `blankFields` names what the payer left blank.
- * - A code has the payer's own word beside it: `status` and `payerStatus`.
- * - What one or two payers give is in `details`, and what nobody mapped in `customFields`.
+ * What a payer says of a person, with the same names for every payer. A code has the payer's own word beside it:
+ * `status` and `payerStatus`. What only one or two payers give is in `details`.
  */
 import { Type } from 'typebox';
 import type { StaticDecode } from 'typebox';

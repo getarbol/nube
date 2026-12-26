@@ -1,7 +1,6 @@
 /**
- * Features an organization has turned on: a plan, a flag or an integration it connected. `features.ts` names them and
- * says where the answer comes from, a route lists what it `requires`, and `resolve` is asked once for each request at
- * most.
+ * Features an organization has turned on: a plan, a flag or an integration. `features.ts` says where the answer comes
+ * from, a route lists what it `requires`, and a request asks once at most.
  */
 import type { RegisteredEnv } from '../application/handler';
 import type { Principal } from '../identity/admission';

@@ -22,11 +22,11 @@ import { toolOutputSchema } from '../core/tools/output';
 import { librarySkills, skillLibrary, skillsBucketOf } from './bucket-skills';
 import { readSkill, skillCatalog, skillTool } from './skills';
 import {
-  attachTasks,
+  serveTasks,
   declaresTasks,
   mcpTask,
   serveTaskSubscription,
-  taskSubscription,
+  readTaskSubscription,
   toolResult,
 } from './tasks';
 
@@ -167,7 +167,7 @@ export const handleMcp = async ({
   );
   const servesTasks = tasks !== undefined && visible.some(([, op]) => op.task);
   // The SDK drops the task ids of a subscription, so one that names tasks is answered before it.
-  const subscription = servesTasks ? taskSubscription(request, body) : undefined;
+  const subscription = servesTasks ? readTaskSubscription(request, body) : undefined;
   if (tasks && subscription) {
     const subscriptionResponse = await serveTaskSubscription(subscription, tasks, {
       signal: request.signal,
@@ -304,7 +304,7 @@ export const handleMcp = async ({
         return answer(() => callTool(name, args, takesTasks));
       });
       if (tasks && servesTasks) {
-        attachTasks(server, {
+        serveTasks(server, {
           ...tasks,
           get: (id) => answer(() => tasks.get(id)),
           cancel: (id) => answer(() => tasks.cancel(id)),

@@ -79,11 +79,7 @@ export const readJsonResponse = async (
  * The seconds a `Retry-After` asks to wait, a number or an HTTP date, between 0 and `maximum`; undefined when it is
  * unreadable. It never makes repeating a write safe.
  */
-export const retryAfterSeconds = (
-  header: string | null,
-  nowMs: number,
-  maximum = 3600
-): number | undefined => {
+export const readRetryAfter = (header: string | null, nowMs: number, maximum = 3600): number | undefined => {
   if (!header || !Number.isFinite(nowMs) || !Number.isSafeInteger(maximum) || maximum < 0) {
     return;
   }

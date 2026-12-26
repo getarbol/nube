@@ -152,9 +152,8 @@ export interface TokenPolicy<E = unknown> {
    */
   checkScopes?: (applicationScopes: readonly string[]) => void;
   /**
-   * The metadata URL a 401 challenge names, when it is not the default: a URL, a function of the request, or `null`
-   * for a plain `Bearer`. Set it when the API and its OAuth resource have different origins or paths, or when
-   * `resources` lists any.
+   * The metadata URL a 401 challenge names: a URL, a function of the request, or `null` for a plain `Bearer`. Set it
+   * when the API and its OAuth resource differ in origin or path, or `resources` lists any.
    */
   resourceMetadataUrl?: string | null | ((context: TokenResolutionContext<E>) => string | null);
   /** Optional WWW-Authenticate value for a 401 or 403 refusal, including a missing-scope failure. */

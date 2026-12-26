@@ -32,9 +32,8 @@ export const refuse = (broken: unknown, message: string): void => {
 };
 
 /**
- * A mistake in the project's code or configuration that only a call shows. A deployed Worker withholds the message of
- * any other error; this one names code alone, so it is logged. `logged` is the message for the log when the whole one
- * names a key of the data.
+ * A mistake in the project's code or configuration that only a call shows. Its message is logged, so it names code and
+ * no data; `logged` takes its place there when it names a key of the data.
  */
 export class ProjectError extends TypeError {
   override readonly name: string = 'ProjectError';

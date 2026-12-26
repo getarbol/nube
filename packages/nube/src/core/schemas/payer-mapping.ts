@@ -228,11 +228,8 @@ const entriesBy = (entries: readonly Entry[]): EntryOf => {
 };
 
 /**
- * The table of one payer: where its portal shows each field.
- *
- * - A word becomes a code, with the word beside it. One nobody mapped is `custom`.
- * - A title not in the table, or a value that does not fit, is in `customFields`.
- * - A field left blank is named in `blankFields`.
+ * The table of one payer: where its portal shows each field. A word nobody mapped is `custom`, a title nobody mapped
+ * is in `customFields`, and a field left blank is named in `blankFields`.
  *
  * @see [docs/guides/payers.md](https://github.com/getarbol/nube/blob/main/docs/guides/payers.md)
  */

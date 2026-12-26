@@ -169,8 +169,8 @@ export interface RouteContext {
   waitUntil: (promise: Promise<unknown>) => void;
 }
 /**
- * A plain HTTP route, for a caller that has no bearer token. The handler does all the authentication: it must verify
- * a signature or a token before it reads the request as data. It receives no principal and is not in OpenAPI.
+ * A plain HTTP route, for a caller with no bearer token. The handler does all the authentication: it must verify a
+ * signature or a token before it reads the request as data.
  */
 export type HttpRoute<E> = (request: Request, env: E, context: RouteContext) => Promise<Response>;
 /** What `annotate` learns of one operation call: constant names and ids, never input or output. */

@@ -1,6 +1,6 @@
 /**
- * The settings a provider's function reads from the environment of the Worker, as in `workosAuth((env) => ({ … }))`. Only a
- * call has them, so the type check reads their fields where a project writes them, and a call reads them again.
+ * The settings a provider's function reads from the environment, as in `workosAuth((env) => ({ … }))`. The type check
+ * reads their fields where a project writes them, and a call reads them again.
  */
 import { refuseMistake, unknownFields } from './checks';
 import type { Secret } from './secrets';

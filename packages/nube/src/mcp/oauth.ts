@@ -1,7 +1,6 @@
 /**
- * `@arbol-ai/nube/mcp/oauth`: a service's connection to an external MCP server that asks for OAuth. The official SDK
- * does the protocol. This adds what many tenants need: HTTPS alone, the same issuer and resource as at first, a
- * callback used once and a way to revoke. Give it a storage that encrypts, since it holds secrets.
+ * `@arbol-ai/nube/mcp/oauth`: a connection to an external MCP server that asks for OAuth. The official SDK does the
+ * protocol, and this keeps it safe for many tenants. Its storage must encrypt, since it holds secrets.
  */
 import {
   checkResourceAllowed,

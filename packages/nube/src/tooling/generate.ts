@@ -137,8 +137,8 @@ const checkUnclaimed = (root: string, method: string, path: string): void => {
 };
 
 /**
- * Writes a route: `routes/<path>/index.<method>.ts` for a collection, `routes/<path>.<method>.ts` for one member or an
- * action, and the first time the module of `lib/` its routes share. It is a tool too when `tool` names it.
+ * Writes a route, `routes/<path>/index.<method>.ts` for a collection or `routes/<path>.<method>.ts` for one member,
+ * and the first time the module of `lib/` its routes share. It is a tool too when `tool` names it.
  */
 export const generateRoute = (directory: string, method: string, path: string, tool?: string) => {
   const root = resolve(directory);

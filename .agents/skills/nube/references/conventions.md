@@ -45,6 +45,24 @@ The verbs are `list`, `get`, `create`, `update` and `delete`, plus a domain verb
 `archive`, `publish`) for a transition with its own effect. [Code and performance](code.md)
 names private helpers.
 
+### Choose a new name
+
+A small set of plain words, each with one meaning, as Google asks of its own APIs in [AIP-190](https://google.aip.dev/190) and
+[AIP-140](https://google.aip.dev/140). Before you add a name:
+
+1. **Use the word that exists**: FHIR's, then [the one below](#one-name-for-each-thing), then the project's. Two words for one thing
+   are a mistake, and so is one word for two.
+2. **Name what it is, and take what varies as a field.** A country, a payer or a provider in a name asks for one more function each time.
+3. **Leave out what is always true.** `documentNumber`, not `patientDocumentNumber`, where every document is a patient's.
+4. **Say whose it is when a word fits anything**: `payerStatus` beside `status`, never `status2` or `info`.
+5. **Prefer the everyday word**, `delete` over `erase`: English is a second language for many who read it.
+
+| Instead of                               | Write                                               |
+| ---------------------------------------- | --------------------------------------------------- |
+| `colombianIdentifier`, `usIdentifier`    | `documentIdentifier({ documentType: 'CC', … })`     |
+| `colombianInsurer`, `usInsurer`          | `payerReference({ country: 'US', … })`              |
+| `toDocument(AmbulatoryRDA, visit)`       | `AmbulatoryRDA.write(visit)`                        |
+
 ## Fields
 
 A field has one name everywhere: camelCase in TypeScript, in JSON, in the path and in the query string, and the same words

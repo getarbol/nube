@@ -8,8 +8,8 @@ import type { Admitted, Claims, Credential, Refused } from '../core/identity/pri
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
 import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
 /**
- * Callers WorkOS signs in, asked about live: a session, an application a person allowed, a machine and an API key. A
- * token says the most it may do and WorkOS what is left of that, so a removed role stops working.
+ * Callers WorkOS signs in: a session, an application a person allowed, a machine and an API key. A token says the
+ * most it may do and WorkOS what is left of that, so a removed role stops working.
  */
 import { nowMs, readInstant } from '../core/internal/clock';
 import { sha256Hex } from '../core/internal/identifiers';
@@ -57,7 +57,7 @@ export interface WorkosAuthSettings {
   connect?: {
     /**
      * The client secret of each application that can say whether a consent still stands, by client id. The first is
-     * one of your own, and answers for every client without a secret. One with a secret answers for itself alone.
+     * your own and answers for every client without a secret; another answers for itself alone.
      */
     introspection: Readonly<Record<string, Secret>>;
     /** The only applications the HTTP API admits, when given. MCP admits whichever the person allowed. */
@@ -121,8 +121,8 @@ const answeredPermissions = (list: unknown): string[] => {
 };
 
 /**
- * What makes claims a person's own. WorkOS signs several kinds of token with one key: only a sign-in has `sid` and
- * `auth_time`, an agent's has another `sub_profile`, a widget's a `sub_type`, and `act` names who acts for the person.
+ * What makes claims a person's own, since WorkOS signs several kinds of token with one key: only a sign-in has `sid`
+ * and `auth_time`, and an agent's, a widget's or a delegate's names itself.
  */
 const PERSONAL: ClaimChecks = [
   ['sid', ({ sid }) => typeof sid === 'string'],
