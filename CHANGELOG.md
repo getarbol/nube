@@ -3,7 +3,7 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
-## Unreleased
+## 3.2.0 - 2026-12-26
 
 ### Sign in to an MCP server
 
@@ -76,16 +76,13 @@ Breaking, for a service that answers `Conversation` or `Message`: their ids are 
 
 - A Preview that states a binding to one of the Worker's own Durable Objects or entrypoints uses production's, as with any other store it states. It reached the Preview's own before.
   See [Use production's object](docs/guides/staging.md#use-productions-object).
+- A Preview that shares a binding of production says so: `environments.preview.env` names the same binding. The error that asks for it says how.
+- [Try a branch with production's data](docs/guides/staging.md): enter by an API key or as a machine, which need no address registered with whoever signs people in.
 
 ### Usage
 
 Each batch of usage is a span, `queue usage` and `send usage`, which says how much of each feature it carried and whether it went. `vp dev` prints it: `send usage lookups 3  ok  12 ms`.
 See [Check that usage was sent](docs/guides/metering.md#check-that-usage-was-sent).
-
-### Previews
-
-- A Preview that shares a binding of production says so: `environments.preview.env` names the same binding. The error that asks for it says how.
-- [Try a branch with production's data](docs/guides/staging.md): enter by an API key or as a machine, which need no address registered with whoever signs people in.
 
 ### Integrations
 
