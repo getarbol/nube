@@ -6,18 +6,21 @@
 import { strict as assert } from 'node:assert';
 import { setTimeout as delay } from 'node:timers/promises';
 
-/** Asks until the answer has this status: Cloudflare takes seconds to serve a new address everywhere, each path by itself. */
-const reach = async (address: string, status = 200): Promise<Response> => {
-  let answered: number | undefined;
+/**
+ * Asks until the answer has this status. Cloudflare takes seconds to serve a new address or a new version everywhere, and until
+ * then the version before it answers, which knows only its own key.
+ */
+const reach = async (address: string, status = 200, init: RequestInit = {}): Promise<Response> => {
+  let answered = 'nothing';
   for (let tries = 0; tries < 30; tries += 1) {
-    const response = await fetch(address).catch(() => undefined);
+    const response = await fetch(address, init).catch(() => undefined);
     if (response?.status === status) {
       return response;
     }
-    answered = response?.status;
+    answered = response ? `${response.status} ${await response.text()}` : 'nothing';
     await delay(2000);
   }
-  throw new Error(`${address} answered ${answered ?? 'nothing'} for a minute, and not ${status}.`);
+  throw new Error(`${address} did not answer ${status} within a minute. It answered ${answered}`);
 };
 
 /** Checks the API and the MCP server at `url`, an origin: they refuse who has no token, and say where to sign in. */
@@ -42,7 +45,7 @@ export const callTool = async (
   name: string,
   input: Readonly<Record<string, unknown>>
 ): Promise<string> => {
-  const answer = await fetch(`${url}/mcp`, {
+  const answer = await reach(`${url}/mcp`, 200, {
     method: 'POST',
     headers: {
       authorization: `Bearer ${key}`,
@@ -56,9 +59,7 @@ export const callTool = async (
       params: { name, arguments: input },
     }),
   });
-  const text = await answer.text();
-  assert.equal(answer.status, 200, text);
-  return text;
+  return await answer.text();
 };
 
 /** Checks the starter served at `url`, an origin. */
