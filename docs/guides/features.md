@@ -184,10 +184,8 @@ request. The provider and its API below are an example; use your own provider's 
 import { defineFeatures, fromClaims } from '@arbol-ai/nube';
 import type { FeatureResolveContext } from '@arbol-ai/nube';
 
-/** How long an organization's connected integrations are kept before they are read again. */
-const CACHE_MILLISECONDS = 60_000;
 /** The integrations each organization connected, by organization id, with when to read them again. */
-const connected = new Map<string, { slugs: readonly string[]; expires: number }>();
+const connected = new Map<string, { slugs: readonly string[]; expires: Temporal.Instant }>();
 
 /** One resource the identity provider lists for an organization. */
 interface OrganizationResource {
@@ -202,7 +200,8 @@ const connectedIntegrations = async ({
 }: FeatureResolveContext): Promise<readonly string[]> => {
   const { organizationId } = principal;
   const cached = connected.get(organizationId);
-  if (cached && cached.expires > Date.now()) {
+  const now = Temporal.Now.instant();
+  if (cached && Temporal.Instant.compare(cached.expires, now) > 0) {
     return cached.slugs;
   }
   const url = `https://identity.example.test/organizations/${encodeURIComponent(organizationId)}/resources?type=integration`;
@@ -215,7 +214,7 @@ const connectedIntegrations = async ({
   }
   const { data } = (await response.json()) as { data: OrganizationResource[] };
   const slugs = data.filter((resource) => resource.type === 'integration').map((resource) => resource.slug);
-  connected.set(organizationId, { slugs, expires: Date.now() + CACHE_MILLISECONDS });
+  connected.set(organizationId, { slugs, expires: now.add({ minutes: 1 }) });
   return slugs;
 };
 

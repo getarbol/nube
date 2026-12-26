@@ -88,6 +88,7 @@ export const retryAfterSeconds = (
   if (!header || !Number.isFinite(nowMs) || !Number.isSafeInteger(maximum) || maximum < 0) {
     return;
   }
+  // `Date.parse` reads the date of HTTP, `Sun, 27 Dec 2026 10:00:00 GMT`, and `Temporal` does not.
   const seconds = /^\d+$/.test(header.trim()) ? Number(header.trim()) : (Date.parse(header) - nowMs) / 1000;
   if (!Number.isFinite(seconds)) {
     return;

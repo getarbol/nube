@@ -51,7 +51,7 @@ export const getNote = async (db: Db, organizationId: string, noteId: string) =>
 export const archiveNote = async (db: Db, organizationId: string, noteId: string) => {
   const [row] = await db
     .update(notes)
-    .set({ archivedAt: new Date() })
+    .set({ archivedAt: sql`now()` })
     .where(and(eq(notes.organizationId, organizationId), eq(notes.id, noteId)))
     .returning();
   if (!row) {

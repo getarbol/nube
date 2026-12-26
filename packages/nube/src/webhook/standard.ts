@@ -118,6 +118,7 @@ export const signStandardWebhook = (options: {
   /** The secret the receiver was given, `whsec_…`. */
   secret: string;
 }): Record<'webhook-id' | 'webhook-signature' | 'webhook-timestamp', string> => {
+  // `standardwebhooks` takes a `Date`.
   const timestamp = new Date(options.now?.() ?? nowMs());
   const seconds = String(Math.floor(timestamp.getTime() / 1000));
   const signature = new Webhook(requireSecret(options.secret)).sign(options.id, timestamp, options.payload);
