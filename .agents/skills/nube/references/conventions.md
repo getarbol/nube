@@ -98,6 +98,7 @@ A fact about a person, their health, their insurer or their care is written in o
 | Country                    | `address[].country`                 | `countryCode`                                                    | `country`                           |
 | Identity document          | `identifier[]`                      | `documentType`, `documentNumber`                                 | `idType`, `nationalId`              |
 | A code and its list        | `coding[]`: `system`, `code`        | `diagnosis`, a `Diagnosis`; `diagnosisCode` in a filter          | `icd10`, `cie10`                    |
+| An amount and its unit     | `valueQuantity`: `quantity(95, 'mg/dL')` | `sizeBytes`, the unit in the name; `weight`, a `Quantity`, when it varies | `value` and `unit` apart |
 | Who pays                   | `payor`, `insurer`                  | `payerId`, `payerCode`, `payerName`                                           | `eps`, `insurance`                  |
 | Who attends, and where     | `Practitioner`, `Location`          | `practitionerId`, `siteId`                                       | `doctorId`, `branch`                |
 | What an insurer authorized | `ClaimResponse.preAuthRef`          | `authorizationNumber`                                            | `authNumber`                        |

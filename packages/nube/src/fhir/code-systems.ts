@@ -36,10 +36,13 @@ interface CodeRules<System extends string> {
   readonly $id: string;
   /** What people call it. */
   readonly name: string;
+  /** Its address, which a coding has in `system`. */
   readonly system: System;
   /** How a code is written, as a regular expression. */
   readonly pattern: string;
+  /** A few codes, for whoever reads the API. */
   readonly examples: readonly string[];
+  /** The longest a code is: 64 when it is not said. */
   readonly maxLength?: number;
 }
 

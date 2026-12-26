@@ -5,70 +5,74 @@ together at one version. Dates are the dates of the release commits.
 
 ## 3.1.0 - 2026-12-26
 
-Breaking, for a project that decides access to one resource: `access.ts` is `policy.ts`, `defineAccess` is `definePolicy`, and its providers are
-`workosPolicy` and `auth0Policy`. The names `defineAuth` and `defineAccess` read alike: `defineAuth` says who gets in, and `definePolicy` who
-may do what with each resource. The rest stays: a route states `access`, and a handler asks `access.check`. Rename the file, the function and
-the provider, and in types `AccessConfig`, `AccessProvider`, `WorkosAccessSettings` and `Auth0AccessSettings` to `PolicyConfig`,
-`PolicyProvider`, `WorkosPolicySettings` and `Auth0PolicySettings`. An application composed with `nube()` states `policy`, not `access`.
+### Health data
 
-Breaking, fewer entries, each thing in one place:
+`@arbol-ai/nube/fhir` is [HL7 FHIR R4](docs/guides/fhir.md): every resource and datatype, each a schema and a type of one name.
 
-| Before                                                                     | Now                                                 |
-| -------------------------------------------------------------------------- | --------------------------------------------------- |
-| `STANDARD_ERRORS` and `StandardCode`, of `/standard-errors`                | `/errors`                                           |
-| `verifyAccessToken`, `principalOf` and `AccessTokenPolicy`, of `/auth-jwt` | The package root, which has them too                |
-| `routeDeclarations` and `MiddlewareData`, of the package root              | `/bind`, for generated code: run `nube prepare`     |
-| `/http-paths` and `/names`                                                 | Removed: Nube uses their paths, and nobody else did |
+- **Units**: `quantity(95, 'mg/dL')` takes the code of UCUM; `quantity(2, 'tablets')` is a unit of your own. `readUnit` reads one as a source writes it.
+- **Results**: `readObservedValue('<0.5', { unit: 'mg/dL' })` puts a number, a range, a ratio, a boolean or a text in its field of the `Observation`.
+- **Codes**: `Icd10`, `Icd10Cm`, `Icd11`, `Cups`, `Cum`, `Cpt`, `Loinc`, `SnomedCt` and the others have the same members, `Code`, `Coding`, `coding` and `read`. `defineCodeSystem` makes one of your own.
+- **Diagnoses**: `Diagnosis` is a code of CIE-10, CIE-11 or one of each.
+- **People**: the identity documents, insurers and providers of [Colombia and the United States](docs/guides/fhir.md#people).
+- **Any source**: `readResource` puts each fact in its field, and what FHIR has no field for in an extension.
+- **Any country**: [`write`](docs/guides/interoperability.md) says one record as each asks for it: `AmbulatoryRDA.write(visit)`, `UsCorePatient.write(patient)`, `SummaryIPS.write(visit)`.
 
-`@arbol-ai/nube/fhir` is HL7 FHIR R4 as schemas: every resource, such as `Patient`, `Condition` and `Encounter`, and every datatype, each a
-schema and a type of the same name, to take in, answer and store in one shape. `Diagnosis` takes a code of ICD-10 (CIE-10), of ICD-10-CM, of
-ICD-11 (CIE-11) or one of each, written as WHO, Colombia and the United States write them. It checks how a code is written and carries no
-list of codes. See [Publish health data](docs/guides/fhir.md).
+[What a payer says of a person](docs/guides/payers.md) has one shape for every payer, `Affiliation` and `Authorization`, and `payerMapping` is the table of each.
 
-It holds the names of Colombia and of the United States: their identity documents, `ColombianDocument` and `UsDocument`, their insurers and
-providers, and the code systems of each, such as `CUPS` and `CPT`. `personName` writes one family name or two. See
-[Colombia and the United States](docs/guides/fhir.md#colombia-and-the-united-states).
+### Dates
 
-What a payer says of a person has one plain shape for every payer: `Affiliation`, whether it covers them, and `Authorization`, what it
-authorized. Both are of the package root and of `/schemas`. Each word of the payer is a code, with the word beside it: `status` and `payerStatus`,
-`affiliateType` and `payerAffiliateType`. Words that say different things have different codes: `issued`, `delivered` and `paid`, or `voided` and `cancelled`. None
-of its fields is `null`. See [Ask a payer](docs/guides/fhir.md#ask-a-payer).
+`Timestamp` and `Day` are text in JSON and [`Temporal`](docs/guides/schemas-and-validation.md#dates) in code. `Static<typeof Note>` is a note in code, and `StaticEncode<typeof Note>` in JSON. `dateRange(Day)` gives a list its `from` and `to`, and `readDay`,
+`readTimestamp` and, of `/phone`, `readPhone` read what another system writes.
 
-`payerMapping` is the table of one payer: each field of the answer by the title it has in the portal. It knows the words that payers share, publishes
-the schema, and loses nothing: a field left blank is named in `blankFields`, and what nobody has mapped goes in `customFields`. `readDay` and, of
-`/phone`, `readPhone` read the days and phone numbers of each country. See [Map a payer](docs/guides/fhir.md#map-a-payer).
+Breaking: a handler receives and answers `Temporal` where it had text, for `Timestamp`, a `SignedUrl` and a `Task`. For a column that Drizzle reads as a `Date`,
+write `row.createdAt.toTemporalInstant()`. Node.js 26.12 is the least, the first with `Temporal`. A Worker with a compatibility date before `2026-12-01` gets the flag from Nube.
 
-OpenAPI and tools publish a value out of a few as one `enum` with its type, however it was declared. A choice of named objects, and the failures of
-one status, are `oneOf` with the `discriminator` that tells them apart. See [Choices](docs/guides/schemas-and-validation.md#choices).
+### Errors
 
-`readResource` turns what a source writes its own way into a FHIR resource: each fact in its field, and what FHIR has no field for in an extension,
-so nothing is lost. See [From the words of a source](docs/guides/fhir.md#from-the-words-of-a-source).
+Breaking: an error's `dataSchema` is what its caller gets, over HTTP and in a tool alike, and `publicData` is gone. Delete `publicData: true`. An error that declared data without it
+now sends that data over HTTP: leave out what the caller must not see. A field marked `secret: true` stops the build.
 
-One record is written as each country asks for it: `PatientRDA.write(patient)` for a resource and `AmbulatoryRDA.write(visit)` for a whole document, with
-the guides of Colombia's RDA, `/fhir/colombia`, US Core, `/fhir/united-states`, and the International Patient Summary, `/fhir/international`. The answer
-says in `missing` what the guide asks for and nobody said, and in `leftOut` what it has no place for. `ExtensionPatientNationality.write` says what only
-one country asks for. See
-[Exchange records with other systems](docs/guides/interoperability.md).
+### OpenAPI
 
-`Conversation` and `Message` are a chat, a thread or a call in one shape, with the `role` and `parts` of the AI SDK, and `Day` is a date with no
-time. See [Conversations and messages](docs/guides/schemas-and-validation.md#conversations-and-messages).
+- A shared schema is the same component in every service, so a document that joins several can keep one `Patient`. A `$ref` says only what its component does not.
+- A value out of a few is one `enum` with its type, and a choice of named objects is `oneOf` with its `discriminator`. See [Choices](docs/guides/schemas-and-validation.md#choices).
+- Breaking, for a tool that lists a schema longer than 32,768 characters: each named definition is under `$defs`, once.
 
-[One name for each thing](.agents/skills/nube/references/conventions.md#one-name-for-each-thing) says how each fact is written in a FHIR
-resource and in a field on its own.
+### Policies
 
-`vp build` names the packages of 100 kB or more that a Worker loads each time it starts, so one that few requests use, such as a PDF writer,
-can wait for `await import()`. A Worker or a page that uses one schema no longer carries the others: a page with `Uuid` alone had 40 kB of
-Nube, and has 2.
+Breaking, for a project that decides access to one resource: `access.ts` is `policy.ts` and `defineAccess` is `definePolicy`. `defineAuth` says who gets in, and `definePolicy`
+who may do what with each resource. A route still states `access`, and a handler asks `access.check`.
 
-Nube checks an input and an answer without reading its schema again each time, and admits the same values. A list of 50 FHIR patients is
-answered in a third of the time, and one of 50 notes in three fifths. With WorkOS, the first token a Worker sees waits for one request
-instead of two: the keys of an AuthKit domain are read at `/oauth2/jwks`, without its metadata.
+| Before                                         | Now                                           |
+| ---------------------------------------------- | --------------------------------------------- |
+| `defineAccess`, `workosAccess`, `auth0Access`  | `definePolicy`, `workosPolicy`, `auth0Policy` |
+| `AccessConfig`, `AccessProvider`               | `PolicyConfig`, `PolicyProvider`              |
+| `WorkosAccessSettings`, `Auth0AccessSettings`  | `WorkosPolicySettings`, `Auth0PolicySettings` |
+| `access`, of an application made with `nube()` | `policy`                                      |
 
-Breaking, for a tool that lists a schema longer than 32,768 characters: each named definition is under `$defs`, once, where it was written
-wherever it was used.
+### Entries
 
-`AGENTS.md` tells an agent what [Go's policy](https://go.dev/blog/llm-era) asks of the person it works for, and `SECURITY.md` asks the same of a
-vulnerability report: a person reviews it, can explain it and answers for it, and no AI tool is an author.
+Breaking, each thing is in one place:
+
+| Before                                                                     | Now                                             |
+| -------------------------------------------------------------------------- | ----------------------------------------------- |
+| `STANDARD_ERRORS` and `StandardCode`, of `/standard-errors`                | `/errors`                                       |
+| `verifyAccessToken`, `principalOf` and `AccessTokenPolicy`, of `/auth-jwt` | The package root, which has them too            |
+| `routeDeclarations` and `MiddlewareData`, of the package root              | `/bind`, for generated code: run `nube prepare` |
+| `/http-paths` and `/names`                                                 | Removed                                         |
+
+### Faster and smaller
+
+- A list of 50 FHIR patients is answered in a third of the time, and one of 50 notes in three fifths.
+- A page that uses `Uuid` alone had 40 kB of Nube, and has 2. A Worker carries only the schemas it uses.
+- `vp build` names the packages of 100 kB or more that a Worker loads each time it starts.
+- With WorkOS, the first token a Worker sees waits for one request instead of two.
+
+### Also
+
+- `Conversation` and `Message` are [a chat, a thread or a call](docs/guides/schemas-and-validation.md#conversations-and-messages) in one shape.
+- [One name for each thing](.agents/skills/nube/references/conventions.md#one-name-for-each-thing) says how each fact is written.
+- `AGENTS.md` and `SECURITY.md` follow [Go's policy](https://go.dev/blog/llm-era): a person reviews the work and answers for it, and no AI tool is an author.
 
 ## 3.0.0 - 2026-12-26
 

@@ -48,7 +48,8 @@ export const environmentModule = (
   const typed = ownBindings.length > 0;
   const text = generatedModule(
     mode,
-    [],
+    // The types of `Temporal`, for a project whose `lib` does not name them.
+    ['/// <reference lib="esnext.temporal" />'],
     [
       "type Bindings = import('cf/config').InferEnv<",
       `  { env: ${JSON.stringify(env.production)} } | { env: ${JSON.stringify(env.development)} }`,

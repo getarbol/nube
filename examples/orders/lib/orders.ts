@@ -1,5 +1,5 @@
 import { defineId, t, Timestamp } from '@arbol-ai/nube';
-import type { StaticDecode } from '@arbol-ai/nube';
+import type { StaticEncode } from '@arbol-ai/nube';
 
 export const OrderId = defineId('order');
 
@@ -21,7 +21,8 @@ export const Order = t.Object(
   },
   { $id: 'Order' }
 );
-export type Order = StaticDecode<typeof Order>;
+/** An order in JSON, as the order book keeps it and a route answers it. */
+export type Order = StaticEncode<typeof Order>;
 
 /** What a customer chooses. */
 export type OrderLine = Pick<Order, 'sku' | 'quantity'>;
@@ -32,7 +33,7 @@ export const placedOrder = (line: OrderLine): Order => ({
   id: OrderId.create(),
   object: 'order',
   status: 'placed',
-  placedAt: Temporal.Now.instant(),
+  placedAt: Temporal.Now.instant().toString(),
 });
 
 /** How many orders are in each status, for the nightly summary. */

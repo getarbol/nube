@@ -38,12 +38,7 @@ const numbersWith = (decimal: '.' | ',', thousands?: '.' | ',') => {
  * as text.
  *
  * @example
- * const glucose: Observation = {
- *   resourceType: 'Observation',
- *   status: 'final',
- *   code: { coding: [Loinc.coding('2345-7')] },
- *   ...readObservedValue('95', { unit: 'mg/dL' }),
- * };
+ * const measured = readObservedValue('95', { unit: 'mg/dL' }); // { valueQuantity: { value: 95, … } }
  */
 export const readObservedValue = (
   written: string | number | boolean,

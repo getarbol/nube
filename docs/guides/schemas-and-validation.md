@@ -150,6 +150,9 @@ handler: ({ input }) => ({
 }),
 ```
 
+`Static<typeof Visit>` is a visit in your code, with `Temporal`, and `StaticEncode<typeof Visit>` the same one in JSON, with text. A handler may answer either, so what a
+store or a Durable Object holds goes out as it is.
+
 | You have                       | Write                                         |
 | ------------------------------ | --------------------------------------------- |
 | A `Date` of a database or SDK  | `row.createdAt.toTemporalInstant()`           |

@@ -11,7 +11,7 @@ The schedule's schemas live in `lib/`, beside the rest of the domain:
 ```ts
 // lib/schedule.ts
 import { defineId, t } from '@arbol-ai/nube';
-import type { Static } from '@arbol-ai/nube';
+import type { Static, StaticEncode } from '@arbol-ai/nube';
 import { Day, Timestamp } from '@arbol-ai/nube/schemas';
 
 /** A booking's id: `booking_` and 26 characters. */
@@ -42,8 +42,8 @@ export const Booking = t.Object(
   },
   { $id: 'Booking' }
 );
-/** A booking in JSON, which a call to a Durable Object carries: a `Temporal` value does not cross it. */
-export type StoredBooking = Static<typeof Booking>;
+/** A booking in JSON: a call to a Durable Object carries text, and no `Temporal` value. */
+export type Booking = StaticEncode<typeof Booking>;
 ```
 
 A module of `durable-objects/` default-exports a class that extends `DurableObject` from
@@ -54,13 +54,13 @@ A module of `durable-objects/` default-exports a class that extends `DurableObje
 import { DurableObject } from 'cloudflare:workers';
 
 import { BookingId } from '#lib/schedule';
-import type { Slot, StoredBooking } from '#lib/schedule';
+import type { Booking, Slot } from '#lib/schedule';
 
 /** A row of the bookings table. */
 type BookingRow = { slot: string; booking_id: string; guest_ref: string; booked_at: string };
 
 /** The booking a row stores. */
-const bookingFromRow = (row: BookingRow): StoredBooking => ({
+const bookingFromRow = (row: BookingRow): Booking => ({
   id: row.booking_id,
   object: 'booking',
   slot: row.slot,
@@ -84,7 +84,7 @@ export default class DaySchedule extends DurableObject<Env> {
   }
 
   /** The day's bookings, by slot. */
-  listBookings(): StoredBooking[] {
+  listBookings(): Booking[] {
     const rows = this.ctx.storage.sql
       .exec<BookingRow>('SELECT slot, booking_id, guest_ref, booked_at FROM bookings ORDER BY slot')
       .toArray();
@@ -92,11 +92,11 @@ export default class DaySchedule extends DurableObject<Env> {
   }
 
   /** Books the slot for the guest: the new booking, or undefined when the slot is already held. */
-  book(slot: Slot, guestRef: string): StoredBooking | undefined {
+  book(slot: Slot, guestRef: string): Booking | undefined {
     if (isSlotHeld(this.ctx.storage.sql, slot)) {
       return undefined;
     }
-    const booking: StoredBooking = {
+    const booking: Booking = {
       id: BookingId.create(),
       object: 'booking',
       slot,
@@ -179,7 +179,7 @@ A route then calls the object as it would a store:
 ```ts
 // routes/v1/days/$date/bookings.post.ts
 import { defineHandler } from '@arbol-ai/nube';
-import { Day, readSchema } from '@arbol-ai/nube/schemas';
+import { Day } from '@arbol-ai/nube/schemas';
 
 import { Booking, GuestRef, Slot } from '#lib/schedule';
 
@@ -200,7 +200,7 @@ export default defineHandler({
     if (!booking) {
       throw errors.SLOT_TAKEN();
     }
-    return readSchema(Booking, booking);
+    return booking;
   },
 });
 ```
@@ -215,9 +215,8 @@ two callers asking for one slot at once, one books it and the other answers `409
 creates its table in the constructor, which runs before the object's first call, and binds every value as
 a parameter.
 
-What an object answers is untrusted like anything stored: `readSchema` checks it against the booking's schema, turns its
-dates into `Temporal`, and throws when it does not match, which is answered as `INTERNAL_ERROR`, never as a booking. See
-[Schemas and validation](schemas-and-validation.md).
+The route's `output` checks what an object answers, so a row that does not match is `INTERNAL_ERROR`, never a booking. To work with its dates, read it
+first: `readSchema(Booking, booking)` has them in `Temporal`.
 
 ## Rename or remove a class
 

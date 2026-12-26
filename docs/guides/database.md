@@ -150,7 +150,7 @@ pools the upstream connections across requests. A queue consumer or cron can cre
 ```ts
 // lib/notes.ts
 import { defineId, listOf, listRange, t, Timestamp } from '@arbol-ai/nube';
-import type { List, ListQuery, Static, StaticDecode, TypeId } from '@arbol-ai/nube';
+import type { List, ListQuery, Static, TypeId } from '@arbol-ai/nube';
 import { createSelectSchema } from 'drizzle-orm/typebox';
 
 import type { Db } from '#database';
@@ -175,7 +175,7 @@ export const Note = t.Object(
   },
   { $id: 'Note' }
 );
-export type Note = StaticDecode<typeof Note>;
+export type Note = Static<typeof Note>;
 
 /** What creating a note takes. */
 export const CreateNote = t.Object({ title: NoteColumns.properties.title }, { $id: 'CreateNote' });

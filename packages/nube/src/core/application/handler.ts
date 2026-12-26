@@ -21,7 +21,7 @@ import { refuse, refuseUnknownFields } from '../internal/checks';
 import type { OnlyFieldsOf } from '../internal/checks';
 import { schemaOf } from '../schemas/contract';
 import type { SchemaOf, SchemaOrFields } from '../schemas/contract';
-import type { StaticDecode } from '../schemas/json-schema';
+import type { StaticDecode, StaticEncode } from '../schemas/json-schema';
 import type { ApplicationBuilder } from './builder';
 import type { Exposure, Invocation, OperationShape } from './manifest';
 
@@ -173,8 +173,11 @@ export type HandlerArguments<C, I extends TSchema, X> = Omit<C, 'input' | 'body'
   readonly errors: OperationErrors<ListedErrors<X>>;
 } & (X extends { http: { body: 'bytes' } } ? { readonly body: RouteBody } : unknown) &
   DeclaredEvents<X>;
+/** An output with its dates in `Temporal` or, whole, as JSON has it: what a store or a Durable Object holds goes out as it is. */
+type Answered<O extends TSchema> =
+  StaticEncode<O> extends StaticDecode<O> ? StaticDecode<O> : StaticDecode<O> | StaticEncode<O>;
 /** What a handler answers: its output, at once or as a promise. */
-export type HandlerAnswer<O extends TSchema> = StaticDecode<O> | Promise<StaticDecode<O>>;
+export type HandlerAnswer<O extends TSchema> = Answered<O> | Promise<Answered<O>>;
 /** The empty strict object a route answers when it declares no output. */
 type NoOutput = TObject<Record<never, never>>;
 /** The output schema a declaration stands for: the one it declares, or the empty object. */
@@ -190,7 +193,7 @@ interface KeptLiterals {
 // oxlint-disable-next-line typescript/no-invalid-void-type -- a route without output returns nothing.
 type Nothing = Readonly<Record<string, 'declare this field in output'>> | KeptLiterals | void;
 /** What a handler returns: its declared output or, when it declares none, nothing at all. */
-type OutputValue<O> = [O] extends [never] ? Nothing : StaticDecode<SchemaOf<O>>;
+type OutputValue<O> = [O] extends [never] ? Nothing : Answered<SchemaOf<O>>;
 
 /** The HTTP options a route may set: its path and method come from its filename. */
 export type HandlerHttp = Omit<NonNullable<Exposure['http']>, 'method' | 'path'>;

@@ -42,8 +42,14 @@ export type Day = StaticDecode<typeof Day>;
  * Days include both; instants include `from` and leave out `to`.
  */
 export const dateRange = <D extends typeof Day | typeof Timestamp>(
+  /** `Day` or `Timestamp`. */
   date: D
-): { from: TOptional<D>; to: TOptional<D> } => {
+): {
+  /** Only what is at this date or after it. */
+  from: TOptional<D>;
+  /** Only what is before this date; for days, or on it. */
+  to: TOptional<D>;
+} => {
   const at = (description: string) => Type.Optional(Type.With(date, { description })) as TOptional<D>;
   return {
     from: at('Only what is at this date or after it.'),
@@ -56,11 +62,16 @@ const compare = (one: Day | Timestamp, other: Day | Timestamp): number =>
     ? Temporal.PlainDate.compare(one, other as Day)
     : Temporal.Instant.compare(one, other as Timestamp);
 
+/** What a caller asked with `dateRange`. */
+export interface DateRange<D extends Day | Timestamp> {
+  /** Only what is at this date or after it. */
+  from?: D | undefined;
+  /** Only what is before this date; for days, or on it. */
+  to?: D | undefined;
+}
+
 /** Whether a date is in what a caller asked with `dateRange`. */
-export const isInDateRange = <D extends Day | Timestamp>(
-  date: D,
-  { from, to }: { from?: D | undefined; to?: D | undefined }
-): boolean =>
+export const isInDateRange = <D extends Day | Timestamp>(date: D, { from, to }: DateRange<D>): boolean =>
   (!from || compare(date, from) >= 0) &&
   (!to || compare(date, to) < (date instanceof Temporal.PlainDate ? 1 : 0));
 

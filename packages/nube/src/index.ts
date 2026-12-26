@@ -53,7 +53,8 @@ export type {
 
 // Schemas: TypeBox as `t`, the validators and the schemas services share.
 export { Type, Type as t } from 'typebox';
-export type { Static, TSchema } from 'typebox';
+export type { TSchema } from 'typebox';
+export type { StaticDecode as Static, StaticEncode } from './core/schemas/json-schema';
 export type { SchemaOf, SchemaOrFields } from './core/schemas/contract';
 export type { SchemaKeywords } from './core/schemas/json-schema';
 export { EmptyInput, OrganizationId, Uuid } from './schemas';
@@ -93,7 +94,7 @@ export {
   Sex,
 } from './core/schemas/payer-codes';
 export { dateRange, Day, isInDateRange, readDay, readTimestamp, Timestamp } from './core/schemas/dates';
-export type { DayOrder } from './core/schemas/dates';
+export type { DateRange, DayOrder } from './core/schemas/dates';
 export { payerMapping } from './core/schemas/payer-mapping';
 export type {
   PayerDetail,

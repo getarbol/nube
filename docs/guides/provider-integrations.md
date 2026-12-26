@@ -48,7 +48,7 @@ The schemas name the provider's id once and project only the fields the API prom
 ```ts
 // lib/claims/schemas.ts
 import { t, Timestamp } from '@arbol-ai/nube';
-import type { StaticDecode } from '@arbol-ai/nube';
+import type { Static } from '@arbol-ai/nube';
 
 /** Acme's claim number. Numbers grow with time, so ordering by id is ordering by submission. */
 export const ClaimId = t.String({
@@ -68,7 +68,7 @@ export const Claim = t.Object(
   },
   { $id: 'Claim' }
 );
-export type Claim = StaticDecode<typeof Claim>;
+export type Claim = Static<typeof Claim>;
 ```
 
 The provider module is the only code that knows Acme. [`createFetch`](calling-services.md) bounds each call, checks its
