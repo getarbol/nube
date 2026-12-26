@@ -123,7 +123,7 @@ describe('the sheet of an EPS', () => {
         Red: null,
         Topes: { year: 2 },
         'Semanas cotizadas': 'N/A',
-        'Fecha de nacimiento': '**/**/****',
+        'Fecha de nacimiento': '**/**/1985',
         'Tipo de documento': 'ME',
       },
       own
@@ -132,12 +132,37 @@ describe('the sheet of an EPS', () => {
       'Zona de atención': 'Urbana',
       Topes: '{"year":2}',
       'Semanas cotizadas': 'N/A',
-      'Fecha de nacimiento': '**/**/****',
+      'Fecha de nacimiento': '**/**/1985',
       'Tipo de documento': 'ME',
     });
     expect(answer.blankFields).toStrictEqual(['patient.email', 'details.specialAgreement', 'Red']);
     expect(answer.patient?.birthDate).toBeUndefined();
     expect(Value.Errors(eps.schema, answer)).toStrictEqual([]);
+  });
+
+  it('finds a title whatever its capitals, accents and colons, and keeps apart two that say the same', () => {
+    const answer = eps.read({ 'ESTADO :': 'activo', CATEGORIA: 'A', 'Categoría:': 'B', Sexo: '--' }, own);
+    expect(answer).toMatchObject({ status: 'active', payerStatus: 'activo', category: 'A' });
+    expect(answer.customFields).toStrictEqual({ 'Categoría:': 'B' });
+    expect(answer.blankFields).toStrictEqual(['patient.sex']);
+  });
+
+  it('takes what the service works out beside what the payer shows', () => {
+    const table = payerMapping(Affiliation, {
+      status: 'Estado',
+      details: {
+        family: { title: 'Familia', description: 'The number of the family.' },
+        otherPlans: { description: 'Its other plans.', schema: t.Array(t.String()) },
+      },
+    });
+    const answer = table.read(
+      { Estado: 'VIGENTE', Familia: '7' },
+      { ...own, details: { otherPlans: ['B'] } }
+    );
+    expect(answer.details).toStrictEqual({ family: '7', otherPlans: ['B'] });
+    expect(Value.Errors(table.schema, answer)).toStrictEqual([]);
+    // @ts-expect-error A detail that the table does not name.
+    table.read({}, { ...own, details: { another: 1 } });
   });
 
   it('gives a word that nobody has mapped the code custom, and never that of another', () => {

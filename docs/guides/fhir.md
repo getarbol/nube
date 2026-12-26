@@ -315,6 +315,10 @@ export const affiliation = payerMapping(Affiliation, {
 });
 ```
 
+A title is found whatever its capitals, accents and colons, so `Categoría` also finds `CATEGORIA:`. Several titles are read as one text, in order:
+`givenName: { title: ['Primer nombre', 'Segundo nombre'] }`. A detail that the service works out, such as the person's other contracts, has no `title`,
+and `read` takes it beside what the portal shows, in `details`.
+
 `affiliation.schema` is the `output` of the operation, with each detail by its name and its type. `affiliation.read` takes what the portal shows, by its
 titles, and what the service knows on its own:
 
@@ -346,7 +350,7 @@ export default defineHandler({
 | --------------------------------------------- | --------------------------------------------------------------------- |
 | Says a word that Nube knows, `COTIZANTE`      | `affiliateType: 'contributor'`, and `payerAffiliateType: 'COTIZANTE'` |
 | Says one that nobody has mapped, `REACTIVADO` | `status: 'custom'`, and `payerStatus: 'REACTIVADO'`                   |
-| Leaves a field blank                          | Its name in `blankFields`                                             |
+| Leaves a field blank, or writes only `-`      | Its name in `blankFields`                                             |
 | Shows a field that is not in the table        | `customFields`, as text, under the title it has there                 |
 | Writes `N/A` where a number or a day goes     | `customFields`, with that text, and no number made up                 |
 

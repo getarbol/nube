@@ -11,7 +11,10 @@ import { admitsValue } from './typebox';
 
 /** A field of an answer, by where a payer shows it. */
 export interface PayerField<Value = unknown> {
-  /** The title or the column it has there. Several are read as one text, in order: `['Primer nombre', 'Segundo nombre']`. */
+  /**
+   * The title or the column it has there, whatever its capitals, accents and colons. Several are read as one text, in order:
+   * `['Primer nombre', 'Segundo nombre']`.
+   */
   readonly title: string | readonly string[];
   /**
    * The code of each word that this payer alone uses, or uses in its own way: `{ REACTIVADA: 'issued' }`. Nube knows those that
@@ -24,7 +27,9 @@ export interface PayerField<Value = unknown> {
   readonly description?: string;
 }
 /** A field that only one or two payers have, which goes in `details`. */
-export interface PayerDetail extends PayerField {
+export interface PayerDetail extends Omit<PayerField, 'title'> {
+  /** The title it has there. None, for what the service works out and gives in `read`, such as the person's other contracts. */
+  readonly title?: PayerField['title'];
   /** What it is, for whoever reads the API. */
   readonly description: string;
   /** What it holds, when it is no text. */
@@ -67,8 +72,8 @@ type Filled<Answer extends TObject, Fields> = Omit<Static<Answer>, 'details'> & 
     : Record<string, unknown>;
 };
 /** What the service says of its own: what the answer always has and the table does not, and any other field. */
-type Own<Answer extends TObject, Fields> = Omit<Static<Answer>, keyof Fields | 'object'> &
-  Partial<Omit<Static<Answer>, 'object'>>;
+type Own<Answer extends TObject, Fields> = Omit<Static<Answer>, keyof Fields | 'object' | 'details'> &
+  Partial<Omit<Filled<Answer, Fields>, 'object'>>;
 /** The table of one payer for an answer, as `payerMapping` makes it. */
 export interface PayerMapping<Answer extends TObject, Fields> extends PayerTable {
   /** The answer it fills. */
@@ -84,13 +89,19 @@ export interface PayerMapping<Answer extends TObject, Fields> extends PayerTable
 
 type Properties = Readonly<Record<string, TSchema>>;
 /** What an answer says, by the name of each field. */
-type Facts = Record<string, unknown>;
-/** What a payer shows, each title with its text, or `undefined` for one it leaves blank. */
-type Shown = ReadonlyMap<string, string | undefined>;
+interface Facts {
+  [name: string]: unknown;
+  details?: object;
+}
+/** One title of what a payer shows, with its text, or `undefined` when it is blank. */
+interface Entry {
+  readonly title: string;
+  readonly text: string | undefined;
+}
+type Shown = readonly Entry[];
 /** What a table finds, beside its values. */
 interface Found {
-  readonly titles: Set<string>;
-  readonly unread: Set<string>;
+  readonly taken: Set<Entry>;
   readonly blank: string[];
 }
 
@@ -107,16 +118,17 @@ const nameOf = (schema: TSchema | undefined): string | undefined =>
 const isCoded = (properties: Properties, name: string): boolean =>
   ownName(name) in properties && 'enum' in (properties[name] ?? {});
 
-/** What a payer wrote in a field, as text, or `undefined` when it is blank. */
+/** What a payer wrote in a field, as text, or `undefined` when it is blank. A text with no letter and no digit, `-` or a date all in asterisks, says nothing. */
 const textOf = (held: unknown): string | undefined => {
   if (held === null || held === undefined) {
     return undefined;
   }
-  return (typeof held === 'object' ? JSON.stringify(held) : String(held)).trim() || undefined;
+  const text = (typeof held === 'object' ? JSON.stringify(held) : String(held)).trim();
+  return /[\p{L}\p{N}]/u.test(text) ? text : undefined;
 };
 
 /** What a text says in a field, which the field's schema may refuse. */
-const factOf = (schema: TSchema, { words = {}, read }: PayerField, text: string): unknown => {
+const factOf = (schema: TSchema, { words = {}, read }: PayerField | PayerDetail, text: string): unknown => {
   if (read) {
     return read(text);
   }
@@ -132,35 +144,40 @@ const factOf = (schema: TSchema, { words = {}, read }: PayerField, text: string)
 interface Reading {
   readonly name: string;
   readonly path: string;
-  readonly field: PayerField;
+  readonly field: PayerField | PayerDetail;
   readonly schema: TSchema;
   /** Whether the payer's own word goes beside its code. */
   readonly coded: boolean;
 }
+/** What has a title: the one written just so, or else the first that says the same. */
+const entryOf = (shown: Shown, title: string): Entry | undefined =>
+  shown.find((entry) => entry.title === title) ??
+  shown.find((entry) => folded(entry.title) === folded(title));
+/** What is taken has its place in the answer, and the rest goes in `customFields`. */
+const take = (entries: Shown, { taken }: Found): void => {
+  for (const entry of entries) {
+    taken.add(entry);
+  }
+};
 /** What a payer says in one field, and in `found` what became of its titles. */
 const readField = ({ name, path, field, schema, coded }: Reading, shown: Shown, found: Found): Facts => {
-  const titles = [field.title].flat().filter((title) => shown.has(title));
-  const text = titles.flatMap((title) => shown.get(title) ?? []).join(' ');
-  for (const title of titles) {
-    found.titles.add(title);
-  }
+  const entries = [field.title ?? []].flat().flatMap((title) => entryOf(shown, title) ?? []);
+  const text = entries.flatMap((entry) => entry.text ?? []).join(' ');
   if (!text) {
-    found.blank.push(...(titles.length > 0 ? [`${path}${name}`] : []));
+    found.blank.push(...(entries.length > 0 ? [`${path}${name}`] : []));
+    take(entries, found);
     return {};
   }
   const fact = factOf(schema, field, text);
   const admitted = admitsValue(schema, fact);
   // A field with the payer's own word beside it always has a code: that of another word, when nobody has mapped it.
+  if (coded || admitted) {
+    take(entries, found);
+  }
   if (coded) {
     return { [name]: admitted ? fact : 'custom', [ownName(name)]: text };
   }
-  if (admitted) {
-    return { [name]: fact };
-  }
-  for (const title of titles) {
-    found.unread.add(title);
-  }
-  return {};
+  return admitted ? { [name]: fact } : {};
 };
 
 /** Reads the fields of a table out of what the payer shows. */
@@ -240,15 +257,16 @@ export const payerMapping = <Answer extends TObject, const Fields extends PayerF
   const table: PayerTable = { answer, fields, schema: schemaOf(answer, fields) };
   const { properties } = answer as { properties: Properties };
   const readShown = (shown: Readonly<Record<string, unknown>>, own: Facts): Facts => {
-    const texts: Shown = new Map(Object.entries(shown).map(([title, held]) => [title, textOf(held)]));
-    const found: Found = { titles: new Set(), unread: new Set(), blank: [] };
-    const facts = readTable(table, texts, found);
-    const rest = [...texts].filter(([title]) => !found.titles.has(title) || found.unread.has(title));
-    const customFields = rest.filter(([, text]) => text !== undefined);
+    const entries: Shown = Object.entries(shown).map(([title, held]) => ({ title, text: textOf(held) }));
+    const found: Found = { taken: new Set(), blank: [] };
+    const facts = readTable(table, entries, found);
+    const rest = entries.filter((entry) => !found.taken.has(entry));
+    const customFields = rest.flatMap(({ title, text }) => (text === undefined ? [] : [[title, text]]));
     const blankFields = [
       ...found.blank,
-      ...rest.flatMap(([title, text]) => (text === undefined ? [title] : [])),
+      ...rest.flatMap(({ title, text }) => (text === undefined ? [title] : [])),
     ];
+    const details = { ...facts.details, ...own.details };
     const { const: kind } = (properties['object'] ?? {}) as { const?: string };
     const said: Facts = {
       ...(kind === undefined ? {} : { object: kind }),
@@ -257,6 +275,7 @@ export const payerMapping = <Answer extends TObject, const Fields extends PayerF
       ...(customFields.length > 0 ? { customFields: Object.fromEntries(customFields) } : {}),
       ...(blankFields.length > 0 ? { blankFields } : {}),
       ...own,
+      ...(Object.keys(details).length > 0 ? { details } : {}),
     };
     // In the order the answer publishes, whatever the payer's.
     return Object.fromEntries(
