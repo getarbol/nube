@@ -4,11 +4,12 @@
  * browser, generated contracts, the routes `nube gen` writes and what it costs when it grows. `--keep` leaves them all.
  */
 import { strict as assert } from 'node:assert';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { checkApp } from './check-app';
 import { checkGrowth } from './check-growth';
 
 const directory = mkdtempSync(join(tmpdir(), 'nube-build-'));
@@ -58,6 +59,25 @@ try {
     assert.ok(!code.some((text) => text.includes(developmentToken)));
   };
   checkSignIn('Nobody can sign in yet');
+  // The build answers in Cloudflare's runtime as `scripts/starter.ts` checks that it does once deployed.
+  const port = 5313;
+  const server = spawn(
+    join(cwd, 'node_modules/.bin/vp'),
+    ['preview', '--port', String(port), '--strictPort'],
+    {
+      cwd,
+      detached: true,
+      stdio: 'ignore',
+    }
+  );
+  try {
+    await checkApp(`http://localhost:${port}`);
+  } finally {
+    // The group: vp, the server it starts and its runtime.
+    if (server.pid) {
+      process.kill(-server.pid);
+    }
+  }
   // A sound project is evaluated as one module, and warns when it is not: `orders` imports a package of its workspace.
   for (const project of [join(workspace, 'apps/workspace'), billing, cwd, resolve('examples/orders')]) {
     const { status, stderr } = spawnSync('bun', ['x', 'nube', 'prepare'], {

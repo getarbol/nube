@@ -57,10 +57,14 @@ core and the core on none of them, which lint checks.
 | `bun run test`     | Run the package's tests, in `packages/nube/tests/`.                                              |
 | `bun run examples` | Build `examples/` and follow one order through all of it, under `vp dev`.                        |
 | `bun run fix`      | Apply the configured formatting and automatic lint fixes.                                        |
+| `bun run starter`  | Create the starter from this commit's package and verify it, for Workers Builds to deploy.       |
 
 Run `bun run verify` and `bun run test` before pushing. CI runs both on every pull request and
 every push to `main`; `verify` builds a generated project from a local archive. Nothing in CI
-deploys. Record what you checked and any gaps in the pull request.
+deploys. [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) can: connect this repository to a Worker named
+`nube-starter`, with `bun run starter` as the build command, `bun run starter:deploy` as the deploy command and
+`bun run starter:preview` as the Preview command. Each branch then puts the project that `create-nube` creates on Cloudflare, with the
+package of that commit, and its build fails unless the page, its files, the API and the MCP server answer there. Record what you checked and any gaps in the pull request.
 
 When a change touches behavior, add a test beside the ones for the module you changed:
 `tests/core/` covers the pure modules, `tests/http/` the handler, `tests/mcp/` the MCP transport,

@@ -14,6 +14,9 @@
     "fix": "vp check --fix",
     "test": "vp run -r test",
     "examples": "vp run --filter './examples/*' verify && bun scripts/run-examples.ts",
+    "starter": "bun run build && bun scripts/starter.ts build",
+    "starter:deploy": "bun scripts/starter.ts deploy",
+    "starter:preview": "bun scripts/starter.ts preview",
     "verify": "bun run build && bun run check:words && bun run check && bun run examples && bun scripts/build-starter.ts"
   },
   "devDependencies": {
