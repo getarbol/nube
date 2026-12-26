@@ -150,6 +150,18 @@
       "types": "./dist/fhir/index.d.ts",
       "import": "./dist/fhir/index.js"
     },
+    "./fhir/colombia": {
+      "types": "./dist/fhir/colombia.d.ts",
+      "import": "./dist/fhir/colombia.js"
+    },
+    "./fhir/international": {
+      "types": "./dist/fhir/international.d.ts",
+      "import": "./dist/fhir/international.js"
+    },
+    "./fhir/united-states": {
+      "types": "./dist/fhir/united-states.d.ts",
+      "import": "./dist/fhir/united-states.js"
+    },
     "./files": {
       "types": "./dist/files/index.d.ts",
       "import": "./dist/files/index.js"

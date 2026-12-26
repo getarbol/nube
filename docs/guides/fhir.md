@@ -161,9 +161,9 @@ FHIR names a code system by its URI, which is an identifier and not a page. For 
 marks as authoritative. It stands for the part of ICD-11 with the codes of diagnoses, Mortality and Morbidity Statistics (MMS).
 
 `Diagnosis` takes no other. [Colombia's guide](https://vulcano.ihcecol.gov.co/StructureDefinition-ConditionRDA.html) for the RDA, the
-summary sent to the Ministry of Health, writes `http://hl7.org/fhir/sid/icd-11` in its version 1.0.3, a name HL7 has not registered. Write
-that one in the document you send there, and turn it into `ICD_11` in what you receive. The same guide requires the ICD-10 code of every
-diagnosis, and takes the ICD-11 one beside it.
+summary sent to the Ministry of Health, writes `http://hl7.org/fhir/sid/icd-11` in its version 1.0.3, a name HL7 has not registered.
+[`toDocument`](interoperability.md) writes that one in the document you send there; turn it into `ICD_11` in what you receive. The same guide
+requires the ICD-10 code of every diagnosis, and takes the ICD-11 one beside it.
 
 ## Colombia and the United States
 
@@ -204,8 +204,10 @@ export const mary: Patient = {
 ```
 
 In FHIR `given` is the list of first names, in order, and `family` is one text. `personName` also keeps the father's and the mother's family name
-apart, in HL7's own extensions, so nobody has to guess where one ends. The document sent to Colombia's Ministry names those two
-extensions its own way, `ExtensionFathersFamilyName` and `ExtensionMothersFamilyName`: write them there, where that document is made.
+apart, in HL7's own extensions, so nobody has to guess where one ends.
+
+What each country asks of a record it receives, such as Colombia's RDA, is a guide: `toProfile` and `toDocument` write it from the
+same resources. See [Exchange records with other systems](interoperability.md).
 
 ### The documents of each country
 
@@ -407,7 +409,7 @@ is written, and the codes of the lists that FHIR closes, but for those of more t
 - **A resource inside another**, in `contained` or in a `Bundle`, beyond its `resourceType`. Check it with its own schema.
 - **The value of an extension** that is not a text, a number, a date or a code, beyond being an object.
 - **A primitive that is missing for a reason**: a required field whose place an extension takes, or a `null` in a list of texts, is refused.
-- **A national guide**, such as Colombia's for the RDA, which asks for more than FHIR does. Check what you send with the guide's own validator.
+- **A national guide**, such as Colombia's for the RDA, which asks for more than FHIR does. [`toProfile` and `toDocument`](interoperability.md) say what it lacks.
 
 ## What stays in your service
 

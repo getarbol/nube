@@ -20,8 +20,7 @@ const sizeOf = async (entry: string, name: string): Promise<number> => {
       {
         name: 'only',
         resolveId: (id) => (id === 'only.js' ? `${root}only.js` : null),
-        load: (id) =>
-          id === `${root}only.js` ? `export { ${name} } from './dist/${entry}/index.js';` : null,
+        load: (id) => (id === `${root}only.js` ? `export { ${name} } from './dist/${entry}.js';` : null),
       },
     ],
   })) as Rollup.RollupOutput;
@@ -29,13 +28,18 @@ const sizeOf = async (entry: string, name: string): Promise<number> => {
 };
 
 it.each([
-  ['fhir', 'CUPS', 3000],
-  ['fhir', 'resourceFrom', 65_000],
-  ['fhir', 'ColombianDocument', 6000],
-  ['fhir', 'UsDocument', 8000],
-  ['fhir', 'Diagnosis', 10_000],
-  ['fhir', 'Patient', 30_000],
-  ['schemas', 'Uuid', 5000],
+  ['fhir/index', 'CUPS', 3000],
+  ['fhir/index', 'resourceFrom', 65_000],
+  ['fhir/index', 'toProfile', 12_000],
+  ['fhir/colombia', 'PatientRDA', 12_000],
+  ['fhir/colombia', 'AmbulatoryRDA', 65_000],
+  ['fhir/international', 'SummaryIPS', 25_000],
+  ['fhir/united-states', 'UsCorePatient', 3000],
+  ['fhir/index', 'ColombianDocument', 6000],
+  ['fhir/index', 'UsDocument', 8000],
+  ['fhir/index', 'Diagnosis', 10_000],
+  ['fhir/index', 'Patient', 30_000],
+  ['schemas/index', 'Uuid', 5000],
 ])('%s: a bundle that uses %s alone has at most %i characters', async (entry, name, most) => {
   const size = await sizeOf(entry, name);
   expect(size).toBeGreaterThan(50);
