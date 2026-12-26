@@ -47,7 +47,7 @@ Keep `name`, `namespace`, existing bindings, exports, routes and storage identit
 | ---------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | Local                  | `vp dev`                                                      | Local storage, nonproduction settings and synthetic data                   |
 | Local build inspection | `vp preview`                                                  | Review the built app locally. Check what its bindings can reach            |
-| Branch                 | `environments.preview` and `vp run deploy:preview`            | Worker Preview, staging identity, isolated resources and restricted access |
+| Branch                 | `environments.preview` and `vp run deploy:preview`            | Worker Preview, with the data the project chose for it and restricted access |
 | Named staging          | Declared environment and matching mode                        | Its own Worker, origin and explicit bindings                               |
 | Production             | `vp build --mode production`                                  | Production branch, runtime secrets and reviewed triggers only              |
 
@@ -69,9 +69,12 @@ a Preview the Worker's own Durable Objects instead of the deployed ones. The
 [bindings guide](https://github.com/getarbol/nube/blob/main/docs/guides/bindings.md#bindings-per-environment)
 lists the rules. A secret of the account's Secrets Store and a client certificate are production's too: the
 environment declares its own under the same name. The build cannot judge what the environment itself declares, nor the
-value of a Worker secret, email and paid providers: review those, and reject explicit reuse of production resources.
+value of a Worker secret, email and paid providers: review those. A Preview that declares production's own binding
+[shares its data on purpose](https://github.com/getarbol/nube/blob/main/docs/guides/staging.md#choose-its-data): do it only when
+the project's owner asks, and say what the branch can write.
 Named environments need their own triggers. Disable outgoing effects by default in Previews.
-A Service Binding targets a deployed Worker. A token for a Preview alone gets 401 there.
+A Service Binding targets a deployed Worker. A token for a Preview alone gets 401 there. Try a Preview's API and MCP with an API key or a
+machine's token, [which name no address](https://github.com/getarbol/nube/blob/main/docs/guides/staging.md#call-it).
 Never broaden production audiences to make a Preview pass. A Preview deploy dry run that reports
 `validated: arguments only` establishes only CLI syntax. Inspect the built bindings separately.
 

@@ -1,10 +1,79 @@
-# Test a release in isolation
+# Previews and staging
+
+A Preview is one branch of the project, running on Cloudflare at an address of its own:
+`https://<branch>-<worker>.<subdomain>.workers.dev`. It is where a change is tried before production: its API, its MCP server and
+its web app all answer there.
+
+```ts
+// nube.config.ts
+environments: { preview: {} },
+```
+
+That turns Previews on, and [Workers Builds](../../.agents/skills/nube/references/delivery.md#previews) deploys one for each branch and
+writes its address in the pull request.
+
+## Choose its data
+
+A Preview starts with stores of its own, empty. The build refuses a binding that would reach production's data until the project
+says which one the Preview uses. To try a branch with production's data, name the same binding in both places:
+
+```ts
+// nube.config.ts
+const DATABASE = bindings.hyperdrive({ id: '<production Hyperdrive id>' });
+const REPORTS = bindings.r2({ name: 'clinic-reports' });
+
+export default defineConfig({
+  origin: 'https://clinic.example.com',
+  compatibilityDate: '2026-12-21',
+  env: { DATABASE, REPORTS },
+  // The Preview reads and writes production's data.
+  environments: { preview: { env: { DATABASE, REPORTS } } },
+});
+```
+
+Then what the branch writes, sends or deletes is real, for every organization in that database:
+
+- **Give it a role that only reads** when the branch needs only to show data: a second Hyperdrive configuration with a read-only login.
+- **Run no migration from a branch.** Production's code reads the same tables.
+- **Turn off what reaches people or money**: `EMAIL: false`, and [`enabled`](metering.md#start-with-meterts) in `meter.ts`.
+- **Close its address**: a `workers.dev` Preview is public. Its API and MCP refuse a caller without a credential, and
+  [Cloudflare Access](https://developers.cloudflare.com/workers/previews/#access-control) also closes the page.
+
+Some things are always the Preview's own: its Durable Objects start empty, and it runs no cron, consumes no queue and has no
+Workflow. To exercise those, declare a named environment such as `staging`, which is a whole Worker.
+
+## Call it
+
+| Credential                                                                                       | On a Preview                                                                                    |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| An API key                                                                                       | Works as in production, on the API and on MCP: it names no address                              |
+| [A machine's token](workos.md#let-machines-call), of WorkOS                                      | Works as in production, on the API and on MCP: it names WorkOS's environment and not an address |
+| A machine's token of [an issuer of its own](identity-providers.md#use-a-separate-machine-issuer) | On the API, once `environments.preview.tokens.machine` states the policy                        |
+| An application a person allowed, by OAuth                                                        | Only when the provider issues tokens for the Preview's own `/mcp` or `/api`                     |
+| A person signed in to the web app                                                                | Only when the provider takes the Preview's address to return to                                 |
+
+So an API key or a machine is what tries a branch, and an agent that sends either in its `authorization` header uses its MCP server:
+
+```sh
+PREVIEW=https://feature-x-clinic.acme.workers.dev
+curl "$PREVIEW/api/v1/patients" -H "authorization: Bearer $API_KEY"
+curl "$PREVIEW/mcp" -H "authorization: Bearer $API_KEY" -H 'content-type: application/json' \
+  -H 'accept: application/json, text/event-stream' -d '{ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }'
+```
+
+OAuth needs addresses the provider can know beforehand. A Preview's is new for each branch, and WorkOS takes a
+[wildcard](https://workos.com/docs/sso/redirect-uris/wildcard-characters) only below a domain of your own, never below `workers.dev`:
+serve Previews from such a domain, or sign in at a `staging` with an `origin` of its own.
+
+A call from a Preview to another service [reaches the deployed one](bindings.md#from-a-preview).
+
+## Test a release in isolation
 
 Use synthetic users and records. Keep provider credentials in a protected local file or a CI secret.
 Keep bearer tokens in memory. Record status codes and comparisons without recording token contents.
 A passing local build covers the package. The checks below also exercise the deployed services.
 
-## Build the candidate
+### Build the candidate
 
 Run `bun run verify` and `bun run test`. Verification installs the packed framework in a new
 starter, imports the public entries and builds a Preview. To test that same package in a separate
@@ -21,7 +90,7 @@ fixture, pack it from `packages/nube` with `bun pm pack` and install the archive
    the [deployment guide](../../.agents/skills/nube/references/delivery.md), which builds it with
    `vp build --mode preview`. Inspect `buildContext.isPreview` and the actual binding IDs. A CLI dry run alone cannot prove where the build will read data.
 
-## Exercise the boundary
+### Exercise the boundary
 
 | Check                     | Expected observation                                                                                                                                                                                         |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -33,7 +102,7 @@ fixture, pack it from `packages/nube` with `bun pm pack` and install the archive
 | [MCP](mcp.md)             | Send three identical calls with distinct JSON-RPC ids. Confirm three structured results. Observe 429 and Retry-After under sustained load. The binding has approximate counters per location.                |
 | [Metering](metering.md)   | Match three distinct event ids to capture for the same request. Fail the test consumer once after recording the ids. Redelivery must reuse the ids. Remove the injected failure and verify a clean delivery. |
 
-## Verify issued grants
+### Verify issued grants
 
 Use a dedicated identity sandbox. Match the workspace, project and client ID against the issuer
 and signing keys configured on both Workers. In [WorkOS](workos.md), the

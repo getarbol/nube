@@ -74,7 +74,7 @@ Vectorize (`vectorize`), Hyperdrive (`hyperdrive`), Analytics Engine (`analytics
 
 ## Secrets
 
-A secret of one Worker is `bindings.secret()`: `bunx cf workers secrets put PAYMENTS_KEY` writes it, and `env.PAYMENTS_KEY`
+A secret of one Worker is `bindings.secret()`: `bunx cf workers secrets put LABORATORY_KEY` writes it, and `env.LABORATORY_KEY`
 is its value. A secret several Workers of the account read is in its
 [Secrets Store](https://developers.cloudflare.com/secrets-store/), which keeps it once. Name the store and the secrets this
 Worker reads:
@@ -91,7 +91,7 @@ export default defineConfig({
 });
 ```
 
-Each is a binding of the secret's own name, and its value is read when it is needed: `await env.PAYMENTS_KEY.get()`. A
+Each is a binding of the secret's own name, and its value is read when it is needed: `await env.LABORATORY_KEY.get()`. A
 secret bound under another name is Cloudflare's own `bindings.secretsStoreSecret({ storeId, secretName })` in `env`.
 
 ## Type what inference cannot
@@ -295,22 +295,11 @@ It trusts whoever binds it, and nobody else can call it, test it or read its con
 not its methods, so type them in `env.d.ts`, `AFFILIATIONS: Service<AffiliationsEntrypoint>`, by an interface that extends
 `Rpc.WorkerEntrypointBranded`.
 
-### Preview boundary
+### From a Preview
 
-Nube does not support calls between Previews. A [Service Binding](https://developers.cloudflare.com/workers/previews/resources/)
-targets a deployed Worker, even when the caller runs on a Preview. A token issued only for
-the Preview therefore gets `401` at the deployed API. Changing the request URL cannot change
-the receiving Worker's pinned origin. Keep production audiences out of Preview tokens and
-Preview audiences out of production. Disable calls with side effects in branch builds.
-
-`bindings.worker` also binds a named entrypoint of any other Worker of the same account, typed in the
-global `Env` by an interface of its methods:
-
-```ts
-env: {
-  SEARCH: bindings.worker({ worker: 'search', exportName: 'SearchEntrypoint' }),
-},
-```
+A [Service Binding](https://developers.cloudflare.com/workers/previews/resources/) always reaches the deployed Worker, even from a
+Preview: Previews do not call each other. With an API key the call works as in production, and what it writes there is real.
+A token issued for the Preview alone gets `401`, since the other Worker checks its `aud`.
 
 Deploy the bound Worker first. Under `vp dev`, start its development server before this one's, and the
 binding reaches it on your machine.
@@ -348,7 +337,7 @@ production reads, so an environment declares its own under each name of `secrets
 environments: {
   preview: {
     env: {
-      PAYMENTS_KEY: bindings.secretsStoreSecret({ storeId: '<store id>', secretName: 'PAYMENTS_KEY_PREVIEW' }),
+      LABORATORY_KEY: bindings.secretsStoreSecret({ storeId: '<store id>', secretName: 'LABORATORY_KEY_PREVIEW' }),
       EMAIL_KEY: false,
     },
   },
@@ -356,6 +345,8 @@ environments: {
 ```
 
 An environment that states a `secretsStore` of its own reads only the secrets that one names.
+
+To let a Preview use production's data, declare the same binding in it: [Choose its data](staging.md#choose-its-data).
 
 A binding to one of the Worker's own classes always targets the deployed Worker, even from its own Preview. So
 in a Preview Nube takes those classes from the Worker's own exports and hands them over under the same names in

@@ -164,7 +164,7 @@ const bindingsApart = (
     return owned === undefined
       ? []
       : [
-          `environments.${environment}: ${key} is ${owned}. Declare the environment's own ${key} in environments.${environment}.env, or ${key}: false to leave it out.`,
+          `environments.${environment}: ${key} is ${owned}. Declare the environment's own ${key} in environments.${environment}.env, this same binding to share production's on purpose, or ${key}: false to leave it out.`,
         ];
   });
   if (refused.length) {

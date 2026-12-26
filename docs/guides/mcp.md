@@ -203,7 +203,8 @@ An array below the root, such as a note's `tags`, is part of one item and is not
 ## Connect an OAuth client
 
 Configure the [issuer](authentication-and-scopes.md#configure-the-issuer) in Vite and register `<origin>/mcp`
-as an audience at your identity provider, for production and for each Preview URL whose MCP clients sign in.
+as an audience at your identity provider, for production and for each Preview URL whose MCP clients sign in. An agent with an API key
+or a machine's token needs neither: it calls [a Preview](staging.md#call-it) as it calls production.
 The Worker holds no client secret: it verifies each token against the issuer's published keys, and a caller
 sees only the tools its scopes, actor kind and credential admit. A missing or refused token receives a Bearer challenge
 that names `/.well-known/oauth-protected-resource`, where the client finds the authorization server and the

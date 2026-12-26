@@ -222,7 +222,7 @@ connect-src 'self' https://auth-api.example.com;
 - **Offer a reload on a page that failed with `UNAUTHORIZED`.** The person signs in and comes back to the same address.
 - **A Preview's address is new each time**, and WorkOS takes a
   [wildcard](https://workos.com/docs/sso/redirect-uris/wildcard-characters) only below a domain of your own. Sign in at an environment with
-  an `origin` of its own, or give Previews such a domain.
+  an `origin` of its own, or give Previews such a domain. An API key and a machine [need no address](staging.md#call-it).
 - **Under `vp dev`** nobody signs in: the development token answers. To try the real thing, remove `VITE_DEVELOPMENT_TOKEN` from
   `.env.development.local`, use `domain: false` and the client id of WorkOS's staging, and write `http://localhost:5173` in the table's
   addresses there.

@@ -92,13 +92,18 @@ const policy = definePolicy({
 });
 
 /** The project, with the issuer its `nube.config.ts` names and the settings of its `verifier.ts`. */
-const applicationOf = (settings: (env: Env) => WorkosAuthSettings, issuer = ISSUER) => {
+const applicationOf = (
+  settings: (env: Env) => WorkosAuthSettings,
+  { issuer = ISSUER, isPreview = false } = {}
+) => {
   const base = nube({
     name: 'claims',
     namespace: 'claims',
     title: 'Claims',
     version: '1',
     origin: ORIGIN,
+    // What the build of a Preview says, whose address nobody knows before it is deployed.
+    ...(isPreview ? { requestOrigin: true } : {}),
     tokens: { issuer, ...workosAuth<Env>(settings) },
     errors: defineErrors({}),
     policy,
@@ -112,11 +117,12 @@ const applicationOf = (settings: (env: Env) => WorkosAuthSettings, issuer = ISSU
     .build();
 };
 /** The `verifier.ts` of the guide, which reads each name of the environment. */
-const everyone = applicationOf((env) => ({
+const settingsOf = (env: Env): WorkosAuthSettings => ({
   apiKey: env.WORKOS_API_KEY,
   sessions: { issuer: env.WORKOS_SESSION_ISSUER, clients: [env.WORKOS_CLIENT_ID] },
   connect: { introspection: { [env.WORKOS_CONNECT_CLIENT_ID]: env.WORKOS_CONNECT_CLIENT_SECRET } },
-}));
+});
+const everyone = applicationOf(settingsOf);
 
 /** The portal, which answers the name and the password it was sent. */
 const portal = async (request: Request): Promise<Response> => {
@@ -142,8 +148,8 @@ const call = async (token: string, path = '/v1/me', handler = handlerOf(everyone
   return code ? `${response.status} ${String(code)}` : body;
 };
 /** What the MCP tool answers a caller, or the status of its refusal. */
-const callTool = async (token: string) => {
-  const request = new Request(`${ORIGIN}/mcp`, {
+const callTool = async (token: string, { origin = ORIGIN, app = everyone } = {}) => {
+  const request = new Request(`${origin}/mcp`, {
     method: 'POST',
     headers: {
       accept: 'application/json, text/event-stream',
@@ -152,7 +158,7 @@ const callTool = async (token: string) => {
     },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_me' } }),
   });
-  const response = await handlerOf(everyone)(request, workos.env as never);
+  const response = await handlerOf(app)(request, workos.env as never);
   return response.ok ? await response.text() : `${response.status}`;
 };
 
@@ -193,6 +199,28 @@ describe('the callers of createTestWorkos', () => {
     // A token is for one resource: that one opens no HTTP operation, as the one for the API opens no tool.
     expect(await call(consent)).toBe('401 UNAUTHORIZED');
     expect(await callTool(holding().tokens.consent)).toBe('401');
+  });
+
+  it('opens a Preview, at an address nobody registered, to a machine and the keys', async () => {
+    const origin = 'https://feature-x-claims.acme.workers.dev';
+    const app = applicationOf(settingsOf, { isPreview: true });
+    const whoCalls = async (token: string) => {
+      const headers = { authorization: `Bearer ${token}` };
+      const response = await handlerOf(app)(
+        new Request(`${origin}/api/v1/me`, { headers }),
+        workos.env as never
+      );
+      return response.ok ? await response.text() : `${response.status}`;
+    };
+    for (const kind of ['machine', 'organizationKey', 'userKey'] as const) {
+      expect(await whoCalls(workos.tokens[kind])).toContain(CALLERS[kind]);
+      expect(await callTool(workos.tokens[kind], { origin, app })).toContain(CALLERS[kind]);
+    }
+    // What a person allowed names production, whose address this is not.
+    expect(await whoCalls(workos.tokens.consent)).toBe('401');
+    expect(await callTool(holding({ audience: `${ORIGIN}/mcp` }).tokens.consent, { origin, app })).toBe(
+      '401'
+    );
   });
 
   it('leaves the decision to the verifier of the project', async () => {

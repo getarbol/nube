@@ -117,8 +117,8 @@ the project serves, exactly as written here:
 - On production the audiences are at the configured `origin`; a Worker Preview names the URL the request
   reached, so the provider must issue tokens whose audience is the URL the client actually calls, such as
   `https://feature-x-notebook.acme.workers.dev/api` or a custom-domain preview host. No build knows a
-  Preview's URL: register the audiences of the Previews whose clients sign in, or call a Preview with a
-  token requested for its URL. [What the Worker verifies](authentication-and-scopes.md#what-the-worker-verifies)
+  Preview's URL: register the audiences of the Previews whose clients sign in, or
+  [call a Preview](staging.md#call-it) with an API key or a machine's token. [What the Worker verifies](authentication-and-scopes.md#what-the-worker-verifies)
   explains why, and what an API without a base path expects.
 - `aud` may be a list: the token is admitted where one of its entries is the audience expected. An MCP
   token is refused on the API and the reverse, so a client that calls both surfaces asks for a token

@@ -76,7 +76,7 @@ describe('the bindings of an environment apart', () => {
     for (const environment of ['preview', 'staging']) {
       expect(() => deployed(options({ SHARED: binding }), environment)).toThrow(message);
       expect(() => deployed(options({ SHARED: binding }), environment)).toThrow(
-        `Declare the environment's own SHARED in environments.${environment}.env, or SHARED: false to leave it out.`
+        `Declare the environment's own SHARED in environments.${environment}.env, this same binding to share production's on purpose, or SHARED: false to leave it out.`
       );
       expect(deployed(options({ SHARED: binding }, { SHARED: false }), environment)).toEqual({});
       expect(deployed(options({ SHARED: binding }, { SHARED: bindings.kv() }), environment)).toEqual({
@@ -94,6 +94,14 @@ describe('the bindings of an environment apart', () => {
     expect(() => deployed(options(env), 'preview')).toThrow(
       /preview: DATABASE is the shared hyperdrive store.*\nenvironments\.preview: EMAILS is the shared queue/
     );
+  });
+
+  it("shares production's data with a Preview that names the same binding on purpose", () => {
+    const production: Env = {
+      DATABASE: bindings.hyperdrive({ id: 'hd' }),
+      FILES: bindings.r2({ name: 'lookups-files' }),
+    };
+    expect(deployed(options(production, production), 'preview')).toEqual(production);
   });
 
   it('inherits what names nothing of production, and the stores a deployment creates', () => {

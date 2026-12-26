@@ -60,7 +60,12 @@ compile. Declare the key as a secret, `OPENMETER_API_KEY: bindings.secret()` in 
 `enabled` turns the meter off without removing it, such as for previews and local runs:
 
 ```ts
-enabled: (env) => env.ENVIRONMENT === 'production',
+// nube.config.ts
+env: { USAGE: bindings.text('sent') },
+environments: { preview: { env: { USAGE: bindings.text('off') } } },
+
+// meter.ts
+enabled: ({ USAGE }) => USAGE === 'sent',
 ```
 
 While it is off, nothing is sent and `check` allows every call. A Preview meters like production unless you say this, so one that has the
