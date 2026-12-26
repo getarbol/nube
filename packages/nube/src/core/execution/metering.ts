@@ -414,7 +414,7 @@ const buildUsage = (application: MeterApplication<unknown>, metered: MeteredCall
   };
   const events: UsageEvent<string>[] = [];
   if (declared && result.ok) {
-    const time = new Date().toISOString();
+    const time = Temporal.Now.instant().toString();
     try {
       const used = billableUsage(meter, declared, result.value, call?.admitted?.decoded);
       if (used) {
@@ -635,7 +635,7 @@ export const usageTracker = <E>(
         ...(typeof usage === 'object'
           ? checkedUsage(untyped, feature, usage.value, usage.properties)
           : checkedUsage(untyped, feature, usage, undefined)),
-        time: new Date().toISOString(),
+        time: Temporal.Now.instant().toString(),
       };
       if (call) {
         call.usage = [...(call.usage ?? []), tracked];

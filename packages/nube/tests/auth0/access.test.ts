@@ -595,7 +595,7 @@ describe('the credential', () => {
   const tokensAsked = () => auth0.asked.filter((question) => question === 'POST /oauth/token').length;
 
   it('is asked for again before it expires, and after it was refused', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({ toFake: ['Date', 'Temporal'] });
     const provider = providerOf();
     const ask = async () => await provider.evaluate(asking('edit', atlas), contextOf());
     await ask();

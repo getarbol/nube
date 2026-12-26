@@ -21,6 +21,7 @@ import { refuseMistake } from '../internal/checks';
 import { logUnexpected } from '../observability/telemetry';
 import type { BackgroundContext } from '../observability/telemetry';
 import { refuseMismatch } from '../schemas/issues';
+import { inJson } from '../schemas/typebox';
 import { admitInput } from '../schemas/validation';
 import { awaitedAccess } from './access-answers';
 import { accessOf, hasAccess } from './access-check';
@@ -287,8 +288,9 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
     return err(declaredFailure(manifest.errors, called, answer.error));
   }
   refuseUnawaited();
-  checkOutput(called, answer.value, operationOutputLimit(manifest, operation));
-  return answer;
+  const output = inJson(operation.output, answer.value);
+  checkOutput(called, output, operationOutputLimit(manifest, operation));
+  return ok(output);
 };
 
 /**

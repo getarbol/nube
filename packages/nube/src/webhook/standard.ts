@@ -8,6 +8,7 @@ import { Webhook, WebhookVerificationError } from 'standardwebhooks';
 import type { Failure } from '../core/errors/errors';
 import type { Result } from '../core/errors/result';
 import { ProjectError } from '../core/internal/checks';
+import { nowMs } from '../core/internal/clock';
 
 /** Why a webhook signature was refused: absent, malformed, outside the time tolerance, or not matching. */
 export const WEBHOOK_SIGNATURE_FAILURES = ['missing', 'malformed', 'expired', 'mismatch'] as const;
@@ -117,7 +118,7 @@ export const signStandardWebhook = (options: {
   /** The secret the receiver was given, `whsec_…`. */
   secret: string;
 }): Record<'webhook-id' | 'webhook-signature' | 'webhook-timestamp', string> => {
-  const timestamp = new Date(options.now?.() ?? Date.now());
+  const timestamp = new Date(options.now?.() ?? nowMs());
   const seconds = String(Math.floor(timestamp.getTime() / 1000));
   const signature = new Webhook(requireSecret(options.secret)).sign(options.id, timestamp, options.payload);
   return {

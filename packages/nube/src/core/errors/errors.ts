@@ -12,9 +12,10 @@ import { refuseMisplaced, schemaOf } from '../schemas/contract';
 import type { SchemaOf } from '../schemas/contract';
 import { refuseWrongFields } from '../schemas/declaration';
 import { refuseMismatch } from '../schemas/issues';
-import type { SchemaKeywords } from '../schemas/json-schema';
+import type { SchemaKeywords, StaticDecode } from '../schemas/json-schema';
+import { named } from '../schemas/named';
 import { refuseWrongRules } from '../schemas/rules';
-import { Value } from '../schemas/typebox';
+import { inJson, Value } from '../schemas/typebox';
 import { STANDARD_ERRORS } from './standard';
 import type { StandardCode } from './standard';
 
@@ -68,14 +69,16 @@ export interface ErrorDefinition {
  * Every failure, whatever its code: the shape each catalog's failures narrow, which every service's errors
  * share. The OpenAPI document names each code's own error, `NoteNotFoundFailure`, which fixes its code.
  */
-export const Failure = Type.Object(
-  {
-    code: Type.String({ description: 'The failure code, stable across releases.' }),
-    message: Type.String({ description: 'What went wrong, for people; it never contains input values.' }),
-    retryable: Type.Boolean({ description: 'Whether repeating the same request may succeed.' }),
-    data: Type.Object({}, { description: 'Diagnostics the code declares; empty for most codes.' }),
-  },
-  { $id: 'Failure', additionalProperties: false }
+export const Failure = named(
+  Type.Object(
+    {
+      code: Type.String({ description: 'The failure code, stable across releases.' }),
+      message: Type.String({ description: 'What went wrong, for people; it never contains input values.' }),
+      retryable: Type.Boolean({ description: 'Whether repeating the same request may succeed.' }),
+      data: Type.Object({}, { description: 'What the code says of this one; empty for most codes.' }),
+    },
+    { $id: 'Failure', additionalProperties: false, description: 'Why a call did not do what it was asked.' }
+  )
 );
 /** The most fields one failure corrects. */
 export const MAX_FIELD_ISSUES = 100;
@@ -133,9 +136,9 @@ type DefinitionDataSchema<D extends ErrorDefinition> = D extends {
   : TObject<Record<never, never>>;
 /** What a failure's `create()` takes: the data its definition declares, optional when every field is. */
 export type CreateArguments<D extends ErrorDefinition> = D extends { dataSchema: TObject<TProperties> }
-  ? Record<never, never> extends Static<DefinitionDataSchema<D>>
-    ? [data?: Static<DefinitionDataSchema<D>>]
-    : [data: Static<DefinitionDataSchema<D>>]
+  ? Record<never, never> extends StaticDecode<DefinitionDataSchema<D>>
+    ? [data?: StaticDecode<DefinitionDataSchema<D>>]
+    : [data: StaticDecode<DefinitionDataSchema<D>>]
   : [];
 /** The strict schema of one catalog failure: its fixed code and message, its retryability and its data. */
 type FailureSchemaOf<D extends ErrorDefinition> = TObject<{
@@ -171,7 +174,7 @@ const factory = <const D extends ErrorDefinition>(definition: D): ErrorFactory<D
   return {
     schema,
     create(...args) {
-      const details = (args.at(0) ?? {}) as Static<DefinitionDataSchema<D>>;
+      const details = inJson(dataSchema, args.at(0) ?? {}) as Static<DefinitionDataSchema<D>>;
       refuseMismatch(
         `${definition.code} was given data its dataSchema does not declare`,
         dataSchema,

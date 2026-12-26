@@ -16,6 +16,7 @@ import {
   payerMapping,
   PostalAddress,
   readDay,
+  readTimestamp,
   Sex,
   t,
 } from '../../src/schemas/index';
@@ -75,7 +76,9 @@ const sheet = {
   'Semanas cotizadas': '412',
   'Convenio especial': ' ',
 };
-const own = { payerCode: 'EPS017', payerName: 'EPS Norte', checkedAt };
+const own = { payerCode: 'EPS017', payerName: 'EPS Norte', checkedAt: Temporal.Instant.from(checkedAt) };
+/** An answer as the caller reads it. */
+const sent = <Answer>(answer: Answer): unknown => JSON.parse(JSON.stringify(answer));
 
 describe('the sheet of an EPS', () => {
   it('is one plain answer, with each word as a code, nothing null and what is blank by its name', () => {
@@ -107,8 +110,8 @@ describe('the sheet of an EPS', () => {
       checkedAt,
     });
     expect(Object.keys(answer).slice(0, 4)).toStrictEqual(['object', 'status', 'payerStatus', 'payerCode']);
-    expect(Value.Errors(Affiliation, answer)).toStrictEqual([]);
-    expect(Value.Errors(eps.schema, answer)).toStrictEqual([]);
+    expect(Value.Errors(Affiliation, sent(answer))).toStrictEqual([]);
+    expect(Value.Errors(eps.schema, sent(answer))).toStrictEqual([]);
     expectTypeOf(answer).toExtend<Affiliation>();
     expectTypeOf(answer.details).toEqualTypeOf<
       { contributedWeeks?: number; specialAgreement?: string } | undefined
@@ -137,7 +140,7 @@ describe('the sheet of an EPS', () => {
     });
     expect(answer.blankFields).toStrictEqual(['patient.email', 'details.specialAgreement', 'Red']);
     expect(answer.patient?.birthDate).toBeUndefined();
-    expect(Value.Errors(eps.schema, answer)).toStrictEqual([]);
+    expect(Value.Errors(eps.schema, sent(answer))).toStrictEqual([]);
   });
 
   it('finds a title whatever its capitals, accents and colons, and keeps apart two that say the same', () => {
@@ -160,14 +163,14 @@ describe('the sheet of an EPS', () => {
       { ...own, details: { otherPlans: ['B'] } }
     );
     expect(answer.details).toStrictEqual({ family: '7', otherPlans: ['B'] });
-    expect(Value.Errors(table.schema, answer)).toStrictEqual([]);
+    expect(Value.Errors(table.schema, sent(answer))).toStrictEqual([]);
     // @ts-expect-error A detail that the table does not name.
     table.read({}, { ...own, details: { another: 1 } });
   });
 
   it('gives a word that nobody has mapped the code custom, and never that of another', () => {
     const answer = eps.read({ Estado: 'REACTIVADO', 'Tipo de afiliado': 'UPC ADICIONAL ESPECIAL' }, own);
-    expect(answer).toStrictEqual({
+    expect(sent(answer)).toStrictEqual({
       object: 'affiliation',
       status: 'custom',
       payerStatus: 'REACTIVADO',
@@ -178,7 +181,7 @@ describe('the sheet of an EPS', () => {
       checkedAt,
     });
     expect(eps.read({ Estado: ' ' }, own)).toMatchObject({ status: 'not_reported', blankFields: ['status'] });
-    expect(eps.read({}, { ...own, status: 'not_found' })).toStrictEqual({
+    expect(sent(eps.read({}, { ...own, status: 'not_found' }))).toStrictEqual({
       object: 'affiliation',
       status: 'not_found',
       payerCode: 'EPS017',
@@ -349,7 +352,7 @@ describe('an authorization with its services', () => {
       { Número: '158203344', Estado: 'TRAMITADO', Fecha: '2026/12/20', Copago: '4500' },
       { ...own, services: rows.map((row) => service.read(row, {})) }
     );
-    expect(answer).toStrictEqual({
+    expect(sent(answer)).toStrictEqual({
       id: '158203344',
       object: 'authorization',
       status: 'processed',
@@ -377,8 +380,8 @@ describe('an authorization with its services', () => {
       details: { copayMinor: 450_000 },
       checkedAt,
     });
-    expect(Value.Errors(Authorization, answer)).toStrictEqual([]);
-    expect(Value.Errors(authorization.schema, answer)).toStrictEqual([]);
+    expect(Value.Errors(Authorization, sent(answer))).toStrictEqual([]);
+    expect(Value.Errors(authorization.schema, sent(answer))).toStrictEqual([]);
   });
 
   it('says so when a payer shows no status', () => {
@@ -392,14 +395,27 @@ describe('an authorization with its services', () => {
 });
 
 describe('a day', () => {
-  it('is read in the order its payer writes it, and stays as it is when it is none', () => {
-    expect(day('21-03-1985')).toBe('1985-03-21');
-    expect(day('1/2/2026')).toBe('2026-02-01');
-    expect(day('31/12/2999 00:00:00')).toBe('2999-12-31');
-    expect(readDay('MM/DD/YYYY')('03/21/1985')).toBe('1985-03-21');
-    expect(readDay('YYYY/MM/DD')('2026.12.20')).toBe('2026-12-20');
+  it('is read in the order its payer writes it', () => {
+    expect(String(day('21-03-1985'))).toBe('1985-03-21');
+    expect(String(day('1/2/2026'))).toBe('2026-02-01');
+    expect(String(day('31/12/2999 00:00:00'))).toBe('2999-12-31');
+    expect(String(readDay('MM/DD/YYYY')('03/21/1985'))).toBe('1985-03-21');
+    expect(String(readDay('YYYY/MM/DD')('2026.12.20'))).toBe('2026-12-20');
     for (const text of ['31/02/2026', '20/12/26', '20/12/2026 14:30', 'N/A', '', '**/**/1985']) {
-      expect(day(text)).toBe(text);
+      expect(day(text)).toBeUndefined();
+    }
+  });
+
+  it('has its hour in the time zone where it was written', () => {
+    const read = readTimestamp('DD/MM/YYYY', 'America/Bogota');
+    expect(String(read('20/12/2026 14:30'))).toBe('2026-12-20T19:30:00Z');
+    expect(String(read('20/12/2026, 2:30:05 p. m.'))).toBe('2026-12-20T19:30:05Z');
+    expect(String(read('20/12/2026 12:05 AM'))).toBe('2026-12-20T05:05:00Z');
+    expect(String(readTimestamp('MM/DD/YYYY', 'America/New_York')('07/04/2026 09:00'))).toBe(
+      '2026-07-04T13:00:00Z'
+    );
+    for (const text of ['20/12/2026', '20/12/2026 24:00', '20/12/2026 13:00 pm', '31/02/2026 10:00', '']) {
+      expect(read(text)).toBeUndefined();
     }
   });
 });

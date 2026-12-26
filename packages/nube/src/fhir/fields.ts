@@ -6,6 +6,8 @@ import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
 import { Memory } from 'typebox/system';
 
+import { named } from '../core/schemas/named';
+
 const DATE = '(?:[0-9](?:[0-9](?:[0-9][1-9]|[1-9]0)|[1-9]00)|[1-9]000)';
 const MONTH = '(?:0[1-9]|1[0-2])';
 const DAY = '(?:0[1-9]|[1-2][0-9]|3[0-1])';
@@ -40,15 +42,30 @@ export const uuid = Type.String({
 /** Bytes, in base64. */
 export const base64Binary = Type.String({ pattern: '^[0-9A-Za-z+/=\\s]+$' });
 /** A day, or as much of it as is known: `1985`, `1985-03` or `1985-03-21`. */
-export const date = Type.String({ pattern: `^${DATE}(?:-${MONTH}(?:-${DAY})?)?$` });
+export const date = named(
+  Type.String({
+    $id: 'FhirDate',
+    pattern: `^${DATE}(?:-${MONTH}(?:-${DAY})?)?$`,
+    description: 'A day, or as much of it as is known: 1985, 1985-03 or 1985-03-21.',
+  })
+);
 /** A day, or as much of it as is known, or a moment with its time zone. */
-export const dateTime = Type.String({
-  pattern: `^${DATE}(?:-${MONTH}(?:-${DAY}(?:T${TIME}${OFFSET})?)?)?$`,
-});
+export const dateTime = named(
+  Type.String({
+    $id: 'FhirDateTime',
+    pattern: `^${DATE}(?:-${MONTH}(?:-${DAY}(?:T${TIME}${OFFSET})?)?)?$`,
+    description:
+      'A day, or as much of it as is known, or a moment: 2026-12, 2026-12-20 or 2026-12-20T10:00:00-05:00.',
+  })
+);
 /** A moment, to the second at least, with its time zone. */
-export const instant = Type.String({
-  pattern: `^${DATE}-${MONTH}-${DAY}T${TIME}${OFFSET}$`,
-});
+export const instant = named(
+  Type.String({
+    $id: 'FhirInstant',
+    pattern: `^${DATE}-${MONTH}-${DAY}T${TIME}${OFFSET}$`,
+    description: 'A moment, with its time zone: 2026-12-20T10:00:00-05:00.',
+  })
+);
 /** An hour of the day, with no time zone. */
 export const time = Type.String({ pattern: `^${TIME}$` });
 /** Yes or no. */

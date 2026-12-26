@@ -1,8 +1,3 @@
-/**
- * Callers WorkOS signs in, asked about live: a person's AuthKit session, the token of an application a person allowed
- * (Connect), a machine's token (Connect M2M) and an API key. A token says who calls and the most it may do; WorkOS
- * says what is left of that now, so a removed role, membership, consent or application stops working at once.
- */
 import { askService, decisionOf, recordsOf } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
 import { checkAccessToken, namesIssuer } from '../core/identity/access-tokens';
@@ -12,6 +7,12 @@ import { isRefused } from '../core/identity/principal';
 import type { Admitted, Claims, Credential, Refused } from '../core/identity/principal';
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
 import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
+/**
+ * Callers WorkOS signs in, asked about live: a person's AuthKit session, the token of an application a person allowed
+ * (Connect), a machine's token (Connect M2M) and an API key. A token says who calls and the most it may do; WorkOS
+ * says what is left of that now, so a removed role, membership, consent or application stops working at once.
+ */
+import { nowMs, readInstant } from '../core/internal/clock';
 import { sha256Hex } from '../core/internal/identifiers';
 import { keepLatest } from '../core/internal/latest';
 import { secretText } from '../core/internal/secrets';
@@ -129,7 +130,7 @@ const answeredPermissions = (list: unknown): string[] => {
 const PERSONAL: ClaimChecks = [
   ['sid', ({ sid }) => typeof sid === 'string'],
   ['auth_time', ({ auth_time: signedIn }) => typeof signedIn === 'number'],
-  ['iat', ({ iat }) => typeof iat === 'number' && iat <= Date.now() / 1000 + CLOCK_SKEW_SECONDS],
+  ['iat', ({ iat }) => typeof iat === 'number' && iat <= nowMs() / 1000 + CLOCK_SKEW_SECONDS],
   ['sub_profile', ({ sub_profile: profile = 'user' }) => profile === 'user'],
   ['sub_type', ({ sub_type: type }) => type === undefined],
   ['act', ({ act }) => act === undefined],
@@ -218,7 +219,7 @@ const consentStands = async (
     answer.sub === sub &&
     answer.org_id === organization &&
     answer.client_id === client &&
-    (answer.exp === undefined || Number(answer.exp) > Date.now() / 1000)
+    (answer.exp === undefined || Number(answer.exp) > nowMs() / 1000)
   );
 };
 
@@ -353,8 +354,9 @@ const keyCaller = async (ask: AskWorkos, presented: string, known: Known): Promi
   if (answer?.agent_registration_id || !isRecord(owner)) {
     return { refused: 'owner' };
   }
-  const expiresAt = expiry === null || expiry === undefined ? undefined : Date.parse(String(expiry));
-  if (expiresAt !== undefined && !(expiresAt > Date.now())) {
+  const expires = expiry !== null && expiry !== undefined;
+  const expiresAt = expires ? readInstant(String(expiry))?.epochMilliseconds : undefined;
+  if (expires && !(expiresAt !== undefined && expiresAt > nowMs())) {
     return { refused: 'exp' };
   }
   // As a token's, the expiry is a claim, which no kept answer outlives.

@@ -7,6 +7,7 @@ import { decodeJwt } from 'jose';
 
 import { isDevelopment } from '../clerk/api';
 import { permissionOf } from '../clerk/permissions';
+import { nowMs } from '../core/internal/clock';
 import { createTestIssuer, fetchOf } from './issuer';
 import type { TestAnswer } from './issuer';
 
@@ -50,7 +51,7 @@ export interface TestClerkOptions {
 }
 
 /** So many seconds from now, as a claim says it. */
-const after = (seconds: number): number => Math.floor(Date.now() / 1000) + seconds;
+const after = (seconds: number): number => Math.floor(nowMs() / 1000) + seconds;
 
 /**
  * What a role grants, as a session lists it: the features, the actions once, and for each feature a number whose bits say

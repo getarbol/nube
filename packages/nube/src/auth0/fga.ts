@@ -1,10 +1,11 @@
+import { askService, decisionOf, everyPage, recordsOf, serviceUrl } from '../access/service';
+import type { Page } from '../access/service';
+import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
 /**
  * Auth0 FGA over its own HTTP API, which is that of OpenFGA, the open source server it runs
  * (https://docs.fga.dev/api/service). What it holds are tuples: this user has this relation with this object.
  */
-import { askService, decisionOf, everyPage, recordsOf, serviceUrl } from '../access/service';
-import type { Page } from '../access/service';
-import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
+import { nowMs } from '../core/internal/clock';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
 
@@ -64,7 +65,7 @@ export const createFgaClient = () => {
     signal: AbortSignal
   ): Promise<string> => {
     const known = tokens.get(`${base} ${clientId}`);
-    if (known && known.renewAt > Date.now()) {
+    if (known && known.renewAt > nowMs()) {
       return known.token;
     }
     const body = JSON.stringify({
@@ -79,7 +80,7 @@ export const createFgaClient = () => {
     if (typeof token !== 'string' || typeof lifetime !== 'number') {
       throw new ProjectError('auth.fga.dev answered no access token.');
     }
-    tokens.set(`${base} ${clientId}`, { token, renewAt: Date.now() + lifetime * 1000 - RENEWAL_MS });
+    tokens.set(`${base} ${clientId}`, { token, renewAt: nowMs() + lifetime * 1000 - RENEWAL_MS });
     return token;
   };
 

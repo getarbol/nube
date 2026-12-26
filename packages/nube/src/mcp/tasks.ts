@@ -17,6 +17,7 @@ import type { InboundHttpRequest, McpServer, StandardSchemaV1 } from '@modelcont
 import { declaresTasks, MAX_TASK_ID_LENGTH, mcpTask, TASKS_EXTENSION } from '../core/execution/tasks';
 import type { McpTask, TaskAccess, TaskState } from '../core/execution/tasks';
 import { isRecord } from '../core/internal/checks';
+import { nowMs } from '../core/internal/clock';
 import { delay } from '../core/internal/wait';
 
 export { MAX_TASK_ID_LENGTH } from '../core/execution/tasks';
@@ -159,7 +160,7 @@ const askedIds = (taskIds: unknown): string[] | undefined => {
 };
 
 /** Whether a task has ended, or is no longer kept. */
-const settled = (task: TaskState) => task.status !== 'working' || task.createdAt + task.ttlMs <= Date.now();
+const settled = (task: TaskState) => task.status !== 'working' || task.createdAt + task.ttlMs <= nowMs();
 
 /**
  * The state after `known`, or undefined once the task expired, stopped being the caller's or nobody reads it
@@ -172,7 +173,7 @@ const nextState = async (
 ): Promise<TaskState | undefined> => {
   let failures = 0;
   while (!signal.aborted && !settled(known)) {
-    const asked = Date.now();
+    const asked = nowMs();
     try {
       const latest = await tasks.next(known.taskId, signal);
       failures = 0;
@@ -186,7 +187,7 @@ const nextState = async (
       }
     }
     // A store that answers at once, or fails at once, is not asked again at once.
-    await delay(Math.max(MIN_WAIT_MS - (Date.now() - asked), 0), signal);
+    await delay(Math.max(MIN_WAIT_MS - (nowMs() - asked), 0), signal);
   }
   return undefined;
 };

@@ -7,7 +7,7 @@ import type { Plugin } from 'vite-plus';
 
 /** What makes a schema, a kind of id or a catalog, and does nothing else. The build adds `$1` to a name that a chunk has twice. */
 const PURE =
-  /^(?:Type(?:\$\d+)?\.\w+|Memory\.Update|define(?:Id|Errors|Profile|Document|Extension)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|codingOf|codesOf|documentTypes|text|day|one|many|itself)(?:\$\d+)?$/u;
+  /^(?:Type(?:\$\d+)?\.\w+|Memory\.Update|define(?:Id|Errors|Profile|Document|Extension)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|codingOf|codesOf|documentTypes|text|day|one|many|itself|named)(?:\$\d+)?$/u;
 
 /** The part of a syntax tree this file reads. */
 interface Node {

@@ -29,7 +29,7 @@ describe('verifyStandardWebhook', () => {
   const delivery = () => new Headers(signStandardWebhook({ id: 'msg_1', now, payload: BODY, secret }));
   // The package checks the timestamp against the clock, so the clock is the delivery's.
   beforeEach(() => {
-    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    vi.useFakeTimers({ now: NOW, toFake: ['Date', 'Temporal'] });
   });
   afterEach(() => {
     vi.useRealTimers();

@@ -8,10 +8,12 @@
  *   nobody has named yet in `customFields`.
  */
 import { Type } from 'typebox';
-import type { Static } from 'typebox';
+import type { StaticDecode } from 'typebox';
 
+import { Day, Timestamp } from './dates';
 import { DocumentNumber, DocumentType } from './documents';
-import { Day, EmailAddress, PhoneNumber, PostalAddress, Timestamp } from './fields';
+import { EmailAddress, PhoneNumber, PostalAddress } from './fields';
+import { named } from './named';
 import { AffiliateType, AffiliationStatus, AuthorizationStatus, HealthRegime, Sex } from './payer-codes';
 
 const text = (description: string) => Type.Optional(Type.String({ description }));
@@ -44,119 +46,127 @@ const payerStatus = text("The status in the payer's own words.");
 const checkedAt = Type.With(Timestamp, { description: 'When the payer said so.' });
 
 /** A person as another system names them, in short, named `PatientSummary`. */
-export const PatientSummary = Type.Object(
-  {
-    documentType: Type.Optional(DocumentType),
-    documentNumber: Type.Optional(DocumentNumber),
-    givenName: text('The first name and the others.'),
-    familyName: text('The family name, one or two.'),
-    fullName: text('The name in one piece, only when the source does not split it.'),
-    birthDate: day('The date of birth.'),
-    sex: Type.Optional(Sex),
-    phone: Type.Optional(Type.With(PhoneNumber, { description: 'The phone number, in E.164 format.' })),
-    email: Type.Optional(EmailAddress),
-    address: Type.Optional(PostalAddress),
-    details,
-    customFields,
-    blankFields,
-  },
-  {
-    $id: 'PatientSummary',
-    additionalProperties: false,
-    description: 'A person as another system names them. What it does not say is not there.',
-  }
+export const PatientSummary = named(
+  Type.Object(
+    {
+      documentType: Type.Optional(DocumentType),
+      documentNumber: Type.Optional(DocumentNumber),
+      givenName: text('The first name and the others.'),
+      familyName: text('The family name, one or two.'),
+      fullName: text('The name in one piece, only when the source does not split it.'),
+      birthDate: day('The date of birth.'),
+      sex: Type.Optional(Sex),
+      phone: Type.Optional(Type.With(PhoneNumber, { description: 'The phone number, in E.164 format.' })),
+      email: Type.Optional(EmailAddress),
+      address: Type.Optional(PostalAddress),
+      details,
+      customFields,
+      blankFields,
+    },
+    {
+      $id: 'PatientSummary',
+      additionalProperties: false,
+      description: 'A person as another system names them. What it does not say is not there.',
+    }
+  )
 );
 /** A person as another system names them, in short. */
-export type PatientSummary = Static<typeof PatientSummary>;
+export type PatientSummary = StaticDecode<typeof PatientSummary>;
 
 /** Whether a payer covers a person, named `Affiliation`. */
-export const Affiliation = Type.Object(
-  {
-    object: Type.Literal('affiliation', { description: 'Always "affiliation".' }),
-    status: AffiliationStatus,
-    payerStatus,
-    payerCode,
-    payerName,
-    regime: Type.Optional(HealthRegime),
-    payerRegime: text("The regime in the payer's own words."),
-    affiliateType: Type.Optional(AffiliateType),
-    payerAffiliateType: text("What the person is, in the payer's own words."),
-    category: text('The category that sets what the person pays, such as A.'),
-    plan: text('The plan.'),
-    contractNumber: text('The number of the contract.'),
-    primaryProviderName: text('Where the person goes first for care.'),
-    validFrom: day('The first day it is in force.'),
-    validTo: day('The last day it is in force. Some payers write 2999-12-31 for one with no end.'),
-    patient: Type.Optional(PatientSummary),
-    details,
-    customFields,
-    blankFields,
-    checkedAt,
-  },
-  {
-    $id: 'Affiliation',
-    additionalProperties: false,
-    description: 'Whether a payer covers a person. What it does not say is not there.',
-  }
+export const Affiliation = named(
+  Type.Object(
+    {
+      object: Type.Literal('affiliation', { description: 'Always "affiliation".' }),
+      status: AffiliationStatus,
+      payerStatus,
+      payerCode,
+      payerName,
+      regime: Type.Optional(HealthRegime),
+      payerRegime: text("The regime in the payer's own words."),
+      affiliateType: Type.Optional(AffiliateType),
+      payerAffiliateType: text("What the person is, in the payer's own words."),
+      category: text('The category that sets what the person pays, such as A.'),
+      plan: text('The plan.'),
+      contractNumber: text('The number of the contract.'),
+      primaryProviderName: text('Where the person goes first for care.'),
+      validFrom: day('The first day it is in force.'),
+      validTo: day('The last day it is in force. Some payers write 2999-12-31 for one with no end.'),
+      patient: Type.Optional(PatientSummary),
+      details,
+      customFields,
+      blankFields,
+      checkedAt,
+    },
+    {
+      $id: 'Affiliation',
+      additionalProperties: false,
+      description: 'Whether a payer covers a person. What it does not say is not there.',
+    }
+  )
 );
 /** Whether a payer covers a person. */
-export type Affiliation = Static<typeof Affiliation>;
+export type Affiliation = StaticDecode<typeof Affiliation>;
 
 /** One service of an authorization, named `AuthorizedService`. */
-export const AuthorizedService = Type.Object(
-  {
-    serviceCode: text(
-      'Its code in the list that `serviceCodeSystem` names, safe to compare with one of yours. Not there while nobody has confirmed which it is.'
-    ),
-    serviceCodeSystem: Type.Optional(
-      Type.Enum(['cups', 'cpt', 'hcpcs'], {
-        description: 'The list of its country that `serviceCode` is of.',
-      })
-    ),
-    payerServiceCode: text(
-      "The payer's own code, as it writes it. It may look like one of the country and be another service."
-    ),
-    serviceName: text('The name of the service.'),
-    quantity: Type.Optional(Type.Number({ description: 'How many.' })),
-    status: Type.Optional(AuthorizationStatus),
-    payerStatus: text("The status of this service in the payer's own words, when it has one of its own."),
-    details,
-    customFields,
-    blankFields,
-  },
-  { $id: 'AuthorizedService', additionalProperties: false, description: 'One service of an authorization.' }
+export const AuthorizedService = named(
+  Type.Object(
+    {
+      serviceCode: text(
+        'Its code in the list that `serviceCodeSystem` names, safe to compare with one of yours. Not there while nobody has confirmed which it is.'
+      ),
+      serviceCodeSystem: Type.Optional(
+        Type.Enum(['cups', 'cpt', 'hcpcs'], {
+          description: 'The list of its country that `serviceCode` is of.',
+        })
+      ),
+      payerServiceCode: text(
+        "The payer's own code, as it writes it. It may look like one of the country and be another service."
+      ),
+      serviceName: text('The name of the service.'),
+      quantity: Type.Optional(Type.Number({ description: 'How many.' })),
+      status: Type.Optional(AuthorizationStatus),
+      payerStatus: text("The status of this service in the payer's own words, when it has one of its own."),
+      details,
+      customFields,
+      blankFields,
+    },
+    { $id: 'AuthorizedService', additionalProperties: false, description: 'One service of an authorization.' }
+  )
 );
 /** One service of an authorization. */
-export type AuthorizedService = Static<typeof AuthorizedService>;
+export type AuthorizedService = StaticDecode<typeof AuthorizedService>;
 
 /** What a payer decided on a request for care, named `Authorization`. */
-export const Authorization = Type.Object(
-  {
-    id: Type.String({
-      minLength: 1,
-      maxLength: 128,
-      description: 'Its id: the number of the authorization, or the one of the request while it has none.',
-    }),
-    object: Type.Literal('authorization', { description: 'Always "authorization".' }),
-    status: AuthorizationStatus,
-    payerStatus,
-    payerCode,
-    payerName,
-    authorizationNumber: text('Its number, once the payer has given one.'),
-    issuedOn: day('The day the payer issued it.'),
-    expiresOn: day('The last day it can be used.'),
-    services: Type.Array(AuthorizedService, { maxItems: 1000, description: 'The services it is for.' }),
-    patient: Type.Optional(PatientSummary),
-    details,
-    customFields,
-    blankFields,
-    checkedAt,
-  },
-  {
-    $id: 'Authorization',
-    additionalProperties: false,
-    description: 'What a payer decided on a request for care. What it does not say is not there.',
-  }
+export const Authorization = named(
+  Type.Object(
+    {
+      id: Type.String({
+        minLength: 1,
+        maxLength: 128,
+        description: 'Its id: the number of the authorization, or the one of the request while it has none.',
+      }),
+      object: Type.Literal('authorization', { description: 'Always "authorization".' }),
+      status: AuthorizationStatus,
+      payerStatus,
+      payerCode,
+      payerName,
+      authorizationNumber: text('Its number, once the payer has given one.'),
+      issuedOn: day('The day the payer issued it.'),
+      expiresOn: day('The last day it can be used.'),
+      services: Type.Array(AuthorizedService, { maxItems: 1000, description: 'The services it is for.' }),
+      patient: Type.Optional(PatientSummary),
+      details,
+      customFields,
+      blankFields,
+      checkedAt,
+    },
+    {
+      $id: 'Authorization',
+      additionalProperties: false,
+      description: 'What a payer decided on a request for care. What it does not say is not there.',
+    }
+  )
 );
 /** What a payer decided on a request for care. */
-export type Authorization = Static<typeof Authorization>;
+export type Authorization = StaticDecode<typeof Authorization>;

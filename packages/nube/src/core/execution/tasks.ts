@@ -23,8 +23,11 @@ import type { Result } from '../errors/result';
 import { takesCredential } from '../identity/principal';
 import type { Claims, Principal } from '../identity/principal';
 import { isRecord } from '../internal/checks';
+import { instantText, nowMs } from '../internal/clock';
+import { Timestamp } from '../schemas/dates';
 import { Uuid } from '../schemas/fields';
 import { timeOrderedUuid } from '../schemas/ids';
+import { named } from '../schemas/named';
 import { Value } from '../schemas/typebox';
 
 /** How long a call waits for its task to finish before it answers the task instead. */
@@ -170,7 +173,7 @@ export const taskAccess = (application: TaskApplication, caller: TaskCaller): Ta
   };
   return {
     start: async (operation, input) => {
-      const now = Date.now();
+      const now = nowMs();
       const taskId = `${prefix}${timeOrderedUuid()}`;
       const task = { taskId, operation, principal, status: 'working' as const, started: false };
       const started = await store(taskId).run(
@@ -199,30 +202,34 @@ export const taskAccess = (application: TaskApplication, caller: TaskCaller): Ta
 };
 
 /** A task as REST answers it: its state, then the operation's value or failure once it has one. */
-export const Task = t.Object(
-  {
-    taskId: t.String({ description: 'The id to read or cancel the task by.' }),
-    status: t.Union(
-      [t.Literal('working'), t.Literal('completed'), t.Literal('failed'), t.Literal('cancelled')],
-      { description: 'Where the task is. Only `working` changes.' }
-    ),
-    createdAt: t.String({ format: 'date-time', description: 'When the call started it.' }),
-    lastUpdatedAt: t.String({ format: 'date-time', description: 'When its status last changed.' }),
-    ttlMs: t.Integer({ description: 'How long it is kept after `createdAt`, in milliseconds.' }),
-    pollIntervalMs: t.Integer({ description: 'How long to wait before reading it again, in milliseconds.' }),
-    result: t.Optional(t.Unknown({ description: "The operation's value, once completed." })),
-    error: t.Optional(t.With(Failure, { description: "The operation's failure, once failed." })),
-  },
-  {
-    $id: 'OperationTask',
-    additionalProperties: false,
-    description: 'A call that goes on after it was answered.',
-  }
+export const Task = named(
+  t.Object(
+    {
+      taskId: t.String({ description: 'The id to read or cancel the task by.' }),
+      status: t.Union(
+        [t.Literal('working'), t.Literal('completed'), t.Literal('failed'), t.Literal('cancelled')],
+        { description: 'Where the task is. Only `working` changes.' }
+      ),
+      createdAt: t.With(Timestamp, { description: 'When the call started it.' }),
+      lastUpdatedAt: t.With(Timestamp, { description: 'When its status last changed.' }),
+      ttlMs: t.Integer({ description: 'How long it is kept after `createdAt`, in milliseconds.' }),
+      pollIntervalMs: t.Integer({
+        description: 'How long to wait before reading it again, in milliseconds.',
+      }),
+      result: t.Optional(t.Unknown({ description: "The operation's value, once completed." })),
+      error: t.Optional(t.With(Failure, { description: "The operation's failure, once failed." })),
+    },
+    {
+      $id: 'OperationTask',
+      additionalProperties: false,
+      description: 'A call that goes on after it was answered.',
+    }
+  )
 );
 /** A task as REST answers it. */
 export const taskView = (task: TaskState): Static<typeof Task> => {
-  const createdAt = new Date(task.createdAt).toISOString();
-  const lastUpdatedAt = new Date(task.lastUpdatedAt).toISOString();
+  const createdAt = instantText(task.createdAt);
+  const lastUpdatedAt = instantText(task.lastUpdatedAt);
   return {
     taskId: task.taskId,
     status: task.status,
@@ -381,8 +388,8 @@ export const toolResult = (outcome: Result<unknown, Failure>): CallToolResult =>
 export const mcpTask = (task: TaskState): McpTask => {
   const state = {
     taskId: task.taskId,
-    createdAt: new Date(task.createdAt).toISOString(),
-    lastUpdatedAt: new Date(task.lastUpdatedAt).toISOString(),
+    createdAt: instantText(task.createdAt),
+    lastUpdatedAt: instantText(task.lastUpdatedAt),
     ttlMs: task.ttlMs,
     pollIntervalMs: task.pollIntervalMs ?? TASK_POLL_MS,
     ...(task.statusMessage === undefined ? {} : { statusMessage: task.statusMessage }),

@@ -5,6 +5,7 @@
 import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
 
+import { named } from '../core/schemas/named';
 import { fhirObject } from './fhir-object';
 import type { FhirSchema } from './fhir-object';
 import { itself, many, one, string, uri } from './fields';
@@ -64,22 +65,24 @@ export type Extension = ExtensionType;
  * its own. A value of a primitive type, such as `valueDate`, is checked as that type. One of any other, such as `valueCoding`, is
  * checked to be an object: the schema of its own type says the rest.
  */
-export const Extension: FhirSchema<Extension> = Type.Refine(
-  Type.Object(
-    {
-      id: Type.Optional(one(string, 'Its id inside the resource.')),
-      url: one(uri, 'The URL of its definition, which says what it means and of which type its value is.'),
-      extension: Type.Optional(many(itself('Extension'), 'Extensions of its own, in place of a value.')),
-    },
-    {
-      $id: 'Extension',
-      additionalProperties: true,
-      description:
-        'Something FHIR has no field for. Its value is in the field of its type, such as valueString, valueCode, valueBoolean, valueDate, valueCoding or valueReference.',
-    }
-  ),
-  hasOneValue,
-  () => 'must have one value, in the field of its type such as valueString, or extensions of its own'
+export const Extension: FhirSchema<Extension> = named(
+  Type.Refine(
+    Type.Object(
+      {
+        id: Type.Optional(one(string, 'Its id inside the resource.')),
+        url: one(uri, 'The URL of its definition, which says what it means and of which type its value is.'),
+        extension: Type.Optional(many(itself('Extension'), 'Extensions of its own, in place of a value.')),
+      },
+      {
+        $id: 'Extension',
+        additionalProperties: true,
+        description:
+          'Something FHIR has no field for. Its value is in the field of its type, such as valueString, valueCode, valueBoolean, valueDate, valueCoding or valueReference.',
+      }
+    ),
+    hasOneValue,
+    () => 'must have one value, in the field of its type such as valueString, or extensions of its own'
+  )
 ) as unknown as FhirSchema<Extension>;
 
 /** The id and the extensions of a primitive value, in the field of its name with `_` before it. */

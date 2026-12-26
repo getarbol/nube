@@ -89,9 +89,9 @@ const sharedFields = ({ properties, allOf, anyOf, oneOf }: JsonSchema): string[]
   return names.filter((name, index) => names.indexOf(name) < index);
 };
 
-/** The part of an intersection a named schema is: open to the fields of the others, and so not the one its `$id` names. */
+/** The part of an intersection a named schema is: open to the fields of the others, and so not the one its `$id` names, unless it closes itself. */
 const unnamed = (schema: unknown): unknown => {
-  if (!isRecord(schema) || schema.$id === undefined) {
+  if (!isRecord(schema) || schema.$id === undefined || schema.additionalProperties === false) {
     return schema;
   }
   const { $id: _name, ...kept } = Object.getOwnPropertyDescriptors(schema);

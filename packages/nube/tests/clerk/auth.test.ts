@@ -573,7 +573,7 @@ describe('settings', () => {
   });
 
   it('keep an answer only for as long as they say a revocation may wait', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({ toFake: ['Date', 'Temporal'] });
     const policy = clerkAuth<typeof env>(but({ cacheTtlMs: 60_000 }));
     await admission('ak_acme', { policy });
     clerk.standing.revoked = true;

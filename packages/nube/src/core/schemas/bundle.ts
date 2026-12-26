@@ -6,6 +6,7 @@ import { StringKey } from 'typebox';
 
 import { isRecord } from '../internal/checks';
 import { standardValues } from './choices';
+import { ownWords, WORDS } from './named';
 
 /** A JSON Schema node, as a reader of a published schema sees it. */
 export type JsonSchema = Record<string, unknown>;
@@ -188,7 +189,10 @@ const standardTuple = (node: JsonSchema): JsonSchema => {
 };
 
 /** What was already published of each object: as a schema, and as the schemas of several names. */
-type Published = Readonly<Record<'schema' | 'names', Map<object, unknown>>>;
+type Published = Readonly<Record<'schema' | 'names', Map<object, unknown>>> & {
+  /** The own words of each shared schema, by its `$id`. */
+  readonly words?: Map<string, JsonSchema>;
+};
 
 /**
  * A copy of a schema or a document as its readers get it: without the `secret` keyword, and each map, tuple and list of values as
@@ -222,6 +226,10 @@ const published = (
           ])
       );
   copies.set(node, copy);
+  const words = ownWords(node);
+  if (words && typeof node.$id === 'string') {
+    known.words?.set(node.$id, words);
+  }
   return copy;
 };
 
@@ -305,6 +313,40 @@ const objectsIn = (value: unknown): JsonSchema[] => {
   return [...seen].filter((held): held is JsonSchema => !Array.isArray(held));
 };
 
+const COMPONENTS = '#/components/schemas/';
+/** What each component says of itself: its own words, or those that all its references share. */
+const componentWords = (nodes: readonly JsonSchema[], own: ReadonlyMap<string, JsonSchema>) => {
+  const uses = Map.groupBy(
+    nodes.filter(({ $ref: target }) => typeof target === 'string' && target.startsWith(COMPONENTS)),
+    ({ $ref: target }) => String(target).slice(COMPONENTS.length)
+  );
+  const wordsInAll = ([first = {}, ...rest]: readonly JsonSchema[]) =>
+    Object.fromEntries(
+      WORDS.filter(
+        (word) => word in first && rest.every((use) => canonical(use[word]) === canonical(first[word]))
+      ).map((word) => [word, first[word]])
+    );
+  return new Map([...uses].map(([id, held]) => [id, own.get(id) ?? wordsInAll(held)]));
+};
+/** A copy of a value where a reference says only what its component does not. */
+const withoutRepeats = (value: unknown, words: ReadonlyMap<string, JsonSchema>): unknown => {
+  if (Array.isArray(value)) {
+    return value.map((element) => withoutRepeats(element, words));
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
+  const { $ref: target } = value;
+  const said = typeof target === 'string' ? words.get(target.slice(COMPONENTS.length)) : undefined;
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, held]) =>
+      said && key in said && canonical(said[key]) === canonical(held)
+        ? []
+        : [[key, holdsData(key) ? held : withoutRepeats(held, words)]]
+    )
+  );
+};
+
 /** Every plain `$id` the values name, which bundling makes components of. */
 export const schemaIds = (schemas: readonly unknown[]): Set<string> => {
   const ids = new Set<string>();
@@ -345,7 +387,8 @@ export const bundleSchemas = (
   values: unknown[];
   components: Record<string, unknown>;
 } => {
-  const copies: Published = { schema: new Map(), names: new Map() };
+  const words = new Map<string, JsonSchema>();
+  const copies: Published = { schema: new Map(), names: new Map(), words };
   const schemas = sources.map((source) => published(source, copies));
   const ids = schemaIds(schemas);
   const components: Record<string, unknown> = {};
@@ -466,7 +509,16 @@ export const bundleSchemas = (
   const bundled = awaitsDefinition
     ? rewritten.map((schema) => replaceReferences(schema, resolve))
     : rewritten;
-  return { values: bundled, components };
+  const said = componentWords(objectsIn([bundled, components]), words);
+  return {
+    values: bundled.map((schema) => withoutRepeats(schema, said)),
+    components: Object.fromEntries(
+      Object.entries(components).map(([id, schema]) => [
+        id,
+        { ...said.get(id), ...(withoutRepeats(schema, said) as object) },
+      ])
+    ),
+  };
 };
 
 /**

@@ -6,6 +6,7 @@ import type { AccessHolder } from '../core/execution/access-check';
  */
 import type { ResourceName } from '../core/execution/policy';
 import type { Claims } from '../core/identity/principal';
+import { nowMs } from '../core/internal/clock';
 import type { WorkosAuthSettings } from '../workos/auth';
 import type { VerifiedLogin } from '../workos/connections';
 import { createTestIssuer, fetchOf } from './issuer';
@@ -118,7 +119,7 @@ const routeAt = (routes: TestRoutes, address: string) => {
 };
 
 /** The claims that every token of a person who signed in has. */
-const signedIn = (userId: string) => ({ sub: userId, auth_time: Math.floor(Date.now() / 1000) });
+const signedIn = (userId: string) => ({ sub: userId, auth_time: Math.floor(nowMs() / 1000) });
 
 /** What a request sends: its JSON, or the form that AuthKit's introspection takes. */
 const sentIn = async (request: Request): Promise<Readonly<Record<string, string>>> => {

@@ -5,6 +5,7 @@
 import { bindings } from 'cf/config';
 
 import { isKebabCase, isRecord } from '../core/internal/checks';
+import { isDay } from '../core/internal/clock';
 import type { EnvironmentOptions, NubeOptions, Phase } from './options';
 
 /** An environment's name: lowercase letters, digits and single hyphens, 2 to 24 characters. */
@@ -213,7 +214,7 @@ const checkStated = (name: string, stated: EnvironmentOptions): void => {
 
 /** Refuses a compatibility date that is none. Cloudflare's own tools build a Worker with any text there. */
 const checkCompatibilityDate = (date: string): void => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
+  if (!isDay(date)) {
     throw new TypeError(
       `compatibilityDate: "${date}" is no date. Write the year, the month and the day, such as 2026-12-21.`
     );

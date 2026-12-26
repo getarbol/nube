@@ -3,6 +3,7 @@
  * Workers Issues groups, and Workers traces, which `createWorker` installs as the isolate's runtime. The Worker's
  * `observability` settings decide whether any of it is kept, as for every other line and span of the Worker.
  */
+import { nowMs } from '../internal/clock';
 import { isRequestId } from '../internal/identifiers';
 import { describeError, reportableError } from './diagnostics';
 
@@ -214,7 +215,7 @@ export const logAdmission = (
     requestId: refusal.requestId,
     traceId: activeTraceId(manifest.telemetry),
     surface: refusal.surface,
-    occurredAt: Date.now(),
+    occurredAt: nowMs(),
     durationMicros: elapsedMicros(refusal.started),
     errorCode: refusal.errorCode,
     reason: refusal.reason,

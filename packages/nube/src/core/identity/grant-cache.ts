@@ -1,5 +1,6 @@
-/** What a provider answered about a credential, kept for as long as a project says a revocation may wait. */
 import { refuseMistake } from '../internal/checks';
+/** What a provider answered about a credential, kept for as long as a project says a revocation may wait. */
+import { nowMs } from '../internal/clock';
 import { sha256Hex } from '../internal/identifiers';
 import { keepLatest } from '../internal/latest';
 import { delay } from '../internal/wait';
@@ -47,7 +48,7 @@ export interface GrantLookup {
 /** The answer kept about a credential, unless its time is over. */
 const keptGrant = ({ kept }: Grants, digest: string): Admitted | undefined => {
   const known = kept.get(digest);
-  return known && known.until > Date.now() ? known.grant : undefined;
+  return known && known.until > nowMs() ? known.grant : undefined;
 };
 
 /**
@@ -55,7 +56,7 @@ const keptGrant = ({ kept }: Grants, digest: string): Admitted | undefined => {
  * long. It looks on a timer of its own: the promise of another request never settles once that request is cancelled.
  */
 const answerUnderWay = async (grants: Grants, digest: string): Promise<Admitted | undefined> => {
-  while ((grants.asking.get(digest) ?? 0) > Date.now()) {
+  while ((grants.asking.get(digest) ?? 0) > nowMs()) {
     // oxlint-disable-next-line no-await-in-loop -- Each look waits for the one before it.
     await delay(LOOK_MS);
   }
@@ -78,7 +79,7 @@ export const createGrantCache = () => {
 
   const keep = ({ kept }: Grants, digest: string, grant: Admitted, cacheTtlMs: number) => {
     const expiry = grant.claims?.exp;
-    const until = Math.min(Date.now() + cacheTtlMs, typeof expiry === 'number' ? expiry * 1000 : Infinity);
+    const until = Math.min(nowMs() + cacheTtlMs, typeof expiry === 'number' ? expiry * 1000 : Infinity);
     keepLatest(kept, CAPACITY, digest, { until, grant: structuredClone(grant) });
   };
 
@@ -96,7 +97,7 @@ export const createGrantCache = () => {
       return structuredClone(known);
     }
     grants.kept.delete(digest);
-    keepLatest(grants.asking, CAPACITY, digest, Date.now() + WAIT_MS);
+    keepLatest(grants.asking, CAPACITY, digest, nowMs() + WAIT_MS);
     try {
       const answer = await ask();
       if (answer && !isRefused(answer)) {

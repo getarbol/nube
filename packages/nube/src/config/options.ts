@@ -732,6 +732,12 @@ const webAppAssets = (
   return { assets: { notFoundHandling: 'single-page-application', ...owned, ...stated } };
 };
 
+/** The day `Temporal` became Cloudflare's default: a Worker of an earlier one asks for it by its flag. */
+const TEMPORAL_DATE = '2026-12-01';
+const compatibilityFlags = (stated: readonly string[] = [], date = ''): string[] => [
+  ...new Set(['nodejs_compat', ...(date < TEMPORAL_DATE ? ['temporal'] : []), ...stated]),
+];
+
 /**
  * The Worker Cloudflare's plugin builds: the options' settings, the generated entry, `nodejs_compat`, which
  * Nube needs for its diagnostics, the bindings of the phase, where it is served, its observability, its
@@ -757,7 +763,7 @@ export const workerConfig = (
     ...worker,
     observability: observability(worker.observability),
     name,
-    compatibilityFlags: [...new Set(['nodejs_compat', ...(worker.compatibilityFlags ?? [])])],
+    compatibilityFlags: compatibilityFlags(worker.compatibilityFlags, environment.options.compatibilityDate),
     entrypoint: './.nube/entry.ts',
     ...webAppAssets(root, options, worker.assets, discovered),
     env: {

@@ -262,7 +262,7 @@ const pagesOf = (
 };
 
 const writeDocument = (guide: DocumentRules, parts: DocumentParts): Written<Bundle> => {
-  const { id, url, composition, resources, timestamp = new Date().toISOString() } = parts;
+  const { id, url, composition, resources, timestamp = Temporal.Now.instant().toString() } = parts;
   const { pages, missing, leftOut } = pagesOf(guide, resources);
   const heading = { ...onlyReferences(guide, composition, pages), ...composition };
   const first = profiled(guide.composition, {

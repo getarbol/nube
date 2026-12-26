@@ -11,6 +11,7 @@ import { mediaType, readJsonResponse, retryAfterSeconds } from '../core/http/jso
 import { readBodyBytes } from '../core/http/read-body';
 import type { HttpBodyFailure } from '../core/http/read-body';
 import { hasDotSegment } from '../core/internal/checks';
+import { nowMs } from '../core/internal/clock';
 import { reportUnexpected } from '../core/observability/telemetry';
 import { schemaMistake } from '../core/schemas/issues';
 import type { StaticDecode } from '../core/schemas/json-schema';
@@ -266,7 +267,7 @@ export const createFetch =
     if (!response.ok) {
       const json = await readJsonResponse(response, { maxBytes: MAX_REFUSAL_BYTES, signal });
       const refusal = json.ok ? json.value : undefined;
-      const retryAfter = retryAfterSeconds(response.headers.get('retry-after'), Date.now());
+      const retryAfter = retryAfterSeconds(response.headers.get('retry-after'), nowMs());
       throw new UpstreamError('refused', { method, refusal, retryAfter, status: response.status });
     }
     try {

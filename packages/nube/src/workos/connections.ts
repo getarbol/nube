@@ -311,7 +311,7 @@ export const workosLogins = <L extends TSchema, E = RegisteredEnv>(
     const revision = [
       String(stored.id),
       // An empty version tells no two seals apart, so it is none.
-      typeof version === 'string' && version ? version : new Date(String(updatedAt)).toISOString(),
+      typeof version === 'string' && version ? version : Temporal.Instant.from(String(updatedAt)).toString(),
     ] as const;
     return isOwn ? { account, login: login.data, revision } : undefined;
   };

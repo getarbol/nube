@@ -7,6 +7,7 @@
 import { Type } from 'typebox';
 import type { TLiteral, TUnsafe } from 'typebox';
 
+import { nowMs } from '../internal/clock';
 import { UUID_PATTERN as UUID } from '../internal/identifiers';
 
 /** An id of the kind named by `Prefix`: the prefix, `_` and 26 base32 characters. */
@@ -69,7 +70,7 @@ let counter = 0;
 
 /** The 26 characters of a new UUIDv7: 48 bits of time, version 7, the counter, the variant, 62 random bits. */
 const newSuffix = (): string => {
-  const now = Date.now();
+  const now = nowMs();
   if (now > lastTime) {
     lastTime = now;
     counter = randomWord() & 0x7_ff;

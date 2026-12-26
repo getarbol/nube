@@ -10,6 +10,7 @@ import { mediaType } from '../http/json';
 import { refuseMistake } from '../internal/checks';
 import type { BackgroundContext } from '../observability/telemetry';
 import { refuseMismatch } from '../schemas/issues';
+import { inJson } from '../schemas/typebox';
 
 /** Where a handler sends the events of a call whose caller asked for them, each as its contract's `events` describes it. */
 export interface EventSink<Event = unknown> {
@@ -102,7 +103,8 @@ export const answerWithEvents = <Outcome>(answer: EventAnswer<Outcome>): Promise
     controller?.enqueue(chunk);
   };
   const events: EventSink = {
-    send: (event) => {
+    send: (sent) => {
+      const event = inJson(schema, sent);
       refuseMismatch(`Operation "${operation}" sent an event its events do not declare`, schema, event);
       const chunk = frame(event);
       refuseMistake(

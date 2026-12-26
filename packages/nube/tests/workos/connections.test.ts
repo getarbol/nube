@@ -203,7 +203,7 @@ describe('workosLogins', () => {
       ...vault.get(`acme-${ACME}`),
       metadata: { context: { organization_id: ACME, account }, updated_at: '2026-12-02T10:00:00.000Z' },
     });
-    expect(await own.login({ key: '' })).toMatchObject({ revision: ['object', '2026-12-02T10:00:00.000Z'] });
+    expect(await own.login({ key: '' })).toMatchObject({ revision: ['object', '2026-12-02T10:00:00Z'] });
     vault.set(`acme-${ACME}`, {
       ...vault.get(`acme-${ACME}`),
       metadata: {
@@ -212,7 +212,7 @@ describe('workosLogins', () => {
         updated_at: '2026-12-03T10:00:00.000Z',
       },
     });
-    expect(await own.login({ key: '' })).toMatchObject({ revision: ['object', '2026-12-03T10:00:00.000Z'] });
+    expect(await own.login({ key: '' })).toMatchObject({ revision: ['object', '2026-12-03T10:00:00Z'] });
     expect(await own.login({ key: '.0123456789abcdef' })).toBeUndefined();
   });
 

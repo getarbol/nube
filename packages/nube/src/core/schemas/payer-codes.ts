@@ -9,6 +9,8 @@
 import { Type } from 'typebox';
 import type { Static, TEnum } from 'typebox';
 
+import { named } from './named';
+
 /** One code of a list. */
 interface Code {
   /** What it means, for whoever reads the API. */
@@ -203,10 +205,14 @@ const codesOf = <const List extends Codes>(
   about: string,
   codes: List
 ): TEnum<(keyof List & string)[]> =>
-  Type.Enum(Object.keys(codes) as (keyof List & string)[], {
-    $id,
-    description: [about, ...Object.entries(codes).map(([code, { means }]) => `${code}: ${means}`)].join(' '),
-  });
+  named(
+    Type.Enum(Object.keys(codes) as (keyof List & string)[], {
+      $id,
+      description: [about, ...Object.entries(codes).map(([code, { means }]) => `${code}: ${means}`)].join(
+        ' '
+      ),
+    })
+  );
 
 /** How a person stands with a payer, named `AffiliationStatus`. */
 export const AffiliationStatus = codesOf(

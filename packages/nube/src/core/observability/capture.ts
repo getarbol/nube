@@ -1,7 +1,3 @@
-/**
- * Capture: one complete record of every operation call and refusal, built and handed to the project's own
- * `send` as background work, so it always states what the caller received and never changes it.
- */
 import { operationScopes, ownName } from '../application/manifest';
 import type { InvocationAuthority, OperationName, OperationShape } from '../application/manifest';
 import type { ErrorCatalog, Failure } from '../errors/errors';
@@ -13,6 +9,11 @@ import type { Attachment } from '../http/attachment';
 import { isAttachmentSchema } from '../http/binary';
 import type { Principal } from '../identity/admission';
 import type { Credential } from '../identity/principal';
+/**
+ * Capture: one complete record of every operation call and refusal, built and handed to the project's own
+ * `send` as background work, so it always states what the caller received and never changes it.
+ */
+import { nowMs } from '../internal/clock';
 import { sha256Hex } from '../internal/identifiers';
 import { delay } from '../internal/wait';
 import { timeOrderedUuid } from '../schemas/ids';
@@ -329,7 +330,7 @@ export const recordCapture = <E>(
     if (!switchedOn(capture.enabled, env, 'nube.capture.switch_failed')) {
       return;
     }
-    const occurredAt = Date.now();
+    const occurredAt = nowMs();
     const admissionMicros = elapsedMicros(captured.requestStarted, captured.executionStarted);
     const executionMicros =
       captured.executionStarted === undefined ? 0 : elapsedMicros(captured.executionStarted);

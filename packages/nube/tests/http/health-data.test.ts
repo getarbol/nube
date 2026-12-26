@@ -19,7 +19,7 @@ const ana: Patient = {
 const said = {
   payerCode: 'EPS010',
   payerName: 'EPS SURA',
-  checkedAt: '2026-12-26T10:00:00.000Z',
+  checkedAt: Temporal.Instant.from('2026-12-26T10:00:00Z'),
 };
 const affiliation: Affiliation = {
   ...said,
@@ -34,7 +34,7 @@ const authorization: Authorization = {
   status: 'issued',
   payerStatus: 'GENERADA',
   authorizationNumber: '158203344',
-  issuedOn: '2026-12-20',
+  issuedOn: Temporal.PlainDate.from('2026-12-20'),
   services: [
     {
       serviceCode: '890201',
@@ -45,6 +45,9 @@ const authorization: Authorization = {
   ],
   details: { site: 'Norte' },
 };
+
+/** An answer as its caller reads it. */
+const sent = (answer: object): object => JSON.parse(JSON.stringify(answer));
 
 const base = nube({
   name: 'charts',
@@ -153,11 +156,11 @@ it('answers what a payer said: one object of one person, and a list of what it a
   const person = 'documentType=CC&documentNumber=1020304050';
   expect(await answerOf(`affiliations/lookup?${person}`)).toStrictEqual([
     200,
-    { ...affiliation, status: 'not_found' },
+    { ...sent(affiliation), status: 'not_found' },
   ]);
   expect(await answerOf(`authorizations?${person}`)).toStrictEqual([
     200,
-    { object: 'list', data: [authorization], hasMore: false },
+    { object: 'list', data: [sent(authorization)], hasMore: false },
   ]);
   expect(await answerOf('authorizations?documentType=XX&documentNumber=1')).toMatchObject([400, {}]);
 });

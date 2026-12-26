@@ -9,6 +9,7 @@ import { base64url } from 'jose';
 import type { JWSHeaderParameters } from 'jose';
 
 import type { Claims } from '../core/identity/principal';
+import { nowMs } from '../core/internal/clock';
 
 /** How long a token lives unless its claims say otherwise. */
 const LIFE_SECONDS = 3600;
@@ -86,7 +87,7 @@ export const createTestIssuer = (
      * the same to its header, such as the `typ` of a provider whose tokens do not say `at+jwt`.
      */
     sign: (claims: Claims, header: JWSHeaderParameters = {}): string => {
-      const now = Math.floor(Date.now() / 1000);
+      const now = Math.floor(nowMs() / 1000);
       const payload = { iss: issuer, iat: now, exp: now + LIFE_SECONDS, ...claims };
       const signed = [{ ...HEADER, ...header }, payload]
         .map((part) => base64url.encode(JSON.stringify(part)))

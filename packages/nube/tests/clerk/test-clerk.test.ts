@@ -177,7 +177,7 @@ describe('createTestClerk', () => {
   });
 
   it('signs a session when it is read, since it lives a minute', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({ toFake: ['Date', 'Temporal'] });
     const clerk = clerkOf();
     const { session, consent } = clerk.tokens;
     vi.advanceTimersByTime(120_000);

@@ -5,10 +5,18 @@ import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
 import { toolInputSchema } from '../../src/core/tools/input';
 import { toolOutputFaults, toolOutputSchema } from '../../src/core/tools/output';
 import { ColombianDocument } from '../../src/fhir/index';
-import { Affiliation, Authorization, List, ListQuery, sliceList, t } from '../../src/schemas/index';
-import type { PatientSummary } from '../../src/schemas/index';
+import type {
+  PatientSummary} from '../../src/schemas/index';
+import {
+  Affiliation,
+  Authorization,
+  List,
+  ListQuery,
+  sliceList,
+  t,
+} from '../../src/schemas/index';
 
-const patient: PatientSummary = {
+const patient: t.Static<typeof PatientSummary> = {
   documentType: 'CC',
   documentNumber: '1020304050',
   givenName: 'Ana María',
@@ -18,7 +26,7 @@ const patient: PatientSummary = {
   phone: '+573001234567',
   address: { line: ['Calle 1 # 2-3'], city: 'Bogotá', countryCode: 'CO' },
 };
-const affiliation: Affiliation = {
+const affiliation: t.Static<typeof Affiliation> = {
   object: 'affiliation',
   status: 'active',
   payerCode: 'EPS017',
@@ -37,7 +45,7 @@ const affiliation: Affiliation = {
   customFields: { 'Zona de atención': 'Urbana' },
   blankFields: ['specialAgreement'],
 };
-const authorization: Authorization = {
+const authorization: t.Static<typeof Authorization> = {
   id: '158203344',
   object: 'authorization',
   status: 'issued',
@@ -86,7 +94,7 @@ describe('what a payer answers', () => {
   });
 
   it('holds a plan of the United States in the same fields', () => {
-    const covered: Affiliation = {
+    const covered: t.Static<typeof Affiliation> = {
       object: 'affiliation',
       status: 'active',
       payerCode: '60054',
@@ -107,7 +115,7 @@ describe('what a payer answers', () => {
       { ...Affiliation.properties, details: t.Object({ contributedWeeks: t.Integer() }) },
       { $id: 'Affiliation', additionalProperties: false }
     );
-    expectTypeOf<t.Static<typeof FamisanarAffiliation>>().toExtend<Affiliation>();
+    expectTypeOf<t.StaticDecode<typeof FamisanarAffiliation>>().toExtend<Affiliation>();
     expect(Value.Check(FamisanarAffiliation, { ...affiliation, details: { contributedWeeks: 412 } })).toBe(
       true
     );

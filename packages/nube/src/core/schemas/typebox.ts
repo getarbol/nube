@@ -89,6 +89,27 @@ export const hasCodec = (schema: TSchema): boolean => {
   return answer;
 };
 
+const isTemporal = (held: object): boolean =>
+  Object.prototype.toString.call(held).startsWith('[object Temporal.');
+
+const datesAsText = (held: unknown): unknown => {
+  if (Array.isArray(held)) {
+    return held.map(datesAsText);
+  }
+  if (typeof held !== 'object' || held === null) {
+    return held;
+  }
+  if (isTemporal(held)) {
+    return String(held);
+  }
+  return isRecord(held)
+    ? Object.fromEntries(Object.entries(held).map(([name, child]) => [name, datesAsText(child)]))
+    : held;
+};
+/** A value of the project's code as JSON carries it: each `Temporal` date as its text. */
+export const inJson = (schema: TSchema, value: unknown): unknown =>
+  hasCodec(schema) ? datesAsText(value) : value;
+
 /** Whether a schema admits a value, as `Value.Check` answers and sooner. `Value.Errors` says why one is refused. */
 export const admitsValue = (schema: TSchema, value: unknown): boolean =>
   Value.Check(preparedSchema(schema), value);

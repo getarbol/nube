@@ -5,7 +5,7 @@
 import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
 
-import { many, one } from './fields';
+import { named } from '../core/schemas/named';
 
 /**
  * The schema of a FHIR type `T`: a TypeBox object, so `Type.Pick`, `Type.Omit` and `.properties` take its fields by name. Each
@@ -43,18 +43,19 @@ const isPrimitive = (schema: TSchema): boolean => {
 };
 
 /** The fields named `_birthDate`, of `birthDate`: the id and the extensions of a primitive value. */
-const besides = (fields: Record<string, TSchema>, element: TSchema): Record<string, TSchema> =>
-  Object.fromEntries(
+const besides = (fields: Record<string, TSchema>, element: TSchema): Record<string, TSchema> => {
+  const ofEach = Type.Array(Type.Union([element, Type.Null()]), {
+    minItems: 1,
+    description: 'Those of each one.',
+    'x-fhir-max': '*',
+  });
+  return Object.fromEntries(
     Object.entries(fields).flatMap(([name, schema]): [string, TSchema][] => {
       const { items } = schema as { items?: TSchema };
-      if (!isPrimitive(items ?? schema)) {
-        return [];
-      }
-      const text = `The id and the extensions of ${name}.`;
-      const held = items ? many(Type.Union([element, Type.Null()]), text) : one(element, text);
-      return [[`_${name}`, held]];
+      return isPrimitive(items ?? schema) ? [[`_${name}`, items ? ofEach : element]] : [];
     })
   );
+};
 
 /** How many fields of a choice a value has. A primitive that has only extensions counts. */
 const countOf = (written: object, names: readonly string[]): number =>
@@ -114,5 +115,5 @@ export const fhirObject = <T>(
             [...choiceMessage(requiredChoices, 'one'), ...choiceMessage(choices, 'at most one')].join('; ')
         );
   choicesOf.set(ruled, [...atMostOne, ...exactlyOne]);
-  return ruled as unknown as FhirSchema<T>;
+  return named(ruled) as unknown as FhirSchema<T>;
 };

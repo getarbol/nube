@@ -180,7 +180,7 @@ const starterFiles = (
     __PROJECT_NAME__: name,
     __ABOUT__: monorepo ? ABOUT.workspace : ABOUT.app,
     __NUBE_VERSION__: version,
-    __COMPATIBILITY_DATE__: new Date().toISOString().slice(0, 10),
+    __COMPATIBILITY_DATE__: Temporal.Now.plainDateISO('UTC').toString(),
     __RUN__: COMMANDS[packageManager].run,
     __EXEC__: COMMANDS[packageManager].exec,
     __CREATE__: COMMANDS[packageManager].create,

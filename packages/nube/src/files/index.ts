@@ -9,6 +9,7 @@ import type { RegisteredEnv } from '../core/application/handler';
 import { hasCurrentCopy } from '../core/http/entity-tags';
 import { mediaType } from '../core/http/json';
 import { ProjectError } from '../core/internal/checks';
+import { nowMs } from '../core/internal/clock';
 import type { SignedUrl } from '../core/schemas/fields';
 
 /** What a link's token is for: a token signed with the same secret for anything else opens no file. */
@@ -149,7 +150,7 @@ export const privateFiles = <E = RegisteredEnv>({
   };
   return {
     link: async (env, { bucket, key }, { expiresIn = DEFAULT_EXPIRES_IN } = {}) => {
-      const expires = Math.floor(Date.now() / 1000) + expiresIn;
+      const expires = Math.floor(nowMs() / 1000) + expiresIn;
       const token = await new SignJWT({ bucket })
         .setProtectedHeader({ alg: 'HS256' })
         .setSubject(key)
@@ -158,7 +159,7 @@ export const privateFiles = <E = RegisteredEnv>({
         .sign(await keyOf(env));
       const address = new URL(url(env));
       address.searchParams.set('token', token);
-      return { url: address.href, expiresAt: new Date(expires * 1000).toISOString() };
+      return { url: address.href, expiresAt: Temporal.Instant.fromEpochMilliseconds(expires * 1000) };
     },
     serve: async (request, env) => {
       if (request.method !== 'GET' && request.method !== 'HEAD') {

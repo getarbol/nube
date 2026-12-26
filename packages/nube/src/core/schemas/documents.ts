@@ -5,6 +5,8 @@
 import { Type } from 'typebox';
 import type { Static, TEnum } from 'typebox';
 
+import { named } from './named';
+
 const COLOMBIAN = [
   'CC',
   'TI',
@@ -66,11 +68,13 @@ export const DocumentType = documentTypes<ColombianDocumentType | UsDocumentType
 export type DocumentType = Static<typeof DocumentType>;
 
 /** The number of an identity document of either country, named `DocumentNumber`. */
-export const DocumentNumber = Type.String({
-  $id: 'DocumentNumber',
-  pattern: '^[0-9A-Z]{1,20}$',
-  description: 'The number of an identity document, with no points, spaces or dashes.',
-  examples: ['1020304050'],
-});
+export const DocumentNumber = named(
+  Type.String({
+    $id: 'DocumentNumber',
+    pattern: '^[0-9A-Z]{1,20}$',
+    description: 'The number of an identity document, with no points, spaces or dashes.',
+    examples: ['1020304050'],
+  })
+);
 /** The number of an identity document of either country. */
 export type DocumentNumber = Static<typeof DocumentNumber>;

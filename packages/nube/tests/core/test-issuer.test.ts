@@ -112,7 +112,7 @@ it('signs with the same keys in every test of a file, since Nube keeps those it 
 });
 
 it('fills the claims and the header a test does not write', () => {
-  vi.useFakeTimers({ now: new Date('2026-12-25T12:00:00.000Z'), toFake: ['Date'] });
+  vi.useFakeTimers({ now: new Date('2026-12-25T12:00:00.000Z'), toFake: ['Date', 'Temporal'] });
   const now = Date.now() / 1000;
   const signer = createTestIssuer(ISSUER);
   const token = signer.sign(reader);
