@@ -333,7 +333,7 @@ export const bindRoute = <
   const current: Successor = became ?? route;
   refuse(
     !isHandlerDeclaration(declaration),
-    `Operation "${name}": a route file's default export must come from defineHandler. A webhook, or another function of the request, lives outside the version: routes/hooks/payments.post.ts.`
+    `Operation "${name}": a route file's default export must come from defineHandler. A webhook, or another function of the request, lives outside the version: routes/hooks/lab-results.post.ts.`
   );
   const {
     operationId = name,

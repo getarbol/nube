@@ -12,7 +12,7 @@ import {
 import type { Mistake } from '../../src/core/internal/checks';
 
 describe('isScopeName', () => {
-  it.each(['notes:notes:read', 'billing:invoice-lines:write', 'notes:notes:read:own'])(
+  it.each(['notes:notes:read', 'laboratory:result-notes:write', 'notes:notes:read:own'])(
     'admits %s',
     (scope) => {
       expect(isScopeName(scope)).toBe(true);
@@ -90,7 +90,7 @@ describe('matchesScopes', () => {
 
 describe('sharedGrants', () => {
   it('keeps the narrower grant of the two', () => {
-    expect(sharedGrants(['notes:*'], ['notes:notes:read', 'billing:invoices:read'])).toEqual([
+    expect(sharedGrants(['notes:*'], ['notes:notes:read', 'laboratory:results:read'])).toEqual([
       'notes:notes:read',
     ]);
     expect(sharedGrants(['notes:notes:read'], ['notes:*'])).toEqual(['notes:notes:read']);
@@ -111,7 +111,7 @@ describe('resolveScopeGroups', () => {
   });
 
   it('adds nothing for another namespace of the group or without groups', () => {
-    expect(resolveScopeGroups(['integrations:billing:*'], groups)).toEqual(['integrations:billing:*']);
+    expect(resolveScopeGroups(['integrations:laboratory:*'], groups)).toEqual(['integrations:laboratory:*']);
     expect(resolveScopeGroups(['integrations:*'], [])).toEqual(['integrations:*']);
   });
 });
@@ -232,10 +232,10 @@ describe('defineScopes', () => {
       approvals: ['read', 'request', 'approve', 'reject'],
       'time-entries': ['read', 'create', 'update', 'approve'],
       calendars: ['read', 'write'],
-      billing: ['read', 'manage'],
-      invoices: ['read', 'pay', 'refund'],
-      subscriptions: ['read', 'update', 'cancel'],
-      'payment-methods': ['read', 'update'],
+      patients: ['read', 'write'],
+      'lab-results': ['read', 'write', 'release'],
+      prescriptions: ['read', 'write', 'cancel'],
+      'discharge-letters': ['read', 'sign'],
       usage: ['read'],
       webhooks: ['read', 'create', 'update', 'delete', 'test'],
       integrations: ['read', 'install', 'configure', 'uninstall'],
@@ -254,10 +254,10 @@ describe('defineScopes', () => {
     type WorkspaceScope = (typeof Workspace)[keyof typeof Workspace];
     expect(Object.keys(Workspace)).toHaveLength(113);
     expect(Workspace.FORM_RESPONSES_EXPORT).toBe('workspace:form-responses:export');
-    expectTypeOf(Workspace.INVOICES_REFUND).toEqualTypeOf<'workspace:invoices:refund'>();
+    expectTypeOf(Workspace.LAB_RESULTS_RELEASE).toEqualTypeOf<'workspace:lab-results:release'>();
     expectTypeOf<'workspace:tasks:read:own'>().toMatchTypeOf<WorkspaceScope>();
     // @ts-expect-error a misspelled scope is no WorkspaceScope
-    const misspelled: WorkspaceScope = 'workspace:invoice:refund';
+    const misspelled: WorkspaceScope = 'workspace:lab-result:release';
     expect(misspelled).toBeDefined();
   });
 

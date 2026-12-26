@@ -20,7 +20,7 @@ open the one your task names, below `.agents/skills/nube/`, before writing code.
 | File | What it is |
 | --- | --- |
 | `routes/v1/notes/$noteId.get.ts` | `GET /api/v1/notes/{noteId}`: one contract and its handler. `mcp: 'get_note'` makes it an MCP tool too |
-| `routes/hooks/payments.post.ts` | `POST /hooks/payments`: outside a version, a function of the request that verifies its own caller |
+| `routes/hooks/lab-results.post.ts` | `POST /hooks/lab-results`: outside a version, a function of the request that verifies its own caller |
 | `lib/` | The product's rules, schemas and queries, which routes, tools and jobs call |
 | `auth.ts`, `errors.ts` | The scopes a route requires and the errors it may answer |
 | `nube.config.ts` | Origin, token issuer, bindings and environments: the only configuration |
@@ -37,8 +37,8 @@ anything else running as it is. The file is the declaration: never add its trigg
 | A tool only agents call | `vp exec nube gen tool summarize-notes` |
 | Work on a schedule, in UTC | `vp exec nube gen cron nightly-report '0 7 * * *'` |
 | Work off the request | `vp exec nube gen queue reminders` |
-| A process with waits and retries | `vp exec nube gen workflow fulfil-order` |
-| State one caller changes at a time | `vp exec nube gen durable-object order-book` |
+| A process with waits and retries | `vp exec nube gen workflow process-lab-request` |
+| State one caller changes at a time | `vp exec nube gen durable-object health-records` |
 | Mail to an address | `vp exec nube gen email help@example.com` |
 
 ## Work in this order

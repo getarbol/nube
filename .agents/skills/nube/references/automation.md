@@ -7,12 +7,12 @@ trigger, export or binding to `nube.config.ts` unless you change a setting, and 
 | --- | --- | --- | --- |
 | Find a bounded page of due work on a UTC schedule | `crons/sweep.ts` | | Due time, cursor or claim |
 | Distribute independent items with backpressure | `queues/imports.ts` | `env.IMPORTS`, typed by the consumer | Message ID and deduplicated job state |
-| Wait, retry and resume a multi-step process | `workflows/fulfil-order.ts` | `env.FULFIL_ORDER`, typed by `run` | Stable instance ID, checkpoints and application receipt |
-| Serialize changes for one organization or object | `durable-objects/order-book.ts` | `env.ORDER_BOOK`, typed by the class | Keyed SQLite state |
+| Wait, retry and resume a multi-step process | `workflows/process-lab-request.ts` | `env.PROCESS_LAB_REQUEST`, typed by `run` | Stable instance ID, checkpoints and application receipt |
+| Serialize changes for one organization or object | `durable-objects/health-records.ts` | `env.HEALTH_RECORDS`, typed by the class | Keyed SQLite state |
 | Answer mail to an address | `email/help@example.com.ts` | | The message's id |
 | Report best-effort post-response metadata | `background.waitUntil` in the handler | | No completion guarantee |
 
-[`examples/orders`](https://github.com/getarbol/nube/tree/main/examples) has one of each, working together.
+[`examples/clinic`](https://github.com/getarbol/nube/tree/main/examples) has one of each, working together.
 
 ## Scheduled work
 
@@ -58,7 +58,7 @@ and a dead-letter destination in the same file, as literals:
 
 A Cloudflare Workflow is distinct from a GitHub Actions workflow. `workflows/<name>.ts` default-exports the native
 [WorkflowEntrypoint](https://developers.cloudflare.com/workflows/build/workers-api/) class, with no wrapper. Start a run
-with `env.FULFIL_ORDER.create({ id, params })`, and add `export const cron = '0 7 * * *'` to start one on a schedule.
+with `env.PROCESS_LAB_REQUEST.create({ id, params })`, and add `export const cron = '0 7 * * *'` to start one on a schedule.
 Nube names each run and step in the traces and logs a failed attempt with its stack.
 
 1. Start with a durable, tenant-scoped receipt and deterministic instance identity.
@@ -74,5 +74,5 @@ Nube names each run and step in the traces and logs a failed attempt with its st
    [Rules of Workflows](https://developers.cloudflare.com/workflows/build/rules-of-workflows/).
 
 For Previews, assume no production work is allowed. A Worker Preview has no Workflow of its own, so
-`env.FULFIL_ORDER.create` throws there: exercise it in an environment such as `staging`. Never bind a Preview to an
+`env.PROCESS_LAB_REQUEST.create` throws there: exercise it in an environment such as `staging`. Never bind a Preview to an
 existing Workflow by name, which would start production's.

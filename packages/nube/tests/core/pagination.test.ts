@@ -180,7 +180,7 @@ describe('ListQuery and List', () => {
     expect(
       Value.Check(NoteList, {
         object: 'list',
-        data: [{ id: NoteId.create(), object: 'invoice' }],
+        data: [{ id: NoteId.create(), object: 'visit' }],
         hasMore: false,
       })
     ).toBe(false);

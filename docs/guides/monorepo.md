@@ -23,7 +23,7 @@ repository is, so a project made with `--no-monorepo` moves into `apps/` as it i
 Create it inside the workspace, and it joins:
 
 ```sh
-bun create nube apps/billing
+bun create nube apps/laboratory
 bun install
 ```
 
@@ -32,13 +32,13 @@ It gets the app's files alone: the tools, the hooks, the lint and CI are already
 
 ## Run and check
 
-| From the root              | Does                                                               |
-| -------------------------- | ------------------------------------------------------------------ |
-| `vp dev`                   | Starts the app, or asks which one when there are several           |
-| `vp -C apps/billing dev`   | Starts that one                                                    |
-| `vp run -r --parallel dev` | Starts all of them                                                 |
-| `vp run verify`            | Lints and formats once, then checks the types and builds every app |
-| `vp run test`              | Every app's tests                                                  |
+| From the root               | Does                                                               |
+| --------------------------- | ------------------------------------------------------------------ |
+| `vp dev`                    | Starts the app, or asks which one when there are several           |
+| `vp -C apps/laboratory dev` | Starts that one                                                    |
+| `vp run -r --parallel dev`  | Starts all of them                                                 |
+| `vp run verify`             | Lints and formats once, then checks the types and builds every app |
+| `vp run test`               | Every app's tests                                                  |
 
 `verify` runs several apps at once, prints the output of each step whole and goes on after a failure, so one run says all that is
 wrong. `vp run --cache verify` repeats only the steps whose files changed since they passed, so an app nobody touched is not
@@ -49,7 +49,7 @@ checked again.
 Bind the other Worker and call it. Under `vp dev` the two servers find each other, so run both:
 
 ```ts
-// apps/orders/nube.config.ts
+// apps/clinic/nube.config.ts
 env: { SHIPPING: bindings.worker({ worker: 'shipping', exportName: 'Quotes' }) },
 ```
 
@@ -77,11 +77,11 @@ An app names it as `"@acme/contracts": "workspace:*"`. Vite bundles its source w
 Connect the repository to each Worker with [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/advanced-setups/#monorepos),
 one connection per app:
 
-- **Root directory**: `apps/billing`
+- **Root directory**: `apps/laboratory`
 - **Build command**: `bun run verify`
 - **Deploy command**: `bunx cf deploy --prebuilt --mode production`
 - **Preview command**: `bun run deploy:preview`, with **Enable Preview Builds** on
-- **Build watch paths**: `apps/billing/*`, `packages/*` and `bun.lock`, so a push builds only what it changed
+- **Build watch paths**: `apps/laboratory/*`, `packages/*` and `bun.lock`, so a push builds only what it changed
 
 ## Other package managers
 

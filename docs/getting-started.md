@@ -11,7 +11,7 @@ bun run verify
 bun run dev
 ```
 
-You get a workspace with one app, `apps/notebook`: an API, its MCP server and a React app. `bun create nube apps/billing`
+You get a workspace with one app, `apps/notebook`: an API, its MCP server and a React app. `bun create nube apps/laboratory`
 adds another; see [Keep every app in one repository](guides/monorepo.md). In a terminal the creator asks what to
 include, and `--yes` takes the defaults. `--no-monorepo` creates the project on its own, and the paths below are then at
 its root.

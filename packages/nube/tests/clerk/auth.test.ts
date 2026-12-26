@@ -211,7 +211,7 @@ describe('a session', () => {
     ['a page of another origin brings none', { azp: 'https://elsewhere.example.net' }, 'azp'],
     ['an origin is compared whole', { azp: `${ORIGIN}.example.net` }, 'azp'],
     ['a session says which page asked for it', { azp: undefined }, 'azp'],
-    ['a session of another resource stays there', { aud: 'https://billing.example.test/api' }, 'aud'],
+    ['a session of another resource stays there', { aud: 'https://laboratory.example.test/api' }, 'aud'],
     ['a person acts in one organization', { o: undefined }, 'o'],
     ['an organization is named as Clerk names it', { o: { id: '../acme' } }, 'o'],
   ])('%s', async (_rule, change, reason) => {
@@ -253,8 +253,8 @@ describe('the permissions of a session', () => {
   const actions = Array.from({ length: 40 }, (_, index) => `p${index}`);
   const scopes = [
     ...actions.map((action) => `notebook:notes:${action}`),
-    'notebook:billing:read',
-    'notebook:billing:write',
+    'notebook:labs:read',
+    'notebook:labs:write',
     'notebook:care-plans:send-reminder',
     'notebook:tasks:read:own',
     'directory:members:read',
@@ -275,8 +275,8 @@ describe('the permissions of a session', () => {
     ],
     [
       'numbers follow the features of the organization, whoever else has them',
-      ['u:beta,o:billing,ou:notes', 'read,write', '1,3'],
-      ['notebook:billing:read', NOTES_READ, NOTES_WRITE],
+      ['u:beta,o:labs,ou:notes', 'read,write', '1,3'],
+      ['notebook:labs:read', NOTES_READ, NOTES_WRITE],
     ],
     [
       'an underscore is a hyphen',
@@ -326,7 +326,7 @@ describe('the token of an application a person allowed', () => {
   });
 
   it.each<[rule: string, change: Claims, reason: string]>([
-    ['a token of another service stays there', { aud: 'https://billing.example.test/mcp' }, 'aud'],
+    ['a token of another service stays there', { aud: 'https://laboratory.example.test/mcp' }, 'aud'],
     ['a token names its resource', { aud: undefined }, 'aud'],
     ['a token of the HTTP API opens no MCP', { aud: API }, 'aud'],
     ['a person acts in one organization', { org_id: undefined }, 'org_id'],
@@ -589,8 +589,8 @@ it('asks clients for the scope that names an organization', () => {
 });
 
 it('names the features of the organization, and not those of the person alone', () => {
-  expect(organizationFeatures({ fea: 'u:beta,o:billing,ou:notes,uo:tasks' })).toEqual([
-    'billing',
+  expect(organizationFeatures({ fea: 'u:beta,o:labs,ou:notes,uo:tasks' })).toEqual([
+    'labs',
     'notes',
     'tasks',
   ]);

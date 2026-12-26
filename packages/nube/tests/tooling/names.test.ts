@@ -17,7 +17,7 @@ describe('route names', () => {
     ['POST', '/v1/me/verify-email', 'verifyMyEmail'],
     ['POST', '/v1/greeting', 'createGreeting'],
     ['GET', '/v1/analytics', 'getAnalytics'],
-    ['GET', '/v1/invoices/{invoiceId}', 'getInvoice'],
+    ['GET', '/v1/visits/{visitId}', 'getVisit'],
     ['GET', '/v2/notes', 'listNotesV2'],
   ] as const)('%s %s is %s', (method, path, name) => {
     expect(routeName(method, path)).toBe(name);

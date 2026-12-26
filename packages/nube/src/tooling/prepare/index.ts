@@ -236,7 +236,7 @@ const checkProject = (root: string, output: string): void => {
   }
   if (existsSync(join(root, 'pages'))) {
     throw new TypeError(
-      'pages/ is part of routes/ now: move pages/hooks/payments.post.ts to routes/hooks/payments.post.ts, and pages/index.ts to routes/index.get.ts. Their addresses stay the same.'
+      'pages/ is part of routes/ now: move pages/hooks/lab-results.post.ts to routes/hooks/lab-results.post.ts, and pages/index.ts to routes/index.get.ts. Their addresses stay the same.'
     );
   }
 };

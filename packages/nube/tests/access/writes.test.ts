@@ -175,7 +175,7 @@ it('refuses, before anybody is asked, what no policy service could hold', async 
       'policy.ts declares no such role of project.',
     ],
     [said.grant('note', known.note(1), { user: 'user_luis', role: 'x' }), 'declares no such role of note.'],
-    [said.register('invoice', known.invoice(1)), 'policy.ts declares no invoice.'],
+    [said.register('visit', known.visit(1)), 'policy.ts declares no visit.'],
     [
       machine.grant('project', known.project(1), { user: 'user_ana', role: 'project-owner' }),
       "declare actorKinds: ['user']",

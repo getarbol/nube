@@ -151,23 +151,23 @@ describe('reportUnexpected', () => {
 
 describe('refuseMismatch', () => {
   const strict = { additionalProperties: false };
-  const Invoice = t.Object(
+  const LabReport = t.Object(
     {
-      lines: t.Array(t.Object({ total: t.Integer() }, strict)),
-      paidBy: t.Record(t.String(), t.Boolean()),
+      results: t.Array(t.Object({ value: t.Integer() }, strict)),
+      signedBy: t.Record(t.String(), t.Boolean()),
       code: t.Refine(
         t.String(),
-        (code) => code.startsWith('INV-'),
+        (code) => code.startsWith('LAB-'),
         (code) => `${String(code)} is no code`
       ),
     },
     strict
   );
-  const invoice = { lines: [{ total: 1 }], paidBy: {}, code: 'INV-1' };
+  const report = { results: [{ value: 1 }], signedBy: {}, code: 'LAB-1' };
   /** What the person who wrote the code reads, and what a deployed Worker logs. */
   const mistakeOf = (value: unknown) => {
     try {
-      refuseMismatch('It answered', Invoice, value);
+      refuseMismatch('It answered', LabReport, value);
     } catch (error) {
       return error instanceof ProjectError ? [error.message, error.logged] : [String(error)];
     }
@@ -175,16 +175,16 @@ describe('refuseMismatch', () => {
   };
 
   it('says which field to correct, and logs no key, index or text of the data', () => {
-    expect(mistakeOf(invoice)).toEqual([]);
-    expect(mistakeOf({ ...invoice, lines: [{ total: 1 }, { total: 'ana' }] })).toEqual([
-      'It answered: /lines/1/total must be integer.',
-      'It answered: /lines/*/total must be integer.',
+    expect(mistakeOf(report)).toEqual([]);
+    expect(mistakeOf({ ...report, results: [{ value: 1 }, { value: 'ana' }] })).toEqual([
+      'It answered: /results/1/value must be integer.',
+      'It answered: /results/*/value must be integer.',
     ]);
-    expect(mistakeOf({ ...invoice, paidBy: { 'ana@example.test': 'yes' } })).toEqual([
-      'It answered: /paidBy/ana@example.test must be boolean.',
-      'It answered: /paidBy/* must be boolean.',
+    expect(mistakeOf({ ...report, signedBy: { 'ana@example.test': 'yes' } })).toEqual([
+      'It answered: /signedBy/ana@example.test must be boolean.',
+      'It answered: /signedBy/* must be boolean.',
     ]);
-    expect(mistakeOf({ ...invoice, code: 'ana' })).toEqual([
+    expect(mistakeOf({ ...report, code: 'ana' })).toEqual([
       'It answered: /code ana is no code.',
       'It answered: /code breaks a rule of its own.',
     ]);
@@ -195,8 +195,8 @@ describe('refuseMismatch', () => {
 
   it('names a missing field, and one the schema does not declare', () => {
     const missing = 'It answered: /code must be present.';
-    expect(mistakeOf({ lines: [], paidBy: {} })).toEqual([missing, missing]);
-    expect(mistakeOf({ ...invoice, owner: 'ana' })).toEqual([
+    expect(mistakeOf({ results: [], signedBy: {} })).toEqual([missing, missing]);
+    expect(mistakeOf({ ...report, owner: 'ana' })).toEqual([
       'It answered: /owner must not be present.',
       'It answered: /* must not be present.',
     ]);

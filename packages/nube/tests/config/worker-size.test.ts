@@ -12,7 +12,7 @@ const files: BuiltFile[] = [
     isEntry: true,
     imports: ['shared.js', 'cloudflare:workers'],
     modules: {
-      ...module('/app/lib/orders.ts', 300),
+      ...module('/app/lib/patients.ts', 300),
       ...module('/app/node_modules/pdf-lib/es/index.js', 90),
       ...module('/app/node_modules/pdf-lib/es/core.js', 60),
       ...module('/app/node_modules/typebox/build/index.mjs', 260),

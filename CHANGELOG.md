@@ -697,7 +697,7 @@ one until `environments.<name>.env` declares the environment's own, or `false` t
 now names every binding to declare. See [Bindings per environment](docs/guides/bindings.md#bindings-per-environment).
 
 Breaking, a queue carries its Worker's name, as a Workflow does: `queues/reminders.ts` of a service named `orders` consumes
-`orders-reminders`, and `orders-staging-reminders` in an environment named `staging`. Two services of an account no longer
+`clinic-reminders`, and `clinic-staging-reminders` in an environment named `staging`. Two services of an account no longer
 share a queue because their files have the same name. A queue that exists already keeps its name when `env` binds it:
 `REMINDERS: bindings.queue({ name: 'reminders' })`.
 
@@ -788,8 +788,8 @@ ask, such as in a closed dialog.
 Changed, `#nube/client` holds each input's rules without its descriptions, examples and titles, which no form reads: the
 browser of a service of 117 operations downloads 24 kB of contract, compressed, where it downloaded 73.
 
-Changed, a route outside a version may live below the API's base path: `routes/api/webhooks/payments.post.ts` answers
-`POST /api/webhooks/payments`, so a webhook keeps the address its provider already calls. `/api` itself, its versions
+Changed, a route outside a version may live below the API's base path: `routes/api/webhooks/lab-results.post.ts` answers
+`POST /api/webhooks/lab-results`, so a webhook keeps the address its provider already calls. `/api` itself, its versions
 and its documents stay the API's. See [Receive and send webhooks](docs/guides/webhooks.md).
 
 ## 1.0.0 - 2026-12-23
@@ -865,8 +865,8 @@ Breaking, one configuration file:
 - The optional peers are `vite-plus` ^1.11, `@cloudflare/vite-plugin` ^2.2.2 and `cf` ^1.3; their betas are no
   longer supported. `@vitejs/plugin-react` is a dependency of the framework.
 
-- `pages/` is gone: everything HTTP lives in `routes/`. Move `pages/hooks/payments.post.ts` to
-  `routes/hooks/payments.post.ts`, and a file without a method, such as `pages/status.ts`, to `routes/status.get.ts`.
+- `pages/` is gone: everything HTTP lives in `routes/`. Move `pages/hooks/lab-results.post.ts` to
+  `routes/hooks/lab-results.post.ts`, and a file without a method, such as `pages/status.ts`, to `routes/status.get.ts`.
   The addresses stay the same. A file below `routes/v1/` is the API, and one outside a version is a function of the
   request with no token, as pages were. `defineHandler` outside a version stops the build, so an API route is never
   left open by its folder. In code composed by hand, `ProjectPage` and `PageMethod` are `PlainRoute` and
@@ -885,9 +885,9 @@ Breaking, one configuration file:
 
 Added, one file for each piece of Cloudflare:
 
-- `workflows/fulfil-order.ts` is a Cloudflare Workflow: Nube exports its class, binds it as `env.FULFIL_ORDER`, typed by
-  its `run`, and starts it on the schedule it exports as `cron`. `durable-objects/order-book.ts` is exported over SQLite
-  and bound as `env.ORDER_BOOK`, and `queues/reminders.ts` is sent to with `env.REMINDERS`, with nothing in
+- `workflows/process-lab-request.ts` is a Cloudflare Workflow: Nube exports its class, binds it as `env.PROCESS_LAB_REQUEST`, typed by
+  its `run`, and starts it on the schedule it exports as `cron`. `durable-objects/health-records.ts` is exported over SQLite
+  and bound as `env.HEALTH_RECORDS`, and `queues/reminders.ts` is sent to with `env.REMINDERS`, with nothing in
   `nube.config.ts`. What a project already states keeps working and wins.
 - An environment apart consumes queues of its own, `reminders-staging`, instead of none. A Worker Preview has no Workflow
   and consumes no queue, so using either binding there throws an error that says so.
@@ -944,7 +944,7 @@ Added, less to do before the first request:
 
 - The first `vp dev` of a clone writes its development token. `remoteBindings: false` starts it without a Cloudflare
   account when a binding only runs there, such as Workers AI.
-- `bun create nube apps/billing` adds an app to the workspace it runs in. See
+- `bun create nube apps/laboratory` adds an app to the workspace it runs in. See
   [Keep every app in one repository](docs/guides/monorepo.md).
 
 Added, access to one resource:

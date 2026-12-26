@@ -20,7 +20,7 @@ const DISCOVERED = {
   email: ['help@example.test'],
   mcp: false,
   plainRoutes: [],
-  workflows: [{ name: 'fulfil-order', cron: '0 8 * * *' }],
+  workflows: [{ name: 'process-lab-request', cron: '0 8 * * *' }],
 };
 
 const made: string[] = [];
@@ -34,7 +34,11 @@ afterEach(() => {
 const project = () => {
   const root = mkdtempSync(join(tmpdir(), 'nube-classes-'));
   made.push(root);
-  for (const file of ['durable-objects/order-book.ts', 'workflows/fulfil-order.ts', 'queues/reminders.ts']) {
+  for (const file of [
+    'durable-objects/health-records.ts',
+    'workflows/process-lab-request.ts',
+    'queues/reminders.ts',
+  ]) {
     mkdirSync(join(root, file, '..'), { recursive: true });
     writeFileSync(join(root, file), 'export default class {}\n');
   }
@@ -42,9 +46,9 @@ const project = () => {
 };
 
 const options = (own: Partial<NubeOptions> = {}): NubeOptions => ({
-  name: 'orders',
+  name: 'clinic',
   compatibilityDate: '2026-12-21',
-  origin: 'https://orders.example.test',
+  origin: 'https://clinic.example.test',
   environments: { preview: {}, staging: {} },
   ...own,
 });
@@ -73,51 +77,53 @@ describe('what a file gives its Worker', () => {
   it('is its class, its binding and its trigger, under its name', () => {
     expect(deployed(options())).toEqual({
       env: {
-        ORDER_BOOK: bindings.durableObject({ worker: 'orders', exportName: 'OrderBook' }),
-        REMINDERS: bindings.queue({ name: 'orders-reminders' }),
+        HEALTH_RECORDS: bindings.durableObject({ worker: 'clinic', exportName: 'HealthRecords' }),
+        REMINDERS: bindings.queue({ name: 'clinic-reminders' }),
       },
       exports: {
-        OrderBook: exports.durableObject({ storage: 'sqlite' }),
-        FulfilOrder: exports.workflow({ name: 'orders-fulfil-order', schedules: '0 8 * * *' }),
+        HealthRecords: exports.durableObject({ storage: 'sqlite' }),
+        ProcessLabRequest: exports.workflow({ name: 'clinic-process-lab-request', schedules: '0 8 * * *' }),
       },
       triggers: [
         triggers.scheduled({ schedule: '*/15 * * * *' }),
-        triggers.queue({ name: 'orders-reminders' }),
+        triggers.queue({ name: 'clinic-reminders' }),
         triggers.email({ addresses: ['help@example.test'] }),
       ],
     });
-    expect(ownExports(options())).toEqual({ FULFIL_ORDER: { exportName: 'FulfilOrder' } });
+    expect(ownExports(options())).toEqual({ PROCESS_LAB_REQUEST: { exportName: 'ProcessLabRequest' } });
   });
 
   it('leaves what the configuration states as it is', () => {
-    const BOOK = bindings.durableObject({ worker: 'orders', exportName: 'OrderBook' });
-    const QUEUE = bindings.queue({ name: 'orders-reminders' });
-    const FulfilOrder = exports.workflow({ name: 'fulfilment' });
+    const RECORDS = bindings.durableObject({ worker: 'clinic', exportName: 'HealthRecords' });
+    const QUEUE = bindings.queue({ name: 'clinic-reminders' });
+    const ProcessLabRequest = exports.workflow({ name: 'lab-requests' });
     const own = [
-      triggers.queue({ name: 'orders-reminders', maxBatchSize: 10 }),
+      triggers.queue({ name: 'clinic-reminders', maxBatchSize: 10 }),
       triggers.email({ addresses: ['*@example.test'] }),
     ];
-    const stated = deployed(options({ env: { BOOK, QUEUE }, exports: { FulfilOrder }, triggers: own }));
-    expect(stated.env).toEqual({ BOOK, QUEUE });
-    expect(stated.exports).toMatchObject({ FulfilOrder });
+    const stated = deployed(
+      options({ env: { RECORDS, QUEUE }, exports: { ProcessLabRequest }, triggers: own })
+    );
+    expect(stated.env).toEqual({ RECORDS, QUEUE });
+    expect(stated.exports).toMatchObject({ ProcessLabRequest });
     expect(stated.triggers).toEqual([...own, triggers.scheduled({ schedule: '*/15 * * * *' })]);
   });
 
   it('is its own in an environment apart, on no schedule and for no address', () => {
     const expected = {
-      exports: { FulfilOrder: exports.workflow({ name: 'orders-staging-fulfil-order' }) },
-      triggers: [triggers.queue({ name: 'orders-staging-reminders' })],
+      exports: { ProcessLabRequest: exports.workflow({ name: 'clinic-staging-process-lab-request' }) },
+      triggers: [triggers.queue({ name: 'clinic-staging-reminders' })],
     };
     const staged = deployed(options(), 'staging');
     expect(staged).toMatchObject(expected);
     expect(staged.env).toMatchObject({
-      ORDER_BOOK: { worker: 'orders-staging' },
-      REMINDERS: { name: 'orders-staging-reminders' },
+      HEALTH_RECORDS: { worker: 'clinic-staging' },
+      REMINDERS: { name: 'clinic-staging-reminders' },
     });
     // A queue the options bind and `queues/` consumes is the environment's own too, under the stated key.
-    const QUEUE = bindings.queue({ name: 'orders-reminders' });
+    const QUEUE = bindings.queue({ name: 'clinic-reminders' });
     expect(deployed(options({ env: { QUEUE } }), 'staging').env).toMatchObject({
-      QUEUE: { name: 'orders-staging-reminders' },
+      QUEUE: { name: 'clinic-staging-reminders' },
     });
     const NEXT = bindings.queue({ name: 'reminders-next' });
     const environments = { staging: { env: { QUEUE: NEXT } } };
@@ -125,10 +131,10 @@ describe('what a file gives its Worker', () => {
   });
 
   it('gives a queue the settings its file states', () => {
-    const consumer = { maxBatchSize: 10, deadLetterQueue: 'orders-reminders-dead' };
-    const discovered = { ...DISCOVERED, queues: [{ name: 'orders-reminders', consumer }] };
+    const consumer = { maxBatchSize: 10, deadLetterQueue: 'clinic-reminders-dead' };
+    const discovered = { ...DISCOVERED, queues: [{ name: 'clinic-reminders', consumer }] };
     const { triggers: events } = workerConfig(project(), options(), discovered);
-    expect(events).toContainEqual(triggers.queue({ name: 'orders-reminders', ...consumer }));
+    expect(events).toContainEqual(triggers.queue({ name: 'clinic-reminders', ...consumer }));
   });
 
   it('consumes the queue that env binds under its name, such as one that existed before', () => {
@@ -139,7 +145,7 @@ describe('what a file gives its Worker', () => {
   });
 
   it('refuses a queue whose name an account cannot take', () => {
-    expect(() => queueName('orders', 'r'.repeat(60), { name: 'production', apart: false })).toThrow(
+    expect(() => queueName('clinic', 'r'.repeat(60), { name: 'production', apart: false })).toThrow(
       'longer than the 63 characters'
     );
   });
@@ -147,12 +153,14 @@ describe('what a file gives its Worker', () => {
   it("runs no Workflow and consumes no queue in a Worker Preview, which would reach production's", () => {
     expect(deployed(options(), 'preview')).toEqual({
       env: {},
-      exports: { OrderBook: exports.durableObject({ storage: 'sqlite' }) },
+      exports: { HealthRecords: exports.durableObject({ storage: 'sqlite' }) },
       triggers: [],
     });
     expect(ownExports(options(), 'preview')).toEqual({
-      ORDER_BOOK: { exportName: 'OrderBook' },
-      FULFIL_ORDER: { missing: expect.stringContaining('a Worker Preview has no Workflows of its own') },
+      HEALTH_RECORDS: { exportName: 'HealthRecords' },
+      PROCESS_LAB_REQUEST: {
+        missing: expect.stringContaining('a Worker Preview has no Workflows of its own'),
+      },
       REMINDERS: { missing: expect.stringContaining('a Worker Preview consumes no queue') },
     });
     const environments = { preview: { env: { REMINDERS: bindings.queue({ name: 'trial' }) } } };
@@ -160,11 +168,11 @@ describe('what a file gives its Worker', () => {
   });
 
   it('refuses a binding of the same name and a compatibility date without own exports', () => {
-    expect(() => ownExports(options({ env: { FULFIL_ORDER: bindings.kv() } }))).toThrow(
-      'FULFIL_ORDER is the binding of workflows/fulfil-order.ts: remove it from env.'
+    expect(() => ownExports(options({ env: { PROCESS_LAB_REQUEST: bindings.kv() } }))).toThrow(
+      'PROCESS_LAB_REQUEST is the binding of workflows/process-lab-request.ts: remove it from env.'
     );
     expect(() => ownExports(options({ compatibilityDate: '2025-06-01' }))).toThrow(
-      'workflows/fulfil-order.ts needs compatibilityDate 2025-11-17 or later'
+      'workflows/process-lab-request.ts needs compatibilityDate 2025-11-17 or later'
     );
   });
 });

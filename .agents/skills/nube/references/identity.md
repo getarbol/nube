@@ -146,7 +146,7 @@ export const roles = defineRoles({
   of `@arbol-ai/nube/client`, and a test hands `roles.editor` as the caller's `permissions`.
 - A role for one service holds that service's scopes and carries its name (`notebook-editor`). A
   route that needs another service's scope lists it in `externalScopes`, never that service's role.
-- A route never lists a wildcard, and a caller may be granted one: `billing:*` or `billing:invoices:*` admits them to every scope
+- A route never lists a wildcard, and a caller may be granted one: `laboratory:*` or `laboratory:results:*` admits them to every scope
   under it, those added later too. Keep it for a role such as `admin`.
 - Check the actual grant. WorkOS AuthKit sessions and Connect tokens carry different claims.
   Limit roles to the scopes their holders use. The rendered JWT template has a 3,072-byte limit.

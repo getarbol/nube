@@ -24,7 +24,7 @@ describe('problemType', () => {
 
   it('names a standard error under nube, whichever service answers it', () => {
     expect(problemType(notebook, 'INVALID_INPUT')).toBe('urn:nube:problem:nube:invalid-input');
-    expect(problemType({ namespace: 'billing' }, 'RATE_LIMITED')).toBe('urn:nube:problem:nube:rate-limited');
+    expect(problemType({ namespace: 'clinic' }, 'RATE_LIMITED')).toBe('urn:nube:problem:nube:rate-limited');
   });
 
   it('is a URI, as the problem schema requires', () => {

@@ -82,11 +82,11 @@ Worker reads:
 ```ts
 // nube.config.ts
 export default defineConfig({
-  origin: 'https://orders.example.com',
+  origin: 'https://clinic.example.com',
   compatibilityDate: '2026-12-21',
   secretsStore: {
     id: '<store id>',
-    secrets: ['PAYMENTS_KEY', 'EMAIL_KEY'],
+    secrets: ['LABORATORY_KEY', 'EMAIL_KEY'],
   },
 });
 ```
@@ -233,88 +233,67 @@ binding by the class, so a stub's methods are checked. See [Durable Objects](dur
 
 ## Other Workers
 
-Call another Nube Worker of the same account through its HTTP API, over a Service Binding. Bind it by
-its Worker's name:
+Call another Nube Worker of the same account through its HTTP API, over a Service Binding: the same API that anybody with a
+credential calls, without leaving Cloudflare. Bind it by its Worker's name:
 
 ```ts
 // nube.config.ts
 env: {
-  PRICING: bindings.worker({ worker: 'example-pricing' }),
+  PAYER: bindings.worker({ worker: 'payer' }),
+  PAYER_API_KEY: bindings.secret(),
 },
 ```
 
-`Env` types the binding as `Fetcher`. Its `fetch` reaches that Worker directly, without leaving
-Cloudflare's network. The binding routes the request, not the URL's host: give the other Worker's public
-URL, so its routes see the path they expect, and forward the caller's access token, `authority.token`:
+[`createFetch`](calling-services.md) sends its calls through the binding when you give it as `fetcher`:
 
 ```ts
-// routes/v1/quotes/index.post.ts, inside the handler ({ env, authority, input, errors })
-const token = authority?.token;
-if (!token) {
-  // An API key your apiKey admitted, or the development token: there is no token to forward.
-  throw errors.FORBIDDEN();
-}
-let response: Response;
-try {
-  response = await env.PRICING.fetch('https://pricing.example.com/api/v1/quotes', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ items: input.items }),
+// lib/payer.ts
+import { Affiliation } from '@arbol-ai/nube';
+import { createFetch } from '@arbol-ai/nube/fetch';
+
+export const readAffiliation = async (
+  env: Env,
+  document: { documentType: string; documentNumber: string }
+) => {
+  const callPayer = createFetch({
+    origin: 'https://payer.example.com/api/v1',
+    headers: { authorization: `Bearer ${env.PAYER_API_KEY}` },
+    fetcher: env.PAYER,
   });
-} catch {
-  throw errors.UPSTREAM_UNAVAILABLE();
-}
+  return await callPayer('/affiliations/lookup', { query: document, answer: Affiliation });
+};
 ```
 
-The other Worker verifies the token as it verifies any caller's. Its `aud` must name that Worker's API at
-its configured origin, `https://pricing.example.com/api`, or one of that Worker's `http.audiences`, and it must grant the scopes
-the operation requires. A token issued for this Worker alone is refused there with `401`: have the provider
-name both APIs in the token's `aud`, or list this API's audience in the other Worker's `http.audiences`.
-A Service Binding reaches only a deployed Worker, which names its configured `origin` whatever host the URL
-names, so the audience stays `https://pricing.example.com/api`; see
-[What the Worker verifies](authentication-and-scopes.md#what-the-worker-verifies).
-Read the answer as the other Worker's OpenAPI document describes it: the resource, or an RFC 9457 problem
-whose `code` names the failure. Translate a failure into one of your own catalog rather than passing it on.
-Never log, store or return the token. The receiver checks the original user's
-[resource grant](authentication-and-scopes.md#check-one-resource) in the verified organization.
+The binding chooses who answers, and the origin which routes: give the other Worker's public address. It verifies the credential as
+it verifies any caller's, and the answer is checked against `answer`. [`examples/clinic`](../../examples/README.md) calls
+`examples/payer` this way.
+
+To act for the person who is calling, forward their token instead of a key: `authority.token`, inside the handler. Its `aud` must
+name the other API at its configured origin, `https://payer.example.com/api`, or one of that Worker's `http.audiences`, and it must grant
+the scopes the operation requires. A token issued for this Worker alone is refused there with `401`: have the provider name both
+APIs in the token's `aud`, or list this one's audience in the other's `http.audiences`. See
+[What the Worker verifies](authentication-and-scopes.md#what-the-worker-verifies). There is none for an API key or the development
+token. Never log, store or return it.
 
 ### Call an entrypoint instead
 
-Workers of the same account can also call each other's methods, with no HTTP and no token between them. Export a class
-from `entrypoints/`, and bind it with its name:
+A class of `entrypoints/` answers the methods other Workers of the account call, with no HTTP and no credential between them:
 
 ```ts
-// shipping: entrypoints/quotes.ts, exported as Quotes
-export default class Quotes extends WorkerEntrypoint<Env> implements QuotesEntrypoint {
-  quote(sku: string, quantity: number) {
-    return quoteFor(sku, quantity);
+// payer: entrypoints/affiliations.ts, exported as Affiliations
+export default class Affiliations extends WorkerEntrypoint<Env> {
+  read(documentNumber: string) {
+    return readSheet(this.env, documentNumber);
   }
 }
+
+// clinic: nube.config.ts
+env: { AFFILIATIONS: bindings.worker({ worker: 'payer', exportName: 'Affiliations' }) },
 ```
 
-```ts
-// orders: nube.config.ts
-env: { SHIPPING: bindings.worker({ worker: 'shipping', exportName: 'Quotes' }) },
-```
-
-The configuration names the class but not its methods. Type them once, in `env.d.ts`, by an interface both apps read:
-
-```ts
-// orders: env.d.ts
-import type { QuotesEntrypoint } from 'shipping/contract';
-
-declare global {
-  namespace Cloudflare {
-    interface Env {
-      SHIPPING: Service<QuotesEntrypoint>;
-    }
-  }
-}
-```
-
-`interface QuotesEntrypoint extends Rpc.WorkerEntrypointBranded { quote: (sku: string, quantity: number) => Quote }` is
-all the contract is. An entrypoint trusts whoever binds it, so it is for calls the account makes, never on behalf of a
-caller it did not verify. [`examples/`](../../examples/README.md) has both sides.
+It trusts whoever binds it, and nobody else can call it, test it or read its contract: prefer the HTTP API. The configuration names the class and
+not its methods, so type them in `env.d.ts`, `AFFILIATIONS: Service<AffiliationsEntrypoint>`, by an interface that extends
+`Rpc.WorkerEntrypointBranded`.
 
 ### Preview boundary
 
@@ -387,11 +366,11 @@ in a Preview Nube takes those classes from the Worker's own exports and hands th
 
 A file of these folders binds itself, in SCREAMING_SNAKE_CASE, with nothing in `env`:
 
-| File                              | `env`          | Type                                         |
-| --------------------------------- | -------------- | -------------------------------------------- |
-| `durable-objects/day-schedule.ts` | `DAY_SCHEDULE` | `DurableObjectNamespace<DaySchedule>`        |
-| `workflows/fulfil-order.ts`       | `FULFIL_ORDER` | `Workflow<Params>`, by what its `run` takes  |
-| `queues/reminders.ts`             | `REMINDERS`    | `Queue<Message>`, by what its consumer takes |
+| File                               | `env`                 | Type                                         |
+| ---------------------------------- | --------------------- | -------------------------------------------- |
+| `durable-objects/day-schedule.ts`  | `DAY_SCHEDULE`        | `DurableObjectNamespace<DaySchedule>`        |
+| `workflows/process-lab-request.ts` | `PROCESS_LAB_REQUEST` | `Workflow<Params>`, by what its `run` takes  |
+| `queues/reminders.ts`              | `REMINDERS`           | `Queue<Message>`, by what its consumer takes |
 
 A binding you state to the same class or queue, under any key, is used instead.
 

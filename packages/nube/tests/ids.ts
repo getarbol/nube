@@ -4,6 +4,7 @@ import type { IdKind } from '../src/index';
 
 export const FolderId = defineId('folder');
 export const NoteId = defineId('note');
+export const PatientId = defineId('patient');
 export const ProjectId = defineId('project');
 export const WorkspaceId = defineId('workspace');
 
@@ -16,8 +17,10 @@ const numbered =
 export const known = {
   folder: numbered(FolderId),
   greeting: numbered(defineId('greeting')),
-  invoice: numbered(defineId('invoice')),
+  labRequest: numbered(defineId('lab_request')),
   note: numbered(NoteId),
+  patient: numbered(PatientId),
   project: numbered(ProjectId),
+  visit: numbered(defineId('visit')),
   workspace: numbered(WorkspaceId),
 };

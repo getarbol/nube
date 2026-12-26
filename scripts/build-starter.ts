@@ -44,8 +44,8 @@ try {
     execFileSync('bun', ['run', 'verify'], { cwd: project, stdio: 'inherit', env });
   };
   create(workspace, [workspace, join(workspace, 'apps/workspace')]);
-  const billing = join(workspace, 'apps/billing');
-  create(billing, [billing], '--no-web');
+  const laboratory = join(workspace, 'apps/laboratory');
+  create(laboratory, [laboratory], '--no-web');
   verify(workspace);
   create(cwd, [cwd], '--no-monorepo');
   verify(cwd);
@@ -78,8 +78,8 @@ try {
       process.kill(-server.pid);
     }
   }
-  // A sound project is evaluated as one module, and warns when it is not: so does an example.
-  for (const project of [join(workspace, 'apps/workspace'), billing, cwd, resolve('examples/clinic')]) {
+  // Nube reads a sound project as one module, and says so when it cannot. The larger example is held to the same.
+  for (const project of [join(workspace, 'apps/workspace'), laboratory, cwd, resolve('examples/clinic')]) {
     const { status, stderr } = spawnSync('bun', ['x', 'nube', 'prepare'], {
       cwd: project,
       encoding: 'utf-8',

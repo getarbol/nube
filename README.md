@@ -11,7 +11,7 @@ bun install
 bun run dev
 ```
 
-That is a workspace with one app in `apps/acme`; `bun create nube apps/billing` adds another, and
+That is a workspace with one app in `apps/acme`; `bun create nube apps/laboratory` adds another, and
 [every app shares the tools](docs/guides/monorepo.md). [Configure the starter](docs/getting-started.md),
 [read the examples](examples/README.md) or [contribute to the framework](CONTRIBUTING.md).
 
@@ -62,11 +62,11 @@ Worker its trigger, its export and a typed binding.
 
 ```sh
 vp exec nube gen cron nightly-report '0 7 * * *'   # crons/nightly-report.ts
-vp exec nube gen workflow fulfil-order             # workflows/fulfil-order.ts, started with env.FULFIL_ORDER
+vp exec nube gen workflow process-lab-request      # workflows/process-lab-request.ts, started with env.PROCESS_LAB_REQUEST
 vp exec nube gen queue reminders                   # queues/reminders.ts, sent to with env.REMINDERS
 ```
 
-[`examples/orders`](examples/README.md) has one of each, working together.
+[`examples/clinic`](examples/README.md) has one of each, working together.
 
 ## See everything that runs
 

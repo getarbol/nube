@@ -325,7 +325,7 @@ describe('tasks in the store', () => {
     const { signal } = new AbortController();
     expect(await granted?.next(record.taskId, signal)).toBe(record);
     vi.mocked(store.settled).mockClear();
-    const reduced = access(['notes:billing:write']);
+    const reduced = access(['notes:results:write']);
     expect(await reduced?.get(record.taskId)).toBeUndefined();
     expect(await reduced?.next(record.taskId, signal)).toBeUndefined();
     expect(await reduced?.cancel(record.taskId)).toBeUndefined();
@@ -357,7 +357,7 @@ describe('tasks in the store', () => {
     const dispatch = handlerOf();
     const uuid = crypto.randomUUID();
     for (const taskId of [
-      `billing.${uuid}`,
+      `laboratory.${uuid}`,
       uuid,
       'notes.not-a-uuid',
       `notes.${uuid}x`,

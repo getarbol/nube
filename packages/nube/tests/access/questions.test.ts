@@ -122,9 +122,7 @@ it('refuses a type, an action or a provider that cannot answer', async () => {
   // @ts-expect-error -- the provider of policy.ts has no searchPeople.
   const people = async () => await asked.listPeople('project', known.project(1), 'read');
   await expect(people()).rejects.toThrow('has no searchPeople, which access.listPeople needs');
-  await expect(asked.listActions('invoice', known.invoice(1))).rejects.toThrow(
-    'policy.ts declares no invoice.'
-  );
+  await expect(asked.listActions('visit', known.visit(1))).rejects.toThrow('policy.ts declares no visit.');
   await expect(askedOf({ evaluate, searchPeople }).listPeople('note', known.note(1), 'edit')).rejects.toThrow(
     'policy.ts declares no action edit of note.'
   );

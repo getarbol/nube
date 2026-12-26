@@ -14,7 +14,7 @@ import {
 
 const READ_NOTES = 'notebook:notes:read';
 const WRITE_NOTES = 'notebook:notes:write';
-const READ_INVOICES = 'billing:invoices:read';
+const READ_LAB_RESULTS = 'laboratory:results:read';
 const declared = {
   namespace: 'notebook',
   scopes: [READ_NOTES, WRITE_NOTES],
@@ -58,7 +58,7 @@ const answer = async (request: Request): Promise<Response> => {
 };
 
 beforeEach(() => {
-  permissions = [{ slug: READ_INVOICES, name: 'Read invoices' }];
+  permissions = [{ slug: READ_LAB_RESULTS, name: 'Read lab results' }];
   roles = [{ slug: 'member', name: 'Member', permissions: [] }];
   written = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => await answer(new Request(url, init)));
@@ -109,7 +109,7 @@ describe('nube roles --workos', () => {
       { slug: old, name: '' }
     );
     roles.push(
-      { slug: 'viewer', name: '', permissions: [READ_INVOICES, READ_NOTES, WRITE_NOTES] },
+      { slug: 'viewer', name: '', permissions: [READ_LAB_RESULTS, READ_NOTES, WRITE_NOTES] },
       { slug: 'editor', name: '', permissions: [WRITE_NOTES, READ_NOTES] }
     );
     const changes = await compareWorkos(ask(), declared);
@@ -122,7 +122,7 @@ describe('nube roles --workos', () => {
     );
     await pushWorkos(ask(), changes);
     expect(written).toEqual([
-      `PUT /authorization/roles/viewer/permissions {"permissions":["${READ_INVOICES}","${READ_NOTES}"]}`,
+      `PUT /authorization/roles/viewer/permissions {"permissions":["${READ_LAB_RESULTS}","${READ_NOTES}"]}`,
     ]);
   });
 
@@ -132,11 +132,11 @@ describe('nube roles --workos', () => {
   });
 
   it('creates a wildcard that a role holds, and no scope of another service', async () => {
-    const admin = { ...declared, roles: { admin: ['notebook:*', READ_INVOICES] } };
+    const admin = { ...declared, roles: { admin: ['notebook:*', READ_LAB_RESULTS] } };
     const { permissions: created } = await compareWorkos(ask(), admin);
     expect(created).toEqual([READ_NOTES, WRITE_NOTES, 'notebook:*']);
     permissions = [];
-    await expect(compareWorkos(ask(), admin)).rejects.toThrow(`WorkOS has no permission ${READ_INVOICES}`);
+    await expect(compareWorkos(ask(), admin)).rejects.toThrow(`WorkOS has no permission ${READ_LAB_RESULTS}`);
   });
 
   it('refuses a scope longer than WorkOS takes before it asks', async () => {

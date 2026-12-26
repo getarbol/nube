@@ -9,16 +9,16 @@ gives every request an id.
 `vp dev` prints one line for everything that finishes, whatever started it, and an error as it was thrown:
 
 ```text
-GET /api/v1/orders  401 UNAUTHORIZED (aud)  3 ms
-POST /api/v1/orders  ok  20 ms
-workflow fulfil-order › mark it paid  ok  8 ms
-workflow fulfil-order › book the carrier  failed  19 ms
-TypeError: Cannot read properties of undefined (reading 'cents')
-    at routes/…/fulfil-order.ts:41:27
-queue orders-notifications  ok  4 ms
+GET /api/v1/patients  401 UNAUTHORIZED (aud)  3 ms
+POST /api/v1/service-requests  ok  20 ms
+workflow process-lab-request › ask the payer  ok  8 ms
+workflow process-lab-request › keep the result  failed  19 ms
+TypeError: Cannot read properties of undefined (reading 'unit')
+    at routes/…/process-lab-request.ts:41:27
+queue clinic-notifications  ok  4 ms
 cron 0 7 * * *  ok  5 ms
-tools/call get_order  ok  4 ms
-GET /api/v1/orders/{orderId}/receipt  409 RECEIPT_NOT_READY  8 ms
+tools/call get_patient  ok  4 ms
+GET /api/v1/service-requests/{serviceRequestId}/report  409 REPORT_NOT_READY  8 ms
 POST /hooks/{provider}  ok  6 ms
 ```
 
@@ -51,7 +51,7 @@ Nube turns all of it on for the Worker, so the first deployment is already obser
 | Know what is broken     | [Issues](https://developers.cloudflare.com/workers/observability/issues/)                                   | Errors with their class and stack, so one bug is one issue |
 | See where the time went | [Traces](https://developers.cloudflare.com/workers/observability/traces/)                                   | A named span for each step                                 |
 | Find one request        | [Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/), filtered by `requestId` | The id every response carries                              |
-| Watch it live           | `cf observability tail --worker orders`                                                                     | The same names                                             |
+| Watch it live           | `cf observability tail --worker clinic`                                                                     | The same names                                             |
 | Be told                 | Monitors and Issue automations, in the dashboard                                                            | Constant names to alert on                                 |
 
 An Issue automation can send a new issue to a webhook, to a chat or to a coding agent. Workers Issues is in beta, and
@@ -60,7 +60,7 @@ an occurrence is an uncaught exception, a failed invocation, a 5xx answer or an 
 ## The spans of a call
 
 ```text
-POST /api/v1/orders                 the invocation, named by its route, never by the path requested
+POST /api/v1/service-requests       the invocation, named by its route, never by the path requested
 ├─ authenticate                     the token or the key
 ├─ features                         features.ts, once per request
 ├─ access edit project              policy.ts, for each question or write
@@ -91,9 +91,9 @@ Give it a constant name, and ids or counts as attributes:
 ```ts
 import { tracing } from 'cloudflare:workers';
 
-const quotes = await tracing.enterSpan('compare carriers', async (span) => {
-  span.setAttribute('carriers.count', carriers.length);
-  return await Promise.all(carriers.map(quoteFrom));
+const affiliations = await tracing.enterSpan('ask the payers', async (span) => {
+  span.setAttribute('payers.count', payers.length);
+  return await Promise.all(payers.map(readAffiliation));
 });
 ```
 
@@ -103,7 +103,7 @@ An error nobody expected answers `INTERNAL_ERROR` to the caller and is logged tw
 
 1. **The error itself**, with `console.error`: its class and its stack, which Issues groups by and maps to your source
    lines. Its message is kept when it names only code: the engine's own, such as
-   `Cannot read properties of undefined (reading 'cents')`, and a `ProjectError`, below. Any other message may hold a
+   `Cannot read properties of undefined (reading 'unit')`, and a `ProjectError`, below. Any other message may hold a
    record, a URL or a query parameter, so it reads
    `Unexpected in operation. Its message is withheld, since it may hold data.`
 2. **A `nube.unexpected` line**, which says which request it was: `surface`, `operation`, `requestId`, the error's
@@ -112,9 +112,9 @@ An error nobody expected answers `INTERNAL_ERROR` to the caller and is logged tw
 A `ProjectError` is a mistake of the project that only a call shows, and its message says what to correct:
 
 ```text
-ProjectError: Operation "getOrder" answered what its output does not declare: /lines/*/total must be integer.
-ProjectError: Operation "getOrder" answered ORDER_LOCKED, which its errors do not list. Write errors: ['ORDER_LOCKED'], beside the others it answers.
-ProjectError: A service answered what its call does not declare: /claims/*/id must be string.
+ProjectError: Operation "getPatient" answered what its output does not declare: /contacts/*/phone must be string.
+ProjectError: Operation "getPatient" answered RECORD_LOCKED, which its errors do not list. Write errors: ['RECORD_LOCKED'], beside the others it answers.
+ProjectError: A service answered what its call does not declare: /authorizations/*/id must be string.
 ProjectError: A webhook answered no signing secret: check the binding that holds it.
 ProjectError: api.workos.com answered 401. Check the credential this Worker sends it.
 ProjectError: workosAuth: scopeGroups takes <group>:<namespace> pairs, such as integrations:notebook.

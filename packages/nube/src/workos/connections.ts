@@ -126,7 +126,7 @@ const connectionOf = (
   if (!isOwn || typeof externalId !== 'string' || !externalId.startsWith(provider)) {
     return [];
   }
-  // The form of the key is what tells the first connection of `acme-billing` from another one of `acme`.
+  // The form of the key is what tells the first connection of `acme-records` from another one of `acme`.
   const connection = checkSchema(Connection, { id, key: externalId.slice(provider.length), updatedAt });
   return connection.success ? [connection.data] : [];
 };

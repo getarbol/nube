@@ -83,7 +83,7 @@ const routeSegments = (path: string): string[] => {
     });
   if (!/^v[1-9][0-9]*$/.test(segments[0] ?? '') || segments.length < 2) {
     throw new TypeError(
-      `An API route lives below its version, such as /v1/tasks: ${path}. For a webhook or another caller without a token of yours, write routes/hooks/payments.post.ts yourself, as docs/guides/webhooks.md shows.`
+      `An API route lives below its version, such as /v1/tasks: ${path}. For a webhook or another caller without a token of yours, write routes/hooks/lab-results.post.ts yourself, as docs/guides/webhooks.md shows.`
     );
   }
   return segments;
@@ -213,13 +213,13 @@ export const generateTool = (directory: string, name: string) => {
 
 /** The values one piece's file is written from. */
 interface PieceNames {
-  /** The file's name in kebab-case, `fulfil-order`; an address for an email handler. */
+  /** The file's name in kebab-case, `process-lab-request`; an address for an email handler. */
   name: string;
-  /** The same name for a constant, `fulfilOrder`. */
+  /** The same name for a constant, `processLabRequest`. */
   camel: string;
-  /** And for a class, `FulfilOrder`. */
+  /** And for a class, `ProcessLabRequest`. */
   pascal: string;
-  /** The binding `env` holds for it, `FULFIL_ORDER`. */
+  /** The binding `env` holds for it, `PROCESS_LAB_REQUEST`. */
   binding: string;
   /** The schedule a cron runs on. */
   schedule: string;
@@ -367,7 +367,9 @@ const ADDRESS = /^[a-z0-9._+-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
 export const generatePiece = (directory: string, kind: PieceKind, name: string, schedule = '0 8 * * *') => {
   if (kind === 'email' ? !ADDRESS.test(name) : !isKebabCase(name)) {
     const example =
-      kind === 'email' ? 'the address it receives, support@example.com' : 'kebab-case, such as fulfil-order';
+      kind === 'email'
+        ? 'the address it receives, support@example.com'
+        : 'kebab-case, such as process-lab-request';
     throw new TypeError(`Name the file after ${example}: ${name}`);
   }
   checkSchedule(join(PIECES[kind].folder, `${name}.ts`), schedule);

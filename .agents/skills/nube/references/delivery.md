@@ -11,7 +11,7 @@ another CI system. Name the Worker after the project's `name`, the package's by 
 | Setting                                              | Value                                                                  |
 | ---------------------------------------------------- | ---------------------------------------------------------------------- |
 | Production branch                                    | `main`                                                                 |
-| Root directory                                       | The app's folder, `apps/billing`                                       |
+| Root directory                                       | The app's folder, `apps/laboratory`                                       |
 | Build command, of every branch                       | `bun run verify`                                                       |
 | Deploy command, of the production branch             | `bunx cf deploy --prebuilt --mode production`                          |
 | Preview command, of the others                       | `bun run deploy:preview`                                               |

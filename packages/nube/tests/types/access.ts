@@ -124,8 +124,8 @@ export const refused = async (asked: AccessCheck) => {
   const [reader] = await asked.listPeople('note', known.note(1), 'read');
   // @ts-expect-error -- the short form declares no roles, so nobody has one.
   const role: string = reader?.role;
-  // @ts-expect-error -- policy.ts names no invoice.
-  await asked.unregister('invoice', known.invoice(1));
+  // @ts-expect-error -- policy.ts names no visit.
+  await asked.unregister('visit', known.visit(1));
   return role;
 };
 

@@ -131,18 +131,18 @@ describe('prepareProject', () => {
   it('answers a route outside a version at the path of its file, beside the API', () => {
     const root = notesProject();
     const receive = 'export default () => new Response(null, { status: 204 });\n';
-    write(root, 'routes/hooks/payments.post.ts', receive);
-    write(root, 'routes/hooks/(providers)/payments.get.ts', receive);
+    write(root, 'routes/hooks/lab-results.post.ts', receive);
+    write(root, 'routes/hooks/(providers)/lab-results.get.ts', receive);
     write(root, 'routes/index.get.ts', receive);
     write(root, 'routes/webhooks/$provider/$account.post.ts', receive);
     const prepared = prepareProject(root, 'production', options());
-    expect(prepared.plainRoutes).toEqual(['/', '/hooks/payments', '/webhooks/{provider}/{account}']);
+    expect(prepared.plainRoutes).toEqual(['/', '/hooks/lab-results', '/webhooks/{provider}/{account}']);
     expect(prepared.modules).toMatchObject({ routes: 1, plainRoutes: 4 });
     expect(generated(root, 'worker.ts')).toMatch(
-      /"\/hooks\/payments": \{ GET: plain_route_\d, POST: plain_route_\d \}/
+      /"\/hooks\/lab-results": \{ GET: plain_route_\d, POST: plain_route_\d \}/
     );
     // It is no operation: no token, no contract, no client.
-    expect(generated(root, 'app.ts')).not.toContain('payments');
+    expect(generated(root, 'app.ts')).not.toContain('lab-results');
     // nube gen reads the API's files alone.
     expect(generateRoute(root, 'post', '/v1/notes').path).toBe('/v1/notes');
   });
@@ -187,9 +187,9 @@ describe('prepareProject', () => {
     ],
     [
       'the pages/ folder of an earlier version',
-      'pages/hooks/payments.post.ts',
+      'pages/hooks/lab-results.post.ts',
       'export default () => {};\n',
-      /move pages\/hooks\/payments\.post\.ts to routes\/hooks\/payments\.post\.ts/,
+      /move pages\/hooks\/lab-results\.post\.ts to routes\/hooks\/lab-results\.post\.ts/,
     ],
   ])('refuses %s', (_, file, text, message) => {
     const root = notesProject();
@@ -524,13 +524,13 @@ describe('nube gen route', () => {
   it("leaves alone a module of lib/ that is not the resource's, and a path about none", () => {
     const root = temporaryDirectory();
     write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
-    write(root, 'lib/invoices.ts', 'export const total = 1;\n');
-    for (const path of ['/v1/invoices/{invoiceId}', '/v1/me', '/v1/search', '/v1/s3-buckets']) {
+    write(root, 'lib/visits.ts', 'export const total = 1;\n');
+    for (const path of ['/v1/visits/{visitId}', '/v1/me', '/v1/search', '/v1/s3-buckets']) {
       const { file, resource } = generateRoute(root, 'get', path);
       expect(resource, path).toBeUndefined();
       expect(readFileSync(file, 'utf-8'), path).not.toContain('#lib/');
     }
-    expect(readFileSync(join(root, 'lib/invoices.ts'), 'utf-8')).toBe('export const total = 1;\n');
+    expect(readFileSync(join(root, 'lib/visits.ts'), 'utf-8')).toBe('export const total = 1;\n');
   });
 });
 
@@ -601,10 +601,12 @@ describe.skipIf(!built)('scaffold', () => {
   it('adds an app to the workspace it is created in, and to no folder outside its globs', () => {
     const root = join(temporaryDirectory(), 'acme');
     scaffold(root, 'acme', { web: false });
-    const added = scaffold(join(root, 'apps/billing'), 'billing', { web: false });
+    const added = scaffold(join(root, 'apps/laboratory'), 'laboratory', { web: false });
     expect(added).toMatchObject({ directory: root, workspace: root, monorepo: false });
-    expect(readdirSync(join(root, 'apps/billing'))).not.toContain('AGENTS.md');
-    expect(readFileSync(join(root, 'apps/billing/package.json'), 'utf-8')).not.toContain('devDependencies');
+    expect(readdirSync(join(root, 'apps/laboratory'))).not.toContain('AGENTS.md');
+    expect(readFileSync(join(root, 'apps/laboratory/package.json'), 'utf-8')).not.toContain(
+      'devDependencies'
+    );
     expect(() => scaffold(join(root, 'tools/crm'), 'crm')).toThrow(
       /none of the workspace's folders, apps\/\*, packages/
     );
@@ -620,29 +622,29 @@ describe('nube gen for a piece of the platform', () => {
     const root = notesProject();
     const cron = generatePiece(root, 'cron', 'nightly-report', '0 7 * * MON-FRI');
     const queue = generatePiece(root, 'queue', 'reminders');
-    const workflow = generatePiece(root, 'workflow', 'fulfil-order');
-    const namespace = generatePiece(root, 'durable-object', 'order-book');
+    const workflow = generatePiece(root, 'workflow', 'process-lab-request');
+    const namespace = generatePiece(root, 'durable-object', 'health-records');
     const email = generatePiece(root, 'email', 'help@example.com');
     const pieces = [cron, queue, workflow, namespace, email];
     expect(pieces.map(({ file }) => file.slice(root.length + 1))).toEqual([
       'crons/nightly-report.ts',
       'queues/reminders.ts',
-      'workflows/fulfil-order.ts',
-      'durable-objects/order-book.ts',
+      'workflows/process-lab-request.ts',
+      'durable-objects/health-records.ts',
       'email/help@example.com.ts',
     ]);
-    expect(workflow.next[0]).toContain('env.FULFIL_ORDER.create(');
+    expect(workflow.next[0]).toContain('env.PROCESS_LAB_REQUEST.create(');
     expect(queue.next[0]).toContain('env.REMINDERS.send(');
     const { crons, queues, workflows, email: addresses } = prepareProject(root, 'production', options());
     expect(crons).toMatchObject([{ cron: '0 7 * * MON-FRI' }]);
     expect(queues).toEqual([{ name: 'reminders', consumer: {} }]);
-    expect(workflows).toMatchObject([{ name: 'fulfil-order', cron: undefined }]);
+    expect(workflows).toMatchObject([{ name: 'process-lab-request', cron: undefined }]);
     expect(addresses).toEqual(['help@example.com']);
   });
 
   it('refuses a name or a schedule nothing could run, and a file that exists', () => {
     const root = notesProject();
-    expect(() => generatePiece(root, 'workflow', 'FulfilOrder')).toThrow(/kebab-case/);
+    expect(() => generatePiece(root, 'workflow', 'ProcessLabRequest')).toThrow(/kebab-case/);
     expect(() => generatePiece(root, 'email', 'help')).toThrow(/the address it receives/);
     expect(() => generatePiece(root, 'cron', 'sweep', 'daily')).toThrow(/five cron fields/);
     generatePiece(root, 'cron', 'sweep');

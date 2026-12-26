@@ -249,11 +249,11 @@ export default defineHandler({
 
 | Stripe                                      | Nube                                                       |
 | ------------------------------------------- | ------------------------------------------------------------- |
-| `GET /v1/customers/{id}`                    | `GET /api/v1/customers/{customerId}`, operation `getCustomer` |
-| `POST /v1/payment_intents/{id}/cancel`      | `POST /api/v1/payment-intents/{paymentIntentId}/cancel`       |
+| `GET /v1/customers/{id}`                    | `GET /api/v1/patients/{patientId}`, operation `getPatient`    |
+| `POST /v1/setup_intents/{id}/cancel`        | `POST /api/v1/service-requests/{serviceRequestId}/cancel`     |
 | `POST /v1/customers/{id}` to update         | `PATCH`, the HTTP method for a partial update                 |
-| `cus_NffrFeUfNV2Hib`                        | `customer_01jfw8c3zqe5s9t0hbg2mz8x4k`: a TypeID, sorts by time |
-| `"object": "customer"`                      | `object: 'customer'`                                          |
+| `cus_NffrFeUfNV2Hib`                        | `visit_01jfw8c3zqe5s9t0hbg2mz8x4k`: a TypeID, sorts by time   |
+| `"object": "customer"`                      | `object: 'visit'`                                             |
 | `limit`, `starting_after`, `ending_before`  | `limit`, `startingAfter`, `endingBefore`                      |
 | `{ object: 'list', data, has_more }`        | `{ object: 'list', data, hasMore }`                           |
 | `{ id, object, deleted: true }`             | The same, `Deleted(NoteId)`                                   |

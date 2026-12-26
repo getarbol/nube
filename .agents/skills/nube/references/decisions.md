@@ -70,7 +70,7 @@ Keep two similar queries separate when they enforce different visibility or lock
    Never expose its message, raw SQL, stack, headers or provider body to the caller.
 4. **Possibly committed effect.** Preserve the receipt and reconcile the outcome. Avoid
    retrying a write from a catch or returning a fabricated success. Keep transaction
-   boundaries explicit. A database rollback cannot undo an external payment.
+   boundaries explicit. A database rollback cannot undo a message that was sent.
 
 For example, a reader of a provider's resource can translate the SDK's documented
 not-found error into `null` and rethrow all other exceptions. The operation determines

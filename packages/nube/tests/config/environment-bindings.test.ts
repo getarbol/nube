@@ -69,8 +69,8 @@ describe('the bindings of an environment apart', () => {
     ],
     [
       "another Worker's entrypoint",
-      bindings.worker({ worker: 'billing', exportName: 'Ledger' }),
-      /the shared entrypoint Ledger, which no token guards/,
+      bindings.worker({ worker: 'laboratory', exportName: 'Results' }),
+      /the shared entrypoint Results, which no token guards/,
     ],
   ])('refuses to inherit %s until the environment states its own', (_, binding, message) => {
     for (const environment of ['preview', 'staging']) {
@@ -103,7 +103,7 @@ describe('the bindings of an environment apart', () => {
       SESSION_KEY: bindings.secret(),
       IDENTITY: bindings.oidcToken({ audience: 'https://records.example.test' }),
       CACHE: bindings.kv(),
-      PRICING: bindings.worker({ worker: 'pricing' }),
+      PAYER: bindings.worker({ worker: 'payer' }),
       FILES: bindings.r2({ name: 'lookups-files' }),
     };
     expect(deployed(options(env), 'staging')).toEqual({

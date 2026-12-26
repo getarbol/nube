@@ -25,7 +25,7 @@ export const USAGE = [
   '',
   'Creates a Nube project: an API on Cloudflare Workers whose greeting route is also an MCP tool,',
   'and a React app, in a Bun and Vite+ workspace that more apps can join. Inside a workspace it',
-  'adds the app to it: create-nube apps/billing. In a terminal it asks for what the arguments',
+  'adds the app to it: create-nube apps/laboratory. In a terminal it asks for what the arguments',
   'leave out; --yes takes the defaults: nube-app, with MCP, a web app and a workspace.',
 ].join('\n');
 

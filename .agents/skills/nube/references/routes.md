@@ -183,9 +183,9 @@ copy the contract. Delete the file when nobody calls it.
 
 Everything HTTP lives in `routes/`, and the version says which kind a file is:
 
-| | `routes/v1/orders/index.post.ts` | `routes/hooks/payments.post.ts` |
+| | `routes/v1/visits/index.post.ts` | `routes/hooks/lab-results.post.ts` |
 | --- | --- | --- |
-| Address | `POST /api/v1/orders` | `POST /hooks/payments`; `$name` segments below the first are in `context.params` |
+| Address | `POST /api/v1/visits` | `POST /hooks/lab-results`; `$name` segments below the first are in `context.params` |
 | Default export | `defineHandler({ … })` | A function `(request, env, context)` that answers a `Response` |
 | Caller | Verified by Nube before the handler | **Anyone.** Verify it yourself, before anything else |
 | Input and output | Checked against the contract | Whatever the function reads and answers |
@@ -194,7 +194,7 @@ Everything HTTP lives in `routes/`, and the version says which kind a file is:
 Write one outside the version only for a caller that cannot send a token of yours: a provider's webhook, a sign-in
 callback, a landing page. Never put business data there. `defineHandler` outside a version, and a plain function inside
 one, stop the build. The folder is the address, below `/api` too: a webhook a provider already calls at
-`/api/webhooks/payments` stays there as `routes/api/webhooks/payments.post.ts`.
+`/api/webhooks/lab-results` stays there as `routes/api/webhooks/lab-results.post.ts`.
 
 For a webhook, export `webhook({ secret, event, handle })` from `@arbol-ai/nube/webhook`: it verifies the Standard Webhooks
 signature and checks the body against `event` before `handle` runs. For a sender with a signature of its own, give `verify`

@@ -65,11 +65,11 @@ deploys. Record what you checked and any gaps in the pull request.
 [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) puts three Workers on Cloudflare with the package of each
 commit: `main` deploys them, and every other branch gets a Preview of each, whose address is in the pull request's checks.
 
-| Worker          | What it is                               | `<project>` |
-| --------------- | ---------------------------------------- | ----------- |
-| `nube-starter`  | The project that `create-nube` creates   | `starter`   |
-| `nube-orders`   | [`examples/orders`](examples/orders)     | `orders`    |
-| `nube-shipping` | [`examples/shipping`](examples/shipping) | `shipping`  |
+| Worker          | What it is                             | `<project>` |
+| --------------- | -------------------------------------- | ----------- |
+| `nube-starter`  | The project that `create-nube` creates | `starter`   |
+| `nube-orders`   | [`examples/clinic`](examples/clinic)   | `orders`    |
+| `nube-shipping` | [`examples/payer`](examples/payer)     | `shipping`  |
 
 Its build command is `bun run cloud:build <project>`, its deploy command `bun run cloud:deploy <project>` and its Preview command
 `bun run cloud:preview <project>`. A build fails unless the API and the MCP server answer there, and the page and its files too for the

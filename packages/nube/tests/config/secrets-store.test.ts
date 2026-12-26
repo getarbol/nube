@@ -5,17 +5,17 @@ import { describe, expect, it } from 'vite-plus/test';
 import { workerConfig } from '../../src/config/options';
 import type { NubeOptions } from '../../src/config/options';
 
-const ROOT = '/nonexistent/orders';
+const ROOT = '/nonexistent/clinic';
 const WORKER = { crons: [], queues: [], mcp: false, plainRoutes: [] };
 
-/** The bindings of an orders service that reads two secrets of the account. */
+/** The bindings of a clinic that reads two secrets of the account. */
 const deployed = (own: Partial<NubeOptions> = {}, environment = 'production') =>
   workerConfig(
     ROOT,
     {
-      name: 'orders',
+      name: 'clinic',
       compatibilityDate: '2026-12-21',
-      origin: 'https://orders.example.test',
+      origin: 'https://clinic.example.test',
       secretsStore: { id: 'store', secrets: ['PAYMENTS_KEY', 'EMAIL_KEY'] },
       ...own,
     },

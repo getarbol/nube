@@ -158,34 +158,34 @@ describe('the issues of a refused value', () => {
 
   it('name the values a field takes, the one it takes and as many as fit', () => {
     const many = Array.from({ length: 60 }, (_, index) => `status_${index}`);
-    const Order = t.Object({ status: Status, kind: t.Literal('order'), code: t.Enum(many) }, closed);
-    const [status, kind, code = ''] = issuesOf(Order, { status: 'late', kind: 'note', code: 'none' });
+    const LabRequest = t.Object({ status: Status, kind: t.Literal('request'), code: t.Enum(many) }, closed);
+    const [status, kind, code = ''] = issuesOf(LabRequest, { status: 'late', kind: 'note', code: 'none' });
     expect(status).toBe('/status must be one of "open", "done"');
-    expect(kind).toBe('/kind must be "order"');
+    expect(kind).toBe('/kind must be "request"');
     expect(code).toMatch(/^\/code must be one of "status_0", .*"status_\d+", …$/);
     expect(code.length).toBeLessThan(256);
   });
 
   it('name in an intersection what is wrong, never the fields beside it', () => {
-    const Priced = t.Intersect([
-      t.Object({ id: t.String(), quantity: t.Integer() }),
-      t.Object({ price: t.Number() }),
+    const Measured = t.Intersect([
+      t.Object({ code: t.String(), repeats: t.Integer() }),
+      t.Object({ value: t.Number() }),
     ]);
-    const Order = schemaOf({ lines: t.Array(Priced) });
-    const line = { id: 'line_1', quantity: 1, price: 2 };
-    const wrong = { ...line, quantity: 'one', price: 'two' };
-    expect(issuesOf(Order, { lines: [wrong, line, { ...line, note: '' }] })).toStrictEqual([
-      '/lines/0/quantity must be integer',
-      '/lines/0/price must be number',
-      '/lines/2/note must not be present',
+    const LabReport = schemaOf({ results: t.Array(Measured) });
+    const measured = { code: '2345-7', repeats: 1, value: 95 };
+    const wrong = { ...measured, repeats: 'one', value: 'high' };
+    expect(issuesOf(LabReport, { results: [wrong, measured, { ...measured, note: '' }] })).toStrictEqual([
+      '/results/0/repeats must be integer',
+      '/results/0/value must be number',
+      '/results/2/note must not be present',
     ]);
   });
 
   it('are at most ten, and name what is wrong however much of it there is', () => {
-    const Order = t.Object({ lines: t.Array(t.Integer()), author: t.Optional(Author) }, closed);
+    const LabReport = t.Object({ results: t.Array(t.Integer()), author: t.Optional(Author) }, closed);
     const many = Array.from({ length: 2000 }, (_unused, index) => [`field${index}`, index]);
-    expect(issuesOf(Order, { lines: many.map(() => 'one') })).toHaveLength(10);
-    expect(issuesOf(Order, { lines: [], ...Object.fromEntries(many) })).toStrictEqual(
+    expect(issuesOf(LabReport, { results: many.map(() => 'one') })).toHaveLength(10);
+    expect(issuesOf(LabReport, { results: [], ...Object.fromEntries(many) })).toStrictEqual(
       Array.from({ length: 10 }, (_unused, index) => `/field${index} must not be present`)
     );
   });

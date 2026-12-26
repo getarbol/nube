@@ -41,7 +41,7 @@ vp exec nube prepare
 ```
 
 For a new project without an installed CLI, use `bun create nube@<version> notebook <flags>`, which starts a workspace
-with the app in `apps/notebook`; inside a workspace, `bun create nube@<version> apps/billing` adds an app. pnpm and npm
+with the app in `apps/notebook`; inside a workspace, `bun create nube@<version> apps/laboratory` adds an app. pnpm and npm
 have the same command. Create the first lockfile with the package manager that created the project. Review
 `.dev.vars` handling before scaffolding. Never print the generated development credential.
 For an existing project inspect `prepare` before running it after a script-free install.
