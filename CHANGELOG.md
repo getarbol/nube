@@ -3,6 +3,44 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## Unreleased
+
+### Examples
+
+[`examples/`](examples/README.md) is two services of a clinic: `payer`, an integration that stores nothing, and `clinic`, a health record in FHIR with each piece of Cloudflare once.
+Every guide speaks of patients, laboratories and payers. Each branch gets a Preview of both, which an agent enters with an API key.
+
+### Ids
+
+- `defineResourceId('Patient')`, of `/fhir`, makes the ids of your own FHIR resources: `patient-01jfw8…`, since FHIR takes no `_` in an `id`.
+- `ConversationId` and `MessageId` are the ids of the shared `Conversation` and `Message`.
+- `nube gen route` writes `projectId: ProjectId.schema` when a module of `lib/` has that id.
+
+Breaking, for a service that answers `Conversation` or `Message`: their ids are those two kinds, and a field with nothing to say is left out where it was `null`. `authorKind` is `person`, `agent` or
+`service`. A database that keeps UUIDs keeps them: answer `MessageId.fromUuid(row.id)`.
+
+### Usage
+
+Each batch of usage is a span, `queue usage` and `send usage`, which says how much of each feature it carried and whether it went. `vp dev` prints it: `send usage lookups 3  ok  12 ms`.
+See [Check that usage was sent](docs/guides/metering.md#check-that-usage-was-sent).
+
+### Previews
+
+- A Preview that shares a binding of production says so: `environments.preview.env` names the same binding. The error that asks for it says how.
+- [Try a branch with production's data](docs/guides/staging.md): enter by an API key or as a machine, which need no address registered with whoever signs people in.
+
+### Integrations
+
+- `matchesSecret`, of `/api-key`, compares a key with the one a service holds, in constant time.
+- `createFetch({ fetcher: env.PAYER })` calls another Worker's HTTP API through its Service Binding, and `vp dev` lets it in.
+- `payerMapping` with fields of a payer's own answers one object, which an operation takes as its `output`.
+- `readDocuments(patient.identifier, 'CO')` reads the documents of one country, and `personName` takes any number of surnames.
+
+### FHIR
+
+The types are those of `@types/fhir`, the most used ones, and the schemas are the same. [Take only what you use](docs/guides/fhir.md#take-only-what-you-use) says what each import weighs.
+Breaking, for code that names them: `BaseElement`, `BackboneElement`, `BaseResource` and `DomainResource` are gone from `/fhir`. Import `Element`, `BackboneElement`, `Resource` and `DomainResource` from `fhir/r4`.
+
 ## 3.1.0 - 2026-12-26
 
 ### Health data
