@@ -9,7 +9,7 @@ import type { TLocalizedValidationError } from 'typebox/error';
 
 import { ProjectError, isRecord } from '../internal/checks';
 import { pointerSegments } from './json-schema';
-import { AssertError, MAX_ISSUES, Value } from './typebox';
+import { admitsValue, AssertError, MAX_ISSUES, Value } from './typebox';
 import { tellUnions } from './unions';
 
 /**
@@ -125,7 +125,7 @@ export const schemaMistake = (
 
 /** Throws the mistake of a value the project's own code gave, when its schema refuses it. */
 export const refuseMismatch = (opening: string, schema: TSchema, value: unknown): void => {
-  if (!Value.Check(schema, value)) {
+  if (!admitsValue(schema, value)) {
     throw schemaMistake(opening, schema, schemaIssues(Value.Errors(schema, value)));
   }
 };

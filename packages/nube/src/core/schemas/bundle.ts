@@ -227,7 +227,7 @@ const published = (
 /** Plain identifiers TypeBox uses for Cyclic/Ref schemas; URLs and pointers are left untouched. */
 const SCHEMA_ID = /^[A-Za-z][A-Za-z0-9_.-]{0,127}$/;
 /** Use-site annotations: they describe one occurrence and do not change which values validate. */
-const ANNOTATIONS = new Set([
+export const ANNOTATIONS: ReadonlySet<string> = new Set([
   'description',
   'title',
   'examples',

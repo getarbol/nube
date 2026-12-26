@@ -21,7 +21,7 @@ import { refuseWrongFields } from '../schemas/declaration';
 import type { SchemaKeywords } from '../schemas/json-schema';
 import { refuseWrongRules } from '../schemas/rules';
 import { holdsSecrets } from '../schemas/secrets';
-import { HasCodec } from '../schemas/typebox';
+import { hasCodec } from '../schemas/typebox';
 import { checkToolInput } from '../tools/input';
 import { checkToolOutput } from '../tools/output';
 import { MAX_BODY_BYTES_CEILING, STANDARD_CODES, operationScopes } from './manifest';
@@ -317,7 +317,7 @@ const checkFeatures = (
 
 /** Whether a field is text a handler receives as it was sent: a string, or one of several. */
 const isPlainText = (schema: unknown): boolean => {
-  if (!isRecord(schema) || HasCodec(schema as TSchema)) {
+  if (!isRecord(schema) || hasCodec(schema as TSchema)) {
     return false;
   }
   if (Array.isArray(schema.anyOf)) {

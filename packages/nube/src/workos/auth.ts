@@ -491,8 +491,10 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
     { audience, ...signer }: NonNullable<AccessTokenContext['expected']>,
     { connect, known, current }: ReturnType<typeof environment>
   ) => {
+    // Where AuthKit publishes its keys, so the first token a Worker sees waits for them and not for the metadata before.
+    const keys = { jwksUri: `${signer.issuer}/oauth2/jwks`, ...signer };
     // The audience is checked below: a machine's token names the WorkOS environment, and a person's this resource.
-    const verified = await checkAccessToken(token, signer);
+    const verified = await checkAccessToken(token, keys);
     if (!verified.ok) {
       return { refused: verified.error };
     }

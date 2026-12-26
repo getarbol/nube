@@ -9,10 +9,11 @@ import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
 import { Format } from 'typebox/format';
 import { Settings } from 'typebox/system';
-import { Value } from 'typebox/value';
+import { HasCodec, Value } from 'typebox/value';
 
 import { isRecord } from '../internal/checks';
 import { mapOf, schemasIn } from './bundle';
+import { declaresDefault, preparedSchema } from './prepared';
 
 /** The field issues an `INVALID_INPUT` failure carries at most. */
 export const MAX_ISSUES = 10;
@@ -78,7 +79,19 @@ const toFill = (schema: unknown): unknown => {
 };
 /** Fills a copy of a value with the defaults its schema declares. */
 export const fillDefaults = (schema: TSchema, copy: unknown): unknown =>
-  Value.Default(toFill(schema) as TSchema, copy);
+  declaresDefault(schema) ? Value.Default(toFill(schema) as TSchema, copy) : copy;
 
-export { DecodeUnsafe, HasCodec, AssertError } from 'typebox/value';
+const codecs = new WeakMap<object, boolean>();
+/** Whether a schema or one below it has a codec, which TypeBox looks for in all of it. */
+export const hasCodec = (schema: TSchema): boolean => {
+  const answer = codecs.get(schema) ?? HasCodec(schema);
+  codecs.set(schema, answer);
+  return answer;
+};
+
+/** Whether a schema admits a value, as `Value.Check` answers and sooner. `Value.Errors` says why one is refused. */
+export const admitsValue = (schema: TSchema, value: unknown): boolean =>
+  Value.Check(preparedSchema(schema), value);
+
+export { DecodeUnsafe, AssertError } from 'typebox/value';
 export { Value };

@@ -40,6 +40,10 @@ resource and in a field on its own.
 can wait for `await import()`. A Worker or a page that uses one schema no longer carries the others: a page with `Uuid` alone had 40 kB of
 Nube, and has 2.
 
+Nube checks an input and an answer without reading its schema again each time, and admits the same values. A list of 50 FHIR patients is
+answered in a third of the time, and one of 50 notes in three fifths. With WorkOS, the first token a Worker sees waits for one request
+instead of two: the keys of an AuthKit domain are read at `/oauth2/jwks`, without its metadata.
+
 Breaking, for a tool that lists a schema longer than 32,768 characters: each named definition is under `$defs`, once, where it was written
 wherever it was used.
 

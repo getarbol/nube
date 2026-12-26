@@ -130,7 +130,8 @@ caller, so a member, a role, a consent or an application that you remove stops c
 - **`connect`** opens MCP and the HTTP API to applications that people allowed. `introspection` holds the client secret of the
   first-party application, by its client id. It answers for every application without a secret, as MCP clients are. One with a secret
   answers for its own tokens alone, so list each of those you admit after the first. `clients` holds the HTTP API to the applications
-  it lists. MCP admits whichever the person allowed.
+  it lists. MCP admits whichever the person allowed. Nube reads the keys of an AuthKit domain at `/oauth2/jwks`, where WorkOS publishes
+  them; `tokens.jwksUri` names another address.
 - **Leave out** either to refuse that kind of credential. Machines and API keys are always admitted: a route for people alone says
   `actorKinds: ['user']`. The API key of a member is a person's too, so a route for a person at your own screen, such as one that takes
   a password, says `credentials: ['session']`.
