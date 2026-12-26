@@ -1,6 +1,6 @@
 /**
  * `cloudflare:workers` for tests in Node: base classes that keep the context and the bindings a test gives them, and a
- * `tracing` with no active span.
+ * `tracing` whose spans keep nothing.
  */
 /* oxlint-disable max-classes-per-file -- The module it stands in for exports each of these classes. */
 
@@ -37,11 +37,16 @@ export class DurableObject<Env = unknown> {
 // oxlint-disable-next-line typescript/no-extraneous-class -- code extends it; the runtime's has no public members.
 export class RpcTarget {}
 
-/** Native tracing: no active span until a test installs `getActiveSpan`, and none entered without `enterSpan`. */
+/** Native tracing, which keeps nothing: a test installs its own `enterSpan` or `getActiveSpan` to read a span back. */
 export const tracing: {
   getActiveSpan?: () => RecordedSpan | undefined;
   enterSpan?: <T>(name: string, work: (span: RecordedSpan) => T) => T;
-} = {};
+} = {
+  enterSpan: (_name, work) => {
+    const span = { setAttribute: () => span, setAttributes: () => span };
+    return work(span);
+  },
+};
 
 /** The base of a Worker's Workflow classes. */
 export class WorkflowEntrypoint<Env = unknown> {

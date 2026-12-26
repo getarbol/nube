@@ -68,6 +68,7 @@ POST /api/v1/service-requests       the invocation, named by its route, never by
 ├─ context                          context.ts
 ├─ middleware                       each _middleware.ts, around what it wraps
 └─ handler                          your code, with its fetches, queries and bindings inside
+   └─ SELECT notes authors           each query to Postgres
 ```
 
 | The rest                  | Its spans                                                                    |
@@ -87,6 +88,14 @@ outside a version. One refused before its operation ran says the same, with what
 [why](identity-providers.md#troubleshooting), as `nube.reason`. A 5xx marks it as an error; a refusal of the caller, a 4xx,
 does not. An MCP request that carries several calls is a failure when one of them is.
 
+### Queries
+
+Cloudflare traces D1, KV, R2 and the calls to a Durable Object. Of Postgres it traces the connection, so Nube adds a span for
+each query of a project that has `pg` in its `dependencies`: through Drizzle, a pool or a client, with nothing to write. Its
+name is what the query does and its tables, `SELECT notes authors`, also as `db.query.summary`. It says how many rows came,
+as `db.response.returned_rows`, or the code Postgres refused it with, `23505`, as `error.type`. It never holds the query's
+text, its values or the message of its error, which may name a person. A cursor has no span.
+
 Name a step of your own with [Cloudflare's tracing](https://developers.cloudflare.com/workers/observability/traces/custom-spans/).
 Give it a constant name, and ids or counts as attributes:
 
@@ -98,6 +107,8 @@ const affiliations = await tracing.enterSpan('ask the payers', async (span) => {
   return await Promise.all(payers.map(readAffiliation));
 });
 ```
+
+A project's tests run it too. Its spans keep nothing there: to read one back, a test installs its own `tracing.enterSpan`.
 
 ## Errors
 

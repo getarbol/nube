@@ -145,6 +145,8 @@ requests. [Hyperdrive](https://developers.cloudflare.com/hyperdrive/concepts/con
 pools the upstream connections across requests. A queue consumer or cron can create its own
 `database(env.DATABASE)` and call `await db.$client.end()` when its work finishes.
 
+Each query has [a span in the trace](observability.md#queries), with its time and how many rows came, and never its values.
+
 ## List with `listRange` and `listOf`
 
 ```ts

@@ -129,6 +129,21 @@ describe.skipIf(!built)('an open project', { timeout: 30_000 }, () => {
     expect(await tokens()).toHaveProperty('development');
   });
 
+  it('traces the queries of a project that depends on pg, and not of one whose scripts alone do', async () => {
+    const { root, write } = notesProject();
+    const worker = async (manifest: object) => {
+      write('package.json', JSON.stringify({ ...JSON.parse(FILES['package.json']), ...manifest }));
+      const project = await openProject(root, OPTIONS, 'production', 'production');
+      const { generated } = project.current().prepared;
+      return [...generated].find(([name]) => name.endsWith('/worker.ts'))?.[1];
+    };
+    const called = "import { Client } from 'pg';";
+    expect(await worker({ dependencies: { pg: '8.23.1' } })).toMatch(
+      new RegExp(`${called}[^]*tracePostgres\\(Client\\);`)
+    );
+    expect(await worker({ devDependencies: { pg: '8.23.1' } })).not.toContain('tracePostgres');
+  });
+
   it('serves the browser its own client, whatever another command writes', async () => {
     const { root, write } = notesProject();
     const { seen, downloads, toldBrowser } = await serve(root);
