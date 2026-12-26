@@ -7,7 +7,7 @@ import type { StaticDecode } from 'typebox';
 
 import { Day, Timestamp } from './dates';
 import { DocumentNumber, DocumentType } from './documents';
-import { EmailAddress, PhoneNumber, PostalAddress } from './fields';
+import { EmailAddress, PhoneNumber, PostalAddress, TimeZone } from './fields';
 import { named } from './named';
 import { AffiliateType, AffiliationStatus, AuthorizationStatus, HealthRegime, Sex } from './payer-codes';
 
@@ -38,6 +38,9 @@ const blankFields = Type.Optional(
 const payerCode = text('The code of the payer in its country, such as EPS010.');
 const payerName = Type.String({ description: 'The name of the payer.' });
 const payerStatus = text("The status in the payer's own words.");
+const timeZone = Type.With(TimeZone, {
+  description: 'Where the payer is. An instant is answered in UTC: say its hour in this time zone.',
+});
 const checkedAt = Type.With(Timestamp, { description: 'When the payer said so.' });
 
 /** A person as another system names them, in short, named `PatientSummary`. */
@@ -45,12 +48,14 @@ export const PatientSummary = named(
   Type.Object(
     {
       documentType: Type.Optional(DocumentType),
+      payerDocumentType: text("The type in the payer's own words, when `documentType` is `custom`."),
       documentNumber: Type.Optional(DocumentNumber),
       givenName: text('The first name and the others.'),
       familyName: text('The family name, one or two.'),
       fullName: text('The name in one piece, only when the source does not split it.'),
       birthDate: day('The date of birth.'),
       sex: Type.Optional(Sex),
+      payerSex: text("The sex in the payer's own words, when `sex` is `custom`."),
       phone: Type.Optional(Type.With(PhoneNumber, { description: 'The phone number, in E.164 format.' })),
       email: Type.Optional(EmailAddress),
       address: Type.Optional(Type.With(PostalAddress, { description: 'Where the person lives.' })),
@@ -91,6 +96,7 @@ export const Affiliation = named(
       details,
       customFields,
       blankFields,
+      timeZone,
       checkedAt,
     },
     {
@@ -155,6 +161,7 @@ export const Authorization = named(
       details,
       customFields,
       blankFields,
+      timeZone,
       checkedAt,
     },
     {

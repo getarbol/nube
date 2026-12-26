@@ -111,6 +111,9 @@ const nameOf = (schema: TSchema): string | undefined => (schema as { $id?: strin
 const isCoded = (properties: Properties, name: string): boolean =>
   ownName(name) in properties && 'enum' in (properties[name] ?? {});
 
+/** The codes that say all that the payer's word says, which goes beside them only when they are `custom`. */
+const PLAIN_CODES = new Set(['documentType', 'sex']);
+
 /** What a payer wrote, as text, or `undefined` for a blank: a `-` or a row of asterisks says nothing. */
 const textOf = (held: unknown): string | undefined => {
   const text = (typeof held === 'object' ? JSON.stringify(held ?? '') : String(held ?? '')).trim();
@@ -163,7 +166,9 @@ const fieldReader = (
     const fact = readShownValue(text);
     const admitted = fact !== undefined && admitsValue(schema, inJson(schema, fact));
     if (coded) {
-      const facts = { [name]: admitted ? fact : 'custom', [ownName(name)]: text };
+      const code = admitted ? fact : 'custom';
+      const isSaid = PLAIN_CODES.has(name) && code !== 'custom';
+      const facts = { [name]: code, ...(isSaid ? {} : { [ownName(name)]: text }) };
       return { facts, taken: entries, blank: [] };
     }
     return { facts: admitted ? { [name]: fact } : {}, taken: admitted ? entries : [], blank: [] };

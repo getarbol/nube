@@ -24,6 +24,17 @@ Breaking, for a service that answers `Conversation` or `Message`: their ids are 
 - `payerMapping` reads the name, the city and the state that a portal writes all in capitals: `ANA DE LA CRUZ` is `Ana de la Cruz`. `readName` does it for a name in `details`. See
   [Names](docs/guides/payers.md#names).
 - `RADICADA` is `filed`, and no longer `requested`. `NO APROBADA` is `custom`, and no longer `denied`: it may be one that nobody has looked at yet.
+- A type of document or a sex that nobody has mapped is `custom`, with the payer's word in `payerDocumentType` or `payerSex`, as every other code. It was in `customFields`. `NACIDO VIVO`, `NIT` and
+  the other names of a document have their code.
+- `Affiliation` and `Authorization` say the `timeZone` of the payer. Breaking: a service that answers them gives it.
+- [`examples/payer`](examples/payer) is a complete integration.
+
+### Identity documents
+
+- `ColombianDocument` checks the number by its type: a `CC` has 3 to 10 digits. Breaking: letters are capitals, and a number that a `CC`, `TI`, `RC`, `RUT` or `SI` cannot have is refused. See
+  [each type and its number](docs/guides/fhir.md#people), and [a person with no document](docs/guides/fhir.md#a-person-with-no-document).
+- `UsDocument` takes a Medicaid number, `MA`, and a permanent resident card, `PRC`. Its error says what the type has.
+- `ListQuery(VisitId, ColombianDocument)` takes an object with a rule of its own, and keeps it.
 
 ### Usage
 

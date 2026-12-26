@@ -24,6 +24,7 @@ Whether a payer covers a person, and what it authorized: one plain object, with 
   },
   "details": { "contributedWeeks": 412 },
   "blankFields": ["details.specialAgreement"],
+  "timeZone": "America/Bogota",
   "checkedAt": "2026-12-26T15:00:00Z"
 }
 ```
@@ -33,7 +34,9 @@ Whether a payer covers a person, and what it authorized: one plain object, with 
 | Does it cover the person? | `Affiliation`         | `affiliations:read`   | `status: 'not_found'` |
 | What did it authorize?    | `List(Authorization)` | `authorizations:read` | An empty list         |
 
-- **A word is a code, with the word beside it**: `status` and `payerStatus`, `regime` and `payerRegime`.
+- **A word is a code, with the word beside it**: `status` and `payerStatus`, `regime` and `payerRegime`. A `documentType` and a `sex` say it all, so theirs is there only for `custom`.
+- **A day is `2026-12-26`, and an instant is in UTC**, `2026-12-26T15:00:00Z`. `timeZone` is where the payer is, to say its hour there.
+- **Names and codes are in English.** The payer's words, its services and its plans stay as it writes them.
 - **Nothing is `null`.** What the payer does not show is not there, and what it leaves blank is in `blankFields`.
 - **Nothing is lost.** What only this payer says is in `details`, and what nobody has mapped is in `customFields`.
 
@@ -91,7 +94,12 @@ export default defineHandler({
   output: affiliation.schema,
   handler: async ({ input }) => {
     const sheet = await readSheet(input);
-    const own = { payerCode: 'EPS017', payerName: 'EPS Famisanar', checkedAt: Temporal.Now.instant() };
+    const own = {
+      payerCode: 'EPS017',
+      payerName: 'EPS Famisanar',
+      timeZone: 'America/Bogota',
+      checkedAt: Temporal.Now.instant(),
+    };
     return sheet ? affiliation.read(sheet, own) : affiliation.read({}, { ...own, status: 'not_found' });
   },
 });
@@ -101,6 +109,8 @@ export default defineHandler({
 | ------------------------------ | --------------------------------------------------------------------- |
 | Says `COTIZANTE`               | `affiliateType: 'contributor'`, and `payerAffiliateType: 'COTIZANTE'` |
 | Says `REACTIVADO`, new to Nube | `status: 'custom'`, and `payerStatus: 'REACTIVADO'`                   |
+| Says `NACIDO VIVO`             | `documentType: 'CN'`                                                  |
+| Says a document `ME`           | `documentType: 'custom'`, and `payerDocumentType: 'ME'`               |
 | Leaves a field blank           | Its name in `blankFields`                                             |
 | Shows a field not in the table | `customFields`, under its title                                       |
 | Writes `N/A` where a day goes  | `customFields`, and no day made up                                    |
@@ -110,6 +120,10 @@ export default defineHandler({
 ```ts
 status: { title: 'Estado', words: { 'NO AFILIADO': 'not_found' } },
 ```
+
+A list of authorizations with `details` of the payer has a name of its own: `List(authorization.schema, { $id: 'FamisanarAuthorizationList' })`.
+
+[`examples/payer`](../../examples/payer) has it all: a status of each kind, a newborn, a word that nobody has mapped, and its tests.
 
 A portal that does not answer is an error, `UPSTREAM_UNAVAILABLE`, never a `status`.
 

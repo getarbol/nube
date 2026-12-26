@@ -77,7 +77,13 @@ const sheet = {
   'Semanas cotizadas': '412',
   'Convenio especial': ' ',
 };
-const own = { payerCode: 'EPS017', payerName: 'EPS Norte', checkedAt: Temporal.Instant.from(checkedAt) };
+const timeZone = 'America/Bogota';
+const own = {
+  payerCode: 'EPS017',
+  payerName: 'EPS Norte',
+  timeZone,
+  checkedAt: Temporal.Instant.from(checkedAt),
+};
 /** An answer as the caller reads it. */
 const sent = <Answer>(answer: Answer): unknown => JSON.parse(JSON.stringify(answer));
 
@@ -108,6 +114,7 @@ describe('the sheet of an EPS', () => {
       },
       details: { contributedWeeks: 412 },
       blankFields: ['patient.email', 'details.specialAgreement'],
+      timeZone,
       checkedAt,
     });
     expect(Object.keys(answer).slice(0, 4)).toStrictEqual(['object', 'status', 'payerStatus', 'payerCode']);
@@ -129,6 +136,7 @@ describe('the sheet of an EPS', () => {
         'Semanas cotizadas': 'N/A',
         'Fecha de nacimiento': '**/**/1985',
         'Tipo de documento': 'ME',
+        Sexo: 'X',
       },
       own
     );
@@ -137,7 +145,12 @@ describe('the sheet of an EPS', () => {
       Topes: '{"year":2}',
       'Semanas cotizadas': 'N/A',
       'Fecha de nacimiento': '**/**/1985',
-      'Tipo de documento': 'ME',
+    });
+    expect(answer.patient).toMatchObject({
+      documentType: 'custom',
+      payerDocumentType: 'ME',
+      sex: 'custom',
+      payerSex: 'X',
     });
     expect(answer.blankFields).toStrictEqual(['patient.email', 'details.specialAgreement', 'Red']);
     expect(answer.patient?.birthDate).toBeUndefined();
@@ -179,6 +192,7 @@ describe('the sheet of an EPS', () => {
       payerName: 'EPS Norte',
       affiliateType: 'custom',
       payerAffiliateType: 'UPC ADICIONAL ESPECIAL',
+      timeZone,
       checkedAt,
     });
     expect(eps.read({ Estado: ' ' }, own)).toMatchObject({ status: 'not_reported', blankFields: ['status'] });
@@ -187,6 +201,7 @@ describe('the sheet of an EPS', () => {
       status: 'not_found',
       payerCode: 'EPS017',
       payerName: 'EPS Norte',
+      timeZone,
       checkedAt,
     });
   });
@@ -210,7 +225,7 @@ describe('the sheet of an EPS', () => {
     expect(published).toContain('Only active and job_protected say that it covers them today.');
     expect(published).not.toContain('"null"');
     // @ts-expect-error The name of the payer is for the service to say.
-    expect(Value.Check(eps.schema, eps.read(sheet, { checkedAt }))).toBe(false);
+    expect(Value.Check(eps.schema, eps.read(sheet, { timeZone, checkedAt }))).toBe(false);
     // @ts-expect-error A code that Nube does not have.
     payerMapping(Affiliation, { status: { title: 'Estado', words: { X: 'approved' } } });
     // @ts-expect-error A field the answer does not have goes in `details`.
@@ -309,14 +324,28 @@ describe('the words of payers', () => {
 
   it('names a document as the Ministry does, also the permit that the register calls PT', () => {
     const table = payerMapping(PatientSummary, { documentType: 'Tipo', documentNumber: 'Número' });
-    const types = ['CC', 'Cédula de ciudadanía', 'PT', 'PASAPORTE', 'MC'];
-    expect(types.map((Tipo) => table.read({ Tipo }, {}).documentType)).toStrictEqual([
-      'CC',
-      'CC',
-      'PPT',
-      'PA',
-      'MC',
-    ]);
+    const types = {
+      CC: 'CC',
+      'C.C.': 'CC',
+      'Cédula de ciudadanía': 'CC',
+      'Registro civil de nacimiento': 'RC',
+      'NACIDO VIVO': 'CN',
+      'Menor sin identificación': 'MS',
+      'ADULTO SIN IDENTIFICAR': 'AS',
+      PT: 'PPT',
+      PASAPORTE: 'PA',
+      NIT: 'RUT',
+      MC: 'MC',
+      'Medicaid number': 'MA',
+    };
+    const documentOf = (Tipo: string) => sent(table.read({ Tipo }, {}));
+    expect(Object.keys(types).map(documentOf)).toStrictEqual(
+      Object.values(types).map((documentType) => ({ documentType }))
+    );
+    expect(documentOf('PASAPORTE DIPLOMÁTICO')).toStrictEqual({
+      documentType: 'custom',
+      payerDocumentType: 'PASAPORTE DIPLOMÁTICO',
+    });
     expect(table.read({ Número: '1eg4-te5-mk73' }, {}).documentNumber).toBe('1EG4TE5MK73');
     expect(table.read({ Número: '10****50' }, {})).toStrictEqual({ customFields: { Número: '10****50' } });
   });
@@ -379,6 +408,7 @@ describe('an authorization with its services', () => {
         },
       ],
       details: { copayMinor: 450_000 },
+      timeZone,
       checkedAt,
     });
     expect(Value.Errors(Authorization, sent(answer))).toStrictEqual([]);

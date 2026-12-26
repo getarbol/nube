@@ -109,7 +109,7 @@ const LIST_FIELDS = ['limit', 'startingAfter', 'endingBefore'] as const;
 
 /**
  * The input of a list: `limit`, `startingAfter`, `endingBefore` and its own filters. `id` is the kind of id of its
- * items.
+ * items. Filters that depend on each other are an object of yours, whose rule is kept: `ListQuery(VisitId, ColombianDocument)`.
  *
  * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
  * @example
@@ -121,15 +121,17 @@ export const ListQuery = <
 >(
   /** What `defineId` made for the items. */
   id: Id,
-  /** The list's own query fields, each optional. */
-  filters?: Filters,
+  /** The list's own query fields, each optional, or an object that has them. */
+  filters?: Filters | TObject<Filters>,
   /** The bounds of `limit`. */
   options: ListLimitOptions = {}
 ): TListQuery<ListIdSchema<Id> & TSchema, Filters> => {
-  const taken = LIST_FIELDS.find((field) => Object.hasOwn(filters ?? {}, field));
+  const whole = filters && Type.IsObject(filters) ? filters : undefined;
+  const fields = (whole ? whole.properties : filters) as Filters | undefined;
+  const taken = LIST_FIELDS.find((field) => Object.hasOwn(fields ?? {}, field));
   refuse(taken !== undefined, `ListQuery: "${taken}" is a list field. Name the filter for what it filters.`);
   const schema: TSchema = 'prefix' in id && 'schema' in id ? id.schema : (id as TSchema);
-  const query = Type.Object(
+  let query: TSchema = Type.Object(
     {
       limit: ListLimit(options),
       startingAfter: Type.Optional(
@@ -144,11 +146,14 @@ export const ListQuery = <
             'An item id. The page ends with the item before it: send the first id of a page for the previous.',
         })
       ),
-      ...filters,
+      ...fields,
     },
     { additionalProperties: false }
-  ) as unknown as TListQuery<ListIdSchema<Id> & TSchema, Filters>;
-  return query;
+  );
+  for (const { check, error } of whole && Type.IsRefine(whole) ? whole['~refine'] : []) {
+    query = Type.Refine(query, check, error);
+  }
+  return query as TListQuery<ListIdSchema<Id> & TSchema, Filters>;
 };
 
 /** The TypeBox type of a `List` of `Item`: always named, so `$id` is set. */

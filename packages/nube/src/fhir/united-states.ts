@@ -5,6 +5,7 @@ import type { Static } from 'typebox';
 import { UsDocumentType } from '../core/schemas/documents';
 import { IDENTIFIER_TYPES } from './code-systems';
 import type { Country } from './people';
+import type { Identifier } from './r4/index';
 
 /** Each state by the number that HL7 gives its driver's licenses, which is the federal one (FIPS). */
 const STATES =
@@ -17,8 +18,10 @@ const stateOf = (number: string): string | undefined =>
 interface DocumentRules {
   display: string;
   number: RegExp;
-  /** What the number is unique in. For a type that many authorities issue, what `issuer` says of one goes after it. */
-  system: string;
+  /** What it has, for whoever wrote it wrong. */
+  has: string;
+  /** What the number is unique in, when HL7 has a name for it. What `issuer` says goes after it. */
+  system?: string;
   /** What the system says of who issued it, or `undefined` for one it does not have. */
   issuer?: (code: string) => string | undefined;
 }
@@ -26,6 +29,7 @@ const DOCUMENTS: Record<UsDocumentType, DocumentRules> = {
   SS: {
     display: 'Social Security number',
     number: /^[0-9]{9}$/,
+    has: '9 digits',
     system: 'http://hl7.org/fhir/sid/us-ssn',
   },
   MC: {
@@ -33,17 +37,32 @@ const DOCUMENTS: Record<UsDocumentType, DocumentRules> = {
     // The letters leave out S, L, O, I, B and Z, which read as numbers.
     number:
       /^[1-9][AC-HJKMNP-RT-Y][0-9AC-HJKMNP-RT-Y][0-9][AC-HJKMNP-RT-Y][0-9AC-HJKMNP-RT-Y][0-9][AC-HJKMNP-RT-Y]{2}[0-9]{2}$/,
+    has: '11 letters and digits, and never an S, L, O, I, B or Z',
     system: 'http://hl7.org/fhir/sid/us-mbi',
+  },
+  // Each state writes its own, and HL7 has no system for them.
+  MA: {
+    display: 'Patient Medicaid number',
+    number: /^[0-9A-Z]{1,20}$/,
+    has: 'its state in issuedBy, such as CA',
+    issuer: stateNumber,
   },
   DL: {
     display: "Driver's license number",
     number: /^[0-9A-Z]{1,20}$/,
+    has: 'its state in issuedBy, such as CA',
     system: 'urn:oid:2.16.840.1.113883.4.3.',
     issuer: stateNumber,
+  },
+  PRC: {
+    display: 'Permanent Resident Card Number',
+    number: /^[0-9A-Z]{5,20}$/,
+    has: '5 to 20 letters and digits',
   },
   PPN: {
     display: 'Passport number',
     number: /^[0-9A-Z]{5,20}$/,
+    has: '5 to 20 letters and digits, and its country in issuedBy, such as USA',
     system: 'http://hl7.org/fhir/sid/passport-',
     issuer: (country) => (country.length === 3 ? country : undefined),
   },
@@ -63,7 +82,7 @@ export const UsDocument = Type.Refine(
         Type.String({
           pattern: '^[A-Z]{2,3}$',
           description:
-            'Who issued it. DL: the state, such as CA. PPN: the country, as three letters of ISO 3166-1, such as USA. Leave it out for the others.',
+            'Who issued it. DL and MA: the state, such as CA. PPN: the country, as three letters of ISO 3166-1, such as USA. Leave it out for the others.',
           examples: ['CA'],
         })
       ),
@@ -79,13 +98,19 @@ export const UsDocument = Type.Refine(
     const isIssued = issuer ? issuer(issuedBy ?? '') !== undefined : issuedBy === undefined;
     return isIssued && number.test(documentNumber);
   },
-  () =>
-    'must have a number of its type, and in issuedBy the state of a DL, the country of a PPN and nothing for the others'
+  ({ documentType }) => {
+    const { has, issuer } = DOCUMENTS[documentType];
+    return `A ${documentType} has ${has}${issuer ? '' : ', and no issuedBy'}.`;
+  }
 );
 /** A person's identity document in the United States, as an operation takes it. */
 export type UsDocument = Static<typeof UsDocument>;
 
-/** The United States, for `people.ts`. Each type of document has a `system` of its own. */
+/** The type an identifier says in its coding. */
+const codedType = ({ type }: Identifier): string | undefined =>
+  type?.coding?.find(({ system }) => system === IDENTIFIER_TYPES)?.code;
+
+/** The United States, for `people.ts`. A type with no `system` of its own is in its coding, and its state in `assigner`. */
 export const unitedStates: Country<UsDocument> = {
   payers: 'urn:oid:2.16.840.1.113883.6.300',
   providers: 'http://hl7.org/fhir/sid/us-npi',
@@ -94,17 +119,27 @@ export const unitedStates: Country<UsDocument> = {
     return {
       use: 'official',
       type: { coding: [{ system: IDENTIFIER_TYPES, code: documentType, display }] },
-      system: `${system}${issuer?.(issuedBy) ?? ''}`,
+      ...(system === undefined ? {} : { system: `${system}${issuer?.(issuedBy) ?? ''}` }),
       value: documentNumber,
+      ...(system === undefined && issuer ? { assigner: { display: issuedBy } } : {}),
     };
   },
-  readDocument({ system = '', value: documentNumber }) {
-    const documentType = UsDocumentType.enum.find((type) => system.startsWith(DOCUMENTS[type].system));
+  readDocument(identifier) {
+    const { system, value: documentNumber, assigner } = identifier;
+    const documentType = UsDocumentType.enum.find((type) => {
+      const known = DOCUMENTS[type].system;
+      return known === undefined ? codedType(identifier) === type : system?.startsWith(known);
+    });
     if (!documentType || documentNumber === undefined) {
       return undefined;
     }
-    const issuer = system.slice(DOCUMENTS[documentType].system.length);
-    const issuedBy = documentType === 'DL' ? stateOf(issuer) : issuer;
+    const issuer = system?.slice(DOCUMENTS[documentType].system?.length) ?? '';
+    const issuers: Partial<Record<UsDocumentType, string | undefined>> = {
+      MA: assigner?.display,
+      DL: stateOf(issuer),
+      PPN: issuer,
+    };
+    const issuedBy = issuers[documentType];
     return { documentType, documentNumber, ...(issuedBy ? { issuedBy } : {}) };
   },
 };

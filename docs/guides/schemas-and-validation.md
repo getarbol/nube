@@ -154,12 +154,15 @@ handler: ({ input }) => ({
 `Static<typeof Visit>` is a visit in your code, with `Temporal`, and `StaticEncode<typeof Visit>` the same one in JSON, with text. A handler may answer either, so what a
 store or a Durable Object holds goes out as it is.
 
-| You have                       | Write                                         |
-| ------------------------------ | --------------------------------------------- |
-| A `Date` of a database or SDK  | `row.createdAt.toTemporalInstant()`           |
-| A library that asks for `Date` | `new Date(instant.epochMilliseconds)`         |
-| A day in a time zone           | `Temporal.Now.plainDateISO('America/Bogota')` |
-| `from` and `to` in a list      | `ListQuery(VisitId, dateRange(Day))`          |
+| You have                       | Write                                          |
+| ------------------------------ | ---------------------------------------------- |
+| A `Date` of a database or SDK  | `row.createdAt.toTemporalInstant()`            |
+| A library that asks for `Date` | `new Date(instant.epochMilliseconds)`          |
+| A day in a time zone           | `Temporal.Now.plainDateISO('America/Bogota')`  |
+| An hour to show to somebody    | `instant.toZonedDateTimeISO('America/Bogota')` |
+| `from` and `to` in a list      | `ListQuery(VisitId, dateRange(Day))`           |
+
+An instant is always answered in UTC, with a `Z`, so two services never say one moment in two ways. When the hour of a place matters, a `TimeZone` goes beside it.
 
 Workers have it since the compatibility date `2026-12-01`. For an earlier one, Nube adds the flag.
 

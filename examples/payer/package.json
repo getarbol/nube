@@ -14,6 +14,7 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@arbol-ai/nube": "workspace:*"
+    "@arbol-ai/nube": "workspace:*",
+    "libphonenumber-js": "1.13.18"
   }
 }

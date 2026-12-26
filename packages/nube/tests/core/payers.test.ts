@@ -32,6 +32,7 @@ const affiliation: t.Static<typeof Affiliation> = {
   primaryProviderName: 'IPS Norte',
   validFrom: '2020-01-01',
   patient,
+  timeZone: 'America/Bogota',
   checkedAt: '2026-12-26T15:00:00Z',
   details: { contributedWeeks: 412 },
   customFields: { 'Zona de atención': 'Urbana' },
@@ -58,11 +59,17 @@ const authorization: t.Static<typeof Authorization> = {
     { payerServiceCode: 'A7', status: 'used', payerStatus: 'ATENDIDO' },
   ],
   patient,
+  timeZone: 'America/Bogota',
   checkedAt: '2026-12-26T15:00:00Z',
   details: { copayMinor: 450_000, currency: 'COP' },
 };
 /** What a payer that says the least answers. */
-const least = { payerName: 'EPS Norte', status: 'not_reported', checkedAt: '2026-12-26T15:00:00Z' };
+const least = {
+  payerName: 'EPS Norte',
+  status: 'not_reported',
+  timeZone: 'America/Bogota',
+  checkedAt: '2026-12-26T15:00:00Z',
+};
 
 describe('what a payer answers', () => {
   it('has one shape, whatever the payer says and whatever it does not', () => {
@@ -82,6 +89,7 @@ describe('what a payer answers', () => {
     }
     expect(Value.Check(Affiliation, { ...affiliation, contributedWeeks: 412 })).toBe(false);
     expect(Value.Check(Affiliation, { ...affiliation, status: 'ACTIVO' })).toBe(false);
+    expect(Value.Check(Affiliation, { ...affiliation, timeZone: 'GMT-5 Bogotá' })).toBe(false);
     expect(Value.Check(Authorization, { ...authorization, status: 'GENERADA' })).toBe(false);
   });
 
@@ -97,6 +105,7 @@ describe('what a payer answers', () => {
       plan: 'PPO',
       contractNumber: 'W123456789',
       patient: { ...patient, documentType: 'MC', documentNumber: '1EG4TE5MK73' },
+      timeZone: 'America/New_York',
       checkedAt: '2026-12-26T15:00:00Z',
     };
     expect(Value.Errors(Affiliation, covered)).toStrictEqual([]);
@@ -115,7 +124,7 @@ describe('what a payer answers', () => {
   });
 
   it('answers an agent in full: one person’s affiliation, and their authorizations page by page', () => {
-    const list = ListQuery(Authorization.properties.id, ColombianDocument.properties);
+    const list = ListQuery(Authorization.properties.id, ColombianDocument);
     expect(toolOutputFaults(toolOutputSchema(Affiliation), toolInputSchema(ColombianDocument))).toStrictEqual(
       []
     );
