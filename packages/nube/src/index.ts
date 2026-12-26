@@ -86,8 +86,22 @@ export type {
   TList,
   TListQuery,
 } from './core/schemas/pagination';
-export { payerFields, payerStatuses } from './core/schemas/payer-words';
-export type { PayerField, PayerStatusWord } from './core/schemas/payer-words';
+export { DocumentNumber, DocumentType } from './core/schemas/documents';
+export {
+  AffiliateType,
+  AffiliationStatus,
+  AuthorizationStatus,
+  HealthRegime,
+  Sex,
+} from './core/schemas/payer-codes';
+export { payerMapping, readDay } from './core/schemas/payer-mapping';
+export type {
+  PayerDetail,
+  PayerField,
+  PayerFields,
+  PayerMapping,
+  PayerTable,
+} from './core/schemas/payer-mapping';
 export { Affiliation, Authorization, AuthorizedService, PatientSummary } from './core/schemas/payers';
 export { Attachment } from './core/http/attachment';
 export type { BinaryBody, BodyFailure } from './core/http/binary';

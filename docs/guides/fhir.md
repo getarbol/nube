@@ -243,148 +243,208 @@ the same fields for every payer:
 {
   "object": "affiliation",
   "status": "active",
+  "payerStatus": "ACTIVO",
   "payerCode": "EPS017",
   "payerName": "EPS Famisanar",
-  "payerStatus": "ACTIVO",
-  "regime": "Contributivo",
-  "affiliateType": "Cotizante",
+  "regime": "contributory",
+  "payerRegime": "CONTRIBUTIVO",
+  "affiliateType": "contributor",
+  "payerAffiliateType": "COTIZANTE",
   "category": "A",
-  "plan": null,
-  "contractNumber": null,
   "primaryProviderName": "IPS Norte",
   "validFrom": "2020-01-01",
-  "validTo": null,
   "patient": {
     "documentType": "CC",
     "documentNumber": "1020304050",
     "fullName": "ANA MARIA ROJAS DIAZ",
-    "…": null
+    "phone": "+573001234567"
   },
-  "checkedAt": "2026-12-26T15:00:00Z",
-  "details": { "contributedWeeks": 412, "specialAgreement": null },
-  "otherFields": {}
+  "details": { "contributedWeeks": 412 },
+  "blankFields": ["details.specialAgreement"],
+  "checkedAt": "2026-12-26T15:00:00Z"
 }
 ```
 
-| The question                          | Its `output`          | When there is none                                                     |
-| ------------------------------------- | --------------------- | ---------------------------------------------------------------------- |
-| Does this payer cover the person?     | `Affiliation`         | `status: 'not_found'`, which says nothing of another payer             |
-| What did it authorize for the person? | `List(Authorization)` | An empty list, as [every other list](database.md)                      |
-| Anything else a portal answers        | An object of your own | Its own `status`, with `object`, `checkedAt` and the rest as these two |
+| The question                          | Its `output`          | Its permission                    | When there is none                                                     |
+| ------------------------------------- | --------------------- | --------------------------------- | ---------------------------------------------------------------------- |
+| Does this payer cover the person?     | `Affiliation`         | `<namespace>:affiliations:read`   | `status: 'not_found'`, which says nothing of another payer             |
+| What did it authorize for the person? | `List(Authorization)` | `<namespace>:authorizations:read` | An empty list, as [every other list](database.md)                      |
+| Anything else a portal answers        | An object of your own | The plural of its `object`        | Its own `status`, with `object`, `checkedAt` and the rest as these two |
 
-- `status` is the one field to read. It is `null` when what the payer says does not settle it, and `payerStatus` always has the payer's own word.
-- A field the payer leaves blank is `null`. None is made up.
+The permission is the plural of `object` and the verb, so whoever reads one answer knows which permission gives it, whatever the payer.
+
+- **A word is a code, with the word beside it.** `status` is the one to compare, and `payerStatus` is what the portal says. So are `regime` and
+  `affiliateType`.
+- **Nothing is `null`.** A field the payer does not show is not there. One it shows and leaves blank is named in `blankFields`.
+- **Nothing is made up, and nothing is lost.** What only one payer says has a name in `details`. What nobody has named yet is in `customFields`.
 - A person with several contracts has the one in force in the fields, and the others in `details`.
 
+### Map a payer
+
+One table says where the portal shows each field. It is the only place that knows the portal's titles and words:
+
 ```ts
-// routes/v1/authorizations/index.get.ts
-import { Authorization, defineHandler, List, ListQuery, sliceList } from '@arbol-ai/nube';
+// lib/affiliation.ts
+import { Affiliation, PatientSummary, payerMapping, readDay, t } from '@arbol-ai/nube';
+import { readPhone } from '@arbol-ai/nube/phone';
+
+export const affiliation = payerMapping(Affiliation, {
+  status: 'Estado',
+  regime: 'Régimen',
+  affiliateType: 'Tipo de afiliado',
+  category: 'Categoría',
+  primaryProviderName: 'IPS primaria',
+  validFrom: { title: 'Fecha de afiliación', read: readDay('DD/MM/YYYY') },
+  patient: payerMapping(PatientSummary, {
+    documentType: 'Tipo de documento',
+    documentNumber: 'Número de documento',
+    fullName: 'Nombre',
+    phone: { title: 'Teléfono', read: readPhone('CO') },
+  }),
+  details: {
+    contributedWeeks: {
+      title: 'Semanas cotizadas',
+      description: 'Weeks the person has paid for.',
+      schema: t.Integer({ minimum: 0 }),
+      read: Number,
+    },
+    specialAgreement: { title: 'Convenio especial', description: 'The agreement the person is in.' },
+  },
+});
+```
+
+`affiliation.schema` is the `output` of the operation, with each detail by its name and its type. `affiliation.read` takes what the portal shows, by its
+titles, and what the service knows on its own:
+
+```ts
+// routes/v1/affiliations/lookup.get.ts
+import { defineHandler } from '@arbol-ai/nube';
 import { ColombianDocument } from '@arbol-ai/nube/fhir';
 
 import { Scope } from '#auth';
-import { readAuthorizations } from '#lib/portal';
+import { affiliation } from '#lib/affiliation';
+import { readSheet } from '#lib/portal';
 
 export default defineHandler({
-  description: 'List what the payer has authorized for a person.',
-  permissions: [Scope.AUTHORIZATIONS_READ],
-  mcp: 'authorizations_list',
+  description: 'Say whether the payer covers a person.',
+  permissions: [Scope.AFFILIATIONS_READ],
+  mcp: 'affiliations_lookup',
   openapi: true,
-  input: ListQuery(Authorization.properties.id, ColombianDocument.properties),
-  output: List(Authorization),
-  handler: async ({ input }) => sliceList(await readAuthorizations(input), input),
+  input: ColombianDocument,
+  output: affiliation.schema,
+  handler: async ({ input }) => {
+    const sheet = await readSheet(input);
+    const own = { payerCode: 'EPS017', payerName: 'EPS Famisanar', checkedAt: new Date().toISOString() };
+    return sheet ? affiliation.read(sheet, own) : affiliation.read({}, { ...own, status: 'not_found' });
+  },
 });
 ```
 
-`readAuthorizations` is the one file that knows the portal. An answer that is not about the person is an error,
-never a `status`: `UPSTREAM_UNAVAILABLE` for a portal that did not answer, and an error of your own for one that asks for more, such as which
-site to look in.
+| The portal                                    | The answer                                                            |
+| --------------------------------------------- | --------------------------------------------------------------------- |
+| Says a word that Nube knows, `COTIZANTE`      | `affiliateType: 'contributor'`, and `payerAffiliateType: 'COTIZANTE'` |
+| Says one that nobody has mapped, `REACTIVADO` | `status: 'custom'`, and `payerStatus: 'REACTIVADO'`                   |
+| Leaves a field blank                          | Its name in `blankFields`                                             |
+| Shows a field that is not in the table        | `customFields`, as text, under the title it has there                 |
+| Writes `N/A` where a number or a day goes     | `customFields`, with that text, and no number made up                 |
+
+`customFields` and `custom` are for the day a portal changes, not for a field you know. Log their titles, never their values, and add each to the
+table: a word in `words`, and a field in `details`. It moves to a field of its own when three payers give it, so the common part stays small.
+
+An authorization has a table for itself and one for each row of its services: `services: rows.map((row) => service.read(row, {}))`. An answer that is
+not about the person is an error, never a `status`: `UPSTREAM_UNAVAILABLE` for a portal that did not answer, and an error of your own for one that
+asks for more, such as which site to look in.
 
 ### Say what each status means
 
-Each payer has its own words, and two that look alike may say different things. Write them once, each with its `status` and with what it means:
+Two words that say different things have two codes. Nube has the words that payers share, in Spanish and in English, whatever their capitals and
+accents, and `ANULADA` is `ANULADO`:
+
+| `status` of an `Authorization` | A payer says             | What it means                                                   |
+| ------------------------------ | ------------------------ | --------------------------------------------------------------- |
+| `requested`                    | Solicitada, radicada     | Asked for, and not looked at yet                                |
+| `in_review`                    | En proceso de auditoría  | Under review, and not approved                                  |
+| `approved`                     | Aprobada, autorizado     | Approved as asked for                                           |
+| `partially_approved`           | Aprobada parcialmente    | Approved for less                                               |
+| `modified`                     | Modificada               | Approved for something else                                     |
+| `denied`                       | Negada                   | The payer said no                                               |
+| `not_required`                 | No requiere autorización | The service needs none                                          |
+| `by_agreement`                 | Por convenio             | Under the agreement of the payer with the clinic                |
+| `issued`                       | Generada                 | Issued for the person, and not delivered yet                    |
+| `directed`                     | Direccionada             | Sent to the clinic that will give the care                      |
+| `processed`                    | Tramitado                | The payer finished with it. It does not say that it approved it |
+| `delivered`                    | Entregada                | Delivered. It does not say that the care was given              |
+| `valid`                        | Vigente                  | Within its dates                                                |
+| `available`                    | Disponible               | Not used yet                                                    |
+| `used`                         | Atendido                 | The care was given                                              |
+| `paid`                         | Pagada                   | Paid. It does not say how much the person paid                  |
+| `expired`                      | Vencida                  | Its time is over                                                |
+| `voided`                       | Anulada                  | Annulled, often because another took its place                  |
+| `cancelled`                    | Cancelada                | Cancelled before it was used                                    |
+| `custom`                       | Any other word           | Read `payerStatus`                                              |
+| `not_reported`                 | Nothing                  | The payer shows no status                                       |
+
+| `status` of an `Affiliation` | A payer says                             | Covers the person today |
+| ---------------------------- | ---------------------------------------- | ----------------------- |
+| `active`                     | Activo, vigente, habilitado, `AC`        | Yes                     |
+| `job_protected`              | Protección laboral, `PL`                 | Yes, for a time         |
+| `suspended`                  | Suspendido                               | No                      |
+| `suspended_for_payment`      | Suspensión por mora, `SM`                | No                      |
+| `suspended_for_documents`    | Suspensión por falta de documentos, `SD` | No                      |
+| `inactive`                   | Inactivo, no vigente, inhabilitado       | No                      |
+| `withdrawn`                  | Retirado, `RE`                           | No                      |
+| `disenrolled`                | Desafiliado                              | No                      |
+| `transferred`                | Trasladado                               | No, another payer does  |
+| `multi_enrolled`             | Multiafiliado                            | Not settled             |
+| `cancelled`                  | Cancelado                                | No                      |
+| `deceased`                   | Fallecido, `AF`                          | No                      |
+| `not_found`                  | Nobody with that document                | Not by this payer       |
+| `custom`                     | Any other word                           | Read `payerStatus`      |
+| `not_reported`               | Nothing                                  | The payer does not say  |
+
+The codes with two letters are those of [Colombia's register](https://normograma.supersalud.gov.co/compilacion/docs/resolucion_adres_0762_2023.htm), BDUA, and so
+are those of `affiliateType`: `contributor` (cotizante, `C`), `head_of_household` (cabeza de familia, `F`), `subscriber` (titular), `beneficiary` (`B`) and
+`additional` (`A`). No rule of Colombia lists the statuses of an authorization, so theirs are the words that portals show, with the
+decisions of [Da Vinci PAS](https://hl7.org/fhir/us/davinci-pas/) for the United States.
+
+A payer that uses a word in its own way says so in its table, and what it means there reaches whoever reads the API:
 
 ```ts
-// lib/statuses.ts
-import { payerStatuses } from '@arbol-ai/nube';
-
-export const statuses = payerStatuses({
-  GENERADA: { status: 'approved', meaning: 'issued for the person, and not delivered yet.' },
-  ENTREGADA: { status: 'approved', meaning: 'delivered. It does not say that the care was given.' },
-  'EN PROCESO DE AUDITORIA': { status: 'pending', meaning: 'still under review.' },
-  ANULADA: { status: 'cancelled', meaning: 'no longer good, often because another took its place.' },
-});
+status: {
+  title: 'Estado',
+  words: { 'NO AFILIADO': 'not_found' },
+  description: 'VIGENTE covers the person until the end of the month.',
+},
 ```
-
-`statuses.read('GENERADA')` answers `{ status: 'approved', payerStatus: 'GENERADA' }`, and `statuses.schema` is a `payerStatus` whose description
-has every word with its meaning, for people and agents alike.
-
-| `status` of an `Authorization` | The payer says                                               |
-| ------------------------------ | ------------------------------------------------------------ |
-| `approved`                     | It issued it, and nothing against using it                   |
-| `partial`                      | The same, for less than what was asked for                   |
-| `denied`                       | No                                                           |
-| `pending`                      | It has not decided                                           |
-| `cancelled`                    | It was annulled                                              |
-| `used`                         | The care was given                                           |
-| `expired`                      | Its time is over                                             |
-| `null`                         | A word that does not settle it, or one nobody has mapped yet |
-
-A word that is not in the table is never taken for another: its `status` is `null` and `payerStatus` keeps it. Log it when `statuses.has` says no, so that
-somebody finds out what it means and adds it.
 
 ### Keep the payer's own codes apart
 
 A payer may have a code of its own for a service, and it may look like one of the country: `8902011` is not `890201`. So each has its field:
 
-| The payer shows                      | `serviceCode` | `serviceCodeSystem` | `payerServiceCode` |
-| ------------------------------------ | ------------- | ------------------- | ------------------ |
-| The code of the country alone        | `890201`      | `cups`              | `null`             |
-| Its own code, and nobody knows which | `null`        | `null`              | `CE-01`            |
-| Its own code, once somebody confirms | `890201`      | `cups`              | `CE-01`            |
+| The payer shows                      | The service in the answer                                                         |
+| ------------------------------------ | --------------------------------------------------------------------------------- |
+| The code of the country alone        | `serviceCode: '890201'`, `serviceCodeSystem: 'cups'`                              |
+| Its own code, and nobody knows which | `payerServiceCode: 'CE-01'`, and no `serviceCode`                                 |
+| Its own code, once somebody confirms | `serviceCode: '890201'`, `serviceCodeSystem: 'cups'`, `payerServiceCode: 'CE-01'` |
 
 Compare `serviceCode` alone. Never make one by cutting or completing the payer's: whoever books with it would book another service. Keep the pairs that
 somebody confirmed in a table of your service.
 
-### Keep every field the portal shows
+### Days and phone numbers
 
-A portal shows more than these fields, and each shows other things. Give each one a name, once:
+A day is `YYYY-MM-DD` and a phone number is E.164, `+573001234567`, whatever the portal writes:
 
-```ts
-// lib/details.ts
-import { payerFields, t } from '@arbol-ai/nube';
+| The portal writes | Read it with              | It answers      |
+| ----------------- | ------------------------- | --------------- |
+| `21/03/1985`      | `readDay('DD/MM/YYYY')`   | `1985-03-21`    |
+| `03/21/1985`      | `readDay('MM/DD/YYYY')`   | `1985-03-21`    |
+| `300 123 4567`    | `readPhone('CO')`         | `+573001234567` |
+| `(212) 555-0123`  | `readPhone('US')`         | `+12125550123`  |
+| `1.020.304.050`   | Nothing: `documentNumber` | `1020304050`    |
 
-export const details = payerFields({
-  contributedWeeks: {
-    title: 'Semanas cotizadas',
-    description: 'Weeks the person has paid for.',
-    schema: t.Integer({ minimum: 0 }),
-    read: Number,
-  },
-  specialAgreement: { title: 'Convenio especial', description: 'The agreement the person is in.' },
-});
-```
-
-`details.read(page, ['Estado', 'Plan'])` answers what the portal showed, by its titles, but for those that already have a field of the answer:
-
-| The portal                       | Goes in                                                                         |
-| -------------------------------- | ------------------------------------------------------------------------------- |
-| Shows a field you named          | `details`, by your name and with its type                                       |
-| Leaves it blank                  | `details`, as `null`                                                            |
-| Adds a field nobody has named    | `otherFields`, as text, under the title it has there                            |
-| Writes `N/A` where a number goes | `otherFields`, and `null` in `details`: the text is kept, and no number made up |
-
-So nothing is lost, and nothing without a name is among what has one. When `otherFields` is not empty, log its titles, never its values, and name them.
-
-A service publishes the fields and the statuses it has, and the rest of the object stays the same for everybody:
-
-```ts
-const FamisanarAffiliation = t.Object(
-  { ...Affiliation.properties, payerStatus: statuses.schema, details: details.schema },
-  { $id: 'Affiliation', additionalProperties: false }
-);
-```
-
-A fact moves from `details` to a field of its own when three payers give it. So the common part stays small, whatever each portal shows.
+`readPhone` is of `@arbol-ai/nube/phone` and needs `libphonenumber-js`, which has the rules of every country. A text that is no day or no phone number, such as an old
+number of seven digits or one with asterisks, goes to `customFields` as it came. `documentType` has the
+[codes of each country](#the-documents-of-each-country), and Nube reads `Cédula de ciudadanía` as `CC`.
 
 ## Give one to an agent
 

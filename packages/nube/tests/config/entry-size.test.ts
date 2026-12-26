@@ -36,6 +36,9 @@ it.each([
   ['fhir', 'Diagnosis', 10_000],
   ['fhir', 'Patient', 30_000],
   ['schemas', 'Uuid', 5000],
+  ['schemas', 'AffiliationStatus', 8000],
+  ['schemas', 'payerMapping', 65_000],
+  ['schemas', 'List', 7000],
 ])('%s: a bundle that uses %s alone has at most %i characters', async (entry, name, most) => {
   const size = await sizeOf(entry, name);
   expect(size).toBeGreaterThan(50);

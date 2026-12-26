@@ -19,39 +19,26 @@ const ana: Patient = {
 const said = {
   payerCode: 'EPS010',
   payerName: 'EPS SURA',
-  patient: null,
   checkedAt: '2026-12-26T10:00:00.000Z',
-  otherFields: {},
 };
 const affiliation: Affiliation = {
   ...said,
   object: 'affiliation',
   status: 'active',
-  payerStatus: null,
-  regime: null,
-  affiliateType: null,
-  category: null,
-  plan: null,
-  contractNumber: null,
-  primaryProviderName: null,
-  validFrom: null,
-  validTo: null,
-  details: {},
+  payerStatus: 'ACTIVO',
 };
 const authorization: Authorization = {
   ...said,
   id: '158203344',
   object: 'authorization',
-  status: 'approved',
+  status: 'issued',
   payerStatus: 'GENERADA',
   authorizationNumber: '158203344',
   issuedOn: '2026-12-20',
-  expiresOn: null,
   services: [
     {
       serviceCode: '890201',
       serviceCodeSystem: 'cups',
-      payerServiceCode: null,
       serviceName: 'Consulta',
       quantity: 1,
     },
