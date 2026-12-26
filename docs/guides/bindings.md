@@ -351,7 +351,8 @@ To let a Preview use production's data, declare the same binding in it: [Choose 
 A binding to one of the Worker's own classes always targets the deployed Worker, even from its own Preview. So
 in a Preview Nube takes those classes from the Worker's own exports and hands them over under the same names in
 `env`, to handlers, `context.ts`, scheduled work and `this.env` of your own classes. It needs `compatibilityDate`
-2025-11-17 or later.
+2025-11-17 or later. A Preview that states the binding itself uses production's object:
+[Use production's object](staging.md#use-productions-object).
 
 ## Bindings from files
 
