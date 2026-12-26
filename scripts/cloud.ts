@@ -83,6 +83,7 @@ const buildExample = (example: string): void => {
     "worker: 'payer'": "worker: 'nube-payer'",
     "name: 'clinic-": "name: 'nube-clinic-",
   });
+  cpSync(resolve('examples/tsconfig.json'), join(EXAMPLES, 'tsconfig.json'));
   const { devDependencies } = JSON.parse(readFileSync(resolve('package.json'), 'utf-8'));
   writeFileSync(
     join(EXAMPLES, 'package.json'),
