@@ -7,7 +7,7 @@
 export const checkNode = (version: string = process.version, temporal = 'Temporal' in globalThis): void => {
   if (!temporal) {
     throw new TypeError(
-      `Nube builds on Node.js 26.12 or later, and this is ${version}. Write 26.15.1 in a .node-version file beside nube.config.ts: Cloudflare's Workers Builds runs that one, and Node.js 24 without the file.`
+      `Nube needs Node.js 26.12 or later, and this is ${version}. Write 26.15.1 in .node-version, beside nube.config.ts: Cloudflare builds on that one.`
     );
   }
 };
