@@ -41,8 +41,8 @@ Then what the branch writes, sends or deletes is real, for every organization in
 
 ### Use production's object
 
-A Preview's Durable Objects are its own and start empty. When only one can exist, such as the session of a payer's portal that
-admits one at a time, state the binding in the Preview and it uses production's:
+A Preview's Durable Objects are its own and start empty. When the branch has to use the one that is running, such as the session of a
+payer's portal, state the binding in the Preview and it uses production's:
 
 ```ts
 environments: {
@@ -52,7 +52,32 @@ environments: {
 },
 ```
 
-The routes run the branch's code and the object runs production's, so a change to `durable-objects/` is not tried there.
+The routes run the branch's code and the object runs production's, so a change to `durable-objects/` is not tried there. Let what the
+object answers only grow, and a branch works in its Preview before production has it.
+
+### Try a container
+
+Cloudflare deploys no container with `schedulingPolicy: 'durable-object'` to a Preview. Give it a named environment, a whole Worker
+that a person puts up and takes down, since a container costs money while it runs:
+
+```ts
+environments: {
+  dev: {
+    containers: [devPortal],
+    exports: { Portal: exports.durableObject({ storage: 'sqlite', container: devPortal }) },
+    env: { DATABASE },
+  },
+},
+```
+
+```sh
+vp build --mode dev && cf deploy --prebuilt --mode dev
+cf workers delete payer-dev --delete-containers
+```
+
+- **Give the container a name of its own**, `payer-dev-portal`: with production's, the deployment would replace it.
+- **Never deploy it from the Workers Builds of production's Worker.** They
+  [put it on production](https://developers.cloudflare.com/containers/guides/deploy/), whatever the mode says.
 
 A Preview runs no cron, consumes no queue and has no Workflow. To exercise those, declare a named environment such as
 `staging`, which is a whole Worker.
