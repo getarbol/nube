@@ -131,6 +131,32 @@ describe('the facts of a source as a resource', () => {
     expect(Value.Check(Observation, observation)).toBe(true);
   });
 
+  it('takes a list item by item', () => {
+    const request = resourceFrom(
+      ServiceRequest,
+      {
+        status: 'active',
+        intent: 'order',
+        subject,
+        requester: [{ reference: 'Practitioner/1' }, { reference: 'Practitioner/2' }],
+        note: ['Fasting', { author: 'Dr. Ruiz' }],
+      },
+      FROM
+    );
+    expect(request).toMatchObject({
+      requester: { reference: 'Practitioner/1' },
+      note: [{ text: 'Fasting' }, { authorString: 'Dr. Ruiz', _text: ABSENT }],
+      extension: [
+        { url: 'https://acme.example/fhir/requester', valueReference: { reference: 'Practitioner/2' } },
+      ],
+    });
+    expect(resourceFrom(Patient, { telecom: ['3001234567', { system: 'phone' }] }, FROM)).toStrictEqual({
+      resourceType: 'Patient',
+      telecom: [{ system: 'phone' }],
+      extension: [{ url: 'https://acme.example/fhir/telecom', valueString: '3001234567' }],
+    });
+  });
+
   it('says in its place what FHIR requires and the source did not say', () => {
     const coverage = resourceFrom(Coverage, { status: 'Activo', beneficiary: subject, payor: [] }, FROM);
     expect(coverage).toStrictEqual({

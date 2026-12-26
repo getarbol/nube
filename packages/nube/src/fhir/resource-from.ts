@@ -180,14 +180,32 @@ const inFields = (
   // One fact has each field, and one field each choice: `valueQuantity` leaves no room for a `valueString`.
   const isFree = (field: string): boolean =>
     [field, ...choices.filter((names) => names.includes(field)).flat()].every((name) => !(name in fields));
-  for (const [name, fact] of Object.entries(facts)) {
+  const keep = (name: string, fact: unknown): void => {
     const place = placed(properties, [name, fact], fit);
     if (place && isFree(place[0])) {
       const [field, fitted] = place;
       fields[field] = fitted;
-    } else {
-      added.push(...extensionsOf(`${extensionUrl}${encodeURIComponent(name)}`, fact));
+      return;
     }
+    const { items: kept } = shapeOf(properties[name] ?? {});
+    if (!Array.isArray(fact) || !properties[name]) {
+      added.push(...extensionsOf(`${extensionUrl}${encodeURIComponent(name)}`, fact));
+    } else if (kept) {
+      // Of a list, what fits stays in it.
+      const fitted = fact.map((one) => fit(kept, one));
+      const others = fact.filter((_, index) => fitted[index] === undefined);
+      if (others.length < fact.length) {
+        fields[name] = fitted.filter((one) => one !== undefined);
+      }
+      added.push(...extensionsOf(`${extensionUrl}${encodeURIComponent(name)}`, others));
+    } else {
+      for (const one of fact) {
+        keep(name, one);
+      }
+    }
+  };
+  for (const [name, fact] of Object.entries(facts)) {
+    keep(name, fact);
   }
   const { extension = [] } = fields as { extension?: readonly Extension[] };
   return added.length > 0 ? { ...fields, extension: [...extension, ...added] } : fields;
