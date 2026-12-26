@@ -16,6 +16,7 @@ workflow process-lab-request › keep the result  failed  19 ms
 TypeError: Cannot read properties of undefined (reading 'unit')
     at routes/…/process-lab-request.ts:41:27
 queue clinic-notifications  ok  4 ms
+send usage lab_requests 1  ok  6 ms
 cron 0 7 * * *  ok  5 ms
 tools/call get_patient  ok  4 ms
 GET /api/v1/service-requests/{serviceRequestId}/report  409 REPORT_NOT_READY  8 ms
@@ -78,6 +79,7 @@ POST /api/v1/service-requests       the invocation, named by its route, never by
 | A queue                   | `queue <name>` for each batch                                                |
 | A Workflow                | `workflow <file>`, and `step <name>` for each attempt of each step           |
 | An email                  | `email`                                                                      |
+| [Usage](metering.md)      | `send usage` for each batch, or `queue usage` when a queue holds it first    |
 
 The span of a request, of each tool call and of each task carries `service.name`, `operation.name`, `nube.surface`,
 `organization.id`, `request.id`, `nube.outcome` and, for a failure, its code as `error.type`: the status, for a route

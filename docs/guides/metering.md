@@ -63,7 +63,8 @@ compile. Declare the key as a secret, `OPENMETER_API_KEY: bindings.secret()` in 
 enabled: (env) => env.ENVIRONMENT === 'production',
 ```
 
-While it is off, nothing is sent and `check` allows every call.
+While it is off, nothing is sent and `check` allows every call. A Preview meters like production unless you say this, so one that has the
+provider's production key bills what you try in it.
 
 ### Durable delivery: a queue
 
@@ -85,6 +86,25 @@ yourself; Nube keeps it as it is.
 
 A Worker composed by hand passes `meter: { ...defineMeter(…), queue: { binding, name } }` to the builder and
 consumes the queue with `deliverUsage(batch, env, meter)` from `@arbol-ai/nube/meter`.
+
+## Check that usage was sent
+
+Each batch leaves a trace of its own, whether it arrived or not:
+
+| Where                                     | What to look for                                                                                                                        |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `vp dev`                                  | A line for each batch: `send usage lookups 3  ok  12 ms`, or `failed` with the error under it                                           |
+| [Traces](observability.md), on Cloudflare | The span `send usage` in the call's own trace. With a queue, `queue usage` there, and `send usage` in the trace of `queue <name>-usage` |
+| [Issues](observability.md#in-production)  | `nube.meter.delivery_failed` or `nube.meter.enqueue_failed`, with the events' `ids`: set a monitor on them                              |
+| Queues, on Cloudflare                     | A backlog in `<name>-usage` that does not go down, or any message in `<name>-usage-dlq`: usage the provider never took                  |
+| The billing provider                      | The same `id` on its side                                                                                                               |
+
+The span says what it carried: `usage.events` is how many events it was given, `usage.sent` how many went after `onEvent`, `usage.lookups` the
+units of that feature, and `nube.outcome` is `success` or `failure`. So the units a Worker sent in a day are a query in Traces: the
+sum of `usage.lookups` over the spans named `send usage` whose outcome is `success`. Compare it with the provider's own report.
+
+`success` means that `send` returned. Make it throw when the provider refuses, as every example here does: a `send` that ignores
+the response's status hides the failure from all of the above, and the queue forgets the batch.
 
 ## Declare what a call uses
 
@@ -420,12 +440,11 @@ before trusting a provider with it:
 
 1. **In tests**, pass a `send` that keeps each batch and assert the events: their `type`, `subject` and
    `data.value`. Nube's own tests do exactly this.
-2. **Locally**, `vp dev` runs the meter in the same server. Point `send` at a provider on `http://localhost:…`, or
-   log each batch in `send`.
+2. **Locally**, `vp dev` runs the meter and its queue in the same server, and prints [a line for each
+   batch](#check-that-usage-was-sent). Point `send` at a provider on `http://localhost:…`.
 3. **Before production**, send to the provider's sandbox or test mode first and compare its usage with the
    capture records by `id`.
-4. **Failures**: a `nube.meter.delivery_failed` log names the events' ids; with a queue, a batch in
-   `<name>-usage-dlq` is usage the provider never took. Fix the cause and send it again.
+4. **After a failure**, fix the cause and [send the batch again](#delivery-guarantees), with the same ids.
 
 ## Types
 

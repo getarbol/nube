@@ -10,7 +10,7 @@ import type { Result } from '../errors/result';
 import type { Principal } from '../identity/admission';
 import { ProjectError, isRecord } from '../internal/checks';
 import { delay, untilAborted } from '../internal/wait';
-import { logFailure, switchedOn } from '../observability/telemetry';
+import { annotateSpan, inSpan, logFailure, showFinished, switchedOn } from '../observability/telemetry';
 import type { BackgroundContext, LogFields } from '../observability/telemetry';
 import { timeOrderedUuid } from '../schemas/ids';
 import type { ExecutionCall } from './execution';
@@ -420,12 +420,56 @@ const buildUsage = (application: MeterApplication<unknown>, metered: MeteredCall
   return events;
 };
 
-/** Hands usage events to `send` in one batch, each through `onEvent` first; rejects when `send` does. */
+/** The units a batch holds of each feature: `{ lookups: 3, ai_tokens: 1520 }`. */
+const unitsOf = (events: readonly UsageEvent<string>[]): Record<string, number> => {
+  const units: Record<string, number> = {};
+  for (const { type, data } of events) {
+    units[type] = (units[type] ?? 0) + data.value;
+  }
+  return units;
+};
+
+/** One hand-over of usage: what it is called, what it carries, what does it and how its failure is logged. */
+interface HandOver {
+  step: 'queue usage' | 'send usage';
+  events: readonly UsageEvent<string>[];
+  /** Hands the events over and answers how many went. */
+  work: () => Promise<number>;
+  failure: { event: string; fields: LogFields };
+}
+
+/**
+ * Hands usage over in a span that says how much of each feature it carried, with a line under `vp dev`:
+ * `send usage lookups 3  ok  12 ms`. Answers whether it went; what fails is logged.
+ */
+const handOver = async ({ step, events, work, failure }: HandOver): Promise<boolean> => {
+  const startedAt = performance.now();
+  const units = Object.entries(unitsOf(events));
+  const handed = async () => {
+    try {
+      annotateSpan({ attributes: { 'usage.sent': await work(), 'nube.outcome': 'success' } });
+      return true;
+    } catch (error) {
+      annotateSpan({ attributes: { 'usage.sent': 0, 'nube.outcome': 'failure' }, error: failure.event });
+      logFailure(failure.event, failure.fields, error);
+      return false;
+    }
+  };
+  const went = await inSpan(step, handed, {
+    'usage.events': events.length,
+    ...Object.fromEntries(units.map(([feature, value]) => [`usage.${feature}`, value])),
+  });
+  const carried = units.map(([feature, value]) => `${feature} ${value}`).join(', ');
+  showFinished(`${step} ${carried}`, went ? 'ok' : 'failed', startedAt);
+  return went;
+};
+
+/** Hands usage events to `send` in one batch, each through `onEvent` first, and answers how many; rejects when `send` does. */
 const forward = async <E>(
   meter: Pick<MeterConfig<E>, 'onEvent' | 'send'>,
   env: E,
   events: readonly UsageEvent<string>[]
-): Promise<void> => {
+): Promise<number> => {
   const outgoing: UsageEvent<string>[] = [];
   for (const event of events) {
     const forwarded = meter.onEvent ? await meter.onEvent(structuredClone(event), env) : event;
@@ -436,6 +480,7 @@ const forward = async <E>(
   if (outgoing.length) {
     await meter.send(outgoing, env);
   }
+  return outgoing.length;
 };
 
 /**
@@ -451,18 +496,23 @@ const deliver = async <E>(
   const ids = events.map(({ id }) => id);
   const queue = usageQueue(meter, env);
   if (queue) {
-    try {
-      await queue.sendBatch(events.map((body) => ({ body, contentType: 'json' as const })));
-    } catch (error) {
-      logFailure('nube.meter.enqueue_failed', { ...fields, ids }, error);
-    }
+    await handOver({
+      step: 'queue usage',
+      events,
+      work: async () => {
+        await queue.sendBatch(events.map((body) => ({ body, contentType: 'json' as const })));
+        return events.length;
+      },
+      failure: { event: 'nube.meter.enqueue_failed', fields: { ...fields, ids } },
+    });
     return;
   }
-  try {
-    await forward(meter, env, events);
-  } catch (error) {
-    logFailure('nube.meter.delivery_failed', { ...fields, ids }, error);
-  }
+  await handOver({
+    step: 'send usage',
+    events,
+    work: async () => await forward(meter, env, events),
+    failure: { event: 'nube.meter.delivery_failed', fields: { ...fields, ids } },
+  });
 };
 
 /** The meter, and what delivers a call's events after its response. */
@@ -684,20 +734,24 @@ export const deliverUsage = async <E>(
       message.retry();
     }
   }
-  try {
-    await forward(
-      meter,
-      env,
-      accepted.map(({ event }) => event)
-    );
-  } catch (error) {
-    logFailure('nube.meter.delivery_failed', { queue: batch.queue, events: accepted.length }, error);
-    for (const { message } of accepted) {
-      message.retry();
-    }
+  if (!accepted.length) {
     return;
   }
+  const events = accepted.map(({ event }) => event);
+  const went = await handOver({
+    step: 'send usage',
+    events,
+    work: async () => await forward(meter, env, events),
+    failure: {
+      event: 'nube.meter.delivery_failed',
+      fields: { queue: batch.queue, ids: events.map(({ id }) => id) },
+    },
+  });
   for (const { message } of accepted) {
-    message.ack();
+    if (went) {
+      message.ack();
+    } else {
+      message.retry();
+    }
   }
 };
