@@ -2,7 +2,7 @@
 import type { Observation, Resource as AnyResource } from '../r4/index';
 import { agreement, DISAGREES, sliceFor } from './agreement';
 import { fixedList, fixedValue, withFixed, withNames } from './fixed';
-import { isObject, partsOf, slicesOf, WORDING } from './rules';
+import { anyKindOf, isObject, partsOf, requiredRule, slicesOf, WORDING } from './rules';
 import type { ElementRule, Fields, ProfileRules } from './rules';
 import { pathsOf, when } from './step';
 import type { Step } from './step';
@@ -40,7 +40,9 @@ const NOTHING: Step<Fields> = { said: {}, notes: [] };
 const isBlank = (said: unknown): boolean =>
   said === undefined || (typeof said === 'object' && said !== null && Object.keys(said).length === 0);
 const withoutBlanks = (said: Fields): Fields =>
-  Object.fromEntries(Object.entries(said).filter(([, held]) => !isBlank(held)));
+  Object.values(said).some(isBlank)
+    ? Object.fromEntries(Object.entries(said).filter(([, held]) => !isBlank(held)))
+    : said;
 /** Whether nothing is said, or only why it is not known, as `readResource` marks what a source left blank. */
 const isUnsaid = (said: unknown): boolean => {
   if (Array.isArray(said)) {
@@ -49,8 +51,11 @@ const isUnsaid = (said: unknown): boolean => {
   if (!isObject(said)) {
     return said === undefined;
   }
-  const { extension = [], ...others } = said;
-  return isBlank(others) && [extension].flat().every((one) => isObject(one) && one['url'] === ABSENT);
+  const { extension = [] } = said;
+  return (
+    Object.keys(said).every((name) => name === 'extension') &&
+    [extension].flat().every((one) => isObject(one) && one['url'] === ABSENT)
+  );
 };
 /** Whether a value goes whole or not at all: a code without its system, or an extension without its address, says nothing. */
 const isWhole = ({ only, codes, parts }: ElementRule): boolean =>
@@ -81,7 +86,7 @@ const writeField = (name: string, part: ElementRule, owner: Owner): Step<Fields>
     const isAsked = name !== 'id' || part.min !== undefined || owner.said[name] !== undefined;
     return isAsked ? { said: { [name]: part.only }, notes: [] } : NOTHING;
   }
-  const rule = name === 'system' ? { ...part, min: 1 } : part;
+  const rule = name === 'system' ? requiredRule(part) : part;
   const { said, notes } = writeElement(rule, owner.said[name], `${owner.path}.${name}`);
   return { said: { [name]: said }, notes };
 };
@@ -117,13 +122,19 @@ const writeBeside = (name: string, part: ElementRule, owner: Owner): Step<Fields
   return { said: { [name]: said }, notes };
 };
 
+/** The type a field of a choice has, `DateTime` of `onsetDateTime`, or `undefined` for any other field. */
+const typeOf = (field: string, start: string): string | undefined => {
+  const from = start.length + (field.startsWith('_') ? 1 : 0);
+  return field.startsWith(start, from - start.length) && /^[A-Z]/u.test(field.slice(from))
+    ? field.slice(from)
+    : undefined;
+};
 /** A choice, whose field has the name of its type: `onsetDateTime` is of `onset[x]`. */
 const writeChoice = (start: string, rule: ElementRule, owner: Owner): Step<Fields> => {
   const { min = 0, max, types } = rule;
-  const choice = new RegExp(`^_?${start}([A-Z].*)$`, 'u');
-  const said = Object.keys(owner.said).filter((field) => choice.test(field));
+  const said = Object.keys(owner.said).filter((field) => typeOf(field, start) !== undefined);
   const isTaken = (field: string): boolean =>
-    max !== 0 && types?.includes(choice.exec(field)?.[1] ?? '') !== false;
+    max !== 0 && types?.includes(typeOf(field, start) ?? '') !== false;
   const refused = leaveOut(
     said.filter((field) => !isTaken(field)),
     rule,
@@ -180,7 +191,6 @@ const countOf = (kept: readonly Kept[], kind: string): number =>
 
 /** The values of a list, each as the kind it is of. A kind takes as many as the guide says. */
 const keptOf = (rule: ElementRule, said: readonly unknown[], path: string): Kept[] => {
-  const { slices: _, ...any } = rule;
   const slices = slicesOf(rule);
   const kept: Kept[] = [];
   for (const [index, one] of said.entries()) {
@@ -190,7 +200,7 @@ const keptOf = (rule: ElementRule, said: readonly unknown[], path: string): Kept
     const isRefused = !slice && slices.length > 0 && rule.closed;
     const written: Step = isRefused
       ? { said: undefined, notes: [['leftOut', place]] }
-      : writeOne(slice ?? any, one, place);
+      : writeOne(slice ?? anyKindOf(rule), one, place);
     kept.push({ kind, ...written });
   }
   return kept;
@@ -245,35 +255,39 @@ export const inWordsOf = ({ renames = {}, url }: ProfileRules, resource: AnyReso
       return said.filter((one) => name !== 'extension' || isKnown(one)).map((one) => translate(one));
     }
     if (isObject(said)) {
-      return withoutBlanks(
-        Object.fromEntries(Object.entries(said).map(([field, held]) => [field, translate(held, field)]))
-      );
+      const fields = Object.keys(said).map((field) => [field, translate(said[field], field)] as const);
+      return Object.fromEntries(fields.filter(([, held]) => !isBlank(held)));
     }
     return typeof said === 'string' && (name === 'system' || name === 'url') ? nameOf(said) : said;
   };
-  /** Where the extensions are that only the service knows. */
-  const unknownIn = (said: unknown, place: string, name = ''): string[] => {
+  /** Where the extensions are that only the service knows, from the value on. */
+  const unknownIn = (said: unknown, name = ''): string[] => {
     if (Array.isArray(said)) {
       const unknown = said.flatMap((one, index) =>
-        name === 'extension' && !isKnown(one) ? [`${place}[${index}]`] : []
+        name === 'extension' && !isKnown(one) ? [`[${index}]`] : []
       );
-      return [...said.flatMap((one, index) => unknownIn(one, `${place}[${index}]`)), ...unknown];
+      const inside = said.flatMap((one, index) => unknownIn(one).map((place) => `[${index}]${place}`));
+      return [...inside, ...unknown];
     }
     return isObject(said)
-      ? Object.entries(said).flatMap(([field, held]) => unknownIn(held, `${place}.${field}`, field))
+      ? Object.keys(said).flatMap((field) =>
+          typeof said[field] === 'object'
+            ? unknownIn(said[field], field).map((place) => `.${field}${place}`)
+            : []
+        )
       : [];
   };
   return {
     said: translate(resource),
-    notes: unknownIn(resource, path).map((place) => ['leftOut', place]),
+    notes: unknownIn(resource).map((place) => ['leftOut', `${path}${place}`]),
   };
 };
 
 /** A resource by the rules of a profile, with the notes of all that did not go as it was said. */
 export const writeWith = <R extends AnyResource>(profile: ProfileRules<R>, resource: R): Step<R> => {
-  const { resourceType, parts, url } = profile;
+  const { resourceType, url } = profile;
   const words = inWordsOf(profile, resource, resourceType);
-  const { said, notes } = writeFields({ parts }, words.said as Fields, resourceType);
+  const { said, notes } = writeFields(profile, words.said as Fields, resourceType);
   const { id, ...fields } = said;
   return {
     said: {

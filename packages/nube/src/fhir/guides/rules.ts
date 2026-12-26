@@ -85,21 +85,25 @@ const wholeRule = ({ from, ...rule }: ElementRule): ElementRule => {
   const start = wholeRule(from);
   return { ...start, ...rule, parts: { ...start.parts, ...rule.parts } };
 };
-/** The rules inside one, whole. Each is made once, since every resource is read by the same. */
-const wholeRules = (inside: 'parts' | 'slices'): ((rule: ElementRule) => readonly Named[]) => {
-  const known = new WeakMap<ElementRule, readonly Named[]>();
+/** Makes something of each rule once, since every resource is read by the same ones. */
+const oncePerRule = <Made>(make: (rule: ElementRule) => Made): ((rule: ElementRule) => Made) => {
+  const made = new WeakMap<ElementRule, Made>();
   return (rule) => {
-    const rules =
-      known.get(rule) ??
-      Object.entries(rule[inside] ?? {}).map(([name, one]): Named => [name, wholeRule(one)]);
-    known.set(rule, rules);
-    return rules;
+    const one = made.get(rule) ?? make(rule);
+    made.set(rule, one);
+    return one;
   };
 };
+const wholeRules = (rules: ElementRule['parts'] = {}): readonly Named[] =>
+  Object.entries(rules).map(([name, rule]) => [name, wholeRule(rule)]);
 /** The fields a rule asks for. */
-export const partsOf = wholeRules('parts');
+export const partsOf = oncePerRule(({ parts }) => wholeRules(parts));
 /** The kinds of value a list has. */
-export const slicesOf = wholeRules('slices');
+export const slicesOf = oncePerRule(({ slices }) => wholeRules(slices));
+/** What a list asks of a value of any kind. */
+export const anyKindOf = oncePerRule(({ slices: _, ...rule }) => rule);
+/** The same rule, of what must be there. */
+export const requiredRule = oncePerRule((rule) => ({ ...rule, min: 1 }));
 /** The kinds a value of a list may be of: the list's own rule when it names none. */
 export const kindsOf = (rule: ElementRule): ElementRule[] => {
   const slices = slicesOf(rule).map(([, slice]) => slice);

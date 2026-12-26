@@ -25,19 +25,17 @@ const hasCode = (codes: Codes, said: unknown): boolean =>
 
 /** What a value that says another thing agrees with a rule. */
 export const DISAGREES = -1;
-/** The sum of how much some values agree, or -1 when one disagrees. */
-const together = (agreed: readonly number[]): number =>
-  agreed.includes(DISAGREES) ? DISAGREES : agreed.reduce((sum, one) => sum + one, 0);
-
-const agreedWhen = (isSaid: boolean): number => (isSaid ? 1 : DISAGREES);
 
 /** How much of what a rule fixes a value says too, or -1 when it says another thing. */
-export const agreement = (rule: ElementRule, said: unknown): number =>
-  together([
-    rule.only === undefined ? 0 : agreedWhen(holds(said, rule.only)),
-    rule.codes ? agreedWhen(hasCode(rule.codes, said)) : 0,
-    ...(isObject(said) ? partsOf(rule).map(([name, part]) => fieldAgreement(name, part, said)) : []),
-  ]);
+export const agreement = (rule: ElementRule, said: unknown): number => {
+  const { only, codes } = rule;
+  if ((only !== undefined && !holds(said, only)) || (codes && !hasCode(codes, said))) {
+    return DISAGREES;
+  }
+  const fields = isObject(said) ? partsOf(rule).map(([name, part]) => fieldAgreement(name, part, said)) : [];
+  const agreed = [only === undefined ? 0 : 1, codes ? 1 : 0, ...fields];
+  return fields.includes(DISAGREES) ? DISAGREES : agreed.reduce((sum, one) => sum + one, 0);
+};
 /** The same of a field of a value. */
 const fieldAgreement = (name: string, part: ElementRule, said: Fields): number => {
   const held = said[name];
@@ -59,8 +57,8 @@ const listAgreement = (rule: ElementRule, said: unknown): number => {
   return Math.max(...agreed, takesOthers ? 0 : DISAGREES);
 };
 /** How much of what a profile fixes a resource says too, or -1 when it says another thing. */
-export const agreementWith = ({ parts }: ProfileRules, resource: AnyResource): number =>
-  agreement({ parts }, resource);
+export const agreementWith = (profile: ProfileRules, resource: AnyResource): number =>
+  agreement(profile, resource);
 
 /** Those a value says most of, and none that it contradicts. */
 export const bestOf = <Kind>(kinds: readonly Kind[], agreed: (kind: Kind) => number): Kind[] => {
