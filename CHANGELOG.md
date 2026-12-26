@@ -3,6 +3,86 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## 3.1.0 - 2026-12-26
+
+### Health data
+
+`@arbol-ai/nube/fhir` is [HL7 FHIR R4](docs/guides/fhir.md): every resource and datatype, each a schema and a type of one name.
+
+- **Units**: `quantity(95, 'mg/dL')` takes the code of UCUM; `quantity(2, 'tablets')` is a unit of your own. `readUnit` reads one as a source writes it.
+- **Results**: `readObservedValue('<0.5', { unit: 'mg/dL' })` puts a number, a range, a ratio, a boolean or a text in its field of the `Observation`.
+- **Codes**: `Icd10`, `Icd10Cm`, `Icd11`, `Cups`, `Cum`, `Cpt`, `Loinc`, `SnomedCt` and the others have the same members, `Code`, `Coding`, `coding` and `read`. `defineCodeSystem` makes one of your own.
+- **Diagnoses**: `Diagnosis` is a code of CIE-10, CIE-11 or one of each.
+- **People**: `documentIdentifier`, `readDocuments`, `payerReference` and `providerReference` serve [Colombia and the United States](docs/guides/fhir.md#people) alike.
+- **Any source**: `readResource` puts each fact in its field, and what FHIR has no field for in an extension.
+- **Any country**: [`write`](docs/guides/interoperability.md) says one record as each asks for it: `AmbulatoryRDA.write(visit)`, `UsCorePatient.write(patient)`, `SummaryIPS.write(visit)`.
+
+[What a payer says of a person](docs/guides/payers.md) has one shape for every payer, `Affiliation` and `Authorization`, and `payerMapping` is the table of each.
+
+### Dates
+
+`Timestamp` and `Day` are text in JSON and [`Temporal`](docs/guides/schemas-and-validation.md#dates) in code. `Static<typeof Note>` is a note in code, and `StaticEncode<typeof Note>` in JSON. `dateRange(Day)` gives a list its `from` and `to`, and `readDay`,
+`readTimestamp` and, of `/phone`, `readPhone` read what another system writes.
+
+Breaking: a handler receives and answers `Temporal` where it had text, for `Timestamp`, a `SignedUrl` and a `Task`. For a column that Drizzle reads as a `Date`,
+write `row.createdAt.toTemporalInstant()`. Node.js 26.12 is the least, the first with `Temporal`. A Worker with a compatibility date before `2026-12-01` gets the flag from Nube.
+
+### Errors
+
+Breaking: an error's `dataSchema` is what its caller gets, over HTTP and in a tool alike, and `publicData` is gone. Delete `publicData: true`. An error that declared data without it
+now sends that data over HTTP: leave out what the caller must not see. A field marked `secret: true` stops the build.
+
+### OpenAPI
+
+- A shared schema is the same component in every service, so a document that joins several can keep one `Patient`. A `$ref` says only what its component does not.
+- A value out of a few is one `enum` with its type, and a choice of named objects is `oneOf` with its `discriminator`. See [Choices](docs/guides/schemas-and-validation.md#choices).
+- Breaking, for a tool that lists a schema longer than 32,768 characters: each named definition is under `$defs`, once.
+
+### Policies
+
+Breaking, for a project that decides access to one resource: `access.ts` is `policy.ts` and `defineAccess` is `definePolicy`. `defineAuth` says who gets in, and `definePolicy`
+who may do what with each resource. A route still states `access`, and a handler asks `access.check`.
+
+| Before                                         | Now                                           |
+| ---------------------------------------------- | --------------------------------------------- |
+| `defineAccess`, `workosAccess`, `auth0Access`  | `definePolicy`, `workosPolicy`, `auth0Policy` |
+| `AccessConfig`, `AccessProvider`               | `PolicyConfig`, `PolicyProvider`              |
+| `WorkosAccessSettings`, `Auth0AccessSettings`  | `WorkosPolicySettings`, `Auth0PolicySettings` |
+| `access`, of an application made with `nube()` | `policy`                                      |
+
+### Entries
+
+Breaking, each thing is in one place:
+
+| Before                                                                     | Now                                             |
+| -------------------------------------------------------------------------- | ----------------------------------------------- |
+| `STANDARD_ERRORS` and `StandardCode`, of `/standard-errors`                | `/errors`                                       |
+| `verifyAccessToken`, `principalOf` and `AccessTokenPolicy`, of `/auth-jwt` | The package root, which has them too            |
+| `routeDeclarations` and `MiddlewareData`, of the package root              | `/bind`, for generated code: run `nube prepare` |
+| `/http-paths` and `/names`                                                 | Removed                                         |
+
+Breaking, a verb means [one thing in every entry](docs/reference/exports.md#names):
+
+| Before                              | Now                    |
+| ----------------------------------- | ---------------------- |
+| `retryAfterSeconds`, of `/fetch`    | `readRetryAfter`       |
+| `taskSubscription`, of `/mcp/tasks` | `readTaskSubscription` |
+| `attachTasks`, of `/mcp/tasks`      | `serveTasks`           |
+
+### Faster and smaller
+
+- A list of 50 FHIR patients is answered in a third of the time, and one of 50 notes in three fifths.
+- A page that uses `Uuid` alone had 40 kB of Nube, and has 2. A Worker carries only the schemas it uses.
+- `vp build` names the packages of 100 kB or more that a Worker loads each time it starts.
+- With WorkOS, the first token a Worker sees waits for one request instead of two.
+
+### Also
+
+- `Conversation` and `Message` are [a chat, a thread or a call](docs/guides/schemas-and-validation.md#conversations-and-messages) in one shape.
+- [One name for each thing](.agents/skills/nube/references/conventions.md#one-name-for-each-thing) says how each fact is written, and
+  [Choose a new name](.agents/skills/nube/references/conventions.md#choose-a-new-name) how to add one.
+- `AGENTS.md` and `SECURITY.md` follow [Go's policy](https://go.dev/blog/llm-era): a person reviews the work and answers for it, and no AI tool is an author.
+
 ## 3.0.0 - 2026-12-26
 
 Breaking, `workosAuth`, `clerkAuth` and `apiKey` keep an admitted caller for thirty seconds, where they asked the provider on every

@@ -1,13 +1,10 @@
-/**
- * What `.build()` refuses of one operation: a field that holds something it does not take, a schema that is none, and what
- * two fields cannot say together. Each refusal names the operation and the field, and says what to write.
- */
+/** What `.build()` refuses of one operation. Each refusal names the operation and the field, and says what to write. */
 import { Type as t } from 'typebox';
 import type { TSchema } from 'typebox';
 
 import type { ErrorCatalog } from '../errors/errors';
-import { statedOf } from '../execution/access';
-import type { AccessConfig } from '../execution/access';
+import { statedOf } from '../execution/policy';
+import type { PolicyConfig } from '../execution/policy';
 import { MAX_TASK_TTL_MS } from '../execution/tasks';
 import { isAttachmentSchema } from '../http/binary';
 import { isInputHeaderName, operationPathParameters } from '../http/paths';
@@ -21,7 +18,7 @@ import { refuseWrongFields } from '../schemas/declaration';
 import type { SchemaKeywords } from '../schemas/json-schema';
 import { refuseWrongRules } from '../schemas/rules';
 import { holdsSecrets } from '../schemas/secrets';
-import { HasCodec } from '../schemas/typebox';
+import { hasCodec } from '../schemas/typebox';
 import { checkToolInput } from '../tools/input';
 import { checkToolOutput } from '../tools/output';
 import { MAX_BODY_BYTES_CEILING, STANDARD_CODES, operationScopes } from './manifest';
@@ -33,7 +30,7 @@ export interface OperationApplication {
   /** What each field of an operation takes, as `operationFields()` builds it once for all of them. */
   fields: ReturnType<typeof operationFields>;
   errors: ErrorCatalog;
-  access: AccessConfig | undefined;
+  policy: PolicyConfig | undefined;
   /** The features `features.ts` declares, if any. */
   features: readonly string[] | undefined;
   meter: { features?: readonly string[]; check?: unknown } | undefined;
@@ -64,8 +61,8 @@ export const byteLimit = () =>
 export const meterFeature = () => t.String({ pattern: '^[A-Za-z][\\w.:-]{0,63}$' });
 
 /**
- * What each field of an operation takes. One with no words is a schema or a scope, with rules of its own below, or what
- * its file and its binding give it. It is a function so that a deployed Worker, which checks nothing, never builds it.
+ * What each field of an operation takes. It is a function so that a deployed Worker, which checks nothing, never
+ * builds it.
  */
 export const operationFields = () =>
   ({
@@ -105,7 +102,7 @@ export const operationFields = () =>
       t.Object(
         {
           action: text("what the caller does to the resource, such as 'edit'"),
-          resource: text("a resource access.ts names, such as 'project'"),
+          resource: text("a resource policy.ts names, such as 'project'"),
           id: text("the input field that identifies the resource, such as 'projectId'"),
         },
         { description: "an object such as { action: 'edit', resource: 'project', id: 'projectId' }" }
@@ -193,14 +190,16 @@ export const operationFields = () =>
   }) satisfies Record<keyof OperationShape, TSchema>;
 
 /**
- * What keeps a schema from being an object that declares its fields, a map or a union of such objects, and what to write
- * instead; nothing for one that is. Only fields have names, which a caller reads and a later version adds to.
+ * Why a schema is not an object with fields, a map or a union of them, and what to write instead; nothing for one that
+ * is.
  */
 const rootFault = (node: SchemaKeywords, place: 'input' | 'output' | 'events'): string | undefined => {
   // A TypeBox Cyclic is the definition its reference names.
   const schema = (node.$ref === undefined ? undefined : node.$defs?.[node.$ref]) ?? node;
   if (schema.type === 'object') {
-    return schema.additionalProperties === false
+    // Any resource of FHIR says in `resourceType` which type declares the rest of its fields.
+    const isResource = place === 'output' && schema.required?.includes('resourceType');
+    return schema.additionalProperties === false || isResource
       ? undefined
       : 'admits fields it does not declare. Give them one of their own, such as { labels: t.Record(t.String(), t.String()) }';
   }
@@ -317,7 +316,7 @@ const checkFeatures = (
 
 /** Whether a field is text a handler receives as it was sent: a string, or one of several. */
 const isPlainText = (schema: unknown): boolean => {
-  if (!isRecord(schema) || HasCodec(schema as TSchema)) {
+  if (!isRecord(schema) || hasCodec(schema as TSchema)) {
     return false;
   }
   if (Array.isArray(schema.anyOf)) {
@@ -326,11 +325,11 @@ const isPlainText = (schema: unknown): boolean => {
   return schema.type === 'string';
 };
 
-/** An operation's `access`: an action `access.ts` declares, on the resource a required text field of its input names. */
+/** An operation's `access`: an action `policy.ts` declares, on the resource a required text field of its input names. */
 const checkAccessRule = (
   name: string,
   { access, input }: OperationShape,
-  declared: AccessConfig | undefined
+  declared: PolicyConfig | undefined
 ): void => {
   if (access === undefined) {
     return;
@@ -338,11 +337,11 @@ const checkAccessRule = (
   const { action, resource, id } = access;
   refuse(
     !declared,
-    `Operation "${name}" asks access to ${resource}, but the application declares none: add access.ts with \`export default defineAccess({ resources, provider })\`.`
+    `Operation "${name}" asks access to ${resource}, but the application declares none: add policy.ts with \`export default definePolicy({ resources, provider })\`.`
   );
   refuse(
     !statedOf(declared?.resources ?? {}, resource)?.actions.includes(action),
-    `Operation "${name}" asks to ${action} a ${resource}, which access.ts does not declare.`
+    `Operation "${name}" asks to ${action} a ${resource}, which policy.ts does not declare.`
   );
   const { required, properties }: SchemaKeywords = input;
   refuse(
@@ -435,33 +434,12 @@ const checkRoute = (name: string, op: OperationShape, routes: Set<string>): void
   routes.add(route);
 };
 
-/** The code of an error the operation may answer whose data marks a field `secret: true`. */
-const secretFailure = (op: OperationShape, errors: ErrorCatalog): string | undefined =>
-  Object.values(errors.definitions).find(
-    ({ code, dataSchema }) =>
-      dataSchema !== undefined &&
-      holdsSecrets(dataSchema) &&
-      (op.errors === undefined || STANDARD_CODES.has(code) || op.errors.includes(code))
-  )?.code;
-
-/**
- * What a task keeps until it expires, its result or its failure, which marks nothing secret. The store answers a failure
- * under the generic schema, which carries no mark: capture could not leave a marked field of its data out.
- */
-const checkTask = (name: string, op: OperationShape, errors: ErrorCatalog): void => {
-  if (!op.task) {
-    return;
-  }
+/** A task keeps its result until it expires, which marks nothing secret. */
+const checkTask = (name: string, op: OperationShape): void =>
   refuse(
-    holdsSecrets(op.output),
+    op.task && holdsSecrets(op.output),
     `Operation "${name}": a task keeps its result until it expires, so its output marks nothing secret: true.`
   );
-  const leaking = secretFailure(op, errors);
-  refuse(
-    leaking,
-    `Operation "${name}": a task keeps its failure until it expires, so the data of ${leaking} marks nothing secret: true.`
-  );
-};
 
 /** Whether an organization offered one tool is not offered the other. */
 const hides = ({ requires = [] }: OperationShape, { mcp }: OperationShape): boolean =>
@@ -472,7 +450,7 @@ const areAlternatives = (one: OperationShape, other: OperationShape): boolean =>
   hides(one, other) || hides(other, one);
 
 /** The MCP tool an operation is: a name every host takes and no other tool has, and what agents and models can use. */
-const checkTool = (name: string, op: OperationShape, { claimed, errors }: OperationApplication): void => {
+const checkTool = (name: string, op: OperationShape, { claimed }: OperationApplication): void => {
   const { mcp } = op;
   const { tools } = claimed;
   if (!mcp) {
@@ -496,11 +474,6 @@ const checkTool = (name: string, op: OperationShape, { claimed, errors }: Operat
   );
   checkToolInput(name, mcp.name, op.input);
   checkToolOutput(name, mcp.name, op.input, op.output);
-  const leaking = secretFailure(op, errors);
-  refuse(
-    leaking,
-    `Operation "${name}": an agent reads the data of a tool's failure, so that of ${leaking} marks nothing secret: true.`
-  );
 };
 
 /**
@@ -533,7 +506,7 @@ const checkMeter = (
 
 /** Every rule one operation keeps. Its fields and its schemas come first: the rest read them. */
 export const checkOperation = (name: string, op: OperationShape, application: OperationApplication): void => {
-  const { fields, errors, features, access, claimed, meter } = application;
+  const { fields, errors, features, policy, claimed, meter } = application;
   refuse(
     !/^[a-z][a-zA-Z0-9]{0,99}$/.test(name),
     `Operation "${name}": the name of an operation is camelCase, up to 100 letters and digits, such as operationId: 'listNotes'.`
@@ -545,9 +518,9 @@ export const checkOperation = (name: string, op: OperationShape, application: Op
   checkCallers(name, op);
   checkFailures(name, op, errors);
   checkFeatures(name, op, features);
-  checkAccessRule(name, op, access);
+  checkAccessRule(name, op, policy);
   checkRoute(name, op, claimed.routes);
-  checkTask(name, op, errors);
+  checkTask(name, op);
   checkTool(name, op, application);
   checkMeter(name, op, meter);
 };

@@ -75,7 +75,7 @@ describe('privateFiles', () => {
       'x-content-type-options': 'nosniff',
     });
     expect(answer.headers.get('content-disposition')).toBeNull();
-    vi.useFakeTimers({ now: new Date(expiresAt).getTime() + 1000 });
+    vi.useFakeTimers({ now: expiresAt.epochMilliseconds + 1000 });
     expect((await open(url)).status).toBe(404);
   });
 
@@ -166,7 +166,7 @@ describe('privateFiles', () => {
       expect(again.headers.get('cache-control')).toBe('private, max-age=60');
     }
     expect((await open(url, { headers: { 'if-none-match': '"older"' } })).status).toBe(200);
-    vi.useFakeTimers({ now: new Date(expiresAt).getTime() + 1000 });
+    vi.useFakeTimers({ now: expiresAt.epochMilliseconds + 1000 });
     expect((await open(url, { headers: held })).status).toBe(404);
   });
 

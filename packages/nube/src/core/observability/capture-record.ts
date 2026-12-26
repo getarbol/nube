@@ -12,9 +12,8 @@ const nullable = <S extends TSchema>(schema: S, description: string) =>
   Type.Union([schema, Type.Null()], { description });
 
 /**
- * One complete record of a call: who called which operation over which transport, when and for how long, what
- * it answered, and, under `payloads: 'all'`, its input and output without what their schemas mark `secret:
- * true`.
+ * One complete record of a call: who called which operation over which transport, when and for how long, what it
+ * answered, and, under `payloads: 'all'`, its input and output without what their schemas mark `secret: true`.
  */
 export const CaptureRecord = Type.Object(
   {

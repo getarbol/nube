@@ -1,13 +1,12 @@
 /**
- * What `.build()` refuses of an application. Every rule it must keep is checked once, at construction, so a service that
- * breaks one never starts: each refusal is a TypeError that says what to write. `operation-rules.ts` holds the rules of
- * one operation.
+ * What `.build()` refuses of an application. Each rule is checked once, so a service that breaks one never starts, and
+ * the error says what to write.
  */
 import { Type as t } from 'typebox';
 import type { TSchema } from 'typebox';
 
-import { defineAccess } from '../execution/access';
 import { featureDefinition } from '../execution/features';
+import { definePolicy } from '../execution/policy';
 import { createHttpRouteResolver } from '../http/paths';
 import { checkTokenPolicy } from '../identity/admission';
 import { isNamespacedScope, isScopeName } from '../identity/scopes';
@@ -15,7 +14,6 @@ import { isHttpsOrigin, isToolName, refuse } from '../internal/checks';
 import type { BuiltWorker } from '../internal/checks';
 import { bundleSchemas } from '../schemas/bundle';
 import { refuseWrongFields } from '../schemas/declaration';
-import { holdsSecrets } from '../schemas/secrets';
 import { Value } from '../schemas/typebox';
 import { declaredScopes } from './manifest';
 import type { AppManifest, McpConfiguration, OperationShape } from './manifest';
@@ -134,11 +132,11 @@ export const defineApp =
 const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   manifest: AppManifest<Env, C, Ops>
 ): void => {
-  const { namespace, operations, errors, access, meter, mcp, tokens } = manifest;
+  const { namespace, operations, errors, policy, meter, mcp, tokens } = manifest;
   checkConfiguration(manifest);
   const features = declaredFeatures(manifest.features);
-  if (access) {
-    defineAccess(access);
+  if (policy) {
+    definePolicy(policy);
   }
   const externalScopes = new Set(manifest.externalScopes);
   const claimed = { routes: new Set<string>(), tools: new Map<string, OperationShape[]>() };
@@ -146,7 +144,7 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
     namespace,
     fields: operationFields(),
     errors,
-    access,
+    policy,
     features,
     meter,
     claimed,
@@ -170,10 +168,6 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
     schemas.map(([, schema]) => schema),
     schemas.map(([name]) => name)
   );
-  const leaking = Object.values(errors.definitions).find(
-    ({ dataSchema, publicData }) => publicData && dataSchema && holdsSecrets(dataSchema)
-  );
-  refuse(leaking, `${leaking?.code}: the caller receives its data, so it marks nothing secret: true.`);
   checkGuidance(mcp, claimed.tools);
   checkTokenPolicy(tokens);
   tokens.checkScopes?.(declaredScopes(Object.values(operations)));

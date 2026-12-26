@@ -1,9 +1,6 @@
 /**
- * `@arbol-ai/nube`: the core. A project declares its routes with `defineHandler` and its tools with
- * `defineTool`, and `nube.config.ts` configures the application they join. Code that composes
- * a Worker by hand builds the application with the builder `nube()` and serves it with
- * `createHttpHandler` (or `createWorker` from `@arbol-ai/nube/workers`). Every optional capability is its
- * own entry and depends on this one, never the other way round.
+ * `@arbol-ai/nube`: the core. Declare routes with `defineHandler` and tools with `defineTool`; to compose a Worker by
+ * hand, use `nube()` and `createHttpHandler`. Every optional capability is an entry of its own.
  */
 
 // The fluent builder and what it builds.
@@ -24,13 +21,11 @@ export type {
 } from './core/application/manifest';
 
 // File routes and MCP tools, each a file's default export that the project binds to the application.
-// `routeDeclarations` is what the generated `#nube/routes/<folder>` modules build `defineHandler` with.
 export {
   defineAuth,
   defineContext,
   defineHandler,
   defineMiddleware,
-  routeDeclarations,
   defineTool,
   OperationError,
 } from './core/application/handler';
@@ -46,7 +41,6 @@ export type {
   HandlerHttp,
   HandlerMcp,
   HandlerOptions,
-  MiddlewareData,
   OperationErrors,
   PreparedContext,
   RouteBody,
@@ -56,7 +50,8 @@ export type {
 
 // Schemas: TypeBox as `t`, the validators and the schemas services share.
 export { Type, Type as t } from 'typebox';
-export type { Static, TSchema } from 'typebox';
+export type { TSchema } from 'typebox';
+export type { StaticDecode as Static, StaticEncode } from './core/schemas/json-schema';
 export type { SchemaOf, SchemaOrFields } from './core/schemas/contract';
 export type { SchemaKeywords } from './core/schemas/json-schema';
 export { EmptyInput, OrganizationId, Uuid } from './schemas';
@@ -74,10 +69,10 @@ export {
   PhoneNumber,
   PostalAddress,
   SignedUrl,
-  Timestamp,
   TimeZone,
 } from './core/schemas/fields';
 export type { TDeleted } from './core/schemas/fields';
+export { Conversation, FilePart, Message, MessagePart, MessageRole, TextPart } from './core/schemas/messages';
 export { List, ListQuery, ListLimit, listOf, listRange, sliceList } from './core/schemas/pagination';
 export type {
   ListIdSchema,
@@ -87,6 +82,25 @@ export type {
   TList,
   TListQuery,
 } from './core/schemas/pagination';
+export { DocumentNumber, DocumentType } from './core/schemas/documents';
+export {
+  AffiliateType,
+  AffiliationStatus,
+  AuthorizationStatus,
+  HealthRegime,
+  Sex,
+} from './core/schemas/payer-codes';
+export { dateRange, Day, isInDateRange, readDay, readTimestamp, Timestamp } from './core/schemas/dates';
+export type { DateRange, DayOrder } from './core/schemas/dates';
+export { payerMapping } from './core/schemas/payer-mapping';
+export type {
+  PayerDetail,
+  PayerField,
+  PayerFields,
+  PayerMapping,
+  PayerTable,
+} from './core/schemas/payer-mapping';
+export { Affiliation, Authorization, AuthorizedService, PatientSummary } from './core/schemas/payers';
 export { Attachment } from './core/http/attachment';
 export type { BinaryBody, BodyFailure } from './core/http/binary';
 
@@ -133,8 +147,8 @@ export type {
 } from './core/execution/features';
 
 // Access to one resource, which an operation's `access` states and a handler asks with `access.check`.
-export { defineAccess } from './core/execution/access';
-export type { AccessConfig, AccessRule, ResourceName, ResourceRole } from './core/execution/access';
+export { definePolicy } from './core/execution/policy';
+export type { PolicyConfig, AccessRule, ResourceName, ResourceRole } from './core/execution/policy';
 export type { AccessCheck } from './core/execution/access-check';
 export type {
   AccessContext,
@@ -142,10 +156,10 @@ export type {
   AccessGrant,
   AccessPerson,
   AccessPlacement,
-  AccessProvider,
+  PolicyProvider,
   AccessRequest,
   AccessSearch,
-} from './core/execution/access-provider';
+} from './core/execution/policy-provider';
 
 // Streamed answers: what a handler sends the events its contract declares with.
 export type { EventSink } from './core/execution/events';

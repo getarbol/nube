@@ -1,7 +1,6 @@
 /**
- * Callers Clerk signs in: a person's session, the token of an application a person allowed and an organization's API key.
- * A session lives a minute, so its signature decides alone. The other two outlive a role, a consent and a key, so Clerk
- * is asked about them, and what it says now is what they may do.
+ * Callers Clerk signs in: a person's session, an application a person allowed and an organization's API key. A session
+ * lives a minute, so its signature is enough; Clerk is asked about the other two.
  */
 import { decodeProtectedHeader } from 'jose';
 
@@ -87,8 +86,8 @@ const namesResource = (aud: unknown, audience: readonly string[]): boolean =>
   [aud].flat().some((resource) => typeof resource === 'string' && audience.includes(resource));
 
 /**
- * What makes claims a person's own session in their browser. Clerk signs several kinds of token with one key, so a valid
- * signature does not say it: `sid` and `v` are what only a session has, and `sub` says whose a token is.
+ * What makes claims a person's own session. Clerk signs several kinds of token with one key, and only a session has
+ * `sid` and `v`.
  */
 const SESSION: ClaimChecks = [
   ['sub', ({ sub }) => isId(USER, sub)],
@@ -270,9 +269,8 @@ const secretKeyOf = async (secret: Secret, issuer: string): Promise<string> => {
 };
 
 /**
- * What `defineAuth` takes in a `verifier.ts` whose callers sign in with Clerk. `settings` reads the Worker's environment,
- * so each one names its own instance; `tokens.issuer` in `nube.config.ts` is that instance's Frontend API URL.
- * In a shared package, `defineAuth<E>` names the environment: with `clerkAuth<E>` the compiler reads no setting's name.
+ * What `defineAuth` takes in a `verifier.ts` whose callers sign in with Clerk. `tokens.issuer` in `nube.config.ts` is
+ * the instance's Frontend API URL. In a shared package, name the environment in `defineAuth<E>`.
  *
  * @see [docs/guides/clerk.md](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md)
  * @example

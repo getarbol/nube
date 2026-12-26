@@ -1,8 +1,9 @@
+import { ProjectError } from '../core/internal/checks';
 /**
  * The two ways senders that do not speak Standard Webhooks sign: an HMAC-SHA256 of the body, or of a timestamp and the
  * body. Each compares in constant time, over the exact bytes received.
  */
-import { ProjectError } from '../core/internal/checks';
+import { nowMs } from '../core/internal/clock';
 
 /** The most signatures one header may carry: a sender sends two while it rotates a secret. */
 const MAX_SIGNATURES = 8;
@@ -91,7 +92,7 @@ export const verifyTimestampedSignature = async ({
 }): Promise<boolean> => {
   const parts = (signature ?? '').split(',').map((part) => part.trim().split('='));
   const timestamp = Number(parts.find(([name]) => name === 't')?.[1]);
-  if (!timestamp || Math.abs(Date.now() / 1000 - timestamp) > toleranceSeconds) {
+  if (!timestamp || Math.abs(nowMs() / 1000 - timestamp) > toleranceSeconds) {
     return false;
   }
   const message = await new Blob([`${timestamp}.`, body]).arrayBuffer();

@@ -1,8 +1,4 @@
-/**
- * `@arbol-ai/nube/meter`: what a project's `meter.ts` declares, the one file metering needs. Its features,
- * the `send` that forwards each call's usage events to a billing provider after the response, the `check`
- * before a call spends, and `onEvent` to enrich each event.
- */
+/** `@arbol-ai/nube/meter`: what `meter.ts` declares, the one file metering needs. */
 import type { RegisteredEnv } from '../core/application/handler';
 import type { MeterConfig } from '../core/execution/metering';
 import { refuseUnknownFields } from '../core/internal/checks';
@@ -40,10 +36,8 @@ const METER_FIELDS: ReadonlySet<string> = new Set([
 const FEATURE = /^[A-Za-z][\w.:-]{0,63}$/;
 
 /**
- * Declares, as `meter.ts`'s default export, the meter: `features` lists the names routes and handlers may use,
- * `send` forwards each call's usage after the response, `check` answers whether an organization can spend
- * before a call runs, `onEvent` enriches or drops each event, `enabled` turns the meter off per env, and
- * `onCheckError` says what a call does when `check` fails. Any other field throws a TypeError.
+ * Declares, as `meter.ts`'s default export, the meter. `features` names what is metered, `send` forwards each call's
+ * usage after the response and `check` says whether an organization can spend. `onEvent` changes or drops an event.
  *
  * @see [docs/guides/metering.md](https://github.com/getarbol/nube/blob/main/docs/guides/metering.md)
  * @example

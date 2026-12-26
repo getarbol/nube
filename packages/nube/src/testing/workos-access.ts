@@ -164,8 +164,8 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
     grants = [...others, { id: newId('role_assignment'), holder, role, on }];
   };
   /**
-   * Gives and takes back roles in one change, or in none: when it names a resource or gives a role that is not there, and when
-   * it takes from a person what only a group gives them, for which WorkOS documents no status.
+   * Gives and takes back roles in one change, or in none: when a resource or a role is not there, and when it takes
+   * from a person what only a group gives them.
    */
   const change = (holder: string, asked: Asked, sent: unknown): number | undefined => {
     const { add = [], remove: taken = [] } = sent as Partial<Record<'add' | 'remove', readonly Asked[]>>;

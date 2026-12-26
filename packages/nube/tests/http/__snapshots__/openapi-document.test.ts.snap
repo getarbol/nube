@@ -203,13 +203,14 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
       },
       "Failure": {
         "additionalProperties": false,
+        "description": "Why a call did not do what it was asked.",
         "properties": {
           "code": {
             "description": "The failure code, stable across releases.",
             "type": "string",
           },
           "data": {
-            "description": "Diagnostics the code declares; empty for most codes.",
+            "description": "What the code says of this one; empty for most codes.",
             "properties": {},
             "type": "object",
           },
@@ -422,20 +423,19 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
       },
       "OperationTask": {
         "additionalProperties": false,
+        "description": "A call that goes on after it was answered.",
         "properties": {
           "createdAt": {
+            "$ref": "#/components/schemas/Timestamp",
             "description": "When the call started it.",
-            "format": "date-time",
-            "type": "string",
           },
           "error": {
             "$ref": "#/components/schemas/Failure",
             "description": "The operation's failure, once failed.",
           },
           "lastUpdatedAt": {
+            "$ref": "#/components/schemas/Timestamp",
             "description": "When its status last changed.",
-            "format": "date-time",
-            "type": "string",
           },
           "pollIntervalMs": {
             "description": "How long to wait before reading it again, in milliseconds.",
@@ -445,25 +445,14 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "description": "The operation's value, once completed.",
           },
           "status": {
-            "anyOf": [
-              {
-                "const": "working",
-                "type": "string",
-              },
-              {
-                "const": "completed",
-                "type": "string",
-              },
-              {
-                "const": "failed",
-                "type": "string",
-              },
-              {
-                "const": "cancelled",
-                "type": "string",
-              },
-            ],
             "description": "Where the task is. Only \`working\` changes.",
+            "enum": [
+              "working",
+              "completed",
+              "failed",
+              "cancelled",
+            ],
+            "type": "string",
           },
           "taskId": {
             "description": "The id to read or cancel the task by.",
@@ -622,6 +611,15 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
           "words",
         ],
         "type": "object",
+      },
+      "Timestamp": {
+        "description": "An instant in RFC 3339 format.",
+        "examples": [
+          "2026-01-31T15:04:05Z",
+        ],
+        "format": "date-time",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$",
+        "type": "string",
       },
       "UnauthorizedProblem": {
         "allOf": [
@@ -1023,6 +1021,13 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "content": {
               "application/problem+json": {
                 "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "NOTE_ARCHIVED": "#/components/schemas/NoteArchivedProblem",
+                      "NOTE_LOCKED": "#/components/schemas/NoteLockedProblem",
+                    },
+                    "propertyName": "code",
+                  },
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/NoteLockedProblem",
@@ -1274,6 +1279,13 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "content": {
               "application/problem+json": {
                 "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "FEATURE_NOT_ENABLED": "#/components/schemas/FeatureNotEnabledProblem",
+                      "FORBIDDEN": "#/components/schemas/ForbiddenProblem",
+                    },
+                    "propertyName": "code",
+                  },
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/ForbiddenProblem",
@@ -1296,6 +1308,13 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "content": {
               "application/problem+json": {
                 "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "NOTE_ARCHIVED": "#/components/schemas/NoteArchivedProblem",
+                      "NOTE_LOCKED": "#/components/schemas/NoteLockedProblem",
+                    },
+                    "propertyName": "code",
+                  },
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/NoteLockedProblem",
@@ -1384,7 +1403,6 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OperationTask",
-                  "description": "A call that goes on after it was answered.",
                 },
               },
             },
@@ -1472,7 +1490,6 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OperationTask",
-                  "description": "A call that goes on after it was answered.",
                 },
               },
             },

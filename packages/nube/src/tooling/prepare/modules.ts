@@ -15,7 +15,7 @@ export interface ApplicationModules {
   /** `auth.ts`, when it exports `Scope`. */
   scopes: string | undefined;
   features: string | undefined;
-  access: string | undefined;
+  policy: string | undefined;
 }
 
 /** The lines a module has only when the project has what they are about. */
@@ -37,8 +37,8 @@ export const configurationModule = (mode: string, project: ProjectOptions): stri
   );
 
 /**
- * `env.d.ts`: the bindings each mode declares, which Cloudflare's own inference turns into `Env`: a JSON value is
- * also its own literal type. A binding to one of the Worker's own classes is typed by the class.
+ * `env.d.ts`: the bindings of each mode, which Cloudflare's own inference turns into `Env`. A binding to a class of
+ * the Worker is typed by the class.
  */
 export const environmentModule = (
   mode: string,
@@ -48,7 +48,8 @@ export const environmentModule = (
   const typed = ownBindings.length > 0;
   const text = generatedModule(
     mode,
-    [],
+    // The types of `Temporal`, for a project whose `lib` does not name them.
+    ['/// <reference lib="esnext.temporal" />'],
     [
       "type Bindings = import('cf/config').InferEnv<",
       `  { env: ${JSON.stringify(env.production)} } | { env: ${JSON.stringify(env.development)} }`,
@@ -91,7 +92,7 @@ export const folderModules = (
       });
     const text = generatedModule(
       mode,
-      ["import { routeDeclarations, type MiddlewareData } from '@arbol-ai/nube';"],
+      ["import { routeDeclarations, type MiddlewareData } from '@arbol-ai/nube/bind';"],
       [`export const defineHandler=routeDeclarations<${added.join(' & ')}>();`]
     );
     return [target, text] as const;
@@ -100,9 +101,8 @@ export const folderModules = (
 };
 
 /**
- * `base.ts`: the application `nube.config.ts` configures, completed by the project's own modules. `defineAuth`,
- * `defineCapture` and `defineMeter` run again: whatever those modules export, only their code joins. Only a
- * project with a capture or meter module loads that entry.
+ * `base.ts`: the application of `nube.config.ts` with the project's own modules. `defineAuth`, `defineCapture` and
+ * `defineMeter` run again, so only what they take joins.
  */
 export const baseModule = (
   mode: string,
@@ -110,9 +110,9 @@ export const baseModule = (
   modules: ApplicationModules,
   describesMcp: boolean
 ): string => {
-  const { errors, verifier, context, capture, meter, features, access } = modules;
+  const { errors, verifier, context, capture, meter, features, policy } = modules;
   const fromNube = [
-    ...when(access, 'defineAccess'),
+    ...when(policy, 'definePolicy'),
     ...when(verifier, 'defineAuth'),
     'nube',
     ...when(!errors, 'standardErrors'),
@@ -129,7 +129,7 @@ export const baseModule = (
     ...when(capture, 'capture: defineCapture(capture)'),
     ...when(meter, metering),
     ...when(features, 'features: Feature'),
-    ...when(access, 'access: defineAccess(access)'),
+    ...when(policy, 'policy: definePolicy(policy)'),
   ];
   const text = generatedModule(
     mode,
@@ -146,7 +146,7 @@ export const baseModule = (
       ...importing('capture', capture),
       ...importing('meter', meter),
       ...importing('{ Feature }', features),
-      ...importing('access', access),
+      ...importing('policy', policy),
     ],
     [
       `const configured = nube<Env>({ ${fields.join(', ')} });`,
@@ -157,14 +157,11 @@ export const baseModule = (
 };
 
 /**
- * `register.d.ts`: the registry every declaration is typed by. It holds the base's context, the application (its
- * token policy and shared scopes), the error catalog, the bindings, the features `meter.ts` lists, which a route's
- * `meter` and `usage.track()` name, the scopes `auth.ts` names, which its `permissions` take, and the features
- * `features.ts` names, which its `requires` and `features.has()` take, and the resources `access.ts` names, which
- * its `access` and `access.check()` take.
+ * `register.d.ts`: the registry that types every declaration: the context, the errors, the bindings, the scopes of
+ * `auth.ts`, the features of `features.ts` and `meter.ts`, and the resources of `policy.ts`.
  */
 export const registerModule = (mode: string, modules: ApplicationModules): string => {
-  const { errors, meter, scopes, features, access } = modules;
+  const { errors, meter, scopes, features, policy } = modules;
   const text = generatedModule(
     mode,
     [
@@ -175,7 +172,7 @@ export const registerModule = (mode: string, modules: ApplicationModules): strin
       ...importing('type meter', meter),
       ...importing('type { Scope }', scopes),
       ...importing('type { Feature }', features),
-      ...importing('type access', access),
+      ...importing('type policy', policy),
     ],
     [
       'declare global {',
@@ -187,7 +184,7 @@ export const registerModule = (mode: string, modules: ApplicationModules): strin
       ...when(meter, '    meter: MeterFeatures<typeof meter>;'),
       ...when(scopes, '    scopes: typeof Scope;'),
       ...when(features, '    features: typeof Feature;'),
-      ...when(access, '    access: typeof access;'),
+      ...when(policy, '    policy: typeof policy;'),
       '  }',
       '}',
     ]
@@ -196,8 +193,8 @@ export const registerModule = (mode: string, modules: ApplicationModules): strin
 };
 
 /**
- * `names.d.ts`: the names of the application's operations, for a rule of the project to compare. They are text, and not read
- * from the application's types, since the modules that hold those rules are part of the application.
+ * `names.d.ts`: the names of the operations, for a rule of the project to compare. They are text, since reading them
+ * from the application's types would be a cycle.
  */
 export const namesModule = (mode: string, operations: Readonly<Record<string, OperationShape>>): string => {
   // No rule reads the name of a former address.

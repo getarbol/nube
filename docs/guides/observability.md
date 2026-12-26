@@ -63,7 +63,7 @@ an occurrence is an uncaught exception, a failed invocation, a 5xx answer or an 
 POST /api/v1/orders                 the invocation, named by its route, never by the path requested
 ├─ authenticate                     the token or the key
 ├─ features                         features.ts, once per request
-├─ access edit project              access.ts, for each question or write
+├─ access edit project              policy.ts, for each question or write
 ├─ context                          context.ts
 ├─ middleware                       each _middleware.ts, around what it wraps
 └─ handler                          your code, with its fetches, queries and bindings inside

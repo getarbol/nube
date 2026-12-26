@@ -1,6 +1,6 @@
 /**
- * What `nube gen route` writes: the contract of a route as the API conventions have it, on the resource its path is
- * about, with a handler to write. The routes of one resource share its id and its schema in `lib/`.
+ * What `nube gen route` writes: the contract of a route on the resource its path is about, and a handler to fill in.
+ * The routes of one resource share its id and its schema.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

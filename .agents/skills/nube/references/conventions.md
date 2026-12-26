@@ -45,6 +45,24 @@ The verbs are `list`, `get`, `create`, `update` and `delete`, plus a domain verb
 `archive`, `publish`) for a transition with its own effect. [Code and performance](code.md)
 names private helpers.
 
+### Choose a new name
+
+A small set of plain words, each with one meaning, as Google asks of its own APIs in [AIP-190](https://google.aip.dev/190) and
+[AIP-140](https://google.aip.dev/140). Before you add a name:
+
+1. **Use the word that exists**: FHIR's, then [the one below](#one-name-for-each-thing), then the project's. Two words for one thing
+   are a mistake, and so is one word for two.
+2. **Name what it is, and take what varies as a field.** A country, a payer or a provider in a name asks for one more function each time.
+3. **Leave out what is always true.** `documentNumber`, not `patientDocumentNumber`, where every document is a patient's.
+4. **Say whose it is when a word fits anything**: `payerStatus` beside `status`, never `status2` or `info`.
+5. **Prefer the everyday word**, `delete` over `erase`: English is a second language for many who read it.
+
+| Instead of                               | Write                                               |
+| ---------------------------------------- | --------------------------------------------------- |
+| `colombianIdentifier`, `usIdentifier`    | `documentIdentifier({ documentType: 'CC', … })`     |
+| `colombianInsurer`, `usInsurer`          | `payerReference({ country: 'US', … })`              |
+| `toDocument(AmbulatoryRDA, visit)`       | `AmbulatoryRDA.write(visit)`                        |
+
 ## Fields
 
 A field has one name everywhere: camelCase in TypeScript, in JSON, in the path and in the query string, and the same words
@@ -55,7 +73,7 @@ The end of the name says what the value is, so nobody opens the schema to find o
 | ------------------------ | ------------------------------------------------------ | --------------------------------------- |
 | `Id`                     | The ID of another resource; its own is `id`            | `ownerId`                               |
 | `At`                     | An instant, RFC 3339                                   | `createdAt`, `archivedAt`               |
-| `On`                     | A day, `YYYY-MM-DD`; `birthDate` keeps its usual name  | `dueOn`                                 |
+| `On`                     | A `Day`, `YYYY-MM-DD`; `birthDate` keeps its usual name | `dueOn`                                 |
 | `By`                     | The ID of who did it                                   | `createdBy`                             |
 | `Count`                  | How many                                               | `attemptCount`                          |
 | A unit                   | A quantity in that unit                                | `sizeBytes`, `timeoutMs`, `ttlSeconds`  |
@@ -68,11 +86,49 @@ The end of the name says what the value is, so nobody opens the schema to find o
   may be null: `archivedAt`, not `archived`. `hasMore`, in lists, is the exception.
 - `status` is where something is in its life, and `kind` which sort of thing it is. Their values are lowercase, in
   snake_case.
+- A value out of a few is `t.Enum([…], { $id: 'NoteStatus' })`, declared once and named, so every field, filter and client shares it. A choice
+  among objects is a `t.Union` of named ones, told apart by a required `type`: see
+  [Choices](https://github.com/getarbol/nube/blob/main/docs/guides/schemas-and-validation.md#choices).
+- A chat, a thread or a call is a `Conversation`, and what is said in it a list of `Message`, both from `@arbol-ai/nube/schemas`.
 - `startsAt` and `endsAt` are planned; `startedAt` and `endedAt` happened.
 - An ID that another system gave is `externalId`, beside the `source` that gave it.
 - What is not known is `null`, never an empty string or a 0.
-- A name that a standard or a provider fixes stays in the file that reads it, which translates it once.
+- A name that a provider fixes stays in the file that reads it, which translates it once.
 - A published field never changes its name in place: a new version of the route answers the new one.
+
+### One name for each thing
+
+A fact about a person, their health, their insurer or their care is written in one of two ways, and never in a third:
+
+- **A record is the whole FHIR resource**, from `@arbol-ai/nube/fhir`: a patient, a condition, an encounter. It is stored, taken in and
+  answered as it is.
+- **A field on its own**, in a filter, a tool's input or an object of yours, has the name in the third column.
+
+| The fact                   | In a FHIR resource                  | On its own                                                       | Never                               |
+| -------------------------- | ----------------------------------- | ---------------------------------------------------------------- | ----------------------------------- |
+| First name, and the others | `name[].given`, a list              | `givenName`, one text                                            | `firstName`, `givenNames`           |
+| Family name, one or two    | `name[].family`, one text           | `familyName`, one text                                           | `lastName`, `familyNames`           |
+| The name in one piece      | `name[].text`                       | `fullName`, only when its source does not split it               | `displayName`                       |
+| Date of birth              | `birthDate`                         | `birthDate`                                                      | `dateOfBirth`, `dob`, `bornOn`      |
+| Sex                        | `gender`, the administrative one    | `sex`, of the clinical record: `female`, `male`, `intersex`      | One of the two in place of the other |
+| Phone, email               | `telecom[]`, by its `system`        | `phone`, `email`                                                 | `mobilePhone`, `mail`               |
+| Address                    | `address[]`                         | `address`, a `PostalAddress`                                     | `location`                          |
+| Country                    | `address[].country`                 | `countryCode`                                                    | `country`                           |
+| Identity document          | `identifier[]`                      | `documentType`, `documentNumber`                                 | `idType`, `nationalId`              |
+| A code and its list        | `coding[]`: `system`, `code`        | `diagnosis`, a `Diagnosis`; `diagnosisCode` in a filter          | `icd10`, `cie10`                    |
+| An amount and its unit     | `valueQuantity`: `quantity(95, 'mg/dL')` | `sizeBytes`, the unit in the name; `weight`, a `Quantity`, when it varies | `value` and `unit` apart |
+| Who pays                   | `payor`, `insurer`                  | `payerId`, `payerCode`, `payerName`                                           | `eps`, `insurance`                  |
+| Who attends, and where     | `Practitioner`, `Location`          | `practitionerId`, `siteId`                                       | `doctorId`, `branch`                |
+| What an insurer authorized | `ClaimResponse.preAuthRef`          | `authorizationNumber`                                            | `authNumber`                        |
+| How it stands with a payer | `Coverage.status`                   | `status`, a code; `payerStatus`, the payer's word                | `state`, `estado`, `active`         |
+| Which service it is        | `coding[]`: `system`, `code`        | `serviceCode` and `serviceCodeSystem`; `payerServiceCode`, the payer's own | `cups`, `internalCode`       |
+| When it began and ended    | `period.start`, `period.end`        | `startedAt`, `endedAt`                                           | `finishedAt`                        |
+| Which resource it is       | `resourceType`                      | `resourceType`, a `ResourceType`                                 | `fhirType`, `entity`                |
+
+One file turns a record into fields, or the reverse, and it is the only one that knows both columns. What another system writes its own way
+becomes a record with `readResource`, which keeps in an extension what FHIR has no field for. For what is no health data and is not on this
+page, such as a place's `openingHours`, look for the word in [schema.org](https://schema.org/docs/full.html). It is a dictionary, not a shape to copy: no
+`@type`, and the ending still says what the value is.
 
 ## Method, input and status
 
@@ -102,9 +158,11 @@ outlasts the wait. A route with no `output` answers `{}`.
 - Search text is `q`, with a `maxLength`. A filter is a flat field named after what it compares:
   `status=open`, `ownerId=user_…`. Give each a description and its limits.
 - A window of time is `from` and `to`. Instants include `from` and leave out `to`; days include both. A filter on another
-  instant is `<event>After`, at it or later, and `<event>Before`: `createdAfter`, `createdBefore`.
-- A lookup by sensitive data, such as an email address, is a POST with `effect: 'read'`: URLs reach
-  logs and caches.
+  instant is `<event>After`, at it or later, and `<event>Before`: `createdAfter`, `createdBefore`. Write it with `...dateRange(Day)`,
+  and a field of the resource with its own schema: `status: t.Optional(Encounter.properties.status)`.
+- A lookup by sensitive data, such as a patient's document, is a GET too, with the field in the query and never in the path:
+  mark it `secret: true`. Nube keeps query strings out of the Worker's logs (`redactQueryString`), so leave that on. It is a POST with
+  `effect: 'read'` only when its input does not fit in a URL, such as nested objects or a long list.
 
 ### Body
 
@@ -129,7 +187,7 @@ outlasts the wait. A route with no `output` answers `{}`.
   `t.Object({ id: NoteId.schema, object: NoteId.object, … }, { $id: 'Note' })`.
 - A delete answers what it deleted, `output: Deleted(NoteId)`, named `DeletedNote`:
   `{ id: 'note_…', object: 'note', deleted: true }`.
-- Times are RFC 3339 strings named `<event>At` (`createdAt`, `archivedAt`), not Unix seconds.
+- Times are `Timestamp`, named `<event>At` (`createdAt`, `archivedAt`), and days `Day`: text in JSON, `Temporal` in code. Never a `Date`, nor Unix seconds.
 - Every output is a named, strict projection. Never spread a database row or a provider response
   into it. Mark credentials `secret: true` and keep them out of outputs.
 

@@ -1,9 +1,6 @@
 /**
- * Declarations a project binds to its application: `defineHandler` for a route whose path and method come
- * from its filename, `defineTool` for a tool only MCP serves, named by its file, and `defineContext` and
- * `defineAuth` for the context every handler receives and the tokens the application verifies itself. A
- * route or tool is one object, its contract and its handler. Binding derives what it leaves out (its name,
- * scope, effect and title) and runs it through the same execution path as every other operation.
+ * What a project declares: `defineHandler` for a route, `defineTool` for a tool only MCP serves, `defineContext` and
+ * `defineAuth`.
  */
 import type { Static, TObject, TSchema } from 'typebox';
 
@@ -15,16 +12,16 @@ import type {
   standardErrors,
 } from '../errors/errors';
 import type { StandardCode } from '../errors/standard';
-import type { AccessRule } from '../execution/access';
 import type { EventSink } from '../execution/events';
 import type { FeatureName } from '../execution/features';
 import type { MeterFeature, OperationMeterInput } from '../execution/metering';
+import type { AccessRule } from '../execution/policy';
 import type { TokenPolicy } from '../identity/admission';
 import { refuse, refuseUnknownFields } from '../internal/checks';
 import type { OnlyFieldsOf } from '../internal/checks';
 import { schemaOf } from '../schemas/contract';
 import type { SchemaOf, SchemaOrFields } from '../schemas/contract';
-import type { StaticDecode } from '../schemas/json-schema';
+import type { StaticDecode, StaticEncode } from '../schemas/json-schema';
 import type { ApplicationBuilder } from './builder';
 import type { Exposure, Invocation, OperationShape } from './manifest';
 
@@ -162,7 +159,7 @@ type CallEvents<C> = C extends { readonly events?: infer Held }
 type DeclaredEvents<X> = X extends { events: infer Event }
   ? {
       /** Sends an event to a caller that asked for them, and is undefined for any other: `events?.send({ … })`. */
-      readonly events?: EventSink<Static<SchemaOf<Event>>>;
+      readonly events?: EventSink<StaticDecode<SchemaOf<Event>>>;
     }
   : unknown;
 /**
@@ -176,18 +173,18 @@ export type HandlerArguments<C, I extends TSchema, X> = Omit<C, 'input' | 'body'
   readonly errors: OperationErrors<ListedErrors<X>>;
 } & (X extends { http: { body: 'bytes' } } ? { readonly body: RouteBody } : unknown) &
   DeclaredEvents<X>;
+/** An output with its dates in `Temporal` or, whole, as JSON has it: what a store or a Durable Object holds goes out as it is. */
+type Answered<O extends TSchema> =
+  StaticEncode<O> extends StaticDecode<O> ? StaticDecode<O> : StaticDecode<O> | StaticEncode<O>;
 /** What a handler answers: its output, at once or as a promise. */
-export type HandlerAnswer<O extends TSchema> = Static<O> | Promise<Static<O>>;
+export type HandlerAnswer<O extends TSchema> = Answered<O> | Promise<Answered<O>>;
 /** The empty strict object a route answers when it declares no output. */
 type NoOutput = TObject<Record<never, never>>;
 /** The output schema a declaration stands for: the one it declares, or the empty object. */
 type OutputSchema<O> = [O] extends [never] ? NoOutput : SchemaOf<O>;
 /** A property no value has. */
 declare const unanswerable: unique symbol;
-/**
- * An answer no handler gives. The compiler reads a handler without arguments before it knows the `output`, as one that
- * declares none: this keeps `object: 'note'` the literal it is until the output is there to check it.
- */
+/** An answer no handler gives, which keeps `object: 'note'` a literal until the `output` checks it. */
 interface KeptLiterals {
   readonly [unanswerable]: never;
   readonly [field: string]: '' | 0 | true | KeptLiterals;
@@ -196,7 +193,7 @@ interface KeptLiterals {
 // oxlint-disable-next-line typescript/no-invalid-void-type -- a route without output returns nothing.
 type Nothing = Readonly<Record<string, 'declare this field in output'>> | KeptLiterals | void;
 /** What a handler returns: its declared output or, when it declares none, nothing at all. */
-type OutputValue<O> = [O] extends [never] ? Nothing : Static<SchemaOf<O>>;
+type OutputValue<O> = [O] extends [never] ? Nothing : Answered<SchemaOf<O>>;
 
 /** The HTTP options a route may set: its path and method come from its filename. */
 export type HandlerHttp = Omit<NonNullable<Exposure['http']>, 'method' | 'path'>;
@@ -254,7 +251,7 @@ export interface HandlerOptions {
    */
   requires?: FeatureName | readonly FeatureName[];
   /**
-   * The access the caller must have to one resource, as `access.ts` names it: `{ action: 'edit', resource:
+   * The access the caller must have to one resource, as `policy.ts` names it: `{ action: 'edit', resource:
    * 'project', id: 'projectId' }`, where `id` is the input field that identifies it. A denial is `FORBIDDEN`.
    */
   access?: AccessRule;
@@ -295,11 +292,7 @@ const handlers = new WeakSet<object>();
 /** Every declaration `defineTool` returned. */
 const tools = new WeakSet<object>();
 
-/**
- * A route as `defineHandler` declares it, before binding gives it a path and a method. `X` holds the fields
- * its types depend on; `C` is the context its handler expects, the registered one, which the base it binds
- * to must prepare.
- */
+/** A route as `defineHandler` declares it, before its file gives it a path and a method. */
 export interface HandlerDeclaration<
   I extends TSchema,
   O extends TSchema,
@@ -317,10 +310,7 @@ export interface HandlerDeclaration<
   readonly handler: (args: HandlerArguments<C, I, X>) => HandlerAnswer<O>;
 }
 
-/**
- * A contract's `meter`: a feature the project lists, and functions of the contract's own output and decoded
- * input.
- */
+/** A contract's `meter`: a feature the project lists, and functions of the contract's own output and decoded input. */
 type ContractMeter<I, O> = OperationMeterInput<
   Static<OutputSchema<O>>,
   StaticDecode<SchemaOf<I>>,
@@ -439,9 +429,8 @@ const CONTRACT_FIELDS = {
 };
 
 /**
- * A declaration's handler: the call's arguments in, its output out. It is a conditional type so that TypeScript
- * types the handler with the `output` it has read by then: a literal such as `object: 'note'` stays one, with no
- * `as const`, and a wrong field is reported where it is written.
+ * A declaration's handler. A conditional type, so its literals stay literals and a wrong field is reported where it
+ * is written.
  */
 type RouteHandler<C, I, O, X> = [O] extends [infer Output]
   ? (args: HandlerArguments<C, SchemaOf<I>, X>) => OutputValue<Output> | Promise<OutputValue<Output>>
@@ -461,10 +450,7 @@ type SentKey<Answer> = {
 }[keyof Answer & string];
 /** How many objects and lists deep the compiler looks into an answer. The check of each answer looks into them all. */
 type Depth = [1, 1, 1, 1, 1, 1, 1, 1];
-/**
- * The fields of an answer its output does not declare, by their path: `ownerEmail`, or `data.ownerEmail` for one in the
- * rows of a list. An object the output declares as something else is TypeScript's to report.
- */
+/** The fields of an answer that its output does not declare, by their path: `data.ownerEmail`. */
 type UndeclaredFields<Answer, Declared, Below extends readonly unknown[] = Depth> = unknown extends
   | Answer
   | Declared
@@ -587,8 +573,8 @@ const route = (contract: DeclarationInput) => {
 export const routeDeclarations = <D extends object>(): DeclareRoute<RegisteredContext & D> =>
   route as unknown as DeclareRoute<RegisteredContext & D>;
 /**
- * Declares, as the default export of a file in `routes/v1/`, the route that file is: its contract and the handler that
- * answers it. The file names its path and method; `mcp` makes the same operation a tool.
+ * The route that a file of `routes/v1/` is: its contract and its handler. The file names its path and method; `mcp`
+ * makes it a tool too.
  *
  * @see [docs/guides/api-first.md](https://github.com/getarbol/nube/blob/main/docs/guides/api-first.md#1-write-the-contract)
  * @example
@@ -750,13 +736,8 @@ const AUTH_FIELDS: ReadonlySet<string> = new Set([
   'resources',
 ]);
 /**
- * Declares, as `verifier.ts`'s default export, the code of the token policy. Nube tells the credential
- * apart itself: a JWT is verified against the configured issuer and `principal`, when given, reads the caller
- * from its claims, for an issuer with claims of its own, or `accessToken` verifies it whole, for a provider with
- * several issuers; any other credential, such as an API key, goes to `apiKey`, which checks it with the service that
- * issued it and answers the caller or `null`. The issuer, its
- * keys and the audience stay in configuration: any of them here throws a TypeError rather than overriding it. A package
- * that several projects share names the environment it reads: `defineAuth<IdentityEnv>(…)`.
+ * What only this project's sign-in needs, in `verifier.ts`: `principal` reads the caller from a JWT's claims,
+ * `accessToken` verifies a whole one and `apiKey` checks a key.
  *
  * @see [docs/guides/authentication-and-scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#map-another-issuers-claims)
  * @example

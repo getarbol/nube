@@ -1,7 +1,6 @@
 /**
- * A project's plain routes: the files of `routes/` outside a version, each a native response at the path its
- * file names, with no token, schema or contract of Nube's. A provider's webhook, a sign-in callback and a landing page
- * are plain routes. The Worker checks their paths as it starts, and `nube prepare` with the same rule before that.
+ * A project's plain routes: the files of `routes/` outside a version, such as a provider's webhook, with no token or
+ * schema of Nube's.
  */
 import { standardErrors } from '../core/errors/errors';
 import type { HttpRoute, HttpTransport } from '../core/http/dispatcher';
@@ -21,10 +20,8 @@ export interface RouteNeighbors<E> extends Pick<WorkerOptions<E>, 'http' | 'rout
 }
 
 /**
- * Refuses a malformed path, and one the Worker answers otherwise: a version of the API and below it, its index, its
- * discovery and liveness paths, `/.well-known`, a route of its options or a transport. Any other path is free, below
- * the API's base path too, so a webhook keeps the address its provider already calls, such as `/api/webhooks/payments`.
- * A path with `{name}` segments is refused when any value of them would reach one of those.
+ * Refuses a malformed path, and one the Worker answers otherwise: a version of the API, its documents, `/.well-known`
+ * or a transport. Any other is free, so a webhook keeps its address.
  */
 export const checkPlainPaths = <E>(
   paths: Iterable<string>,

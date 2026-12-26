@@ -1,7 +1,6 @@
 /**
- * `nube gen`: a new file for a route, an MCP tool or a piece of Cloudflare's platform, named and placed by the
- * conventions prepare reads, that runs as it is and is there to fill in. An existing module is never overwritten,
- * and neither is a route a file already answers.
+ * `nube gen`: a new file for a route, a tool or a piece of Cloudflare's platform, which runs as it is and is there to
+ * fill in. It never overwrites a file.
  */
 import { existsSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -138,9 +137,8 @@ const checkUnclaimed = (root: string, method: string, path: string): void => {
 };
 
 /**
- * Writes `routes/<path>.<method>.ts` for one member of a collection or what it does, `routes/<path>/index.<method>.ts`
- * for a collection or a path that is already a folder, and, for the first route of a resource, the module of `lib/`
- * that its routes share. The route is an MCP tool too when `tool` names it.
+ * Writes a route, `routes/<path>/index.<method>.ts` for a collection or `routes/<path>.<method>.ts` for one member,
+ * and the first time the module of `lib/` its routes share. It is a tool too when `tool` names it.
  */
 export const generateRoute = (directory: string, method: string, path: string, tool?: string) => {
   const root = resolve(directory);
@@ -247,7 +245,7 @@ const PIECES = {
       '',
       ...jsDoc(`What ${name} does each time, in a few words.`),
       `const ${camel}: ExportedHandlerScheduledHandler<Env> = (controller) => {`,
-      `  console.info('${name}', new Date(controller.scheduledTime).toISOString());`,
+      `  console.info('${name}', Temporal.Instant.fromEpochMilliseconds(controller.scheduledTime).toString());`,
       '};',
       '',
       `export default ${camel};`,
@@ -296,7 +294,7 @@ const PIECES = {
       `export default class ${pascal} extends WorkflowEntrypoint<Env, ${pascal}Params> {`,
       `  override async run(event: Readonly<WorkflowEvent<${pascal}Params>>, step: WorkflowStep) {`,
       '    const { id } = event.payload;',
-      "    const startedAt = await step.do('start', async () => new Date().toISOString());",
+      "    const startedAt = await step.do('start', async () => Temporal.Now.instant().toString());",
       "    await step.sleep('wait before finishing', '10 seconds');",
       "    return await step.do('finish', async () => ({ id, startedAt }));",
       '  }',
@@ -325,7 +323,7 @@ const PIECES = {
       '  /** Records a visit and answers how many there were. */',
       '  visit(): number {',
       '    const { sql } = this.ctx.storage;',
-      "    sql.exec('INSERT INTO visits (at) VALUES (?)', Date.now());",
+      "    sql.exec('INSERT INTO visits (at) VALUES (?)', Temporal.Now.instant().epochMilliseconds);",
       "    return sql.exec<{ visits: number }>('SELECT count(*) AS visits FROM visits').one().visits;",
       '  }',
       '}',

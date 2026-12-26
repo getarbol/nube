@@ -1,8 +1,6 @@
 /**
- * The documents that let a client find out how to reach a service without being told, each built from the
- * application's configuration and named at the public origin the request reached: the API's index, the OpenAPI document as JSON and
- * YAML, OAuth protected-resource metadata (RFC 9728), `llms.txt` and each operation's Markdown reference, the
- * web app's OAuth Client ID Metadata Document and the MCP Server Card (SEP-2127).
+ * The documents that say how to reach a service: its index, OpenAPI, protected-resource metadata (RFC 9728),
+ * `llms.txt`, a page for each operation and the MCP Server Card. Each names the origin the request reached.
  */
 import { isPublishedOperation, operationScopes } from '../application/manifest';
 import type { AppManifest, OperationShape } from '../application/manifest';
@@ -105,9 +103,8 @@ const validRedirectPaths = (paths: unknown): boolean => {
 };
 
 /**
- * The OAuth Client ID Metadata Document of the web app, a public client that signs people in with the
- * authorization code flow and PKCE: its URL is its `client_id`, so an authorization server that supports
- * these documents needs no registration.
+ * The OAuth Client ID Metadata Document of the web app. Its URL is its `client_id`, so an authorization server that
+ * supports them needs no registration.
  */
 const clientMetadata = (service: DiscoveredService, client: OAuthClientOptions) => ({
   client_id: `${service.origin}${CLIENT_METADATA_PATH}`,

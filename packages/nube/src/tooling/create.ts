@@ -1,7 +1,6 @@
 /**
- * `nube init`: a new app from the starter template, with the MCP server and the web app laid over it unless asked
- * not to, a development token only its owner can read, and the agent skills linked where coding agents look for
- * them. It starts a monorepo with the app in `apps/`, joins the workspace it is created in, or stands alone.
+ * `nube init`: a new app from the starter template, with the MCP server and the web app unless asked not to. It starts
+ * a monorepo, joins the workspace it is created in or stands alone.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -180,7 +179,7 @@ const starterFiles = (
     __PROJECT_NAME__: name,
     __ABOUT__: monorepo ? ABOUT.workspace : ABOUT.app,
     __NUBE_VERSION__: version,
-    __COMPATIBILITY_DATE__: new Date().toISOString().slice(0, 10),
+    __COMPATIBILITY_DATE__: Temporal.Now.plainDateISO('UTC').toString(),
     __RUN__: COMMANDS[packageManager].run,
     __EXEC__: COMMANDS[packageManager].exec,
     __CREATE__: COMMANDS[packageManager].create,
@@ -242,9 +241,8 @@ const nextSteps = (packageManager: PackageManager, app: string): string =>
   `Run ${packageManager} install, then vp run verify and vp dev; without a global vp, ${packageManager} run verify and ${packageManager} run dev. Set origin and tokens.issuer in ${join(app, 'nube.config.ts')} before deploying.`;
 
 /**
- * Writes a new app into a directory that does not exist yet: the API, the MCP server unless `mcp` is false, a web
- * app unless `web` is false, and the workspace around it unless `monorepo` is false. Inside a workspace it writes the
- * app alone, which uses the workspace's tools.
+ * Writes a new app into a directory that does not exist yet. `mcp`, `web` and `monorepo` leave out a part when they
+ * are false. Inside a workspace it writes the app alone.
  */
 export const scaffold = (directory: string, name: string, options: ScaffoldOptions = {}) => {
   // One kebab-case name serves as the package, the Worker and the scope namespace.

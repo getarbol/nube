@@ -1,8 +1,3 @@
-/**
- * Callers WorkOS signs in, asked about live: a person's AuthKit session, the token of an application a person allowed
- * (Connect), a machine's token (Connect M2M) and an API key. A token says who calls and the most it may do; WorkOS
- * says what is left of that now, so a removed role, membership, consent or application stops working at once.
- */
 import { askService, decisionOf, recordsOf } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
 import { checkAccessToken, namesIssuer } from '../core/identity/access-tokens';
@@ -12,6 +7,11 @@ import { isRefused } from '../core/identity/principal';
 import type { Admitted, Claims, Credential, Refused } from '../core/identity/principal';
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
 import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
+/**
+ * Callers WorkOS signs in: a session, an application a person allowed, a machine and an API key. A token says the
+ * most it may do and WorkOS what is left of that, so a removed role stops working.
+ */
+import { nowMs, readInstant } from '../core/internal/clock';
 import { sha256Hex } from '../core/internal/identifiers';
 import { keepLatest } from '../core/internal/latest';
 import { secretText } from '../core/internal/secrets';
@@ -56,9 +56,8 @@ export interface WorkosAuthSettings {
    */
   connect?: {
     /**
-     * The client secret of each application that can say whether a consent still stands, by client id. The first is one
-     * of your own (first-party) and answers for every client without a secret, as MCP clients are. An application with a
-     * secret answers for itself alone, so list it too.
+     * The client secret of each application that can say whether a consent still stands, by client id. The first is
+     * your own and answers for every client without a secret; another answers for itself alone.
      */
     introspection: Readonly<Record<string, Secret>>;
     /** The only applications the HTTP API admits, when given. MCP admits whichever the person allowed. */
@@ -122,14 +121,13 @@ const answeredPermissions = (list: unknown): string[] => {
 };
 
 /**
- * What makes claims a person's own. WorkOS signs several families of tokens with one key, so a valid signature does not say
- * it: `sid` and `auth_time` are what every token of a sign-in has, an agent's names another `sub_profile` and a widget's a
- * `sub_type`. `act` and `impersonator` name who acts in the person's place.
+ * What makes claims a person's own, since WorkOS signs several kinds of token with one key: only a sign-in has `sid`
+ * and `auth_time`, and an agent's, a widget's or a delegate's names itself.
  */
 const PERSONAL: ClaimChecks = [
   ['sid', ({ sid }) => typeof sid === 'string'],
   ['auth_time', ({ auth_time: signedIn }) => typeof signedIn === 'number'],
-  ['iat', ({ iat }) => typeof iat === 'number' && iat <= Date.now() / 1000 + CLOCK_SKEW_SECONDS],
+  ['iat', ({ iat }) => typeof iat === 'number' && iat <= nowMs() / 1000 + CLOCK_SKEW_SECONDS],
   ['sub_profile', ({ sub_profile: profile = 'user' }) => profile === 'user'],
   ['sub_type', ({ sub_type: type }) => type === undefined],
   ['act', ({ act }) => act === undefined],
@@ -218,7 +216,7 @@ const consentStands = async (
     answer.sub === sub &&
     answer.org_id === organization &&
     answer.client_id === client &&
-    (answer.exp === undefined || Number(answer.exp) > Date.now() / 1000)
+    (answer.exp === undefined || Number(answer.exp) > nowMs() / 1000)
   );
 };
 
@@ -353,8 +351,9 @@ const keyCaller = async (ask: AskWorkos, presented: string, known: Known): Promi
   if (answer?.agent_registration_id || !isRecord(owner)) {
     return { refused: 'owner' };
   }
-  const expiresAt = expiry === null || expiry === undefined ? undefined : Date.parse(String(expiry));
-  if (expiresAt !== undefined && !(expiresAt > Date.now())) {
+  const expires = expiry !== null && expiry !== undefined;
+  const expiresAt = expires ? readInstant(String(expiry))?.epochMilliseconds : undefined;
+  if (expires && !(expiresAt !== undefined && expiresAt > nowMs())) {
     return { refused: 'exp' };
   }
   // As a token's, the expiry is a claim, which no kept answer outlives.
@@ -418,9 +417,8 @@ const checkSettings = (stated: WorkosAuthSettings): void => {
 };
 
 /**
- * What `defineAuth` takes in a `verifier.ts` whose callers sign in with WorkOS. `settings` reads the Worker's
- * environment, so each one names its own WorkOS environment; `tokens.issuer` in `nube.config.ts` is the AuthKit domain.
- * In a shared package, `defineAuth<E>` names the environment: with `workosAuth<E>` the compiler reads no setting's name.
+ * What `defineAuth` takes in a `verifier.ts` whose callers sign in with WorkOS. `tokens.issuer` in `nube.config.ts` is
+ * the AuthKit domain. In a shared package, name the environment in `defineAuth<E>`.
  *
  * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md)
  * @example
@@ -444,8 +442,7 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
     const stated: WorkosAuthSettings = settings(env);
     checkSettings(stated);
     const { cacheTtlMs = DEFAULT_CACHE_TTL_MS } = stated;
-    const lastMemberships = memberships.get(env as object) ?? new Map<string, string>();
-    memberships.set(env as object, lastMemberships);
+    const lastMemberships = memberships.getOrInsertComputed(env as object, () => new Map());
     const current = async (
       credential: string,
       ask: (workos: AskWorkos, key: string) => Promise<Admitted | Refused>
@@ -491,8 +488,10 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
     { audience, ...signer }: NonNullable<AccessTokenContext['expected']>,
     { connect, known, current }: ReturnType<typeof environment>
   ) => {
+    // Where AuthKit publishes its keys, so the first token a Worker sees waits for them and not for the metadata before.
+    const keys = { jwksUri: `${signer.issuer}/oauth2/jwks`, ...signer };
     // The audience is checked below: a machine's token names the WorkOS environment, and a person's this resource.
-    const verified = await checkAccessToken(token, signer);
+    const verified = await checkAccessToken(token, keys);
     if (!verified.ok) {
       return { refused: verified.error };
     }

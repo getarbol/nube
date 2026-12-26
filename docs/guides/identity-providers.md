@@ -24,7 +24,7 @@ when a caller is refused. The pages have the same headings in the same order.
 | A machine presents                    | A token of its own, or an API key                                           | A token of its own                                  | An API key of the organization                                                       |
 | An API key belongs to                 | An organization or a person                                                 | Auth0 issues none                                   | An organization                                                                      |
 | The scope `notebook:notes:read` is    | A permission of that name                                                   | A permission of that name, in each API              | The permission `org:notes:read` and, for an application, an OAuth scope of that name |
-| [One resource](access.md) is asked of | `workosAccess`                                                              | `auth0Access`                                       | Your own table                                                                       |
+| [One resource](access.md) is asked of | `workosPolicy`                                                              | `auth0Policy`                                       | Your own table                                                                       |
 | A test stands in for it with          | `createTestWorkos`                                                          | `createTestAuth0`                                   | `createTestClerk`                                                                    |
 
 Two settings mean the same in the three entries. `sessions` admits people signed in to your own web app, over the HTTP API alone.
@@ -54,7 +54,7 @@ Then change the files that know the old one:
 | `nube.config.ts`             | `tokens`, which names the issuer and its endpoints, and the secret that the entry reads |
 | `app/auth.tsx`               | How people sign in to the web app                                                       |
 | `public/_headers`            | The provider's addresses that a page may reach                                          |
-| `access.ts`, if there is one | Who decides access to one resource                                                      |
+| `policy.ts`, if there is one | Who decides access to one resource                                                      |
 | The tests                    | The stand-in, such as `createTestClerk`. What a test reads of it has the same names     |
 
 Then look for what still speaks of the old one:

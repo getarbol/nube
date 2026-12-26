@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/webhook`: a POST route that verifies the exact bytes of a delivery before handing them to application
- * code. Standard Webhooks is the scheme it speaks by itself; a sender that signs its own way is checked with `verify`.
+ * `@arbol-ai/nube/webhook`: a POST route that verifies the exact bytes of a delivery before your code reads them, by
+ * Standard Webhooks or by a `verify` of your own.
  */
 import type { TSchema } from 'typebox';
 

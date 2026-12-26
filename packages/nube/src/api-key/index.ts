@@ -12,9 +12,8 @@ export interface ApiKeyOptions<E> {
    */
   prefix?: string;
   /**
-   * Whose key it is: the caller with its scopes, `null` for a key you do not know, or `{ refused: 'revoked' }` to
-   * say why in the log. Throw when you could not find out: that answers `UPSTREAM_UNAVAILABLE`, never
-   * `UNAUTHORIZED`.
+   * Whose key it is: the caller with its scopes, `null` for a key you do not know, or `{ refused: 'revoked' }` to say
+   * why in the log. Throw when you could not find out: that answers `UPSTREAM_UNAVAILABLE`, never `UNAUTHORIZED`.
    */
   verify: (key: string, env: E) => Admitted | Refused | null | Promise<Admitted | Refused | null>;
   /**
@@ -27,8 +26,8 @@ export interface ApiKeyOptions<E> {
 }
 
 /**
- * The `apiKey` of a `verifier.ts` over a function that says whose key it is. A caller has presented an `api_key`,
- * unless `verify` says what else it is. Only a grant is kept, never a refusal, under a digest of the key.
+ * The `apiKey` of a `verifier.ts`, over a function that says whose key it is. It keeps a grant for a while, never a
+ * refusal, under a digest of the key.
  *
  * @see [docs/guides/authentication-and-scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#admit-an-api-key)
  * @example

@@ -51,7 +51,8 @@ afterEach(async () => {
   vi.unstubAllEnvs();
   await Promise.all(servers.splice(0).map((server) => server.close()));
   for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
+    // A server that has closed can still be writing its last file.
+    rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 

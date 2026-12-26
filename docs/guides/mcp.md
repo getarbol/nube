@@ -180,9 +180,8 @@ The agent reads `hasMore` and asks for the next page with the last item's id as 
 client does. Each item carries `object`, so the agent tells a note from an invoice without knowing which
 tool answered. The result is `structuredContent`, checked against `outputSchema`, and the same JSON as
 text for clients that read only text. A failure is a tool error (`isError: true`) whose text is
-its `code`, `message`, `retryable` and `data` as JSON, such as the `issues` to correct of an `INVALID_INPUT`. An agent reads the
-data [HTTP answers only with `publicData`](../reference/standard-errors.md#input-corrections), so `.build()` refuses a tool that
-may answer data marked `secret: true`.
+its `code`, `message`, `retryable` and `data` as JSON, such as the `issues` to correct of an `INVALID_INPUT`. It is the
+[same data](../reference/standard-errors.md#input-corrections) that HTTP answers. `.build()` refuses an output marked `secret: true`.
 
 `.build()` checks the output of every tool and refuses what an agent or its client cannot use:
 
@@ -279,12 +278,3 @@ token. `/callback` is the page of the app's own sign-in.
 secrets and code verifiers: scope it by tenant and [encrypt it](encryption.md). `takePending` reads and deletes in one step, and
 `exclusive` runs one refresh of a connection at a time across isolates. `McpOAuthError` carries a `code`:
 `AUTHORIZATION_REQUIRED` means a person must connect again, and `SERVER_UNAVAILABLE` that the grant still stands.
-
-## Projecting service names
-
-Pass a service name or its ordered namespace segments to `mcpToolName` from
-`@arbol-ai/nube/names`. For example, `['integrations', 'acme']` with
-`{ resource: 'affiliations', verb: 'lookup' }` produces `integrations_acme_affiliations_lookup`.
-The complete tool name can contain up to 64 characters, the limit the OpenAI API, Gemini and the
-Claude connector directory share. A host can add its own prefix. Never truncate names or silently
-merge tools.

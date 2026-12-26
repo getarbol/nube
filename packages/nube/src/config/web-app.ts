@@ -1,7 +1,6 @@
 /**
- * How a web app is built: TanStack Router writes its route tree and splits each page's code, React compiles it,
- * and Nube decides what a browser downloads again after a deployment. The app is rendered in the browser alone:
- * Nube does no server-side rendering.
+ * How a web app is built: TanStack Router splits each page's code, React compiles it, and Nube decides what a browser
+ * downloads again after a deployment. There is no server-side rendering.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -57,8 +56,8 @@ const matchesAssets = (path: string): boolean => {
 const KEEPS = /\bimmutable\b|\b(?:max-age|stale-while-revalidate)\s*=\s*"?0*[1-9]/i;
 
 /**
- * Refuses a rule that keeps every file under `/assets/`. Cloudflare answers `index.html` for a file a version does not have,
- * with the headers of the path that was asked for, and a deployment takes some seconds to reach every location:
+ * Refuses a rule that keeps every file under `/assets/`: Cloudflare answers `index.html` for a file a version does not
+ * have, and the browser would keep it.
  * https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/
  */
 const refuseKeepingEveryAsset = (stated: readonly StatedRule[]): void => {
@@ -73,8 +72,8 @@ const refuseKeepingEveryAsset = (stated: readonly StatedRule[]): void => {
 };
 
 /**
- * The `_headers` rules that keep each hashed file of a build in a browser for a year, one for each file. Cloudflare joins the
- * values of every rule that matches, so a project that states another caching of its assets keeps it, and gets none of these.
+ * The `_headers` rules that keep each hashed file in a browser for a year. A project that states its own caching for
+ * its assets gets none of these.
  */
 export const immutableRules = (own: string, files: readonly string[]): string => {
   const stated = statedRules(own);
@@ -185,8 +184,8 @@ const pagesAskingFor = (bundle: Rollup.OutputBundle): ReadonlyMap<string, number
 };
 
 /**
- * The files of a build whose name holds their content's hash, the ones most pages ask for first: past Cloudflare's
- * limit, a file is asked about again, never downloaded again. A source map is read by a developer, not by the app.
+ * The files whose name holds their content's hash, the most used first: past Cloudflare's limit, a file is only asked
+ * about again.
  */
 export const hashedFiles = (names: FileNames, bundle: Rollup.OutputBundle): string[] => {
   const pages = pagesAskingFor(bundle);
@@ -208,9 +207,8 @@ export const hashedFiles = (names: FileNames, bundle: Rollup.OutputBundle): stri
 };
 
 /**
- * What the first page runs, in a file for each time it changes: with React or TanStack, with another package, or with
- * the app. Otherwise the build makes one file per set of pages that share a module, and a large app starts by asking for
- * dozens. What a single page uses stays with that page.
+ * What the first page runs, in one file for each time it changes: React and TanStack, the other packages, and the app.
+ * Otherwise a large app starts by asking for dozens of files.
  */
 const firstPageFiles = (entries: ReadonlySet<string>): Rolldown.CodeSplittingGroup[] => [
   { name: 'framework', test: FRAMEWORK, tags: ['$initial'], priority: 2 },

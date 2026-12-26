@@ -1,10 +1,9 @@
 /**
- * `@arbol-ai/nube/workos`: WorkOS as who signs callers in, for `verifier.ts`, as who decides what they reach, for
- * `access.ts`, and as the record of what their organization connected at another service. It uses WorkOS's HTTP API alone,
- * without an SDK.
+ * `@arbol-ai/nube/workos`: who signs in, for `verifier.ts`, what they reach, for `policy.ts`, and what their
+ * organization connected. It uses WorkOS's HTTP API, without an SDK.
  */
-export { workosAccess } from './access';
-export type { WorkosAccessSettings } from './access';
+export { workosPolicy } from './policy';
+export type { WorkosPolicySettings } from './policy';
 export type { Secret } from '../core/internal/secrets';
 export { workosAuth } from './auth';
 export type { WorkosAuthSettings } from './auth';

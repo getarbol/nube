@@ -1,7 +1,6 @@
 /**
- * `@arbol-ai/nube/config`: `nube.config.ts` configures the whole project with `defineConfig`: the application,
- * the Cloudflare Worker that serves it and what the project adds to Vite+. `vite.config.ts` only re-exports it,
- * because Vite+ looks for its configuration under that name.
+ * `@arbol-ai/nube/config`: `defineConfig`, for the application, its Worker and its build. `vite.config.ts` only
+ * exports it again, because Vite+ looks for that name.
  */
 import { defineConfig as defineViteConfig, lazyPlugins } from 'vite-plus';
 import type { UserConfig, ViteUserConfigFnPromise } from 'vite-plus';
@@ -51,9 +50,8 @@ const presets = async (): Promise<Pick<UserConfig, 'fmt' | 'lint'>> => {
 };
 
 /**
- * Configures a Nube project. `vp dev`, `vp build` and `vp test` get TanStack Router, React and Cloudflare's
- * Vite plugin, with the Worker these options describe; `vp check`, `vp lint` and `vp fmt` read their settings
- * without loading any of them.
+ * Configures a Nube project. `vp dev`, `vp build` and `vp test` get TanStack Router, React and the Worker these
+ * options describe; `vp check`, `vp lint` and `vp fmt` load none of them.
  *
  * @see [docs/reference/configuration.md](https://github.com/getarbol/nube/blob/main/docs/reference/configuration.md)
  * @example

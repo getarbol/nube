@@ -1,9 +1,6 @@
 /**
- * Features an organization has turned on: a plan entitlement, a feature flag or an integration it connected.
- * A project names them once in `features.ts` with `defineFeatures`, as an UPPER_SNAKE_CASE enum, and says
- * where the answer comes from with `resolve`. A route lists the features it needs in `requires`; the
- * framework asks `resolve` at most once per request, only when something needs the answer, and refuses a call
- * whose organization lacks one with `FEATURE_NOT_ENABLED`.
+ * Features an organization has turned on: a plan, a flag or an integration. `features.ts` says where the answer comes
+ * from, a route lists what it `requires`, and a request asks once at most.
  */
 import type { RegisteredEnv } from '../application/handler';
 import type { Principal } from '../identity/admission';
@@ -44,8 +41,8 @@ export interface FeatureResolveContext<E = RegisteredEnv> {
 }
 
 /**
- * Answers the slugs the caller's organization has enabled, at once or as a promise. A throw, an answer that
- * is not a list of strings or one that takes over three seconds fails the call, never enables a feature.
+ * Answers the slugs the caller's organization has enabled. A throw, another shape or more than three seconds fails the
+ * call, and never enables a feature.
  */
 export type FeatureResolver<E = RegisteredEnv> = (
   context: FeatureResolveContext<E>
@@ -102,9 +99,8 @@ const featureEntries = (features: unknown): (readonly [string, string])[] => {
 };
 
 /**
- * Names the features an organization can have turned on, once, as an enum: `Feature.CALENDAR_SYNC` is
- * `'calendar-sync'`, typed as that literal, and `resolve` says where the answer comes from. A route requires
- * one with `requires: Feature.CALENDAR_SYNC`; a handler asks with `features.has(Feature.ANALYTICS)`.
+ * Names the features an organization can turn on: `Feature.CALENDAR_SYNC` is `'calendar-sync'`. A route states
+ * `requires: Feature.CALENDAR_SYNC`, and a handler asks `features.has(Feature.ANALYTICS)`.
  *
  * @see [docs/guides/features.md](https://github.com/getarbol/nube/blob/main/docs/guides/features.md)
  * @example
@@ -203,10 +199,7 @@ const resolveEnabled = async <E>(
   return enabled;
 };
 
-/**
- * The features of one request's organization, as `features` (the object `defineFeatures` returned) answers
- * them.
- */
+/** The features of one request's organization, as `features` (the object `defineFeatures` returned) answers them. */
 export const featureAccess = <E>(
   features: unknown,
   request: AskingCaller<E>,

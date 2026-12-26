@@ -1,8 +1,6 @@
 /**
- * `cloudflare:workers` for tests in Node, which Nube resolves under Vitest: the base classes of
- * entrypoints and Durable Objects keep the context and the bindings they are constructed with, and `tracing`
- * has no active span until a test installs `getActiveSpan`. Whatever else a test needs of the platform, it
- * passes in that context.
+ * `cloudflare:workers` for tests in Node: base classes that keep the context and the bindings a test gives them, and a
+ * `tracing` with no active span.
  */
 /* oxlint-disable max-classes-per-file -- The module it stands in for exports each of these classes. */
 

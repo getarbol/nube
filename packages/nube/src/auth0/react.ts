@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/auth0/react`: Auth0 as who signs people in to a web app, for its `app/auth.tsx`. Auth0's own SDK keeps the
- * tokens in memory and renews them in a hidden frame, so none is written where another script could read it.
+ * `@arbol-ai/nube/auth0/react`: Auth0 for `app/auth.tsx`. Its SDK keeps the tokens in memory, where no other script
+ * reads them.
  */
 import { Auth0Client, GenericError } from '@auth0/auth0-spa-js';
 

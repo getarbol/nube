@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/http-paths`: versioned route templates, path parameter decoding, and the router that
- * matches a request to exactly one operation, on rou3's route tree.
+ * Versioned route templates, path parameter decoding, and the router that matches a request to exactly one operation, on
+ * rou3's route tree.
  */
 import { addRoute, createRouter, findRoute } from 'rou3';
 
@@ -167,11 +167,8 @@ export interface HttpRouteMatch<D> {
 }
 
 /**
- * The router for a set of definitions: `match(method, path)` finds the one route a request reaches, with its
- * decoded parameters, and `ownsPath(path)` says whether any route answers a path. Construction throws a
- * TypeError for an unsupported method, a malformed template, a duplicate route, or two templates that could
- * match the same path; a fixed route may share its path with a template, and wins it. Every template lies below a
- * version, unless `parametersOf` reads another kind.
+ * The router for a set of definitions. `match(method, path)` finds the one route a request reaches, and a fixed route
+ * wins over a template. Two templates that could match one path throw a TypeError.
  */
 export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
   definitions: readonly D[],
@@ -218,9 +215,8 @@ export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
     return findRoute(router, method, `/${segments.join('/')}`, { params });
   };
   /**
-   * The route a request reaches, with its path parameters: every segment is decoded before it is matched, so
-   * `/v1/notes/%61rchive` is `/v1/notes/archive` and reaches its route, never a sibling `{noteId}` as the
-   * value `archive`. Null when none matches, or a segment is empty or decodes to an unsafe value.
+   * The route a request reaches, with its parameters. Each segment is decoded first, so `/v1/notes/%61rchive` reaches
+   * `/v1/notes/archive`, never `{noteId}`. Null when none matches.
    */
   const match = (method: string, path: string): HttpRouteMatch<D> | null => {
     if (!path.startsWith('/')) {

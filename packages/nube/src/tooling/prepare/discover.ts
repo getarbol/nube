@@ -102,8 +102,8 @@ const fileMethod = (root: string, { name, file }: ProjectFile): { method: HttpMe
 };
 
 /**
- * The route a file says it became, when all it does is export that route's own declaration, or undefined for a route
- * that declares its own. What it exports must be a route file: anything else would hide the contract from discovery.
+ * The route a file says it became, when all it does is export that route again, or undefined. It must be a route file:
+ * anything else would hide the contract from discovery.
  */
 const successorOf = (
   root: string,
@@ -126,9 +126,8 @@ const successorOf = (
 };
 
 /**
- * The routes `routes/` declares: one `defineHandler` per file, its path and method from the file's name, so
- * `routes/v1/tasks/$taskId.get.ts` answers `GET /v1/tasks/{taskId}`. A file that only exports another route is the
- * address that one had before.
+ * The routes of `routes/`: `routes/v1/tasks/$taskId.get.ts` answers `GET /v1/tasks/{taskId}`. A file that only exports
+ * another route is the address that one had before.
  */
 export const discoverRoutes = (
   root: string,
@@ -216,9 +215,8 @@ export const discoverTools = (root: string, files: readonly ProjectFile[], impor
 };
 
 /**
- * The plain routes `routes/` declares outside a version: native responses at the paths their files name, refused at one the
- * generated Worker answers otherwise, as it would refuse them when it starts. An API route left out of its version is
- * refused here, before it could answer without a token.
+ * The plain routes of `routes/`, outside a version. An API route left out of its version is refused here, before it
+ * could answer without a token.
  */
 export const discoverPlainRoutes = (
   root: string,

@@ -104,7 +104,7 @@ re-exports it, because Vite+ looks for that name. [Every option](docs/reference/
   No identity provider is bundled. [WorkOS, Auth0 and Clerk](docs/guides/identity-providers.md) have an entry each, for one line of
   `verifier.ts`. Nube tells a JWT from an API key itself: an API key or an opaque token goes to an `apiKey` function there.
 - **Access per resource.** A route states `access: { action: 'edit', resource: 'project', id: 'projectId' }` and
-  `access.ts` says who decides: WorkOS FGA, Auth0 FGA or your own code. HTTP and MCP ask the same question before the
+  `policy.ts` says who decides: WorkOS FGA, Auth0 FGA or your own code. HTTP and MCP ask the same question before the
   handler runs, and a handler shares: `access.grant('project', id, { user, role })`. See [Decide access to one
   resource](docs/guides/access.md).
 - **Features per organization.** `features.ts` names what an organization can have turned on (a plan
@@ -120,7 +120,7 @@ re-exports it, because Vite+ looks for that name. [Every option](docs/reference/
 
 ## Requirements
 
-[Bun](https://bun.sh) 1.4+, with Node.js 22.23+, 24.22+ or 26.12+ beside it, which Vite+ and Cloudflare's local
+[Bun](https://bun.sh) 1.4+, with Node.js 26.12+ beside it, which Vite+ and Cloudflare's local
 runtime run on. pnpm and npm work too. A project uses TypeScript 7.1
 and [Vite+](https://viteplus.dev) (`vp`). Deploying needs a Cloudflare account; building and running
 locally does not.

@@ -10,7 +10,7 @@ and a **resource** answer a **decision**. So the contract of a route stays as it
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Everyone with a role may do it anywhere in the organization                   | A [scope](scopes.md) in the token                              | It costs no call, and MCP and OpenAPI list it                             |
 | It follows from the record: its author, its status                            | The handler, after reading the record                          | Only the row knows, and one query answers                                 |
-| People share resources with people, or roles hold on one project or workspace | A policy service, through `access.ts`                          | Grants change without a new token, and one place answers for every Worker |
+| People share resources with people, or roles hold on one project or workspace | A policy service, through `policy.ts`                          | Grants change without a new token, and one place answers for every Worker |
 | Millions of rows, such as each note                                           | The policy service for the parent, then a join in the database | A service per row would be a call per row                                 |
 
 A policy decision never replaces the tenant filter. Read the record under `auth.organizationId` too.
@@ -18,13 +18,13 @@ A policy decision never replaces the tenant filter. Read the record under `auth.
 ## Name the resources and who decides
 
 ```ts
-// access.ts
-import { defineAccess } from '@arbol-ai/nube';
-import { workosAccess } from '@arbol-ai/nube/workos';
+// policy.ts
+import { definePolicy } from '@arbol-ai/nube';
+import { workosPolicy } from '@arbol-ai/nube/workos';
 
-export default defineAccess({
+export default definePolicy({
   resources: { workspace: ['read'], project: ['read', 'edit'] },
-  provider: workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY })),
+  provider: workosPolicy((env) => ({ apiKey: env.WORKOS_API_KEY })),
 });
 ```
 
@@ -36,7 +36,7 @@ Who signs callers in and who decides are two choices, and a project may make eac
 | I want to                                     | With WorkOS                                                                        | With Auth0                                                               | With Clerk                                   |
 | --------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------- |
 | Admit callers, in `verifier.ts`               | `workosAuth`, of `/workos`                                                         | `auth0Auth`, of `/auth0`                                                 | `clerkAuth`, of `/clerk`                     |
-| Decide access to one resource, in `access.ts` | `workosAccess`, of `/workos`, which asks [WorkOS FGA](https://workos.com/docs/fga) | `auth0Access`, of `/auth0`, which asks [Auth0 FGA](https://docs.fga.dev) | Clerk has no such service: use your own code |
+| Decide access to one resource, in `policy.ts` | `workosPolicy`, of `/workos`, which asks [WorkOS FGA](https://workos.com/docs/fga) | `auth0Policy`, of `/auth0`, which asks [Auth0 FGA](https://docs.fga.dev) | Clerk has no such service: use your own code |
 
 Your own code is an object with `{ evaluate, search }`, such as one that reads a table of grants.
 
@@ -112,7 +112,7 @@ const rows = await db.query.projects.findMany({
 });
 ```
 
-The third argument is the parent they are in. WorkOS requires it, unless `access.ts` says that the type is
+The third argument is the parent they are in. WorkOS requires it, unless `policy.ts` says that the type is
 [directly in the organization](#say-what-exists-and-who-has-a-role). Auth0 FGA lists the whole organization without it. A
 list reads up to ten pages of the provider, a thousand of WorkOS's, and fails beyond them, never answering a part.
 
@@ -135,7 +135,7 @@ Give that action to the roles that may read every project of the workspace, and 
 ## Say what exists and who has a role
 
 Somebody has to tell the policy service that a project exists, which workspace it is in and that Ana owns it. A handler
-says so with the same `access`, about the types that `access.ts` states in full:
+says so with the same `access`, about the types that `policy.ts` states in full:
 
 ```ts
 resources: {
@@ -157,7 +157,7 @@ the policy service.
 | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
 | `access.register('project', id, { parent: { type: 'workspace', id: workspaceId }, name })` | The project is held, in that workspace. Say it again to move it            |
 | `access.unregister('project', id)`                                                         | Nothing is left of it, of what is in it, or of the roles on them           |
-| `access.grant('project', id, { user, role })`, or `{ group, role }`                        | They have that role on it, and no other of those `access.ts` declares      |
+| `access.grant('project', id, { user, role })`, or `{ group, role }`                        | They have that role on it, and no other of those `policy.ts` declares      |
 | `access.revoke('project', id, { user })`, or `{ group }`                                   | They have none of those roles on it. What they may do by other means stays |
 
 Each says how things are to end, so saying it twice is the same as once, and a retry finishes what a failure cut short.
@@ -238,7 +238,7 @@ export default defineHandler({
 });
 ```
 
-**`grant` and `revoke` take away any role that `access.ts` declares**, an owner's too, so without that question whoever may share could
+**`grant` and `revoke` take away any role that `policy.ts` declares**, an owner's too, so without that question whoever may share could
 leave a project with no owner. Ask it in the route that takes a role back as well. Whoever may share also gives any role the input takes,
 whatever their own: leave out those they should not give, as `project-owner` here. To hand a project over, write an operation with an
 action of its own, which gives the new owner their role before it takes the old one's.
@@ -317,16 +317,16 @@ export default defineHandler({
 
 ## Decide with WorkOS
 
-`workosAccess` asks about the caller's **organization membership**, which holds the roles WorkOS assigns per
+`workosPolicy` asks about the caller's **organization membership**, which holds the roles WorkOS assigns per
 resource.
 
 - **Resources** are named by your own ids, which `access.register` gives WorkOS as the external id. It has a
   [soft limit of 5,000 of a type](https://workos.com/docs/fga/resources) in each organization: register what people share one
   by one, such as a project, and decide on its notes by the project.
-- **Types, permissions and roles** are created in the WorkOS Dashboard, by the names of `access.ts`. A permission is
+- **Types, permissions and roles** are created in the WorkOS Dashboard, by the names of `policy.ts`. A permission is
   `<resource>:<action>`, `project:edit`. The setting `permission` names them otherwise. One that WorkOS does not have denies
   everybody, as one nobody was given does: check each action with somebody who has the role.
-- **Only the roles `access.ts` declares** are replaced by `grant` and taken by `revoke`. Another one, which somebody gave in the
+- **Only the roles `policy.ts` declares** are replaced by `grant` and taken by `revoke`. Another one, which somebody gave in the
   Dashboard, stays, and so does one that a group gives the person.
 - **More than a thousand roles on one resource**, of people and of the groups they are in, are not read at once: `listPeople` then asks
   about each person it found, one request for each. Ask it about an action that few may do, such as `share`.
@@ -369,7 +369,7 @@ Keep `WORKOS_API_KEY` in a Worker secret, declared with `bindings.secret()` or i
 ## Decide with Auth0 FGA
 
 ```ts
-provider: auth0Access((env) => ({
+provider: auth0Policy((env) => ({
   url: env.FGA_API_URL, // https://api.us1.fga.dev, or that of your region.
   storeId: env.FGA_STORE_ID,
   clientId: env.FGA_CLIENT_ID,
@@ -379,7 +379,7 @@ provider: auth0Access((env) => ({
 
 [Auth0 FGA](https://docs.fga.dev) shows the four [when you create a client](https://docs.fga.dev/integration/getting-your-api-keys).
 Keep the secret in a Worker secret, declared with `bindings.secret()` or in `secretsStore`. The store takes
-[an authorization model](https://docs.fga.dev/modeling), which says what each role lets people do. For the `access.ts`
+[an authorization model](https://docs.fga.dev/modeling), which says what each role lets people do. For the `policy.ts`
 [above](#say-what-exists-and-who-has-a-role):
 
 ```text
@@ -423,7 +423,7 @@ type project
   that states none. `register` throws rather than move a resource into one that is in it.
 - **Two writes that cross**, such as a project registered in a workspace while that is unregistered, can leave a resource in nothing.
   Nobody has access to it then. `register` it again to place it, or `unregister` it, or what it was in, to forget it.
-- **A role** is a relation by its name in `access.ts`, which `grant` and `revoke` write. A role that `access.ts` does not declare stays.
+- **A role** is a relation by its name in `policy.ts`, which `grant` and `revoke` write. A role that `policy.ts` does not declare stays.
 - **An action** is a relation by its name too, which nobody writes. The setting `relation` names them otherwise:
   `` relation: (action) => `can_${action}` ``. One the model lacks fails with `UPSTREAM_UNAVAILABLE`, and the log says so.
 - **Who is in an organization** the store has to be told, as `user:<id> member organization:<org_id>`. Without it, `access.grant` answers
@@ -485,7 +485,7 @@ writes the row: then there is no order to keep.
 ## Check it
 
 Test three callers: one with the role, one without it and one of another organization. When WorkOS decides, `createTestWorkos`
-holds what the test says and answers as WorkOS does, so your own `verifier.ts`, `access.ts` and handlers run as in production:
+holds what the test says and answers as WorkOS does, so your own `verifier.ts`, `policy.ts` and handlers run as in production:
 
 ```ts
 // tests/people.test.ts

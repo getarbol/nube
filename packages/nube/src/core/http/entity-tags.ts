@@ -4,8 +4,8 @@
 const opaqueTag = (tag: string): string => tag.trim().replace(/^W\//, '');
 
 /**
- * Whether a caller has the answer this tag names, so a `304` is enough: it sent the tag, alone or in a list, or `*`. A weak tag
- * counts as the strong one: https://www.rfc-editor.org/rfc/rfc9110#section-13.1.2
+ * Whether a caller has the answer this tag names, so a `304` is enough. A weak tag counts as the strong one:
+ * https://www.rfc-editor.org/rfc/rfc9110#section-13.1.2
  */
 export const hasCurrentCopy = ({ headers }: Request, etag: string): boolean =>
   (headers.get('if-none-match') ?? '')

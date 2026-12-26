@@ -134,7 +134,7 @@ service that `verifier.ts` asks about a credential answers in the test too: `iss
 
 When callers sign in with WorkOS, `createTestWorkos` of the same entry stands in for it, over signed tokens. It holds an
 organization, a token of every kind of caller `workosAuth` admits, who has which role on what, and the accounts the organization
-connected. Your own `verifier.ts` and `access.ts`, the choice of an account and its login from the Vault run as they do in
+connected. Your own `verifier.ts` and `policy.ts`, the choice of an account and its login from the Vault run as they do in
 production, with no network:
 
 ```ts
@@ -173,7 +173,7 @@ asked, who calls included, and `workos.outage.isDown = true` makes it stop answe
 admitted as one only by your own `verifier.ts`.
 
 When callers sign in with Auth0, `createTestAuth0` stands in for it and for Auth0 FGA, over signed tokens: a `session`, a `consent`
-and a `machine`, and `auth0.env` with what `verifier.ts` and `access.ts` read. `auth0.sessionOf('auth0|ANA')` is the session of
+and a `machine`, and `auth0.env` with what `verifier.ts` and `policy.ts` read. `auth0.sessionOf('auth0|ANA')` is the session of
 anybody else, and `roles`, `auth0.register` and `auth0.grant` say what each may open. It does not read your authorization model:
 `roles` states what each role lets people do. The whole test is in
 [Auth0](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md#test-it).

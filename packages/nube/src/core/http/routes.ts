@@ -1,7 +1,6 @@
 /**
- * Where everything an HTTP handler serves lives, checked once at construction: the application's own paths below
- * its base path, its transports and its plain routes. No two of them may claim the same path, and none may claim an
- * operation route's. And what an operation route's path says: its parameters' schemas and the group it names.
+ * Where everything an HTTP handler serves lives, checked once: no two of its routes, transports and plain routes may
+ * claim the same path.
  */
 import type { TSchema } from 'typebox';
 
@@ -49,9 +48,8 @@ export interface NativePaths<E> {
   /** Distinct RFC 9728 discovery documents, by absolute path. */
   readonly resources: ReadonlyMap<string, OAuthResource<E>>;
   /**
-   * Where the REST API's own RFC 9728 document is served, `/.well-known/oauth-protected-resource<basePath>`,
-   * when the application has a base path, other than `/mcp`, and answers discovery at the origin's root;
-   * else null.
+   * Where the REST API's own RFC 9728 document is served, `/.well-known/oauth-protected-resource<basePath>`, when the
+   * application has a base path, other than `/mcp`, and answers discovery at the origin's root; else null.
    */
   readonly restMetadata: string | null;
 }
@@ -114,10 +112,7 @@ export interface Transports {
   readonly mcp: HttpTransport | undefined;
 }
 
-/**
- * Checks the transports: one per path, at most one MCP transport, and one whenever the application configures
- * MCP.
- */
+/** Checks the transports: one per path, at most one MCP transport, and one whenever the application configures MCP. */
 export const httpTransports = (
   transports: readonly HttpTransport[] = [],
   mcpConfigured = false
@@ -274,9 +269,8 @@ export const segmentWords = (segment: string): string[] =>
     .map((word) => word.toLowerCase());
 
 /**
- * The group a route's path names, which OpenAPI publishes as its tag: its first fixed segment after the
- * version, in words, such as `Notes` for `/v1/notes/{noteId}` and `Task lists` for `/v1/task-lists`;
- * undefined when only parameters follow the version.
+ * The group a route's path names, its tag in OpenAPI: `Notes` for `/v1/notes/{noteId}` and `Task lists` for
+ * `/v1/task-lists`; undefined when only parameters follow the version.
  */
 export const routeGroup = (path: string): string | undefined => {
   const segments = path.split('/').filter(Boolean);

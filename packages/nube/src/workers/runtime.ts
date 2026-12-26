@@ -1,7 +1,6 @@
 /**
- * `@arbol-ai/nube/workers`: turns an application into a Cloudflare Worker: its fetch handler, its other event
- * handlers and the task store. Workers Logs, traces and Issues observe every handler natively; Nube names the span
- * of each invocation and of the steps in it.
+ * `@arbol-ai/nube/workers`: turns an application into a Cloudflare Worker, with its fetch handler, its other event
+ * handlers and its task store. Nube names the span of each invocation.
  */
 import type { DurableObject } from 'cloudflare:workers';
 
@@ -106,26 +105,21 @@ const withOwnExports = <E>(own: WorkerOptions<E>['own']): ((env: E) => E) => {
   }
   const completed = new WeakMap<object, E>();
   const exported = own.exports as Record<string, unknown>;
-  return (env) => {
-    const known = completed.get(env as object);
-    if (known) {
-      return known;
-    }
-    const bound = Object.entries(own.bindings).map(([key, binding]) => {
-      if ('missing' in binding) {
-        return [key, missingBinding(binding.missing)];
-      }
-      const { exportName, props } = binding;
-      const target = exported[exportName];
-      if (target === undefined) {
-        throw new TypeError(`${key}: the Worker exports no ${exportName}.`);
-      }
-      return [key, props ? (target as (options: { props: object }) => unknown)({ props }) : target];
+  return (env) =>
+    completed.getOrInsertComputed(env as object, () => {
+      const bound = Object.entries(own.bindings).map(([key, binding]) => {
+        if ('missing' in binding) {
+          return [key, missingBinding(binding.missing)];
+        }
+        const { exportName, props } = binding;
+        const target = exported[exportName];
+        if (target === undefined) {
+          throw new TypeError(`${key}: the Worker exports no ${exportName}.`);
+        }
+        return [key, props ? (target as (options: { props: object }) => unknown)({ props }) : target];
+      });
+      return { ...env, ...Object.fromEntries(bound) } as E;
     });
-    const complete = { ...env, ...Object.fromEntries(bound) } as E;
-    completed.set(env as object, complete);
-    return complete;
-  };
 };
 
 /** What an event's span is named after, in constant words: its schedule or its queue, never a message or an address. */
@@ -146,9 +140,8 @@ const eventSpan = (event: string, payload: unknown): SpanAnnotation & { name: st
 };
 
 /**
- * Turns an application into a Cloudflare Worker: `handler` (export it as default) serves HTTP and the other
- * handlers you pass. A failure of another handler is described in a `nube.unexpected` line, then thrown on for the
- * platform to retry and to record with its stack, as it would be without Nube.
+ * Turns an application into a Cloudflare Worker: export `handler` as default. A failure of another handler is logged
+ * and thrown on, so the platform retries it.
  */
 export const createWorker = <E, C, O extends Record<string, OperationShape>>(
   /** What `.build()` answered. */

@@ -1,9 +1,6 @@
 /**
- * The MCP Tasks extension (`io.modelcontextprotocol/tasks`, revision 2026-07-28) on the official SDK, in the
- * wire format `@modelcontextprotocol/ext-tasks` defines: the declared extension, `tasks/get`, `tasks/cancel`,
- * and the task filter of `subscriptions/listen`. They are a few lines of their own rather than that package's
- * guards, which load all of zod. `@arbol-ai/nube/mcp/tasks` exports them, so a server that relays another's
- * tasks, through a `TaskAccess` of its own, serves the same methods.
+ * The MCP Tasks extension (`io.modelcontextprotocol/tasks`, revision 2026-07-28), for Nube's tasks and for a server
+ * that relays another's. Written here because `@modelcontextprotocol/ext-tasks` loads all of zod.
  */
 import {
   classifyInboundRequest,
@@ -17,6 +14,7 @@ import type { InboundHttpRequest, McpServer, StandardSchemaV1 } from '@modelcont
 import { declaresTasks, MAX_TASK_ID_LENGTH, mcpTask, TASKS_EXTENSION } from '../core/execution/tasks';
 import type { McpTask, TaskAccess, TaskState } from '../core/execution/tasks';
 import { isRecord } from '../core/internal/checks';
+import { nowMs } from '../core/internal/clock';
 import { delay } from '../core/internal/wait';
 
 export { MAX_TASK_ID_LENGTH } from '../core/execution/tasks';
@@ -53,7 +51,7 @@ const TaskIdParams: StandardSchemaV1<unknown, { taskId: string }> = {
 /**
  * Declares the Tasks extension on `server` and serves `tasks/get` and `tasks/cancel` for the caller's tasks.
  */
-export const attachTasks = (server: McpServer, tasks: TaskAccess): void => {
+export const serveTasks = (server: McpServer, tasks: TaskAccess): void => {
   server.server.registerCapabilities({ extensions: { [TASKS_EXTENSION]: {} } });
   const find = async (method: 'get' | 'cancel', taskId: string) => {
     const task = await tasks[method](taskId);
@@ -82,7 +80,7 @@ interface TaskSubscription {
 }
 
 /** The task subscription an MCP request is, or undefined for any other. */
-export const taskSubscription = (request: Request, body: string): TaskSubscription | undefined => {
+export const readTaskSubscription = (request: Request, body: string): TaskSubscription | undefined => {
   if (!body.includes('subscriptions/listen')) {
     return undefined;
   }
@@ -159,7 +157,7 @@ const askedIds = (taskIds: unknown): string[] | undefined => {
 };
 
 /** Whether a task has ended, or is no longer kept. */
-const settled = (task: TaskState) => task.status !== 'working' || task.createdAt + task.ttlMs <= Date.now();
+const settled = (task: TaskState) => task.status !== 'working' || task.createdAt + task.ttlMs <= nowMs();
 
 /**
  * The state after `known`, or undefined once the task expired, stopped being the caller's or nobody reads it
@@ -172,7 +170,7 @@ const nextState = async (
 ): Promise<TaskState | undefined> => {
   let failures = 0;
   while (!signal.aborted && !settled(known)) {
-    const asked = Date.now();
+    const asked = nowMs();
     try {
       const latest = await tasks.next(known.taskId, signal);
       failures = 0;
@@ -186,7 +184,7 @@ const nextState = async (
       }
     }
     // A store that answers at once, or fails at once, is not asked again at once.
-    await delay(Math.max(MIN_WAIT_MS - (Date.now() - asked), 0), signal);
+    await delay(Math.max(MIN_WAIT_MS - (nowMs() - asked), 0), signal);
   }
   return undefined;
 };
@@ -224,8 +222,8 @@ const states = async function* states(tasks: TaskAccess, current: readonly TaskS
 };
 
 /**
- * The caller's tasks among `taskIds`, each read once: a task that cannot be read is left out like an unknown
- * one, and when that leaves none, the failure is thrown, so an outage never reads as an unknown task.
+ * The caller's tasks among `taskIds`. One that cannot be read is left out, and when none is left the failure is
+ * thrown, so an outage never reads as an unknown task.
  */
 const currentTasks = async (tasks: TaskAccess, taskIds: readonly string[]): Promise<TaskState[]> => {
   const answers = await Promise.allSettled([...new Set(taskIds)].map((taskId) => tasks.get(taskId)));

@@ -1,4 +1,5 @@
 /** What an address that keeps presenting unknown keys costs, and when it has to wait. */
+import { nowMs } from '../internal/clock';
 import { sha256Hex } from '../internal/identifiers';
 import { keepLatest } from '../internal/latest';
 
@@ -30,20 +31,19 @@ export const callerAddress = ({ headers }: Request): string | null => {
 };
 
 /**
- * Counts the unknown keys each address presents. Only whoever issued a key can tell that it does not know it, so each
- * invented one spends a call every admitted caller needs. A key that is known never counts against its address, which
- * may be a server many organizations call from.
+ * Counts the unknown keys each address presents, since each one spends a call to whoever issues them. A known key
+ * never counts: many organizations may call from one server.
  */
 export const createRefusedKeys = () => {
   const waiting = new Map<string, number>();
   return {
     /** Whether an address presented too many and has to wait before a key not admitted before is looked at. */
-    waits: (address: string): boolean => (waiting.get(blockOf(address)) ?? 0) > Date.now(),
+    waits: (address: string): boolean => (waiting.get(blockOf(address)) ?? 0) > nowMs(),
     refuse: async (address: string, limiter: Limiter): Promise<void> => {
       const block = blockOf(address);
       const { success } = await limiter.limit({ key: await sha256Hex(`refused:${block}`) });
       if (!success) {
-        keepLatest(waiting, CAPACITY, block, Date.now() + WAIT_MS);
+        keepLatest(waiting, CAPACITY, block, nowMs() + WAIT_MS);
       }
     },
   };

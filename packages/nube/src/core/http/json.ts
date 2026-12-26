@@ -76,18 +76,14 @@ export const readJsonResponse = async (
 };
 
 /**
- * The seconds a `Retry-After` value asks a client to wait, as delta seconds or as an HTTP date relative to
- * `nowMs`, rounded up and held between 0 and `maximum` (an hour by default); undefined when the value is
- * absent or unreadable. It is a hint: it never makes repeating a write safe.
+ * The seconds a `Retry-After` asks to wait, a number or an HTTP date, between 0 and `maximum`; undefined when it is
+ * unreadable. It never makes repeating a write safe.
  */
-export const retryAfterSeconds = (
-  header: string | null,
-  nowMs: number,
-  maximum = 3600
-): number | undefined => {
+export const readRetryAfter = (header: string | null, nowMs: number, maximum = 3600): number | undefined => {
   if (!header || !Number.isFinite(nowMs) || !Number.isSafeInteger(maximum) || maximum < 0) {
     return;
   }
+  // `Date.parse` reads the date of HTTP, `Sun, 27 Dec 2026 10:00:00 GMT`, and `Temporal` does not.
   const seconds = /^\d+$/.test(header.trim()) ? Number(header.trim()) : (Date.parse(header) - nowMs) / 1000;
   if (!Number.isFinite(seconds)) {
     return;

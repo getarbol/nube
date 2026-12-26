@@ -1,21 +1,18 @@
 /**
- * The schema a contract states for what it takes or answers: a TypeBox type, or the fields of an object. An object admits
- * the fields it declares and no other, at any depth, so a column nobody meant to publish never reaches a caller and a
- * field a caller invents never reaches the project's code. One that admits others says so with `additionalProperties`.
+ * The schema a contract states: a TypeBox type, or the fields of an object, which admits no other unless it says so.
  */
 import { StringKey, Type } from 'typebox';
 import type { TObject, TProperties, TSchema } from 'typebox';
 
 import { isRecord, refuse } from '../internal/checks';
-import { ANY_KEY, mapOf, schemasIn, walkSchema } from './bundle';
+import { ANY_KEY, mapOf, schemaPlaces, schemasIn } from './bundle';
 import type { JsonSchema } from './bundle';
 
 /** The keywords that say what a value is. In a record of fields, each is the name of one and holds its schema. */
 const SHAPES = ['type', 'enum', 'const', '$ref', 'anyOf', 'oneOf', 'allOf'] as const;
 /**
- * A TypeBox type, by what one shows: TypeScript refuses what shows none of it, such as a text, a function that was not
- * called or fields with no `t.Object`. All of it is optional, so a helper that is generic in its fields compiles. It leaves
- * `enum` out: with any type of it here, the compiler reads the values of a `t.Enum` written in the contract as any text.
+ * A TypeBox type, by what one shows, so TypeScript refuses a text or a function that was not called. It leaves `enum`
+ * out, which would widen a `t.Enum`.
  */
 export interface TypeBoxType extends Partial<
   Record<Exclude<(typeof SHAPES)[number], 'const' | 'enum'>, string | readonly unknown[]>
@@ -35,10 +32,7 @@ export type SchemaOf<S> = S extends { readonly '~kind': string } | { readonly '~
   : S extends TProperties
     ? TObject<S>
     : never;
-/**
- * Whether something is a schema: a TypeBox type, or JSON Schema that says what a value is, as the copy of a type that
- * `{ ...Note, description }` makes does. Fields alone say nothing, and another library's schema is none of ours.
- */
+/** Whether something is a TypeBox type, or JSON Schema that says what a value is. */
 const isSchema = (candidate: unknown): candidate is TSchema =>
   isRecord(candidate) &&
   !('~standard' in candidate) &&
@@ -89,9 +83,9 @@ const sharedFields = ({ properties, allOf, anyOf, oneOf }: JsonSchema): string[]
   return names.filter((name, index) => names.indexOf(name) < index);
 };
 
-/** The part of an intersection a named schema is: open to the fields of the others, and so not the one its `$id` names. */
+/** The part of an intersection a named schema is: open to the fields of the others, and so not the one its `$id` names, unless it closes itself. */
 const unnamed = (schema: unknown): unknown => {
-  if (!isRecord(schema) || schema.$id === undefined) {
+  if (!isRecord(schema) || schema.$id === undefined || schema.additionalProperties === false) {
     return schema;
   }
   const { $id: _name, ...kept } = Object.getOwnPropertyDescriptors(schema);
@@ -99,23 +93,19 @@ const unnamed = (schema: unknown): unknown => {
 };
 
 /** The definitions of a recursive schema that an intersection in it adds fields to. */
-const extendedDefinitions = (schema: JsonSchema): ReadonlySet<unknown> => {
-  const extended = new Set<unknown>();
-  walkSchema(schema, '', (node) => {
-    const parts = isRecord(node) && Array.isArray(node.allOf) ? node.allOf : [];
-    for (const part of parts.filter(isRecord)) {
-      extended.add(part.$ref);
-    }
-  });
-  return extended;
-};
+const extendedDefinitions = (schema: JsonSchema): ReadonlySet<unknown> =>
+  new Set(
+    schemaPlaces(schema, '')
+      .flatMap(({ node }) => (isRecord(node) && Array.isArray(node.allOf) ? node.allOf : []))
+      .filter(isRecord)
+      .map(({ $ref }) => $ref)
+  );
 
 /** Every schema already closed: several operations share a schema, and it is copied once. */
 const closures = new WeakMap<object, unknown>();
 
 /**
- * A schema with every object in it closed, or itself when nothing in it was open. A part of a whole stays open to the
- * fields of the others: `partial` names those that several parts declare, which each keeps as it wrote them.
+ * A schema with every object in it closed. The parts of a whole stay open to the fields of the others, in `partial`.
  */
 const closed = (schema: unknown, partial?: readonly string[]): unknown => {
   if (!isRecord(schema)) {
@@ -160,16 +150,11 @@ export const schemaOf = (declared: SchemaOrFields): TSchema =>
  * The paths of what is no schema in one. JSON Schema that a project writes itself below a `t.Unsafe` need say nothing, nor
  * what a `t.Never` excludes, which is everything.
  */
-const misplaced = (schema: unknown, root: string): string[] => {
-  const paths: string[] = [];
-  walkSchema(schema, root, (node, path, parent) => {
+const misplaced = (schema: unknown, root: string): string[] =>
+  schemaPlaces(schema, root).flatMap(({ node, path, parent }) => {
     const isExpected = parent === undefined || ('~kind' in parent && !('not' in parent));
-    if (typeof node !== 'boolean' && !isSchema(node) && isExpected) {
-      paths.push(path);
-    }
+    return typeof node !== 'boolean' && !isSchema(node) && isExpected ? [path] : [];
   });
-  return paths;
-};
 
 /**
  * Refuses a declaration that holds something else where a schema goes: a text, a constructor, a schema of another library

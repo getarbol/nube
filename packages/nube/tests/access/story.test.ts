@@ -1,14 +1,14 @@
 /**
  * The projects of the access guide, from the request of a person to WorkOS and back: created, shared, moved and deleted
- * through the API, with the project's own `verifier.ts` and `access.ts`. Only WorkOS and the table are invented.
+ * through the API, with the project's own `verifier.ts` and `policy.ts`. Only WorkOS and the table are invented.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import type { AccessProvider } from '../../src';
-import { defineAccess, defineHandler, nube, standardErrors, t } from '../../src';
+import type { PolicyProvider } from '../../src';
+import { definePolicy, defineHandler, nube, standardErrors, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { createTestHandler, createTestWorkos } from '../../src/testing';
-import { workosAccess, workosAuth } from '../../src/workos';
+import { workosPolicy, workosAuth } from '../../src/workos';
 
 const ORIGIN = 'https://projects.example.test';
 const ISSUER = 'https://auth.example.test';
@@ -24,7 +24,7 @@ const written = (write: () => void): void => {
   write();
 };
 
-const access = defineAccess({
+const policy = definePolicy({
   resources: {
     workspace: { actions: ['read', 'create-project'], roles: ['workspace-admin'] },
     project: {
@@ -33,7 +33,7 @@ const access = defineAccess({
       roles: ['project-owner', 'project-editor', 'project-viewer'],
     },
   },
-  provider: workosAccess<Env>((env) => ({ apiKey: env.WORKOS_API_KEY })) as AccessProvider,
+  provider: workosPolicy<Env>((env) => ({ apiKey: env.WORKOS_API_KEY })) as PolicyProvider,
 });
 const base = nube({
   name: 'projects',
@@ -49,7 +49,7 @@ const base = nube({
     })),
   },
   errors: standardErrors,
-  access,
+  policy,
 });
 const Role = t.Enum(['project-editor', 'project-viewer']);
 

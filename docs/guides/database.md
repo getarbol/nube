@@ -149,7 +149,7 @@ pools the upstream connections across requests. A queue consumer or cron can cre
 
 ```ts
 // lib/notes.ts
-import { defineId, listOf, listRange, t } from '@arbol-ai/nube';
+import { defineId, listOf, listRange, t, Timestamp } from '@arbol-ai/nube';
 import type { List, ListQuery, Static, TypeId } from '@arbol-ai/nube';
 import { createSelectSchema } from 'drizzle-orm/typebox';
 
@@ -171,7 +171,7 @@ export const Note = t.Object(
     id: NoteId.schema,
     object: NoteId.object,
     title: NoteColumns.properties.title,
-    createdAt: t.String({ format: 'date-time', description: 'When the note was written.' }),
+    createdAt: Timestamp,
   },
   { $id: 'Note' }
 );
@@ -187,7 +187,7 @@ const presentNote = (row: Pick<typeof notes.$inferSelect, 'id' | 'title' | 'crea
     id: row.id,
     object: 'note',
     title: row.title,
-    createdAt: row.createdAt.toISOString(),
+    createdAt: row.createdAt.toTemporalInstant(),
   };
   return note;
 };
@@ -229,8 +229,8 @@ export default defineHandler({
 
 `drizzle-orm/typebox`, Drizzle's own TypeBox integration, derives a column's schema from the table:
 `title` gets `maxLength: 200` from its `varchar`. Refine what the table cannot say: a description on every
-public field, `minLength`, the id's TypeID pattern (`NoteId.schema`), and `format: 'date-time'` for a
-timestamp, which the integration reads as a `Date` the API never sends. Answer a row through a function such
+public field, `minLength`, the id's TypeID pattern (`NoteId.schema`), and `Timestamp` for a
+timestamp, which Drizzle reads as a `Date`: `toTemporalInstant()` turns it into the [`Temporal`](schemas-and-validation.md#dates) you answer. Answer a row through a function such
 as `presentNote`, never as it is, and read a JSON column there with `readSchema(NoteSettings, row.settings)`: its `$type` says
 what you meant to keep, and a field left by an older version would fail the answer. See
 [Schemas and validation](schemas-and-validation.md#read-what-you-did-not-write).

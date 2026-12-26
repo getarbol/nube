@@ -3,9 +3,6 @@ import { principalOf } from '../core/identity/access-tokens';
 import type { Claims, TokenPrincipal } from '../core/identity/principal';
 import { refuseUnsetNames } from '../core/internal/settings';
 
-export { verifyAccessToken, principalOf } from '../core/identity/access-tokens';
-export type { AccessTokenPolicy } from '../core/identity/access-tokens';
-
 /** What a token has to say beside what every one does. */
 interface AuthJwtOptions {
   /**

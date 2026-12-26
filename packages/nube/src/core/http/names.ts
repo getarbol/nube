@@ -1,9 +1,6 @@
 /**
- * The names a route's method and path give it when its contract leaves them out: its operation name, such
- * as `listNotes` or `getNote`, which is also its OpenAPI `operationId` and its client method; and its group,
- * such as `Notes`, which OpenAPI publishes as its tag. `nube prepare` writes each route's name into the
- * generated application, so the name's type is that literal. The names are part of the contract: a change
- * to these rules renames operations that callers already use, so they stay as they are.
+ * The names a route's method and path give it: its operation, `listNotes`, which is also its `operationId` and its
+ * client method, and its group, `Notes`. Callers use them already, so these rules do not change.
  */
 import { segmentWords } from './routes';
 
@@ -24,9 +21,8 @@ const COLLECTION_VERBS = {
 } as const;
 
 /**
- * Words the ending rules get wrong: plurals whose singular no rule finds (`diagnoses`), singulars that end in
- * s (`alias`, `diabetes`), and words that are their own plural or name one thing, which a path treats as a
- * singular: `GET /v1/analytics` gets analytics rather than listing them.
+ * Words the rules of endings get wrong: `diagnoses`, `alias`, and those that are their own plural, as in
+ * `GET /v1/analytics`.
  */
 const IRREGULAR_SINGULARS: ReadonlyMap<string, string> = new Map(
   [
@@ -107,9 +103,8 @@ const pathParts = (path: string): { version: string | undefined; segments: strin
 };
 
 /**
- * The words the segments before an operation's target add to it: a segment followed by a parameter names
- * one item, in the singular (`days/{date}` is `day`), `me` is the caller's (`my`), and any other fixed
- * segment stays as it is (`admin`).
+ * The words the segments before the target add to a name: `days/{date}` is `day`, `me` is `my`, and any other stays as
+ * it is.
  */
 const ownerWords = (segments: readonly string[]): string[] =>
   segments.flatMap((segment, index) => {
@@ -191,9 +186,8 @@ const camelCase = (words: readonly string[]): string =>
   words.map((word, index) => (index === 0 ? word : word.charAt(0).toUpperCase() + word.slice(1))).join('');
 
 /**
- * A route's operation name: `GET /v1/notes` is `listNotes`, `GET /v1/notes/{noteId}` is `getNote`, `POST
- * /v1/notes` is `createNote`, `PATCH /v1/notes/{noteId}` is `updateNote`, `POST /v1/notes/{noteId}/archive`
- * is `archiveNote` and `GET /v1/days/{date}/slots` is `listDaySlots`.
+ * A route's operation name: `GET /v1/notes` is `listNotes`, `GET /v1/notes/{noteId}` is `getNote`,
+ * `POST /v1/notes/{noteId}/archive` is `archiveNote` and `GET /v1/days/{date}/slots` is `listDaySlots`.
  */
 export const routeName = (method: HttpMethod, path: string): string => {
   const { version, segments } = pathParts(path);

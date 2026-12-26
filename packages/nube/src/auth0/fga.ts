@@ -1,10 +1,11 @@
+import { askService, decisionOf, everyPage, recordsOf, serviceUrl } from '../access/service';
+import type { Page } from '../access/service';
+import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
 /**
  * Auth0 FGA over its own HTTP API, which is that of OpenFGA, the open source server it runs
  * (https://docs.fga.dev/api/service). What it holds are tuples: this user has this relation with this object.
  */
-import { askService, decisionOf, everyPage, recordsOf, serviceUrl } from '../access/service';
-import type { Page } from '../access/service';
-import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
+import { nowMs } from '../core/internal/clock';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
 
@@ -64,13 +65,13 @@ export const createFgaClient = () => {
     signal: AbortSignal
   ): Promise<string> => {
     const known = tokens.get(`${base} ${clientId}`);
-    if (known && known.renewAt > Date.now()) {
+    if (known && known.renewAt > nowMs()) {
       return known.token;
     }
     const body = JSON.stringify({
       grant_type: 'client_credentials',
       client_id: clientId,
-      client_secret: await secretText('auth0Access: clientSecret', clientSecret),
+      client_secret: await secretText('auth0Policy: clientSecret', clientSecret),
       audience: `${base}/`,
     });
     const headers = { 'content-type': 'application/json' };
@@ -79,7 +80,7 @@ export const createFgaClient = () => {
     if (typeof token !== 'string' || typeof lifetime !== 'number') {
       throw new ProjectError('auth.fga.dev answered no access token.');
     }
-    tokens.set(`${base} ${clientId}`, { token, renewAt: Date.now() + lifetime * 1000 - RENEWAL_MS });
+    tokens.set(`${base} ${clientId}`, { token, renewAt: nowMs() + lifetime * 1000 - RENEWAL_MS });
     return token;
   };
 
@@ -88,7 +89,7 @@ export const createFgaClient = () => {
     const isClient = Boolean(clientId && clientSecret);
     refuseMistake(
       !storeId || (isClient ? apiToken : (clientId ?? clientSecret) !== undefined),
-      'auth0Access takes a storeId, and clientId and clientSecret for Auth0 FGA or apiToken for an OpenFGA server of your own.'
+      'auth0Policy takes a storeId, and clientId and clientSecret for Auth0 FGA or apiToken for an OpenFGA server of your own.'
     );
     const base = serviceUrl(store.url);
     /** The token this Worker is known by, or undefined for a server that asks for none. */
@@ -96,7 +97,7 @@ export const createFgaClient = () => {
       if (clientId) {
         return await clientToken(base, store, signal);
       }
-      return apiToken === undefined ? undefined : await secretText('auth0Access: apiToken', apiToken);
+      return apiToken === undefined ? undefined : await secretText('auth0Policy: apiToken', apiToken);
     };
 
     return async (asked, body) => {
@@ -116,7 +117,7 @@ export const createFgaClient = () => {
       );
       if (!answer) {
         throw new ProjectError(
-          `${new URL(base).host} answered 400 to ${asked}. The authorization model declares user, or service for a machine that calls, and each type of access.ts with organization, its actions and its roles as relations.`
+          `${new URL(base).host} answered 400 to ${asked}. The authorization model declares user, or service for a machine that calls, and each type of policy.ts with organization, its actions and its roles as relations.`
         );
       }
       return answer;

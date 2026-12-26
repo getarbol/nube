@@ -1,5 +1,6 @@
-/** What a provider answered about a credential, kept for as long as a project says a revocation may wait. */
 import { refuseMistake } from '../internal/checks';
+/** What a provider answered about a credential, kept for as long as a project says a revocation may wait. */
+import { nowMs } from '../internal/clock';
 import { sha256Hex } from '../internal/identifiers';
 import { keepLatest } from '../internal/latest';
 import { delay } from '../internal/wait';
@@ -47,15 +48,15 @@ export interface GrantLookup {
 /** The answer kept about a credential, unless its time is over. */
 const keptGrant = ({ kept }: Grants, digest: string): Admitted | undefined => {
   const known = kept.get(digest);
-  return known && known.until > Date.now() ? known.grant : undefined;
+  return known && known.until > nowMs() ? known.grant : undefined;
 };
 
 /**
- * The answer to what another request is asking about the same credential, or nothing when nobody asks or it takes too
- * long. It looks on a timer of its own: the promise of another request never settles once that request is cancelled.
+ * The answer another request is waiting for about the same credential, or nothing. It has a timer of its own, since
+ * the promise of a cancelled request never settles.
  */
 const answerUnderWay = async (grants: Grants, digest: string): Promise<Admitted | undefined> => {
-  while ((grants.asking.get(digest) ?? 0) > Date.now()) {
+  while ((grants.asking.get(digest) ?? 0) > nowMs()) {
     // oxlint-disable-next-line no-await-in-loop -- Each look waits for the one before it.
     await delay(LOOK_MS);
   }
@@ -63,22 +64,18 @@ const answerUnderWay = async (grants: Grants, digest: string): Promise<Admitted 
 };
 
 /**
- * Asks once per credential and environment while the answer is kept, also when many requests bring the credential at once.
- * It keeps only a grant, never a refusal or a failure, under a digest of the credential, never past the `exp` of its
- * claims, and hands each caller a copy.
+ * Asks once for each credential, also when many requests bring it at once. It keeps only a grant, never a refusal,
+ * under a digest and never past its `exp`, and each caller gets a copy.
  */
 export const createGrantCache = () => {
   const environments = new WeakMap<object, Grants>();
 
-  const grantsOf = (env: object): Grants => {
-    const grants = environments.get(env) ?? { kept: new Map(), asking: new Map() };
-    environments.set(env, grants);
-    return grants;
-  };
+  const grantsOf = (env: object): Grants =>
+    environments.getOrInsertComputed(env, () => ({ kept: new Map(), asking: new Map() }));
 
   const keep = ({ kept }: Grants, digest: string, grant: Admitted, cacheTtlMs: number) => {
     const expiry = grant.claims?.exp;
-    const until = Math.min(Date.now() + cacheTtlMs, typeof expiry === 'number' ? expiry * 1000 : Infinity);
+    const until = Math.min(nowMs() + cacheTtlMs, typeof expiry === 'number' ? expiry * 1000 : Infinity);
     keepLatest(kept, CAPACITY, digest, { until, grant: structuredClone(grant) });
   };
 
@@ -96,7 +93,7 @@ export const createGrantCache = () => {
       return structuredClone(known);
     }
     grants.kept.delete(digest);
-    keepLatest(grants.asking, CAPACITY, digest, Date.now() + WAIT_MS);
+    keepLatest(grants.asking, CAPACITY, digest, nowMs() + WAIT_MS);
     try {
       const answer = await ask();
       if (answer && !isRefused(answer)) {

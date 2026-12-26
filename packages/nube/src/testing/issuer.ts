@@ -9,6 +9,7 @@ import { base64url } from 'jose';
 import type { JWSHeaderParameters } from 'jose';
 
 import type { Claims } from '../core/identity/principal';
+import { nowMs } from '../core/internal/clock';
 
 /** How long a token lives unless its claims say otherwise. */
 const LIFE_SECONDS = 3600;
@@ -18,17 +19,14 @@ const HEADER = { alg: 'ES256', kid: 'test-key', typ: 'at+jwt' };
 /** The two halves of a key pair. */
 type KeyPair = Record<'publicKey' | 'privateKey', KeyObject>;
 /**
- * One pair for each issuer, so what another one signed is refused as in production. A Worker keeps an issuer's keys for its
- * life, which in a test is that of its file, so each test of the file signs with the same.
+ * One pair for each issuer, so what another one signed is refused. Each test of a file signs with the same one, since
+ * a Worker keeps an issuer's keys.
  */
 const keyPairs = new Map<string, KeyPair>();
 
 /** The keys of an issuer, made once. */
-const keyPairOf = (issuer: string): KeyPair => {
-  const keys = keyPairs.get(issuer) ?? generateKeyPairSync('ec', { namedCurve: 'P-256' });
-  keyPairs.set(issuer, keys);
-  return keys;
-};
+const keyPairOf = (issuer: string): KeyPair =>
+  keyPairs.getOrInsertComputed(issuer, () => generateKeyPairSync('ec', { namedCurve: 'P-256' }));
 
 /** Whoever answers a request of a test, or undefined for one it knows nothing of. */
 export type TestAnswer = (request: Request) => Response | undefined | Promise<Response | undefined>;
@@ -82,11 +80,11 @@ export const createTestIssuer = (
   return {
     issuer,
     /**
-     * A signed token of an hour: a claim replaces `iss`, `iat` or `exp`, and one that is undefined is left out. `header` does
-     * the same to its header, such as the `typ` of a provider whose tokens do not say `at+jwt`.
+     * A signed token of an hour. A claim replaces `iss`, `iat` or `exp`, and an undefined one is left out. `header`
+     * does the same to its header.
      */
     sign: (claims: Claims, header: JWSHeaderParameters = {}): string => {
-      const now = Math.floor(Date.now() / 1000);
+      const now = Math.floor(nowMs() / 1000);
       const payload = { iss: issuer, iat: now, exp: now + LIFE_SECONDS, ...claims };
       const signed = [{ ...HEADER, ...header }, payload]
         .map((part) => base64url.encode(JSON.stringify(part)))

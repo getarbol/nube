@@ -12,7 +12,7 @@ body:
     attributes:
       label: Version
       description: The @arbol-ai/nube version, and the Bun, Node and cf versions if they matter.
-      placeholder: '@arbol-ai/nube 9.13.0, Bun 1.4.5, Node 24.22.0, cf 1.1.0'
+      placeholder: '@arbol-ai/nube 9.13.0, Bun 1.4.5, Node 26.15.1, cf 1.1.0'
     validations:
       required: true
   - type: textarea

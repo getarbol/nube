@@ -1,8 +1,4 @@
-/**
- * `@arbol-ai/nube/errors`: error catalogs. `defineErrors` joins the standard errors and an
- * application's own into one catalog whose factories build each failure and whose schema validates every
- * failure an operation returns.
- */
+/** `@arbol-ai/nube/errors`: the standard errors, and a project's own with `defineErrors`. */
 import { Type } from 'typebox';
 import type { Static, TLiteral, TSchema, TObject, TProperties, TUnion } from 'typebox';
 
@@ -12,9 +8,11 @@ import { refuseMisplaced, schemaOf } from '../schemas/contract';
 import type { SchemaOf } from '../schemas/contract';
 import { refuseWrongFields } from '../schemas/declaration';
 import { refuseMismatch } from '../schemas/issues';
-import type { SchemaKeywords } from '../schemas/json-schema';
+import type { SchemaKeywords, StaticDecode } from '../schemas/json-schema';
+import { named } from '../schemas/named';
 import { refuseWrongRules } from '../schemas/rules';
-import { Value } from '../schemas/typebox';
+import { holdsSecrets } from '../schemas/secrets';
+import { inJson, Value } from '../schemas/typebox';
 import { STANDARD_ERRORS } from './standard';
 import type { StandardCode } from './standard';
 
@@ -58,24 +56,21 @@ export interface ErrorDefinition {
   retryAfter?: number;
   /** What the failure's `data` holds, an object; without one, its data is the empty object. */
   dataSchema?: TObject<TProperties>;
-  /**
-   * Whether an HTTP answer carries the failure's `data`, declared in the OpenAPI document. Without it, the only data it
-   * carries is the fields to correct of `FieldIssues`. An MCP tool's error always carries its data.
-   */
-  publicData?: true;
 }
 /**
  * Every failure, whatever its code: the shape each catalog's failures narrow, which every service's errors
  * share. The OpenAPI document names each code's own error, `NoteNotFoundFailure`, which fixes its code.
  */
-export const Failure = Type.Object(
-  {
-    code: Type.String({ description: 'The failure code, stable across releases.' }),
-    message: Type.String({ description: 'What went wrong, for people; it never contains input values.' }),
-    retryable: Type.Boolean({ description: 'Whether repeating the same request may succeed.' }),
-    data: Type.Object({}, { description: 'Diagnostics the code declares; empty for most codes.' }),
-  },
-  { $id: 'Failure', additionalProperties: false }
+export const Failure = named(
+  Type.Object(
+    {
+      code: Type.String({ description: 'The failure code, stable across releases.' }),
+      message: Type.String({ description: 'What went wrong, for people; it never contains input values.' }),
+      retryable: Type.Boolean({ description: 'Whether repeating the same request may succeed.' }),
+      data: Type.Object({}, { description: 'What the code says of this one; empty for most codes.' }),
+    },
+    { $id: 'Failure', additionalProperties: false, description: 'Why a call did not do what it was asked.' }
+  )
 );
 /** The most fields one failure corrects. */
 export const MAX_FIELD_ISSUES = 100;
@@ -115,6 +110,18 @@ const MissingFeatures = Type.Object(
   },
   { additionalProperties: false }
 );
+/**
+ * What a caller receives as an error's `data`: all that its `dataSchema` declares. The fields to correct and the missing
+ * features have a place of their own in the answer.
+ */
+export const answeredData = ({ dataSchema }: ErrorDefinition): TObject | undefined => {
+  const { issues, ...others } = dataSchema?.properties ?? {};
+  const fields =
+    (issues as SchemaKeywords | undefined)?.$id === 'FieldIssues' ? others : dataSchema?.properties;
+  return dataSchema === MissingFeatures || !fields || Object.keys(fields).length === 0
+    ? undefined
+    : Type.Object(fields, { additionalProperties: false });
+};
 /** A failure code: uppercase words joined by underscores, as clients branch on it and observations carry it. */
 const ERROR_CODE = /^[A-Z][A-Z0-9_]{0,80}$/;
 /** The standard errors as a catalog defines them. */
@@ -133,9 +140,9 @@ type DefinitionDataSchema<D extends ErrorDefinition> = D extends {
   : TObject<Record<never, never>>;
 /** What a failure's `create()` takes: the data its definition declares, optional when every field is. */
 export type CreateArguments<D extends ErrorDefinition> = D extends { dataSchema: TObject<TProperties> }
-  ? Record<never, never> extends Static<DefinitionDataSchema<D>>
-    ? [data?: Static<DefinitionDataSchema<D>>]
-    : [data: Static<DefinitionDataSchema<D>>]
+  ? Record<never, never> extends StaticDecode<DefinitionDataSchema<D>>
+    ? [data?: StaticDecode<DefinitionDataSchema<D>>]
+    : [data: StaticDecode<DefinitionDataSchema<D>>]
   : [];
 /** The strict schema of one catalog failure: its fixed code and message, its retryability and its data. */
 type FailureSchemaOf<D extends ErrorDefinition> = TObject<{
@@ -171,7 +178,7 @@ const factory = <const D extends ErrorDefinition>(definition: D): ErrorFactory<D
   return {
     schema,
     create(...args) {
-      const details = (args.at(0) ?? {}) as Static<DefinitionDataSchema<D>>;
+      const details = inJson(dataSchema, args.at(0) ?? {}) as Static<DefinitionDataSchema<D>>;
       refuseMismatch(
         `${definition.code} was given data its dataSchema does not declare`,
         dataSchema,
@@ -305,7 +312,6 @@ const definitionFields = () =>
     dataSchema: Type.Optional(
       Type.Unknown({ description: 'the fields of its data, such as { minutes: t.Integer() }' })
     ),
-    publicData: Type.Optional(Type.Literal(true, { description: 'true, to answer its data over HTTP too' })),
   }) satisfies Record<keyof ErrorDefinition, TSchema>;
 
 /** What a message says in each language: a text alone is English. */
@@ -358,9 +364,8 @@ export const defineErrors = <const D extends Record<string, Localized>>(
 
 /** Refuses a definition no caller could be answered with. */
 const checkDefinition = (definition: ErrorDefinition): void => {
-  const { code, dataSchema, publicData } = definition;
+  const { code, dataSchema } = definition;
   refuseWrongFields(code, definition, definitionFields());
-  refuse(publicData && !dataSchema, `${code}: publicData answers what dataSchema holds, and it has none.`);
   if (!dataSchema) {
     return;
   }
@@ -370,6 +375,10 @@ const checkDefinition = (definition: ErrorDefinition): void => {
   refuse(
     type !== 'object' || additionalProperties !== false,
     `${code}: dataSchema is an object that admits the fields it declares alone, such as { minutes: t.Integer() }.`
+  );
+  refuse(
+    holdsSecrets(dataSchema),
+    `${code}: whoever calls receives its data, so leave out what is secret: true.`
   );
 };
 
@@ -398,11 +407,7 @@ const closedData = (definition: ErrorDefinition): ErrorDefinition =>
     ? { ...definition, dataSchema: schemaOf(definition.dataSchema) as TObject<TProperties> }
     : definition;
 
-/**
- * An error catalog from complete definitions, each with its own code and one English message, beside the
- * standard errors; `defineErrors` builds one from localized messages. It throws a TypeError for a name the
- * standard errors or the catalog's members use, a code another error has, and a field that holds something else.
- */
+/** A catalog from complete definitions, each with its code and one message, beside the standard errors. */
 export const catalog = <const D extends Record<string, ErrorDefinition>>(
   domain: WithoutReservedNames<D>,
   standard: StandardDefinitions = STANDARD
@@ -446,3 +451,5 @@ export const standardErrors = catalog({});
 
 /** Whether a value is a request id, a UUID or a Cloudflare ray id. */
 export { isRequestId } from '../internal/identifiers';
+export { STANDARD_ERRORS } from './standard';
+export type { StandardCode, StandardError } from './standard';

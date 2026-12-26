@@ -1,12 +1,14 @@
 /**
- * `@arbol-ai/nube/schemas`: the browser-safe schema vocabulary: TypeBox (`t`), its types, the validators
- * and the shared identifier schemas, with nothing that needs a Worker runtime. A contract module that
- * browsers import (a Dashboard reading an API's limits, a widget's settings) imports from here rather than
- * the package root.
+ * `@arbol-ai/nube/schemas`: TypeBox (`t`), the validators and the shared schemas, for code that a browser imports too.
  */
 export { Type, Type as t } from 'typebox';
-export type { Static, TSchema } from 'typebox';
-export type { SchemaKeywords, StaticDecode } from '../core/schemas/json-schema';
+export type { TSchema } from 'typebox';
+export type {
+  SchemaKeywords,
+  StaticDecode,
+  StaticDecode as Static,
+  StaticEncode,
+} from '../core/schemas/json-schema';
 
 export { SchemaValidationError, withDefault } from '../core/schemas/input';
 export type { SchemaInput, SchemaIssue } from '../core/schemas/input';
@@ -18,6 +20,25 @@ export { Attachment } from '../core/http/attachment';
 export { defineId } from '../core/schemas/ids';
 export type { IdKind, TypeId } from '../core/schemas/ids';
 export { List, ListQuery, ListLimit, listOf, listRange, sliceList } from '../core/schemas/pagination';
+export { DocumentNumber, DocumentType } from '../core/schemas/documents';
+export {
+  AffiliateType,
+  AffiliationStatus,
+  AuthorizationStatus,
+  HealthRegime,
+  Sex,
+} from '../core/schemas/payer-codes';
+export { dateRange, Day, isInDateRange, readDay, readTimestamp, Timestamp } from '../core/schemas/dates';
+export type { DateRange, DayOrder } from '../core/schemas/dates';
+export { payerMapping } from '../core/schemas/payer-mapping';
+export type {
+  PayerDetail,
+  PayerField,
+  PayerFields,
+  PayerMapping,
+  PayerTable,
+} from '../core/schemas/payer-mapping';
+export { Affiliation, Authorization, AuthorizedService, PatientSummary } from '../core/schemas/payers';
 export {
   Deleted,
   EmailAddress,
@@ -32,11 +53,18 @@ export {
   PhoneNumber,
   PostalAddress,
   SignedUrl,
-  Timestamp,
   TimeZone,
   Uuid,
 } from '../core/schemas/fields';
 export type { TDeleted } from '../core/schemas/fields';
+export {
+  Conversation,
+  FilePart,
+  Message,
+  MessagePart,
+  MessageRole,
+  TextPart,
+} from '../core/schemas/messages';
 export type {
   ListIdSchema,
   ListOrder,

@@ -1,0 +1,161 @@
+/**
+ * Access to one resource, such as editing a project, which a token's scopes cannot say: a subject, an action and a
+ * resource answer a decision.
+ */
+import type { RegisteredEnv } from '../application/handler';
+import { isRecord, refuse, refuseUnknownFields } from '../internal/checks';
+import type { PolicyProvider } from './policy-provider';
+
+/** A resource type whose access the project also writes, with `access.register` and `access.grant`. */
+export interface AccessResource {
+  /** What may be done to one. */
+  readonly actions: readonly string[];
+  /** The roles a person or a group can be given on one, as the policy service names them. */
+  readonly roles?: readonly string[];
+  /** The type one is in, or each it may be in: `organization`, directly in it, when omitted. */
+  readonly parent?: string | readonly string[];
+}
+/**
+ * The resource types a project names, each with the actions it takes: `{ project: ['read', 'edit'] }`, or the object form
+ * for one whose access the project also writes: `{ project: { parent: 'workspace', actions: ['read'], roles: ['viewer'] } }`.
+ */
+export type AccessResources = Readonly<Record<string, readonly string[] | AccessResource>>;
+/** The resources `policy.ts` names, or any when the project has none registered. */
+type ProjectResources = NubeRegister extends { policy: { resources: infer R extends AccessResources } }
+  ? R
+  : Readonly<Record<string, Required<AccessResource>>>;
+/** The provider `policy.ts` names, or one that can do everything when the project has none registered. */
+export type ProjectProvider = NubeRegister extends { policy: { provider: infer P } } ? P : PolicyProvider;
+/** The names one field of a type's object form holds, or `Missing` for a type without that field. */
+type NamesOf<T extends ResourceName, Field extends keyof AccessResource, Missing> =
+  ProjectResources[T] extends Readonly<Record<Field, infer Names>>
+    ? Names extends readonly (infer Name)[]
+      ? Name
+      : Names
+    : Missing;
+
+/** The type of a resource the project names. */
+export type ResourceName = keyof ProjectResources & string;
+/** An action of one of the project's resources. */
+export type ResourceAction<T extends ResourceName> = T extends ResourceName
+  ? ProjectResources[T] extends readonly (infer Action extends string)[]
+    ? Action
+    : NamesOf<T, 'actions', never> & string
+  : never;
+/** The type of a resource whose access the project writes: one in the object form. */
+export type WrittenResource = {
+  [T in ResourceName]: ProjectResources[T] extends readonly string[] ? never : T;
+}[ResourceName];
+/** A role of one of them, or what the compiler says in its place when `policy.ts` declares none. */
+export type ResourceRole<T extends ResourceName> = NamesOf<
+  T,
+  'roles',
+  'declare its roles in policy.ts first'
+>;
+/** The roles `policy.ts` declares for a type, or none. */
+export type DeclaredRole<T extends ResourceName> = NamesOf<T, 'roles', never> & string;
+/** The type of what one may be in: `organization` when `policy.ts` does not say. */
+export type ResourceParent<T extends ResourceName> = NamesOf<T, 'parent', 'organization'>;
+
+/** The access a route needs: an action on the resource one of its input fields identifies. */
+export type AccessRule = {
+  [T in ResourceName]: {
+    /** What the caller would do: one of the actions `policy.ts` lists for the resource. */
+    readonly action: ResourceAction<T>;
+    /** The type of the resource, as `policy.ts` names it. */
+    readonly resource: T;
+    /** The input field that holds the resource's id, such as `projectId`. */
+    readonly id: string;
+  };
+}[ResourceName];
+
+/** What `policy.ts` states. */
+export interface PolicyConfig<
+  R extends AccessResources = AccessResources,
+  E = RegisteredEnv,
+  P extends PolicyProvider<E> = PolicyProvider<E>,
+> {
+  /** The types access is decided on one by one, each with its actions: a rule or a question about any other does not compile. */
+  resources: R;
+  /** Who decides: `workosPolicy`, `auth0Policy` or an object of your own with `evaluate`. */
+  provider: P;
+}
+
+/** A resource type, an action or a role: a letter or digit, then up to 63 letters, digits, `_`, `.`, `:` or `-`. */
+const NAME = /^[A-Za-z0-9][\w.:-]{0,63}$/;
+/** Whether a value lists names, each once. */
+const areNames = (names: unknown): names is readonly string[] =>
+  Array.isArray(names) &&
+  names.length > 0 &&
+  names.every((name) => typeof name === 'string' && NAME.test(name)) &&
+  new Set(names).size === names.length;
+
+/** What `policy.ts` states of a resource type, whichever its form, or undefined for one it does not name. */
+export const statedOf = (resources: AccessResources, type: string): AccessResource | undefined => {
+  const resource = Object.hasOwn(resources, type) ? resources[type] : undefined;
+  return resource && ('actions' in resource ? resource : { actions: resource });
+};
+/** The types one may be in, `organization` among them for one directly in it. The short form does not say, so it has none. */
+export const parentsOf = (resources: AccessResources, type: string): readonly string[] =>
+  Array.isArray(resources[type]) ? [] : [statedOf(resources, type)?.parent ?? 'organization'].flat();
+
+/** Refuses a resource type that is misnamed, or whose actions, roles or parent nobody could decide by. */
+const checkResource = (type: string, resource: unknown, resources: object): void => {
+  const isShort = !isRecord(resource);
+  const { actions, roles, parent }: Record<string, unknown> = isShort ? { actions: resource } : resource;
+  refuse(
+    !NAME.test(type) || !areNames(actions),
+    `policy.ts: ${type} lists each of its actions once, such as project: ['read', 'edit'].`
+  );
+  if (isShort) {
+    return;
+  }
+  refuseUnknownFields(`policy.ts: ${type}`, resource, ['parent', 'actions', 'roles']);
+  refuse(
+    type === 'organization',
+    "policy.ts: organization is the caller's own, which nobody registers. List its actions alone, such as organization: ['invite']."
+  );
+  refuse(
+    roles !== undefined && !areNames(roles),
+    `policy.ts: ${type} lists each of its roles once, such as roles: ['project-editor', 'project-viewer'].`
+  );
+  const parents = typeof parent === 'string' ? [parent] : (parent ?? ['organization']);
+  refuse(
+    !areNames(parents) || !parents.every((name) => name === 'organization' || Object.hasOwn(resources, name)),
+    `policy.ts: the parent of ${type} is a type that resources names, or 'organization', not ${JSON.stringify(parent)}.`
+  );
+};
+
+/**
+ * Declares, as `policy.ts`'s default export, the resources whose access is decided one by one, the actions each
+ * takes, and who decides.
+ *
+ * @example
+ * ```ts
+ * export default definePolicy({
+ *   resources: { project: ['read', 'edit'] },
+ *   provider: workosPolicy((env) => ({ apiKey: env.WORKOS_API_KEY })),
+ * });
+ * ```
+ * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md)
+ */
+export const definePolicy = <
+  const R extends AccessResources,
+  E = RegisteredEnv,
+  P extends PolicyProvider<E> = PolicyProvider<E>,
+>(
+  policy: PolicyConfig<R, E, P>
+): PolicyConfig<R, E, P> => {
+  refuse(typeof policy !== 'object' || policy === null, 'definePolicy takes { resources, provider }.');
+  refuseUnknownFields('policy.ts', policy, ['resources', 'provider']);
+  const resources = Object.entries(policy.resources ?? {});
+  refuse(!resources.length, "policy.ts: name at least one resource, such as { project: ['read', 'edit'] }.");
+  for (const [type, resource] of resources) {
+    checkResource(type, resource, policy.resources);
+  }
+  refuse(
+    typeof policy.provider?.evaluate !== 'function',
+    'policy.ts: provider says who decides: workosPolicy, auth0Policy or an object with evaluate.'
+  );
+  return Object.freeze(policy);
+};

@@ -1,13 +1,13 @@
 /**
- * Agent Skills kept in an R2 bucket, where a person changes them without a deployment: each is a folder,
- * `<name>/SKILL.md` beside the files it names. They are read when a client asks for skills, never for another call, and
- * kept in the isolate for a minute.
+ * Agent Skills kept in an R2 bucket, where a person changes them without a deployment. Each is a folder,
+ * `<name>/SKILL.md`, read when a client asks for skills and kept for a minute.
  */
 import { memorySkillFiles, SkillCatalog, SkillsExtension } from '@modelcontextprotocol/server/ext/skills';
 import type { Skill, SkillReadResult } from '@modelcontextprotocol/server/ext/skills';
 
 import type { McpSkill } from '../core/application/manifest';
 import { ProjectError, isRecord } from '../core/internal/checks';
+import { nowMs } from '../core/internal/clock';
 import { skillDocument } from './skills';
 
 /** How long a change in the bucket may wait: a client may keep what it read as long. */
@@ -140,7 +140,7 @@ const readLibrary = async (
     return content && 'text' in content ? content.text.replace(FRONTMATTER, '') : '';
   };
   return {
-    until: Date.now() + TTL_MS,
+    until: nowMs() + TTL_MS,
     stored,
     entries,
     contents,
@@ -155,7 +155,7 @@ const readLibrary = async (
 /** The skills of the bucket and the code. While the bucket cannot be read, those of the last time still stand. */
 export const skillLibrary = async (source: LibrarySource): Promise<Library> => {
   const known = libraries.get(source.bucket);
-  if (known && known.until > Date.now()) {
+  if (known && known.until > nowMs()) {
     return known;
   }
   let library: Library;
@@ -166,7 +166,7 @@ export const skillLibrary = async (source: LibrarySource): Promise<Library> => {
       throw error;
     }
     source.report(error instanceof Error ? error : new Error('The skills bucket was not read.'));
-    library = { ...known, until: Date.now() + TTL_MS };
+    library = { ...known, until: nowMs() + TTL_MS };
   }
   libraries.set(source.bucket, library);
   return library;

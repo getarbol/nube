@@ -9,8 +9,8 @@ Review `http.basePath` before documenting a URL. Quote paths with `$` in a shell
 
 Use `list`, `get`, `create`, `update` and `delete` consistently. An action such as `cancel`
 can deserve a separate route when it changes business state. Include path parameters in
-the input. GET reads remaining values from the query. Writes normally read JSON. Keep
-sensitive lookups in a POST body and explicitly declare `effect: 'read'` when appropriate.
+the input. GET reads remaining values from the query. Writes normally read JSON. A lookup is a
+GET, also by a patient's document: mark that field `secret: true` and never put it in the path.
 Preserve the original operation ID, path, status and effect on a migration.
 Both `$noteId` and `[noteId]` denote `{noteId}`. The note route below maps to
 `GET /api/v1/notes/{noteId}`, operation `getNote`, client method `api.notes.get`
@@ -41,10 +41,16 @@ Use `t` from the root for Worker-only modules. Use the runtime-free schemas entr
 browser shares the module. A public field needs a meaningful description, limits and explicit
 nullability. Distinguish a missing property from a supplied null. Reuse a schema name only for
 the same shape. Mark credentials `secret: true` and exclude them from result projections.
+Health data is HL7 FHIR: a patient, a condition, an encounter or a diagnosis comes from `@arbol-ai/nube/fhir`, and is stored and answered in that
+shape. Never write a second shape for one of them, nor for a country: `PatientRDA.write(patient)` and `AmbulatoryRDA.write(visit)`, of `@arbol-ai/nube/fhir/colombia`, and those of `/fhir/united-states` and `/fhir/international`, say what each asks for from the same record, and `missing` says what to ask the clinic for; for a tool's input, take the few fields it needs with `t.Pick`. An object of your own takes the
+[names](conventions.md#one-name-for-each-thing) that FHIR gives its fields, and those of schema.org where FHIR has none. What a payer's portal says of a person is
+no FHIR: answer `Affiliation` or `List(Authorization)`, from the root, with the table of `payerMapping`: each field by the title it has in the portal. `status` is a code and
+`payerStatus` the payer's word; two words that say different things never share a code. Nothing is `null`: `blankFields` names what the portal leaves blank. A word nobody mapped is `custom` and a field nobody named
+goes in `customFields`: name them in the table, never in another field. Read days with `readDay`, phone numbers with `readPhone`, results with `readObservedValue`, and codes with `Cups.read`; an amount is `quantity(95, 'mg/dL')`. A code of the payer's own is `payerServiceCode`; never derive `serviceCode` from it.
 
 For Drizzle, take column schemas from `createSelectSchema(notes, { title: (title) => t.String({ ...title, description }) })`
 of `drizzle-orm/typebox` and build `Note` with `t.Object({ id: NoteId.schema, object: NoteId.object, … }, { $id: 'Note' })`.
-Declare a timestamp as `t.String({ format: 'date-time' })` and answer `toISOString()`: the integration reads it as a `Date`.
+Declare a timestamp as `Timestamp` and a day as `Day`: text in JSON, `Temporal` in code. Answer a column with `row.createdAt.toTemporalInstant()`.
 Derive input with `t.Pick`, `t.Omit` and `t.Partial`. Never spread a database row into a response, and read a JSON column with
 `readSchema`, which drops the fields its schema does not name: one left there by an older version fails the answer.
 For lists use `ListQuery`, `List` and `listRange` with `listOf` (or `sliceList` in memory); the

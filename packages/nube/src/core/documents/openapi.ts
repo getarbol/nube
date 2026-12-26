@@ -1,15 +1,13 @@
 /**
- * An application's OpenAPI 3.1 document, as its origin serves it and as SDK generators read it: one tag per
- * group of routes, and every request body, result and failure a named component, so a generated client reads
- * `createNote(body: CreateNoteBody): Note`. `x-requires` and `x-access` carry what OpenAPI cannot say: the
- * features an operation requires and the access it asks for.
+ * An application's OpenAPI 3.1 document. Everything has a name, so a generated client reads
+ * `createNote(body: CreateNoteBody): Note`. `x-requires` and `x-access` carry what OpenAPI cannot say.
  */
 import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
 
 import { BODY_CODES, STANDARD_CODES, isPublishedOperation, operationScopes } from '../application/manifest';
 import type { AppManifest, OperationShape } from '../application/manifest';
-import { correctsFields, MAX_FIELD_ISSUES } from '../errors/errors';
+import { answeredData, correctsFields, MAX_FIELD_ISSUES } from '../errors/errors';
 import type { ErrorDefinition } from '../errors/errors';
 import { STANDARD_ERRORS } from '../errors/standard';
 import { TASK_GROUP, TASK_GROUP_DESCRIPTION } from '../execution/tasks';
@@ -21,6 +19,7 @@ import { pathParameterSchemas, routeGroup } from '../http/routes';
 import type { TokenPolicy } from '../identity/admission';
 import { refuse } from '../internal/checks';
 import { bundleSchemas, schemaIds } from '../schemas/bundle';
+import { discriminated } from '../schemas/choices';
 import { wireInput } from '../schemas/input';
 import type { SchemaKeywords } from '../schemas/json-schema';
 import { ComponentSchemas, EMPTY_OBJECT, generatedNames, pascalCase } from './openapi-components';
@@ -106,20 +105,16 @@ interface OpenApiDocument {
 }
 
 /**
- * The document the origin serves at `/openapi.json`: every operation that declares an HTTP route and
- * says `openapi: true`, under one tag per group. Each request body, result and problem uses a named
- * schema. Standard security requirements describe the permissions a caller needs.
- *
- * Every schema reference in it is a local `#/components/schemas/<name>` pointer: the `$id`-named
- * schemas of its paths and components (TypeBox Cyclic/Ref) become components, as `bundleSchemas`
- * describes. A schema `$id` that takes the name of a component the document writes itself, and a component
- * named as a generator names an operation's own types, such as `CreateNoteResponse`, throw a TypeError.
+ * The document at `/openapi.json`: every route that says `openapi: true`, one tag for each group. A schema with an
+ * `$id` is a component of that name, and an `$id` the document needs for itself throws a TypeError.
  */
 export const createOpenApi = <E, C, O extends Record<string, OperationShape>>(
   manifest: AppManifest<E, C, O>
 ): Record<string, unknown> => {
-  const document = openApiDocument(manifest);
-  return bundledDocument(document, manifest);
+  const document = bundledDocument(openApiDocument(manifest), manifest);
+  // A JSON round trip, last: before the schemas are bundled it would write each named one in every place that uses it.
+  // oxlint-disable-next-line unicorn/prefer-structured-clone
+  return JSON.parse(JSON.stringify(document)) as Record<string, unknown>;
 };
 
 /**
@@ -149,10 +144,10 @@ const bundledDocument = <E, C, O extends Record<string, OperationShape>>(
   );
   return {
     ...document,
-    paths,
+    paths: discriminated(paths, named),
     components: {
       ...document.components,
-      schemas: sortedSchemas,
+      schemas: discriminated(sortedSchemas, named),
     },
   };
 };
@@ -260,35 +255,29 @@ const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
     undescribed !== undefined,
     `groups describes "${undescribed}", which no public route has as its group; the groups are ${groups.join(', ') || 'none'}.`
   );
-  // A JSON round trip drops TypeBox's symbol metadata from the wire contract; JSON and YAML serve this
-  // same document.
-  // oxlint-disable-next-line unicorn/prefer-structured-clone
-  const wireDocument = JSON.parse(
-    JSON.stringify({
-      openapi: '3.1.0',
-      info: {
-        title: manifest.title,
-        version: manifest.version,
-        ...(manifest.description ? { description: manifest.description } : {}),
-      },
-      servers: [{ url: manifest.origin }],
-      tags: groups.map((group) => {
-        const description =
-          manifest.groups?.[group] ?? (group === TASK_GROUP ? TASK_GROUP_DESCRIPTION : undefined);
-        return description ? { name: group, description } : { name: group };
-      }),
-      paths,
-      components: {
-        ...(Object.keys(responses).length ? { responses } : {}),
-        schemas: components.schemas,
-        ...(headers.size
-          ? { headers: Object.fromEntries([...headers].map((name) => [name, HEADERS[name]])) }
-          : {}),
-        ...(entries.length ? { securitySchemes: securitySchemes(scopes, manifest.tokens) } : {}),
-      },
-    })
-  ) as OpenApiDocument;
-  return wireDocument;
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: manifest.title,
+      version: manifest.version,
+      ...(manifest.description ? { description: manifest.description } : {}),
+    },
+    servers: [{ url: manifest.origin }],
+    tags: groups.map((group) => {
+      const description =
+        manifest.groups?.[group] ?? (group === TASK_GROUP ? TASK_GROUP_DESCRIPTION : undefined);
+      return description ? { name: group, description } : { name: group };
+    }),
+    paths,
+    components: {
+      ...(Object.keys(responses).length ? { responses } : {}),
+      schemas: components.schemas,
+      ...(headers.size
+        ? { headers: Object.fromEntries([...headers].map((name) => [name, HEADERS[name]])) }
+        : {}),
+      ...(entries.length ? { securitySchemes: securitySchemes(scopes, manifest.tokens) } : {}),
+    },
+  };
 };
 
 /** A scope as people read it: `notes:notes:read` reads notes, `notes:task-lists:write` writes task lists. */
@@ -518,9 +507,8 @@ interface SharedParts {
   responses: Record<string, FailureResponse>;
 }
 /**
- * The failures an operation documents, one response per status, in catalog order: the standard errors
- * its route can meet, never routing's (an unknown path or method) and, when it sends no body, never a
- * body's; then the domain errors it declares, or every one when it declares none.
+ * The failures an operation documents, one response for each status: the standard ones its route can meet, and the
+ * ones it declares, or all of them when it declares none.
  */
 const failureResponses = (
   op: OperationShape,
@@ -602,9 +590,10 @@ const MISSING_FEATURES = {
     'The required features the organization has not enabled. An administrator of the organization enables them.',
 };
 
-/** The component that describes one failure: a problem with its own `type`, `status`, `code` and public data. */
+/** The component that describes one failure: a problem with its own `type`, `status`, `code` and data. */
 const problemSchema = (failure: ErrorDefinition, { application, components }: SharedParts) => {
-  const { code, status, dataSchema, publicData } = failure;
+  const { code, status } = failure;
+  const answered = answeredData(failure);
   const own = {
     type: 'object',
     properties: {
@@ -612,10 +601,10 @@ const problemSchema = (failure: ErrorDefinition, { application, components }: Sh
       status: { const: status },
       code: { const: code },
       ...(correctsFields(failure) ? { errors: CORRECTIONS } : {}),
-      ...(publicData ? { data: dataSchema } : {}),
+      ...(answered ? { data: answered } : {}),
       ...(code === STANDARD_ERRORS.featureNotEnabled.code ? { features: MISSING_FEATURES } : {}),
     },
-    ...(publicData ? { required: ['data'] } : {}),
+    ...(answered ? { required: ['data'] } : {}),
   };
   return components.add(`${pascalCase(code)}Problem`, { allOf: [components.add('Problem', PROBLEM), own] });
 };
@@ -637,7 +626,10 @@ const failureResponse = (status: number, failures: ErrorDefinition[], parts: Sha
   }
   const schemas = failures.map((failure) => problemSchema(failure, parts));
   const [only, ...others] = failures;
-  const schema = others.length ? { oneOf: schemas } : schemas[0];
+  const mapping = Object.fromEntries(failures.map(({ code }, index) => [code, schemas[index]?.$ref]));
+  const schema = others.length
+    ? { oneOf: schemas, discriminator: { propertyName: 'code', mapping } }
+    : schemas[0];
   const response: FailureResponse = {
     description: failures.map(({ message }) => message).join(' '),
     headers,
@@ -690,9 +682,8 @@ const operationSecurity = (op: OperationShape, tokens: DocumentedTokens) => {
 };
 
 /**
- * The credentials the document's operations name. `oauth2` lists what each scope allows, where OpenAPI has it, so a
- * gateway that joins several services or an SDK generator needs no extension of ours. The issuer's own metadata is the
- * authority on its endpoints; a client of the API finds it through the protected-resource metadata (RFC 9728).
+ * The credentials the document names. `oauth2` lists what each scope allows; the issuer's own metadata says where its
+ * endpoints are.
  */
 const securitySchemes = (scopes: Record<string, string>, tokens: DocumentedTokens) => {
   const issuer = (tokens.issuer ?? tokens.machine?.issuer ?? '').replace(/\/$/, '');

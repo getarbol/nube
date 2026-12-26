@@ -1,25 +1,21 @@
 /**
- * Telemetry on Cloudflare's own observability: structured `nube.*` log lines that Workers Logs indexes, errors that
- * Workers Issues groups, and Workers traces, which `createWorker` installs as the isolate's runtime. The Worker's
- * `observability` settings decide whether any of it is kept, as for every other line and span of the Worker.
+ * Telemetry on Cloudflare's own observability: `nube.*` lines for Workers Logs, errors for Workers Issues, and traces.
+ * The Worker's `observability` settings decide what is kept.
  */
+import { nowMs } from '../internal/clock';
 import { isRequestId } from '../internal/identifiers';
 import { describeError, reportableError } from './diagnostics';
 
 /** Where background work goes: the runtime's `waitUntil`, such as a Worker's ExecutionContext. */
 export interface BackgroundContext {
-  /**
-   * Keeps `promise` running after the response, as a Worker's `ctx.waitUntil` does. Best effort: never
-   * durable.
-   */
+  /** Keeps `promise` running after the response, as a Worker's `ctx.waitUntil` does. Best effort: never durable. */
   waitUntil: (promise: Promise<unknown>) => void;
 }
 /** Where the trace id of Nube's log lines comes from. */
 export interface TelemetryConfig {
   /**
-   * Returns the trace id of the active span. `createWorker` sets it to the span Workers traces, so a project
-   * never sets it; a runtime of its own reads its active span, never a request header, and never generates
-   * one.
+   * Returns the trace id of the active span. `createWorker` sets it to the span Workers traces, so a project never
+   * sets it; a runtime of its own reads its active span, never a request header, and never generates one.
    */
   traceId?: () => string | null;
 }
@@ -81,9 +77,8 @@ export const elapsedMicros = (started: number, until = performance.now()): numbe
   Math.max(0, Math.round((until - started) * 1000));
 
 /**
- * Writes one structured log line, `{ event, ...fields }`, which Workers Logs indexes field by field: query it with
- * `event = "nube.unexpected"`. It is a warning: an error line would open an issue of its own for each request, since
- * its text holds the request's id. Never throws.
+ * Writes one structured line, which Workers Logs indexes field by field: `event = "nube.unexpected"`. It is a warning,
+ * since an error line would open an issue for each request. Never throws.
  */
 export const logEvent = (event: string, fields: LogFields = {}): void => {
   try {
@@ -105,9 +100,8 @@ export const showFinished = (name: string, outcome: string, startedAt: number): 
 };
 
 /**
- * Logs a failure the call survives or answers: the error itself at the error level, which Workers Issues groups by
- * its class and stack, then the structured line with its fields. Under `vp dev` it is the error thrown, whole, and
- * nothing else; anywhere else it is `reportableError`'s, which withholds a message that may hold data.
+ * Logs a failure the call survives or answers: the error, which Workers Issues groups, then the line with its fields.
+ * Anywhere but `vp dev`, a message that may hold data is withheld.
  */
 export const logFailure = (event: string, fields: LogFields = {}, error?: unknown): void => {
   try {
@@ -178,8 +172,8 @@ export const reportUnexpected = (
 };
 
 /**
- * Describes an error an event handler threw, in a `nube.unexpected` line. The platform records the error itself with
- * its stack when it is thrown on, so an error line here would count it twice; `vp dev` alone shows it.
+ * Describes an error an event handler threw. The platform records the error itself when it is thrown on, so an error
+ * line here would count it twice.
  */
 export const reportThrown = (error: unknown, surface: string): void => {
   if (inDevelopment()) {
@@ -190,9 +184,8 @@ export const reportThrown = (error: unknown, surface: string): void => {
 };
 
 /**
- * Logs a request refused before any operation ran (`nube.admission.rejected`): the operation when known,
- * the request and trace ids, the surface, the timing, the failure code and, for a credential, why it was refused. Never
- * a path, header or body. Under `vp dev` the request's own line says it.
+ * Logs a request refused before any operation ran, `nube.admission.rejected`, with why. Never a path, a header or a
+ * body.
  */
 export const logAdmission = (
   manifest: { name: string; telemetry?: TelemetryConfig },
@@ -214,7 +207,7 @@ export const logAdmission = (
     requestId: refusal.requestId,
     traceId: activeTraceId(manifest.telemetry),
     surface: refusal.surface,
-    occurredAt: Date.now(),
+    occurredAt: nowMs(),
     durationMicros: elapsedMicros(refusal.started),
     errorCode: refusal.errorCode,
     reason: refusal.reason,
@@ -228,9 +221,8 @@ const validTraceParent = (header: string | undefined): boolean => {
 };
 
 /**
- * The correlation durable work persists with its domain data, so each later attempt can be tied to the
- * request that started it: the owner starts a span for each attempt and links it to the origin, rather than
- * keeping the request's span open. No principal, token, baggage, arguments or customer ids belong in it.
+ * What durable work keeps with its data to tie each later attempt to the request that started it. No principal, token,
+ * argument or customer id belongs in it.
  */
 export interface DurableCorrelation {
   /** The id of the request that started the work: a UUID or a Cloudflare ray id. */

@@ -19,8 +19,8 @@ export const organizationFeatures = ({ fea }: Claims): string[] =>
   });
 
 /**
- * The permissions of a session, as `org:<feature>:<action>`. `o.per` names the actions once, and `o.fpm` holds a number for
- * each of the organization's features, whose bits say which of those actions its role may do: the lowest is the first.
+ * The permissions of a session, as `org:<feature>:<action>`. `o.per` names the actions, and each number of `o.fpm` has
+ * a bit for each action of one feature, the lowest first.
  */
 export const sessionPermissions = (claims: Claims): string[] => {
   const { per, fpm } = isRecord(claims.o) ? claims.o : {};

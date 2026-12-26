@@ -1,7 +1,6 @@
 /**
- * The task store and its executor: one SQLite Durable Object per task keeps it and runs it from its alarm, at
- * once and at most once, so no task waits for another. The input is never stored: it stays in the object's
- * memory until the alarm starts the task.
+ * The task store: one Durable Object for each task, which runs it from its alarm once at most. The input is never
+ * stored: it waits in memory until the alarm.
  */
 import { DurableObject } from 'cloudflare:workers';
 
@@ -15,6 +14,7 @@ import type { ExecutionCall } from '../core/execution/execution';
 import { recordMeter } from '../core/execution/metering';
 import type { TaskCall, TaskRecord, TaskStore } from '../core/execution/tasks';
 import type { Principal } from '../core/identity/principal';
+import { nowMs } from '../core/internal/clock';
 import { delay } from '../core/internal/wait';
 import { observeCall, outcomeOf } from '../core/observability/calls';
 import { recordCapture } from '../core/observability/capture';
@@ -53,7 +53,7 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
       this.#call = call;
       await this.ctx.storage.put(KEY, task);
       const latest = await this.#waitingFor(async (settled) => {
-        await this.ctx.storage.setAlarm(Date.now());
+        await this.ctx.storage.setAlarm(nowMs());
         await delay(waitMs, settled);
         const stored = await this.ctx.storage.get<TaskRecord>(KEY);
         return stored ?? task;
@@ -76,7 +76,7 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
     /** The task, when the reader started it and it has not expired. */
     async get(taskId: string, principal: Principal): Promise<TaskRecord | undefined> {
       const task = await this.ctx.storage.get<TaskRecord>(KEY);
-      if (!task || task.taskId !== taskId || task.createdAt + task.ttlMs <= Date.now()) {
+      if (!task || task.taskId !== taskId || task.createdAt + task.ttlMs <= nowMs()) {
         return undefined;
       }
       if (!owns(task, principal)) {
@@ -92,7 +92,7 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
         if (task?.status !== 'working') {
           return task;
         }
-        await delay(Math.min(waitMs, task.createdAt + task.ttlMs - Date.now()), settled);
+        await delay(Math.min(waitMs, task.createdAt + task.ttlMs - nowMs()), settled);
         return await this.get(taskId, principal);
       });
       return settledTask;
@@ -105,7 +105,7 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
         return task;
       }
       this.#call = undefined;
-      const cancelled = { ...task, status: 'cancelled' as const, lastUpdatedAt: Date.now() };
+      const cancelled = { ...task, status: 'cancelled' as const, lastUpdatedAt: nowMs() };
       await this.ctx.storage.put(KEY, cancelled);
       this.#wake();
       return cancelled;
@@ -116,7 +116,7 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
       const pendingCall = this.#call;
       this.#call = undefined;
       const task = await this.ctx.storage.get<TaskRecord>(KEY);
-      if (!task || task.createdAt + task.ttlMs <= Date.now()) {
+      if (!task || task.createdAt + task.ttlMs <= nowMs()) {
         await this.ctx.storage.deleteAll();
         return;
       }
@@ -208,7 +208,7 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
         started: true,
         status,
         result: outcome,
-        lastUpdatedAt: Date.now(),
+        lastUpdatedAt: nowMs(),
       });
       this.#wake();
     }

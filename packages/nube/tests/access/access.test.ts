@@ -4,15 +4,15 @@
  */
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 
-import type { AccessConfig, AccessProvider, AccessRequest, TSchema } from '../../src';
-import { defineAccess, defineHandler, nube, standardErrors, t } from '../../src';
+import type { PolicyConfig, PolicyProvider, AccessRequest, TSchema } from '../../src';
+import { definePolicy, defineHandler, nube, standardErrors, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { mcp } from '../../src/mcp';
 import { createTestHandler } from '../../src/testing';
 
 const origin = 'https://projects.example.test';
-const evaluate = vi.fn<AccessProvider<unknown>['evaluate']>();
-const search = vi.fn<NonNullable<AccessProvider<unknown>['search']>>();
+const evaluate = vi.fn<PolicyProvider<unknown>['evaluate']>();
+const search = vi.fn<NonNullable<PolicyProvider<unknown>['search']>>();
 const handled = vi.fn();
 
 afterEach(() => {
@@ -24,7 +24,7 @@ const application = (
   rule: object = { action: 'edit', resource: 'project', id: 'projectId' },
   projectId: TSchema = t.String({ description: 'The project.' })
 ) => {
-  const access = defineAccess({
+  const policy = definePolicy({
     resources: { project: { actions: ['read', 'edit'], roles: ['project-editor'] }, note: ['read'] },
     provider: { evaluate, search },
   });
@@ -36,7 +36,7 @@ const application = (
     origin,
     tokens: {},
     errors: standardErrors,
-    access,
+    policy,
   });
   const rename = defineHandler({
     description: 'Rename a project.',
@@ -167,9 +167,9 @@ it('says in OpenAPI which access a route needs', async () => {
   });
 });
 
-it('refuses at build a rule that access.ts or the input does not back', () => {
+it('refuses at build a rule that policy.ts or the input does not back', () => {
   expect(() => application({ action: 'archive', resource: 'project', id: 'projectId' })).toThrow(
-    'asks to archive a project, which access.ts does not declare'
+    'asks to archive a project, which policy.ts does not declare'
   );
   expect(() => application({ action: 'edit', resource: 'project', id: 'project' })).toThrow(
     'which must be a required text field of the input'
@@ -187,14 +187,14 @@ it('refuses at build a rule that access.ts or the input does not back', () => {
 
 it('refuses a definition nobody could decide by', () => {
   const provider = { evaluate };
-  expect(() => defineAccess({ resources: {}, provider })).toThrow('name at least one resource');
-  expect(() => defineAccess({ resources: { project: [] }, provider })).toThrow(
+  expect(() => definePolicy({ resources: {}, provider })).toThrow('name at least one resource');
+  expect(() => definePolicy({ resources: { project: [] }, provider })).toThrow(
     'lists each of its actions once'
   );
-  expect(() => defineAccess({ resources: { project: ['read'] }, provider: {} as never })).toThrow(
+  expect(() => definePolicy({ resources: { project: ['read'] }, provider: {} as never })).toThrow(
     'provider says who decides'
   );
-  expect(() => defineAccess({ resources: { project: ['read'] }, provider, cache: 1 } as never)).toThrow(
+  expect(() => definePolicy({ resources: { project: ['read'] }, provider, cache: 1 } as never)).toThrow(
     'does not take cache'
   );
 });
@@ -203,8 +203,8 @@ it('takes a resource in the object form, and says which of its fields holds a mi
   const project = { parent: 'workspace', actions: ['read', 'edit'], roles: ['project-editor'] };
   const workspace = { actions: ['read'] };
   const stating = (stated: unknown, others: object = { workspace }) =>
-    defineAccess({
-      resources: { ...others, project: stated } as AccessConfig['resources'],
+    definePolicy({
+      resources: { ...others, project: stated } as PolicyConfig['resources'],
       provider: { evaluate },
     });
   expect(stating(project).resources.project).toEqual(project);
@@ -214,18 +214,18 @@ it('takes a resource in the object form, and says which of its fields holds a mi
   const wrong: [stated: unknown, why: string][] = [
     [
       { ...project, action: ['read'] },
-      'access.ts: project does not take action. It takes parent, actions, roles.',
+      'policy.ts: project does not take action. It takes parent, actions, roles.',
     ],
-    [{ ...project, actions: undefined }, 'access.ts: project lists each of its actions once'],
-    [null, 'access.ts: project lists each of its actions once'],
-    ['read', 'access.ts: project lists each of its actions once'],
-    [{ ...project, roles: [] }, 'access.ts: project lists each of its roles once'],
-    [{ ...project, roles: ['editor', 'editor'] }, 'access.ts: project lists each of its roles once'],
+    [{ ...project, actions: undefined }, 'policy.ts: project lists each of its actions once'],
+    [null, 'policy.ts: project lists each of its actions once'],
+    ['read', 'policy.ts: project lists each of its actions once'],
+    [{ ...project, roles: [] }, 'policy.ts: project lists each of its roles once'],
+    [{ ...project, roles: ['editor', 'editor'] }, 'policy.ts: project lists each of its roles once'],
     [
       { ...project, parent: 'workspce' },
-      `access.ts: the parent of project is a type that resources names, or 'organization', not "workspce".`,
+      `policy.ts: the parent of project is a type that resources names, or 'organization', not "workspce".`,
     ],
-    [{ ...project, parent: [] }, 'access.ts: the parent of project is a type that resources names'],
+    [{ ...project, parent: [] }, 'policy.ts: the parent of project is a type that resources names'],
     [{ ...project, parent: { type: 'workspace' } }, 'not {"type":"workspace"}.'],
   ];
   for (const [stated, why] of wrong) {

@@ -88,7 +88,7 @@ export type PackageManager = 'npm' | 'pnpm' | 'bun';
 
 /**
  * The package manager that runs the command, from the user agent npm, pnpm and Bun give the commands they
- * run (`pnpm/12.30.1 npm/? node/v24.22.0 linux x64`); Bun for any other or none.
+ * run (`pnpm/12.30.1 npm/? node/v26.15.1 linux x64`); Bun for any other or none.
  */
 export const packageManager = (userAgent = ''): PackageManager => {
   const [name] = userAgent.split('/');

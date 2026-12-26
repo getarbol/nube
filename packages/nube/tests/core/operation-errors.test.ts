@@ -30,7 +30,6 @@ const catalog = defineErrors({
     status: 409,
     message: 'The note is in another notebook.',
     dataSchema: t.Object({ notebook: t.String() }, { additionalProperties: false }),
-    publicData: true,
   },
   NOTE_INCOMPLETE: {
     status: 422,
@@ -115,6 +114,7 @@ it("lists the fields to correct of an error whose data takes them, and no other 
       { pointer: '/tags/0', detail: 'Too long.' },
     ],
   });
+  expect(incomplete.body).not.toHaveProperty('data');
   const locked = await call(({ errors }) => {
     throw errors.NOTE_LOCKED({ minutes: 5 });
   });
@@ -138,7 +138,7 @@ const movedProblem = () => {
   return components.schemas.NoteMovedProblem;
 };
 
-it('sends the data of an error that says so, and of no other', async () => {
+it('sends what an error declares, and nothing of one that declares nothing', async () => {
   const moved = await call(
     ({ errors }) => {
       throw errors.NOTE_MOVED({ notebook: 'travel' });
@@ -146,16 +146,13 @@ it('sends the data of an error that says so, and of no other', async () => {
     { declared: ['NOTE_MOVED'] }
   );
   expect(moved).toMatchObject({ status: 409, body: { code: 'NOTE_MOVED', data: { notebook: 'travel' } } });
-  const locked = await call(({ errors }) => {
-    throw errors.NOTE_LOCKED({ minutes: 5 });
+  const missing = await call(({ errors }) => {
+    throw errors.NOTE_NOT_FOUND();
   });
-  expect(locked.body).not.toHaveProperty('data');
+  expect(missing.body).not.toHaveProperty('data');
   expect(movedProblem()).toMatchObject({
     allOf: [{}, { required: ['data'], properties: { data: { required: ['notebook'] } } }],
   });
-  expect(() => defineErrors({ LOST: { status: 404, message: 'Lost.', publicData: true } })).toThrow(
-    /dataSchema/
-  );
 });
 
 it('answers a thrown error with its status, code and data, however deep it was thrown', async () => {

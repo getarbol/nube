@@ -1,7 +1,6 @@
 /**
- * How an input field travels in a query string: the one rule the HTTP decoder reads a query by and a gateway's
- * generated clients write it by, so the two agree without coordinating, the decoder itself, and the check that every
- * field of an operation can travel that way. Browser-safe: no runtime, no schema library.
+ * How an input field travels in a query string: one rule for the decoder and for the clients a gateway generates. It
+ * runs in a browser.
  */
 import type { OperationShape } from '../application/manifest';
 import type { Result } from '../errors/result';

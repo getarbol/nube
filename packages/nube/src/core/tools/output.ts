@@ -1,12 +1,11 @@
 /**
- * An operation's output as an MCP tool lists it, and the rules that keep it usable by an agent. A client
- * compiles a tool's `outputSchema` to check each result, so a schema that does not compile fails every call
- * of the tool.
+ * An operation's output as an MCP tool lists it. A client compiles its `outputSchema`, so one that does not compile
+ * fails every call of the tool.
  */
 import type { TSchema } from 'typebox';
 
 import { isRecord } from '../internal/checks';
-import { localDefinition, refersOutside, standaloneSchema, walkSchema } from '../schemas/bundle';
+import { localDefinition, refersOutside, schemaPlaces, standaloneSchema } from '../schemas/bundle';
 import type { JsonSchema } from '../schemas/bundle';
 import { toolInputSchema } from './input';
 import type { ToolInputFault } from './input';
@@ -21,18 +20,14 @@ export type ToolOutputFault = ToolInputFault;
 const listings = new WeakMap<TSchema, ToolOutputSchema>();
 
 /** An operation's output as a tool's `outputSchema`: self-contained, with an object at the root. */
-export const toolOutputSchema = (output: TSchema): ToolOutputSchema => {
-  const known = listings.get(output);
-  if (known) {
-    return known;
-  }
-  const listing = {
+export const toolOutputSchema = (output: TSchema): ToolOutputSchema =>
+  listings.getOrInsertComputed(output, () => ({
     ...(standaloneSchema(output) as JsonSchema),
     type: 'object',
-  } as ToolOutputSchema;
-  listings.set(output, listing);
-  return listing;
-};
+  }));
+
+/** The note of a list whose length FHIR leaves open, which `/fhir` writes. */
+const FHIR_MAX = 'x-fhir-max';
 
 /** Whether a schema admits the one string `value` and nothing else. */
 const admitsOnly = (node: unknown, literal: string): boolean =>
@@ -54,22 +49,18 @@ const takesListQuery = (input: JsonSchema): boolean => {
 };
 
 /** Every schema in an output listing a client cannot compile, in the order the schema declares it. */
-const compileFaults = (listing: JsonSchema): ToolOutputFault[] => {
-  const faults: ToolOutputFault[] = [];
-  walkSchema(listing, 'output', (node, path) => {
-    if (!isRecord(node)) {
-      return;
-    }
-    if (refersOutside(node, listing)) {
-      faults.push({
-        path,
-        problem: `a reference to ${JSON.stringify(node.$ref)}, a schema outside the listing, which MCP forbids a client to fetch`,
-        fix: 'the schema itself, or a t.Cyclic definition, which lists under $defs',
-      });
-    }
-  });
-  return faults;
-};
+const compileFaults = (listing: JsonSchema): ToolOutputFault[] =>
+  schemaPlaces(listing, 'output').flatMap(({ node, path }) =>
+    isRecord(node) && refersOutside(node, listing)
+      ? [
+          {
+            path,
+            problem: `a reference to ${JSON.stringify(node.$ref)}, a schema outside the listing, which MCP forbids a client to fetch`,
+            fix: 'the schema itself, or a t.Cyclic definition, which lists under $defs',
+          },
+        ]
+      : []
+  );
 
 /** Why an agent cannot page or bound one list at the root of an output, or undefined when it can. */
 const listFault = (name: string, isPage: boolean, input: JsonSchema): ToolOutputFault | undefined => {
@@ -92,12 +83,20 @@ const listFault = (name: string, isPage: boolean, input: JsonSchema): ToolOutput
   };
 };
 
-/** The names of an object's fields that hold a list with no `maxItems`. */
+/**
+ * The names of an object's fields that hold a list with no `maxItems`. One that FHIR leaves open, such as the names of a patient,
+ * is a part of what the resource says and no collection to page.
+ */
 const unboundedLists = (member: JsonSchema, listing: JsonSchema): string[] => {
   const fields = Object.entries(isRecord(member.properties) ? member.properties : {});
   const unbounded = fields.filter(([, field]) => {
     const schema = isRecord(field) ? localDefinition(field, listing) : undefined;
-    return schema && [schema.type].flat().includes('array') && typeof schema.maxItems !== 'number';
+    return (
+      schema &&
+      [schema.type].flat().includes('array') &&
+      typeof schema.maxItems !== 'number' &&
+      schema[FHIR_MAX] === undefined
+    );
   });
   return unbounded.map(([name]) => name);
 };

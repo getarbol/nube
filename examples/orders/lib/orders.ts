@@ -1,5 +1,5 @@
-import { defineId, t } from '@arbol-ai/nube';
-import type { Static } from '@arbol-ai/nube';
+import { defineId, t, Timestamp } from '@arbol-ai/nube';
+import type { StaticEncode } from '@arbol-ai/nube';
 
 export const OrderId = defineId('order');
 
@@ -17,11 +17,12 @@ export const Order = t.Object(
     sku: t.String({ description: 'The product ordered.', examples: ['coffee-250g'] }),
     quantity: t.Integer({ description: 'How many units.' }),
     status: OrderStatus,
-    placedAt: t.String({ format: 'date-time', description: 'When it was placed.' }),
+    placedAt: t.With(Timestamp, { description: 'When it was placed.' }),
   },
   { $id: 'Order' }
 );
-export type Order = Static<typeof Order>;
+/** An order in JSON, as the order book keeps it and a route answers it. */
+export type Order = StaticEncode<typeof Order>;
 
 /** What a customer chooses. */
 export type OrderLine = Pick<Order, 'sku' | 'quantity'>;
@@ -32,7 +33,7 @@ export const placedOrder = (line: OrderLine): Order => ({
   id: OrderId.create(),
   object: 'order',
   status: 'placed',
-  placedAt: new Date().toISOString(),
+  placedAt: Temporal.Now.instant().toString(),
 });
 
 /** How many orders are in each status, for the nightly summary. */

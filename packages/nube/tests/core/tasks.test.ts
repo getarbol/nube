@@ -571,7 +571,7 @@ describe('the task store object', () => {
       status: 'completed',
     });
     const expiry = task.createdAt + task.ttlMs;
-    vi.spyOn(Date, 'now').mockReturnValue(expiry);
+    vi.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.fromEpochMilliseconds(expiry));
     // Expired, it reads as unknown even before the alarm deletes it.
     expect(await object.get(task.taskId, ana)).toBeUndefined();
     await alarm();

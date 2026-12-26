@@ -7,11 +7,11 @@ import type { Static, TSchema } from 'typebox';
 import type { Failure, ErrorCatalog } from '../errors/errors';
 import type { Result } from '../errors/result';
 import { STANDARD_ERRORS } from '../errors/standard';
-import type { AccessConfig, AccessRule } from '../execution/access';
 import type { AccessCheck } from '../execution/access-check';
 import type { EventSink } from '../execution/events';
 import type { DefinedFeatures, FeatureCheck } from '../execution/features';
 import type { MeterConfig, OperationMeterInput, UsageTracker } from '../execution/metering';
+import type { PolicyConfig, AccessRule } from '../execution/policy';
 import type { BinaryBody } from '../http/binary';
 import type { ProblemTypes } from '../http/problems';
 import type { Principal, TokenPolicy } from '../identity/admission';
@@ -82,7 +82,7 @@ export interface Invocation<Env> {
    */
   readonly features: FeatureCheck;
   /**
-   * Asks whether the caller may touch a resource the contract's `access` does not name, as `access.ts` decides
+   * Asks whether the caller may touch a resource the contract's `access` does not name, as `policy.ts` decides
    * it: `await access.check('read', 'note', noteId)`, or `access.list('read', 'note')` for a query to filter by.
    */
   readonly access: AccessCheck;
@@ -127,15 +127,12 @@ export const operationMatchesScopes = (
   declaration.scope === false || matchesScopes(operationScopes(declaration), granted, declaration.scopeMatch);
 
 /**
- * The name of one of the project's operations, such as `'createNote'`, which `nube prepare` lists in `.nube/names.d.ts`: a
- * rule that names an operation the project does not have stops the type check. Any text where nothing is prepared.
+ * The name of one of the project's operations, such as `'createNote'`, from `.nube/names.d.ts`: another does not
+ * compile.
  */
 export type OperationName = NubeRegister extends { operations: infer Name extends string } ? Name : string;
 
-/**
- * The name every rule of a project knows an operation by, given the one it is declared under: its own, at a former address
- * of its route too. Its log lines, spans and records keep the declared one, which says who still calls that address.
- */
+/** The name the rules of a project know an operation by, also at a former address of its route. */
 export const ownName = (
   name: string,
   declaration: Pick<OperationShape, 'became'> | undefined
@@ -185,10 +182,7 @@ export interface Exposure {
    * outside the service (`openWorldHint`, default `true`).
    */
   mcp?: {
-    /**
-     * The tool's name: a lowercase letter, then up to 63 letters, digits or underscores. Two operations share one only
-     * when a feature decides which of them an organization is offered: one `requires` it and the other names it in `unless`.
-     */
+    /** The tool's name: a lowercase letter, then up to 63 letters, digits or underscores. */
     name: string;
     /** Whether repeating a call is safe, published as the tool's `idempotentHint`. */
     idempotent: boolean;
@@ -232,7 +226,7 @@ export interface OperationShape extends Exposure {
   requires?: readonly string[];
   /**
    * The access the caller must have to one resource, which one of the input's fields identifies: asked of
-   * `access.ts`'s provider before the handler runs, and `FORBIDDEN` when denied.
+   * `policy.ts`'s provider before the handler runs, and `FORBIDDEN` when denied.
    */
   access?: AccessRule;
   /** The domain error codes the operation may answer, besides the standard ones every operation may. */
@@ -251,11 +245,7 @@ export interface OperationShape extends Exposure {
   input: TSchema;
   /** The schema every successful value is checked against. */
   output: TSchema;
-  /**
-   * The largest request body this operation accepts, in bytes: its JSON body, or its byte body under
-   * `http.body: 'bytes'`. Raise it only for operations whose input is legitimately large (a CSV import, a
-   * document), never application-wide; the ceiling is 16 MiB.
-   */
+  /** The largest request body this operation accepts, in bytes, up to 16 MiB. */
   maxBodyBytes?: number;
   /** The largest output this operation answers, in bytes. */
   maxOutputBytes?: number;
@@ -356,11 +346,7 @@ export interface McpGuide {
   /** The guide's Markdown: the resource's content and the prompt's message. */
   text: string;
 }
-/**
- * An Agent Skill served through the MCP Skills extension (`io.modelcontextprotocol/skills`) as
- * `skill://<name>/SKILL.md`, whose frontmatter is generated from `name` and `description`. Skills are
- * static guidance shared by every caller: never put tenant data in them, and they grant no tool or scope.
- */
+/** An Agent Skill served as `skill://<name>/SKILL.md`. Every caller reads it: never put tenant data in one. */
 export interface McpSkill {
   /** Lowercase letters and digits joined by single hyphens, at most 64 characters; also the skill directory. */
   name: string;
@@ -375,10 +361,7 @@ export interface McpConfiguration<Env = unknown> {
   instructions?: string;
   /** Markdown usage guides, each served as a resource and as a prompt. */
   guides?: readonly McpGuide[];
-  /**
-   * Agent Skills served through the MCP Skills extension as `skill://<name>/SKILL.md`, the same for every
-   * caller.
-   */
+  /** Agent Skills served through the MCP Skills extension as `skill://<name>/SKILL.md`, the same for every caller. */
   skills?: readonly McpSkill[];
   /**
    * An R2 binding with more skills, each a folder `<name>/SKILL.md` beside the files it names, which change without a
@@ -411,22 +394,13 @@ interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationSha
    */
   groups?: Readonly<Record<string, string>>;
 
-  /**
-   * The service's version: OpenAPI `info.version`, the MCP server version and the `version` that `/health`
-   * reports.
-   */
+  /** The service's version: OpenAPI `info.version`, the MCP server version and the `version` that `/health` reports. */
   version: string;
-  /**
-   * The service's production HTTPS origin: where a project is hosted, what build-time documents and usage
-   * events name and the base an icon path resolves against at build. OpenAPI, MCP resources, OAuth discovery and
-   * token audiences name it too, unless `requestOrigin` is set.
-   */
+  /** The service's production HTTPS origin, which its documents and its tokens' audience name. */
   origin: string;
   /**
-   * Whether OpenAPI, MCP resources, OAuth discovery and token audiences name the origin each request reached
-   * instead of `origin`: for a Worker Preview, whose URL no build knows and which no Service Binding reaches, and
-   * for `vp dev`. Off by default, so a deployed Worker that Service Bindings call names its own origin whatever
-   * host the caller writes. The Vite plugin sets it.
+   * Whether documents and audiences name the origin each request reached, for a Preview and `vp dev`. The Vite plugin
+   * sets it.
    */
   requestOrigin?: boolean;
   /** The catalog `defineErrors()` returns; every failure a call answers is validated against it. */
@@ -454,7 +428,7 @@ interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationSha
   /** The features an organization can have enabled and where the answer comes from. */
   features?: DefinedFeatures;
   /** The resources whose access is decided one by one, and who decides. */
-  access?: AccessConfig;
+  policy?: PolicyConfig;
   /**
    * A Workers rate limiting binding each HTTP and MCP call must pass, per organization and actor; each
    * message of an MCP batch counts as a call. A refusal answers `RATE_LIMITED`.

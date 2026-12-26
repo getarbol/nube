@@ -36,6 +36,9 @@ Give each [recovery](../.agents/skills/nube/references/operations.md) its own er
 4. The application supplies the OpenAPI document of its published routes, operation pages, permission and
    failure inventories, and the data the browser client needs. Vite bundles server and
    browser separately, with one configuration and one instance of each plugin.
+   The Worker carries only the code it uses. MCP's own code is in a file that loads with the first call to a
+   tool, and a project with no tools has none. The build names the packages of 100 kB or more that the Worker loads each
+   time it starts: import one that few requests use, such as a PDF writer, where they use it, with `await import()`.
 
 ## Under `vp dev`
 

@@ -577,6 +577,24 @@ describe('people', () => {
     );
   });
 
+  it('reads the keys of an AuthKit domain at their address, and asks for no metadata first', async () => {
+    const domain = 'https://login.example.test';
+    const addresses: string[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      addresses.push(new Request(input).url);
+      return Response.json(jwks);
+    });
+    const { accessToken } = workosAuth<typeof env>(() => settings);
+    await accessToken(await signed({ ...consent, iss: domain, aud: 'https://other.example.test' }), {
+      env,
+      request: new Request(MCP),
+      surface: 'mcp',
+      applicationScopes: [],
+      expected: { issuer: domain, audience: [MCP] },
+    });
+    expect(addresses).toEqual([`${domain}/oauth2/jwks`]);
+  });
+
   it('refuses the kinds of token its settings leave out', async () => {
     const stated = { apiKey: 'sk_environment' };
     // Without `sessions`, nothing says that WorkOS signed one.

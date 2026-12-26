@@ -1,8 +1,6 @@
 /**
- * The native HTTP handler: one `fetch` function that serves an application's operations, its discovery
- * documents, its liveness check, its transports (MCP) and its plain routes. Every operation call goes
- * through the same admission: the token, then the rate limit, then the bounded body, then the shared
- * execution path.
+ * The HTTP handler: one `fetch` for an application's operations, documents, transports and plain routes. Every call is
+ * admitted alike: its token, the rate limit, its body, then the shared execution.
  */
 import {
   DEFAULT_MAX_BODY_BYTES,
@@ -20,7 +18,7 @@ import type {
 } from '../application/manifest';
 import { createDiscovery, METADATA_PATH } from '../documents/discovery';
 import type { DiscoveryOptions } from '../documents/discovery';
-import { correctsFields, standardErrors } from '../errors/errors';
+import { answeredData, correctsFields, standardErrors } from '../errors/errors';
 import type { ErrorDefinition, Failure } from '../errors/errors';
 import { err } from '../errors/result';
 import type { Result } from '../errors/result';
@@ -114,9 +112,8 @@ export interface TransportContext {
    */
   url: (path: string) => string;
   /**
-   * Runs one of `operations` through the shared execution path as the verified caller and answers its Result:
-   * an operation not among them fails with `NOT_FOUND`, and one whose scopes the caller lacks, or whose
-   * `credentials` do not admit it, with `FORBIDDEN`.
+   * Runs one of `operations` as the verified caller. One that is not among them is `NOT_FOUND`, and one its scopes or
+   * credentials do not admit, `FORBIDDEN`.
    */
   invoke: (name: string, operation: OperationShape, input: unknown) => Promise<Result<unknown, Failure>>;
   /**
@@ -150,9 +147,8 @@ export interface HttpTransport {
   /** The scope a caller needs to use the transport, given the application's namespace. */
   scope: (namespace: string) => string | false;
   /**
-   * The largest body the transport admits, given the operations the caller may run and the application's
-   * limit. Omit it to keep the application's limit; a transport that raises it must enforce `bodyLimit` per
-   * invocation.
+   * The largest body the transport admits, given the operations the caller may run and the application's limit. Omit
+   * it to keep the application's limit; a transport that raises it must enforce `bodyLimit` per invocation.
    */
   maxBodyBytes?: (operations: readonly [string, OperationShape][], fallback: number) => number;
   /** Answers one request at `path`, after its token, rate limit and body have been admitted. */
@@ -173,11 +169,8 @@ export interface RouteContext {
   waitUntil: (promise: Promise<unknown>) => void;
 }
 /**
- * A plain HTTP route outside token admission, for callers that cannot present a bearer token.
- * The handler owns authentication completely: it must verify a signature or token before it treats the
- * request as data. Plain routes share the request id and response headers (`x-request-id`,
- * `x-content-type-options: nosniff`, `server-timing`, and `cache-control: private, no-store` unless the route
- * sets its own); they never receive a principal and are absent from OpenAPI.
+ * A plain HTTP route, for a caller with no bearer token. The handler does all the authentication: it must verify a
+ * signature or a token before it reads the request as data.
  */
 export type HttpRoute<E> = (request: Request, env: E, context: RouteContext) => Promise<Response>;
 /** What `annotate` learns of one operation call: constant names and ids, never input or output. */
@@ -467,6 +460,12 @@ const createProblems = <E, C, O extends Record<string, OperationShape>>(
   return { failure, body };
 };
 
+/** The names of the data an error's answer carries. */
+const dataFields = (definition: ErrorDefinition): string[] | undefined => {
+  const answered = answeredData(definition);
+  return answered && Object.keys(answered.properties);
+};
+
 /** The RFC 9457 problem of a catalog failure, as a response or an event carries it. */
 const problemBody =
   <E, C, O extends Record<string, OperationShape>>(
@@ -480,7 +479,7 @@ const problemBody =
     const definition = definitions.get(error.code);
     const body = problem(manifest, manifest.errors.status(error.code), error, {
       correctsFields: definition !== undefined && correctsFields(definition),
-      publicData: definition?.publicData ?? false,
+      dataFields: definition && dataFields(definition),
       requestId,
       retryable: error.retryable,
       ...(detail ? { detail } : {}),
@@ -539,9 +538,8 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     manifest.rateLimit && (env[manifest.rateLimit.binding] as Limiter);
 
   /**
-   * Whether the rate limit binding still admits this caller for `delta` requests; the key is a digest of who
-   * calls. The binding weighs one call by `delta`. A refusal stops the whole batch before execution.
-   * Cloudflare keeps approximate counters per location.
+   * Whether the rate limit still admits this caller, by a digest of who calls. A refusal stops the whole batch.
+   * Cloudflare counts approximately, by location.
    */
   const withinRateLimit = async (
     env: E,
@@ -856,9 +854,8 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     };
 
     /**
-     * Why a transport may not run what it names, or undefined when it may: the operation must be one of the
-     * application's and admit what the caller presented, and the caller must hold its scope even when the token names
-     * no client and so carries no authority for execution.
+     * Why a transport may not run what it names, or undefined when it may. The caller must hold the scope even when
+     * the token names no client.
      */
     const refusedInvocation = (caller: AdmittedCaller, { name, op }: Invoked): Failure | undefined => {
       if (!operations.some(([known, declared]) => known === name && declared === op)) {

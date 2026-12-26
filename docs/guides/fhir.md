@@ -1,0 +1,242 @@
+# Health data
+
+`@arbol-ai/nube/fhir` is [HL7 FHIR R4](https://hl7.org/fhir/R4/): every resource and datatype, each a schema and a TypeScript type of the same name.
+Take it in, store it and answer it in the same shape.
+
+```ts
+// routes/v1/patients/$patientId/conditions.post.ts
+import { defineHandler } from '@arbol-ai/nube';
+import { Condition, Diagnosis } from '@arbol-ai/nube/fhir';
+
+import { Scope } from '#auth';
+import { addCondition, PatientId } from '#lib/conditions';
+
+export default defineHandler({
+  description: 'Add a condition to a patient’s chart.',
+  permissions: [Scope.CONDITIONS_WRITE],
+  input: { patientId: PatientId.schema, diagnosis: Diagnosis },
+  output: Condition,
+  http: { successStatus: 201 },
+  handler: ({ input, auth }) => addCondition(auth.organizationId, input),
+});
+```
+
+Three verbs do everything:
+
+| Verb      | What it does                          | An example                                          |
+| --------- | ------------------------------------- | --------------------------------------------------- |
+| `read…`   | Takes what a source wrote its own way | `readObservedValue('<0.5', { unit: 'mg/dL' })`      |
+| `write`   | Says it as whoever receives it asks   | [`AmbulatoryRDA.write(visit)`](interoperability.md) |
+| `define…` | Declares one of your own              | `defineCodeSystem({ $id: 'LabTest', … })`           |
+
+What a source wrote and Nube does not understand is `undefined`, or stays in its own words. It is never guessed.
+
+## One, a list, a payer's answer
+
+| You answer                    | `output`                   | A reader tells it by      |
+| ----------------------------- | -------------------------- | ------------------------- |
+| One resource                  | `Patient`                  | `resourceType: 'Patient'` |
+| A list                        | `List(Patient)`            | `object: 'list'`          |
+| What a payer said of a person | [`Affiliation`](payers.md) | `object: 'affiliation'`   |
+| A document for a FHIR system  | `Bundle`                   | `resourceType: 'Bundle'`  |
+| Resources of several types    | `Resource`                 | Its `resourceType`        |
+
+Filter a list by the resource's own fields, and by day:
+
+```ts
+input: ListQuery(EncounterId, {
+  status: t.Optional(Encounter.properties.status),
+  ...dateRange(Day),
+}),
+output: List(Encounter),
+```
+
+`GET /v1/encounters?status=finished&from=2026-12-01&to=2026-12-31`. Then `isInDateRange(day, input)`, or `from` and `to` in the query of your database.
+
+## Amounts and units
+
+```ts
+quantity(95, 'mg/dL'); // { value: 95, unit: 'mg/dL', system: 'http://unitsofmeasure.org', code: 'mg/dL' }
+quantity(36.5, '°C'); //  { value: 36.5, unit: '°C', system: 'http://unitsofmeasure.org', code: 'Cel' }
+quantity(2, 'tablets'); // { value: 2, unit: 'tablets' }
+```
+
+A unit of [UCUM](https://ucum.org), the standard, takes its `code`, in Spanish or in English: `MG/DL`, `mcg/mL`, `UI/L`, `mm Hg`, `x10^3/uL`, `lbs`. Any other is your own
+unit: it keeps its words and has no `code`. `readUnit('MG/DL')` answers the code alone.
+
+`readObservedValue` puts a result in the field of its kind:
+
+| The source wrote                 | The field of the `Observation`                                  |
+| -------------------------------- | --------------------------------------------------------------- |
+| `95`, `'95'`, `'95 mg/dL'`       | `valueQuantity`                                                 |
+| `'<0.5'`                         | `valueQuantity`, with `comparator: '<'`                         |
+| `'3-5'`                          | `valueRange`                                                    |
+| `'1:80'`                         | `valueRatio`                                                    |
+| `true`                           | `valueBoolean`                                                  |
+| `'Negative'`, `'120/80'`, `'1+'` | `valueString`                                                   |
+| `'0,5'` or `'1,234'`             | `valueString`, until you state `decimal: ','` or `decimal: '.'` |
+
+```ts
+const glucose: Observation = {
+  resourceType: 'Observation',
+  status: 'final',
+  code: { coding: [Loinc.coding('2345-7', 'Glucose')] },
+  ...readObservedValue(row.result, { unit: row.unit, decimal: ',' }),
+};
+```
+
+## Codes
+
+Every code system has the same members:
+
+```ts
+Cups.read(890201); //                 '890201', or undefined when it is not written as one
+Cups.coding('890201', 'Consultation'); // { system, code, display }
+Cups.Code; //                         the schema of a code, for an input or a column
+Cups.Coding; //                       the schema of a code with its system
+```
+
+|                     | Colombia         | The United States          | Everywhere       |
+| ------------------- | ---------------- | -------------------------- | ---------------- |
+| Diagnoses           | `Icd10` (CIE-10) | `Icd10Cm`                  | `Icd11` (CIE-11) |
+| Services            | `Cups`           | `Cpt`, `Hcpcs`, `Icd10Pcs` | `SnomedCt`       |
+| Medicines, vaccines | `Cum`            | `RxNorm`, `Ndc`, `Cvx`     |                  |
+| Tests               |                  |                            | `Loinc`          |
+
+- **A code is always text.** As a number, `08` loses its zero and one of SNOMED CT its last digits: `read` answers `undefined` for them.
+- **It says that a code is well written, not that it exists.** The lists are in your database, and each has its own license.
+- **Your own codes** are a code system too, with `defineCodeSystem`.
+
+`Diagnosis` is the `code` of a `Condition`, with one code of each classification at most:
+
+```json
+{
+  "coding": [
+    { "system": "http://hl7.org/fhir/sid/icd-10", "code": "K26.0" },
+    { "system": "http://id.who.int/icd/release/11/mms", "code": "DA63.Z/ME24.90" }
+  ],
+  "text": "Acute bleeding duodenal ulcer"
+}
+```
+
+`Icd11.system` is WHO's address, which [HL7's registry](https://terminology.hl7.org/7.5.0/en/NamingSystem-ICD11MMS.html) gives as the authoritative one. Colombia's guide
+writes `http://hl7.org/fhir/sid/icd-11`: `AmbulatoryRDA.write` changes it on the way out.
+
+## People
+
+```ts
+export const ana: Patient = {
+  resourceType: 'Patient',
+  identifier: [documentIdentifier({ documentType: 'CC', documentNumber: '1020304050' })],
+  name: [personName({ given: ['Ana', 'María'], family: ['Rojas', 'Díaz'] })],
+  birthDate: '1985-03-21',
+};
+```
+
+The type of the document says the country, so each function serves both:
+
+| You want                     | Write                                                             |
+| ---------------------------- | ----------------------------------------------------------------- |
+| A document as an input       | `IdentityDocument`, or `ColombianDocument` or `UsDocument` alone  |
+| It as an `Identifier`        | `documentIdentifier({ documentType: 'CC', documentNumber: '…' })` |
+| The documents of a `Patient` | `readDocuments(patient.identifier)`                               |
+| An insurer                   | `payerReference({ country: 'CO', code: 'EPS010', name })`         |
+| A provider                   | `providerReference({ country: 'US', code: '1234567893', name })`  |
+
+| Colombia | What it is                                   | The United States | What it is                                                |
+| -------- | -------------------------------------------- | ----------------- | --------------------------------------------------------- |
+| `CC`     | Cédula de ciudadanía, of an adult citizen    | `SS`              | Social Security number, nine digits                       |
+| `TI`     | Tarjeta de identidad, of a child from seven  | `MC`              | Medicare number (MBI), eleven characters                  |
+| `RC`     | Registro civil, of a younger child           | `DL`              | Driver's license; `issuedBy` is the state, `CA`           |
+| `CN`     | Certificado de nacido vivo, of a newborn     | `PPN`             | Passport of any country; `issuedBy` is the country, `USA` |
+| `CE`     | Cédula de extranjería, of a foreign resident |                   |                                                           |
+| `PPT`    | Permiso por protección temporal              |                   |                                                           |
+| `PT`     | Permiso temporal de permanencia              |                   |                                                           |
+| `PE`     | Permiso especial de permanencia              |                   |                                                           |
+| `PC`     | PEP-TUTOR                                    |                   |                                                           |
+| `SC`     | Salvoconducto de permanencia                 |                   |                                                           |
+| `PA`     | Pasaporte                                    |                   |                                                           |
+| `CD`     | Carné diplomático                            |                   |                                                           |
+| `DE`     | Documento extranjero                         |                   |                                                           |
+| `RUT`    | Registro único tributario                    |                   |                                                           |
+| `AS`     | Adulto sin identificar                       |                   |                                                           |
+| `MS`     | Menor sin identificar                        |                   |                                                           |
+| `SI`     | Sin identificación                           |                   |                                                           |
+
+From the [Ministry's guide](https://vulcano.ihcecol.gov.co/CodeSystem-ColombianPersonIdentifier.html) and [HL7's list](https://terminology.hl7.org/CodeSystem-v2-0203.html).
+
+## Read what a source says
+
+`readResource` puts each fact in its field, whatever shape the source has:
+
+```ts
+readResource(
+  Observation,
+  {
+    status: 'final',
+    code: { system: Loinc.system, code: '2345-7' },
+    value: quantity(90, 'mg/dL'),
+    analyzer: 'Cobas 6000',
+  },
+  { extensionUrl: 'https://acme.example/fhir/' }
+);
+```
+
+```json
+{
+  "resourceType": "Observation",
+  "status": "final",
+  "code": { "coding": [{ "system": "http://loinc.org", "code": "2345-7" }] },
+  "valueQuantity": { "value": 90, "unit": "mg/dL", "system": "http://unitsofmeasure.org", "code": "mg/dL" },
+  "extension": [{ "url": "https://acme.example/fhir/analyzer", "valueString": "Cobas 6000" }]
+}
+```
+
+- What FHIR has no field for is an extension of its name. Nothing is lost.
+- A required field that the source did not say has HL7's [`data-absent-reason`](https://hl7.org/fhir/R4/extension-data-absent-reason.html).
+- FHIR has no `null`, no empty text and no empty list: a blank is left out.
+
+## Store it
+
+Keep the resource whole in a JSON column, beside the few columns you search by:
+
+```ts
+import type { Patient } from '@arbol-ai/nube/fhir';
+import { index, jsonb, primaryKey, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+
+export const patients = snakeCase.table(
+  'patients',
+  {
+    organizationId: varchar({ length: 255 }).notNull(),
+    id: uuid().notNull(),
+    documentType: varchar({ length: 3 }).notNull(),
+    documentNumber: varchar({ length: 20 }).notNull(),
+    resource: jsonb().$type<Patient>().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.organizationId, table.id] }),
+    index('patients_document_type_document_number_idx').on(
+      table.organizationId,
+      table.documentType,
+      table.documentNumber
+    ),
+  ]
+);
+```
+
+A FHIR `id` takes letters, digits, `-` and `.`: write `PatientId.toUuid(id)`. Check what an older version wrote with `readSchema(Patient, row.resource)`.
+
+A date inside a resource is text, because FHIR lets it be a year alone: `1985`. Everywhere else it is [`Temporal`](schemas-and-validation.md#dates).
+
+## Give one to an agent
+
+`Patient` whole takes about 10,000 tokens. Take the fields you need:
+
+```ts
+input: Type.Pick(Patient, ['name', 'birthDate', 'gender', 'telecom'], { additionalProperties: false }),
+```
+
+## What it does not check
+
+HL7's rules in FHIRPath, whether a reference exists, a resource inside another beyond its `resourceType`, and lists of more than 300 codes. What a country asks beyond
+FHIR is in [its guide](interoperability.md).

@@ -207,7 +207,7 @@ The machine sends it as `authorization: Bearer ak_…`, to the HTTP API or to MC
 
 ## Decide access to one resource
 
-Clerk says what a role may do in the whole organization, not who may open one project. For that question, `access.ts` asks your own
+Clerk says what a role may do in the whole organization, not who may open one project. For that question, `policy.ts` asks your own
 table of grants, as [Decide with your own code](access.md#decide-with-your-own-code) shows.
 
 ## Test it

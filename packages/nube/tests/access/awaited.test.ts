@@ -1,13 +1,13 @@
 /** A call that answers without waiting for what it asked of access fails, and its log names what to correct. */
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
-import type { AccessCheck, AccessConfig, AccessProvider } from '../../src';
-import { defineAccess, defineHandler, nube, standardErrors } from '../../src';
+import type { AccessCheck, PolicyConfig, PolicyProvider } from '../../src';
+import { definePolicy, defineHandler, nube, standardErrors } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { createTestHandler } from '../../src/testing';
 
 const origin = 'https://projects.example.test';
-type Provider = Required<AccessProvider<unknown>>;
+type Provider = Required<PolicyProvider<unknown>>;
 const evaluate = vi.fn<Provider['evaluate']>();
 const register = vi.fn<Provider['register']>();
 const logged = vi.spyOn(console, 'error');
@@ -27,12 +27,12 @@ const background: Background = {
 };
 /** The status of a call whose handler does this with its access. */
 const statusOf = async (useAccess: (access: AccessCheck, stop: () => never) => unknown) => {
-  const access = defineAccess({
+  const policy = definePolicy({
     resources: { project: { actions: ['read', 'edit'], roles: ['project-editor'] } },
     provider: { evaluate, register },
-  }) as AccessConfig;
+  }) as PolicyConfig;
   const details = { name: 'projects', namespace: 'projects', title: 'Projects', version: '1', origin };
-  const base = nube({ ...details, tokens: {}, errors: standardErrors, access });
+  const base = nube({ ...details, tokens: {}, errors: standardErrors, policy });
   const move = defineHandler({
     description: 'Move a project.',
     permissions: false,

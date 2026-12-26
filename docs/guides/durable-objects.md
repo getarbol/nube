@@ -11,13 +11,11 @@ The schedule's schemas live in `lib/`, beside the rest of the domain:
 ```ts
 // lib/schedule.ts
 import { defineId, t } from '@arbol-ai/nube';
-import type { Static } from '@arbol-ai/nube';
+import type { Static, StaticEncode } from '@arbol-ai/nube';
+import { Day, Timestamp } from '@arbol-ai/nube/schemas';
 
 /** A booking's id: `booking_` and 26 characters. */
 export const BookingId = defineId('booking');
-
-/** A day of the schedule. */
-export const Day = t.String({ format: 'date', description: 'The day, as YYYY-MM-DD.' });
 
 /** A slot of a day, named by its start on the hour or the half hour. */
 export const Slot = t.String({
@@ -40,12 +38,12 @@ export const Booking = t.Object(
     object: BookingId.object,
     slot: Slot,
     guestRef: GuestRef,
-    bookedAt: t.String({ format: 'date-time', description: 'When the slot was booked.' }),
+    bookedAt: Timestamp,
   },
   { $id: 'Booking' }
 );
-/** One slot of a day, booked for a guest. */
-export type Booking = Static<typeof Booking>;
+/** A booking in JSON: a call to a Durable Object carries text, and no `Temporal` value. */
+export type Booking = StaticEncode<typeof Booking>;
 ```
 
 A module of `durable-objects/` default-exports a class that extends `DurableObject` from
@@ -53,24 +51,22 @@ A module of `durable-objects/` default-exports a class that extends `DurableObje
 
 ```ts
 // durable-objects/day-schedule.ts
-import { readSchema } from '@arbol-ai/nube/schemas';
 import { DurableObject } from 'cloudflare:workers';
 
-import { Booking, BookingId } from '#lib/schedule';
-import type { Slot } from '#lib/schedule';
+import { BookingId } from '#lib/schedule';
+import type { Booking, Slot } from '#lib/schedule';
 
 /** A row of the bookings table. */
 type BookingRow = { slot: string; booking_id: string; guest_ref: string; booked_at: string };
 
-/** The booking a row stores, checked against the booking's schema. */
-const bookingFromRow = (row: BookingRow): Booking =>
-  readSchema(Booking, {
-    id: row.booking_id,
-    object: 'booking',
-    slot: row.slot,
-    guestRef: row.guest_ref,
-    bookedAt: row.booked_at,
-  });
+/** The booking a row stores. */
+const bookingFromRow = (row: BookingRow): Booking => ({
+  id: row.booking_id,
+  object: 'booking',
+  slot: row.slot,
+  guestRef: row.guest_ref,
+  bookedAt: row.booked_at,
+});
 
 /** Whether the day already has a booking that holds the slot. */
 const isSlotHeld = (sql: SqlStorage, slot: Slot): boolean => {
@@ -105,7 +101,7 @@ export default class DaySchedule extends DurableObject<Env> {
       object: 'booking',
       slot,
       guestRef,
-      bookedAt: new Date().toISOString(),
+      bookedAt: Temporal.Now.instant().toString(),
     };
     this.ctx.storage.sql.exec(
       'INSERT INTO bookings (slot, booking_id, guest_ref, booked_at) VALUES (?, ?, ?, ?)',
@@ -183,8 +179,9 @@ A route then calls the object as it would a store:
 ```ts
 // routes/v1/days/$date/bookings.post.ts
 import { defineHandler } from '@arbol-ai/nube';
+import { Day } from '@arbol-ai/nube/schemas';
 
-import { Booking, Day, GuestRef, Slot } from '#lib/schedule';
+import { Booking, GuestRef, Slot } from '#lib/schedule';
 
 /**
  * POST /api/v1/days/{date}/bookings, also the MCP tool book_slot: the booking of a slot of the day for a
@@ -199,7 +196,7 @@ export default defineHandler({
   http: { successStatus: 201 },
   mcp: 'book_slot',
   async handler({ input, daySchedule, errors }) {
-    const booking = await daySchedule(input.date).book(input.slot, input.guestRef);
+    const booking = await daySchedule(input.date.toString()).book(input.slot, input.guestRef);
     if (!booking) {
       throw errors.SLOT_TAKEN();
     }
@@ -218,10 +215,8 @@ two callers asking for one slot at once, one books it and the other answers `409
 creates its table in the constructor, which runs before the object's first call, and binds every value as
 a parameter.
 
-What an object reads back is untrusted like anything stored: `readSchema` checks each row against the
-booking's schema and throws when one does not match, so a row the schema refuses is the server's error,
-answered as `INTERNAL_ERROR`, never as a booking. See
-[Schemas and validation](schemas-and-validation.md).
+The route's `output` checks what an object answers, so a row that does not match is `INTERNAL_ERROR`, never a booking. To work with its dates, read it
+first: `readSchema(Booking, booking)` has them in `Temporal`.
 
 ## Rename or remove a class
 

@@ -1,14 +1,9 @@
 /**
- * The one list contract, Stripe's: a list takes `limit`, `startingAfter` and `endingBefore` and answers
- * `{ object: 'list', data, hasMore }`, newest first. `startingAfter` and `endingBefore` are item ids, so a
- * client pages with ids it already holds: the last item's id for the next page, the first item's for the
- * previous one. Ids sort by when they were made (`defineId`), so a list ordered by id is ordered by time,
- * and an id keeps its place after its item is deleted: there is no cursor to encode, tamper with or expire.
+ * Lists, as Stripe's: `limit`, `startingAfter` and `endingBefore`, and `{ object: 'list', data, hasMore }`, newest
+ * first.
  *
- * `ListQuery` and `List` are the two schemas of a list route, its input and its output. `listRange` says which
- * rows to read from a database and `listOf` makes the list from them; `sliceList` cuts the list from items
- * held in memory. Each `List` is a named schema, so an OpenAPI document carries it
- * once as `#/components/schemas/<name>` and every SDK generated from it shares its type.
+ * `ListQuery` and `List` are the input and the output. `listRange` and `listOf` read a database; `sliceList` cuts
+ * what is in memory.
  */
 import { Type } from 'typebox';
 import type {
@@ -59,12 +54,7 @@ export interface SchemaName {
   $id?: string;
 }
 
-/**
- * A list's `limit`: an integer from 1 to `maximum` (100), `default` (10, or the maximum when it is lower)
- * when the caller sends none. A list whose items are costly lowers the maximum:
- * `ListQuery(NoteId, {}, { maximum: 20 })`. A default outside 1 to the maximum, or a value that is not an integer,
- * throws a TypeError.
- */
+/** A list's `limit`: 1 to `maximum` (100), `default` (10) when the caller sends none. */
 export const ListLimit = (options: ListLimitOptions = {}): ListQueryFields['limit'] => {
   const { maximum = 100, default: fallback = Math.min(10, maximum) } = options;
   refuse(
@@ -118,10 +108,8 @@ export interface ListQuery<Id extends string = string> {
 const LIST_FIELDS = ['limit', 'startingAfter', 'endingBefore'] as const;
 
 /**
- * The input of a list: `limit` (`ListLimit`), `startingAfter` and `endingBefore`, then the list's own filters,
- * as one strict object. `id` is the item's id kind (`NoteId`) or id schema, so a malformed or foreign id is
- * refused as invalid input before the handler runs, and the id is declared once for the resource, its routes
- * and its lists. A filter named like a list field throws a TypeError.
+ * The input of a list: `limit`, `startingAfter`, `endingBefore` and its own filters. `id` is the kind of id of its
+ * items.
  *
  * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
  * @example
@@ -183,10 +171,7 @@ export interface List<Item> {
 }
 
 /**
- * The output of a list of `item`, named `<Item>List` after the item's `$id` (`Note` gives `NoteList`), or by
- * `$id` when given. The name is a PascalCase schema name of up to 128 characters; an item without a `$id`
- * and no `$id` given, or any other name, throws a TypeError. Each list has its own name: a build refuses two
- * different shapes under one `$id`.
+ * The output of a list, named after its item: `List(Note)` is `NoteList`. An item with no `$id` needs one here.
  *
  * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
  * @example
@@ -239,10 +224,8 @@ const readsBackward = (query: ListQuery<string>) =>
   query.endingBefore !== undefined && query.startingAfter === undefined;
 
 /**
- * Which rows to read for a page of a list ordered by id: the id bounds, the order and the row count. Read
- * them with the store's own filter, and pass them with the same query to `listOf`. `startingAfter` takes the
- * items after that id in the list's order and `endingBefore` the items before it; both together, the items
- * between them. The ids need not belong to a stored item, so a page asked after a deleted item still answers.
+ * Which rows to read for a page: the bounds of the id, the order and how many. Pass them, with the same query, to
+ * `listOf`.
  *
  * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
  * @example
@@ -291,11 +274,7 @@ export const listOf = <Item>(
   };
 };
 
-/**
- * A page of a list held whole in memory, such as one a provider answers complete: its items ordered by id,
- * newest first unless `order` is `asc`, then cut as `listRange` and `listOf` cut a database list. Ids compare
- * as text, code unit by code unit, the same in every runtime.
- */
+/** A page of a list held whole in memory: ordered by id, newest first unless `order` is `asc`. */
 export const sliceList = <Item extends { readonly id: string }>(
   /** All the items the caller may see, in any order. */
   held: readonly Item[],

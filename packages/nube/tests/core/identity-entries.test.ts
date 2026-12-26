@@ -2,9 +2,9 @@
 import type { Static } from 'typebox';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
 
-import { defineAuth } from '../../src';
+import { defineAuth, principalOf } from '../../src';
 import { apiKey } from '../../src/api-key';
-import { authJwt, principalOf } from '../../src/auth-jwt';
+import { authJwt } from '../../src/auth-jwt';
 import {
   checkTokenPolicy,
   createTokenAuthorization,

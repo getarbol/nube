@@ -1,7 +1,6 @@
 /**
- * `nube prepare`: turns a project's files and what its `nube.config.ts` states into the modules of
- * `.nube/`, which the Worker and the type checker load. Discovery parses application modules and never
- * runs them, so preparing a project executes none of its code and keeps filesystem code out of the Worker.
+ * `nube prepare`: writes the modules of `.nube/` from a project's files and its `nube.config.ts`. It reads those files
+ * and never runs them.
  */
 import { existsSync, lstatSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -54,7 +53,7 @@ export interface ProjectOptions {
   /** Identity, origin, token policy and limits. */
   application: Omit<
     ApplicationConfiguration<unknown>,
-    'errors' | 'tokens' | 'telemetry' | 'capture' | 'mcp' | 'rateLimit' | 'meter' | 'features' | 'access'
+    'errors' | 'tokens' | 'telemetry' | 'capture' | 'mcp' | 'rateLimit' | 'meter' | 'features' | 'policy'
   > & {
     tokens: Omit<TokenPolicy, keyof AuthOptions>;
     /** The rate limiting binding's name, which the generated application checks against `Env`. */
@@ -68,9 +67,8 @@ export interface ProjectOptions {
     meter?: { queue: { binding: string; name: string } };
   };
   /**
-   * The API's base path and the health path the Worker serves, the token audiences its API accepts besides
-   * `<origin><basePath>`, the origins it answers when it is pinned to them, and whether the project is a web
-   * app (`index.html` at its root), whose build Cloudflare serves as static assets.
+   * What the Worker serves: its base path, health path, token audiences and pinned origins, and whether the project is
+   * a web app.
    */
   worker: {
     http: {
@@ -145,7 +143,7 @@ export const ROOT_MODULES = [
   'meter',
   'auth',
   'features',
-  'access',
+  'policy',
 ];
 
 /** Whether the project is a web app. */
@@ -169,13 +167,12 @@ const discoverWebApp = (root: string, project: ProjectOptions): boolean => {
 };
 
 /**
- * The modules that complete the application `nube.config.ts` configures, each optional. `auth.ts` names the
- * scopes with `defineScopes`, whose `Scope` types every operation's permissions; `features.ts` names the features
- * with `defineFeatures`, whose `Feature` joins the application and types every route's `requires`.
+ * The optional modules that complete the application. `auth.ts` names the scopes that type `permissions`, and
+ * `features.ts` the features that type `requires`.
  */
 const applicationModules = (root: string, project: ProjectOptions): ApplicationModules => {
   const found = Object.fromEntries(ROOT_MODULES.map((name) => [name, rootModule(root, name)]));
-  const { errors, verifier, context, capture, meter, auth, features, access } = found;
+  const { errors, verifier, context, capture, meter, auth, features, policy } = found;
   const scopes = auth && exportsConst(root, join(root, auth), 'Scope') ? auth : undefined;
   if (features && !exportsConst(root, join(root, features), 'Feature')) {
     throw new TypeError(
@@ -187,12 +184,12 @@ const applicationModules = (root: string, project: ProjectOptions): ApplicationM
       'meter: { queue: true } in nube.config.ts delivers the usage meter.ts declares: add meter.ts with defineMeter.'
     );
   }
-  for (const module of [errors, verifier, context, capture, meter, features, access]) {
+  for (const module of [errors, verifier, context, capture, meter, features, policy]) {
     if (module) {
       readProjectModule(root, join(root, module), 'config');
     }
   }
-  return { errors, verifier, context, capture, meter, scopes, features, access };
+  return { errors, verifier, context, capture, meter, scopes, features, policy };
 };
 
 /** Whether a module of `routes/` is a folder's middleware. */
@@ -245,9 +242,8 @@ const checkProject = (root: string, output: string): void => {
 };
 
 /**
- * Prepares the project at `directory` for a mode, `development` under `vp dev` and `production` for every
- * build: discovers its modules, refuses what would build a Worker other than the one its files describe, and
- * writes `.nube/`. A refusal never replaces the previous output.
+ * Prepares the project at `directory` for a mode, `development` or `production`: discovers its modules, refuses what
+ * would build a Worker other than the one its files describe, and writes `.nube/`, or leaves it as it was.
  */
 export const prepareProject = (directory: string, mode: string, project: ProjectOptions): PreparedProject => {
   const root = resolve(directory);

@@ -7,7 +7,7 @@ import type { TSchema } from 'typebox';
 import { SchemaValidationError } from './input';
 import { decodeIssues, jsonPointer } from './issues';
 import type { StaticDecode } from './json-schema';
-import { DecodeUnsafe, fillDefaults, HasCodec, Value } from './typebox';
+import { admitsValue, DecodeUnsafe, fillDefaults, hasCodec, Value } from './typebox';
 
 /**
  * Whether a value is a bounded plain JSON tree, which TypeBox's traversals expect and every transport admits:
@@ -45,10 +45,8 @@ const boundedInput = (value: unknown, depth = 0, parents = new Set<object>()): b
 };
 
 /**
- * Decodes input against its schema: admits only a bounded plain JSON tree, applies the declared defaults to a
- * copy, checks it, refinements included, and runs its codecs. `checked` is what the schema checked, before any codec
- * ran. Throws a `SchemaValidationError` (or TypeBox's assertion error) when the input is refused, and whatever an owner
- * codec throws otherwise. Output is checked, never decoded: what a handler returns must already be canonical.
+ * Decodes input: a bounded JSON tree, its defaults, its rules and its codecs. Throws a `SchemaValidationError` when
+ * refused, and what a codec of the owner throws.
  */
 const admitSchema = <Schema extends TSchema>(
   schema: Schema,
@@ -63,8 +61,10 @@ const admitSchema = <Schema extends TSchema>(
   // `dropUnknown` removes the keys an object does not admit (`additionalProperties: true` keeps them).
   const copy = dropUnknown ? Value.Clean(schema, Value.Clone(input)) : Value.Clone(input);
   const checked = fillDefaults(schema, copy);
-  Value.Assert(schema, checked);
-  if (!HasCodec(schema)) {
+  if (!admitsValue(schema, checked)) {
+    Value.Assert(schema, checked);
+  }
+  if (!hasCodec(schema)) {
     return { value: checked as StaticDecode<Schema>, checked };
   }
   // Decoding changes objects in place: what the schema checked stays as it was checked.
@@ -83,9 +83,8 @@ interface InputIssue {
 const MAX_ISSUE_TEXT = 256;
 
 /**
- * Decodes input as `admitSchema` does and answers a refusal as the `INVALID_INPUT` failure, with its first
- * field issues: where the input failed and what was expected, never a value. A fault of an owner codec, an
- * error that refuses nothing, is thrown for the caller to report: it is the server's failure, not the input's.
+ * Decodes input as `admitSchema` does, and answers a refusal as `INVALID_INPUT`: where it failed and what was
+ * expected, never a value.
  */
 export const decodeInput = <Schema extends TSchema>(schema: Schema, input: unknown) => {
   const admitted = admitInput(schema, input);
@@ -143,9 +142,8 @@ export type Checked<S extends TSchema> =
     };
 
 /**
- * Reads untrusted data — a stored record, a provider or model answer — through its schema: unknown keys
- * dropped from every object that does not admit them, defaults applied, refinements and codecs run. A refusal
- * carries its first ten issues with their paths; nothing is coerced. A codec that fails throws what it threw.
+ * Reads what you did not write, such as a stored record or a provider's answer: drops unknown keys, applies defaults
+ * and runs codecs.
  */
 export const checkSchema = <S extends TSchema>(
   /** What it should be. */

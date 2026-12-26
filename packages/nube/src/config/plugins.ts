@@ -20,6 +20,7 @@ import { buildAsPreview, buildsPreview } from './options-file';
 import { openProject } from './project';
 import type { OpenProject } from './project';
 import { webAppPlugins } from './web-app';
+import { sizeNotice } from './worker-size';
 
 /** Where Cloudflare's plugin serves the Local Explorer. */
 const EXPLORER_PATH = '/cdn-cgi/local/explorer';
@@ -102,10 +103,8 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) =>
         }
       };
     },
-    // The Worker's build is minified unless the configuration says otherwise: a smaller upload, and less code
-    // for each isolate to parse. Its source map still maps stack traces back to the sources.
-    // A build has checked the application before it bundles it, in `generateProject`, so the Worker does not check it
-    // again each time it starts.
+    // The Worker is minified unless the configuration says otherwise, and its source map still finds the sources. The
+    // build has checked the application, so the Worker does not check it again.
     configEnvironment(name, config, { command }) {
       if (name === 'client') {
         return undefined;
@@ -114,6 +113,12 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) =>
         ...(command === 'build' ? { define: { 'globalThis.NUBE_APPLICATION_CHECKED': 'true' } } : {}),
         build: { minify: config.build?.minify ?? true },
       };
+    },
+    writeBundle(_, bundle) {
+      const notice = this.environment.name === 'client' ? undefined : sizeNotice(Object.values(bundle));
+      if (notice) {
+        this.environment.logger.info(notice);
+      }
     },
     load: {
       filter: { id: /\/\.nube\// },
@@ -206,9 +211,8 @@ export const nubePlugins = async (options: NubeOptions, own: PluginOption = []):
     deployment = described;
   });
   const added = await flattened(own);
-  // Under Vitest a project's tests import the generated application in Node: Cloudflare's plugin, which would
-  // run them in workerd's dev environment, stays out, and `cloudflare:workers` is a stand-in whose classes
-  // keep the context and bindings a test constructs them with.
+  // Under Vitest a project's tests run in Node, without Cloudflare's plugin and with a stand-in for
+  // `cloudflare:workers`.
   if (process.env.VITEST) {
     const testing: Plugin = {
       name: 'nube:test',

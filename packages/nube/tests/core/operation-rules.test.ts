@@ -8,9 +8,10 @@ import { Attachment, List, defineHandler, defineTool, nube, t } from '../../src'
 import { bindRoute, bindTool } from '../../src/bind';
 import type { ApplicationConfiguration } from '../../src/core/application/builder';
 import { defineErrors } from '../../src/core/errors/errors';
-import { defineAccess } from '../../src/core/execution/access';
 import { defineFeatures } from '../../src/core/execution/features';
+import { definePolicy } from '../../src/core/execution/policy';
 import type { HttpMethod } from '../../src/core/http/names';
+import { Resource } from '../../src/fhir';
 
 type Fields = Record<string, unknown>;
 
@@ -18,7 +19,7 @@ const ORIGIN = 'https://notes.example.test';
 const Note = t.Object({ noteId: t.String() }, { $id: 'Note' });
 const features = defineFeatures({ features: { SYNC: 'sync', EXPORT: 'export' }, resolve: () => ['sync'] });
 const meter = { send: async () => {}, features: ['notes.read'], check: async () => true };
-const access = defineAccess({
+const policy = definePolicy({
   resources: { project: ['edit'] },
   provider: { evaluate: async () => true },
 } as never);
@@ -205,6 +206,11 @@ describe('the scopes of an operation', () => {
 });
 
 describe('the schemas of an operation', () => {
+  it('answers any resource of FHIR, which names the type that declares its fields', () => {
+    expect(() => buildRoute({ output: Resource })).not.toThrow();
+    expect(() => buildRoute({ input: Resource })).toThrow('its input');
+  });
+
   it.each<[Fields, string]>([
     [
       { output: t.Array(Note) },
@@ -444,15 +450,15 @@ describe('what an operation names of its application', () => {
     [
       {},
       { access: { action: 'edit', resource: 'project', id: 'projectId' } },
-      'Operation "listNotes" asks access to project, but the application declares none: add access.ts with `export default defineAccess({ resources, provider })`.',
+      'Operation "listNotes" asks access to project, but the application declares none: add policy.ts with `export default definePolicy({ resources, provider })`.',
     ],
     [
-      { access },
+      { policy },
       { access: { action: 'delete', resource: 'project', id: 'projectId' } },
-      'Operation "listNotes" asks to delete a project, which access.ts does not declare.',
+      'Operation "listNotes" asks to delete a project, which policy.ts does not declare.',
     ],
     [
-      { access },
+      { policy },
       { access: { action: 'edit', resource: 'project', id: 'projectId' } },
       'Operation "listNotes": access reads the resource\'s id from projectId, which must be a required text field of the input, never null and with no codec of its own.',
     ],
@@ -489,32 +495,9 @@ describe('what an operation names of its application', () => {
   });
 });
 
-describe('what a task keeps and an agent reads', () => {
+it('refuses a secret in what a task keeps', () => {
   const Key = t.String({ secret: true });
-
-  it("refuses a secret in the data of a tool's failure, which a route does not answer", () => {
-    const errors = defineErrors({
-      KEY_SPENT: { status: 409, message: 'The key is spent.', dataSchema: { key: Key } },
-    });
-    expect(() => buildRoute({ mcp: 'get_note', errors: ['KEY_SPENT'] }, { app: { errors } })).toThrow(
-      refusal("an agent reads the data of a tool's failure, so that of KEY_SPENT marks nothing secret: true.")
-    );
-    expect(() => buildRoute({ errors: ['KEY_SPENT'] }, { app: { errors } })).not.toThrow();
-    expect(() => buildRoute({ mcp: 'get_note', errors: [] }, { app: { errors } })).not.toThrow();
-  });
-
-  it('refuses a secret in its result or in the data of a failure it may keep', () => {
-    expect(() => buildPost({ task: true, output: { key: Key } })).toThrow(
-      refusal('a task keeps its result until it expires, so its output marks nothing secret: true.')
-    );
-    const errors = defineErrors({
-      KEY_SPENT: { status: 409, message: 'The key is spent.', dataSchema: { key: Key } },
-    });
-    expect(() => buildPost({ task: true, errors: ['KEY_SPENT'] }, { errors })).toThrow(
-      refusal(
-        'a task keeps its failure until it expires, so the data of KEY_SPENT marks nothing secret: true.'
-      )
-    );
-    expect(() => buildPost({ task: true, errors: [] }, { errors })).not.toThrow();
-  });
+  expect(() => buildPost({ task: true, output: { key: Key } })).toThrow(
+    refusal('a task keeps its result until it expires, so its output marks nothing secret: true.')
+  );
 });

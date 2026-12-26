@@ -508,7 +508,7 @@ Verify that the record belongs to the authenticated organization and can still b
 record and another organization's record look the same: both answer the same declared error, such as `NOTE_NOT_FOUND`.
 
 When the decision lives elsewhere, such as a role a person holds on one project rather than on the whole
-organization, name the resource in `access.ts` and state it in the route's contract. Nube asks WorkOS FGA, Auth0 FGA
+organization, name the resource in `policy.ts` and state it in the route's contract. Nube asks WorkOS FGA, Auth0 FGA
 or your own code before the handler runs, and answers a denial and an outage differently.
 [Decide access to one resource](access.md) shows how to choose.
 

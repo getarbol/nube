@@ -33,8 +33,7 @@ export const UpdateNote = t.Partial(CreateNote);
 ```
 
 `id` and `object` come first, from the id kind: `object` is not a column. A column's own limits carry over,
-such as a `varchar`'s `maxLength`. A timestamp column becomes a `Date`, which JSON never carries: declare it
-as `t.String({ format: 'date-time' })` and answer `toISOString()`. The [database guide](database.md) shows
+such as a `varchar`'s `maxLength`. A timestamp column is a [`Timestamp`](#dates). The [database guide](database.md) shows
 the table and the function that turns a row into a `Note`.
 
 Use `CreateNote` directly as `input` or spread `CreateNote.properties` alongside
@@ -108,28 +107,109 @@ It takes every keyword of JSON Schema 2020-12 and of OpenAPI 3.1. A note of your
 
 The package root and `/schemas` export the values services publish alike, each with its type:
 
-| Schema           | Holds                                                    |
-| ---------------- | -------------------------------------------------------- |
-| `EmailAddress`   | An email address of at most 254 characters               |
-| `PhoneNumber`    | A phone number in E.164 format                           |
-| `HttpsUrl`       | An HTTPS URL of at most 2048 characters                  |
-| `HexColor`       | A `#rrggbb` color                                        |
-| `Uuid`           | A lowercase UUID                                         |
-| `OrganizationId` | An organization id as identity providers issue them      |
-| `SignedUrl`      | A link that grants access by itself, and when it expires |
-| `NamedReference` | Another resource, by its id and name                     |
-| `PostalAddress`  | A postal address, shaped as FHIR `Address`               |
-| `Timestamp`      | An instant in RFC 3339 format, in UTC                    |
-| `LanguageTag`    | A BCP 47 language tag                                    |
-| `TimeZone`       | An IANA time zone the runtime knows                      |
-| `Metadata`       | The caller's own keys and values, as Stripe's            |
-| `EmptyInput`     | The input of an operation that takes none                |
-| `Attachment`     | The output of an HTTP operation that answers with a file |
+| Schema                           | Holds                                                                             |
+| -------------------------------- | --------------------------------------------------------------------------------- |
+| `EmailAddress`                   | An email address of at most 254 characters                                        |
+| `PhoneNumber`                    | A phone number in E.164 format                                                    |
+| `HttpsUrl`                       | An HTTPS URL of at most 2048 characters                                           |
+| `HexColor`                       | A `#rrggbb` color                                                                 |
+| `Uuid`                           | A lowercase UUID                                                                  |
+| `OrganizationId`                 | An organization id as identity providers issue them                               |
+| `SignedUrl`                      | A link that grants access by itself, and when it expires                          |
+| `NamedReference`                 | Another resource, by its id and name                                              |
+| `PostalAddress`                  | A postal address, shaped as FHIR `Address`                                        |
+| `Timestamp`                      | An instant in RFC 3339 format, in UTC                                             |
+| `Day`                            | A day, as `YYYY-MM-DD`, with no time and no time zone                             |
+| `dateRange`, `isInDateRange`     | [The `from` and `to` of a list](#dates)                                           |
+| `readDay`, `readTimestamp`       | [A date as another system writes it](payers.md#days-and-phone-numbers)            |
+| `LanguageTag`                    | A BCP 47 language tag                                                             |
+| `TimeZone`                       | An IANA time zone the runtime knows                                               |
+| `Metadata`                       | The caller's own keys and values, as Stripe's                                     |
+| `EmptyInput`                     | The input of an operation that takes none                                         |
+| `Affiliation`, `Authorization`   | Whether a payer covers a person, and [what it authorized](payers.md)              |
+| `PatientSummary`                 | A person as another system names them, in short                                   |
+| `payerMapping`                   | [Where one payer shows each field](payers.md#map-a-payer)                         |
+| `DocumentType`, `DocumentNumber` | An identity document of Colombia or the United States                             |
+| `Conversation`, `Message`        | A chat, a thread or a call, and [what is said in it](#conversations-and-messages) |
+| `Attachment`                     | The output of an HTTP operation that answers with a file                          |
 
-A resource's own id is an id kind from `defineId`, never `Uuid`: see [Prefixed ids](ids.md).
+A resource's own id is an id kind from `defineId`, never `Uuid`: see [Prefixed ids](ids.md). A patient, a diagnosis and
+everything else of a chart come from `/fhir`: see [Publish health data](fhir.md). What has no schema here is yours to declare, with the
+[names](../../.agents/skills/nube/references/conventions.md#one-name-for-each-thing) that the standards already gave its fields.
+
+### Dates
+
+A date is text in JSON and [`Temporal`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal) in your code. Nube turns one into the other:
+
+```ts
+input: { day: Day, remindAt: Timestamp },
+output: Visit,
+handler: ({ input }) => ({
+  day: input.day.add({ days: 7 }), //      Temporal.PlainDate → "2026-12-27"
+  createdAt: Temporal.Now.instant(), //    Temporal.Instant → "2026-12-20T15:00:00.123Z"
+}),
+```
+
+`Static<typeof Visit>` is a visit in your code, with `Temporal`, and `StaticEncode<typeof Visit>` the same one in JSON, with text. A handler may answer either, so what a
+store or a Durable Object holds goes out as it is.
+
+| You have                       | Write                                         |
+| ------------------------------ | --------------------------------------------- |
+| A `Date` of a database or SDK  | `row.createdAt.toTemporalInstant()`           |
+| A library that asks for `Date` | `new Date(instant.epochMilliseconds)`         |
+| A day in a time zone           | `Temporal.Now.plainDateISO('America/Bogota')` |
+| `from` and `to` in a list      | `ListQuery(VisitId, dateRange(Day))`          |
+
+Workers have it since the compatibility date `2026-12-01`. For an earlier one, Nube adds the flag.
+
+### One schema in every service
+
+A schema with a `$id` is one component of the OpenAPI document, and only those an operation uses are in it. A shared schema of Nube is the same component,
+word for word, in every service: a document that joins several can keep one `Patient`. What one field adds, such as its own description, goes beside the `$ref`.
 
 `Nullable(schema)` also admits `null`, for a field that is always answered and may hold nothing. The schema's description is
 the field's.
+
+## Choices
+
+| What you choose among        | Declare                                                           | What readers get                                                           |
+| ---------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| A value out of a few         | `t.Enum(['open', 'done'], { $id: 'NoteStatus' })`                 | One `enum` with its type, and one name for it in every generated client    |
+| One object of several        | `t.Union([TextPart, FilePart])`, each with its `$id` and a `type` | `oneOf`, with the `discriminator` that says which component each `type` is |
+| A value, or nothing          | `Nullable(NoteStatus)`                                            | `anyOf` of the two                                                         |
+| An object with all of others | `t.Object({ ...Note.properties, body: t.String() })`              | One object, which is easier to read than `allOf`                           |
+
+The field that tells the objects of a union apart holds another `t.Literal` in each, and is required in all. A wrong value is then refused with what is
+wrong in the object it was meant to be, and not with what is wrong in every one.
+
+## Conversations and messages
+
+A chat with an assistant, a WhatsApp thread and a call are the same two objects, so a page and an agent read them alike:
+
+```ts
+import { defineId, List, ListQuery, Message, t } from '@arbol-ai/nube/schemas';
+
+export const MessageId = defineId('message');
+export const ConversationId = defineId('conversation');
+
+/** A message of WhatsApp, which also says whether it arrived. */
+export const ThreadMessage = t.Object(
+  {
+    ...Message.properties,
+    id: MessageId.schema,
+    conversationId: ConversationId.schema,
+    deliveryStatus: t.Enum(['sent', 'delivered', 'read', 'failed'], { description: 'How far it got.' }),
+  },
+  { $id: 'ThreadMessage' }
+);
+export const input = ListQuery(MessageId, { conversationId: ConversationId.schema });
+export const output = List(ThreadMessage);
+```
+
+- `role` and `parts` are those of a `UIMessage` of the [AI SDK](https://ai-sdk.dev/docs/reference/ai-sdk-core/ui-message), so its hooks take the answer as it is.
+  `user` is who came to the service, such as a patient, and `assistant` who answers for it: `authorKind` says whether that was a person or an agent.
+- A conversation does not carry its messages: they are a list of their own, which pages like every other.
+- The transcript of a call is its messages. A visit to a doctor is no conversation: it is an `Encounter` of [FHIR](fhir.md), and may have one.
 
 ## Defaults, codecs and rules of your own
 

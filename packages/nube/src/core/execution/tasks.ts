@@ -1,10 +1,6 @@
 /**
- * Tasks for the operations that declare `task`: a call that outlasts a short wait answers a task, as MCP Tasks
- * (`io.modelcontextprotocol/tasks`, revision 2026-07-28) and RFC 7240's `Prefer: respond-async` define it, and the
- * work goes on in the application's task store, the `NUBE_TASKS` Durable Object binding (`createWorker`'s `tasks`),
- * one object per task. Without that binding every call runs as before. A task belongs to the caller that started it,
- * runs at most once and is kept for its `ttlMs`: an hour, unless its operation declares another. Only types come from
- * the MCP SDK, so a module that builds a task loads none of its runtime.
+ * Tasks: a call that outlasts a short wait answers a task, as MCP Tasks and `Prefer: respond-async` (RFC 7240) define
+ * it, and the `NUBE_TASKS` Durable Object goes on. A task runs once at most.
  */
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { Type as t } from 'typebox';
@@ -23,8 +19,11 @@ import type { Result } from '../errors/result';
 import { takesCredential } from '../identity/principal';
 import type { Claims, Principal } from '../identity/principal';
 import { isRecord } from '../internal/checks';
+import { instantText, nowMs } from '../internal/clock';
+import { Timestamp } from '../schemas/dates';
 import { Uuid } from '../schemas/fields';
 import { timeOrderedUuid } from '../schemas/ids';
+import { named } from '../schemas/named';
 import { Value } from '../schemas/typebox';
 
 /** How long a call waits for its task to finish before it answers the task instead. */
@@ -81,7 +80,7 @@ export interface TaskRecord extends TaskState {
 export interface TaskCall {
   /** What the caller sent, checked again before the operation runs. */
   readonly input: unknown;
-  /** The claims of the caller's token, which `features.ts` and `access.ts` may decide by. */
+  /** The claims of the caller's token, which `features.ts` and `policy.ts` may decide by. */
   readonly claims: Claims;
 }
 /** The task store's methods, as the Worker calls the Durable Object that keeps one task. */
@@ -133,9 +132,8 @@ const taskTtl = (operation: Pick<OperationShape, 'task'> | undefined): number =>
 const SETTLE_WAIT_MS = 25_000;
 
 /**
- * The caller's tasks in the store `env` binds as `NUBE_TASKS`, or undefined without it: a call then runs as
- * usual. Each task has its own object, named by its id, so no task waits for another; an id this application
- * never issues names none.
+ * The caller's tasks in `NUBE_TASKS`, or undefined without that binding: a call then runs as usual. Each task has an
+ * object of its own.
  */
 export const taskAccess = (application: TaskApplication, caller: TaskCaller): TaskAccess | undefined => {
   const binding = (
@@ -170,7 +168,7 @@ export const taskAccess = (application: TaskApplication, caller: TaskCaller): Ta
   };
   return {
     start: async (operation, input) => {
-      const now = Date.now();
+      const now = nowMs();
       const taskId = `${prefix}${timeOrderedUuid()}`;
       const task = { taskId, operation, principal, status: 'working' as const, started: false };
       const started = await store(taskId).run(
@@ -199,30 +197,34 @@ export const taskAccess = (application: TaskApplication, caller: TaskCaller): Ta
 };
 
 /** A task as REST answers it: its state, then the operation's value or failure once it has one. */
-export const Task = t.Object(
-  {
-    taskId: t.String({ description: 'The id to read or cancel the task by.' }),
-    status: t.Union(
-      [t.Literal('working'), t.Literal('completed'), t.Literal('failed'), t.Literal('cancelled')],
-      { description: 'Where the task is. Only `working` changes.' }
-    ),
-    createdAt: t.String({ format: 'date-time', description: 'When the call started it.' }),
-    lastUpdatedAt: t.String({ format: 'date-time', description: 'When its status last changed.' }),
-    ttlMs: t.Integer({ description: 'How long it is kept after `createdAt`, in milliseconds.' }),
-    pollIntervalMs: t.Integer({ description: 'How long to wait before reading it again, in milliseconds.' }),
-    result: t.Optional(t.Unknown({ description: "The operation's value, once completed." })),
-    error: t.Optional(t.With(Failure, { description: "The operation's failure, once failed." })),
-  },
-  {
-    $id: 'OperationTask',
-    additionalProperties: false,
-    description: 'A call that goes on after it was answered.',
-  }
+export const Task = named(
+  t.Object(
+    {
+      taskId: t.String({ description: 'The id to read or cancel the task by.' }),
+      status: t.Union(
+        [t.Literal('working'), t.Literal('completed'), t.Literal('failed'), t.Literal('cancelled')],
+        { description: 'Where the task is. Only `working` changes.' }
+      ),
+      createdAt: t.With(Timestamp, { description: 'When the call started it.' }),
+      lastUpdatedAt: t.With(Timestamp, { description: 'When its status last changed.' }),
+      ttlMs: t.Integer({ description: 'How long it is kept after `createdAt`, in milliseconds.' }),
+      pollIntervalMs: t.Integer({
+        description: 'How long to wait before reading it again, in milliseconds.',
+      }),
+      result: t.Optional(t.Unknown({ description: "The operation's value, once completed." })),
+      error: t.Optional(t.With(Failure, { description: "The operation's failure, once failed." })),
+    },
+    {
+      $id: 'OperationTask',
+      additionalProperties: false,
+      description: 'A call that goes on after it was answered.',
+    }
+  )
 );
 /** A task as REST answers it. */
 export const taskView = (task: TaskState): Static<typeof Task> => {
-  const createdAt = new Date(task.createdAt).toISOString();
-  const lastUpdatedAt = new Date(task.lastUpdatedAt).toISOString();
+  const createdAt = instantText(task.createdAt);
+  const lastUpdatedAt = instantText(task.lastUpdatedAt);
   return {
     taskId: task.taskId,
     status: task.status,
@@ -236,11 +238,8 @@ export const taskView = (task: TaskState): Static<typeof Task> => {
 };
 
 /**
- * `getOperationTask`, `GET /v1/operation-tasks/{taskId}`, which reads a task the caller started, and
- * `cancelOperationTask`, `POST /v1/operation-tasks/{taskId}/cancel`, which cancels one that has not started
- * running: names and paths no resource of a service uses. Either admits any scope of the task operations;
- * someone else's task, one whose operation the token does not grant, or an unknown or expired one, is
- * `INVALID_INPUT` at `/taskId`, their only failure besides admission's.
+ * `getOperationTask` reads a task the caller started, and `cancelOperationTask` cancels one that has not started.
+ * Someone else's task and an unknown one are both `INVALID_INPUT` at `/taskId`.
  */
 const taskOperations = (scope: readonly [string, ...string[]], application: TaskApplication) => {
   const answer =
@@ -381,8 +380,8 @@ export const toolResult = (outcome: Result<unknown, Failure>): CallToolResult =>
 export const mcpTask = (task: TaskState): McpTask => {
   const state = {
     taskId: task.taskId,
-    createdAt: new Date(task.createdAt).toISOString(),
-    lastUpdatedAt: new Date(task.lastUpdatedAt).toISOString(),
+    createdAt: instantText(task.createdAt),
+    lastUpdatedAt: instantText(task.lastUpdatedAt),
     ttlMs: task.ttlMs,
     pollIntervalMs: task.pollIntervalMs ?? TASK_POLL_MS,
     ...(task.statusMessage === undefined ? {} : { statusMessage: task.statusMessage }),

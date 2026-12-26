@@ -11,9 +11,10 @@ import {
   refersOutside,
   schemasIn,
   standaloneSchema,
-  walkSchema,
+  schemaPlaces,
 } from '../schemas/bundle';
 import type { JsonSchema } from '../schemas/bundle';
+import { sharedType, standardValues } from '../schemas/choices';
 import { wireInput } from '../schemas/input';
 
 /** A tool's `inputSchema`: an object at the root, as MCP requires. */
@@ -37,52 +38,18 @@ const SHAPES = ['type', 'enum', 'const', '$ref', 'anyOf', 'oneOf', 'allOf', 'not
 /** Each operation input's listing, built once: an application's operations never change. */
 const listings = new WeakMap<TSchema, ToolInputSchema>();
 
-/** The JSON type every value of a list has, when they share one. */
-const sharedType = (literals: readonly unknown[]): string | undefined => {
-  const types = new Set(literals.map((literal) => (literal === null ? 'null' : typeof literal)));
-  const [type] = types;
-  return types.size === 1 && (type === 'string' || type === 'number' || type === 'boolean' || type === 'null')
-    ? type
-    : undefined;
-};
-
-/** Whether a schema is a list of literals of one stated type and nothing else. */
-const bareEnum = (schema: unknown): schema is JsonSchema & { type: string; enum: unknown[] } =>
-  isRecord(schema) &&
-  typeof schema.type === 'string' &&
-  Array.isArray(schema.enum) &&
-  Object.keys(schema).every((key) => key === 'enum' || key === 'type');
-
-/** A node as hosts read it best, admitting the same values. */
+/** A node as hosts read it best, admitting the same values: one literal is a list of one, and an object names its fields. */
 const listedNode = (node: JsonSchema): JsonSchema => {
-  const { const: literal, ...unlabelled } = node;
-  const literalType = 'const' in node && node.enum === undefined ? sharedType([literal]) : undefined;
-  const stated: JsonSchema = literalType === undefined ? node : { ...unlabelled, enum: [literal] };
-  const valuesType =
-    Array.isArray(stated.enum) && stated.enum.length && stated.type === undefined
-      ? sharedType(stated.enum)
-      : undefined;
-  const typed: JsonSchema = valuesType === undefined ? stated : { type: valuesType, ...stated };
-  const { anyOf, ...rest } = typed;
-  const [first] = Array.isArray(anyOf) ? anyOf : [];
-  if (
-    Array.isArray(anyOf) &&
-    anyOf.length > 1 &&
-    anyOf.every(bareEnum) &&
-    bareEnum(first) &&
-    anyOf.every((member) => member.type === first.type) &&
-    rest.enum === undefined &&
-    (rest.type === undefined || rest.type === first.type)
-  ) {
-    const allowed = [...new Set(anyOf.flatMap((member) => member.enum))];
-    return { ...rest, type: first.type, enum: allowed };
+  const { const: literal, ...own } = node;
+  if ('const' in node && node.enum === undefined && sharedType([literal]) !== undefined) {
+    return { ...own, enum: [literal] };
   }
-  return typed.type === 'object' && typed.properties === undefined ? { ...typed, properties: {} } : typed;
+  return node.type === 'object' && node.properties === undefined ? { ...node, properties: {} } : node;
 };
 
 /** A copy of a schema with every schema below it, and then itself, as hosts read it best. */
 const listed = (schema: unknown): unknown =>
-  isRecord(schema) ? listedNode({ ...schema, ...schemasIn(schema, listed) }) : schema;
+  isRecord(schema) ? listedNode(standardValues({ ...schema, ...schemasIn(schema, listed) })) : schema;
 
 /** One field of a listed union: the one schema every member that declares it gives it, or each as a choice. */
 const fieldChoices = (schemas: readonly JsonSchema[]): JsonSchema => {
@@ -96,8 +63,8 @@ const fields = (member: JsonSchema): Record<string, JsonSchema> =>
   (member.properties ?? {}) as Record<string, JsonSchema>;
 
 /**
- * A union of objects as one object: every member's fields, a field required when every member requires it, and a field
- * the members declare differently as their choices. A member that is a map says what any other key holds.
+ * A union of objects as one object, for a tool: every member's fields, required when every member requires them. A
+ * field the members declare differently is a choice.
  */
 const mergedMembers = (root: JsonSchema, members: readonly JsonSchema[]): JsonSchema => {
   const names = [...new Set(members.flatMap((member) => Object.keys(fields(member))))];
@@ -110,7 +77,7 @@ const mergedMembers = (root: JsonSchema, members: readonly JsonSchema[]): JsonSc
     )
   );
   const isClosed = members.every((member) => member.additionalProperties === false);
-  const merged: JsonSchema = {
+  return {
     type: 'object',
     ...root,
     properties: Object.fromEntries(
@@ -125,40 +92,26 @@ const mergedMembers = (root: JsonSchema, members: readonly JsonSchema[]): JsonSc
     ...(isClosed ? { additionalProperties: false } : {}),
     ...(others.length ? { additionalProperties: fieldChoices(others) } : {}),
   };
-  return merged;
 };
 
 /**
  * An operation's input as a tool's `inputSchema`: self-contained, with an object at the root, as MCP requires
  * and hosts enforce.
  */
-export const toolInputSchema = (input: TSchema): ToolInputSchema => {
-  const known = listings.get(input);
-  if (known) {
-    return known;
-  }
-  const standalone = standaloneSchema(wireInput(input)) as JsonSchema;
-  const named = localDefinition(standalone, standalone);
-  // A recursive input is a reference at its root: the definition it names lists there, annotations over it.
-  const schema: JsonSchema =
-    named === standalone
-      ? standalone
-      : {
-          ...named,
-          ...Object.fromEntries(Object.entries(standalone).filter(([key]) => key !== '$ref')),
-        };
-  const { anyOf, ...root } = schema;
-  const members = Array.isArray(anyOf)
-    ? anyOf.map((member: JsonSchema) => localDefinition(member, standalone))
-    : [];
-  const merged =
-    members.length && members.every((member) => member.type === 'object')
-      ? mergedMembers(root, members)
-      : schema;
-  const listing = { ...(listed(merged) as JsonSchema), type: 'object' } as ToolInputSchema;
-  listings.set(input, listing);
-  return listing;
-};
+export const toolInputSchema = (input: TSchema): ToolInputSchema =>
+  listings.getOrInsertComputed(input, () => {
+    const standalone = standaloneSchema(wireInput(input)) as JsonSchema;
+    const { $ref: _reference, ...annotations } = standalone;
+    const named = localDefinition(standalone, standalone);
+    // A recursive input is a reference at its root: the definition it names lists there, annotations over it.
+    const schema: JsonSchema = named === standalone ? standalone : { ...named, ...annotations };
+    const { anyOf, ...root } = schema;
+    const members = Array.isArray(anyOf)
+      ? anyOf.map((member: JsonSchema) => localDefinition(member, standalone))
+      : [];
+    const isUnion = members.length > 0 && members.every((member) => member.type === 'object');
+    return { ...(listed(isUnion ? mergedMembers(root, members) : schema) as JsonSchema), type: 'object' };
+  });
 
 /** A field that says nothing about its value. */
 const untyped = (path: string): ToolInputFault => ({
@@ -168,63 +121,67 @@ const untyped = (path: string): ToolInputFault => ({
   fix: 'the shape it takes, such as t.Object({ … }) or t.Record(t.String(), t.String()), or t.String() holding JSON when the shape is open',
 });
 
-/** Everything in a listed tool input that a host refuses, in the order the schema declares it. */
-export const toolInputFaults = (listing: JsonSchema): ToolInputFault[] => {
-  const faults: ToolInputFault[] = [];
-  for (const keyword of ['anyOf', 'oneOf', 'allOf']) {
-    if (keyword in listing) {
-      faults.push({
-        path: 'input',
-        problem: `${keyword} at its root, which the Anthropic API refuses in a tool input`,
-        fix: 'one strict object, or a union of strict objects, which lists as one object',
-      });
-    }
+/** What a host refuses of a list: one that says no items, or a schema for each position. */
+const listFault = (node: JsonSchema): Omit<ToolInputFault, 'path'> | undefined => {
+  if (![node.type].flat().includes('array')) {
+    return undefined;
   }
-  walkSchema(listing, 'input', (node, path) => {
-    if (node === true) {
-      faults.push(untyped(path));
-    }
-    if (!isRecord(node)) {
-      return;
-    }
-    const types = new Set([node.type].flat());
-    if (!SHAPES.some((keyword) => keyword in node)) {
-      faults.push(untyped(path));
-    }
-    if (refersOutside(node, listing)) {
-      faults.push({
-        path,
-        problem: `a reference to ${JSON.stringify(node.$ref)}, a schema outside the listing, which MCP forbids a host to fetch`,
-        fix: 'the schema itself, or a t.Cyclic definition, which lists under $defs',
-      });
-    }
-    if (types.has('array') && (Array.isArray(node.items) || node.prefixItems !== undefined)) {
-      faults.push({
-        path,
-        problem: 'a tuple, a list with a schema for each position: the Anthropic and OpenAI APIs refuse it',
-        fix: 'an object with a named field for each position, or t.Array(item, { minItems, maxItems })',
-      });
-    } else if (types.has('array') && node.items === undefined) {
-      faults.push({
-        path,
+  if (Array.isArray(node.items) || node.prefixItems !== undefined) {
+    return {
+      problem: 'a tuple, a list with a schema for each position: the Anthropic and OpenAI APIs refuse it',
+      fix: 'an object with a named field for each position, or t.Array(item, { minItems, maxItems })',
+    };
+  }
+  return node.items === undefined
+    ? {
         problem: 'an array that does not say what its items are: OpenAI and Gemini refuse it',
         fix: 't.Array(item) with the schema of one item',
-      });
-    }
-    const misnamed = Object.keys(isRecord(node.properties) ? node.properties : {}).filter(
-      (name) => !FIELD_NAME.test(name)
-    );
-    for (const name of misnamed) {
-      faults.push({
-        path: `${path}.${name}`,
-        problem:
-          'a name the Anthropic API refuses: a field takes 1 to 64 letters, digits, underscores, dots and hyphens',
-        fix: "a name such as given_name, and the original in the field's description",
-      });
-    }
-  });
-  return faults;
+      }
+    : undefined;
 };
+/** What a host refuses of one schema of a listed tool input. */
+const faultsOf = (node: JsonSchema, path: string, listing: JsonSchema): ToolInputFault[] => {
+  const list = listFault(node);
+  const misnamed = Object.keys(isRecord(node.properties) ? node.properties : {}).filter(
+    (name) => !FIELD_NAME.test(name)
+  );
+  return [
+    ...(SHAPES.some((keyword) => keyword in node) ? [] : [untyped(path)]),
+    ...(refersOutside(node, listing)
+      ? [
+          {
+            path,
+            problem: `a reference to ${JSON.stringify(node.$ref)}, a schema outside the listing, which MCP forbids a host to fetch`,
+            fix: 'the schema itself, or a t.Cyclic definition, which lists under $defs',
+          },
+        ]
+      : []),
+    ...(list ? [{ path, ...list }] : []),
+    ...misnamed.map((name) => ({
+      path: `${path}.${name}`,
+      problem:
+        'a name the Anthropic API refuses: a field takes 1 to 64 letters, digits, underscores, dots and hyphens',
+      fix: "a name such as given_name, and the original in the field's description",
+    })),
+  ];
+};
+
+/** Everything in a listed tool input that a host refuses, in the order the schema declares it. */
+export const toolInputFaults = (listing: JsonSchema): ToolInputFault[] => [
+  ...['anyOf', 'oneOf', 'allOf']
+    .filter((keyword) => keyword in listing)
+    .map((keyword) => ({
+      path: 'input',
+      problem: `${keyword} at its root, which the Anthropic API refuses in a tool input`,
+      fix: 'one strict object, or a union of strict objects, which lists as one object',
+    })),
+  ...schemaPlaces(listing, 'input').flatMap(({ node, path }) => {
+    if (node === true) {
+      return [untyped(path)];
+    }
+    return isRecord(node) ? faultsOf(node, path, listing) : [];
+  }),
+];
 
 /**
  * Refuses a tool whose listed input a host would refuse, naming every such field and what to write instead.

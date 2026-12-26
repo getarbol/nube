@@ -3,7 +3,7 @@ description: Bun, the Node.js that Cloudflare's local runtime needs, and the wor
 inputs:
   node-version:
     description: The Node release the job runs on.
-    default: '24.22.x'
+    default: '26.15.x'
 runs:
   using: composite
   steps:

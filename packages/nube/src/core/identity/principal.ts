@@ -4,10 +4,7 @@ import { Type } from 'typebox';
 import { isRecord } from '../internal/checks';
 import { OrganizationId, Uuid } from '../schemas/fields';
 
-/**
- * Who calls, as every operation receives it: the actor, its kind, its verified organization and the request
- * id.
- */
+/** Who calls, as every operation receives it: the actor, its kind, its verified organization and the request id. */
 export const Principal = Type.Object(
   {
     actorId: Type.String({ minLength: 1, maxLength: 255 }),
@@ -33,8 +30,8 @@ const ClientId = Type.String({ minLength: 1, maxLength: 255 });
 /** The words for what a caller may present. */
 export const CREDENTIALS = ['session', 'consent', 'machine', 'api_key'] as const;
 /**
- * What a caller presented: a person's `session` in your own web app, the `consent` a person gave an application, such as an
- * MCP client, the token of a `machine`, or an `api_key`. The same scopes may come by any of them.
+ * What a caller presented: a person's `session`, the `consent` a person gave an application, the token of a `machine`
+ * or an `api_key`.
  */
 export type Credential = (typeof CREDENTIALS)[number];
 /** What a caller of each kind presents: a person signs in or allows an application, a machine is a service, a key is either's. */
@@ -52,9 +49,8 @@ export const usableCredentials = ({
 }): Credential[] =>
   credentials.filter((credential) => actorKinds.some((kind) => PRESENTED[kind].includes(credential)));
 /**
- * What a verified token grants: the principal without a request id, its scopes, for an OAuth token the client it was issued
- * to and, when who verified it can tell, what it is. Whether the caller is a person or a service is `actorKind` alone. A
- * `principal` or `apiKey` of `verifier.ts` returns this shape.
+ * What a verified token grants: the caller, its scopes, the client it was issued to and, when it is known, what was
+ * presented. A `principal` or `apiKey` of `verifier.ts` returns this.
  */
 export const TokenPrincipal = Type.Object(
   {
@@ -90,13 +86,12 @@ export type Claims = Readonly<Record<string, unknown>>;
  * `apiKey` or `accessToken` of `verifier.ts` answers with it.
  */
 export type Admitted = TokenPrincipal & {
-  /** What a handler reads as `claims`, and `features.ts` and `access.ts` decide by; empty for a caller without them. */
+  /** What a handler reads as `claims`, and `features.ts` and `policy.ts` decide by; empty for a caller without them. */
   claims?: Claims;
 };
 /**
- * A credential refused, and why: the name of the claim that is wrong, such as `azp`, or of the rule it breaks. For the log
- * alone: whoever presents the credential learns only that it is refused. The type takes a name written in the code, never a
- * text read from a claim.
+ * A credential refused, and why: the claim or the rule, such as `azp`, for the log alone. The type takes a name
+ * written in the code, never a text read from a claim.
  */
 export const Refused = Type.Object(
   // A short lowercase word: an id, an address or a sentence, which a claim may hold, is none.
@@ -113,8 +108,8 @@ export type Refused = {
 export const isRefused = (answer: unknown): answer is Refused => isRecord(answer) && 'refused' in answer;
 
 /**
- * Whether an operation admits what its caller presented, which is one of its `credentials` when it states them. A caller of
- * whom nobody said it is refused, and so is one that names no client: a handler has no authority to read for it.
+ * Whether an operation admits what its caller presented. A caller of whom nobody said it is refused, and so is one
+ * that names no client.
  */
 export const takesCredential = (
   { credentials }: { credentials?: readonly Credential[] | undefined },

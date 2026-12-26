@@ -1,7 +1,6 @@
 /**
- * `@arbol-ai/nube/capture`: one complete record of every operation call and every refusal, on every
- * transport, handed to the project's own `send`, such as a Pipelines binding. A field whose schema says
- * `secret: true` never reaches it, and neither does a token, a raw request body or an attachment's bytes.
+ * `@arbol-ai/nube/capture`: one record of every call and every refusal, handed to the project's own `send`. It never
+ * holds a `secret: true` field, a token, a raw body or a file's bytes.
  */
 import type { RegisteredEnv } from '../core/application/handler';
 import { refuseUnknownFields } from '../core/internal/checks';
@@ -15,10 +14,8 @@ export { withoutSecrets } from '../core/schemas/secrets';
 const CAPTURE_FIELDS: ReadonlySet<string> = new Set(['enabled', 'send', 'payloads', 'dimensions']);
 
 /**
- * Declares, as `capture.ts`'s default export, whether calls are captured (`enabled`), where the records go
- * (`send`), whether they carry each input and output (`payloads`) and what each call is about (`dimensions`).
- * `C` names the context `dimensions` reads, `PreparedContext<typeof context>`, importing the type alone. Any
- * other field throws a TypeError.
+ * Declares, as `capture.ts`'s default export, whether calls are captured, where the records go, whether they carry
+ * `payloads` and what each call is about (`dimensions`). `C` types the context: `PreparedContext<typeof context>`.
  *
  * @see [docs/guides/capture.md](https://github.com/getarbol/nube/blob/main/docs/guides/capture.md)
  * @example

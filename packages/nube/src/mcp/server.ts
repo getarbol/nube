@@ -1,8 +1,6 @@
 /**
- * The MCP server a request to `/mcp` meets, built with the official SDK: one stateless server per request
- * lists the caller's tools and runs them through the shared execution path, and serves the OpenAPI document
- * and the guides as resources, the guides as prompts and the skills through the Skills extension. `mcp()`
- * loads this module on the first MCP request, so a Worker's other requests never evaluate the SDK.
+ * The MCP server of a request to `/mcp`, built with the official SDK: tools through the shared execution, the guides
+ * and OpenAPI as resources, and the skills. `mcp()` loads it on the first MCP request.
  */
 import { createMcpHandler, McpServer, ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
 import type { Tool } from '@modelcontextprotocol/server';
@@ -24,11 +22,11 @@ import { toolOutputSchema } from '../core/tools/output';
 import { librarySkills, skillLibrary, skillsBucketOf } from './bucket-skills';
 import { readSkill, skillCatalog, skillTool } from './skills';
 import {
-  attachTasks,
+  serveTasks,
   declaresTasks,
   mcpTask,
   serveTaskSubscription,
-  taskSubscription,
+  readTaskSubscription,
   toolResult,
 } from './tasks';
 
@@ -42,26 +40,20 @@ type ToolOperation = OperationShape & { mcp: NonNullable<OperationShape['mcp']> 
 const definitions = new WeakMap<OperationShape, Tool>();
 
 /** The tool an operation lists as. */
-const toolDefinition = (op: ToolOperation): Tool => {
-  let tool = definitions.get(op);
-  if (!tool) {
-    tool = {
-      name: op.mcp.name,
-      title: op.title,
-      description: op.description,
-      inputSchema: toolInputSchema(op.input),
-      outputSchema: toolOutputSchema(op.output),
-      annotations: {
-        readOnlyHint: op.effect === 'read',
-        destructiveHint: op.effect === 'delete',
-        idempotentHint: op.mcp.idempotent,
-        openWorldHint: mcpOpenWorld(op.mcp),
-      },
-    };
-    definitions.set(op, tool);
-  }
-  return tool;
-};
+const toolDefinition = (op: ToolOperation): Tool =>
+  definitions.getOrInsertComputed(op, () => ({
+    name: op.mcp.name,
+    title: op.title,
+    description: op.description,
+    inputSchema: toolInputSchema(op.input),
+    outputSchema: toolOutputSchema(op.output),
+    annotations: {
+      readOnlyHint: op.effect === 'read',
+      destructiveHint: op.effect === 'delete',
+      idempotentHint: op.mcp.idempotent,
+      openWorldHint: mcpOpenWorld(op.mcp),
+    },
+  }));
 
 /**
  * How many JSON-RPC messages a body carries: each message of a batch, which only 2025-03-26 clients send,
@@ -175,7 +167,7 @@ export const handleMcp = async ({
   );
   const servesTasks = tasks !== undefined && visible.some(([, op]) => op.task);
   // The SDK drops the task ids of a subscription, so one that names tasks is answered before it.
-  const subscription = servesTasks ? taskSubscription(request, body) : undefined;
+  const subscription = servesTasks ? readTaskSubscription(request, body) : undefined;
   if (tasks && subscription) {
     const subscriptionResponse = await serveTaskSubscription(subscription, tasks, {
       signal: request.signal,
@@ -219,10 +211,7 @@ export const handleMcp = async ({
     }
   };
 
-  /**
-   * The tool a caller may run under a name, which is the one its organization is offered. One it lacks a feature for is
-   * selected too, so the call says which. A refusal records what the caller asked for and tells it nothing more.
-   */
+  /** The tool a caller may run under a name. One it lacks a feature for is found too, so the call says which. */
   const callableTool = async (name: string): Promise<[string, ToolOperation]> => {
     const named = visible.filter(([, op]) => op.mcp.name === name);
     const isAsked = named.some(([, op]) => op.mcp.unless !== undefined);
@@ -299,9 +288,8 @@ export const handleMcp = async ({
         },
         {
           ...(instructions === undefined ? {} : { instructions }),
-          // The lists change only with a deployment, and a stateless server sends no notifications:
-          // listChanged stays false, which the SDK would otherwise declare true, so a
-          // `subscriptions/listen` stream closes at once instead of waiting for changes that never come.
+          // The lists change only with a deployment, so `listChanged` is false: the SDK would say true, and a client
+          // would wait for changes that never come.
           capabilities: {
             tools: { listChanged: false },
             resources: { listChanged: false },
@@ -316,7 +304,7 @@ export const handleMcp = async ({
         return answer(() => callTool(name, args, takesTasks));
       });
       if (tasks && servesTasks) {
-        attachTasks(server, {
+        serveTasks(server, {
           ...tasks,
           get: (id) => answer(() => tasks.get(id)),
           cancel: (id) => answer(() => tasks.cancel(id)),

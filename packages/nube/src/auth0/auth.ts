@@ -1,7 +1,6 @@
 /**
- * Callers Auth0 signs in: a person at your own application, a person who allowed another one, such as an MCP client, and
- * a machine. All of them present an access token of one issuer, which Nube verifies before anything here reads it. Auth0
- * cannot say whether one still stands, so what a person loses there ends here when their token expires.
+ * Callers Auth0 signs in: a person, an application a person allowed and a machine. Auth0 cannot say whether a token
+ * still stands, so what a person loses there ends here when their token expires.
  */
 import type { RegisteredEnv } from '../core/application/handler';
 import type { TokenPolicy, TokenResolutionContext } from '../core/identity/admission';
@@ -37,8 +36,8 @@ export interface Auth0AuthSettings {
     clients?: readonly string[];
   };
   /**
-   * The one organization of a service whose tenant has no Auth0 Organizations. Everyone who can sign in belongs to it, and a
-   * token that names an organization is refused. Left out, each token names the organization its caller acts in.
+   * The one organization of a service whose tenant has no Auth0 Organizations. A token that names an organization is
+   * then refused. Left out, each token names its own.
    */
   organizationId?: string;
 }
@@ -121,10 +120,8 @@ const checkSettings = (stated: Auth0AuthSettings): void => {
 };
 
 /**
- * What `defineAuth` takes in a `verifier.ts` whose callers sign in with Auth0. `settings` reads the Worker's environment,
- * so each one names its own applications; `tokens.issuer` in `nube.config.ts` is the domain people sign in at, as Auth0
- * writes it, final slash included. In a shared package, `defineAuth<E>` names the environment: with `auth0Auth<E>` the
- * compiler reads no setting's name.
+ * What `defineAuth` takes in a `verifier.ts` whose callers sign in with Auth0. `tokens.issuer` in `nube.config.ts` is
+ * the Auth0 domain, final slash included. In a shared package, name the environment in `defineAuth<E>`.
  *
  * @example
  * ```ts

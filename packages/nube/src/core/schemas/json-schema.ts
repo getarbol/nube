@@ -1,15 +1,14 @@
-/**
- * JSON Schema as Nube reads it: the keywords TypeBox leaves out of its types, the type a schema decodes to and the
- * pointer an issue names its value by. Types and plain text alone, so a browser loads no validator for it.
- */
+/** JSON Schema as Nube reads it. Types and plain text alone, so a browser loads no validator for it. */
 import type { TSchema } from 'typebox';
 
+/** What a schema holds in code, where a date is `Temporal`: the package's own `Static`. */
 export type { StaticDecode } from 'typebox';
+/** What a schema holds in JSON, where a date is text. */
+export type { StaticEncode } from 'typebox';
 
 /**
- * A schema's JSON Schema keywords, as Nube reads them to publish, route and check a contract. TypeBox 1.x
- * types a schema without its options, so a service reads one through this view:
- * `(schema as SchemaKeywords).pattern`.
+ * A schema's JSON Schema keywords, as Nube reads them to publish, route and check a contract. TypeBox 1.x types a
+ * schema without its options, so a service reads one through this view: `(schema as SchemaKeywords).pattern`.
  *
  * @see https://json-schema.org/understanding-json-schema/keywords
  */

@@ -51,7 +51,7 @@ export const getNote = async (db: Db, organizationId: string, noteId: string) =>
 export const archiveNote = async (db: Db, organizationId: string, noteId: string) => {
   const [row] = await db
     .update(notes)
-    .set({ archivedAt: new Date() })
+    .set({ archivedAt: sql`now()` })
     .where(and(eq(notes.organizationId, organizationId), eq(notes.id, noteId)))
     .returning();
   if (!row) {
@@ -62,7 +62,7 @@ export const archiveNote = async (db: Db, organizationId: string, noteId: string
 
 /** A row as the API answers it: `id`, `object` and the public fields, never the whole row. */
 export const presentNote = (row: NoteRow): Note => {
-  const archivedAt = row.archivedAt?.toISOString() ?? null;
+  const archivedAt = row.archivedAt?.toTemporalInstant() ?? null;
   const note: Note = { id: row.id, object: 'note', title: row.title, archivedAt };
   return note;
 };

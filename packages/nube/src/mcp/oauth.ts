@@ -1,13 +1,6 @@
 /**
- * `@arbol-ai/nube/mcp/oauth`: a service's connection to an external MCP server that asks for OAuth, from the
- * server's URL to a token that stays valid and is revoked on disconnect. The official client SDK does the
- * protocol: discovery (RFC 9728, RFC 8414 and OpenID Connect), client registration (RFC 7591), PKCE, the code
- * and refresh requests. This module adds what a multi-tenant server needs around it: every endpoint is HTTPS,
- * the issuer and the resource are the ones the connection was authorized for, a callback is used once, and a
- * connection can be revoked (RFC 7009). The caller gives `fetch` and the storage, which holds secrets: it
- * encrypts them, scopes them to a tenant and refuses private addresses.
- *
- * No error, and nothing this module does, carries a token, a code or an answer's body.
+ * `@arbol-ai/nube/mcp/oauth`: a connection to an external MCP server that asks for OAuth. The official SDK does the
+ * protocol, and this keeps it safe for many tenants. Its storage must encrypt, since it holds secrets.
  */
 import {
   checkResourceAllowed,
@@ -30,6 +23,8 @@ import type {
   OAuthClientMetadata,
   OAuthTokens,
 } from '@modelcontextprotocol/client';
+
+import { nowMs } from '../core/internal/clock';
 
 /** Why a connection could not be authorized, refreshed or revoked. */
 export type McpOAuthErrorCode =
@@ -303,7 +298,7 @@ const revocationEndpoint = (metadata: AuthorizationServerMetadata): string | und
 /** Whether a client's registration still holds: a secret may expire. */
 const usable = (client: McpOAuthClientInformation): boolean => {
   const expiry = 'client_secret_expires_at' in client ? client.client_secret_expires_at : undefined;
-  return !expiry || expiry * 1000 > Date.now();
+  return !expiry || expiry * 1000 > nowMs();
 };
 
 /** The grant a token answer makes, with what the previous one had that this one leaves out. */
@@ -321,7 +316,7 @@ const grantOf = (base: McpOAuthConnection, tokens: OAuthTokens): McpOAuthGrant =
     accessToken: tokens.access_token,
     ...(tokens.refresh_token ? { refreshToken: tokens.refresh_token } : {}),
     ...(scope ? { scope } : {}),
-    ...(tokens.expires_in === undefined ? {} : { expiresAt: Date.now() + tokens.expires_in * 1000 }),
+    ...(tokens.expires_in === undefined ? {} : { expiresAt: nowMs() + tokens.expires_in * 1000 }),
   };
   return grant;
 };
@@ -478,7 +473,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
       codeVerifier: started.codeVerifier,
       redirectUrl,
       ...(asked ? { scope: asked } : {}),
-      expiresAt: Date.now() + PENDING_MS,
+      expiresAt: nowMs() + PENDING_MS,
     });
     return { authorizationUrl: started.authorizationUrl.href, state };
   };
@@ -486,7 +481,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
   const complete = async (answer: URLSearchParams, initiator: string) => {
     const state = answer.get('state');
     const pending = state ? await storage.takePending(state) : undefined;
-    if (!pending || pending.expiresAt <= Date.now() || pending.initiator !== initiator) {
+    if (!pending || pending.expiresAt <= nowMs() || pending.initiator !== initiator) {
       throw new McpOAuthError('UNKNOWN_AUTHORIZATION', 'No authorization in progress has this state');
     }
     const iss = answer.get('iss') ?? undefined;
@@ -569,7 +564,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
     if (!checkResourceAllowed({ requestedResource, configuredResource: grant.resource })) {
       throw new McpOAuthError('RESOURCE_MISMATCH', 'The connection is authorized for another server');
     }
-    const fresh = grant.expiresAt === undefined || grant.expiresAt - REFRESH_AHEAD_MS > Date.now();
+    const fresh = grant.expiresAt === undefined || grant.expiresAt - REFRESH_AHEAD_MS > nowMs();
     if (fresh) {
       return grant.accessToken;
     }

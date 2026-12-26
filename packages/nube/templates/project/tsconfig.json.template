@@ -27,7 +27,7 @@
     "errors.ts",
     "auth.ts",
     "features.ts",
-    "access.ts",
+    "policy.ts",
     "context.ts",
     "capture.ts",
     "meter.ts",

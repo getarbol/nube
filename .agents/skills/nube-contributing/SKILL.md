@@ -83,8 +83,9 @@ The MCP guide covers this under "Answer what an agent can use".
   `NoteSchema`. A function that builds a schema from arguments is PascalCase too: `List(Note)`,
   `ListQuery(NoteId)`, `Deleted(NoteId)`. The `$id` is the same PascalCase name, a list is
   `<Item>List`, and the build refuses any other `$id`.
-- **Functions that work on values are camelCase verbs**: `listRange`, `listOf`, `sliceList`,
-  `defineId`, `defineScopes`. A name says what happens at the place it is read, to someone who never opened this
+- **Functions that work on values are camelCase**, and start with a verb of [Names](../../../docs/reference/exports.md#names), each with
+  one meaning, or are the noun of the value they make: `defineId`, `readPhone`, `quantity`. [Choose a new
+  name](../nube/references/conventions.md#choose-a-new-name) before you add one. A name says what happens at the place it is read, to someone who never opened this
   repository: `externalScopes`, not `sharedScopes`, which says nothing of whose they are. What TypeBox already does, such as a
   codec or a refinement, has no second name here.
 - Operations are camelCase (`listNotes`), MCP tools snake_case (`list_notes`), failure codes

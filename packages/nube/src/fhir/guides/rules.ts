@@ -1,0 +1,111 @@
+/** What a guide asks for, as data that scripts/generate-guides.ts writes out of the guide. */
+import type { Composition, Resource as AnyResource } from '../r4/index';
+import type { ResourceType } from '../resource';
+
+/** The codes a guide closes an element to, each with the name it gives it. */
+export type Codes = readonly (readonly [code: string, display: string])[];
+
+/** What a guide asks of an element, beyond what FHIR does. */
+export interface ElementRule {
+  /** The rule this one adds to: that of an extension, wherever it goes. */
+  readonly from?: ElementRule;
+  /** Whether it is a list. */
+  readonly list?: true;
+  /** How many it has at least. */
+  readonly min?: number;
+  /** How many it has at most. None, with 0. */
+  readonly max?: number;
+  /** The one value it takes, or what its value has at least. */
+  readonly only?: unknown;
+  /** The codes it takes. */
+  readonly codes?: Codes;
+  /** The profiles, or the types, of the resources it may point to. */
+  readonly targets?: readonly string[];
+  /** The types a choice takes, such as `DateTime` of `onset[x]`. */
+  readonly types?: readonly string[];
+  /** What it asks of its own fields. */
+  readonly parts?: Readonly<Record<string, ElementRule>>;
+  /** The kinds of value a list has, by the name the guide gives each. */
+  readonly slices?: Readonly<Record<string, ElementRule>>;
+  /** Whether the list takes no other kind. */
+  readonly closed?: true;
+  /** Whether it changes what the rest means, as HL7 says of `clinicalStatus` or `doNotPerform`: without it, a resource says another thing. */
+  readonly modifies?: true;
+}
+
+/** What a guide asks of one type of resource. */
+export interface ProfileRules<R extends AnyResource = AnyResource> {
+  /** The name the guide gives it. */
+  readonly name: string;
+  /** The type of resource it is about. */
+  readonly resourceType: R['resourceType'];
+  /** Its address, which a resource says in `meta.profile`. */
+  readonly url: string;
+  /** What the guide names in another way than HL7 and WHO do. */
+  readonly renames?: Readonly<Record<string, string>>;
+  /** What it asks of each field. */
+  readonly parts: Readonly<Record<string, ElementRule>>;
+}
+
+/** What a guide asks of a document. */
+export interface DocumentRules {
+  /** The name of the document. */
+  readonly name: string;
+  /** How it writes its first page: who, when, and its sections. */
+  readonly composition: ProfileRules<Composition>;
+  /** How it writes each resource, or the types it takes as they are. */
+  readonly profiles: readonly (ProfileRules | ResourceType)[];
+  /** The profiles of which it always has a resource. */
+  readonly required: readonly string[];
+  /** Whether it takes no other resource. */
+  readonly closed?: true;
+  /** The section of the conditions that are over, when it has one. */
+  readonly past?: string;
+  /** Where its number is from, in `Bundle.identifier.system`. */
+  readonly identifierSystem?: string;
+}
+
+/** An object of a resource. */
+export type Fields = Readonly<Record<string, unknown>>;
+/** A field, or a kind of value of a list, and its rule. */
+export type Named = readonly [name: string, rule: ElementRule];
+
+/** The fields that say how a guide words a thing, and nothing of the patient: the guide's own words take their place. */
+export const WORDING: ReadonlySet<string> = new Set(['id', 'display', 'title']);
+
+/** Whether a value is an object with fields. */
+export const isObject = (said: unknown): said is Fields =>
+  typeof said === 'object' && said !== null && !Array.isArray(said);
+
+/** A rule with what the one it starts from asks for. */
+const wholeRule = ({ from, ...rule }: ElementRule): ElementRule => {
+  if (!from) {
+    return rule;
+  }
+  const start = wholeRule(from);
+  return { ...start, ...rule, parts: { ...start.parts, ...rule.parts } };
+};
+/** Makes something of each rule once, since every resource is read by the same ones. */
+const oncePerRule = <Made>(make: (rule: ElementRule) => Made): ((rule: ElementRule) => Made) => {
+  const made = new WeakMap<ElementRule, Made>();
+  return (rule) => {
+    const one = made.get(rule) ?? make(rule);
+    made.set(rule, one);
+    return one;
+  };
+};
+const wholeRules = (rules: ElementRule['parts'] = {}): readonly Named[] =>
+  Object.entries(rules).map(([name, rule]) => [name, wholeRule(rule)]);
+/** The fields a rule asks for. */
+export const partsOf = oncePerRule(({ parts }) => wholeRules(parts));
+/** The kinds of value a list has. */
+export const slicesOf = oncePerRule(({ slices }) => wholeRules(slices));
+/** What a list asks of a value of any kind. */
+export const anyKindOf = oncePerRule(({ slices: _, ...rule }) => rule);
+/** The same rule, of what must be there. */
+export const requiredRule = oncePerRule((rule) => ({ ...rule, min: 1 }));
+/** The kinds a value of a list may be of: the list's own rule when it names none. */
+export const kindsOf = (rule: ElementRule): ElementRule[] => {
+  const slices = slicesOf(rule).map(([, slice]) => slice);
+  return slices.length > 0 ? slices : [rule];
+};

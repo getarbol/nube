@@ -111,7 +111,7 @@ const listed = async (handler: ReturnType<typeof service>, bucket: unknown) => {
 let logged = '';
 beforeEach(() => {
   logged = '';
-  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.useFakeTimers({ toFake: ['Date', 'Temporal'] });
   vi.spyOn(console, 'error').mockImplementation((...parts) => {
     logged += parts.map(String).join(' ');
   });

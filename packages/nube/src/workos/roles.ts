@@ -2,7 +2,7 @@
  * The roles WorkOS holds, each of a person's membership or of a group on one resource, changed so that the one a project
  * says is left in place of the others it declares.
  */
-import type { AccessGrant, AccessPerson } from '../core/execution/access-provider';
+import type { AccessGrant, AccessPerson } from '../core/execution/policy-provider';
 import { ProjectError, isRecord } from '../core/internal/checks';
 import { everyRecord } from './api';
 import type { AskWorkos } from './api';
@@ -59,8 +59,8 @@ export const roleByMembership = (
 };
 
 /**
- * Leaves someone with `role` alone of the `roles` a project declares, or with none of them when it is left out, on one
- * resource and in a single change. `path` is where WorkOS keeps the roles of that membership or group.
+ * Leaves someone with `role` alone of the `roles` a project declares, or with none when it is left out, on one
+ * resource and in one change.
  */
 export const setRole = async (
   ask: AskWorkos,
@@ -83,12 +83,12 @@ export const setRole = async (
     });
     if (!changed) {
       throw new ProjectError(
-        `WorkOS does not know this ${resource.type}, or a role access.ts declares for it: register the ${resource.type} before granting it, and create its roles in the WorkOS Dashboard.`
+        `WorkOS does not know this ${resource.type}, or a role policy.ts declares for it: register the ${resource.type} before granting it, and create its roles in the WorkOS Dashboard.`
       );
     }
   };
-  // Every other role is taken, whatever they have: a look at it first would miss what another change is about to add. WorkOS
-  // skips those they do not have (https://workos.com/docs/reference/fga/role-assignment/patch-role-assignments).
+  // Every other role is taken, whatever they have: a look first would miss what another change is about to add. WorkOS
+  // skips those they lack (https://workos.com/docs/reference/fga/role-assignment/patch-role-assignments).
   const others = roles.filter((other) => other !== role);
   try {
     await change(others);

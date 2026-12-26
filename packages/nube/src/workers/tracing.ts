@@ -1,7 +1,6 @@
 /**
- * Workers traces, as Nube writes to them: what the core says of the span that runs, a span for each step of a call
- * that runs project code or asks another service, and the trace id its records carry. Workers keeps the trace and
- * exports it to any OpenTelemetry destination the Worker's observability names, with no SDK here.
+ * Workers traces, as Nube writes to them: a span for each step that runs project code or asks another service, and the
+ * trace id of its records.
  */
 import { tracing } from 'cloudflare:workers';
 

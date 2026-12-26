@@ -1,21 +1,13 @@
-/**
- * Turns a refused decode into field issues whose paths start at the input's root, as the INVALID_INPUT
- * failure carries them: each of TypeBox's errors at its value's path, a missing or unexpected property at its
- * own, and a refinement's message at the value it refines. A value the project's own code gave is no input to refuse: its
- * first issue is the `ProjectError` that says which field to correct.
- */
+/** Turns a refused decode into the field issues of `INVALID_INPUT`, each with its path from the input's root. */
 import type { TSchema } from 'typebox';
 import type { TLocalizedValidationError } from 'typebox/error';
 
 import { ProjectError, isRecord } from '../internal/checks';
 import { pointerSegments } from './json-schema';
-import { AssertError, MAX_ISSUES, Value } from './typebox';
+import { admitsValue, AssertError, MAX_ISSUES, Value } from './typebox';
 import { tellUnions } from './unions';
 
-/**
- * One refused field: a code, a message that names the expectation and never the value, and the path to the
- * field.
- */
+/** One refused field: a code, a message that names the expectation and never the value, and the path to the field. */
 export interface SchemaIssue {
   /** The kind of issue, such as `invalid_input` for a schema mismatch or `custom` for a refinement. */
   code: string;
@@ -78,11 +70,7 @@ export const schemaIssues = (errors: readonly TLocalizedValidationError[]): Sche
     .flatMap(errorIssues)
     .slice(0, MAX_ISSUES);
 
-/**
- * The issues of a refused decode, at most `MAX_ISSUES`, each with its path from the input's root, or null when
- * nothing refused the input: an owner codec threw something other than a `SchemaValidationError`, which is
- * the codec's fault for the caller to report.
- */
+/** The issues of a refused decode, at most `MAX_ISSUES`, or null when a codec threw something of its own. */
 export const decodeIssues = (error: unknown): SchemaIssue[] | null => {
   if (error instanceof SchemaValidationError) {
     return error.issues.slice(0, MAX_ISSUES);
@@ -125,7 +113,7 @@ export const schemaMistake = (
 
 /** Throws the mistake of a value the project's own code gave, when its schema refuses it. */
 export const refuseMismatch = (opening: string, schema: TSchema, value: unknown): void => {
-  if (!Value.Check(schema, value)) {
+  if (!admitsValue(schema, value)) {
     throw schemaMistake(opening, schema, schemaIssues(Value.Errors(schema, value)));
   }
 };

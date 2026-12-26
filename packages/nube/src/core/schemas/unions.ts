@@ -1,7 +1,4 @@
-/**
- * What a refused union tells its caller. TypeBox lists what refused each of its choices, and then the union. Here it is
- * what is wrong in the choice the value is meant for, such as the title of a note that may be null, or one error.
- */
+/** What a refused union tells its caller: what is wrong in the choice the value is meant for. */
 import type { TLocalizedValidationError as ValueError } from 'typebox/error';
 
 /** Whether an error says that a value is not the literal its schema takes. */

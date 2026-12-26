@@ -1,6 +1,6 @@
 /**
- * An operation's input from its HTTP request. Each field comes from one place: the path, then a GET's query, a byte
- * body's query and headers, or a JSON body. A refusal names the field, or the body, and what was expected of it.
+ * An operation's input from its HTTP request. Each field comes from one place: the path, the query, the headers of a
+ * byte body or a JSON body.
  */
 import type { OperationShape } from '../application/manifest';
 import { standardErrors } from '../errors/errors';
@@ -103,9 +103,8 @@ const requestInput = (
 };
 
 /**
- * An operation's input from its HTTP request, the path parameters added. A field the operation reads from one place
- * is refused in another, never ignored. A JSON operation reads nothing from its query, so what is no field of its
- * input, such as a campaign's `utm_source`, passes.
+ * An operation's input, with the path parameters. A field in the wrong place is refused, never ignored; a query key
+ * that is no field, such as `utm_source`, passes.
  */
 export const operationInput = (
   route: HttpRouteMatch<ServedRoute>,

@@ -77,8 +77,7 @@ export interface UsageRequest<Feature extends string = MeterFeature> {
 /** What a check answers: whether to go on and, when the provider said, the balance left. */
 export interface UsageVerdict {
   /**
-   * `false` answers `USAGE_LIMIT_REACHED`, and the handler of an operation that asked with `meter.check` never
-   * runs.
+   * `false` answers `USAGE_LIMIT_REACHED`, and the handler of an operation that asked with `meter.check` never runs.
    */
   allowed: boolean;
   /** The units left, when the provider says. Nube reads nothing in it: it is for the handler that asked. */
@@ -382,19 +381,10 @@ const evaluated = new WeakMap<object, UsageEvent<string>[]>();
  * Every usage event a call is, in order: its operation's declared `meter` when it answered its output, then
  * what its handler tracked, whatever it answered.
  */
-export const callUsage = <E>(
-  application: MeterApplication<E>,
-  metered: MeteredCall
-): UsageEvent<string>[] => {
-  const key = metered.call ?? metered.result;
-  const known = evaluated.get(key);
-  if (known) {
-    return known;
-  }
-  const built = buildUsage(application as MeterApplication<unknown>, metered);
-  evaluated.set(key, built);
-  return built;
-};
+export const callUsage = <E>(application: MeterApplication<E>, metered: MeteredCall): UsageEvent<string>[] =>
+  evaluated.getOrInsertComputed(metered.call ?? metered.result, () =>
+    buildUsage(application as MeterApplication<unknown>, metered)
+  );
 
 /** The usage events of one call, as `callUsage` describes them. */
 const buildUsage = (application: MeterApplication<unknown>, metered: MeteredCall): UsageEvent<string>[] => {
@@ -414,7 +404,7 @@ const buildUsage = (application: MeterApplication<unknown>, metered: MeteredCall
   };
   const events: UsageEvent<string>[] = [];
   if (declared && result.ok) {
-    const time = new Date().toISOString();
+    const time = Temporal.Now.instant().toString();
     try {
       const used = billableUsage(meter, declared, result.value, call?.admitted?.decoded);
       if (used) {
@@ -449,9 +439,8 @@ const forward = async <E>(
 };
 
 /**
- * Delivers a call's events. With the queue bound, one `sendBatch`: the queue keeps what it accepts and its
- * consumer retries, delays and dead-letters as configured. Without it, one `send` after the response. Neither
- * path retries on its own; what fails is logged with the events' ids.
+ * Delivers a call's events: to the queue when one is bound, which retries them, or in one `send` after the response,
+ * which does not. What fails is logged with the events' ids.
  */
 const deliver = async <E>(
   meter: MeterConfig<E>,
@@ -635,7 +624,7 @@ export const usageTracker = <E>(
         ...(typeof usage === 'object'
           ? checkedUsage(untyped, feature, usage.value, usage.properties)
           : checkedUsage(untyped, feature, usage, undefined)),
-        time: new Date().toISOString(),
+        time: Temporal.Now.instant().toString(),
       };
       if (call) {
         call.usage = [...(call.usage ?? []), tracked];
@@ -675,9 +664,8 @@ const isUsageEvent = (body: unknown): body is UsageEvent<string> =>
   typeof body.data.value === 'number';
 
 /**
- * The usage queue's consumer: each event through `onEvent`, then one `send` of the batch the queue delivered,
- * whose size the consumer's `maxBatchSize` bounds. A failed `send` retries every message, so the queue's
- * `maxRetries`, `retryDelay` and dead-letter queue decide what happens next.
+ * The usage queue's consumer: each event through `onEvent`, then one `send` of the batch. A failed `send` retries
+ * every message, as the queue is configured to.
  */
 export const deliverUsage = async <E>(
   batch: UsageBatch,

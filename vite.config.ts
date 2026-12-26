@@ -10,6 +10,11 @@ export default defineConfig({
     ignorePatterns: preset.ignorePatterns,
     overrides: [
       {
+        // HL7 names these: a resource called ValueSet, a "todo" in a definition, one entry with all of them.
+        files: ['packages/nube/src/{fhir/index.ts,fhir/r4/**}'],
+        rules: { 'nube/no-generic-name': 'off', 'no-warning-comments': 'off', 'oxc/no-barrel-file': 'off' },
+      },
+      {
         // The CLI and the build read the deployment environment in Node.
         files: ['packages/nube/src/{tooling,config}/**'],
         rules: { 'nube/no-fetch-redirect-error': 'off', 'no-restricted-properties': 'off' },

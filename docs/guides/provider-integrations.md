@@ -47,7 +47,7 @@ The schemas name the provider's id once and project only the fields the API prom
 
 ```ts
 // lib/claims/schemas.ts
-import { t } from '@arbol-ai/nube';
+import { t, Timestamp } from '@arbol-ai/nube';
 import type { Static } from '@arbol-ai/nube';
 
 /** Acme's claim number. Numbers grow with time, so ordering by id is ordering by submission. */
@@ -64,7 +64,7 @@ export const Claim = t.Object(
     object: t.Literal('claim', { description: 'Always "claim".' }),
     status: ClaimStatus,
     billedMinor: t.Integer({ minimum: 0, description: 'The billed amount, in cents.' }),
-    submittedAt: t.String({ format: 'date-time', description: 'When the claim was submitted.' }),
+    submittedAt: Timestamp,
   },
   { $id: 'Claim' }
 );
@@ -76,7 +76,7 @@ answer against Acme's schema and drops what the schema does not name; the module
 
 ```ts
 // lib/claims/acme.ts
-import { t } from '@arbol-ai/nube';
+import { t, Timestamp } from '@arbol-ai/nube';
 import { createFetch } from '@arbol-ai/nube/fetch';
 
 import type { Claim } from './schemas';
@@ -88,7 +88,7 @@ const AcmeClaims = t.Object({
       number: t.String({ pattern: '^CLM-[0-9]{10}$' }),
       state: t.Enum(['OPEN', 'PAID', 'DENIED']),
       amount_cents: t.Integer({ minimum: 0 }),
-      submitted_at: t.String({ format: 'date-time' }),
+      submitted_at: Timestamp,
     }),
     { maxItems: 1_000 }
   ),
