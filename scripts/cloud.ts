@@ -3,20 +3,21 @@
  * the project `create-nube` creates, and each example. `build` makes one in the temporary directory, with the package of this
  * commit; `deploy` and `preview` upload it, then check that it answers there. CONTRIBUTING.md has the settings.
  */
+import { strict as assert } from 'node:assert';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
-import { checkApp, checkService } from './check-app';
+import { callTool, checkApp, checkService } from './check-app';
 
 /** Outside this repository, whose workspace a project of its own cannot be in. */
 const DIRECTORY = join(tmpdir(), 'nube-cloud');
 const ARCHIVE = join(DIRECTORY, 'nube.tgz');
 const STARTER = join(DIRECTORY, 'nube-starter');
 const EXAMPLES = join(DIRECTORY, 'examples');
-/** The secrets the examples declare, with values nobody knows: what they guard is refused there. */
+/** The secrets the examples declare. Each build makes new ones, so only the check that follows it can come in. */
 const SECRETS = join(DIRECTORY, 'secrets.json');
 
 const inherit = (command: string, args: readonly string[], cwd: string): void => {
@@ -63,7 +64,7 @@ const buildStarter = (): void => {
 /** Copies both examples, since one calls the other, under names that say in the account what they are, and builds one. */
 const buildExample = (example: string): void => {
   const unwanted = new Set(['node_modules', '.cloudflare', '.nube', '.dev.vars', 'email']);
-  for (const name of ['orders', 'shipping']) {
+  for (const name of ['clinic', 'payer']) {
     const copy = join(EXAMPLES, name);
     // Mail needs a zone of the account, so the address of `email/` stays out.
     cpSync(resolve('examples', name), copy, {
@@ -78,18 +79,23 @@ const buildExample = (example: string): void => {
       [`${name}.example.com`]: originOf(`nube-${name}`),
     });
   }
-  rewrite(join(EXAMPLES, 'orders/nube.config.ts'), {
-    "worker: 'shipping'": "worker: 'nube-shipping'",
-    "name: 'orders-": "name: 'nube-orders-",
+  rewrite(join(EXAMPLES, 'clinic/nube.config.ts'), {
+    "worker: 'payer'": "worker: 'nube-payer'",
+    "name: 'clinic-": "name: 'nube-clinic-",
   });
   const { devDependencies } = JSON.parse(readFileSync(resolve('package.json'), 'utf-8'));
   writeFileSync(
     join(EXAMPLES, 'package.json'),
-    JSON.stringify({ name: 'examples', private: true, workspaces: ['orders', 'shipping'], devDependencies })
+    JSON.stringify({ name: 'examples', private: true, workspaces: ['clinic', 'payer'], devDependencies })
   );
-  writeFileSync(SECRETS, JSON.stringify({ PAYMENTS_SECRET: `whsec_${randomBytes(32).toString('base64')}` }), {
-    mode: 0o600,
-  });
+  const secrets = {
+    CLINIC_API_KEY: `clinic_${randomBytes(32).toString('hex')}`,
+    PAYER_API_KEY: `payer_${randomBytes(32).toString('hex')}`,
+    LAB_RESULTS_SECRET: `whsec_${randomBytes(32).toString('base64')}`,
+  };
+  const declared = readFileSync(join(EXAMPLES, example, 'nube.config.ts'), 'utf-8');
+  const own = Object.entries(secrets).filter(([name]) => declared.includes(`${name}: bindings.secret()`));
+  writeFileSync(SECRETS, JSON.stringify(Object.fromEntries(own)), { mode: 0o600 });
   inherit('bun', ['install', '--ignore-scripts'], EXAMPLES);
   inherit('bun', ['x', 'vp', 'build'], join(EXAMPLES, example));
 };
@@ -122,8 +128,21 @@ interface CloudProject {
   check: (url: string) => Promise<void>;
 }
 
-const exampleProject = (example: string, path: string, secrets: readonly string[] = []): CloudProject => {
+/** What an agent asks of an example, with the key of its build. */
+interface AgentCheck {
+  /** The API it refuses without a key. */
+  path: string;
+  /** The secret that holds the key. */
+  key: 'CLINIC_API_KEY' | 'PAYER_API_KEY';
+  tool: string;
+  input: Readonly<Record<string, unknown>>;
+  /** What the answer says. */
+  answer: RegExp;
+}
+
+const exampleProject = (example: string, { path, key, tool, input, answer }: AgentCheck): CloudProject => {
   const cwd = join(EXAMPLES, example);
+  const secrets = ['--secrets-file', SECRETS];
   return {
     build: () => buildExample(example),
     deploy: () => upload(cwd, 'bunx', [...DEPLOY, ...secrets]),
@@ -131,7 +150,12 @@ const exampleProject = (example: string, path: string, secrets: readonly string[
       inherit('bun', ['x', 'vp', 'build', '--mode', 'preview'], cwd);
       return upload(cwd, 'bunx', ['cf', 'previews', 'deploy', '--prebuilt', '--mode', 'preview', ...secrets]);
     },
-    check: async (url) => await checkService(url, path),
+    check: async (url) => {
+      await checkService(url, path);
+      const secret = (JSON.parse(readFileSync(SECRETS, 'utf-8')) as Record<string, string>)[key] ?? '';
+      assert.match(await callTool(url, secret, tool, input), answer);
+      console.info(`${url} answered ${tool} to an agent with an API key.`);
+    },
   };
 };
 
@@ -142,8 +166,26 @@ const PROJECTS: Readonly<Record<string, CloudProject>> = {
     preview: () => upload(STARTER, 'bun', ['run', 'deploy:preview']),
     check: checkApp,
   },
-  orders: exampleProject('orders', '/v1/orders', ['--secrets-file', SECRETS]),
-  shipping: exampleProject('shipping', '/v1/quotes'),
+  clinic: exampleProject('clinic', {
+    path: '/v1/patients',
+    key: 'CLINIC_API_KEY',
+    tool: 'register_patient',
+    // Invented, as everything the examples hold.
+    input: {
+      document: { documentType: 'CC', documentNumber: '1020304050' },
+      given: ['Ana'],
+      family: ['Rojas'],
+      birthDate: '1990-04-02',
+    },
+    answer: /patient-[0-9a-z]{26}/,
+  }),
+  payer: exampleProject('payer', {
+    path: '/v1/authorizations',
+    key: 'PAYER_API_KEY',
+    tool: 'lookup_affiliation',
+    input: { documentType: 'CC', documentNumber: '1020304050' },
+    answer: /EPS Ejemplo/,
+  }),
 };
 
 const [command, name = ''] = process.argv.slice(2);

@@ -5,8 +5,9 @@ import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vite-plus/test';
 
 import { clientOf } from '../../src/client';
+import { known } from '../ids';
 
-const greetings = Array.from({ length: 5 }, (_, index) => ({ id: `greeting_${5 - index}` }));
+const greetings = Array.from({ length: 5 }, (_, index) => ({ id: known.greeting(5 - index) }));
 
 /** A list service over `greetings`, newest first, that records the query of every request. */
 const listService =
@@ -62,13 +63,17 @@ describe('infiniteQueryOptions', () => {
     }
     const loaded = observer.getCurrentResult().data as unknown as { pages: { data: { id: string }[] }[] };
     expect(loaded.pages.flatMap((page) => page.data.map(({ id }) => id))).toEqual([
-      'greeting_5',
-      'greeting_4',
-      'greeting_3',
-      'greeting_2',
-      'greeting_1',
+      known.greeting(5),
+      known.greeting(4),
+      known.greeting(3),
+      known.greeting(2),
+      known.greeting(1),
     ]);
-    expect(asked.map((query) => query.get('startingAfter'))).toEqual([null, 'greeting_4', 'greeting_2']);
+    expect(asked.map((query) => query.get('startingAfter'))).toEqual([
+      null,
+      known.greeting(4),
+      known.greeting(2),
+    ]);
   });
 });
 

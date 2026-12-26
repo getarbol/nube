@@ -13,6 +13,7 @@ import { defineErrors } from '../../src/core/errors/errors';
 import type { BackgroundContext } from '../../src/core/observability/telemetry';
 import { mcp } from '../../src/mcp';
 import { createTestHandler } from '../../src/testing';
+import { known, NoteId } from '../ids';
 
 const ORIGIN = 'https://notes.example.test';
 const USE = 'notes:mcp:use';
@@ -104,7 +105,7 @@ const application = () => {
       title: 'Delete a note',
       description: 'Delete one note.',
       effect: 'delete',
-      input: t.Object({ noteId: t.String() }, { additionalProperties: false }),
+      input: t.Object({ noteId: NoteId.schema }, { additionalProperties: false }),
       output: t.Object({ deleted: t.Boolean() }, { additionalProperties: false }),
       mcp: { name: 'delete_note', idempotent: true },
     },
@@ -122,8 +123,8 @@ const application = () => {
       description: 'Read one note.',
       effect: 'read',
       errors: ['NOTE_NOT_FOUND'],
-      input: t.Object({ noteId: t.String() }, { additionalProperties: false }),
-      output: t.Object({ noteId: t.String() }, { additionalProperties: false }),
+      input: t.Object({ noteId: NoteId.schema }, { additionalProperties: false }),
+      output: t.Object({ noteId: NoteId.schema }, { additionalProperties: false }),
       mcp: { name: 'get_note', idempotent: true },
     },
     async () => err(errors.NOTE_NOT_FOUND.create())
@@ -354,7 +355,7 @@ describe('MCP admission', () => {
   });
 
   it("answers an operation's failure as a tool error with its code", async () => {
-    const { result } = await send('tools/call', { name: 'get_note', arguments: { noteId: 'note_9' } });
+    const { result } = await send('tools/call', { name: 'get_note', arguments: { noteId: known.note(9) } });
     const tool = result as ToolResult;
     expect(tool.isError).toBe(true);
     expect(JSON.parse(tool.content[0]?.text ?? 'null')).toMatchObject({ code: 'NOTE_NOT_FOUND' });
@@ -362,7 +363,7 @@ describe('MCP admission', () => {
 
   it('refuses a tool the caller cannot see as it refuses one that does not exist', async () => {
     runs.deleteNote.mockClear();
-    const hidden = await send('tools/call', { name: 'delete_note', arguments: { noteId: 'note_1' } });
+    const hidden = await send('tools/call', { name: 'delete_note', arguments: { noteId: known.note(1) } });
     const hiddenRecords = records;
     const missing = await send('tools/call', { name: 'shred_everything', arguments: {} });
     expect(hidden.result).toBeUndefined();

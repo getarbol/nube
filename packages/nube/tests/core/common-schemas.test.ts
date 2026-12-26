@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vite-plus/test';
 import { defineId, Deleted, Nullable, ok, PostalAddress, Result, t, Uuid } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';
 import { defineErrors } from '../../src/core/errors/errors';
+import { NoteId } from '../ids';
 
-const NoteId = defineId('note');
 const CarePlanId = defineId('care_plan');
 
 describe('Deleted', () => {

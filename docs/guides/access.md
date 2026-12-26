@@ -47,14 +47,14 @@ Your own code is an object with `{ evaluate, search }`, such as one that reads a
 import { defineHandler, t } from '@arbol-ai/nube';
 
 import { Scope } from '#auth';
-import { Project } from '#lib/projects';
+import { Project, ProjectId } from '#lib/projects';
 
 export default defineHandler({
   description: 'Rename a project.',
   permissions: [Scope.PROJECTS_WRITE],
   access: { action: 'edit', resource: 'project', id: 'projectId' },
   input: {
-    projectId: t.String({ description: 'The project.' }),
+    projectId: ProjectId.schema,
     name: t.String({ description: 'Its new name.' }),
   },
   output: Project,
@@ -225,6 +225,7 @@ export default defineHandler({
   access: { action: 'share', resource: 'project', id: 'projectId' },
   input: {
     projectId: ProjectId.schema,
+    // The identity provider made this id, so its text is not ours to describe.
     userId: t.String({ description: 'The colleague.' }),
     role: t.Enum(['project-editor', 'project-viewer'], { description: 'What they may do.' }),
   },

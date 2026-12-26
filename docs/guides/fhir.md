@@ -202,13 +202,13 @@ Keep the resource whole in a JSON column, beside the few columns you search by:
 
 ```ts
 import type { Patient } from '@arbol-ai/nube/fhir';
-import { index, jsonb, primaryKey, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, jsonb, primaryKey, snakeCase, varchar } from 'drizzle-orm/pg-core';
 
 export const patients = snakeCase.table(
   'patients',
   {
     organizationId: varchar({ length: 255 }).notNull(),
-    id: uuid().notNull(),
+    id: varchar({ length: 64 }).notNull(),
     documentType: varchar({ length: 3 }).notNull(),
     documentNumber: varchar({ length: 20 }).notNull(),
     resource: jsonb().$type<Patient>().notNull(),
@@ -224,7 +224,7 @@ export const patients = snakeCase.table(
 );
 ```
 
-A FHIR `id` takes letters, digits, `-` and `.`: write `PatientId.toUuid(id)`. Check what an older version wrote with `readSchema(Patient, row.resource)`.
+The id of the row is the `id` of the resource, [`PatientId.create()`](ids.md#a-fhir-resource). Check what an older version wrote with `readSchema(Patient, row.resource)`.
 
 A date inside a resource is text, because FHIR lets it be a year alone: `1985`. Everywhere else it is [`Temporal`](schemas-and-validation.md#dates).
 

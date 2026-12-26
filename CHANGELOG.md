@@ -299,7 +299,7 @@ secret, a service's answer or a webhook's event that its schema does not describ
 Added, an error's `dataSchema` takes its fields alone, as `input` and `output` do: `dataSchema: { issues: FieldIssues }`.
 
 Added, `problemTypes` in `nube.config.ts`: what the `type` of a problem starts with, such as the page that documents your errors.
-A service that moves from Maximus keeps the addresses its installed clients know its failures by. See
+A service whose installed clients already know its failures by other addresses keeps them. See
 [The address of a problem](docs/reference/wire-formats.md#the-address-of-a-problem).
 
 Added, a handler says what exists and who has a role on it, to WorkOS or to whoever decides in `access.ts`: `access.register`,
@@ -794,9 +794,7 @@ and its documents stay the API's. See [Receive and send webhooks](docs/guides/we
 
 ## 1.0.0 - 2026-12-23
 
-Nube, Spanish for "cloud", is what new services start with. It grew out of Maximus 10.3.0: `@arbol-ai/nube` and
-`create-nube` start at 1.0.0. `@arbol-ai/maximus` keeps being maintained, and a service moves when it suits its owner:
-[Move a service from Maximus](docs/guides/from-maximus.md) has the steps, and the breaking changes below every detail.
+Nube, Spanish for "cloud", is what a service starts with: `@arbol-ai/nube` and `create-nube`, both at 1.0.0.
 
 Added, wildcard grants: `notebook:*` covers every scope of a namespace and `notebook:notes:*` every scope of a
 resource, wherever a caller's scopes are checked. `scopeGroups` in `workosAuth` lets one permission, such as
@@ -832,7 +830,7 @@ CORS and key caching are off by default.
 Breaking, one configuration file:
 
 - `nube.config.ts` configures the whole project: `export default defineConfig({ … })`, with `defineConfig` from
-  `@arbol-ai/nube/config`. It takes the options of the Vite plugin `maximus()`, and anything the project adds to Vite+ under `vite`.
+  `@arbol-ai/nube/config`. It takes the options of the Vite plugin, and anything the project adds to Vite+ under `vite`.
   `vite.config.ts` keeps one line, `export { default } from './nube.config';`, because Vite+ looks for its
   configuration under that name. The plugin and the `/vite` entry are removed: move the options over,
   and drop `cloudflare()`, `react()`, `fmt`, `lint` and `staged`, which `defineConfig` brings. `storeSecret` and
@@ -995,30 +993,6 @@ Security:
 - A task's result, over HTTP and MCP, is answered only while the caller's token still grants the task's own
   operation. The task routes accepted any scope of any task operation.
 - The web starter's `Strict-Transport-Security` no longer covers the subdomains of the project's domain.
-
-Renamed, migrate as follows:
-
-- Replace the dependency `@arbol-ai/maximus` with `@arbol-ai/nube` and every import of `@arbol-ai/maximus` or
-  `@arbol-ai/maximus/<entry>` with `@arbol-ai/nube` or `@arbol-ai/nube/<entry>`. New projects start with
-  `bun create nube`.
-- The CLI is `nube` (`nube prepare`, `nube check`, `nube init`, …). Exported names that said `Maximus` say `Nube`, such as `NubeRegister`.
-- The generated folder is `.nube/`: delete `.maximus/` and replace it with `.nube/` in `.gitignore`. The
-  environment variables are `NUBE_DEBUG` and `NUBE_SKIP_SKILLS`.
-- The oxlint plugin and its rules are `nube` and `nube/...` (`nube/return-failure`, `nube/tenant-filter`, …), and
-  its settings are `settings: { nube: { tenantTables } }`; rename any rule override or disable comment.
-- Log lines are `nube.*` and span attributes `nube.surface` and `nube.outcome`: update log queries, dashboards
-  and alerts. A standard failure's problem `type` is `urn:nube:problem:nube:<code>` and a project's is
-  `urn:nube:problem:<owner>:<code>`, instead of `urn:maximus:problem:...`.
-- The task store is the Durable Object class `NubeTasks` behind the binding `NUBE_TASKS`. A deployed Worker that
-  bound `MAXIMUS_TASKS` to `MaximusTasks` keeps its namespace by declaring the rename in `exports`.
-  [Drain old tasks first](docs/guides/durable-objects.md#upgrade-a-task-store). Records with legacy
-  ownership conditions stay private and cannot be read or cancelled through the new contract. Use
-  `NubeTasks: exports.durableObject({ storage: 'sqlite' })` and
-  `MaximusTasks: exports.durableObject({ state: 'renamed', renamedTo: 'NubeTasks' })`, with
-  `NUBE_TASKS: bindings.durableObject({ worker: NAME, exportName: 'NubeTasks' })` in `env`. The meter's Queue
-  binding is `NUBE_USAGE`; the queues keep their names, `<name>-usage` and `<name>-usage-dlq`.
-- The skills are `.agents/skills/nube/` and `nube-contributing`: `npx skills add getarbol/nube --skill nube`,
-  and remove the old `maximus` skill links from `.agents/skills`, `.claude/skills` and `.codex/skills`.
 
 Nube no longer bundles an identity provider, a web framework or a database layer. A Worker verifies standard OAuth 2.0
 access tokens from the issuer the project names, and a web app is a plain Vite single-page app that
@@ -1504,7 +1478,3 @@ Changed:
   `vp install`, which follows the committed lockfile.
 - `@arbol-ai/nube` takes caret ranges of its dependencies instead of exact versions. Its `postinstall` still links the skill when the package manager
   runs it; npm 12, pnpm and Bun run it once the project allows it.
-
-## Earlier releases
-
-Releases up to 10.3.0 are those of Maximus, in its own repository. This changelog starts with Nube.

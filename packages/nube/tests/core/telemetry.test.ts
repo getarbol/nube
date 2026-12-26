@@ -11,6 +11,7 @@ import { ProjectError } from '../../src/core/internal/checks';
 import { observeThrough, logAdmission } from '../../src/core/observability/telemetry';
 import type { NativeRuntime } from '../../src/core/observability/telemetry';
 import { refuseMismatch } from '../../src/core/schemas/issues';
+import { known } from '../ids';
 
 const REQUEST_ID = '0b6c1f9e-3d2a-4c8b-9f1e-2a7d5c4b3e10';
 const TRACE_PARENT = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
@@ -56,15 +57,15 @@ afterEach(() => {
 
 describe('describeError', () => {
   it('keeps built-in and known names, never the message', () => {
-    expect(describeError(new TypeError('note_42 is private')).name).toBe('TypeError');
+    expect(describeError(new TypeError(`${known.note(42)} is private`)).name).toBe('TypeError');
     expect(describeError(new Error('secret')).name).toBe('Error');
     // An error class is code, unlike a name set to something else.
     expect(describeError(new CarrierError('token abc')).name).toBe('CarrierError');
-    const renamed = Object.assign(new Error('refused'), { name: 'note_42' });
+    const renamed = Object.assign(new Error('refused'), { name: known.note(42) });
     expect(describeError(renamed).name).toBe('UnknownError');
-    expect(describeError(renamed, ['note_42']).name).toBe('note_42');
+    expect(describeError(renamed, [known.note(42)]).name).toBe(known.note(42));
     expect(describeError('thrown text')).toEqual({ name: 'NonError' });
-    expect(JSON.stringify(describeError(new RangeError('note_42')))).not.toContain('note_42');
+    expect(JSON.stringify(describeError(new RangeError(known.note(42))))).not.toContain(known.note(42));
   });
 
   it('names up to three causes and counts the issues of a schema refusal', () => {
@@ -229,6 +230,6 @@ describe('durableCorrelation', () => {
         requestId: REQUEST_ID,
       }
     );
-    expect(() => durableCorrelation('note_42')).toThrow(TypeError);
+    expect(() => durableCorrelation(known.note(42))).toThrow(TypeError);
   });
 });

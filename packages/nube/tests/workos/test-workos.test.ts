@@ -12,6 +12,7 @@ import { createTestHandler, createTestWorkos } from '../../src/testing';
 import type { TestWorkosOptions } from '../../src/testing';
 import { ConnectionId, workosPolicy, workosAuth, workosLogins } from '../../src/workos';
 import type { WorkosAuthSettings } from '../../src/workos';
+import { known, ProjectId } from '../ids';
 
 type Env = ReturnType<typeof createTestWorkos>['env'];
 const ORIGIN = 'https://orders.example.test';
@@ -68,7 +69,7 @@ const getProject = defineHandler({
   description: 'Say what the caller may do to a project, and who reads it.',
   permissions: false,
   access: { action: 'read', resource: 'project', id: 'projectId' },
-  input: { projectId: t.String() },
+  input: { projectId: ProjectId.schema },
   output: { actions: t.String(), readers: t.String(), mayInvite: t.Boolean() },
   async handler({ input: { projectId }, principal, access }) {
     const people = await access.listPeople('project', projectId, 'read');
@@ -338,7 +339,7 @@ describe('the access of createTestWorkos', () => {
     'project-editor': ['project:read', 'project:edit'],
     'project-viewer': ['project:read'],
   };
-  const openProject = async (token: string, projectId = 'p1') =>
+  const openProject = async (token: string, projectId = known.project(1)) =>
     await call(token, `/v1/projects/${projectId}`);
 
   it('has as many people as a test names, each with what they were given', async () => {
@@ -346,10 +347,16 @@ describe('the access of createTestWorkos', () => {
     const eva = workos.sessionOf('user_EVA', { role: 'administrator' });
     const ana = workos.sessionOf('user_ANA');
     const luis = workos.sessionOf('user_LUIS');
-    workos.register('workspace', 'w1');
-    workos.register('project', 'p1', { parent: { type: 'workspace', id: 'w1' }, name: 'Atlas' });
-    workos.grant('project', 'p1', { user: 'user_ANA', role: 'project-editor' });
-    workos.grant('project', 'p1', { group: workos.group('Sales', ['user_LUIS']), role: 'project-viewer' });
+    workos.register('workspace', known.workspace(1));
+    workos.register('project', known.project(1), {
+      parent: { type: 'workspace', id: known.workspace(1) },
+      name: 'Atlas',
+    });
+    workos.grant('project', known.project(1), { user: 'user_ANA', role: 'project-editor' });
+    workos.grant('project', known.project(1), {
+      group: workos.group('Sales', ['user_LUIS']),
+      role: 'project-viewer',
+    });
 
     const readers = 'user_EVA, user_ANA project-editor, user_LUIS project-viewer Sales';
     const seen = await openProject(ana);
@@ -361,20 +368,20 @@ describe('the access of createTestWorkos', () => {
     // Whoever has the role in the whole organization may do it to all that is in it.
     expect(await openProject(eva)).toMatchObject({ actions: 'read edit', mayInvite: true });
     expect(await openProject(workos.sessionOf('user_ZOE'))).toBe('403 FORBIDDEN');
-    expect(await openProject(ana, 'p2')).toBe('403 FORBIDDEN');
+    expect(await openProject(ana, known.project(2))).toBe('403 FORBIDDEN');
   });
 
   it('keeps what a person was given when their session is read again, and changes a role that is said again', async () => {
     holding({ roles });
-    workos.register('project', 'p1');
-    workos.grant('project', 'p1', { user: 'user_ANA', role: 'project-editor' });
+    workos.register('project', known.project(1));
+    workos.grant('project', known.project(1), { user: 'user_ANA', role: 'project-editor' });
     workos.sessionOf('user_ANA', { role: 'administrator' });
     expect(await openProject(workos.sessionOf('user_ANA'))).toMatchObject({
       actions: 'read edit',
       mayInvite: true,
     });
 
-    workos.grant('project', 'p1', { user: 'user_ANA', role: 'project-viewer' });
+    workos.grant('project', known.project(1), { user: 'user_ANA', role: 'project-viewer' });
     expect(await openProject(workos.sessionOf('user_ANA', { role: 'member' }))).toMatchObject({
       actions: 'read',
       mayInvite: false,
@@ -384,20 +391,20 @@ describe('the access of createTestWorkos', () => {
   it('moves a resource that is registered again, with all it holds', async () => {
     holding({ roles: { ...roles, 'workspace-reader': ['project:read'] } });
     const ana = workos.sessionOf('user_ANA');
-    for (const id of ['w1', 'w2']) {
+    for (const id of [known.workspace(1), known.workspace(2)]) {
       workos.register('workspace', id);
     }
-    workos.grant('workspace', 'w2', { user: 'user_ANA', role: 'workspace-reader' });
-    workos.register('project', 'p1', { parent: { type: 'workspace', id: 'w1' } });
+    workos.grant('workspace', known.workspace(2), { user: 'user_ANA', role: 'workspace-reader' });
+    workos.register('project', known.project(1), { parent: { type: 'workspace', id: known.workspace(1) } });
     expect(await openProject(ana)).toBe('403 FORBIDDEN');
-    workos.register('project', 'p1', { parent: { type: 'workspace', id: 'w2' } });
+    workos.register('project', known.project(1), { parent: { type: 'workspace', id: known.workspace(2) } });
     expect(await openProject(ana)).toMatchObject({ actions: 'read' });
   });
 
   it('keeps the people and the resources of each organization apart, in the same WorkOS', async () => {
     holding({ roles });
-    workos.register('project', 'p1');
-    workos.grant('project', 'p1', { user: 'user_ANA', role: 'project-editor' });
+    workos.register('project', known.project(1));
+    workos.grant('project', known.project(1), { user: 'user_ANA', role: 'project-editor' });
     expect(await openProject(workos.sessionOf('user_ANA'))).toMatchObject({ actions: 'read edit' });
     const elsewhere = workos.sessionOf('user_ANA', { organizationId: 'org_OTHER' });
     expect(await call(elsewhere)).toMatchObject({
@@ -416,39 +423,44 @@ describe('the access of createTestWorkos', () => {
     ['a role nobody stated', 'state in roles', () => workos.sessionOf('user_ANA', { role: 'owner' })],
     [
       'a resource nobody registered',
-      'no project p1',
-      () => workos.grant('project', 'p1', { user: 'user_ANA', role: 'member' }),
+      `no project ${known.project(1)}`,
+      () => workos.grant('project', known.project(1), { user: 'user_ANA', role: 'member' }),
     ],
     [
       'a parent nobody registered',
-      'project p1 in workspace w1',
-      () => workos.register('project', 'p1', { parent: { type: 'workspace', id: 'w1' } }),
+      `project ${known.project(1)} in workspace ${known.workspace(1)}`,
+      () =>
+        workos.register('project', known.project(1), {
+          parent: { type: 'workspace', id: known.workspace(1) },
+        }),
     ],
     [
       'a role of one type of resource given on another',
       'project-editor is for resources of the type project',
       () => {
         holding({ roles });
-        workos.register('workspace', 'w1');
-        workos.register('project', 'p1', { parent: { type: 'workspace', id: 'w1' } });
-        workos.grant('project', 'p1', { user: 'user_ANA', role: 'project-editor' });
-        workos.grant('workspace', 'w1', { user: 'user_ANA', role: 'project-editor' });
+        workos.register('workspace', known.workspace(1));
+        workos.register('project', known.project(1), {
+          parent: { type: 'workspace', id: known.workspace(1) },
+        });
+        workos.grant('project', known.project(1), { user: 'user_ANA', role: 'project-editor' });
+        workos.grant('workspace', known.workspace(1), { user: 'user_ANA', role: 'project-editor' });
       },
     ],
     [
       'a role of the organization given on a project',
       'member is for resources of the type organization',
       () => {
-        workos.register('project', 'p1');
-        workos.grant('project', 'p1', { user: 'user_ANA', role: 'member' });
+        workos.register('project', known.project(1));
+        workos.grant('project', known.project(1), { user: 'user_ANA', role: 'member' });
       },
     ],
     [
       'a group nobody made',
       'no group Sales',
       () => {
-        workos.register('project', 'p1');
-        workos.grant('project', 'p1', { group: 'Sales', role: 'member' });
+        workos.register('project', known.project(1));
+        workos.grant('project', known.project(1), { group: 'Sales', role: 'member' });
       },
     ],
   ])('says what is wrong with %s', (_mistake, why, make) => {

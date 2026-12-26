@@ -233,8 +233,6 @@ exports: { NubeTasks: exports.durableObject({ storage: 'sqlite' }) },
 env: { NUBE_TASKS: bindings.durableObject({ worker: NAME, exportName: 'NubeTasks' }) },
 ```
 
-A deployment that already keeps tasks of Maximus [upgrades its store](durable-objects.md#upgrade-a-task-store) first.
-
 A client that declares the Tasks extension reads the task with `tasks/get`, or follows up to 32 of them with
 `subscriptions/listen` and their `taskIds`. A task is read only by the organization and the actor that started it. The
 [Tasks extension](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks)

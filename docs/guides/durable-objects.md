@@ -235,35 +235,3 @@ env: { SCHEDULES: bindings.durableObject({ worker: NAME, exportName: 'BookingSch
 
 `exports.durableObject({ state: 'deleted' })` retires the namespace of a class removed from the code.
 Deploy each migration together with the code that matches it.
-
-## Upgrade a task store
-
-A new Worker needs only the live `NubeTasks` export and the `NUBE_TASKS` binding. For a Worker
-that already owns a SQLite `MaximusTasks` namespace, preserve the Worker name and the application
-namespace. Inventory consumers and record the deployed configuration before changing it.
-
-1. Stop accepting new asynchronous work on the old deployment, let running tasks finish and let
-   callers retrieve their results before the switch. A class rename preserves storage. It cannot
-   translate old authorization rules or restore in-memory inputs. Records that require the old
-   credential, connection or RPC owner checks remain inaccessible through Nube.
-2. In that Worker's configuration, import `bindings` and `exports` from `cf/config`. Keep unrelated
-   bindings and exports. Here `NAME` is the existing Worker name. Declare both sides of the rename
-   together and point the new binding at the new class.
-
-```ts
-// nube.config.ts for the existing Worker
-exports: {
-  NubeTasks: exports.durableObject({ storage: 'sqlite' }),
-  MaximusTasks: exports.durableObject({ state: 'renamed', renamedTo: 'NubeTasks' }),
-},
-env: { NUBE_TASKS: bindings.durableObject({ worker: NAME, exportName: 'NubeTasks' }) },
-```
-
-3. Inspect the prebuilt configuration with `cf deploy --prebuilt --mode production --dry-run`.
-   Rehearse on a separate Worker with its own test namespace. Follow Cloudflare's
-   [class rename procedure](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/)
-   for the rollout and any aliases needed during the switch. Coordinate other Workers that bind
-   the class. Never delete the old namespace or copy this rename to fresh deployments.
-4. Check the namespace identity after the migration. Create and retrieve a synthetic task as
-   its owner, confirm a second actor cannot read it, then resume traffic. A dry run cannot
-   confirm namespace continuity. Rolling back the bundle alone does not undo a migration.

@@ -159,11 +159,12 @@ export const generateRoute = (directory: string, method: string, path: string, t
     existsSync(join(root, folder)) || !(segments.at(-1)?.startsWith('$') || isUnderMember(segments));
   const call = `${verb.toUpperCase()} ${API_BASE_PATH}${servedPath}`;
   const exposure = tool ? `${call}, also the MCP tool ${tool}` : call;
-  const { uses, lines, library } = sketchRoute(root, segments, verb);
+  const { uses, lines, imports = [], library } = sketchRoute(root, segments, verb);
   const text = [
     `import { ${['defineHandler', ...uses].join(', ')} } from '@arbol-ai/nube';`,
     '',
-    ...(library ? [`import { ${library.names.join(', ')} } from '#lib/${library.module}';`, ''] : []),
+    ...imports.map(({ module, names }) => `import { ${names.join(', ')} } from '#lib/${module}';`),
+    ...(imports.length > 0 ? [''] : []),
     ...jsDoc(`${exposure}: what it answers, in a few words.`),
     'export default defineHandler({',
     ...textField('  ', 'description', `Write one sentence that tells callers what ${call} does.`),
@@ -173,7 +174,7 @@ export const generateRoute = (directory: string, method: string, path: string, t
     '',
   ].join('\n');
   const file = writeModule(root, isFolder ? join(folder, `index.${verb}.ts`) : `${folder}.${verb}.ts`, text);
-  const resource = library?.text && writeModule(root, join('lib', `${library.module}.ts`), library.text);
+  const resource = library && writeModule(root, join('lib', `${library.module}.ts`), library.text);
   const httpMethod = verb.toUpperCase() as HttpMethod;
   const serves: RouteSurfaces = {
     http: call,

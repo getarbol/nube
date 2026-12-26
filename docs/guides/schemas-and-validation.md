@@ -167,8 +167,8 @@ Workers have it since the compatibility date `2026-12-01`. For an earlier one, N
 A schema with a `$id` is one component of the OpenAPI document, and only those an operation uses are in it. A shared schema of Nube is the same component,
 word for word, in every service: a document that joins several can keep one `Patient`. What one field adds, such as its own description, goes beside the `$ref`.
 
-`Nullable(schema)` also admits `null`, for a field that is always answered and may hold nothing. The schema's description is
-the field's.
+A field that may hold nothing is `t.Optional`, and left out. When why it is missing matters, it has a code of its own, such as
+`not_reported`. `Nullable(schema)` also admits `null`, for the JSON of another system whose shape is not yours to choose.
 
 ## Choices
 
@@ -176,7 +176,7 @@ the field's.
 | ---------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | A value out of a few         | `t.Enum(['open', 'done'], { $id: 'NoteStatus' })`                 | One `enum` with its type, and one name for it in every generated client    |
 | One object of several        | `t.Union([TextPart, FilePart])`, each with its `$id` and a `type` | `oneOf`, with the `discriminator` that says which component each `type` is |
-| A value, or nothing          | `Nullable(NoteStatus)`                                            | `anyOf` of the two                                                         |
+| A value, or nothing          | `t.Optional(NoteStatus)`                                          | A field that is left out, never `null`                                     |
 | An object with all of others | `t.Object({ ...Note.properties, body: t.String() })`              | One object, which is easier to read than `allOf`                           |
 
 The field that tells the objects of a union apart holds another `t.Literal` in each, and is required in all. A wrong value is then refused with what is
@@ -187,17 +187,12 @@ wrong in the object it was meant to be, and not with what is wrong in every one.
 A chat with an assistant, a WhatsApp thread and a call are the same two objects, so a page and an agent read them alike:
 
 ```ts
-import { defineId, List, ListQuery, Message, t } from '@arbol-ai/nube/schemas';
-
-export const MessageId = defineId('message');
-export const ConversationId = defineId('conversation');
+import { ConversationId, List, ListQuery, Message, MessageId, t } from '@arbol-ai/nube/schemas';
 
 /** A message of WhatsApp, which also says whether it arrived. */
 export const ThreadMessage = t.Object(
   {
     ...Message.properties,
-    id: MessageId.schema,
-    conversationId: ConversationId.schema,
     deliveryStatus: t.Enum(['sent', 'delivered', 'read', 'failed'], { description: 'How far it got.' }),
   },
   { $id: 'ThreadMessage' }
@@ -208,6 +203,8 @@ export const output = List(ThreadMessage);
 
 - `role` and `parts` are those of a `UIMessage` of the [AI SDK](https://ai-sdk.dev/docs/reference/ai-sdk-core/ui-message), so its hooks take the answer as it is.
   `user` is who came to the service, such as a patient, and `assistant` who answers for it: `authorKind` says whether that was a person or an agent.
+- A database that keeps UUIDs keeps them: `ConversationId.fromUuid(row.id)` is what the API answers, and `toUuid` reads it back.
+- What does not exist yet is left out: a conversation has `endedAt` once its `status` is `closed`.
 - A conversation does not carry its messages: they are a list of their own, which pages like every other.
 - The transcript of a call is its messages. A visit to a doctor is no conversation: it is an `Encounter` of [FHIR](fhir.md), and may have one.
 

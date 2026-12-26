@@ -25,7 +25,7 @@ export default defineHandler({
       throw errors.NOTE_NOT_FOUND();
     }
     const bytes = await body.read();
-    const key = `${auth.organizationId}/${crypto.randomUUID()}`;
+    const key = `${auth.organizationId}/${NoteFileId.create()}`;
     await env.ATTACHMENTS.put(key, bytes, { httpMetadata: { contentType: input.contentType } });
     return await addFile(auth.organizationId, input.noteId, key);
   },

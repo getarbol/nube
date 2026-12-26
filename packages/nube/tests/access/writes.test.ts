@@ -11,6 +11,7 @@ import type { AccessCheckOf } from '../../src/core/execution/access-check';
 import { accessOf } from '../../src/core/execution/access-check';
 import { delay } from '../../src/core/internal/wait';
 import { createTestHandler } from '../../src/testing';
+import { known } from '../ids';
 
 type Provider = Required<PolicyProvider<unknown>>;
 const provider = {
@@ -50,20 +51,20 @@ const callerOf = (actorKind: 'user' | 'service' = 'user') => ({
 /** What a handler holds as `access` in a request of that caller. */
 const asked = (caller = callerOf()) => accessOf(policy as PolicyConfig, caller);
 
-const project = { type: 'project', id: 'project_1' };
-const workspace = { type: 'workspace', id: 'workspace_1' };
+const project = { type: 'project', id: known.project(1) };
+const workspace = { type: 'workspace', id: known.workspace(1) };
 const organization = { type: 'organization', id: 'org_acme' };
 /** The first argument of each call a method of the provider received. */
 const told = (method: keyof typeof provider) => provider[method].mock.calls.map(([request]) => request);
 
 it('tells the provider what exists, where it is and who has a role on it', async () => {
   const said = asked();
-  await said.register('workspace', 'workspace_1');
-  await said.register('project', 'project_1', { parent: workspace, name: 'Atlas' });
-  await said.grant('project', 'project_1', { user: 'user_luis', role: 'project-editor' });
-  await said.grant('project', 'project_1', { group: 'group_sales', role: 'project-viewer' });
-  await said.revoke('project', 'project_1', { user: 'user_luis' });
-  await said.unregister('project', 'project_1');
+  await said.register('workspace', known.workspace(1));
+  await said.register('project', known.project(1), { parent: workspace, name: 'Atlas' });
+  await said.grant('project', known.project(1), { user: 'user_luis', role: 'project-editor' });
+  await said.grant('project', known.project(1), { group: 'group_sales', role: 'project-viewer' });
+  await said.revoke('project', known.project(1), { user: 'user_luis' });
+  await said.unregister('project', known.project(1));
   const parents = {
     workspace: ['organization'],
     project: ['workspace'],
@@ -91,13 +92,13 @@ it('lists what is directly in the organization of a type that may be, and guesse
   const listing = asked();
   await listing.list('read', 'workspace');
   await listing.list('read', 'folder');
-  await listing.list('read', 'folder', { type: 'folder', id: 'folder_1' });
+  await listing.list('read', 'folder', { type: 'folder', id: known.folder(1) });
   await listing.list('read', 'project');
   await listing.list('read', 'note');
   expect(provider.search.mock.calls.map(([{ resource }]) => resource.parent)).toEqual([
     organization,
     organization,
-    { type: 'folder', id: 'folder_1' },
+    { type: 'folder', id: known.folder(1) },
     undefined,
     undefined,
   ]);
@@ -105,18 +106,18 @@ it('lists what is directly in the organization of a type that may be, and guesse
 
 it('asks again whatever it had asked before a write, done or not', async () => {
   const handler = asked();
-  await handler.check('edit', 'project', 'project_1');
-  await handler.check('edit', 'project', 'project_1');
+  await handler.check('edit', 'project', known.project(1));
+  await handler.check('edit', 'project', known.project(1));
   expect(provider.evaluate).toHaveBeenCalledTimes(1);
   provider.evaluate.mockResolvedValue(false);
-  await handler.revoke('project', 'project_1', { user: 'user_ana' });
-  expect(await handler.check('edit', 'project', 'project_1')).toBe(false);
+  await handler.revoke('project', known.project(1), { user: 'user_ana' });
+  expect(await handler.check('edit', 'project', known.project(1))).toBe(false);
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   provider.evaluate.mockResolvedValue(true);
   provider.grant.mockRejectedValueOnce(new Error('no answer, which may have been done'));
-  const granted = handler.grant('project', 'project_1', { user: 'user_ana', role: 'project-editor' });
+  const granted = handler.grant('project', known.project(1), { user: 'user_ana', role: 'project-editor' });
   await expect(granted).rejects.toThrow('was not answered');
-  expect(await handler.check('edit', 'project', 'project_1')).toBe(true);
+  expect(await handler.check('edit', 'project', known.project(1))).toBe(true);
 });
 
 it('writes six at a time, however many it is told at once, and one that fails holds none', async () => {
@@ -136,7 +137,7 @@ it('writes six at a time, however many it is told at once, and one that fails ho
   const said = asked();
   const people = Array.from({ length: 20 }, (_, index) => `user_${index}`);
   const shares = await Promise.allSettled(
-    people.map((user) => said.grant('project', 'project_1', { user, role: 'project-viewer' }))
+    people.map((user) => said.grant('project', known.project(1), { user, role: 'project-viewer' }))
   );
   expect(most).toBe(6);
   expect(people.filter((_, index) => shares[index]?.status === 'rejected')).toEqual(['user_3']);
@@ -145,12 +146,12 @@ it('writes six at a time, however many it is told at once, and one that fails ho
 it('fails the call when a write has no answer, in a log that names no id', async () => {
   const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const failures = [
-    () => provider.grant.mockRejectedValueOnce(new Error('user_luis of project_1')),
+    () => provider.grant.mockRejectedValueOnce(new Error(`user_luis of ${known.project(1)}`)),
     () => provider.grant.mockResolvedValueOnce(undefined as never),
   ];
   for (const fail of failures) {
     fail();
-    const granted = asked().grant('project', 'project_1', { user: 'user_luis', role: 'project-editor' });
+    const granted = asked().grant('project', known.project(1), { user: 'user_luis', role: 'project-editor' });
     // oxlint-disable-next-line no-await-in-loop -- each failure belongs to one write.
     await expect(granted).rejects.toMatchObject({ failure: { code: 'UPSTREAM_UNAVAILABLE' } });
   }
@@ -170,16 +171,16 @@ it('refuses, before anybody is asked, what no policy service could hold', async 
     [said.unregister('project', ''), 'access.unregister takes the id of a project'],
     [
       // The role came from a caller, so the message does not repeat it.
-      said.grant('project', 'project_1', { user: 'user_luis', role: 'admin' }),
+      said.grant('project', known.project(1), { user: 'user_luis', role: 'admin' }),
       'policy.ts declares no such role of project.',
     ],
-    [said.grant('note', 'note_1', { user: 'user_luis', role: 'x' }), 'declares no such role of note.'],
-    [said.register('invoice', 'invoice_1'), 'policy.ts declares no invoice.'],
+    [said.grant('note', known.note(1), { user: 'user_luis', role: 'x' }), 'declares no such role of note.'],
+    [said.register('invoice', known.invoice(1)), 'policy.ts declares no invoice.'],
     [
-      machine.grant('project', 'project_1', { user: 'user_ana', role: 'project-owner' }),
+      machine.grant('project', known.project(1), { user: 'user_ana', role: 'project-owner' }),
       "declare actorKinds: ['user']",
     ],
-    [undeclared.revoke('project', 'project_1', { user: 'user_ana' }), 'declare it in policy.ts'],
+    [undeclared.revoke('project', known.project(1), { user: 'user_ana' }), 'declare it in policy.ts'],
   ];
   const attempts = await Promise.allSettled(refused.map(([attempt]) => attempt));
   for (const [index, [, why]] of refused.entries()) {
@@ -198,9 +199,10 @@ it('offers only the verbs its provider can answer, for the compiler and for a ca
     provider: { evaluate: () => true },
   });
   const said: AccessCheckOf<(typeof only)['provider']> = accessOf(only as PolicyConfig, callerOf()) as never;
-  expect(await said.check('read', 'project', 'project_1')).toBe(true);
+  expect(await said.check('read', 'project', known.project(1))).toBe(true);
+  const ana = { user: 'user_ana', role: roles[0] };
   // @ts-expect-error -- the provider of policy.ts has no grant.
-  const granted = async () => await said.grant('project', 'project_1', { user: 'user_ana', role: roles[0] });
+  const granted = async () => await said.grant('project', known.project(1), ana);
   await expect(granted()).rejects.toThrow('has no grant, which access.grant needs');
   // @ts-expect-error -- the provider of policy.ts has no search.
   await expect((async () => await said.list('read', 'project'))()).rejects.toThrow('has no search');
@@ -243,7 +245,7 @@ it('answers INVALID_INPUT for someone who is not of the organization, over HTTP 
   });
   provider.grant.mockResolvedValueOnce(false);
   const response = await dispatch(
-    new Request(`${origin}/v1/projects/project_1/people/user_nobody`, {
+    new Request(`${origin}/v1/projects/${known.project(1)}/people/user_nobody`, {
       method: 'PUT',
       headers: { authorization: 'Bearer token' },
     }),
@@ -257,7 +259,10 @@ it('answers INVALID_INPUT for someone who is not of the organization, over HTTP 
     ],
   });
   provider.grant.mockResolvedValueOnce(false);
-  const toGroup = asked().grant('project', 'project_1', { group: 'group_other', role: 'project-viewer' });
+  const toGroup = asked().grant('project', known.project(1), {
+    group: 'group_other',
+    role: 'project-viewer',
+  });
   await expect(toGroup).rejects.toMatchObject({
     code: 'INVALID_INPUT',
     failure: { data: { issues: [{ message: 'must name a group of the organization' }] } },

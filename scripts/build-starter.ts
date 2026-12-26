@@ -78,8 +78,8 @@ try {
       process.kill(-server.pid);
     }
   }
-  // A sound project is evaluated as one module, and warns when it is not: `orders` imports a package of its workspace.
-  for (const project of [join(workspace, 'apps/workspace'), billing, cwd, resolve('examples/orders')]) {
+  // A sound project is evaluated as one module, and warns when it is not: so does an example.
+  for (const project of [join(workspace, 'apps/workspace'), billing, cwd, resolve('examples/clinic')]) {
     const { status, stderr } = spawnSync('bun', ['x', 'nube', 'prepare'], {
       cwd: project,
       encoding: 'utf-8',

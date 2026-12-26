@@ -9,6 +9,7 @@ import { definePolicy, defineHandler, nube, standardErrors, t } from '../../src'
 import { bindRoute } from '../../src/bind';
 import { mcp } from '../../src/mcp';
 import { createTestHandler } from '../../src/testing';
+import { known } from '../ids';
 
 const origin = 'https://projects.example.test';
 const evaluate = vi.fn<PolicyProvider<unknown>['evaluate']>();
@@ -51,7 +52,7 @@ const application = (
     mcp: 'rename_project',
     async handler({ input, access: asked }) {
       handled(input.projectId);
-      await asked.check('read', 'note', 'note_1');
+      await asked.check('read', 'note', known.note(1));
       const again = await asked.check('edit', 'project', input.projectId);
       const readable = again
         ? await asked.list('read', 'note', { type: 'project', id: input.projectId })
@@ -77,9 +78,13 @@ const dispatcherOf = (app = application()) =>
 const headers = { authorization: 'Bearer token', 'content-type': 'application/json' };
 /** The rename as its route takes it. */
 const rename = () =>
-  new Request(`${origin}/v1/projects/project_7`, { method: 'PUT', headers, body: '{"name":"Atlas"}' });
+  new Request(`${origin}/v1/projects/${known.project(7)}`, {
+    method: 'PUT',
+    headers,
+    body: '{"name":"Atlas"}',
+  });
 /** The rename as an agent calls it. */
-const renameTool = (projectId = 'project_7') =>
+const renameTool = (projectId: string = known.project(7)) =>
   new Request(`${origin}/mcp`, {
     method: 'POST',
     headers: { ...headers, accept: 'application/json, text/event-stream' },
@@ -93,15 +98,15 @@ const renameTool = (projectId = 'project_7') =>
 
 it('asks who may touch the resource the input names, once per question, before the handler', async () => {
   evaluate.mockResolvedValue(true);
-  search.mockResolvedValue(['note_1', 'note_2']);
+  search.mockResolvedValue([known.note(1), known.note(2)]);
   const response = await dispatcherOf()(rename(), { KEY: 'secret' });
-  expect(await response.json()).toEqual({ readable: ['note_1', 'note_2'] });
+  expect(await response.json()).toEqual({ readable: [known.note(1), known.note(2)] });
   const subject = { type: 'user', id: 'user_ana', properties: { organization_id: 'org_acme' } };
   const [asked, context] = evaluate.mock.calls[0] ?? [];
   expect(asked).toEqual({
     subject,
     action: { name: 'edit' },
-    resource: { type: 'project', id: 'project_7' },
+    resource: { type: 'project', id: known.project(7) },
   } satisfies AccessRequest);
   expect(context).toMatchObject({
     env: { KEY: 'secret' },
@@ -114,7 +119,7 @@ it('asks who may touch the resource the input names, once per question, before t
   expect(search.mock.calls[0]?.[0]).toEqual({
     subject,
     action: { name: 'read' },
-    resource: { type: 'note', parent: { type: 'project', id: 'project_7' } },
+    resource: { type: 'note', parent: { type: 'project', id: known.project(7) } },
   });
 });
 
@@ -147,7 +152,7 @@ it('never takes a missing or malformed answer for a decision', async () => {
   const lines = log.mock.calls.flat().join('\n');
   expect(lines).toContain('nube.access.check_failed');
   expect(lines).not.toContain('secret detail');
-  expect(lines).not.toContain('project_7');
+  expect(lines).not.toContain(known.project(7));
 });
 
 it('denies an empty id without asking anyone', async () => {

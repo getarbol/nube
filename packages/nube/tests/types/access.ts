@@ -7,6 +7,7 @@ import type { AccessCheck } from '../../src';
 import { definePolicy, defineHandler, t } from '../../src';
 import { auth0Policy, auth0Auth } from '../../src/auth0';
 import { workosPolicy } from '../../src/workos';
+import { known } from '../ids';
 
 const policy = definePolicy({
   resources: {
@@ -29,8 +30,8 @@ declare global {
   }
 }
 
-const inWorkspace = { type: 'workspace', id: 'workspace_1' } as const;
-const inFolder = { type: 'folder', id: 'folder_1' } as const;
+const inWorkspace = { type: 'workspace', id: known.workspace(1) } as const;
+const inFolder = { type: 'folder', id: known.folder(1) } as const;
 
 // @ts-expect-error -- no setting has the name `permissions`.
 export const misspelled = workosPolicy((env) => ({ apiKey: env.WORKOS_API_KEY, permissions: () => 'edit' }));
@@ -66,24 +67,24 @@ export const callers = [
 
 /** What a handler may write. */
 export const taken = async (asked: AccessCheck) => {
-  await asked.register('workspace', 'workspace_1');
-  await asked.register('workspace', 'workspace_1', { name: 'Sales' });
-  await asked.register('project', 'project_1', { parent: inWorkspace, name: 'Atlas' });
-  await asked.register('folder', 'folder_1');
-  await asked.register('folder', 'folder_2', { parent: inFolder });
-  await asked.grant('project', 'project_1', { user: 'user_ana', role: 'project-editor' });
-  await asked.grant('workspace', 'workspace_1', { group: 'group_sales', role: 'workspace-admin' });
-  await asked.revoke('project', 'project_1', { user: 'user_ana' });
-  await asked.unregister('project', 'project_1');
+  await asked.register('workspace', known.workspace(1));
+  await asked.register('workspace', known.workspace(1), { name: 'Sales' });
+  await asked.register('project', known.project(1), { parent: inWorkspace, name: 'Atlas' });
+  await asked.register('folder', known.folder(1));
+  await asked.register('folder', known.folder(2), { parent: inFolder });
+  await asked.grant('project', known.project(1), { user: 'user_ana', role: 'project-editor' });
+  await asked.grant('workspace', known.workspace(1), { group: 'group_sales', role: 'workspace-admin' });
+  await asked.revoke('project', known.project(1), { user: 'user_ana' });
+  await asked.unregister('project', known.project(1));
   const may: boolean = await asked.check('invite', 'organization', 'org_acme');
   const ids: readonly string[] = [
     ...(await asked.list('read', 'project', inWorkspace)),
     ...(await asked.list('read', 'workspace')),
     // The short form does not say what a note is in.
-    ...(await asked.list('read', 'note', { type: 'project', id: 'project_1' })),
+    ...(await asked.list('read', 'note', { type: 'project', id: known.project(1) })),
   ];
-  const offered: ('read' | 'edit' | 'share')[] = await asked.listActions('project', 'project_1');
-  const people = await asked.listPeople('project', 'project_1', 'read');
+  const offered: ('read' | 'edit' | 'share')[] = await asked.listActions('project', known.project(1));
+  const people = await asked.listPeople('project', known.project(1), 'read');
   // A role it answers is one that `grant` takes.
   const given: ('project-editor' | 'project-viewer' | undefined)[] = people.map(({ role }) => role);
   const names: (string | undefined)[] = people.map(({ name, group }) => name ?? group?.name);
@@ -93,34 +94,38 @@ export const taken = async (asked: AccessCheck) => {
 /** What it may not. */
 export const refused = async (asked: AccessCheck) => {
   // @ts-expect-error -- a project is always in a workspace.
-  await asked.register('project', 'project_1');
+  await asked.register('project', known.project(1));
   // @ts-expect-error -- a project is in a workspace, never in a folder.
-  await asked.register('project', 'project_1', { parent: inFolder });
+  await asked.register('project', known.project(1), { parent: inFolder });
   // @ts-expect-error -- a workspace is in no other resource.
-  await asked.register('workspace', 'workspace_1', { parent: inFolder });
+  await asked.register('workspace', known.workspace(1), { parent: inFolder });
   // @ts-expect-error -- the short form names no access to write.
-  await asked.register('note', 'note_1');
+  await asked.register('note', known.note(1));
   // @ts-expect-error -- the caller's own organization is nobody's to forget.
   await asked.unregister('organization', 'org_acme');
   // @ts-expect-error -- a role of a workspace.
-  await asked.grant('project', 'project_1', { user: 'user_ana', role: 'workspace-admin' });
+  await asked.grant('project', known.project(1), { user: 'user_ana', role: 'workspace-admin' });
   // @ts-expect-error -- a folder declares no roles.
-  await asked.grant('folder', 'folder_1', { user: 'user_ana', role: 'folder-editor' });
+  await asked.grant('folder', known.folder(1), { user: 'user_ana', role: 'folder-editor' });
   // @ts-expect-error -- to a person or to a group.
-  await asked.grant('project', 'project_1', { user: 'user_ana', group: 'group_1', role: 'project-editor' });
+  await asked.grant('project', known.project(1), {
+    user: 'user_ana',
+    group: 'group_1',
+    role: 'project-editor',
+  });
   // @ts-expect-error -- a caller that is no person has no user id.
-  await asked.grant('project', 'project_1', { user: null, role: 'project-editor' });
+  await asked.grant('project', known.project(1), { user: null, role: 'project-editor' });
   // @ts-expect-error -- `create-project` is an action of a workspace.
-  await asked.check('create-project', 'project', 'project_1');
+  await asked.check('create-project', 'project', known.project(1));
   // @ts-expect-error -- a project is in a workspace.
   await asked.list('read', 'project', inFolder);
   // @ts-expect-error -- `share` is an action of a project.
-  await asked.listPeople('workspace', 'workspace_1', 'share');
-  const [reader] = await asked.listPeople('note', 'note_1', 'read');
+  await asked.listPeople('workspace', known.workspace(1), 'share');
+  const [reader] = await asked.listPeople('note', known.note(1), 'read');
   // @ts-expect-error -- the short form declares no roles, so nobody has one.
   const role: string = reader?.role;
   // @ts-expect-error -- policy.ts names no invoice.
-  await asked.unregister('invoice', 'invoice_1');
+  await asked.unregister('invoice', known.invoice(1));
   return role;
 };
 

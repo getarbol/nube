@@ -1,6 +1,7 @@
 /**
  * Checks that a deployed starter answers as a person, a browser and an agent use it: the page and the caching of its
- * files, the health check, the OpenAPI document, and a refusal that says where to sign in. No token is needed.
+ * files, the health check, the OpenAPI document, and a refusal that says where to sign in. No token is needed. An example
+ * is also called with its API key, over its MCP server.
  */
 import { strict as assert } from 'node:assert';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -31,6 +32,32 @@ export const checkService = async (url: string, path: string): Promise<void> => 
     assert.equal(new URL(resource).origin, new URL(metadata).origin);
   }
   console.info(`${url} serves the API and the MCP server.`);
+};
+
+/** Calls a tool of the MCP server at `url` with an API key, as an agent does, and answers what it said, as text. */
+export const callTool = async (
+  url: string,
+  key: string,
+  name: string,
+  input: Readonly<Record<string, unknown>>
+): Promise<string> => {
+  const answer = await fetch(`${url}/mcp`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${key}`,
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name, arguments: input },
+    }),
+  });
+  const text = await answer.text();
+  assert.equal(answer.status, 200, text);
+  return text;
 };
 
 /** Checks the starter served at `url`, an origin. */

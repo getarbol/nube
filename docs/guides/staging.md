@@ -23,16 +23,15 @@ fixture, pack it from `packages/nube` with `bun pm pack` and install the archive
 
 ## Exercise the boundary
 
-| Check                                                     | Expected observation                                                                                                                                                                                             |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Host and data                                             | Each OpenAPI server URL uses its own host. Each authorized read returns that branch's marker and only that tenant's rows.                                                                                        |
-| Opaque key                                                | An unknown key gets 401. An authenticated key without the scope gets 403. A scoped key gets 200. A gateway never forwards the opaque key as a JWT.                                                               |
-| [Browser access](cors.md)                                 | Preflight a registered method with Authorization. A listed origin gets 204. An unlisted origin gets 403. Check Origin in Vary and inspect headers on 401 as well as 200.                                         |
-| [Webhook](webhooks.md)                                    | Sign the exact bytes of a POST. Change a byte without signing again. Only the original calls the handler.                                                                                                        |
-| Download                                                  | Read a multi-chunk UTF-8 body and compare its bytes and Content-Length.                                                                                                                                          |
-| [MCP](mcp.md)                                             | Send three identical calls with distinct JSON-RPC ids. Confirm three structured results. Observe 429 and Retry-After under sustained load. The binding has approximate counters per location.                    |
-| [Metering](metering.md)                                   | Match three distinct event ids to capture for the same request. Fail the test consumer once after recording the ids. Redelivery must reuse the ids. Remove the injected failure and verify a clean delivery.     |
-| [Task migration](durable-objects.md#upgrade-a-task-store) | In a disposable namespace, seed tasks under the old class. Rename the class. Verify the owner can read a compatible record, a different actor cannot, and restricted legacy records cannot be read or cancelled. |
+| Check                     | Expected observation                                                                                                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Host and data             | Each OpenAPI server URL uses its own host. Each authorized read returns that branch's marker and only that tenant's rows.                                                                                    |
+| Opaque key                | An unknown key gets 401. An authenticated key without the scope gets 403. A scoped key gets 200. A gateway never forwards the opaque key as a JWT.                                                           |
+| [Browser access](cors.md) | Preflight a registered method with Authorization. A listed origin gets 204. An unlisted origin gets 403. Check Origin in Vary and inspect headers on 401 as well as 200.                                     |
+| [Webhook](webhooks.md)    | Sign the exact bytes of a POST. Change a byte without signing again. Only the original calls the handler.                                                                                                    |
+| Download                  | Read a multi-chunk UTF-8 body and compare its bytes and Content-Length.                                                                                                                                      |
+| [MCP](mcp.md)             | Send three identical calls with distinct JSON-RPC ids. Confirm three structured results. Observe 429 and Retry-After under sustained load. The binding has approximate counters per location.                |
+| [Metering](metering.md)   | Match three distinct event ids to capture for the same request. Fail the test consumer once after recording the ids. Redelivery must reuse the ids. Remove the injected failure and verify a clean delivery. |
 
 ## Verify issued grants
 

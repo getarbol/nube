@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { signStandardWebhook } from '../packages/nube/dist/webhook/index.js';
+import { callTool } from './check-app.ts';
 
 const CLINIC = { directory: resolve('examples/clinic'), port: 5311 };
 const PAYER = { directory: resolve('examples/payer'), port: 5312 };
@@ -124,20 +125,9 @@ try {
   const summary = (await (await call('/api/v1/summary')).json()) as { completed: number };
   assert.ok(summary.completed >= 1);
 
-  const callTool = async (name: string, input: Record<string, string>): Promise<string> => {
-    const answer = await call('/mcp', {
-      method: 'POST',
-      headers: { accept: 'application/json, text/event-stream' },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: { name, arguments: input },
-      }),
-    });
-    return await answer.text();
-  };
-  assert.match(await callTool('get_lab_request', { serviceRequestId: id }), /completed/);
+  const askAgent = async (name: string, input: Record<string, string>) =>
+    await callTool(`http://localhost:${CLINIC.port}`, clinicKey, name, input);
+  assert.match(await askAgent('get_lab_request', { serviceRequestId: id }), /completed/);
 
   // A skill put in the bucket while the Worker runs is served beside the one of the code.
   const folder = mkdtempSync(join(tmpdir(), 'nube-skill-'));
@@ -153,8 +143,8 @@ try {
     { cwd: CLINIC.directory, stdio: 'pipe' }
   );
   rmSync(folder, { recursive: true });
-  assert.match(await callTool('read_skill', { name: 'cancel-lab-test' }), /Ask who asked for it/);
-  assert.match(await callTool('read_skill', { name: 'request-lab-test' }), /the payer is told of it/);
+  assert.match(await askAgent('read_skill', { name: 'cancel-lab-test' }), /Ask who asked for it/);
+  assert.match(await askAgent('read_skill', { name: 'request-lab-test' }), /the payer is told of it/);
 
   // Every piece shows up in the traces under its own name.
   const expected = [
