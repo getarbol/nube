@@ -36,6 +36,9 @@ export const connectLaboratory = (env: Env) => {
 | `'response'` | The `Response` of a success, its body unread, to stream it on |
 | Left out     | Nothing: the body is discarded                                |
 
+Give `createFetch` a `fetcher`, the [Service Binding](bindings.md#other-workers) of another Worker of your account, and its calls never leave Cloudflare:
+`createFetch({ origin, headers, fetcher: env.PAYER })`.
+
 A call also takes `query`, `body` for a form or a file, `headers`, the request's `signal`, and `timeoutMs` and `maxBytes`
 when 15 seconds or 4 MiB do not fit it.
 

@@ -503,6 +503,16 @@ describe('nube gen route', () => {
     expect([readFileSync(join(root, 'lib/task-lists.ts'), 'utf-8'), ...texts].join('\n')).toMatchSnapshot();
   });
 
+  it('takes the id of what a resource is under from the module that has it', () => {
+    const root = temporaryDirectory();
+    write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
+    generateRoute(root, 'get', '/v1/projects');
+    const under = readFileSync(generateRoute(root, 'get', '/v1/projects/{projectId}/tasks').file, 'utf-8');
+    expect(under).toContain("import { ProjectId } from '#lib/projects';");
+    expect(under).toContain('projectId: ProjectId.schema');
+    expect(under).not.toContain('t.String(');
+  });
+
   it('writes the schema of a resource as the formatter does, whatever the length of its name', () => {
     const root = temporaryDirectory();
     write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');

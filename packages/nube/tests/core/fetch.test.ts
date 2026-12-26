@@ -32,6 +32,17 @@ const failureOf = async (call: Promise<unknown>): Promise<UpstreamError> => {
 };
 
 describe('createFetch', () => {
+  it('calls another Worker through its binding, and never over the Internet', async () => {
+    const fetcher = { fetch: vi.fn(() => Promise.resolve(Response.json({ claims: [{ id: 'claim_1' }] }))) };
+    const payer = createFetch({ origin: 'https://payer.example.test/api/v1', fetcher });
+    expect(await payer('/claims', { answer: Claims })).toEqual({ claims: [{ id: 'claim_1' }] });
+    expect(fetcher.fetch).toHaveBeenCalledWith(
+      'https://payer.example.test/api/v1/claims',
+      expect.objectContaining({ method: 'GET', redirect: 'manual' })
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('sends the credential, the query and the body of the call, and never follows a redirect', async () => {
     send.mockImplementation(() => Promise.resolve(Response.json({ claims: [] })));
     await acme('/claims', { query: { state: ['open', 'paid'], page: 2, after: undefined }, answer: Claims });

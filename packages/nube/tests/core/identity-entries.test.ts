@@ -3,7 +3,7 @@ import type { Static } from 'typebox';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
 
 import { defineAuth, principalOf } from '../../src';
-import { apiKey } from '../../src/api-key';
+import { apiKey, matchesSecret } from '../../src/api-key';
 import { authJwt } from '../../src/auth-jwt';
 import {
   checkTokenPolicy,
@@ -21,6 +21,17 @@ const caller = {
   scopes: ['notes:notes:read'],
 };
 const claims = { sub: 'reader', client_id: 'client', org_id: 'org_a', permissions: caller.scopes };
+
+describe('a secret somebody presents', () => {
+  it.each([
+    ['the secret itself', 'clinic_a-key', 'clinic_a-key', true],
+    ['another of the same length', 'clinic_b-key', 'clinic_a-key', false],
+    ['the start of it', 'clinic_', 'clinic_a-key', false],
+    ['anything, while nobody filled in the binding', '', '', false],
+  ])('%s', async (_, presented, secret, matches) => {
+    expect(await matchesSecret(presented, secret)).toBe(matches);
+  });
+});
 
 describe('API key grants', () => {
   it('skips unknown prefixes, keeps a caller thirty seconds and consults the authority every time for zero', async () => {
