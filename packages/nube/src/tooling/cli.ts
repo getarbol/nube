@@ -6,6 +6,8 @@
 import { basename, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
+import { checkNode } from './node';
+
 /** The help the command prints for `--help` or a usage mistake. */
 const USAGE = [
   'Usage: nube init <new-directory> [--name <name>] [--no-web] [--no-mcp] [--no-monorepo]',
@@ -257,6 +259,7 @@ const COMMANDS = new Map(
 
 /** Runs the command the arguments name; an unknown or incomplete option is a refusal like any other. */
 const main = async (): Promise<void> => {
+  checkNode();
   const { values: flags, positionals } = parseArgs({
     allowPositionals: true,
     allowNegative: true,

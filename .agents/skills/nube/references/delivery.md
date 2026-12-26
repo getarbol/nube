@@ -21,7 +21,8 @@ another CI system. Name the Worker after the project's `name`, the package's by 
 and builds once and the deploy command uploads exactly that build. `deploy:preview` is
 `vp build --mode preview && cf previews deploy --prebuilt`: it builds the branch with what the
 [`preview` environment](#previews) states and uploads it. Workers Builds runs Node.js
-24 by default; pin another with `.node-version` or `NODE_VERSION`. Runtime secrets belong to
+24 by default, which has no `Temporal`, and Nube refuses to build on it: keep the `.node-version` that a new project has
+beside `nube.config.ts`, or set `NODE_VERSION`. Runtime secrets belong to
 the Worker or Secrets Store, never to build variables. A project without that environment
 keeps Preview builds off, so that a branch never builds with production's bindings and issuer.
 
@@ -30,6 +31,15 @@ Worker's own health, and the build is red when it does not:
 
 ```sh
 bunx cf deploy --prebuilt --mode production && curl -fsS --retry 4 --retry-all-errors https://notebook.example.com/health
+```
+
+A container adds its image to the deployment. Docker waits 30 seconds for the registry to store each layer, with no setting for more,
+and a layer of 100 MB or more, such as a browser, can take longer: `timeout awaiting response headers`. The Worker of a container with
+`schedulingPolicy: 'durable-object'` is then not published, and the former version stays. Publish that image apart, when what it runs
+changes, and name it by its digest. A release then sends nothing, needs no Docker and replaces no container:
+
+```ts
+images: { base: { reference: 'registry.cloudflare.com/<account>/payer-portal@sha256:<digest>' } },
 ```
 
 Keep GitHub Actions, or the repository's CI, for checks that need no credentials: the starter's
