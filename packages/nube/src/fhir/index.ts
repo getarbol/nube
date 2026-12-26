@@ -30,6 +30,8 @@ export type { KnownResource } from './read-resource';
 export { readObservedValue } from './observed-value';
 export type { ValueRules } from './observed-value';
 export { referenceTo } from './references';
+export { defineResourceId } from './resource-id';
+export type { ResourceIdKind } from './resource-id';
 export { UsDocument } from './united-states';
 export { quantity, readUnit } from './units';
 export type { Unit } from './units';

@@ -39,11 +39,24 @@ const isColombian = (document: IdentityDocument): document is ColombianDocument 
 export const documentIdentifier = (document: IdentityDocument): Identifier =>
   isColombian(document) ? colombia.writeDocument(document) : unitedStates.writeDocument(document);
 
-/** The documents among the identifiers of a `Patient`: `readDocuments(patient.identifier)`. A clinic's own numbers are left out. */
-export const readDocuments = (identifiers: readonly Identifier[] = []): IdentityDocument[] =>
-  identifiers.flatMap(
-    (identifier) => colombia.readDocument(identifier) ?? unitedStates.readDocument(identifier) ?? []
+/** A document of each country. */
+interface DocumentOf {
+  CO: ColombianDocument;
+  US: UsDocument;
+}
+/**
+ * The documents among the identifiers of a `Patient`: `readDocuments(patient.identifier)`, or those of one country with
+ * `readDocuments(patient.identifier, 'CO')`. A clinic's own numbers are left out.
+ */
+export const readDocuments = <Code extends keyof DocumentOf = keyof DocumentOf>(
+  identifiers: readonly Identifier[] = [],
+  country?: Code
+): DocumentOf[Code][] => {
+  const readers = country ? [COUNTRIES[country]] : Object.values(COUNTRIES);
+  return identifiers.flatMap((identifier) =>
+    readers.flatMap(({ readDocument }) => (readDocument(identifier) as DocumentOf[Code] | undefined) ?? [])
   );
+};
 
 /** An insurer or a provider, for `payerReference` and `providerReference`. */
 export interface KnownOrganization {

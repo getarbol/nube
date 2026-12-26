@@ -93,12 +93,23 @@ export class UpstreamError extends OperationError {
 /** One value of a query; a list repeats the name, and what is absent is left out. */
 type QueryValue = string | number | boolean | null | undefined;
 
+/** What a call goes through: a Service Binding, whose `fetch` is the global one's. */
+export interface ServiceFetcher {
+  /** Sends one request. */
+  fetch: (url: string, init: RequestInit) => Promise<Response>;
+}
+
 /** The service every call of a `createFetch` reaches. */
 export interface ServiceOptions {
   /** Where it answers: `https://api.acme.example`, with the path every call shares, if there is one. */
   origin: string;
   /** What every call sends, such as the credential. A function is asked before each call. */
   headers?: HeadersInit | (() => HeadersInit | Promise<HeadersInit>);
+  /**
+   * The Service Binding of another Worker of the account, `env.PAYER`: each call goes to it, without leaving Cloudflare. Without
+   * it, a call goes out to the internet.
+   */
+  fetcher?: ServiceFetcher;
   /**
    * The longest a call waits for its whole answer, in milliseconds.
    *
@@ -254,9 +265,10 @@ export const createFetch =
     }
     const body = call.json === undefined ? call.body : JSON.stringify(call.json);
     const { method = 'GET' } = call;
+    const request: RequestInit = { body: body ?? null, headers, method, redirect: 'manual', signal };
     let response: Response;
     try {
-      response = await fetch(url, { body: body ?? null, headers, method, redirect: 'manual', signal });
+      response = await (service.fetcher ? service.fetcher.fetch(url.href, request) : fetch(url, request));
     } catch {
       call.signal?.throwIfAborted();
       throw new UpstreamError(deadline.aborted ? 'timeout' : 'unreachable', { method });

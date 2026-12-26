@@ -4,6 +4,8 @@ import { DEFAULT_CACHE_TTL_MS, checkCacheTtl, createGrantCache } from '../core/i
 import { isRefused } from '../core/identity/principal';
 import type { Admitted, Refused } from '../core/identity/principal';
 
+export { matchesSecret } from '../core/identity/secrets';
+
 /** A verifier resolves a credential for one environment and returns the caller's actual grants. */
 export interface ApiKeyOptions<E> {
   /**

@@ -87,7 +87,7 @@ export type ListQueryFields<Id extends TSchema = TString> = {
 };
 
 /** The id schema a list's `startingAfter` and `endingBefore` take: an id kind's, or the schema given. */
-export type ListIdSchema<Id> = Id extends IdKind<infer Prefix> ? IdKind<Prefix>['schema'] : Id;
+export type ListIdSchema<Id> = Id extends IdKind<string, infer Text> ? IdKind<string, Text>['schema'] : Id;
 
 /** The TypeBox type of a `ListQuery`: the list fields and the list's own filters, one strict object. */
 export type TListQuery<Id extends TSchema, Filters extends TProperties> = TObject<
@@ -116,7 +116,7 @@ const LIST_FIELDS = ['limit', 'startingAfter', 'endingBefore'] as const;
  * const input = ListQuery(NoteId, { status: t.Optional(NoteStatus) }, { maximum: 20 });
  */
 export const ListQuery = <
-  Id extends IdKind<string> | TSchema,
+  Id extends IdKind<string, string> | TSchema,
   Filters extends TProperties = Record<never, never>,
 >(
   /** What `defineId` made for the items. */

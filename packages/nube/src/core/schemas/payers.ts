@@ -53,7 +53,7 @@ export const PatientSummary = named(
       sex: Type.Optional(Sex),
       phone: Type.Optional(Type.With(PhoneNumber, { description: 'The phone number, in E.164 format.' })),
       email: Type.Optional(EmailAddress),
-      address: Type.Optional(PostalAddress),
+      address: Type.Optional(Type.With(PostalAddress, { description: 'Where the person lives.' })),
       details,
       customFields,
       blankFields,
