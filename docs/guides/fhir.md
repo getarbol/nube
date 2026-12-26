@@ -127,21 +127,21 @@ writes `http://hl7.org/fhir/sid/icd-11`: `AmbulatoryRDA.write` changes it on the
 ```ts
 export const ana: Patient = {
   resourceType: 'Patient',
-  identifier: [colombianIdentifier({ documentType: 'CC', documentNumber: '1020304050' })],
+  identifier: [documentIdentifier({ documentType: 'CC', documentNumber: '1020304050' })],
   name: [personName({ given: ['Ana', 'María'], family: ['Rojas', 'Díaz'] })],
   birthDate: '1985-03-21',
 };
 ```
 
-|                         | Colombia                                  | The United States                  |
-| ----------------------- | ----------------------------------------- | ---------------------------------- |
-| A document, as an input | `ColombianDocument`                       | `UsDocument`                       |
-| As an `Identifier`      | `colombianIdentifier(document)`           | `usIdentifier(document)`           |
-| Read back               | `colombianDocumentOf(patient.identifier)` | `usDocumentOf(patient.identifier)` |
-| An insurer              | `colombianInsurer({ code, name })`        | `usInsurer({ code, name })`        |
-| A provider              | `colombianProvider({ code, name })`       | `usProvider({ code, name })`       |
+The type of the document says the country, so each function serves both:
 
-An operation for both countries takes `t.Union([ColombianDocument, UsDocument])`.
+| You want                    | Write                                                              |
+| --------------------------- | ------------------------------------------------------------------ |
+| A document as an input      | `IdentityDocument`, or `ColombianDocument` or `UsDocument` alone   |
+| It as an `Identifier`       | `documentIdentifier({ documentType: 'CC', documentNumber: '…' })`  |
+| The documents of a `Patient` | `readDocuments(patient.identifier)`                               |
+| An insurer                  | `payerReference({ country: 'CO', code: 'EPS010', name })`          |
+| A provider                  | `providerReference({ country: 'US', code: '1234567893', name })`   |
 
 | Colombia | What it is                                   | The United States | What it is                                                |
 | -------- | -------------------------------------------- | ----------------- | --------------------------------------------------------- |

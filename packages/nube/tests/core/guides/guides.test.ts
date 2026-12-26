@@ -2,7 +2,7 @@
 import { Value } from 'typebox/value';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { Bundle, colombianInsurer, Icd11, Patient, referenceTo, readResource } from '../../../src/fhir';
+import { Bundle, Icd11, Patient, referenceTo, readResource, payerReference } from '../../../src/fhir';
 import type {
   CompositionSection,
   Encounter,
@@ -372,6 +372,6 @@ describe('a document as a guide asks for it', () => {
       ])
     );
     expect(epicrisis.resourceType).toBe('DocumentReference');
-    expect(colombianInsurer({ name: 'EPS Ejemplo' }).display).toBe('EPS Ejemplo');
+    expect(payerReference({ country: 'CO', name: 'EPS Ejemplo' }).display).toBe('EPS Ejemplo');
   });
 });

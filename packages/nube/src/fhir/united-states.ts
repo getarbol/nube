@@ -1,17 +1,10 @@
-/**
- * How the United States names people, insurers and providers in FHIR: the names of HL7's registry of identifiers, which US Core, the
- * country's guide, builds on.
- */
+/** How the United States names people and organizations, by HL7's registry of identifiers, as US Core does. */
 import { Type } from 'typebox';
 import type { Static } from 'typebox';
 
 import { UsDocumentType } from '../core/schemas/documents';
 import { IDENTIFIER_TYPES } from './code-systems';
-import type { Identifier, Reference } from './r4/index';
-import { organizationReference } from './references';
-import type { KnownOrganization } from './references';
-
-export { UsDocumentType };
+import type { Country } from './people';
 
 /** Each state by the number that HL7 gives its driver's licenses, which is the federal one (FIPS). */
 const STATES =
@@ -92,34 +85,26 @@ export const UsDocument = Type.Refine(
 /** A person's identity document in the United States, as an operation takes it. */
 export type UsDocument = Static<typeof UsDocument>;
 
-/** A document of the United States as the FHIR `Identifier` of a `Patient`. */
-export const usIdentifier = ({ documentType, documentNumber, issuedBy = '' }: UsDocument): Identifier => {
-  const { display, system, issuer } = DOCUMENTS[documentType];
-  return {
-    use: 'official',
-    type: { coding: [{ system: IDENTIFIER_TYPES, code: documentType, display }] },
-    system: `${system}${issuer?.(issuedBy) ?? ''}`,
-    value: documentNumber,
-  };
-};
-
-/** The document of the United States among the identifiers of a `Patient`, or `undefined` when there is none. */
-export const usDocumentOf = (identifiers: readonly Identifier[] | undefined): UsDocument | undefined => {
-  const types = ['SS', 'MC', 'DL', 'PPN'] as const;
-  for (const { system = '', value } of identifiers ?? []) {
-    const documentType = types.find((type) => system.startsWith(DOCUMENTS[type].system));
-    if (documentType && value !== undefined) {
-      const issuer = system.slice(DOCUMENTS[documentType].system.length);
-      const issuedBy = documentType === 'DL' ? stateOf(issuer) : issuer;
-      return { documentType, documentNumber: value, ...(issuedBy ? { issuedBy } : {}) };
+/** The United States, for `people.ts`. Each type of document has a `system` of its own. */
+export const unitedStates: Country<UsDocument> = {
+  payers: 'urn:oid:2.16.840.1.113883.6.300',
+  providers: 'http://hl7.org/fhir/sid/us-npi',
+  writeDocument({ documentType, documentNumber, issuedBy = '' }) {
+    const { display, system, issuer } = DOCUMENTS[documentType];
+    return {
+      use: 'official',
+      type: { coding: [{ system: IDENTIFIER_TYPES, code: documentType, display }] },
+      system: `${system}${issuer?.(issuedBy) ?? ''}`,
+      value: documentNumber,
+    };
+  },
+  readDocument({ system = '', value: documentNumber }) {
+    const documentType = UsDocumentType.enum.find((type) => system.startsWith(DOCUMENTS[type].system));
+    if (!documentType || documentNumber === undefined) {
+      return undefined;
     }
-  }
-  return undefined;
+    const issuer = system.slice(DOCUMENTS[documentType].system.length);
+    const issuedBy = documentType === 'DL' ? stateOf(issuer) : issuer;
+    return { documentType, documentNumber, ...(issuedBy ? { issuedBy } : {}) };
+  },
 };
-
-/** An insurer of the United States as a FHIR `Reference`, by its NAIC code and its name. */
-export const usInsurer = (insurer: KnownOrganization): Reference =>
-  organizationReference('urn:oid:2.16.840.1.113883.6.300', insurer);
-/** A provider of the United States as a FHIR `Reference`, by its national number, NPI, and its name. */
-export const usProvider = (provider: KnownOrganization): Reference =>
-  organizationReference('http://hl7.org/fhir/sid/us-npi', provider);

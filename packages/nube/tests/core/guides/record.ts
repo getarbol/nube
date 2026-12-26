@@ -1,6 +1,6 @@
 /** A consultation as a service keeps it: FHIR as HL7 writes it, for no guide in particular. Everything is invented. */
 import {
-  colombianIdentifier,
+  documentIdentifier,
   Cups,
   Icd10,
   Icd11,
@@ -79,7 +79,7 @@ export const patient: Patient = {
     ExtensionPatientDisability.write('08'),
     { url: 'https://acme.example/fhir/loyaltyLevel', valueString: 'gold' },
   ],
-  identifier: [colombianIdentifier({ documentType: 'CC', documentNumber: '1020304050' })],
+  identifier: [documentIdentifier({ documentType: 'CC', documentNumber: '1020304050' })],
   name: [personName({ given: ['Ana', 'María'], family: ['Rojas', 'Díaz'] })],
   gender: 'female',
   _gender: { extension: [ExtensionBiologicalGender.write('02')] },
@@ -103,7 +103,7 @@ export const practitioner: Practitioner = {
   resourceType: 'Practitioner',
   id: PRACTITIONER,
   active: true,
-  identifier: [colombianIdentifier({ documentType: 'CC', documentNumber: '52000111' })],
+  identifier: [documentIdentifier({ documentType: 'CC', documentNumber: '52000111' })],
   name: [personName({ given: ['Laura'], family: ['Gómez', 'Ruiz'] })],
   qualification: [
     {

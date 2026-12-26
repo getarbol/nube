@@ -4,7 +4,7 @@ import { expect, it } from 'vite-plus/test';
 
 import { createOpenApi, defineErrors, defineHandler, List, ListQuery, nube, sliceList } from '../../src';
 import { bindRoute } from '../../src/bind';
-import { ColombianDocument, colombianIdentifier, Condition, Diagnosis, Patient } from '../../src/fhir';
+import { ColombianDocument, documentIdentifier, Condition, Diagnosis, Patient } from '../../src/fhir';
 import { Affiliation, Authorization, defineId } from '../../src/schemas';
 import { createTestHandler } from '../../src/testing';
 
@@ -13,7 +13,7 @@ const id = '01893726-5bcd-7c4e-9f3b-2d1e0a9b8c7d';
 const ana: Patient = {
   resourceType: 'Patient',
   id,
-  identifier: [colombianIdentifier({ documentType: 'CC', documentNumber: '1020304050' })],
+  identifier: [documentIdentifier({ documentType: 'CC', documentNumber: '1020304050' })],
   name: [{ given: ['Ana'], family: 'Rojas' }],
 };
 const said = {
