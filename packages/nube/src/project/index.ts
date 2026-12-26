@@ -11,6 +11,7 @@ import { projectRoutes } from './plain-routes';
 import type { PlainRoute } from './plain-routes';
 
 export type { ProjectCron, ProjectEvents } from './handlers';
+export { tracePostgres } from './postgres';
 export type { PlainRoute, PlainRouteMethod } from './plain-routes';
 
 /** The modules a project's Worker composes: its plain routes and its event handlers. */

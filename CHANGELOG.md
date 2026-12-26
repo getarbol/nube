@@ -5,6 +5,12 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+### Queries in the traces
+
+- Each query to Postgres has a span, `SELECT notes authors`, with its time, how many rows came or the code Postgres refused it with. A project with `pg` in its `dependencies`
+  has them with nothing to write. A span never holds the query's text or its values. See [Queries](docs/guides/observability.md#queries).
+- `tracing.enterSpan` runs its work in a project's tests, where it was missing, so code with a span of its own can be tested.
+
 ### Builds
 
 - A build on a Node.js without `Temporal` stops and names it: `Nube needs Node.js 26.12 or later, and this is v24.22.1`. It stopped before over a `compatibilityDate` that was right.

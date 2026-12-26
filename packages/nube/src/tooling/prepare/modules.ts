@@ -264,15 +264,17 @@ export const workerModule = (
   const text = generatedModule(
     mode,
     [
-      "import { createProjectWorker } from '@arbol-ai/nube/project';",
+      `import { createProjectWorker${worker.postgres ? ', tracePostgres' : ''} } from '@arbol-ai/nube/project';`,
       "import type { WorkerRuntime } from '@arbol-ai/nube/workers';",
       ...when(servesMcp, "import { mcp } from '@arbol-ai/nube/mcp';"),
       ...when(own, "import { exports } from 'cloudflare:workers';"),
+      ...when(worker.postgres, "import { Client } from 'pg';"),
       "import { app } from './app';",
       "import { worker as options } from './config';",
       ...imports,
     ],
     [
+      ...when(worker.postgres, 'tracePostgres(Client);', ''),
       'const worker: WorkerRuntime<Env> = createProjectWorker(',
       '  app,',
       '  {',

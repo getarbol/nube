@@ -363,11 +363,22 @@ export const workerFirstPaths = (
   return paths;
 };
 
-/** The service's name and version: the options', else the package's, its name without a scope. */
-const identity = (root: string, options: NubeOptions): { name: string; version: string } => {
+/** The project's package.json, or an empty one. */
+const manifestOf = (root: string): Record<string, unknown> => {
   const path = join(root, 'package.json');
   const manifest: unknown = existsSync(path) ? JSON.parse(readFileSync(path, 'utf-8')) : {};
-  const { name: packageName, version: packageVersion } = isRecord(manifest) ? manifest : {};
+  return isRecord(manifest) ? manifest : {};
+};
+
+/** Whether the project depends on `pg`, and not only for its scripts. */
+const usesPostgres = (root: string): boolean => {
+  const { dependencies } = manifestOf(root);
+  return isRecord(dependencies) && Object.hasOwn(dependencies, 'pg');
+};
+
+/** The service's name and version: the options', else the package's, its name without a scope. */
+const identity = (root: string, options: NubeOptions): { name: string; version: string } => {
+  const { name: packageName, version: packageVersion } = manifestOf(root);
   const name =
     options.name ?? (typeof packageName === 'string' ? packageName.replace(/^@[^/]+\//, '') : undefined);
   if (name === undefined || !isKebabCase(name, SERVICE_NAME)) {
@@ -535,6 +546,7 @@ export const projectOptions = (
       http: workerHttp(root, options),
       webApp: servesWebApp(root),
       ownExports: ownExports(built, options, resolved),
+      ...(usesPostgres(root) ? { postgres: true } : {}),
       queues: {
         bound: Object.fromEntries(boundQueues(built, stated)),
         named: (file) => consumedQueue(name, file, resolved),

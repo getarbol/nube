@@ -86,6 +86,8 @@ export interface ProjectOptions {
     webApp?: boolean;
     /** The bindings the Worker takes from its own exports, or has not in this environment. */
     ownExports?: OwnExports;
+    /** Whether the project depends on `pg`, whose queries the Worker traces. */
+    postgres?: boolean;
     /** The queue modules: the binding each one's file gives `env`, and the queue it consumes in this environment. */
     queues?: { bound: Readonly<Record<string, string>>; named: (file: string) => string };
   };
