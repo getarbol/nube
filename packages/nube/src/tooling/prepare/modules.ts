@@ -15,7 +15,7 @@ export interface ApplicationModules {
   /** `auth.ts`, when it exports `Scope`. */
   scopes: string | undefined;
   features: string | undefined;
-  access: string | undefined;
+  policy: string | undefined;
 }
 
 /** The lines a module has only when the project has what they are about. */
@@ -91,7 +91,7 @@ export const folderModules = (
       });
     const text = generatedModule(
       mode,
-      ["import { routeDeclarations, type MiddlewareData } from '@arbol-ai/nube';"],
+      ["import { routeDeclarations, type MiddlewareData } from '@arbol-ai/nube/bind';"],
       [`export const defineHandler=routeDeclarations<${added.join(' & ')}>();`]
     );
     return [target, text] as const;
@@ -110,9 +110,9 @@ export const baseModule = (
   modules: ApplicationModules,
   describesMcp: boolean
 ): string => {
-  const { errors, verifier, context, capture, meter, features, access } = modules;
+  const { errors, verifier, context, capture, meter, features, policy } = modules;
   const fromNube = [
-    ...when(access, 'defineAccess'),
+    ...when(policy, 'definePolicy'),
     ...when(verifier, 'defineAuth'),
     'nube',
     ...when(!errors, 'standardErrors'),
@@ -129,7 +129,7 @@ export const baseModule = (
     ...when(capture, 'capture: defineCapture(capture)'),
     ...when(meter, metering),
     ...when(features, 'features: Feature'),
-    ...when(access, 'access: defineAccess(access)'),
+    ...when(policy, 'policy: definePolicy(policy)'),
   ];
   const text = generatedModule(
     mode,
@@ -146,7 +146,7 @@ export const baseModule = (
       ...importing('capture', capture),
       ...importing('meter', meter),
       ...importing('{ Feature }', features),
-      ...importing('access', access),
+      ...importing('policy', policy),
     ],
     [
       `const configured = nube<Env>({ ${fields.join(', ')} });`,
@@ -160,11 +160,11 @@ export const baseModule = (
  * `register.d.ts`: the registry every declaration is typed by. It holds the base's context, the application (its
  * token policy and shared scopes), the error catalog, the bindings, the features `meter.ts` lists, which a route's
  * `meter` and `usage.track()` name, the scopes `auth.ts` names, which its `permissions` take, and the features
- * `features.ts` names, which its `requires` and `features.has()` take, and the resources `access.ts` names, which
+ * `features.ts` names, which its `requires` and `features.has()` take, and the resources `policy.ts` names, which
  * its `access` and `access.check()` take.
  */
 export const registerModule = (mode: string, modules: ApplicationModules): string => {
-  const { errors, meter, scopes, features, access } = modules;
+  const { errors, meter, scopes, features, policy } = modules;
   const text = generatedModule(
     mode,
     [
@@ -175,7 +175,7 @@ export const registerModule = (mode: string, modules: ApplicationModules): strin
       ...importing('type meter', meter),
       ...importing('type { Scope }', scopes),
       ...importing('type { Feature }', features),
-      ...importing('type access', access),
+      ...importing('type policy', policy),
     ],
     [
       'declare global {',
@@ -187,7 +187,7 @@ export const registerModule = (mode: string, modules: ApplicationModules): strin
       ...when(meter, '    meter: MeterFeatures<typeof meter>;'),
       ...when(scopes, '    scopes: typeof Scope;'),
       ...when(features, '    features: typeof Feature;'),
-      ...when(access, '    access: typeof access;'),
+      ...when(policy, '    policy: typeof policy;'),
       '  }',
       '}',
     ]

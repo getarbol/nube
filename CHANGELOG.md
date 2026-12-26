@@ -5,9 +5,40 @@ together at one version. Dates are the dates of the release commits.
 
 ## 3.1.0 - 2026-12-26
 
-`@arbol-ai/nube/fhir` publishes health data in the shape of HL7 FHIR R4: `Diagnosis` takes a code of ICD-10 (CIE-10), of ICD-11
-(CIE-11) or one of each, written as WHO or as Colombia writes them, and `Coding` and `CodeableConcept` take a code of any other system.
-It checks how a code is written and carries no list of codes. See [Publish health data](docs/guides/fhir.md).
+Breaking, for a project that decides access to one resource: `access.ts` is `policy.ts`, `defineAccess` is `definePolicy`, and its providers are
+`workosPolicy` and `auth0Policy`. The names `defineAuth` and `defineAccess` read alike: `defineAuth` says who gets in, and `definePolicy` who
+may do what with each resource. The rest stays: a route states `access`, and a handler asks `access.check`. Rename the file, the function and
+the provider, and in types `AccessConfig`, `AccessProvider`, `WorkosAccessSettings` and `Auth0AccessSettings` to `PolicyConfig`,
+`PolicyProvider`, `WorkosPolicySettings` and `Auth0PolicySettings`. An application composed with `nube()` states `policy`, not `access`.
+
+Breaking, fewer entries, each thing in one place:
+
+| Before                                                                     | Now                                                 |
+| -------------------------------------------------------------------------- | --------------------------------------------------- |
+| `STANDARD_ERRORS` and `StandardCode`, of `/standard-errors`                | `/errors`                                           |
+| `verifyAccessToken`, `principalOf` and `AccessTokenPolicy`, of `/auth-jwt` | The package root, which has them too                |
+| `routeDeclarations` and `MiddlewareData`, of the package root              | `/bind`, for generated code: run `nube prepare`     |
+| `/http-paths` and `/names`                                                 | Removed: Nube uses their paths, and nobody else did |
+
+`@arbol-ai/nube/fhir` is HL7 FHIR R4 as schemas: every resource, such as `Patient`, `Condition` and `Encounter`, and every datatype, each a
+schema and a type of the same name, to take in, answer and store in one shape. `Diagnosis` takes a code of ICD-10 (CIE-10), of ICD-11
+(CIE-11) or one of each, written as WHO or as Colombia writes them. It checks how a code is written and carries no list of codes. See
+[Publish health data](docs/guides/fhir.md).
+
+What an insurer answers has one shape for every insurer: `Affiliation`, a FHIR `Coverage`, and `Authorization`, a FHIR `ClaimResponse`, which
+`affiliation()` and `authorization()` write from plain facts. `Lookup(Authorization)` is the answer of any system you ask: whether it was found,
+what it means, and every field and table it showed, in its own words. Colombia's documents, insurers, providers, CUPS and CUMS have their
+official codes. See [Ask an insurer](docs/guides/fhir.md#ask-an-insurer).
+
+`@arbol-ai/nube/schema-org` is the vocabulary of schema.org as schemas, for what is not health data: `Place`, `Hospital`, `Organization`, `Event`,
+`Offer` and more than seven hundred others. See [Publish everything else](docs/guides/schema-org.md).
+
+`vp build` names the packages of 100 kB or more that a Worker loads each time it starts, so one that few requests use, such as a PDF writer,
+can wait for `await import()`. A Worker or a page that uses one schema no longer carries the others: a page with `Uuid` alone had 40 kB of
+Nube, and has 2.
+
+Breaking, for a tool that lists a schema longer than 32,768 characters: each named definition is under `$defs`, once, where it was written
+wherever it was used.
 
 `AGENTS.md` tells an agent what [Go's policy](https://go.dev/blog/llm-era) asks of the person it works for, and `SECURITY.md` asks the same of a
 vulnerability report: a person reviews it, can explain it and answers for it, and no AI tool is an author.

@@ -54,7 +54,7 @@ export interface ProjectOptions {
   /** Identity, origin, token policy and limits. */
   application: Omit<
     ApplicationConfiguration<unknown>,
-    'errors' | 'tokens' | 'telemetry' | 'capture' | 'mcp' | 'rateLimit' | 'meter' | 'features' | 'access'
+    'errors' | 'tokens' | 'telemetry' | 'capture' | 'mcp' | 'rateLimit' | 'meter' | 'features' | 'policy'
   > & {
     tokens: Omit<TokenPolicy, keyof AuthOptions>;
     /** The rate limiting binding's name, which the generated application checks against `Env`. */
@@ -145,7 +145,7 @@ export const ROOT_MODULES = [
   'meter',
   'auth',
   'features',
-  'access',
+  'policy',
 ];
 
 /** Whether the project is a web app. */
@@ -175,7 +175,7 @@ const discoverWebApp = (root: string, project: ProjectOptions): boolean => {
  */
 const applicationModules = (root: string, project: ProjectOptions): ApplicationModules => {
   const found = Object.fromEntries(ROOT_MODULES.map((name) => [name, rootModule(root, name)]));
-  const { errors, verifier, context, capture, meter, auth, features, access } = found;
+  const { errors, verifier, context, capture, meter, auth, features, policy } = found;
   const scopes = auth && exportsConst(root, join(root, auth), 'Scope') ? auth : undefined;
   if (features && !exportsConst(root, join(root, features), 'Feature')) {
     throw new TypeError(
@@ -187,12 +187,12 @@ const applicationModules = (root: string, project: ProjectOptions): ApplicationM
       'meter: { queue: true } in nube.config.ts delivers the usage meter.ts declares: add meter.ts with defineMeter.'
     );
   }
-  for (const module of [errors, verifier, context, capture, meter, features, access]) {
+  for (const module of [errors, verifier, context, capture, meter, features, policy]) {
     if (module) {
       readProjectModule(root, join(root, module), 'config');
     }
   }
-  return { errors, verifier, context, capture, meter, scopes, features, access };
+  return { errors, verifier, context, capture, meter, scopes, features, policy };
 };
 
 /** Whether a module of `routes/` is a folder's middleware. */

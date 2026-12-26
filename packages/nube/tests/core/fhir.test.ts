@@ -13,7 +13,6 @@ import {
   Diagnosis,
   ICD_10,
   ICD_11,
-  ICD_11_COLOMBIA,
   Icd10Code,
   Icd10Coding,
   Icd11Code,
@@ -74,7 +73,6 @@ describe('a diagnosis', () => {
     ['ICD-11 alone', [COLI_ENTERITIS]],
     ['both', [GASTROENTERITIS, COLI_ENTERITIS]],
     ['both, in the other order', [COLI_ENTERITIS, GASTROENTERITIS]],
-    ['ICD-11 by the name of Colombia’s guide', [{ ...COLI_ENTERITIS, system: ICD_11_COLOMBIA }]],
     ['Colombia’s edition of ICD-10', [{ system: ICD_10, version: 'CO', code: 'A090', userSelected: true }]],
   ])('takes %s', (_, coding) => {
     expect(Value.Check(Diagnosis, { coding, text: 'Diarrea aguda' })).toBe(true);
@@ -95,8 +93,8 @@ describe('a diagnosis', () => {
       '/coding must have one code of each classification at most',
     ],
     [
-      'two of ICD-11, by its two names',
-      [COLI_ENTERITIS, { ...COLI_ENTERITIS, system: ICD_11_COLOMBIA }],
+      'two of ICD-11',
+      [COLI_ENTERITIS, { system: ICD_11, code: 'DA63.Z' }],
       '/coding must have one code of each classification at most',
     ],
   ])('refuses %s', (_, coding, issue) => {
@@ -120,19 +118,9 @@ describe('a diagnosis', () => {
   });
 });
 
-describe('a coding of any system', () => {
-  it('needs its system and its code', () => {
-    const procedure = { system: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CUPS', code: '890201' };
-    expect(Value.Check(Coding, procedure)).toBe(true);
-    expect(Value.Check(Coding, { code: '890201' })).toBe(false);
-    expect(Value.Check(Coding, { ...procedure, code: ' 890201' })).toBe(false);
-    expect(Value.Check(CodeableConcept, { text: 'Consulta de primera vez' })).toBe(true);
-  });
-});
-
 describe('an operation that publishes a diagnosis', () => {
   it('has nothing left to describe', () => {
-    for (const schema of [CodeableConcept, Coding, Diagnosis, Icd10Coding, Icd11Coding]) {
+    for (const schema of [Diagnosis, Icd10Coding, Icd11Coding]) {
       const fields: { description?: string }[] = [schema, ...Object.values(schema.properties)];
       expect(fields.filter(({ description }) => !description)).toStrictEqual([]);
     }
@@ -158,7 +146,7 @@ describe('an operation that publishes a diagnosis', () => {
         input: t.Object({ diagnosis: Diagnosis }, { additionalProperties: false }),
         output: t.Object(
           { diagnosis: Diagnosis, reason: CodeableConcept },
-          { $id: 'Condition', additionalProperties: false }
+          { $id: 'ChartCondition', additionalProperties: false }
         ),
         http: { method: 'POST', path: '/v1/conditions' },
         openapi: true,
@@ -170,7 +158,7 @@ describe('an operation that publishes a diagnosis', () => {
       expect.arrayContaining([
         'CodeableConcept',
         'Coding',
-        'Condition',
+        'ChartCondition',
         'Diagnosis',
         'Icd10Coding',
         'Icd11Coding',

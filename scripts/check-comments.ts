@@ -22,6 +22,15 @@ const sources = globSync('packages/nube/src/**/*.{ts,tsx}').map((file) => ({
   file,
   code: readFileSync(file, 'utf-8'),
 }));
+/** The names that an example has without an import: those of its project and those of the runtime, such as `Error`. */
+const ambient = new Set([
+  ...Object.getOwnPropertyNames(globalThis),
+  ...[
+    ...readFileSync('packages/nube/tests/types/examples.ts', 'utf-8').matchAll(
+      /^ *(?:var|const|function) (\w+)/gm
+    ),
+  ].map(([, name]) => name),
+]);
 /** The file that declares each name the package exports. */
 const declared = new Map(
   sources.flatMap(({ file, code }) =>
@@ -36,7 +45,9 @@ const moduleOf = (example: string): string => {
   const text = example.replaceAll(/^```\w*$/gm, '').trim();
   const own = new Set([...text.matchAll(/\b(?:const|function) (\w+)/g)].map(([, name]) => name));
   const imported = new Set(
-    text.match(/(?<![.\w'$])\w+(?![\w:'])/g)?.filter((name) => declared.has(name) && !own.has(name))
+    text
+      .match(/(?<![.\w'$])\w+(?![\w:'])/g)
+      ?.filter((name) => declared.has(name) && !ambient.has(name) && !own.has(name))
   );
   const imports = [...imported].map((name) => `import { ${name} } from '../../../${declared.get(name)}';`);
   return `${[...imports, text].join('\n')}\nexport {};\n`;

@@ -8,8 +8,8 @@ import { Attachment, List, defineHandler, defineTool, nube, t } from '../../src'
 import { bindRoute, bindTool } from '../../src/bind';
 import type { ApplicationConfiguration } from '../../src/core/application/builder';
 import { defineErrors } from '../../src/core/errors/errors';
-import { defineAccess } from '../../src/core/execution/access';
 import { defineFeatures } from '../../src/core/execution/features';
+import { definePolicy } from '../../src/core/execution/policy';
 import type { HttpMethod } from '../../src/core/http/names';
 
 type Fields = Record<string, unknown>;
@@ -18,7 +18,7 @@ const ORIGIN = 'https://notes.example.test';
 const Note = t.Object({ noteId: t.String() }, { $id: 'Note' });
 const features = defineFeatures({ features: { SYNC: 'sync', EXPORT: 'export' }, resolve: () => ['sync'] });
 const meter = { send: async () => {}, features: ['notes.read'], check: async () => true };
-const access = defineAccess({
+const policy = definePolicy({
   resources: { project: ['edit'] },
   provider: { evaluate: async () => true },
 } as never);
@@ -444,15 +444,15 @@ describe('what an operation names of its application', () => {
     [
       {},
       { access: { action: 'edit', resource: 'project', id: 'projectId' } },
-      'Operation "listNotes" asks access to project, but the application declares none: add access.ts with `export default defineAccess({ resources, provider })`.',
+      'Operation "listNotes" asks access to project, but the application declares none: add policy.ts with `export default definePolicy({ resources, provider })`.',
     ],
     [
-      { access },
+      { policy },
       { access: { action: 'delete', resource: 'project', id: 'projectId' } },
-      'Operation "listNotes" asks to delete a project, which access.ts does not declare.',
+      'Operation "listNotes" asks to delete a project, which policy.ts does not declare.',
     ],
     [
-      { access },
+      { policy },
       { access: { action: 'edit', resource: 'project', id: 'projectId' } },
       'Operation "listNotes": access reads the resource\'s id from projectId, which must be a required text field of the input, never null and with no codec of its own.',
     ],

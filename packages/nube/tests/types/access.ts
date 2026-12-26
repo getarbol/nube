@@ -1,14 +1,14 @@
 /**
- * What the compiler says in a project whose `access.ts` names its resources. A name is registered for a whole program, so
+ * What the compiler says in a project whose `policy.ts` names its resources. A name is registered for a whole program, so
  * this file is one of its own, which `bun run typecheck` checks: each `@ts-expect-error` fails it once the mistake below
  * it compiles.
  */
 import type { AccessCheck } from '../../src';
-import { defineAccess, defineHandler, t } from '../../src';
-import { auth0Access, auth0Auth } from '../../src/auth0';
-import { workosAccess } from '../../src/workos';
+import { definePolicy, defineHandler, t } from '../../src';
+import { auth0Policy, auth0Auth } from '../../src/auth0';
+import { workosPolicy } from '../../src/workos';
 
-const access = defineAccess({
+const policy = definePolicy({
   resources: {
     workspace: { actions: ['read', 'create-project'], roles: ['workspace-admin'] },
     project: {
@@ -20,12 +20,12 @@ const access = defineAccess({
     organization: ['invite'],
     note: ['read'],
   },
-  provider: workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY })),
+  provider: workosPolicy((env) => ({ apiKey: env.WORKOS_API_KEY })),
 });
 declare global {
   interface NubeRegister {
     env: ExampleEnv;
-    access: typeof access;
+    policy: typeof policy;
   }
 }
 
@@ -33,18 +33,18 @@ const inWorkspace = { type: 'workspace', id: 'workspace_1' } as const;
 const inFolder = { type: 'folder', id: 'folder_1' } as const;
 
 // @ts-expect-error -- no setting has the name `permissions`.
-export const misspelled = workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY, permissions: () => 'edit' }));
+export const misspelled = workosPolicy((env) => ({ apiKey: env.WORKOS_API_KEY, permissions: () => 'edit' }));
 /** The store of Auth0 FGA, or an OpenFGA server, whose key may be in a Secrets Store. */
 export const auth0 = [
-  auth0Access(() => ({
+  auth0Policy(() => ({
     url: 'https://fga.example.test',
     storeId: 'store_1',
     apiToken: { get: async () => 'key' },
   })),
   // @ts-expect-error -- no setting has the name `store`.
-  auth0Access(() => ({ url: 'https://fga.example.test', storeId: 'store_1', store: 'notes' })),
+  auth0Policy(() => ({ url: 'https://fga.example.test', storeId: 'store_1', store: 'notes' })),
   // @ts-expect-error -- a store has an id.
-  auth0Access(() => ({ url: 'https://fga.example.test' })),
+  auth0Policy(() => ({ url: 'https://fga.example.test' })),
 ];
 /** Whom Auth0 signs in. */
 export const callers = [
@@ -119,7 +119,7 @@ export const refused = async (asked: AccessCheck) => {
   const [reader] = await asked.listPeople('note', 'note_1', 'read');
   // @ts-expect-error -- the short form declares no roles, so nobody has one.
   const role: string = reader?.role;
-  // @ts-expect-error -- access.ts names no invoice.
+  // @ts-expect-error -- policy.ts names no invoice.
   await asked.unregister('invoice', 'invoice_1');
   return role;
 };

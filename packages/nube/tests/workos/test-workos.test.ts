@@ -1,16 +1,16 @@
 /**
  * `createTestWorkos`: a project whose callers, access and accounts WorkOS keeps, tested as it would test itself, with its own
- * `workosAuth`, `workosAccess` and `workosLogins` and no network.
+ * `workosAuth`, `workosPolicy` and `workosLogins` and no network.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import type { AccessProvider } from '../../src';
-import { defineAccess, defineErrors, defineHandler, nube, t } from '../../src';
+import type { PolicyProvider } from '../../src';
+import { definePolicy, defineErrors, defineHandler, nube, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { mcp } from '../../src/mcp';
 import { createTestHandler, createTestWorkos } from '../../src/testing';
 import type { TestWorkosOptions } from '../../src/testing';
-import { ConnectionId, workosAccess, workosAuth, workosLogins } from '../../src/workos';
+import { ConnectionId, workosPolicy, workosAuth, workosLogins } from '../../src/workos';
 import type { WorkosAuthSettings } from '../../src/workos';
 
 type Env = ReturnType<typeof createTestWorkos>['env'];
@@ -81,13 +81,13 @@ const getProject = defineHandler({
     };
   },
 });
-const access = defineAccess({
+const policy = definePolicy({
   resources: {
     organization: ['invite'],
     workspace: ['read'],
     project: { parent: 'workspace', actions: ['read', 'edit'], roles: ['project-editor', 'project-viewer'] },
   },
-  provider: workosAccess<Env>(({ WORKOS_API_KEY }) => ({ apiKey: WORKOS_API_KEY })) as AccessProvider,
+  provider: workosPolicy<Env>(({ WORKOS_API_KEY }) => ({ apiKey: WORKOS_API_KEY })) as PolicyProvider,
 });
 
 /** The project, with the issuer its `nube.config.ts` names and the settings of its `verifier.ts`. */
@@ -100,7 +100,7 @@ const applicationOf = (settings: (env: Env) => WorkosAuthSettings, issuer = ISSU
     origin: ORIGIN,
     tokens: { issuer, ...workosAuth<Env>(settings) },
     errors: defineErrors({}),
-    access,
+    policy,
   });
   return base
     .mount(

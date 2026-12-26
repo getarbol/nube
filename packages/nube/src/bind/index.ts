@@ -41,6 +41,9 @@ import { requiredScope } from '../core/identity/auth';
 import { ProjectError, isKebabCase, refuse, refuseMistake } from '../core/internal/checks';
 import { inSpan } from '../core/observability/telemetry';
 
+/** What the generated `#nube/routes/<folder>` modules build their `defineHandler` with. */
+export { routeDeclarations } from '../core/application/handler';
+export type { MiddlewareData } from '../core/application/handler';
 export { routeName, toolName } from '../core/http/names';
 
 /** A segment or parameter name in PascalCase: `task-lists` and `task_lists` are `TaskLists`. */

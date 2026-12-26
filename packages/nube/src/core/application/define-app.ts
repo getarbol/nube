@@ -6,8 +6,8 @@
 import { Type as t } from 'typebox';
 import type { TSchema } from 'typebox';
 
-import { defineAccess } from '../execution/access';
 import { featureDefinition } from '../execution/features';
+import { definePolicy } from '../execution/policy';
 import { createHttpRouteResolver } from '../http/paths';
 import { checkTokenPolicy } from '../identity/admission';
 import { isNamespacedScope, isScopeName } from '../identity/scopes';
@@ -134,11 +134,11 @@ export const defineApp =
 const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   manifest: AppManifest<Env, C, Ops>
 ): void => {
-  const { namespace, operations, errors, access, meter, mcp, tokens } = manifest;
+  const { namespace, operations, errors, policy, meter, mcp, tokens } = manifest;
   checkConfiguration(manifest);
   const features = declaredFeatures(manifest.features);
-  if (access) {
-    defineAccess(access);
+  if (policy) {
+    definePolicy(policy);
   }
   const externalScopes = new Set(manifest.externalScopes);
   const claimed = { routes: new Set<string>(), tools: new Map<string, OperationShape[]>() };
@@ -146,7 +146,7 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
     namespace,
     fields: operationFields(),
     errors,
-    access,
+    policy,
     features,
     meter,
     claimed,

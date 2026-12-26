@@ -7,9 +7,11 @@ import { OperationError } from '../application/handler';
 import { standardErrors } from '../errors/errors';
 import { ProjectError, isRecord, refuseMistake } from '../internal/checks';
 import { inLanes } from '../internal/wait';
-import { parentsOf, statedOf } from './access';
+import { answerTo } from './ask';
+import type { AskingCaller } from './ask';
+import { parentsOf, statedOf } from './policy';
 import type {
-  AccessConfig,
+  PolicyConfig,
   AccessResource,
   AccessRule,
   DeclaredRole,
@@ -19,22 +21,20 @@ import type {
   ResourceParent,
   ResourceRole,
   WrittenResource,
-} from './access';
+} from './policy';
 import type {
   AccessEntity,
   AccessGrant,
   AccessPerson,
   AccessPlacement,
-  AccessProvider,
-} from './access-provider';
-import { answerTo } from './ask';
-import type { AskingCaller } from './ask';
+  PolicyProvider,
+} from './policy-provider';
 
 /** A resource, by the project's own id. */
 type Resource = Pick<AccessEntity, 'type' | 'id'>;
 /** What a resource is in. One directly in the organization is said to be in nothing. */
 interface AccessParent<T extends ResourceName> {
-  /** The type of what it is in: one that `access.ts` states as its `parent`. */
+  /** The type of what it is in: one that `policy.ts` states as its `parent`. */
   readonly type: T extends WrittenResource ? Exclude<ResourceParent<T>, 'organization'> : ResourceName;
   /** The project's own id of what it is in. */
   readonly id: string;
@@ -73,7 +73,7 @@ export type AccessHolder =
     };
 /** The role somebody is given. */
 interface GivenRole<T extends WrittenResource> {
-  /** One that `access.ts` declares for the type. They keep no other of those on the resource. */
+  /** One that `policy.ts` declares for the type. They keep no other of those on the resource. */
   readonly role: ResourceRole<T>;
 }
 
@@ -90,9 +90,9 @@ interface AccessVerbs {
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#ask-inside-a-handler)
    */
   check: <T extends ResourceName>(
-    /** One of the actions `access.ts` lists for the type. */
+    /** One of the actions `policy.ts` lists for the type. */
     action: ResourceAction<T>,
-    /** The type of the resource, as `access.ts` names it. */
+    /** The type of the resource, as `policy.ts` names it. */
     resource: T,
     /** The project's own id of the resource. */
     id: string
@@ -108,15 +108,15 @@ interface AccessVerbs {
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#ask-inside-a-handler)
    */
   list: <T extends ResourceName>(
-    /** One of the actions `access.ts` lists for the type. */
+    /** One of the actions `policy.ts` lists for the type. */
     action: ResourceAction<T>,
-    /** The type of the resources, as `access.ts` names it. */
+    /** The type of the resources, as `policy.ts` names it. */
     resource: T,
     /** What they are in. Without it, a type that is directly in the organization lists those, and any other every one. */
     parent?: AccessParent<T>
   ) => Promise<readonly string[]>;
   /**
-   * What the caller may do to one resource, of the actions `access.ts` lists, for a page to offer only what will work.
+   * What the caller may do to one resource, of the actions `policy.ts` lists, for a page to offer only what will work.
    *
    * @example
    * ```ts
@@ -125,7 +125,7 @@ interface AccessVerbs {
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#show-who-has-access-and-what-will-work)
    */
   listActions: <T extends ResourceName>(
-    /** The type of the resource, as `access.ts` names it. */
+    /** The type of the resource, as `policy.ts` names it. */
     resource: T,
     /** The project's own id of the resource. */
     id: string
@@ -141,11 +141,11 @@ interface AccessVerbs {
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#show-who-has-access-and-what-will-work)
    */
   listPeople: <T extends ResourceName>(
-    /** The type of the resource, as `access.ts` names it. */
+    /** The type of the resource, as `policy.ts` names it. */
     resource: T,
     /** The project's own id of the resource. */
     id: string,
-    /** What they may do: one of the actions `access.ts` lists for the type. */
+    /** What they may do: one of the actions `policy.ts` lists for the type. */
     action: ResourceAction<T>
   ) => Promise<AccessPerson<DeclaredRole<T>>[]>;
   /**
@@ -159,7 +159,7 @@ interface AccessVerbs {
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#say-what-exists-and-who-has-a-role)
    */
   register: <T extends WrittenResource>(
-    /** The type of the resource, one that `access.ts` states in full. */
+    /** The type of the resource, one that `policy.ts` states in full. */
     resource: T,
     /** The project's own id of it, made in the handler: one that a caller chose could be another's, which this would move. */
     id: string,
@@ -176,13 +176,13 @@ interface AccessVerbs {
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#say-what-exists-and-who-has-a-role)
    */
   unregister: (
-    /** The type of the resource, one that `access.ts` states in full. */
+    /** The type of the resource, one that `policy.ts` states in full. */
     resource: WrittenResource,
     /** The project's own id of the resource. */
     id: string
   ) => Promise<void>;
   /**
-   * Gives a person or a group its one role on a resource, in place of any other that `access.ts` declares. Someone who is not
+   * Gives a person or a group its one role on a resource, in place of any other that `policy.ts` declares. Someone who is not
    * of the caller's organization is `INVALID_INPUT`.
    *
    * @example
@@ -192,7 +192,7 @@ interface AccessVerbs {
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#say-what-exists-and-who-has-a-role)
    */
   grant: <T extends WrittenResource>(
-    /** The type of the resource, one that `access.ts` states in full. */
+    /** The type of the resource, one that `policy.ts` states in full. */
     resource: T,
     /** The project's own id of the resource. */
     id: string,
@@ -209,7 +209,7 @@ interface AccessVerbs {
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#say-what-exists-and-who-has-a-role)
    */
   revoke: (
-    /** The type of the resource, one that `access.ts` states in full. */
+    /** The type of the resource, one that `policy.ts` states in full. */
     resource: WrittenResource,
     /** The project's own id of the resource. */
     id: string,
@@ -233,17 +233,17 @@ interface NeededMethod {
 export type AccessCheckOf<Provider> = {
   readonly [Verb in keyof AccessVerbs]: NeededMethod[Verb] extends keyof Provider
     ? AccessVerbs[Verb]
-    : (...missing: `the provider of access.ts has no ${NeededMethod[Verb]}`[]) => never;
+    : (...missing: `the provider of policy.ts has no ${NeededMethod[Verb]}`[]) => never;
 };
-/** What a handler asks, and says, of access to the resources of `access.ts`. */
+/** What a handler asks, and says, of access to the resources of `policy.ts`. */
 export type AccessCheck = AccessCheckOf<ProjectProvider>;
 
 /** What a method of a provider is given. */
-type RequestOf<Method extends keyof AccessProvider> = Parameters<NonNullable<AccessProvider[Method]>>[0];
+type RequestOf<Method extends keyof PolicyProvider> = Parameters<NonNullable<PolicyProvider[Method]>>[0];
 /** What a method of a provider answers. */
-type AnswerOf<Method extends keyof AccessProvider> = Awaited<ReturnType<NonNullable<AccessProvider[Method]>>>;
+type AnswerOf<Method extends keyof PolicyProvider> = Awaited<ReturnType<NonNullable<PolicyProvider[Method]>>>;
 /** How a method is asked for: the verb of a handler, the log line of a missing answer, and what counts as an answer. */
-interface Asked<Method extends keyof AccessProvider> {
+interface Asked<Method extends keyof PolicyProvider> {
   readonly verb: keyof AccessVerbs;
   readonly event: string;
   readonly isAnswer: (answer: unknown) => answer is AnswerOf<Method>;
@@ -259,7 +259,7 @@ const arePeople = (answer: unknown): answer is readonly AccessPerson[] =>
 /** A write that ended is done, whatever it answers. */
 const isDone = (_answer: unknown): _answer is AnswerOf<'register'> => true;
 /** Each method of a provider, and how it is asked for. */
-const ASKED: { readonly [Method in keyof AccessProvider]-?: Asked<Method> } = {
+const ASKED: { readonly [Method in keyof PolicyProvider]-?: Asked<Method> } = {
   evaluate: { verb: 'check', event: 'nube.access.check_failed', isAnswer: isDecision },
   search: { verb: 'list', event: 'nube.access.list_failed', isAnswer: areTexts },
   searchActions: { verb: 'listActions', event: 'nube.access.list_failed', isAnswer: areTexts },
@@ -286,10 +286,10 @@ const notInOrganization = ({ type }: AccessGrant['subject']): OperationError => 
 };
 
 /**
- * The access of one request's caller, as `access` (what `defineAccess` returned) decides it. Each question is
+ * The access of one request's caller, as `policy` (what `definePolicy` returned) decides it. Each question is
  * asked once per request, whoever repeats it, until the request writes something.
  */
-export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCaller<E>): AccessCheck => {
+export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCaller<E>): AccessCheck => {
   const { principal } = caller;
   const subject: AccessEntity = {
     type: principal.actorKind,
@@ -300,20 +300,20 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
   const decided = new Map<string, Promise<boolean>>();
   const inTurn = inLanes(WRITES_AT_ONCE);
 
-  /** What `access.ts` states, once the project has one. */
-  const declared = (): AccessConfig => {
-    if (!access) {
+  /** What `policy.ts` states, once the project has one. */
+  const declared = (): PolicyConfig => {
+    if (!policy) {
       throw new ProjectError(
-        'access asks who may touch a resource: declare it in access.ts with defineAccess.'
+        'access asks who may touch a resource: declare it in policy.ts with definePolicy.'
       );
     }
-    return access;
+    return policy;
   };
   /** What it states of a resource type, which the compiler says first is one of its own. */
   const resourceOf = (type: string): AccessResource => {
     const stated = statedOf(declared().resources, type);
     if (!stated) {
-      throw new ProjectError(`access.ts declares no ${type}.`);
+      throw new ProjectError(`policy.ts declares no ${type}.`);
     }
     return stated;
   };
@@ -322,8 +322,8 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
     const { resources } = declared();
     return Object.fromEntries(Object.keys(resources).map((type) => [type, parentsOf(resources, type)]));
   };
-  /** Asks the provider one thing, or tells it one, about a resource type and an action that `access.ts` declares. */
-  const ask = async <Method extends keyof AccessProvider>(
+  /** Asks the provider one thing, or tells it one, about a resource type and an action that `policy.ts` declares. */
+  const ask = async <Method extends keyof PolicyProvider>(
     method: Method,
     request: RequestOf<Method>,
     { resource, action }: { resource: string; action?: string }
@@ -332,12 +332,12 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
     const { actions } = resourceOf(resource);
     refuseMistake(
       action !== undefined && !actions.includes(action),
-      `access.ts declares no action ${action} of ${resource}.`
+      `policy.ts declares no action ${action} of ${resource}.`
     );
     const { verb, event, isAnswer } = ASKED[method] as Asked<Method>;
     const answering = provider[method] as ((...asked: unknown[]) => unknown) | undefined;
     if (!answering) {
-      throw new ProjectError(`The provider of access.ts has no ${method}, which access.${verb} needs.`);
+      throw new ProjectError(`The provider of policy.ts has no ${method}, which access.${verb} needs.`);
     }
     return await answerTo({
       span: ['access', verb === 'check' ? '' : verb, action, resource].filter(Boolean).join(' '),
@@ -397,7 +397,7 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
       const { roles = [] } = resourceOf(type);
       const request = { action: { name: action }, resource: { type, id }, roles };
       const people = id ? await ask('searchPeople', request, { action, resource: type }) : [];
-      // A role that access.ts does not declare is none a page could name or change, so whoever has it may by other means.
+      // A role that policy.ts does not declare is none a page could name or change, so whoever has it may by other means.
       return people.map(({ role, group, ...person }) =>
         role !== undefined && roles.includes(role) ? { ...person, role, ...(group ? { group } : {}) } : person
       );
@@ -422,7 +422,7 @@ export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCall
       const granted = subjectOf(holder);
       const { roles = [] } = resourceOf(type);
       // The compiler says so first. A role that a cast let through never reaches the policy service, which may have it.
-      refuseMistake(!roles.includes(role), `access.ts declares no such role of ${type}.`);
+      refuseMistake(!roles.includes(role), `policy.ts declares no such role of ${type}.`);
       refuseMistake(
         granted.type === 'user' && granted.id === principal.actorId && principal.actorKind === 'service',
         `access.grant gives its caller a role on a ${type}, and it is a service, which has none: declare actorKinds: ['user'].`

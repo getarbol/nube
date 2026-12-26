@@ -7,11 +7,11 @@ import type { Static, TSchema } from 'typebox';
 import type { Failure, ErrorCatalog } from '../errors/errors';
 import type { Result } from '../errors/result';
 import { STANDARD_ERRORS } from '../errors/standard';
-import type { AccessConfig, AccessRule } from '../execution/access';
 import type { AccessCheck } from '../execution/access-check';
 import type { EventSink } from '../execution/events';
 import type { DefinedFeatures, FeatureCheck } from '../execution/features';
 import type { MeterConfig, OperationMeterInput, UsageTracker } from '../execution/metering';
+import type { PolicyConfig, AccessRule } from '../execution/policy';
 import type { BinaryBody } from '../http/binary';
 import type { ProblemTypes } from '../http/problems';
 import type { Principal, TokenPolicy } from '../identity/admission';
@@ -82,7 +82,7 @@ export interface Invocation<Env> {
    */
   readonly features: FeatureCheck;
   /**
-   * Asks whether the caller may touch a resource the contract's `access` does not name, as `access.ts` decides
+   * Asks whether the caller may touch a resource the contract's `access` does not name, as `policy.ts` decides
    * it: `await access.check('read', 'note', noteId)`, or `access.list('read', 'note')` for a query to filter by.
    */
   readonly access: AccessCheck;
@@ -232,7 +232,7 @@ export interface OperationShape extends Exposure {
   requires?: readonly string[];
   /**
    * The access the caller must have to one resource, which one of the input's fields identifies: asked of
-   * `access.ts`'s provider before the handler runs, and `FORBIDDEN` when denied.
+   * `policy.ts`'s provider before the handler runs, and `FORBIDDEN` when denied.
    */
   access?: AccessRule;
   /** The domain error codes the operation may answer, besides the standard ones every operation may. */
@@ -454,7 +454,7 @@ interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationSha
   /** The features an organization can have enabled and where the answer comes from. */
   features?: DefinedFeatures;
   /** The resources whose access is decided one by one, and who decides. */
-  access?: AccessConfig;
+  policy?: PolicyConfig;
   /**
    * A Workers rate limiting binding each HTTP and MCP call must pass, per organization and actor; each
    * message of an MCP batch counts as a call. A refusal answers `RATE_LIMITED`.

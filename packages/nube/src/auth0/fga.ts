@@ -70,7 +70,7 @@ export const createFgaClient = () => {
     const body = JSON.stringify({
       grant_type: 'client_credentials',
       client_id: clientId,
-      client_secret: await secretText('auth0Access: clientSecret', clientSecret),
+      client_secret: await secretText('auth0Policy: clientSecret', clientSecret),
       audience: `${base}/`,
     });
     const headers = { 'content-type': 'application/json' };
@@ -88,7 +88,7 @@ export const createFgaClient = () => {
     const isClient = Boolean(clientId && clientSecret);
     refuseMistake(
       !storeId || (isClient ? apiToken : (clientId ?? clientSecret) !== undefined),
-      'auth0Access takes a storeId, and clientId and clientSecret for Auth0 FGA or apiToken for an OpenFGA server of your own.'
+      'auth0Policy takes a storeId, and clientId and clientSecret for Auth0 FGA or apiToken for an OpenFGA server of your own.'
     );
     const base = serviceUrl(store.url);
     /** The token this Worker is known by, or undefined for a server that asks for none. */
@@ -96,7 +96,7 @@ export const createFgaClient = () => {
       if (clientId) {
         return await clientToken(base, store, signal);
       }
-      return apiToken === undefined ? undefined : await secretText('auth0Access: apiToken', apiToken);
+      return apiToken === undefined ? undefined : await secretText('auth0Policy: apiToken', apiToken);
     };
 
     return async (asked, body) => {
@@ -116,7 +116,7 @@ export const createFgaClient = () => {
       );
       if (!answer) {
         throw new ProjectError(
-          `${new URL(base).host} answered 400 to ${asked}. The authorization model declares user, or service for a machine that calls, and each type of access.ts with organization, its actions and its roles as relations.`
+          `${new URL(base).host} answered 400 to ${asked}. The authorization model declares user, or service for a machine that calls, and each type of policy.ts with organization, its actions and its roles as relations.`
         );
       }
       return answer;

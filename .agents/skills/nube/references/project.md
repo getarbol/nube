@@ -23,7 +23,7 @@ notebook/
   context.ts                   resources common to admitted operations
   auth.ts                      scope names shared by routes, imported as #auth
   features.ts                  optional features an organization enables (defineFeatures), imported as #features
-  access.ts                    optional resources whose access is decided one by one, their roles, and who decides (defineAccess)
+  policy.ts                    optional resources whose access is decided one by one, their roles, and who decides (definePolicy)
   verifier.ts                  optional claim mapping or another credential (defineAuth)
   errors.ts                    domain codes and translations
   database/                    schema.ts, relations.ts, index.ts and migrations if used

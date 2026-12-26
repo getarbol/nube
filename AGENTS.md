@@ -60,7 +60,7 @@ mechanism. Every line we write is ours to maintain.
   scope. Projects name features with `defineFeatures` in `features.ts` and say where the answer comes
   from; a route declares `requires`, and execution asks once per request and answers `FEATURE_NOT_ENABLED`.
 - Whether a caller may touch one resource is one question whoever decides: a subject, an action and a resource.
-  `access.ts` names the resources with `defineAccess` and who decides, a route declares `access`, and execution asks
+  `policy.ts` names the resources with `definePolicy` and who decides, a route declares `access`, and execution asks
   before the handler. A handler also says what exists and who has a role, with `access.register` and `access.grant`; a
   verb the provider cannot answer is a type error. A provider is translated in an entry of its own, such as `/workos`
   or `/auth0`, without its SDK.

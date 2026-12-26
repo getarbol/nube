@@ -1,12 +1,12 @@
 /**
- * `auth0Access` against a stand-in for a store of Auth0 FGA: what it sends, what a store of several organizations answers one
+ * `auth0Policy` against a stand-in for a store of Auth0 FGA: what it sends, what a store of several organizations answers one
  * of them, and that only a plain decision is one.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import type { AccessContext } from '../../src';
-import { auth0Access } from '../../src/auth0';
-import type { Auth0AccessSettings } from '../../src/auth0';
+import { auth0Policy } from '../../src/auth0';
+import type { Auth0PolicySettings } from '../../src/auth0';
 import { createTestAuth0 } from '../../src/testing';
 
 type Env = ReturnType<typeof createTestAuth0>['env'];
@@ -26,7 +26,7 @@ const projectRoles = ['project-editor', 'project-viewer'];
 const sales = { type: 'workspace', id: 'sales' };
 const atlas = { type: 'project', id: 'atlas' };
 const acme = { type: 'organization', id: 'org_ACME' };
-/** What `access.ts` says each type may be in, as the core tells it. */
+/** What `policy.ts` says each type may be in, as the core tells it. */
 const parents = {
   workspace: ['organization'],
   project: ['workspace', 'folder'],
@@ -77,8 +77,8 @@ const contextOf = (actorId = ANA, organizationId = 'org_ACME'): AccessContext<En
   claims: {},
   signal: new AbortController().signal,
 });
-const providerOf = (changes: Partial<Auth0AccessSettings> = {}) =>
-  auth0Access<Env>((env) => ({
+const providerOf = (changes: Partial<Auth0PolicySettings> = {}) =>
+  auth0Policy<Env>((env) => ({
     url: env.FGA_API_URL,
     storeId: env.FGA_STORE_ID,
     clientId: env.FGA_CLIENT_ID,
@@ -428,7 +428,7 @@ describe('writes', () => {
   });
 
   it('leaves what another organization has where it is, whatever it is in there', async () => {
-    // access.ts no longer says that a project may be directly in the organization, as this one is.
+    // policy.ts no longer says that a project may be directly in the organization, as this one is.
     auth0.register('project', 'borealis');
     auth0.grant('project', 'borealis', { user: ANA, role: 'project-viewer' });
     const borealis = { type: 'project', id: 'borealis', parents };
@@ -441,7 +441,7 @@ describe('writes', () => {
       'holds no such project'
     );
     expect(await provider.evaluate(asking('read', borealis), contextOf())).toBe(true);
-    // Its own organization moves it to where access.ts says.
+    // Its own organization moves it to where policy.ts says.
     auth0.register('workspace', 'sales');
     await provider.register({ ...borealis, parent: sales }, contextOf());
     expect(await provider.search(listing('project', acme), contextOf())).toEqual([]);
@@ -510,7 +510,7 @@ describe('writes', () => {
     await expect(provider.unregister({ ...sales, parents }, contextOf())).rejects.toThrow(
       'api.us1.fga.dev answered 429.'
     );
-    // It asks for what is in each, by what access.ts says, and never for the model.
+    // It asks for what is in each, by what policy.ts says, and never for the model.
     expect(new Set(newlyAsked())).toEqual(new Set(['token', 'batch-check', 'read', 'write']));
     instead = () => undefined;
     await provider.unregister({ ...sales, parents }, contextOf());
@@ -632,9 +632,9 @@ describe('the credential', () => {
   it('is a key for an OpenFGA server of your own, or none for one on this machine', async () => {
     instead = () => Response.json({ result: { '0': { allowed: true }, '1': { allowed: true } } });
     const url = 'https://fga.example.test';
-    const own = auth0Access<Env>(() => ({ url, storeId: 'store_1', apiToken: { get: async () => 'key' } }));
+    const own = auth0Policy<Env>(() => ({ url, storeId: 'store_1', apiToken: { get: async () => 'key' } }));
     expect(await own.evaluate(asking('edit', atlas), contextOf())).toBe(true);
-    const local = auth0Access<Env>(() => ({ url: 'http://localhost:8080', storeId: 'store_1' }));
+    const local = auth0Policy<Env>(() => ({ url: 'http://localhost:8080', storeId: 'store_1' }));
     expect(await local.evaluate(asking('edit', atlas), contextOf())).toBe(true);
     expect(sent.map((request) => [request.url, request.authorization])).toEqual([
       [`${url}/stores/store_1/batch-check`, 'Bearer key'],
@@ -646,12 +646,12 @@ describe('the credential', () => {
   it.each<[object, string]>([
     [{ url: 'http://api.us1.fga.dev' }, 'reached at an HTTPS URL'],
     [{ url: 'https://user:key@api.us1.fga.dev' }, 'HTTPS URL without credentials'],
-    [{ storeId: '' }, 'auth0Access takes a storeId'],
+    [{ storeId: '' }, 'auth0Policy takes a storeId'],
     [{ clientSecret: undefined }, 'and clientId and clientSecret for Auth0 FGA'],
     [{ clientId: undefined }, 'and clientId and clientSecret for Auth0 FGA'],
     [{ clientId: '' }, 'and clientId and clientSecret for Auth0 FGA'],
     [{ apiToken: 'key' }, 'or apiToken for an OpenFGA server of your own'],
-    [{ store: 'x' }, 'auth0Access does not take store'],
+    [{ store: 'x' }, 'auth0Policy does not take store'],
   ])('refuses the settings %j before anybody is asked', async (changes, why) => {
     const asked = providerOf(changes).evaluate(asking('edit', atlas), contextOf());
     await expect(asked).rejects.toMatchObject({

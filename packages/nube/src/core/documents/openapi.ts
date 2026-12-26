@@ -118,8 +118,11 @@ interface OpenApiDocument {
 export const createOpenApi = <E, C, O extends Record<string, OperationShape>>(
   manifest: AppManifest<E, C, O>
 ): Record<string, unknown> => {
-  const document = openApiDocument(manifest);
-  return bundledDocument(document, manifest);
+  const document = bundledDocument(openApiDocument(manifest), manifest);
+  // A JSON round trip leaves the wire contract alone, which JSON and YAML serve. It comes last: before the schemas are
+  // bundled, it would write each named one again in every place that uses it.
+  // oxlint-disable-next-line unicorn/prefer-structured-clone
+  return JSON.parse(JSON.stringify(document)) as Record<string, unknown>;
 };
 
 /**
@@ -260,35 +263,29 @@ const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
     undescribed !== undefined,
     `groups describes "${undescribed}", which no public route has as its group; the groups are ${groups.join(', ') || 'none'}.`
   );
-  // A JSON round trip drops TypeBox's symbol metadata from the wire contract; JSON and YAML serve this
-  // same document.
-  // oxlint-disable-next-line unicorn/prefer-structured-clone
-  const wireDocument = JSON.parse(
-    JSON.stringify({
-      openapi: '3.1.0',
-      info: {
-        title: manifest.title,
-        version: manifest.version,
-        ...(manifest.description ? { description: manifest.description } : {}),
-      },
-      servers: [{ url: manifest.origin }],
-      tags: groups.map((group) => {
-        const description =
-          manifest.groups?.[group] ?? (group === TASK_GROUP ? TASK_GROUP_DESCRIPTION : undefined);
-        return description ? { name: group, description } : { name: group };
-      }),
-      paths,
-      components: {
-        ...(Object.keys(responses).length ? { responses } : {}),
-        schemas: components.schemas,
-        ...(headers.size
-          ? { headers: Object.fromEntries([...headers].map((name) => [name, HEADERS[name]])) }
-          : {}),
-        ...(entries.length ? { securitySchemes: securitySchemes(scopes, manifest.tokens) } : {}),
-      },
-    })
-  ) as OpenApiDocument;
-  return wireDocument;
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: manifest.title,
+      version: manifest.version,
+      ...(manifest.description ? { description: manifest.description } : {}),
+    },
+    servers: [{ url: manifest.origin }],
+    tags: groups.map((group) => {
+      const description =
+        manifest.groups?.[group] ?? (group === TASK_GROUP ? TASK_GROUP_DESCRIPTION : undefined);
+      return description ? { name: group, description } : { name: group };
+    }),
+    paths,
+    components: {
+      ...(Object.keys(responses).length ? { responses } : {}),
+      schemas: components.schemas,
+      ...(headers.size
+        ? { headers: Object.fromEntries([...headers].map((name) => [name, HEADERS[name]])) }
+        : {}),
+      ...(entries.length ? { securitySchemes: securitySchemes(scopes, manifest.tokens) } : {}),
+    },
+  };
 };
 
 /** A scope as people read it: `notes:notes:read` reads notes, `notes:task-lists:write` writes task lists. */

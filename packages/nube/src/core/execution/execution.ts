@@ -39,13 +39,13 @@ export interface CallerAnswers {
   readonly access: AccessCheck;
 }
 
-/** The answers about a caller, asked of `features.ts` and `access.ts` on the first question. */
+/** The answers about a caller, asked of `features.ts` and `policy.ts` on the first question. */
 export const callerAnswers = <E, C, O extends Record<string, OperationShape>>(
   manifest: AppManifest<E, C, O>,
   caller: AskingCaller<E>
 ): CallerAnswers => {
   const features = featureAccess(manifest.features, caller);
-  const access = accessOf(manifest.access, caller);
+  const access = accessOf(manifest.policy, caller);
   return { features, access };
 };
 

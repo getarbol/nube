@@ -1,10 +1,10 @@
+import type { AccessHolder } from '../core/execution/access-check';
 /**
  * WorkOS for a project's tests: an organization, every kind of caller `workosAuth` admits, what Fine-Grained Authorization
- * decides about its people and the accounts it connected. The project's own `verifier.ts` and `access.ts` decide about each,
+ * decides about its people and the accounts it connected. The project's own `verifier.ts` and `policy.ts` decide about each,
  * over signed tokens: what is invented is what WorkOS holds.
  */
-import type { ResourceName } from '../core/execution/access';
-import type { AccessHolder } from '../core/execution/access-check';
+import type { ResourceName } from '../core/execution/policy';
 import type { Claims } from '../core/identity/principal';
 import type { WorkosAuthSettings } from '../workos/auth';
 import type { VerifiedLogin } from '../workos/connections';
@@ -128,7 +128,7 @@ const sentIn = async (request: Request): Promise<Readonly<Record<string, string>
 };
 
 /**
- * Stands in for WorkOS in a test of a project whose callers sign in there. The project's own `verifier.ts` and `access.ts`
+ * Stands in for WorkOS in a test of a project whose callers sign in there. The project's own `verifier.ts` and `policy.ts`
  * decide, as in production, so its `createTestHandler` takes no `verify`.
  *
  * @example
@@ -273,7 +273,7 @@ export const createTestWorkos = ({
     /** The organization every caller acts in, unless the test says another. */
     organizationId,
     /**
-     * What `verifier.ts` and `access.ts` read of the environment, by the names of the guide. WorkOS answers 401 to any other
+     * What `verifier.ts` and `policy.ts` read of the environment, by the names of the guide. WorkOS answers 401 to any other
      * key or secret. Add the bindings the operation reads: `{ ...workos.env, DB }`.
      */
     env,
@@ -321,14 +321,14 @@ export const createTestWorkos = ({
     ): string => sessionOf(userId, organization, role),
     /** Registers a resource that is there before the test starts, or moves one, as `access.register` does. */
     register: (
-      /** Its type, as `access.ts` names it. */
+      /** Its type, as `policy.ts` names it. */
       resource: ResourceName,
       /** The project's own id of it. */
       id: string,
       placement: {
         /** What it is in: the organization itself without it. */
         parent?: {
-          /** The type of that resource, as `access.ts` names it. */
+          /** The type of that resource, as `policy.ts` names it. */
           type: ResourceName;
           /** The project's own id of it. */
           id: string;
@@ -341,7 +341,7 @@ export const createTestWorkos = ({
     },
     /** Gives a person or a group its one role on a resource before the test starts, as `access.grant` does. */
     grant: (
-      /** The type of the resource, as `access.ts` names it. */
+      /** The type of the resource, as `policy.ts` names it. */
       resource: ResourceName,
       /** The project's own id of the resource. */
       id: string,

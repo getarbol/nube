@@ -3,13 +3,64 @@
  * declaration file under dist/, with the code that several entries share in chunks.
  */
 import { defineConfig } from 'vite-plus';
+import type { Plugin } from 'vite-plus';
+
+/** What makes a schema, a kind of id or a catalog, and does nothing else. */
+const PURE =
+  /^(?:Type\.\w+|define(?:Id|Errors)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|entity|members|one|many|itself)$/u;
+
+/** The part of a syntax tree this file reads. */
+interface Node {
+  readonly type: string;
+  readonly start: number;
+  readonly end: number;
+  readonly callee?: Node;
+}
+
+/** Whether a value of a syntax tree is a node of it. */
+const isNode = (value: unknown): value is Node =>
+  typeof value === 'object' && value !== null && typeof (value as Node).type === 'string';
+
+/** Where a module makes something as it loads: the calls of `PURE` outside any function, which run when called. */
+const pureCalls = (node: Node, code: string): number[] => {
+  if (/Function/u.test(node.type)) {
+    return [];
+  }
+  const isPure =
+    node.type === 'CallExpression' &&
+    node.callee &&
+    PURE.test(code.slice(node.callee.start, node.callee.end));
+  const within = Object.values(node)
+    .flat()
+    .filter(isNode)
+    .flatMap((held) => pureCalls(held, code));
+  return isPure ? [node.start, ...within] : within;
+};
+
+/**
+ * Marks each schema that the package makes as it loads, so a bundler leaves out those nothing uses: a page that reads one
+ * schema of `/schemas` carries neither the others nor the parts of TypeBox that only they need.
+ */
+const markPure: Plugin = {
+  name: 'mark-pure',
+  renderChunk(code, { fileName }) {
+    if (!fileName.endsWith('.js')) {
+      return null;
+    }
+    const starts = pureCalls(this.parse(code) as unknown as Node, code).toSorted((one, other) => one - other);
+    const ends = [...starts.slice(1), code.length];
+    return (
+      code.slice(0, starts[0]) +
+      starts.map((start, index) => `/* @__PURE__ */ ${code.slice(start, ends[index])}`).join('')
+    );
+  },
+};
 
 /** Every public entry, at the dist path its package.json export names. */
 const entries = {
   index: 'src/index.ts',
   'schemas/index': 'src/schemas/index.ts',
   errors: 'src/core/errors/errors.ts',
-  'standard-errors': 'src/core/errors/standard.ts',
   'body/index': 'src/body/index.ts',
   'client/index': 'src/client/index.ts',
 
@@ -23,14 +74,13 @@ const entries = {
   'encryption/index': 'src/encryption/index.ts',
   'fetch/index': 'src/fetch/index.ts',
   'fhir/index': 'src/fhir/index.ts',
+  'schema-org/index': 'src/schema-org/index.ts',
   'files/index': 'src/files/index.ts',
   'portal/index': 'src/portal/index.ts',
   'react/index': 'src/react/index.tsx',
   'webhook/index': 'src/webhook/index.ts',
   'workos/index': 'src/workos/index.ts',
   'workos/react': 'src/workos/react.ts',
-  'http-paths': 'src/core/http/paths.ts',
-  names: 'src/core/tools/names.ts',
   'workers/runtime': 'src/workers/runtime.ts',
   'mcp/index': 'src/mcp/index.ts',
   'mcp/tasks': 'src/mcp/tasks.ts',
@@ -76,6 +126,7 @@ export default defineConfig({
     fixedExtension: false,
     sourcemap: false,
     minify: false,
+    plugins: [markPure],
     deps: {
       // Built-ins and the Workers runtime stay imports, like the dependencies and peers, and so do the lint and
       // format presets the config entry loads by the package's own name: they ship as they are, in config/.

@@ -90,7 +90,7 @@ export type Claims = Readonly<Record<string, unknown>>;
  * `apiKey` or `accessToken` of `verifier.ts` answers with it.
  */
 export type Admitted = TokenPrincipal & {
-  /** What a handler reads as `claims`, and `features.ts` and `access.ts` decide by; empty for a caller without them. */
+  /** What a handler reads as `claims`, and `features.ts` and `policy.ts` decide by; empty for a caller without them. */
   claims?: Claims;
 };
 /**

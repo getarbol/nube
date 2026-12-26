@@ -1,11 +1,11 @@
 /**
  * Auth0 for a project's tests: an organization, every kind of caller `auth0Auth` admits, and what Auth0 FGA decides about its
- * people. The project's own `verifier.ts` and `access.ts` decide about each, over signed tokens: what is invented is what
+ * people. The project's own `verifier.ts` and `policy.ts` decide about each, over signed tokens: what is invented is what
  * Auth0 holds.
  */
 import type { Auth0AuthSettings } from '../auth0/auth';
-import type { ResourceName } from '../core/execution/access';
 import type { AccessHolder } from '../core/execution/access-check';
+import type { ResourceName } from '../core/execution/policy';
 import { refuse } from '../core/internal/checks';
 import { createTestStore } from './auth0-access';
 import { createTestIssuer, fetchOf } from './issuer';
@@ -68,7 +68,7 @@ export interface TestAuth0Options {
 
 /**
  * Stands in for Auth0 and Auth0 FGA in a test of a project whose callers sign in there. The project's own `verifier.ts` and
- * `access.ts` decide, as in production, so its `createTestHandler` takes no `verify`.
+ * `policy.ts` decide, as in production, so its `createTestHandler` takes no `verify`.
  *
  * @example
  * ```ts
@@ -151,7 +151,7 @@ export const createTestAuth0 = ({
     /** The organization every caller acts in, unless the test says another. */
     organizationId,
     /**
-     * What `verifier.ts` and `access.ts` read of the environment, by the names of the guide. Add the bindings the operation
+     * What `verifier.ts` and `policy.ts` read of the environment, by the names of the guide. Add the bindings the operation
      * reads: `{ ...auth0.env, DB }`.
      */
     env: {
@@ -206,7 +206,7 @@ export const createTestAuth0 = ({
     ): string => sessionOf(userId, organization, granted),
     /** Registers a resource that is there before the test starts, or moves one, as `access.register` does. */
     register: (
-      /** Its type, as `access.ts` names it. */
+      /** Its type, as `policy.ts` names it. */
       resource: ResourceName,
       /** The project's own id of it. */
       id: string,
@@ -215,7 +215,7 @@ export const createTestAuth0 = ({
       }: {
         /** What it is in: the organization itself without it. */
         parent?: {
-          /** The type of that resource, as `access.ts` names it. */
+          /** The type of that resource, as `policy.ts` names it. */
           type: ResourceName;
           /** The project's own id of it. */
           id: string;
@@ -229,7 +229,7 @@ export const createTestAuth0 = ({
      * one that another service signs in.
      */
     grant: (
-      /** The type of the resource, as `access.ts` names it. */
+      /** The type of the resource, as `policy.ts` names it. */
       resource: ResourceName,
       /** The project's own id of the resource. */
       id: string,

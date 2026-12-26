@@ -4,15 +4,15 @@
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
-import type { AccessConfig, AccessProvider } from '../../src';
-import { defineAccess, defineHandler, nube, standardErrors, t } from '../../src';
+import type { PolicyConfig, PolicyProvider } from '../../src';
+import { definePolicy, defineHandler, nube, standardErrors, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import type { AccessCheckOf } from '../../src/core/execution/access-check';
 import { accessOf } from '../../src/core/execution/access-check';
 import { delay } from '../../src/core/internal/wait';
 import { createTestHandler } from '../../src/testing';
 
-type Provider = Required<AccessProvider<unknown>>;
+type Provider = Required<PolicyProvider<unknown>>;
 const provider = {
   evaluate: vi.fn<Provider['evaluate']>(),
   search: vi.fn<Provider['search']>(),
@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 const roles = ['project-owner', 'project-editor', 'project-viewer'];
-const access = defineAccess({
+const policy = definePolicy({
   resources: {
     workspace: { actions: ['read'], roles: ['workspace-admin'] },
     project: { parent: 'workspace', actions: ['read', 'edit'], roles },
@@ -48,7 +48,7 @@ const callerOf = (actorKind: 'user' | 'service' = 'user') => ({
   principal: { actorId: 'user_ana', actorKind, organizationId: 'org_acme', requestId: 'request_1' },
 });
 /** What a handler holds as `access` in a request of that caller. */
-const asked = (caller = callerOf()) => accessOf(access as AccessConfig, caller);
+const asked = (caller = callerOf()) => accessOf(policy as PolicyConfig, caller);
 
 const project = { type: 'project', id: 'project_1' };
 const workspace = { type: 'workspace', id: 'workspace_1' };
@@ -171,15 +171,15 @@ it('refuses, before anybody is asked, what no policy service could hold', async 
     [
       // The role came from a caller, so the message does not repeat it.
       said.grant('project', 'project_1', { user: 'user_luis', role: 'admin' }),
-      'access.ts declares no such role of project.',
+      'policy.ts declares no such role of project.',
     ],
     [said.grant('note', 'note_1', { user: 'user_luis', role: 'x' }), 'declares no such role of note.'],
-    [said.register('invoice', 'invoice_1'), 'access.ts declares no invoice.'],
+    [said.register('invoice', 'invoice_1'), 'policy.ts declares no invoice.'],
     [
       machine.grant('project', 'project_1', { user: 'user_ana', role: 'project-owner' }),
       "declare actorKinds: ['user']",
     ],
-    [undeclared.revoke('project', 'project_1', { user: 'user_ana' }), 'declare it in access.ts'],
+    [undeclared.revoke('project', 'project_1', { user: 'user_ana' }), 'declare it in policy.ts'],
   ];
   const attempts = await Promise.allSettled(refused.map(([attempt]) => attempt));
   for (const [index, [, why]] of refused.entries()) {
@@ -193,16 +193,16 @@ it('refuses, before anybody is asked, what no policy service could hold', async 
 });
 
 it('offers only the verbs its provider can answer, for the compiler and for a call', async () => {
-  const only = defineAccess({
+  const only = definePolicy({
     resources: { project: { actions: ['read'], roles } },
     provider: { evaluate: () => true },
   });
-  const said: AccessCheckOf<(typeof only)['provider']> = accessOf(only as AccessConfig, callerOf()) as never;
+  const said: AccessCheckOf<(typeof only)['provider']> = accessOf(only as PolicyConfig, callerOf()) as never;
   expect(await said.check('read', 'project', 'project_1')).toBe(true);
-  // @ts-expect-error -- the provider of access.ts has no grant.
+  // @ts-expect-error -- the provider of policy.ts has no grant.
   const granted = async () => await said.grant('project', 'project_1', { user: 'user_ana', role: roles[0] });
   await expect(granted()).rejects.toThrow('has no grant, which access.grant needs');
-  // @ts-expect-error -- the provider of access.ts has no search.
+  // @ts-expect-error -- the provider of policy.ts has no search.
   await expect((async () => await said.list('read', 'project'))()).rejects.toThrow('has no search');
 });
 
@@ -216,7 +216,7 @@ it('answers INVALID_INPUT for someone who is not of the organization, over HTTP 
     origin,
     tokens: {},
     errors: standardErrors,
-    access,
+    policy,
   });
   const share = defineHandler({
     description: 'Give a colleague a role on a project.',

@@ -1,11 +1,11 @@
 /**
- * What `workosAccess` sends WorkOS when a handler says what exists and who has a role, and when it asks about one resource:
+ * What `workosPolicy` sends WorkOS when a handler says what exists and who has a role, and when it asks about one resource:
  * each request by its method, path and body, against a stand-in that answers from a table.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
 import type { AccessContext, AccessGrant } from '../../src';
-import { workosAccess } from '../../src/workos';
+import { workosPolicy } from '../../src/workos';
 
 /**
  * What WorkOS answers, by method and path: a JSON object, a list, or the status alone, which may depend on what it was sent.
@@ -38,7 +38,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const provider = workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
+const provider = workosPolicy(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
 /** A request of Ana, whose token names her membership. */
 const context = (): AccessContext<{ KEY: string }> => ({
   env: { KEY: 'service-key' },
@@ -51,7 +51,7 @@ const RESOURCES = '/authorization/resources';
 const PROJECT = '/authorization/organizations/org_acme/resources/project/project_1';
 const project = { type: 'project', id: 'project_1' };
 const workspace = { type: 'workspace', id: 'workspace_1' };
-/** What the core says of each type of `access.ts`. */
+/** What the core says of each type of `policy.ts`. */
 const parents = { workspace: ['organization'], project: ['workspace'] };
 const inWorkspace = { parent_resource_type_slug: 'workspace', parent_resource_external_id: 'workspace_1' };
 
@@ -174,7 +174,7 @@ it('leaves with a group the role that a person has through it alone, for which W
       assignment('project-owner', 'group'),
       assignment('project-viewer', 'group'),
       assignment('project-viewer'),
-      // Not a role access.ts declares, nor of this project, whatever the question asked for.
+      // Not a role policy.ts declares, nor of this project, whatever the question asked for.
       assignment('project-support', 'group'),
       assignment('project-viewer', 'group', { id: 'project_2' }),
     ],
@@ -328,7 +328,7 @@ it('answers who may do something, by whichever role, and what each one is on tha
       givenTo('ana', 'project-viewer', sales),
       givenTo('ana', 'project-editor'),
       givenTo('luis', 'project-viewer', sales),
-      // A role that access.ts does not declare.
+      // A role that policy.ts does not declare.
       givenTo('eva', 'project-auditor'),
     ],
   };

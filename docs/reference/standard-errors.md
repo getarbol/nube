@@ -56,7 +56,7 @@ export const wordsOf = (code: keyof typeof messages, locale: 'en' | 'es') => mes
 For another language keep a table of your own. It names every standard code, so one it leaves out does not compile:
 
 ```ts
-import type { StandardCode } from '@arbol-ai/nube/standard-errors';
+import type { StandardCode } from '@arbol-ai/nube/errors';
 
 export const portuguese = {
   NOT_FOUND: 'O recurso solicitado não existe.',

@@ -40,7 +40,8 @@ New here? [Build a feature API first](guides/api-first.md) takes one route from 
 - [Call a service that is not yours](guides/calling-services.md), and
   [build a provider integration](guides/provider-integrations.md), also over a website with no API
 - [Keep a customer's credential](guides/encryption.md) in your own database, encrypted
-- [Publish health data](guides/fhir.md): diagnoses in ICD-10 and ICD-11, shaped as HL7 FHIR
+- [Publish health data](guides/fhir.md): HL7 FHIR, with diagnoses in ICD-10 and ICD-11, and what an insurer answers
+- [Publish everything else](guides/schema-org.md): places, organizations, events and offers, as schema.org has them
 - [Files](guides/files.md) a route takes and answers, and links to the private ones of an R2 bucket
 - [Move a service from Maximus](guides/from-maximus.md), one at a time
 - [Coding agents](guides/coding-agents.md): `AGENTS.md`, skills and where each rule belongs

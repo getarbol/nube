@@ -1,12 +1,12 @@
 /**
  * `createTestAuth0`: a project whose callers Auth0 signs in and whose access Auth0 FGA decides, tested as it would test itself,
- * with its own `auth0Auth` and `auth0Access`.
+ * with its own `auth0Auth` and `auth0Policy`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import type { AccessProvider } from '../../src';
-import { defineAccess, defineAuth, defineErrors, defineHandler, nube, t } from '../../src';
-import { auth0Access, auth0Auth } from '../../src/auth0';
+import type { PolicyProvider } from '../../src';
+import { definePolicy, defineAuth, defineErrors, defineHandler, nube, t } from '../../src';
+import { auth0Policy, auth0Auth } from '../../src/auth0';
 import type { Auth0AuthSettings } from '../../src/auth0';
 import { bindRoute } from '../../src/bind';
 import { mcp } from '../../src/mcp';
@@ -34,7 +34,7 @@ const whoAmI = defineHandler({
     };
   },
 });
-/** Shares a project, which says that all of `auth0Access` works from a handler. */
+/** Shares a project, which says that all of `auth0Policy` works from a handler. */
 const shareProject = defineHandler({
   description: 'Give a colleague a role on a project, and say who can read it.',
   permissions: false,
@@ -51,29 +51,29 @@ const shareProject = defineHandler({
     };
   },
 });
-const access = defineAccess({
+const policy = definePolicy({
   resources: {
     project: { actions: ['read', 'share'], roles: ['project-owner', 'project-viewer'] },
   },
-  provider: auth0Access<Env>((env) => ({
+  provider: auth0Policy<Env>((env) => ({
     url: env.FGA_API_URL,
     storeId: env.FGA_STORE_ID,
     clientId: env.FGA_CLIENT_ID,
     clientSecret: env.FGA_CLIENT_SECRET,
-  })) as AccessProvider,
+  })) as PolicyProvider,
 });
 
 /** The project, with what its `verifier.ts` gives `defineAuth`. */
-const applicationWith = (policy: Parameters<typeof defineAuth<Env>>[0]) => {
+const applicationWith = (verifier: Parameters<typeof defineAuth<Env>>[0]) => {
   const base = nube<Env>({
     name: 'notebook',
     namespace: 'notebook',
     title: 'Notebook',
     version: '1',
     origin: ORIGIN,
-    tokens: { issuer: ISSUER, ...defineAuth<Env>(policy) },
+    tokens: { issuer: ISSUER, ...defineAuth<Env>(verifier) },
     errors: defineErrors({}),
-    access,
+    policy,
   });
   return base
     .mount(

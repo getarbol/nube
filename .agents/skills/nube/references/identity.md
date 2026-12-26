@@ -215,16 +215,16 @@ Worker's headers or body. See the [resource example](https://github.com/getarbol
   to its type before use. `authority.token` is the caller's verified access token, for calling
   another service as the same caller. It is present only for a token the issuer signed, so
   not for an API key or the development token. Never log, store or return it.
-- A resource grant is a separate decision. Name the resource and who decides in `access.ts` with
-  `defineAccess`, and state `access: { action: 'edit', resource: 'project', id: 'projectId' }` in
+- A resource grant is a separate decision. Name the resource and who decides in `policy.ts` with
+  `definePolicy`, and state `access: { action: 'edit', resource: 'project', id: 'projectId' }` in
   the contract, where `id` is an input field. Ask `access.check` in a handler only for a resource
   the input does not name, and `access.list` once for a list, never per row. Await every verb of `access`: a promise is
-  always true, and a call that answers without awaiting one fails with `INTERNAL_ERROR`. `workosAccess` asks
-  WorkOS FGA, and `auth0Access` Auth0 FGA. With Auth0 FGA, every type of the authorization model declares
+  always true, and a call that answers without awaiting one fails with `INTERNAL_ERROR`. `workosPolicy` asks
+  WorkOS FGA, and `auth0Policy` Auth0 FGA. With Auth0 FGA, every type of the authorization model declares
   `organization`, and the store is told who joins and leaves each. Never call such a service from a handler, and
   keep the tenant filter in every query. See the
   [access guide](https://github.com/getarbol/nube/blob/main/docs/guides/access.md).
-- A handler also writes that access, for a type that `access.ts` states as `{ parent, actions, roles }`:
+- A handler also writes that access, for a type that `policy.ts` states as `{ parent, actions, roles }`:
   `access.register(type, id, { parent })`, `access.grant(type, id, { user, role })`, or `{ group, role }`, and
   `access.revoke` and `access.unregister`. Each says how things are to end, so a retry finishes. Never wrap them in a
   client, a queue or a compensation of your own, and make none inside a database transaction.

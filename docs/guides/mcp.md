@@ -279,12 +279,3 @@ token. `/callback` is the page of the app's own sign-in.
 secrets and code verifiers: scope it by tenant and [encrypt it](encryption.md). `takePending` reads and deletes in one step, and
 `exclusive` runs one refresh of a connection at a time across isolates. `McpOAuthError` carries a `code`:
 `AUTHORIZATION_REQUIRED` means a person must connect again, and `SERVER_UNAVAILABLE` that the grant still stands.
-
-## Projecting service names
-
-Pass a service name or its ordered namespace segments to `mcpToolName` from
-`@arbol-ai/nube/names`. For example, `['integrations', 'acme']` with
-`{ resource: 'affiliations', verb: 'lookup' }` produces `integrations_acme_affiliations_lookup`.
-The complete tool name can contain up to 64 characters, the limit the OpenAI API, Gemini and the
-Claude connector directory share. A host can add its own prefix. Never truncate names or silently
-merge tools.

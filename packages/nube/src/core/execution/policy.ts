@@ -1,13 +1,13 @@
 /**
  * Access to one resource, such as editing a project: what a token's scopes cannot say. The question and its parts
  * are the same whoever decides: a subject, an action and a resource answer a decision. This module holds what a
- * project states: its resources and who decides, once, in `access.ts` with `defineAccess`, and the access a route
- * needs, in its contract. What whoever decides is asked is in `access-provider.ts`, and what execution and a
+ * project states: its resources and who decides, once, in `policy.ts` with `definePolicy`, and the access a route
+ * needs, in its contract. What whoever decides is asked is in `policy-provider.ts`, and what execution and a
  * handler ask in `access-check.ts`.
  */
 import type { RegisteredEnv } from '../application/handler';
 import { isRecord, refuse, refuseUnknownFields } from '../internal/checks';
-import type { AccessProvider } from './access-provider';
+import type { PolicyProvider } from './policy-provider';
 
 /** A resource type whose access the project also writes, with `access.register` and `access.grant`. */
 export interface AccessResource {
@@ -23,12 +23,12 @@ export interface AccessResource {
  * for one whose access the project also writes: `{ project: { parent: 'workspace', actions: ['read'], roles: ['viewer'] } }`.
  */
 export type AccessResources = Readonly<Record<string, readonly string[] | AccessResource>>;
-/** The resources `access.ts` names, or any when the project has none registered. */
-type ProjectResources = NubeRegister extends { access: { resources: infer R extends AccessResources } }
+/** The resources `policy.ts` names, or any when the project has none registered. */
+type ProjectResources = NubeRegister extends { policy: { resources: infer R extends AccessResources } }
   ? R
   : Readonly<Record<string, Required<AccessResource>>>;
-/** The provider `access.ts` names, or one that can do everything when the project has none registered. */
-export type ProjectProvider = NubeRegister extends { access: { provider: infer P } } ? P : AccessProvider;
+/** The provider `policy.ts` names, or one that can do everything when the project has none registered. */
+export type ProjectProvider = NubeRegister extends { policy: { provider: infer P } } ? P : PolicyProvider;
 /** The names one field of a type's object form holds, or `Missing` for a type without that field. */
 type NamesOf<T extends ResourceName, Field extends keyof AccessResource, Missing> =
   ProjectResources[T] extends Readonly<Record<Field, infer Names>>
@@ -49,38 +49,38 @@ export type ResourceAction<T extends ResourceName> = T extends ResourceName
 export type WrittenResource = {
   [T in ResourceName]: ProjectResources[T] extends readonly string[] ? never : T;
 }[ResourceName];
-/** A role of one of them, or what the compiler says in its place when `access.ts` declares none. */
+/** A role of one of them, or what the compiler says in its place when `policy.ts` declares none. */
 export type ResourceRole<T extends ResourceName> = NamesOf<
   T,
   'roles',
-  'declare its roles in access.ts first'
+  'declare its roles in policy.ts first'
 >;
-/** The roles `access.ts` declares for a type, or none. */
+/** The roles `policy.ts` declares for a type, or none. */
 export type DeclaredRole<T extends ResourceName> = NamesOf<T, 'roles', never> & string;
-/** The type of what one may be in: `organization` when `access.ts` does not say. */
+/** The type of what one may be in: `organization` when `policy.ts` does not say. */
 export type ResourceParent<T extends ResourceName> = NamesOf<T, 'parent', 'organization'>;
 
 /** The access a route needs: an action on the resource one of its input fields identifies. */
 export type AccessRule = {
   [T in ResourceName]: {
-    /** What the caller would do: one of the actions `access.ts` lists for the resource. */
+    /** What the caller would do: one of the actions `policy.ts` lists for the resource. */
     readonly action: ResourceAction<T>;
-    /** The type of the resource, as `access.ts` names it. */
+    /** The type of the resource, as `policy.ts` names it. */
     readonly resource: T;
     /** The input field that holds the resource's id, such as `projectId`. */
     readonly id: string;
   };
 }[ResourceName];
 
-/** What `access.ts` states. */
-export interface AccessConfig<
+/** What `policy.ts` states. */
+export interface PolicyConfig<
   R extends AccessResources = AccessResources,
   E = RegisteredEnv,
-  P extends AccessProvider<E> = AccessProvider<E>,
+  P extends PolicyProvider<E> = PolicyProvider<E>,
 > {
   /** The types access is decided on one by one, each with its actions: a rule or a question about any other does not compile. */
   resources: R;
-  /** Who decides: `workosAccess`, `auth0Access` or an object of your own with `evaluate`. */
+  /** Who decides: `workosPolicy`, `auth0Policy` or an object of your own with `evaluate`. */
   provider: P;
 }
 
@@ -93,7 +93,7 @@ const areNames = (names: unknown): names is readonly string[] =>
   names.every((name) => typeof name === 'string' && NAME.test(name)) &&
   new Set(names).size === names.length;
 
-/** What `access.ts` states of a resource type, whichever its form, or undefined for one it does not name. */
+/** What `policy.ts` states of a resource type, whichever its form, or undefined for one it does not name. */
 export const statedOf = (resources: AccessResources, type: string): AccessResource | undefined => {
   const resource = Object.hasOwn(resources, type) ? resources[type] : undefined;
   return resource && ('actions' in resource ? resource : { actions: resource });
@@ -108,57 +108,57 @@ const checkResource = (type: string, resource: unknown, resources: object): void
   const { actions, roles, parent }: Record<string, unknown> = isShort ? { actions: resource } : resource;
   refuse(
     !NAME.test(type) || !areNames(actions),
-    `access.ts: ${type} lists each of its actions once, such as project: ['read', 'edit'].`
+    `policy.ts: ${type} lists each of its actions once, such as project: ['read', 'edit'].`
   );
   if (isShort) {
     return;
   }
-  refuseUnknownFields(`access.ts: ${type}`, resource, ['parent', 'actions', 'roles']);
+  refuseUnknownFields(`policy.ts: ${type}`, resource, ['parent', 'actions', 'roles']);
   refuse(
     type === 'organization',
-    "access.ts: organization is the caller's own, which nobody registers. List its actions alone, such as organization: ['invite']."
+    "policy.ts: organization is the caller's own, which nobody registers. List its actions alone, such as organization: ['invite']."
   );
   refuse(
     roles !== undefined && !areNames(roles),
-    `access.ts: ${type} lists each of its roles once, such as roles: ['project-editor', 'project-viewer'].`
+    `policy.ts: ${type} lists each of its roles once, such as roles: ['project-editor', 'project-viewer'].`
   );
   const parents = typeof parent === 'string' ? [parent] : (parent ?? ['organization']);
   refuse(
     !areNames(parents) || !parents.every((name) => name === 'organization' || Object.hasOwn(resources, name)),
-    `access.ts: the parent of ${type} is a type that resources names, or 'organization', not ${JSON.stringify(parent)}.`
+    `policy.ts: the parent of ${type} is a type that resources names, or 'organization', not ${JSON.stringify(parent)}.`
   );
 };
 
 /**
- * Declares, as `access.ts`'s default export, the resources whose access is decided one by one, the actions each
+ * Declares, as `policy.ts`'s default export, the resources whose access is decided one by one, the actions each
  * takes, and who decides.
  *
  * @example
  * ```ts
- * export default defineAccess({
+ * export default definePolicy({
  *   resources: { project: ['read', 'edit'] },
- *   provider: workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY })),
+ *   provider: workosPolicy((env) => ({ apiKey: env.WORKOS_API_KEY })),
  * });
  * ```
  * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md)
  */
-export const defineAccess = <
+export const definePolicy = <
   const R extends AccessResources,
   E = RegisteredEnv,
-  P extends AccessProvider<E> = AccessProvider<E>,
+  P extends PolicyProvider<E> = PolicyProvider<E>,
 >(
-  access: AccessConfig<R, E, P>
-): AccessConfig<R, E, P> => {
-  refuse(typeof access !== 'object' || access === null, 'defineAccess takes { resources, provider }.');
-  refuseUnknownFields('access.ts', access, ['resources', 'provider']);
-  const resources = Object.entries(access.resources ?? {});
-  refuse(!resources.length, "access.ts: name at least one resource, such as { project: ['read', 'edit'] }.");
+  policy: PolicyConfig<R, E, P>
+): PolicyConfig<R, E, P> => {
+  refuse(typeof policy !== 'object' || policy === null, 'definePolicy takes { resources, provider }.');
+  refuseUnknownFields('policy.ts', policy, ['resources', 'provider']);
+  const resources = Object.entries(policy.resources ?? {});
+  refuse(!resources.length, "policy.ts: name at least one resource, such as { project: ['read', 'edit'] }.");
   for (const [type, resource] of resources) {
-    checkResource(type, resource, access.resources);
+    checkResource(type, resource, policy.resources);
   }
   refuse(
-    typeof access.provider?.evaluate !== 'function',
-    'access.ts: provider says who decides: workosAccess, auth0Access or an object with evaluate.'
+    typeof policy.provider?.evaluate !== 'function',
+    'policy.ts: provider says who decides: workosPolicy, auth0Policy or an object with evaluate.'
   );
-  return Object.freeze(access);
+  return Object.freeze(policy);
 };

@@ -20,6 +20,7 @@ import { buildAsPreview, buildsPreview } from './options-file';
 import { openProject } from './project';
 import type { OpenProject } from './project';
 import { webAppPlugins } from './web-app';
+import { sizeNotice } from './worker-size';
 
 /** Where Cloudflare's plugin serves the Local Explorer. */
 const EXPLORER_PATH = '/cdn-cgi/local/explorer';
@@ -114,6 +115,12 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) =>
         ...(command === 'build' ? { define: { 'globalThis.NUBE_APPLICATION_CHECKED': 'true' } } : {}),
         build: { minify: config.build?.minify ?? true },
       };
+    },
+    writeBundle(_, bundle) {
+      const notice = this.environment.name === 'client' ? undefined : sizeNotice(Object.values(bundle));
+      if (notice) {
+        this.environment.logger.info(notice);
+      }
     },
     load: {
       filter: { id: /\/\.nube\// },

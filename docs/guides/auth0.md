@@ -234,7 +234,7 @@ export default defineAuth({
 
 ## Decide access to one resource
 
-[Auth0 FGA](https://docs.fga.dev) says who may open one project, and `auth0Access` of the same entry asks it for `access.ts`. It is a
+[Auth0 FGA](https://docs.fga.dev) says who may open one project, and `auth0Policy` of the same entry asks it for `policy.ts`. It is a
 product and an account of its own. [Decide with Auth0 FGA](access.md#decide-with-auth0-fga) has the model to give it.
 
 ## Test it
@@ -284,7 +284,7 @@ it.each([
   `organizationId` in the test.
 - **`clientId`** names the application, for a `verifier.ts` that lists some in `connect.clients`. **`audience`** names what it may
   call, such as `${origin}/mcp`: a token opens one of the two.
-- **`roles`**, `auth0.register` and `auth0.grant` say what each person may open, when `access.ts` asks Auth0 FGA. See
+- **`roles`**, `auth0.register` and `auth0.grant` say what each person may open, when `policy.ts` asks Auth0 FGA. See
   [Check it](access.md#check-it).
 - **When another service signs people in** and Auth0 FGA decides, its stand-in answers first: `workos.fetch(auth0.fetch())`, with
   `{ ...auth0.env, ...workos.env }`. `auth0.grant` and `auth0.group` take the ids of that service.

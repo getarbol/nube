@@ -18,6 +18,8 @@ export { Attachment } from '../core/http/attachment';
 export { defineId } from '../core/schemas/ids';
 export type { IdKind, TypeId } from '../core/schemas/ids';
 export { List, ListQuery, ListLimit, listOf, listRange, sliceList } from '../core/schemas/pagination';
+export { Lookup, ReportedField, ReportedTable } from '../core/schemas/lookup';
+export type { TLookup } from '../core/schemas/lookup';
 export {
   Deleted,
   EmailAddress,

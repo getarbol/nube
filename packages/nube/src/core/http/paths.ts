@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/http-paths`: versioned route templates, path parameter decoding, and the router that
- * matches a request to exactly one operation, on rou3's route tree.
+ * Versioned route templates, path parameter decoding, and the router that matches a request to exactly one operation, on
+ * rou3's route tree.
  */
 import { addRoute, createRouter, findRoute } from 'rou3';
 

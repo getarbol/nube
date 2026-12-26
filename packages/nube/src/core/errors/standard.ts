@@ -1,7 +1,6 @@
 /**
- * `@arbol-ai/nube/standard-errors`: the framework's own errors as plain data: code, HTTP status,
- * message, retryability and Retry-After. No runtime and no schema library, for a dispatcher that presents
- * them, such as an API gateway. `defineErrors` builds their schemas from this same table.
+ * The framework's own errors as plain data: code, HTTP status, message, retryability and Retry-After. `defineErrors`
+ * builds their schemas from this same table.
  */
 
 /** One of the framework's own errors. */

@@ -323,27 +323,27 @@ describe('prepareProject', () => {
     expect(generated(plain, 'register.d.ts')).not.toContain('features:');
   });
 
-  it('joins access.ts to the application and types access by the resources it names', () => {
+  it('joins policy.ts to the application and types access by the resources it names', () => {
     const root = notesProject();
     write(
       root,
-      'access.ts',
+      'policy.ts',
       [
-        "import { defineAccess } from '@arbol-ai/nube';",
-        "export default defineAccess({ resources: { note: ['read'] }, provider: { evaluate: () => true } });",
+        "import { definePolicy } from '@arbol-ai/nube';",
+        "export default definePolicy({ resources: { note: ['read'] }, provider: { evaluate: () => true } });",
         '',
       ].join('\n')
     );
     prepareProject(root, 'production', options());
     const base = generated(root, 'base.ts');
-    expect(base).toContain('import access from "../access";');
-    expect(base).toContain('access: defineAccess(access)');
+    expect(base).toContain('import policy from "../policy";');
+    expect(base).toContain('policy: definePolicy(policy)');
     const register = generated(root, 'register.d.ts');
-    expect(register).toContain('import type access from "../access";');
-    expect(register).toContain('access: typeof access;');
+    expect(register).toContain('import type policy from "../policy";');
+    expect(register).toContain('policy: typeof policy;');
     const plain = notesProject();
     prepareProject(plain, 'production', options());
-    expect(generated(plain, 'base.ts')).not.toContain('defineAccess');
+    expect(generated(plain, 'base.ts')).not.toContain('definePolicy');
   });
 
   it('refuses a features.ts that exports no Feature', () => {

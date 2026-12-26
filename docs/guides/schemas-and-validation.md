@@ -108,26 +108,28 @@ It takes every keyword of JSON Schema 2020-12 and of OpenAPI 3.1. A note of your
 
 The package root and `/schemas` export the values services publish alike, each with its type:
 
-| Schema           | Holds                                                    |
-| ---------------- | -------------------------------------------------------- |
-| `EmailAddress`   | An email address of at most 254 characters               |
-| `PhoneNumber`    | A phone number in E.164 format                           |
-| `HttpsUrl`       | An HTTPS URL of at most 2048 characters                  |
-| `HexColor`       | A `#rrggbb` color                                        |
-| `Uuid`           | A lowercase UUID                                         |
-| `OrganizationId` | An organization id as identity providers issue them      |
-| `SignedUrl`      | A link that grants access by itself, and when it expires |
-| `NamedReference` | Another resource, by its id and name                     |
-| `PostalAddress`  | A postal address, shaped as FHIR `Address`               |
-| `Timestamp`      | An instant in RFC 3339 format, in UTC                    |
-| `LanguageTag`    | A BCP 47 language tag                                    |
-| `TimeZone`       | An IANA time zone the runtime knows                      |
-| `Metadata`       | The caller's own keys and values, as Stripe's            |
-| `EmptyInput`     | The input of an operation that takes none                |
-| `Attachment`     | The output of an HTTP operation that answers with a file |
+| Schema                           | Holds                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------- |
+| `EmailAddress`                   | An email address of at most 254 characters                                            |
+| `PhoneNumber`                    | A phone number in E.164 format                                                        |
+| `HttpsUrl`                       | An HTTPS URL of at most 2048 characters                                               |
+| `HexColor`                       | A `#rrggbb` color                                                                     |
+| `Uuid`                           | A lowercase UUID                                                                      |
+| `OrganizationId`                 | An organization id as identity providers issue them                                   |
+| `SignedUrl`                      | A link that grants access by itself, and when it expires                              |
+| `NamedReference`                 | Another resource, by its id and name                                                  |
+| `PostalAddress`                  | A postal address, shaped as FHIR `Address`                                            |
+| `Timestamp`                      | An instant in RFC 3339 format, in UTC                                                 |
+| `LanguageTag`                    | A BCP 47 language tag                                                                 |
+| `TimeZone`                       | An IANA time zone the runtime knows                                                   |
+| `Metadata`                       | The caller's own keys and values, as Stripe's                                         |
+| `EmptyInput`                     | The input of an operation that takes none                                             |
+| `ReportedField`, `ReportedTable` | What another system showed, in its own words, in a [`Lookup`](fhir.md#ask-an-insurer) |
+| `Attachment`                     | The output of an HTTP operation that answers with a file                              |
 
-A resource's own id is an id kind from `defineId`, never `Uuid`: see [Prefixed ids](ids.md). A diagnosis in ICD-10 or ICD-11 and any
-other coded value of a chart come from `/fhir`: see [Publish health data](fhir.md).
+A resource's own id is an id kind from `defineId`, never `Uuid`: see [Prefixed ids](ids.md). A patient, a diagnosis and
+everything else of a chart come from `/fhir`: see [Publish health data](fhir.md). A place, an event or an offer comes from
+`/schema-org`: see [Publish everything else](schema-org.md).
 
 `Nullable(schema)` also admits `null`, for a field that is always answered and may hold nothing. The schema's description is
 the field's.

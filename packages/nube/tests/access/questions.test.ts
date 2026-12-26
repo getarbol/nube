@@ -4,12 +4,12 @@
  */
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 
-import type { AccessConfig, AccessPerson, AccessProvider } from '../../src';
-import { defineAccess } from '../../src';
+import type { PolicyConfig, AccessPerson, PolicyProvider } from '../../src';
+import { definePolicy } from '../../src';
 import type { AccessCheckOf } from '../../src/core/execution/access-check';
 import { accessOf } from '../../src/core/execution/access-check';
 
-type Provider = Required<AccessProvider<unknown>>;
+type Provider = Required<PolicyProvider<unknown>>;
 const evaluate = vi.fn<Provider['evaluate']>();
 const searchActions = vi.fn<Provider['searchActions']>();
 const searchPeople = vi.fn<Provider['searchPeople']>();
@@ -21,8 +21,8 @@ afterEach(() => {
 const roles = ['project-editor', 'project-viewer'];
 const resources = { project: { actions: ['read', 'edit', 'share'], roles }, note: ['read'] } as const;
 /** What a handler of Ana's holds as `access`, over a provider that has these methods. */
-const askedOf = (provider: AccessProvider<unknown>) =>
-  accessOf(defineAccess({ resources, provider }) as AccessConfig, {
+const askedOf = (provider: PolicyProvider<unknown>) =>
+  accessOf(definePolicy({ resources, provider }) as PolicyConfig, {
     env: {},
     claims: {},
     principal: {
@@ -36,8 +36,8 @@ const askedOf = (provider: AccessProvider<unknown>) =>
 const subject = { type: 'user', id: 'user_ana', properties: { organization_id: 'org_acme' } };
 const project = { type: 'project', id: 'project_1' };
 
-it('lists what the caller may do in one question, in the order of access.ts', async () => {
-  // A provider may answer whatever else it knows of the caller, which access.ts has no name for.
+it('lists what the caller may do in one question, in the order of policy.ts', async () => {
+  // A provider may answer whatever else it knows of the caller, which policy.ts has no name for.
   searchActions.mockResolvedValue(['share', 'archive', 'read']);
   expect(await askedOf({ evaluate, searchActions }).listActions('project', 'project_1')).toEqual([
     'read',
@@ -57,7 +57,7 @@ it('asks about each action a provider that answers one at a time, and none of th
   expect(evaluate.mock.calls.map(([{ action }]) => action.name)).toEqual(['read', 'edit', 'share']);
 });
 
-it('lists who may do something, with the roles access.ts declares and no other', async () => {
+it('lists who may do something, with the roles policy.ts declares and no other', async () => {
   const sales = { id: 'group_sales', name: 'Sales' };
   searchPeople.mockResolvedValue([
     { id: 'user_ana', role: 'project-editor', name: 'Ana Ruiz', email: 'ana@acme.example' },
@@ -115,14 +115,14 @@ it('takes nothing else for an answer, in a log that names nobody', async () => {
 
 it('refuses a type, an action or a provider that cannot answer', async () => {
   evaluate.mockResolvedValue(false);
-  const only = defineAccess({ resources, provider: { evaluate } });
+  const only = definePolicy({ resources, provider: { evaluate } });
   const asked: AccessCheckOf<(typeof only)['provider']> = askedOf(only.provider) as never;
   expect(await asked.listActions('note', 'note_1')).toEqual([]);
-  // @ts-expect-error -- the provider of access.ts has no searchPeople.
+  // @ts-expect-error -- the provider of policy.ts has no searchPeople.
   const people = async () => await asked.listPeople('project', 'project_1', 'read');
   await expect(people()).rejects.toThrow('has no searchPeople, which access.listPeople needs');
-  await expect(asked.listActions('invoice', 'invoice_1')).rejects.toThrow('access.ts declares no invoice.');
+  await expect(asked.listActions('invoice', 'invoice_1')).rejects.toThrow('policy.ts declares no invoice.');
   await expect(askedOf({ evaluate, searchPeople }).listPeople('note', 'note_1', 'edit')).rejects.toThrow(
-    'access.ts declares no action edit of note.'
+    'policy.ts declares no action edit of note.'
   );
 });

@@ -186,25 +186,42 @@ const standardTuple = (node: JsonSchema): JsonSchema => {
   };
 };
 
+/** What was already published of each object: as a schema, and as the schemas of several names. */
+type Published = Readonly<Record<'schema' | 'names', Map<object, unknown>>>;
+
 /**
  * A copy of a schema or a document as its readers get it: without the `secret` keyword, and each map and tuple as the standard
- * writes one. `named` is whether the keys are the names of schemas, one of which may be `secret`.
+ * writes one. `named` is whether the keys are the names of schemas, one of which may be `secret`. An object used in several places
+ * is copied once and shared, as it was: a FHIR resource holds the same few types hundreds of times.
  */
-const published = (node: unknown, named = false): unknown => {
+const published = (
+  node: unknown,
+  known: Published = { schema: new Map(), names: new Map() },
+  named = false
+): unknown => {
   if (Array.isArray(node)) {
-    return node.map((element) => published(element));
+    return node.map((element) => published(element, known));
   }
   if (!isRecord(node)) {
     return node;
   }
-  if (named) {
-    return Object.fromEntries(Object.entries(node).map(([name, schema]) => [name, published(schema)]));
+  const copies = known[named ? 'names' : 'schema'];
+  const copied = copies.get(node);
+  if (copied !== undefined) {
+    return copied;
   }
-  return Object.fromEntries(
-    Object.entries(standardTuple(standardMap(node)))
-      .filter(([key, held]) => !(key === 'secret' && held === true))
-      .map(([key, held]) => [key, holdsData(key) ? held : published(held, Object.hasOwn(SCHEMA_MAPS, key))])
-  );
+  const copy = named
+    ? Object.fromEntries(Object.entries(node).map(([name, schema]) => [name, published(schema, known)]))
+    : Object.fromEntries(
+        Object.entries(standardTuple(standardMap(node)))
+          .filter(([key, held]) => !(key === 'secret' && held === true))
+          .map(([key, held]) => [
+            key,
+            holdsData(key) ? held : published(held, known, Object.hasOwn(SCHEMA_MAPS, key)),
+          ])
+      );
+  copies.set(node, copy);
+  return copy;
 };
 
 /** Plain identifiers TypeBox uses for Cyclic/Ref schemas; URLs and pointers are left untouched. */
@@ -243,6 +260,12 @@ const splitAnnotations = (schema: JsonSchema) => {
   return { constraints, annotations };
 };
 
+/** Whether two schemas hold the very same values, field by field. */
+const hasSameFields = (one: JsonSchema, other: JsonSchema): boolean => {
+  const names = Object.keys(one);
+  return names.length === Object.keys(other).length && names.every((name) => one[name] === other[name]);
+};
+
 /** A reference outside any definition, resolved once every variant is known. */
 const pending = (id: string): string => `${PLACEHOLDER}${id}`;
 
@@ -265,18 +288,20 @@ export const canonical = (value: unknown): string => {
   return JSON.stringify(value);
 };
 
-/** Every object found in a value, itself included and first, whatever lists and fields it is below. */
-const objectsIn = (value: unknown, found: JsonSchema[] = []): JsonSchema[] => {
-  if (!value || typeof value !== 'object') {
-    return found;
-  }
-  if (!Array.isArray(value)) {
-    found.push(value as JsonSchema);
-  }
-  for (const child of Object.values(value)) {
-    objectsIn(child, found);
-  }
-  return found;
+/** Every object found in a value, each once, itself included and first, whatever lists and fields it is below. */
+const objectsIn = (value: unknown): JsonSchema[] => {
+  const seen = new Set<object>();
+  const visit = (held: unknown): void => {
+    if (!held || typeof held !== 'object' || seen.has(held)) {
+      return;
+    }
+    seen.add(held);
+    for (const child of Object.values(held)) {
+      visit(child);
+    }
+  };
+  visit(value);
+  return [...seen].filter((held): held is JsonSchema => !Array.isArray(held));
 };
 
 /** Every plain `$id` the values name, which bundling makes components of. */
@@ -319,11 +344,16 @@ export const bundleSchemas = (
   values: unknown[];
   components: Record<string, unknown>;
 } => {
-  const schemas = sources.map((source) => published(source));
+  const copies: Published = { schema: new Map(), names: new Map() };
+  const schemas = sources.map((source) => published(source, copies));
   const ids = schemaIds(schemas);
   const components: Record<string, unknown> = {};
   /** The one shape each `$id` names, as canonical JSON, and the source it was first found in. */
   const shapes = new Map<string, { shape: string; source: number }>();
+  /** What each `$id` was made of when it was rewritten, unless it names a schema it is inside of: again, it is the same. */
+  const settled = new Map<string, JsonSchema>();
+  /** The names a schema being rewritten took from those it is inside of. */
+  let borrowed = new Set<string>();
   /** The source being rewritten. */
   let source = 0;
   /** Whether a reference waits for every definition to be known. Most schemas hold none, and are copied once. */
@@ -346,6 +376,13 @@ export const bundleSchemas = (
   /** A reference to the component a named schema is, which registers its one shape the first time. */
   const rewriteNamed = ({ $id: id, ...rest }: JsonSchema & { $id: string }, scope: Scope): object => {
     const { constraints, annotations } = splitAnnotations(rest);
+    const target = `#/components/schemas/${id}`;
+    const same = settled.get(id);
+    if (same !== undefined && hasSameFields(same, constraints)) {
+      return { $ref: target, ...annotations };
+    }
+    const around = borrowed;
+    borrowed = new Set();
     const self = `#/components/schemas/${PLACEHOLDER}self`;
     const shaped = rewrite(constraints, new Map([...scope, [id, self]]));
     const shape = canonical(shaped);
@@ -356,7 +393,11 @@ export const bundleSchemas = (
         `Two different schemas are named "${id}"${places && `, in ${places}`}, and a $id is one type of OpenAPI and every SDK. Share one schema, or name the other after what it is, such as { $id: "${id}Summary" }.`
       );
     }
-    const target = `#/components/schemas/${id}`;
+    borrowed.delete(id);
+    if (borrowed.size === 0) {
+      settled.set(id, constraints);
+    }
+    borrowed = around.union(borrowed);
     if (known === undefined) {
       shapes.set(id, { shape, source });
       components[id] = replaceReferences(shaped, (reference) => (reference === self ? target : reference));
@@ -370,6 +411,7 @@ export const bundleSchemas = (
     if (key === '$ref' && typeof child === 'string' && ids.has(child)) {
       const known = scope.get(child);
       awaitsDefinition ||= known === undefined;
+      borrowed.add(child);
       return known ?? pending(child);
     }
     return rewrite(child, scope);
@@ -465,12 +507,37 @@ const local = (node: unknown): unknown =>
       : reference
   );
 
+/** The longest listing that writes each named definition where it is used, in characters. */
+const LONGEST_INLINE = 32_768;
+
+/** How long a bundled schema would be with each reference written as the component it names, one inside itself left as it is. */
+const inlineLength = ({ values, components }: ReturnType<typeof bundleSchemas>): number => {
+  const lengths = new Map<string, number>();
+  const lengthOf = (schema: unknown): number => {
+    let { length } = JSON.stringify(schema);
+    for (const { $ref: reference } of objectsIn(schema)) {
+      const name = typeof reference === 'string' ? reference.replace('#/components/schemas/', '') : '';
+      const component = components[name];
+      if (component !== undefined && !lengths.has(name)) {
+        lengths.set(name, 0);
+        lengths.set(name, lengthOf(component));
+      }
+      length += lengths.get(name) ?? 0;
+    }
+    return length;
+  };
+  return lengthOf(values[0]);
+};
+
 /**
  * A self-contained schema for a reader with no components, such as an MCP tool listing: no `$id` left, each
- * named definition written where it is used, and the ones a `$ref` names bundled once under `$defs`.
+ * named definition written where it is used, and the ones a `$ref` names bundled once under `$defs`. One that would be long
+ * that way, such as a FHIR resource, has every named definition there, each once.
  */
 export const standaloneSchema = (value: unknown): unknown => {
-  const { values, components } = bundleSchemas([inlineSchemaNames(value)]);
+  const named = bundleSchemas([value]);
+  const { values, components } =
+    inlineLength(named) > LONGEST_INLINE ? named : bundleSchemas([inlineSchemaNames(value)]);
   if (!Object.keys(components).length) {
     return values[0];
   }

@@ -34,6 +34,9 @@ export const toolOutputSchema = (output: TSchema): ToolOutputSchema => {
   return listing;
 };
 
+/** The note of a list whose length FHIR leaves open, which `/fhir` writes. */
+const FHIR_MAX = 'x-fhir-max';
+
 /** Whether a schema admits the one string `value` and nothing else. */
 const admitsOnly = (node: unknown, literal: string): boolean =>
   isRecord(node) &&
@@ -92,12 +95,20 @@ const listFault = (name: string, isPage: boolean, input: JsonSchema): ToolOutput
   };
 };
 
-/** The names of an object's fields that hold a list with no `maxItems`. */
+/**
+ * The names of an object's fields that hold a list with no `maxItems`. One that FHIR leaves open, such as the names of a patient,
+ * is a part of what the resource says and no collection to page.
+ */
 const unboundedLists = (member: JsonSchema, listing: JsonSchema): string[] => {
   const fields = Object.entries(isRecord(member.properties) ? member.properties : {});
   const unbounded = fields.filter(([, field]) => {
     const schema = isRecord(field) ? localDefinition(field, listing) : undefined;
-    return schema && [schema.type].flat().includes('array') && typeof schema.maxItems !== 'number';
+    return (
+      schema &&
+      [schema.type].flat().includes('array') &&
+      typeof schema.maxItems !== 'number' &&
+      schema[FHIR_MAX] === undefined
+    );
   });
   return unbounded.map(([name]) => name);
 };

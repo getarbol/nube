@@ -119,7 +119,7 @@ The code that completes the configuration lives in modules at the project's root
 | ------------- | ------------------------------------------------------------------------------------- |
 | `auth.ts`     | The `Scope` enum, which types every route's `permissions`                             |
 | `features.ts` | The `Feature` enum, which types every route's `requires`                              |
-| `access.ts`   | The resources access is decided on one by one, and [who decides](../guides/access.md) |
+| `policy.ts`   | The resources access is decided on one by one, and [who decides](../guides/access.md) |
 | `errors.ts`   | The project's domain errors                                                           |
 | `verifier.ts` | A `principal` for an issuer's claims, an `apiKey` for keys                            |
 | `context.ts`  | What every handler receives besides its input                                         |

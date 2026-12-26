@@ -81,7 +81,7 @@ export interface TaskRecord extends TaskState {
 export interface TaskCall {
   /** What the caller sent, checked again before the operation runs. */
   readonly input: unknown;
-  /** The claims of the caller's token, which `features.ts` and `access.ts` may decide by. */
+  /** The claims of the caller's token, which `features.ts` and `policy.ts` may decide by. */
   readonly claims: Claims;
 }
 /** The task store's methods, as the Worker calls the Durable Object that keeps one task. */

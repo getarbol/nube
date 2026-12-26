@@ -297,7 +297,7 @@ The machine sends either as `authorization: Bearer …`, to the HTTP API or to M
 
 ## Decide access to one resource
 
-A role in the organization does not say who may open one project. [`workosAccess`](access.md#decide-with-workos), of the same entry,
+A role in the organization does not say who may open one project. [`workosPolicy`](access.md#decide-with-workos), of the same entry,
 asks WorkOS that. It knows each person by the membership that `workosAuth` names, so no setting joins the two. A machine and the key of
 an organization have no membership, and no role on a project either: give them scopes.
 

@@ -1,12 +1,12 @@
 /**
- * `workosAccess`, against a stand-in for WorkOS: what it sends, and that only a plain decision is one.
+ * `workosPolicy`, against a stand-in for WorkOS: what it sends, and that only a plain decision is one.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
 import type { AccessContext } from '../../src';
 import { reportableError } from '../../src/core/observability/diagnostics';
 import { pageOf } from '../../src/testing/workos';
-import { workosAccess } from '../../src/workos';
+import { workosPolicy } from '../../src/workos';
 
 const service = vi.fn<typeof fetch>();
 beforeEach(() => {
@@ -31,7 +31,7 @@ const contextOf = (claims: Record<string, unknown> = {}): AccessContext<{ KEY: s
   signal: new AbortController().signal,
 });
 /** The provider, asked with the service's key. */
-const workos = () => workosAccess(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
+const workos = () => workosPolicy(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
 const subject = { type: 'user', id: 'user_ana', properties: { organization_id: 'org_acme' } };
 const edit = { subject, action: { name: 'edit' }, resource: { type: 'project', id: 'project_7' } };
 /** The URL and the JSON body of one request the service received. */
@@ -152,7 +152,7 @@ it('asks WorkOS about the membership the token names, by the project’s own id'
 });
 
 it('names a permission and the membership’s claim as its settings say', async () => {
-  const provider = workosAccess(({ KEY }: { KEY: string }) => ({
+  const provider = workosPolicy(({ KEY }: { KEY: string }) => ({
     apiKey: KEY,
     permission: (action, resource) => `${resource}s.${action}`,
     membershipClaim: 'membership',
@@ -168,15 +168,15 @@ it('names a permission and the membership’s claim as its settings say', async 
 
 it('says which of its settings is wrong, before WorkOS is asked', async () => {
   // The compiler refuses the first, and a cast lets it through. The second is a variable the environment does not have.
-  const misspelled = workosAccess(() => ({ apiKey: 'service-key', permissions: () => 'edit' }) as never);
+  const misspelled = workosPolicy(() => ({ apiKey: 'service-key', permissions: () => 'edit' }) as never);
   await expect(misspelled.evaluate(edit, contextOf())).rejects.toMatchObject({
     name: 'ProjectError',
-    message: 'workosAccess does not take permissions. It takes apiKey, permission, membershipClaim.',
+    message: 'workosPolicy does not take permissions. It takes apiKey, permission, membershipClaim.',
   });
-  const unset = workosAccess(({ KEY }: { KEY?: string }) => ({ apiKey: KEY ?? '' }));
+  const unset = workosPolicy(({ KEY }: { KEY?: string }) => ({ apiKey: KEY ?? '' }));
   await expect(unset.evaluate(edit, { ...contextOf(), env: {} })).rejects.toMatchObject({
     name: 'ProjectError',
-    message: 'workosAccess: apiKey answered no secret.',
+    message: 'workosPolicy: apiKey answered no secret.',
   });
   expect(service).not.toHaveBeenCalled();
 });

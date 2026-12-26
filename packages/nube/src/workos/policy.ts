@@ -10,8 +10,8 @@ import type {
   AccessEntity,
   AccessGrant,
   AccessPerson,
-  AccessProvider,
-} from '../core/execution/access-provider';
+  PolicyProvider,
+} from '../core/execution/policy-provider';
 import type { Principal } from '../core/identity/principal';
 import { ProjectError, isRecord } from '../core/internal/checks';
 import { secretText } from '../core/internal/secrets';
@@ -23,7 +23,7 @@ import type { AskWorkos } from './api';
 import { roleByMembership, rolesOn, setRole } from './roles';
 
 /** How this Worker reaches WorkOS and names what it asks, by the WorkOS environment it runs with. */
-export interface WorkosAccessSettings {
+export interface WorkosPolicySettings {
   /** The environment's API key, a Worker secret or one of a Secrets Store: `env.WORKOS_API_KEY`. */
   apiKey: Secret;
   /** The permission of WorkOS that an action is. Left out, `edit` on a `project` is `project:edit`. */
@@ -99,25 +99,25 @@ const oncePerRequest = <E, T>(ask: (context: AccessContext<E>) => Promise<T>) =>
 const permissionNamed = (action: string, resource: string): string => `${resource}:${action}`;
 
 /**
- * The provider of an `access.ts` whose decisions WorkOS makes. `settings` reads the Worker's environment, so each one names
+ * The provider of an `policy.ts` whose decisions WorkOS makes. `settings` reads the Worker's environment, so each one names
  * its own WorkOS environment.
  *
  * @example
  * ```ts
- * export default defineAccess({
+ * export default definePolicy({
  *   resources: { workspace: ['read'], project: ['read', 'edit'] },
- *   provider: workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY })),
+ *   provider: workosPolicy((env) => ({ apiKey: env.WORKOS_API_KEY })),
  * });
  * ```
  * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#decide-with-workos)
  */
-export const workosAccess = <E = RegisteredEnv, S extends WorkosAccessSettings = WorkosAccessSettings>(
-  settings: (env: E) => S & OnlySettingsOf<WorkosAccessSettings, S>
-): Required<AccessProvider<E>> => {
+export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings = WorkosPolicySettings>(
+  settings: (env: E) => S & OnlySettingsOf<WorkosPolicySettings, S>
+): Required<PolicyProvider<E>> => {
   /** The settings of a request's environment, which only a call has. */
-  const settingsOf = ({ env }: AccessContext<E>): WorkosAccessSettings => {
-    const stated: WorkosAccessSettings = settings(env);
-    refuseUnknownSettings('workosAccess', stated, ['apiKey', 'permission', 'membershipClaim']);
+  const settingsOf = ({ env }: AccessContext<E>): WorkosPolicySettings => {
+    const stated: WorkosPolicySettings = settings(env);
+    refuseUnknownSettings('workosPolicy', stated, ['apiKey', 'permission', 'membershipClaim']);
     return stated;
   };
 
@@ -125,7 +125,7 @@ export const workosAccess = <E = RegisteredEnv, S extends WorkosAccessSettings =
   const asking =
     (context: AccessContext<E>): AskWorkos =>
     async (path, question) => {
-      const key = await secretText('workosAccess: apiKey', settingsOf(context).apiKey);
+      const key = await secretText('workosPolicy: apiKey', settingsOf(context).apiKey);
       return await workosClient(key, context.signal)(path, question);
     };
 
@@ -240,7 +240,7 @@ export const workosAccess = <E = RegisteredEnv, S extends WorkosAccessSettings =
     async search({ action, resource: { type, parent } }, context) {
       if (!parent) {
         throw new ProjectError(
-          `WorkOS lists the ${type} resources of a parent: name it, such as its workspace, or say in access.ts that they are directly in the organization with ${type}: { actions: [...] }.`
+          `WorkOS lists the ${type} resources of a parent: name it, such as its workspace, or say in policy.ts that they are directly in the organization with ${type}: { actions: [...] }.`
         );
       }
       const membership = await membershipOf(context);

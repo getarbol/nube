@@ -1,7 +1,7 @@
 /**
  * `@arbol-ai/nube/errors`: error catalogs. `defineErrors` joins the standard errors and an
  * application's own into one catalog whose factories build each failure and whose schema validates every
- * failure an operation returns.
+ * failure an operation returns. `STANDARD_ERRORS` is the framework's own as plain data.
  */
 import { Type } from 'typebox';
 import type { Static, TLiteral, TSchema, TObject, TProperties, TUnion } from 'typebox';
@@ -446,3 +446,5 @@ export const standardErrors = catalog({});
 
 /** Whether a value is a request id, a UUID or a Cloudflare ray id. */
 export { isRequestId } from '../internal/identifiers';
+export { STANDARD_ERRORS } from './standard';
+export type { StandardCode, StandardError } from './standard';

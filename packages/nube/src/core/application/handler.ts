@@ -15,10 +15,10 @@ import type {
   standardErrors,
 } from '../errors/errors';
 import type { StandardCode } from '../errors/standard';
-import type { AccessRule } from '../execution/access';
 import type { EventSink } from '../execution/events';
 import type { FeatureName } from '../execution/features';
 import type { MeterFeature, OperationMeterInput } from '../execution/metering';
+import type { AccessRule } from '../execution/policy';
 import type { TokenPolicy } from '../identity/admission';
 import { refuse, refuseUnknownFields } from '../internal/checks';
 import type { OnlyFieldsOf } from '../internal/checks';
@@ -254,7 +254,7 @@ export interface HandlerOptions {
    */
   requires?: FeatureName | readonly FeatureName[];
   /**
-   * The access the caller must have to one resource, as `access.ts` names it: `{ action: 'edit', resource:
+   * The access the caller must have to one resource, as `policy.ts` names it: `{ action: 'edit', resource:
    * 'project', id: 'projectId' }`, where `id` is the input field that identifies it. A denial is `FORBIDDEN`.
    */
   access?: AccessRule;

@@ -9,8 +9,8 @@ import type {
   AccessGrant,
   AccessPerson,
   AccessPlacement,
-  AccessProvider,
-} from '../core/execution/access-provider';
+  PolicyProvider,
+} from '../core/execution/policy-provider';
 import type { Principal } from '../core/identity/principal';
 import { ProjectError, refuseMistake } from '../core/internal/checks';
 import type { Secret } from '../core/internal/secrets';
@@ -29,7 +29,7 @@ import {
 import type { AskFga, Tuple } from './fga';
 
 /** The store that decides, by the environment this Worker runs with. Its dashboard names each value as `FGA_…`. */
-export interface Auth0AccessSettings {
+export interface Auth0PolicySettings {
   /** The address of the store's region, its `FGA_API_URL`: `https://api.us1.fga.dev`. Or that of an OpenFGA server of your own. */
   url: string;
   /** The store, its `FGA_STORE_ID`. */
@@ -220,15 +220,15 @@ const forget = async (
 };
 
 /**
- * The provider of an `access.ts` whose decisions Auth0 FGA makes, or an OpenFGA server of your own. The store's
- * authorization model declares each type of `access.ts`, its actions and its roles as relations, and `organization`: a
+ * The provider of an `policy.ts` whose decisions Auth0 FGA makes, or an OpenFGA server of your own. The store's
+ * authorization model declares each type of `policy.ts`, its actions and its roles as relations, and `organization`: a
  * resource of another organization is denied whatever the model says of the person.
  *
  * @example
  * ```ts
- * export default defineAccess({
+ * export default definePolicy({
  *   resources: { workspace: ['read'], project: ['read', 'edit'] },
- *   provider: auth0Access((env) => ({
+ *   provider: auth0Policy((env) => ({
  *     url: env.FGA_API_URL,
  *     storeId: env.FGA_STORE_ID,
  *     clientId: env.FGA_CLIENT_ID,
@@ -238,15 +238,15 @@ const forget = async (
  * ```
  * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#decide-with-auth0-fga)
  */
-export const auth0Access = <E = RegisteredEnv, S extends Auth0AccessSettings = Auth0AccessSettings>(
-  settings: (env: E) => S & OnlySettingsOf<Auth0AccessSettings, S>
-): Required<AccessProvider<E>> => {
+export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = Auth0PolicySettings>(
+  settings: (env: E) => S & OnlySettingsOf<Auth0PolicySettings, S>
+): Required<PolicyProvider<E>> => {
   const clientOf = createFgaClient();
 
   /** The store of a request's environment, asked within the request's time, and the relation each action is there. */
   const storeOf = ({ env, signal }: AccessContext<E>) => {
-    const stated: Auth0AccessSettings = settings(env);
-    refuseUnknownSettings('auth0Access', stated, [
+    const stated: Auth0PolicySettings = settings(env);
+    refuseUnknownSettings('auth0Policy', stated, [
       'url',
       'storeId',
       'clientId',

@@ -6,8 +6,8 @@ import { Type as t } from 'typebox';
 import type { TSchema } from 'typebox';
 
 import type { ErrorCatalog } from '../errors/errors';
-import { statedOf } from '../execution/access';
-import type { AccessConfig } from '../execution/access';
+import { statedOf } from '../execution/policy';
+import type { PolicyConfig } from '../execution/policy';
 import { MAX_TASK_TTL_MS } from '../execution/tasks';
 import { isAttachmentSchema } from '../http/binary';
 import { isInputHeaderName, operationPathParameters } from '../http/paths';
@@ -33,7 +33,7 @@ export interface OperationApplication {
   /** What each field of an operation takes, as `operationFields()` builds it once for all of them. */
   fields: ReturnType<typeof operationFields>;
   errors: ErrorCatalog;
-  access: AccessConfig | undefined;
+  policy: PolicyConfig | undefined;
   /** The features `features.ts` declares, if any. */
   features: readonly string[] | undefined;
   meter: { features?: readonly string[]; check?: unknown } | undefined;
@@ -105,7 +105,7 @@ export const operationFields = () =>
       t.Object(
         {
           action: text("what the caller does to the resource, such as 'edit'"),
-          resource: text("a resource access.ts names, such as 'project'"),
+          resource: text("a resource policy.ts names, such as 'project'"),
           id: text("the input field that identifies the resource, such as 'projectId'"),
         },
         { description: "an object such as { action: 'edit', resource: 'project', id: 'projectId' }" }
@@ -326,11 +326,11 @@ const isPlainText = (schema: unknown): boolean => {
   return schema.type === 'string';
 };
 
-/** An operation's `access`: an action `access.ts` declares, on the resource a required text field of its input names. */
+/** An operation's `access`: an action `policy.ts` declares, on the resource a required text field of its input names. */
 const checkAccessRule = (
   name: string,
   { access, input }: OperationShape,
-  declared: AccessConfig | undefined
+  declared: PolicyConfig | undefined
 ): void => {
   if (access === undefined) {
     return;
@@ -338,11 +338,11 @@ const checkAccessRule = (
   const { action, resource, id } = access;
   refuse(
     !declared,
-    `Operation "${name}" asks access to ${resource}, but the application declares none: add access.ts with \`export default defineAccess({ resources, provider })\`.`
+    `Operation "${name}" asks access to ${resource}, but the application declares none: add policy.ts with \`export default definePolicy({ resources, provider })\`.`
   );
   refuse(
     !statedOf(declared?.resources ?? {}, resource)?.actions.includes(action),
-    `Operation "${name}" asks to ${action} a ${resource}, which access.ts does not declare.`
+    `Operation "${name}" asks to ${action} a ${resource}, which policy.ts does not declare.`
   );
   const { required, properties }: SchemaKeywords = input;
   refuse(
@@ -533,7 +533,7 @@ const checkMeter = (
 
 /** Every rule one operation keeps. Its fields and its schemas come first: the rest read them. */
 export const checkOperation = (name: string, op: OperationShape, application: OperationApplication): void => {
-  const { fields, errors, features, access, claimed, meter } = application;
+  const { fields, errors, features, policy, claimed, meter } = application;
   refuse(
     !/^[a-z][a-zA-Z0-9]{0,99}$/.test(name),
     `Operation "${name}": the name of an operation is camelCase, up to 100 letters and digits, such as operationId: 'listNotes'.`
@@ -545,7 +545,7 @@ export const checkOperation = (name: string, op: OperationShape, application: Op
   checkCallers(name, op);
   checkFailures(name, op, errors);
   checkFeatures(name, op, features);
-  checkAccessRule(name, op, access);
+  checkAccessRule(name, op, policy);
   checkRoute(name, op, claimed.routes);
   checkTask(name, op, errors);
   checkTool(name, op, application);
