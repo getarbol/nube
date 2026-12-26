@@ -2,17 +2,7 @@
 import { validate } from '@scalar/openapi-parser';
 import { expect, it } from 'vite-plus/test';
 
-import {
-  createHttpHandler,
-  createOpenApi,
-  defineErrors,
-  defineHandler,
-  List,
-  ListQuery,
-  Lookup,
-  nube,
-  t,
-} from '../../src';
+import { createOpenApi, defineErrors, defineHandler, List, ListQuery, Lookup, nube, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import {
   Authorization,
