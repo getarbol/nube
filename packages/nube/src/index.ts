@@ -114,6 +114,8 @@ export type {
   TokenDevelopment,
 } from './core/identity/admission';
 export { defineScopes, matchesScopes } from './core/identity/scopes';
+export { defineRoles } from './core/identity/roles';
+export type { Roles } from './core/identity/roles';
 export { principalOf, verifyAccessToken } from './core/identity/access-tokens';
 export type { AccessTokenPolicy } from './core/identity/access-tokens';
 export type { Auth, Authorized, Permission, Permissions, ScopeName } from './core/identity/auth';

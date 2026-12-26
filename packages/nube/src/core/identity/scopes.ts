@@ -18,6 +18,10 @@ export const isScopeName = (scope: unknown): scope is string =>
 /** `<namespace>:*` or `<namespace>:<resource>:*`: a grant of every scope under what it names. */
 const SCOPE_WILDCARD = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)*:\*$/;
 
+/** Whether a value is what a caller may be granted: a scope, or a wildcard over some. */
+export const isScopeGrant = (grant: unknown): grant is string =>
+  isScopeName(grant) || (typeof grant === 'string' && SCOPE_WILDCARD.test(grant));
+
 /** Whether a grant is `scope` itself or a wildcard over it. The colon is part of what a wildcard matches. */
 const covers = (grant: string, scope: string): boolean =>
   grant === scope || (SCOPE_WILDCARD.test(grant) && scope.startsWith(grant.slice(0, -1)));

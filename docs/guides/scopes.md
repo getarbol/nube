@@ -79,8 +79,7 @@ an action that some role must be able to do without the others, or one whose ris
 
 - Name the action after the business verb of the route, the same verb as its operation ID:
   `approveCarePlan` requires `care-plans:approve`.
-- Scopes do not imply each other: `write` does not include `read`, and there are no wildcards.
-  A role that writes is granted both.
+- Scopes do not imply each other: `write` does not include `read`. A role that writes is granted both.
 - A constraint narrows an action instead of adding a resource: `tasks:read:own` lets a caller read
   only the tasks assigned to them. Require both and let the handler narrow the query:
   `permissions: [Scope.TASKS_READ, Scope.TASKS_READ_OWN], scopeMatch: 'any'`, then
@@ -151,12 +150,53 @@ export const Scope = defineScopes('workspace', {
 The package's tests define this exact set and check that all 113 entries keep their literal
 types. Routes then read like their permission: `permissions: [Scope.INVOICES_REFUND]`.
 
-## Roles live in the identity provider
+## Give people roles
 
-Nube declares permissions, never roles. Create the roles in the identity provider from the
-project's scopes, and the provider puts the scopes of the caller's roles in each token. The Worker
-reads the `scope`, `scp` and `permissions` claims together and compares them with what a route lists,
-exactly. In WorkOS and Auth0 a role is a set of permissions, so the scope strings above are
+A role is a name for the scopes a kind of person needs. Say which ones your product starts with in `auth.ts`, beside
+the scopes:
+
+```ts
+// auth.ts
+import { defineRoles, defineScopes } from '@arbol-ai/nube';
+
+export const Scope = defineScopes('notebook', { notes: ['read', 'write', 'delete'] });
+
+export const roles = defineRoles({
+  viewer: [Scope.NOTES_READ],
+  editor: ['viewer', Scope.NOTES_WRITE], // what a viewer holds, and one more
+  admin: ['notebook:*'],
+});
+```
+
+A name that is neither a scope nor a role does not compile. `nube roles` then answers who may do what, from the
+contracts of your routes and tools, so nobody keeps that table by hand:
+
+```console
+$ vp exec nube roles
+viewer may call 2 of 4 operations
+  listNotes, getNote
+editor may call 3 of 4 operations
+  listNotes, getNote, updateNote
+admin may call 4 of 4 operations
+  listNotes, getNote, updateNote, deleteNote
+```
+
+It also names each operation that no role may call and each scope that no operation asks for. `--json` gives the same to a
+script or an agent.
+
+With WorkOS, [`nube roles --workos`](workos.md#create-the-permissions-and-the-roles) compares them with what an environment has, and
+`--push` creates what it lacks. With Auth0 and Clerk, create them there from that list.
+
+In a test, a role is the list of scopes it holds: `createTestWorkos({ issuer, origin, permissions: roles.editor })`.
+
+A page hides what a person cannot do with [`can`](web-apps.md#hide-what-a-person-cannot-do), and a handler asks
+`auth.hasPermission(Scope.NOTES_WRITE)`.
+
+### Roles live in the identity provider
+
+`roles` is where they start. The provider holds them, gives them to people and puts their scopes in each token. The Worker
+reads the `scope`, `scp` and `permissions` claims together and compares them with what a route lists. It never
+learns the name of a role. In WorkOS and Auth0 a role is a set of permissions, so the scope strings above are
 the permission slugs you create there. In Clerk, whose permissions name no service, `notebook:notes:read` is
 [`org:notes:read`](clerk.md#set-it-up).
 
@@ -195,14 +235,15 @@ different claims. Avoid copying a whole permission catalog into custom claims.
 - Let an agent's client ask for the scopes of the tools it uses with the OAuth `scope` parameter.
 - WorkOS's API caps a permission slug at 48 characters; `workspace:payment-methods:delete` is 32.
 
-### No wildcards
+### Wildcards
 
-`billing:*` is not a scope. `defineScopes` refuses an action with `*`, so no route can list it, and
-a token that carries the string `billing:*` matches no route, because scopes compare exactly. WorkOS
-accepts `*` in a slug but reads it as a plain character, with no expansion. Group scopes with a role
-instead: a new action reaches a person when someone adds it to the role, never silently through a
-pattern. MCP asks a server to account for scope hierarchies; in Nube the hierarchy is the role,
-kept in the provider.
+A route never lists a wildcard: `defineScopes` refuses an action with `*`. A person may be granted one. `billing:*`
+admits them to every scope of the namespace, and `billing:invoices:*` to every scope of invoices, those that you add
+later included. `*` alone grants nothing.
+
+Give one to a role that should reach whatever the product does next, such as `admin`. Give every other role its scopes one
+by one, so a new action reaches a person when someone adds it to the role. In WorkOS a wildcard is a permission with that
+slug, which `nube roles --workos --push` creates. WorkOS does not expand it; Nube does.
 
 ### One record
 

@@ -109,6 +109,11 @@ Breaking, for the build alone: it refuses a rule of `public/_headers` that keeps
 `/*` with a `max-age`, `immutable` or `stale-while-revalidate`. Delete that `Cache-Control`: the build writes a rule for each file
 named by its hash, which a browser keeps for a year. See [Response headers](docs/guides/web-apps.md#response-headers).
 
+Added, roles. `defineRoles` in `auth.ts` names the ones a product starts with, `editor: ['viewer', Scope.NOTES_WRITE]`, and
+`nube roles` says what each may call, what no role may and which scopes nothing asks for. `nube roles --workos` compares them with a
+WorkOS environment, and `--push` creates the permissions and the roles it lacks. In a page, `can(me.permissions, api.notes.update)` of
+`/client` says whether to show a button. See [Give people roles](docs/guides/scopes.md#give-people-roles).
+
 Added, a Preview of each branch with one command. A new project declares `environments: { preview: {} }` and has the script
 `deploy:preview`, for the Preview command of Workers Builds. `vp build --mode preview` needs no `CLOUDFLARE_PREVIEW_BUILD=true` beside it
 any more, and what it builds is a Preview, which `cf deploy` refuses: before, that flag alone built the settings of a Preview for

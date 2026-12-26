@@ -20,6 +20,7 @@ import type {
   TokenPrincipal,
 } from '../../src';
 import { defineErrors, defineId, defineScopes, t } from '../../src';
+import type { ScopedMethod } from '../../src/client';
 import type { McpOAuthStorage } from '../../src/mcp/oauth';
 import type { Static } from '../../src/schemas';
 import type { createTestHandler } from '../../src/testing';
@@ -127,6 +128,9 @@ declare global {
   const handler: ReturnType<
     typeof createTestHandler<Partial<ExampleEnv>, object, Record<string, OperationShape>>
   >;
+  // What a page has: the client, and what a route of the project says of the person.
+  const api: { notes: { update: ScopedMethod } };
+  const me: { permissions: string[] };
   // The browser SDK of an identity provider.
   const identity: {
     finishSignIn: () => Promise<undefined>;

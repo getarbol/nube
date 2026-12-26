@@ -278,9 +278,38 @@ export const Route = createFileRoute('/notes/$noteId')({
 ```
 
 A link preloads on intent. The page and loader share a generated key. The operation's `permissions`
-protect the data for every caller, in the browser and outside it. To hide a control the person cannot
-use, compare the method's `permissions` and `scopeMatch`, such as `api.notes.update.permissions`, with
-the scopes your identity provider reports. The server still decides.
+protect the data for every caller, in the browser and outside it.
+
+### Hide what a person cannot do
+
+`can` says whether the scopes a person holds admit them to a method of the client. Answer those scopes from a route, which
+reads them as every other one does:
+
+```ts
+// routes/v1/me/index.get.ts
+import { defineHandler, t } from '@arbol-ai/nube';
+
+export default defineHandler({
+  description: 'Say what the person signed in may do.',
+  permissions: false,
+  output: t.Object({
+    permissions: t.Array(t.String(), { description: 'The scopes they hold.' }),
+  }),
+  handler: ({ auth }) => ({ permissions: [...auth.permissions] }),
+});
+```
+
+```tsx
+import { can } from '@arbol-ai/nube/client';
+
+const { data: me } = useSuspenseQuery(api.me.get.queryOptions({}));
+
+return can(me.permissions, api.notes.update) && <EditButton />;
+```
+
+It reads wildcards and `scopeMatch` as the API does, and no screen names a scope or a role: when a route asks for
+another scope, its button follows. The API still decides, and what [`access`](access.md) says of one note can refuse a call that
+`can` admits.
 
 ## Generated API
 

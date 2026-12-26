@@ -172,6 +172,22 @@ const bundled = async (root: string, entry: string, options: InlineConfig): Prom
   return chunk;
 };
 
+/** How Node evaluates a project's modules, with nothing of its `vite.config.ts`. */
+const evaluation = (root: string): InlineConfig => ({
+  root,
+  configFile: false,
+  logLevel: 'silent',
+  resolve: {
+    alias: { 'cloudflare:workers': workersStandIn() },
+  },
+});
+
+/** What one module of the project at `root` exports. */
+export const loadModule = async (root: string, file: string): Promise<Readonly<Record<string, unknown>>> => {
+  const { module } = await runnerImport<Record<string, unknown>>(join(root, file), evaluation(root));
+  return module;
+};
+
 /**
  * Evaluates the application `.nube/app.ts` composes, in Node, with the project's own modules. They are evaluated as one:
  * Vite answers one module at a time, which for a thousand routes takes several times what evaluating them does. When the
@@ -179,14 +195,7 @@ const bundled = async (root: string, entry: string, options: InlineConfig): Prom
  */
 export const loadProject = async (prepared: LoadedFrom): Promise<LoadedProject> => {
   const { directory: root } = prepared;
-  const options: InlineConfig = {
-    root,
-    configFile: false,
-    logLevel: 'silent',
-    resolve: {
-      alias: { 'cloudflare:workers': workersStandIn() },
-    },
-  };
+  const options = evaluation(root);
   const evaluate = async (file: string, plugins: Plugin[] = []): Promise<LoadedProject> => {
     const { module, dependencies } = await runnerImport<{ app: Application }>(file, { ...options, plugins });
     return { app: module.app, files: dependencies };

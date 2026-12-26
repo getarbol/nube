@@ -18,8 +18,8 @@ In the [WorkOS Dashboard](https://dashboard.workos.com), in the staging environm
    Staging takes neither. There they are the `authkit.app` address that the Dashboard shows, and `https://api.workos.com`.
 
 2. **A permission for each scope** of `auth.ts`, with the same text, such as `notebook:notes:read`, under
-   [**Authorization**](https://workos.com/docs/authkit/roles-and-permissions), and the permissions in the roles that should have
-   them.
+   [**Authorization**](https://workos.com/docs/authkit/roles-and-permissions), and the roles that hold them.
+   [One command](#create-the-permissions-and-the-roles) creates both.
 3. **An organization for each customer**, with its members. A caller always acts in one, which a handler reads as
    `auth.organizationId`. A person without one is refused.
 4. **An API key**, with which the Worker asks WorkOS about each caller.
@@ -72,6 +72,30 @@ export default defineConfig({
 - **Each environment of the project has one of WorkOS's.** Under [`environments`](identity-providers.md#configure-each-environment)
   state all three `tokens` again, and the three texts of `env`, and give each secret
   [a value of its own](bindings.md#bindings-per-environment). A Preview uses WorkOS's staging.
+
+## Create the permissions and the roles
+
+Name [the scopes and the roles](scopes.md#give-people-roles) in `auth.ts`, and compare them with what a WorkOS environment has. The
+environment is the one `WORKOS_API_KEY` belongs to, read from the shell or from `.dev.vars`:
+
+```console
+$ vp exec nube roles --workos
++ permission notebook:notes:write
++ role editor
+    + notebook:notes:read
+    + notebook:notes:write
+Not in the WorkOS environment of the key sk_test_…. Create it with nube roles --workos --push.
+```
+
+That only reads, and fails while something is missing, so a pipeline can run it before a deployment. `--push` creates what it
+lists. Run it once for each environment, with that one's key.
+
+- **A role of `auth.ts` holds what `auth.ts` says.** `--push` also takes from it a scope of this service that the file does not give it. The lines
+  that begin with `-` show those first.
+- **What is not yours stays.** Permissions of other services in the same role, roles that `auth.ts` does not name and the roles of
+  one organization do not change. Two services that name the same role each keep their own part of it.
+- **Nothing is deleted.** A permission of this service that `auth.ts` no longer names is listed, for you to delete in the Dashboard.
+- The key needs to read and write roles and permissions. The key of your Worker needs neither.
 
 ## Admit callers
 

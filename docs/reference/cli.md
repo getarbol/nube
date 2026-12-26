@@ -23,6 +23,9 @@ specified, commands work in the current directory. Pass `--json` for machine-rea
 | `nube check --json`                                | `{ operations, permissions, routes, tools }`: counts, then each route and MCP tool with its file        |
 | `nube openapi [--mode <environment>] [--out file]` | Write the OpenAPI document of the routes with `openapi: true`                                           |
 | `nube openapi --check`                             | Validate the document and refuse a stale file                                                           |
+| `nube roles`                                       | Say what each role of `auth.ts` may call, what no role may and which scopes nothing asks for            |
+| `nube roles --workos`                              | Say what a WorkOS environment lacks of those scopes and roles, and fail if it lacks any; it only reads  |
+| `nube roles --workos --push`                       | Create there what it lacks                                                                              |
 | `nube --help`                                      | Print the usage                                                                                         |
 
 Every `nube gen` takes `--root <dir>`, never overwrites a file, writes one that builds as it is and says how to use it. A

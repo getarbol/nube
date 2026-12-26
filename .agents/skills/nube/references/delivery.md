@@ -15,7 +15,7 @@ another CI system. Name the Worker after the project's `name`, the package's by 
 | Build command, of every branch                       | `bun run verify`                                                       |
 | Deploy command, of the production branch             | `bunx cf deploy --prebuilt --mode production`                          |
 | Preview command, of the others                       | `bun run deploy:preview`                                               |
-| **Settings** > **Build** > **Enable Preview Builds** | On once `nube.config.ts` declares `environments.preview` |
+| **Settings** > **Build** > **Enable Preview Builds** | On once `nube.config.ts` declares `environments.preview`               |
 
 `bun run` and `bunx` run the app's own scripts and pinned `cf`; Workers Builds installs with the committed lockfile. The build command verifies
 and builds once and the deploy command uploads exactly that build. `deploy:preview` is

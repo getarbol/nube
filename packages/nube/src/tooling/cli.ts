@@ -19,6 +19,7 @@ const USAGE = [
   '       nube check [directory] [--mode <environment>] [--json]',
   '       nube prepare [directory] [--mode production|development|<environment>]',
   '       nube openapi [directory] [--mode <environment>] [--out <file>] [--check]',
+  '       nube roles [directory] [--workos [--push]]',
   '',
   'init      creates a workspace with its first app in apps/, or adds an app to the workspace it runs in: an API',
   '          whose greeting route is also an MCP tool, and a React app unless --no-web.',
@@ -28,6 +29,8 @@ const USAGE = [
   'check     validates the full generated application. --json lists its routes and MCP tools, each with its file.',
   'prepare   writes .nube/ from nube.config.ts and the project files, as vp dev and vp build do.',
   'openapi   writes the OpenAPI document of the routes with openapi: true, openapi.json; --check fails if it changed.',
+  'roles     says what each role of auth.ts may call. --workos says what the WorkOS environment of WORKOS_API_KEY lacks',
+  '          of its scopes and roles, and fails if it lacks any; --push creates them there.',
   '',
   'Each command says what it did; with --json it prints that as JSON instead, for scripts.',
 ].join('\n');
@@ -74,6 +77,8 @@ const OPTIONS = {
   mode: { type: 'string' },
   out: { type: 'string' },
   check: { type: 'boolean', default: false },
+  workos: { type: 'boolean', default: false },
+  push: { type: 'boolean', default: false },
   json: { type: 'boolean', default: false },
   help: { type: 'boolean', default: false },
 } as const;
@@ -207,8 +212,48 @@ const openapi = async ([directory = '.']: readonly string[], flags: Flags): Prom
   return { details, sentence: `${file} ${state}: ${counted(details.operations, 'operation')}.` };
 };
 
+/** How much of an API key says which environment it belongs to, `sk_test_`, and nothing that is secret. */
+const KEY_KIND = /^sk_[a-z]+_/;
+
+/** `nube roles` */
+const roles = async ([directory = '.']: readonly string[], flags: Flags): Promise<Report> => {
+  const { describeRoles, readAccess, rolesText } = await import('./roles');
+  const { root, operations, declared } = await readAccess(directory, flags.mode);
+  if (!flags.workos) {
+    if (flags.push) {
+      throw new TypeError('Use nube roles --workos --push.');
+    }
+    const details = describeRoles(operations, declared);
+    return { details, sentence: rolesText(details) };
+  }
+  const { localVariable } = await import('./development');
+  const key = localVariable(root, 'WORKOS_API_KEY');
+  if (!key) {
+    throw new TypeError(
+      'Set WORKOS_API_KEY, in the environment or in .dev.vars, to an API key of the WorkOS environment.'
+    );
+  }
+  const { changesText, compareWorkos, environmentOf, isCurrent, pushWorkos } = await import('./workos-roles');
+  const environment = `the WorkOS environment of the key ${KEY_KIND.exec(key)?.[0] ?? ''}…`;
+  const ask = environmentOf(key);
+  const details = await compareWorkos(ask, declared);
+  const listed = changesText(details);
+  const said = listed ? `${listed}\n` : '';
+  if (isCurrent(details)) {
+    return { details, sentence: `${said}${environment} has every scope and role of auth.ts.` };
+  }
+  if (!flags.push) {
+    const sentence = `${said}Not in ${environment}. Create it with nube roles --workos --push.`;
+    return { details, sentence, failed: true };
+  }
+  await pushWorkos(ask, details);
+  return { details, sentence: `${said}Created in ${environment}.` };
+};
+
 /** Each command by its name. */
-const COMMANDS = new Map(Object.entries({ check: checkContract, init, gen, skills, prepare, openapi }));
+const COMMANDS = new Map(
+  Object.entries({ check: checkContract, init, gen, skills, prepare, openapi, roles })
+);
 
 /** Runs the command the arguments name; an unknown or incomplete option is a refusal like any other. */
 const main = async (): Promise<void> => {

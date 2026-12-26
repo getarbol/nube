@@ -7,10 +7,33 @@ import type { StandardCode } from '../core/errors/standard';
 import type { TaskOperations } from '../core/execution/tasks';
 import { readJsonResponse, mediaType } from '../core/http/json';
 import { isInputHeaderName, isPathParameterValue, operationPathParameters } from '../core/http/paths';
+import { matchesScopes } from '../core/identity/scopes';
 import { isRecord } from '../core/internal/checks';
 import { isRequestId } from '../core/internal/identifiers';
 import { untilAborted } from '../core/internal/wait';
 import { pointerSegments } from '../core/schemas/json-schema';
+
+/** What a method of the client says of who may call it. */
+export interface ScopedMethod {
+  /** The scopes it asks for, none when it asks for no scope. */
+  readonly permissions: readonly string[];
+  /** Whether one of them is enough, or all are needed. */
+  readonly scopeMatch: 'any' | 'all';
+}
+
+/**
+ * Whether the scopes a person holds admit them to a method of the client, to hide a button they cannot use. The API decides
+ * either way, and a check of one resource can still refuse the call.
+ *
+ * @example
+ * const mayEdit = can(me.permissions, api.notes.update);
+ */
+export const can = (
+  /** What they hold, wildcards included, as a handler reads it in `auth.permissions`. */
+  permissions: readonly string[],
+  /** The method, such as `api.notes.update`. One that asks for no scope admits everybody signed in. */
+  method: ScopedMethod
+): boolean => !method.permissions.length || matchesScopes(method.permissions, permissions, method.scopeMatch);
 
 /** A caller can cancel a request before its deadline, including while its response is streaming. */
 export interface CallOptions {

@@ -120,8 +120,8 @@ export const Route = createFileRoute('/notes/$id')({
 
 Here `$id` is the browser route parameter. Map it to the operation's `noteId` explicitly.
 The server enforces every action: a call without the scope fails with 403 and the page
-renders that failure. To hide an edit control, compare the scopes your identity provider's
-SDK reports with `api.notes.update.permissions` and `scopeMatch`. Keep what a person read in the
+renders that failure. To hide an edit control, ask `can(me.permissions, api.notes.update)` of
+`@arbol-ai/nube/client`, with the `auth.permissions` that a route of your own answers. Keep what a person read in the
 query cache alone: `Authenticated` starts it again for another person or organization, and nothing
 does that for a module's variable or `localStorage`.
 

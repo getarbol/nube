@@ -12,7 +12,7 @@ const MEMBERSHIP = /^om_[A-Za-z0-9]+$/;
 /** What a request asks beside its path. */
 interface Question {
   /** A POST when there is a body and a GET when there is none, unless it says otherwise. */
-  method?: 'PATCH' | 'DELETE';
+  method?: 'PATCH' | 'PUT' | 'DELETE';
   /** The JSON of a request that has one. */
   body?: object;
   /** Whether WorkOS may not know what is asked about: a 404 is then `null`, and an error otherwise. */

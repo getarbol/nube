@@ -127,13 +127,27 @@ Declare `permissions: [Scope.NOTES_READ]` on the operation. For a scope another 
 issues, add its exact name to `externalScopes`. Declare `conditionalScopes` for privileged
 fields and enforce them in the handler against `authority.scopes`.
 
-Roles belong to the identity provider, never to the project:
+Name the roles the product starts with beside the scopes, and let the identity provider hold and assign them:
 
-- Create roles there (WorkOS, Auth0, Clerk) as sets of these scope strings. Clerk's permissions name no service:
-  `notebook:notes:read` is `org:notes:read` there. Never compare a role name in code; ask `auth.hasPermission(Scope.X)`.
+```ts
+export const roles = defineRoles({
+  viewer: [Scope.NOTES_READ],
+  editor: ['viewer', Scope.NOTES_WRITE], // a role declared before it, and one more scope
+  admin: ['notebook:*'],
+});
+```
+
+- `vp exec nube roles` says what each may call, which operations no role may and which scopes nothing asks for. Run it after you add a
+  route or a scope, and give the new scope to the roles that need it.
+- `vp exec nube roles --workos` compares them with the WorkOS environment of `WORKOS_API_KEY` and only reads. `--push` writes
+  there: show the person the plan first and push only when they ask. With Auth0 and Clerk, create them by hand. Clerk's permissions
+  name no service: `notebook:notes:read` is `org:notes:read` there.
+- Never compare a role name in code. A handler asks `auth.hasPermission(Scope.X)`, a page `can(me.permissions, api.notes.update)`
+  of `@arbol-ai/nube/client`, and a test hands `roles.editor` as the caller's `permissions`.
 - A role for one service holds that service's scopes and carries its name (`notebook-editor`). A
   route that needs another service's scope lists it in `externalScopes`, never that service's role.
-- There are no wildcards: `defineScopes` refuses `*`, and a token's `billing:*` matches nothing.
+- A route never lists a wildcard, and a caller may be granted one: `billing:*` or `billing:invoices:*` admits them to every scope
+  under it, those added later too. Keep it for a role such as `admin`.
 - Check the actual grant. WorkOS AuthKit sessions and Connect tokens carry different claims.
   Limit roles to the scopes their holders use. The rendered JWT template has a 3,072-byte limit.
 - A role on one record (a project's editor) is not a scope. The route's `access` asks about it, as

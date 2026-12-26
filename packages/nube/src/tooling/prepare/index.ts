@@ -116,6 +116,8 @@ export interface PreparedProject {
   queues: { name: string; consumer: QueueConsumer }[];
   /** The addresses the email modules are named after: the Worker's email trigger. */
   email: string[];
+  /** `auth.ts`, when it exports `Scope`. */
+  scopes: string | undefined;
   /** Whether the project has `meter.ts`, whose usage the Worker consumes from the meter's queue. */
   meter: boolean;
   /** Whether the project is a web app, whose build Cloudflare serves as static assets. */
@@ -365,6 +367,7 @@ export const prepareProject = (directory: string, mode: string, project: Project
       return { name: queueName(name), consumer: { ...consumer, ...deadLetters } };
     }),
     email: files.email.flatMap(({ name }) => (name === '_default' ? [] : [name])),
+    scopes: modules.scopes,
     meter: modules.meter !== undefined,
     webApp,
     mcp: servesMcp,

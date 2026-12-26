@@ -36,7 +36,8 @@ Move one service at a time, starting with the one that has the fewest routes. It
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | `maximus({ … })` in `vite.config.ts`                                           | [`defineConfig({ … })`](../reference/configuration.md) in `nube.config.ts`   |
 | `WORKOS_*` bindings the framework read                                         | `tokens.issuer` and [`workosAuth`](workos.md#admit-callers) in `verifier.ts` |
-| `workos-permissions.json`                                                      | `defineScopes` in `auth.ts`                                                  |
+| `workos-permissions.json`                                                      | `defineScopes` and `defineRoles` in `auth.ts`                                |
+| `maximus prepare --workos`                                                     | [`nube roles --workos`](workos.md#create-the-permissions-and-the-roles)      |
 | `defineHandler(handler, contract)`                                             | `defineHandler({ …contract, handler })`                                      |
 | `permissions: ['NOTES_READ']`                                                  | `permissions: [Scope.NOTES_READ]`                                            |
 | `failures: ['NOTE_LOCKED']`, `return fail('NOTE_LOCKED')`                      | `errors: ['NOTE_LOCKED']`, `throw errors.NOTE_LOCKED()`                      |

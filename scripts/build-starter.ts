@@ -221,7 +221,7 @@ export const logins = workosLogins({
     execFileSync(join(cwd, 'node_modules/.bin/vp'), ['build', '--mode', 'preview'], {
       cwd,
       stdio: 'inherit',
-      env: { ...env, CLOUDFLARE_PREVIEW_BUILD: 'true' },
+      env,
     });
     checkSignIn('YOUR_CLIENT_ID');
   }
