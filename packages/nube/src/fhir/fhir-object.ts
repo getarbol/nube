@@ -30,6 +30,9 @@ export interface Rules {
   readonly requiredChoices?: Choices;
 }
 
+/** The fields of each choice of a type, by its schema: a value has one of them at most. */
+export const choicesOf = new WeakMap<object, readonly (readonly string[])[]>();
+
 /** The names a message lists of a choice, which may have fifty. */
 const LISTED = 12;
 
@@ -110,5 +113,6 @@ export const fhirObject = <T>(
           () =>
             [...choiceMessage(requiredChoices, 'one'), ...choiceMessage(choices, 'at most one')].join('; ')
         );
+  choicesOf.set(ruled, [...atMostOne, ...exactlyOne]);
   return ruled as unknown as FhirSchema<T>;
 };

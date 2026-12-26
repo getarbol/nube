@@ -30,6 +30,7 @@ const sizeOf = async (entry: string, name: string): Promise<number> => {
 
 it.each([
   ['fhir', 'CUPS', 3000],
+  ['fhir', 'resourceFrom', 65_000],
   ['fhir', 'ColombianDocument', 6000],
   ['fhir', 'UsDocument', 8000],
   ['fhir', 'Diagnosis', 10_000],

@@ -36,6 +36,9 @@ what it means, and every field and table it showed, in its own words. See [Ask a
 OpenAPI and tools publish a value out of a few as one `enum` with its type, however it was declared. A choice of named objects, and the failures of
 one status, are `oneOf` with the `discriminator` that tells them apart. See [Choices](docs/guides/schemas-and-validation.md#choices).
 
+`resourceFrom` turns what a source writes its own way into a FHIR resource: each fact in its field, and what FHIR has no field for in an extension,
+so nothing is lost. See [From the words of a source](docs/guides/fhir.md#from-the-words-of-a-source).
+
 `Conversation` and `Message` are a chat, a thread or a call in one shape, with the `role` and `parts` of the AI SDK, and `Day` is a date with no
 time. See [Conversations and messages](docs/guides/schemas-and-validation.md#conversations-and-messages).
 

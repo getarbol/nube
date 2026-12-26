@@ -81,6 +81,43 @@ A request's `input` is already checked. Check with `readSchema(Patient, row.reso
 FHIR has no `null` and no empty text or list: leave the field out. What FHIR has no field for goes in `extension`, with a URL that says what it
 is; a field it does not have is refused.
 
+## From the words of a source
+
+A clinical system, a laboratory or a file from the state seldom writes FHIR as FHIR is: a coding where a concept goes, one value where
+a list goes, a field of its own. `resourceFrom` puts each fact where it belongs and answers the resource:
+
+```ts
+import { Observation, resourceFrom } from '@arbol-ai/nube/fhir';
+
+resourceFrom(
+  Observation,
+  {
+    status: 'final',
+    code: { system: 'http://loinc.org', code: '2345-7' },
+    value: { value: 90, unit: 'mg/dL' },
+    analyzer: 'Cobas 6000',
+  },
+  { extensionUrl: 'https://acme.example/fhir/' }
+);
+```
+
+```json
+{
+  "resourceType": "Observation",
+  "status": "final",
+  "code": { "coding": [{ "system": "http://loinc.org", "code": "2345-7" }] },
+  "valueQuantity": { "value": 90, "unit": "mg/dL" },
+  "extension": [{ "url": "https://acme.example/fhir/analyzer", "valueString": "Cobas 6000" }]
+}
+```
+
+- Name the facts as FHIR does where it has a name. That is the one thing the function cannot know: which column is the `subject`.
+- A field FHIR does not have, or with a value it does not take, such as the `status` `"Activo"`, is an extension of that name. Nothing is lost.
+- A field FHIR requires and the source did not say has HL7's
+  [`data-absent-reason`](https://hl7.org/fhir/R4/extension-data-absent-reason.html) in its place. Nube never makes up a value.
+
+For what the page of an insurer shows, use [`Lookup`](#ask-an-insurer), which keeps the words of its labels.
+
 ## Diagnoses, in ICD-10 and ICD-11
 
 `Diagnosis` is the `code` of a `Condition` with a rule of its own: a code of ICD-10 (CIE-10), of ICD-10-CM, the edition of the United States, of
