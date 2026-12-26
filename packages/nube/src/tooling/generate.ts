@@ -1,0 +1,386 @@
+/**
+ * `nube gen`: a new file for a route, an MCP tool or a piece of Cloudflare's platform, named and placed by the
+ * conventions prepare reads, that runs as it is and is there to fill in. An existing module is never overwritten,
+ * and neither is a route a file already answers.
+ */
+import { existsSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+
+import { clientMethod, routeName } from '../core/http/names';
+import type { HttpMethod } from '../core/http/names';
+import { operationPathParameters } from '../core/http/paths';
+import { isKebabCase } from '../core/internal/checks';
+import {
+  checkProjectFolder,
+  checkSchedule,
+  exportBinding,
+  exportedClass,
+  isVersioned,
+  projectFiles,
+  routePath,
+  routeShape,
+} from './prepare/files';
+import { isUnderMember, PRINT_WIDTH, sketchRoute } from './route-sketch';
+
+/** The methods a route file may answer, by the suffix its name takes. */
+const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
+/** An MCP tool name a route declares: lowercase words joined by single underscores. */
+const TOOL_NAME = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
+/** The base path a project serves its API below unless its configuration moves it. */
+const API_BASE_PATH = '/api';
+
+/** A one-sentence JSDoc comment: on one line when it fits, otherwise wrapped at the formatter's width. */
+const jsDoc = (sentence: string): string[] => {
+  const line = `/** ${sentence} */`;
+  if (line.length <= PRINT_WIDTH) {
+    return [line];
+  }
+  const lines: string[] = [];
+  let current = ' *';
+  for (const word of sentence.split(' ')) {
+    // A word no line could hold, such as a long path, stays beside the word before it.
+    const fitsAlone = ` * ${word}`.length <= PRINT_WIDTH;
+    if (current !== ' *' && fitsAlone && `${current} ${word}`.length > PRINT_WIDTH) {
+      lines.push(current);
+      current = ' *';
+    }
+    current = `${current} ${word}`;
+  }
+  return ['/**', ...lines, current, ' */'];
+};
+
+/** A contract field whose value is text, as the formatter writes it: a long text on a line of its own. */
+const textField = (indent: string, name: string, text: string): string[] => {
+  const line = `${indent}${name}: '${text}',`;
+  if (line.length <= PRINT_WIDTH) {
+    return [line];
+  }
+  return [`${indent}${name}:`, `${indent}  '${text}',`];
+};
+
+/**
+ * A route's path as file segments: `/v1/tasks/{taskId}`, `/v1/tasks/:taskId` and `v1/tasks/[taskId]` are
+ * `v1`, `tasks` and `[taskId]`. A leading `/api` is the base path, not the route's.
+ */
+const routeSegments = (path: string): string[] => {
+  const segments = path
+    .replace(/^\/?api(?=\/v[1-9])/, '')
+    .split('/')
+    .filter(Boolean)
+    .map((segment) => {
+      const parameter =
+        /^(?:\{([a-zA-Z][a-zA-Z0-9_]*)\}|[:$]([a-zA-Z][a-zA-Z0-9_]*)|\[([a-zA-Z][a-zA-Z0-9_]*)\])$/.exec(
+          segment
+        );
+      if (parameter) {
+        return `$${parameter[1] ?? parameter[2] ?? parameter[3]}`;
+      }
+      if (!/^[a-zA-Z0-9_-]+$/.test(segment)) {
+        throw new TypeError(
+          `Use letters, digits, _ and - in a fixed segment, and {name} for a parameter: ${segment}`
+        );
+      }
+      return segment;
+    });
+  if (!/^v[1-9][0-9]*$/.test(segments[0] ?? '') || segments.length < 2) {
+    throw new TypeError(
+      `An API route lives below its version, such as /v1/tasks: ${path}. For a webhook or another caller without a token of yours, write routes/hooks/payments.post.ts yourself, as docs/guides/webhooks.md shows.`
+    );
+  }
+  return segments;
+};
+
+/**
+ * Writes a new file of the project, refusing an existing one, a path that leads outside the project and a
+ * folder on the way that is a symlink.
+ */
+const writeModule = (root: string, path: string, text: string): string => {
+  const target = resolve(root, path);
+  if (relative(root, target).startsWith('..')) {
+    throw new TypeError(`${path} is outside the project.`);
+  }
+  checkProjectFolder(root, dirname(target));
+  if (existsSync(target) || lstatSync(target, { throwIfNoEntry: false })) {
+    throw new TypeError(`${path} exists; edit it instead.`);
+  }
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, text, { flag: 'wx' });
+  return target;
+};
+
+/** Where one route's contract is served: always over HTTP, and to agents and the web app when they apply. */
+interface RouteSurfaces {
+  /** Its method and public path, `GET /api/v1/notes/{noteId}`. */
+  http: string;
+  /** The MCP tool it also is, `get_note`. */
+  mcp?: string;
+  /** How the web app calls it, `api.notes.get({ noteId })`. */
+  client?: string;
+}
+
+/** The call the generated client gives a route. */
+const clientCall = (method: HttpMethod, path: string, parameters: readonly string[]): string => {
+  const { group, method: name } = clientMethod(routeName(method, path), path);
+  const input = parameters.length ? `{ ${parameters.join(', ')} }` : '{}';
+  // A path that starts with a parameter has a group no dot can name.
+  const resource = /^\w+$/.test(group) ? `.${group}` : `['${group}']`;
+  return `api${resource}.${name}(${input})`;
+};
+
+/** Refuses a method and path a route file already answers. */
+const checkUnclaimed = (root: string, method: string, path: string): void => {
+  const claim = projectFiles(root, 'routes', 'development')
+    .filter(({ name }) => isVersioned(name) && name.endsWith(`.${method}`))
+    .find(({ name }) => routeShape(routePath(name.slice(0, -method.length - 1))) === routeShape(path));
+  if (claim) {
+    throw new TypeError(`${relative(root, claim.file)} already answers ${method.toUpperCase()} ${path}.`);
+  }
+};
+
+/**
+ * Writes `routes/<path>.<method>.ts` for one member of a collection or what it does, `routes/<path>/index.<method>.ts`
+ * for a collection or a path that is already a folder, and, for the first route of a resource, the module of `lib/`
+ * that its routes share. The route is an MCP tool too when `tool` names it.
+ */
+export const generateRoute = (directory: string, method: string, path: string, tool?: string) => {
+  const root = resolve(directory);
+  const verb = method.toLowerCase();
+  if (!METHODS.some((known) => known === verb)) {
+    throw new TypeError(`Choose a route method: ${METHODS.join(', ')}.`);
+  }
+  if (tool !== undefined && !TOOL_NAME.test(tool)) {
+    throw new TypeError(`Name an MCP tool in snake_case, such as get_task: ${tool}`);
+  }
+  const segments = routeSegments(path);
+  const servedPath = routePath(segments.join('/'));
+  // The template rules the Worker applies when it starts, such as safe parameter names.
+  const parameters = operationPathParameters(servedPath);
+  checkUnclaimed(root, verb, servedPath);
+  const folder = join('routes', ...segments);
+  const isFolder =
+    existsSync(join(root, folder)) || !(segments.at(-1)?.startsWith('$') || isUnderMember(segments));
+  const call = `${verb.toUpperCase()} ${API_BASE_PATH}${servedPath}`;
+  const exposure = tool ? `${call}, also the MCP tool ${tool}` : call;
+  const { uses, lines, library } = sketchRoute(root, segments, verb);
+  const text = [
+    `import { ${['defineHandler', ...uses].join(', ')} } from '@arbol-ai/nube';`,
+    '',
+    ...(library ? [`import { ${library.names.join(', ')} } from '#lib/${library.module}';`, ''] : []),
+    ...jsDoc(`${exposure}: what it answers, in a few words.`),
+    'export default defineHandler({',
+    ...textField('  ', 'description', `Write one sentence that tells callers what ${call} does.`),
+    ...(tool ? [`  mcp: '${tool}',`] : []),
+    ...lines,
+    '});',
+    '',
+  ].join('\n');
+  const file = writeModule(root, isFolder ? join(folder, `index.${verb}.ts`) : `${folder}.${verb}.ts`, text);
+  const resource = library?.text && writeModule(root, join('lib', `${library.module}.ts`), library.text);
+  const httpMethod = verb.toUpperCase() as HttpMethod;
+  const serves: RouteSurfaces = {
+    http: call,
+    ...(tool ? { mcp: tool } : {}),
+    ...(existsSync(join(root, 'index.html'))
+      ? { client: clientCall(httpMethod, servedPath, parameters) }
+      : {}),
+  };
+  return { file, ...(resource ? { resource } : {}), method: httpMethod, path: servedPath, serves };
+};
+
+/** Writes `mcp/tools/<name>.ts`, an MCP tool only agents call, named `<name>` in snake_case. */
+export const generateTool = (directory: string, name: string) => {
+  if (!isKebabCase(name)) {
+    throw new TypeError(`Name a tool file in kebab-case, such as summarize-tasks: ${name}`);
+  }
+  const tool = name.replaceAll('-', '_');
+  const text = [
+    "import { defineTool, t } from '@arbol-ai/nube';",
+    '',
+    ...jsDoc(`The MCP tool ${tool}, which no HTTP route serves: what it answers, in a few words.`),
+    'export default defineTool({',
+    ...textField('  ', 'description', `Write one sentence that tells agents what ${tool} does.`),
+    "  effect: 'read',",
+    "  input: { text: t.String({ description: 'Text to process.', maxLength: 1000 }) },",
+    "  output: { text: t.String({ description: 'Processed text.', maxLength: 1000 }) },",
+    '  handler({ input }) {',
+    '    return input;',
+    '  },',
+    '});',
+    '',
+  ].join('\n');
+  const file = writeModule(resolve(directory), join('mcp', 'tools', `${name}.ts`), text);
+  return { file, tool };
+};
+
+/** The values one piece's file is written from. */
+interface PieceNames {
+  /** The file's name in kebab-case, `fulfil-order`; an address for an email handler. */
+  name: string;
+  /** The same name for a constant, `fulfilOrder`. */
+  camel: string;
+  /** And for a class, `FulfilOrder`. */
+  pascal: string;
+  /** The binding `env` holds for it, `FULFIL_ORDER`. */
+  binding: string;
+  /** The schedule a cron runs on. */
+  schedule: string;
+}
+
+/** A piece of Cloudflare's platform `nube gen` writes: one file, and what using it takes. */
+interface Piece {
+  folder: string;
+  text: (names: PieceNames) => string[];
+  /** What Nube set up from the file, and how to run it, for the person who asked for it. */
+  next: (names: PieceNames) => string[];
+}
+
+/** Where `vp dev` shows and runs what no request starts. */
+const EXPLORER = 'the Local Explorer vp dev prints';
+
+/** Each piece by the name the command takes. */
+const PIECES = {
+  cron: {
+    folder: 'crons',
+    text: ({ name, camel, schedule }) => [
+      '/** When it runs, in UTC. */',
+      `export const cron = '${schedule}';`,
+      '',
+      ...jsDoc(`What ${name} does each time, in a few words.`),
+      `const ${camel}: ExportedHandlerScheduledHandler<Env> = (controller) => {`,
+      `  console.info('${name}', new Date(controller.scheduledTime).toISOString());`,
+      '};',
+      '',
+      `export default ${camel};`,
+    ],
+    next: ({ schedule }) => [
+      `Runs  ${schedule} in UTC, with no trigger to declare`,
+      `Try   ${EXPLORER}, Cron Triggers`,
+    ],
+  },
+  queue: {
+    folder: 'queues',
+    text: ({ name, camel, pascal }) => [
+      ...jsDoc(`What one message of ${name} names: ids, never the data itself.`),
+      `export interface ${pascal}Message {`,
+      '  id: string;',
+      '}',
+      '',
+      ...jsDoc(
+        `What ${name} does with each message, in a few words. A message that throws is delivered again.`
+      ),
+      `const ${camel}: ExportedHandlerQueueHandler<Env, ${pascal}Message> = (batch) => {`,
+      '  for (const message of batch.messages) {',
+      `    console.info('${name}', message.body.id);`,
+      '    message.ack();',
+      '  }',
+      '};',
+      '',
+      `export default ${camel};`,
+    ],
+    next: ({ binding }) => [`Send  await env.${binding}.send({ id })`, `See   ${EXPLORER}`],
+  },
+  workflow: {
+    folder: 'workflows',
+    text: ({ name, pascal }) => [
+      "import { WorkflowEntrypoint } from 'cloudflare:workers';",
+      "import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';",
+      '',
+      ...jsDoc(`What a run of ${name} starts from: ids, never the data itself.`),
+      `interface ${pascal}Params {`,
+      '  id: string;',
+      '}',
+      '',
+      ...jsDoc(
+        `What ${name} does, in a few words. Each step is retried until it succeeds, and runs once it has.`
+      ),
+      `export default class ${pascal} extends WorkflowEntrypoint<Env, ${pascal}Params> {`,
+      `  override async run(event: Readonly<WorkflowEvent<${pascal}Params>>, step: WorkflowStep) {`,
+      '    const { id } = event.payload;',
+      "    const startedAt = await step.do('start', async () => new Date().toISOString());",
+      "    await step.sleep('wait before finishing', '10 seconds');",
+      "    return await step.do('finish', async () => ({ id, startedAt }));",
+      '  }',
+      '}',
+    ],
+    next: ({ binding }) => [
+      `Start  await env.${binding}.create({ params: { id } })`,
+      "Plan   export const cron = '0 8 * * *' in the file runs it on a schedule",
+      `See    ${EXPLORER}, Workflows`,
+    ],
+  },
+  'durable-object': {
+    folder: 'durable-objects',
+    text: ({ name, pascal }) => [
+      "import { DurableObject } from 'cloudflare:workers';",
+      '',
+      ...jsDoc(
+        `What one ${name} keeps, in a few words: every call to it runs one at a time, beside its own SQLite.`
+      ),
+      `export default class ${pascal} extends DurableObject<Env> {`,
+      '  constructor(ctx: DurableObjectState, env: Env) {',
+      '    super(ctx, env);',
+      "    ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS visits (at INTEGER NOT NULL)');",
+      '  }',
+      '',
+      '  /** Records a visit and answers how many there were. */',
+      '  visit(): number {',
+      '    const { sql } = this.ctx.storage;',
+      "    sql.exec('INSERT INTO visits (at) VALUES (?)', Date.now());",
+      "    return sql.exec<{ visits: number }>('SELECT count(*) AS visits FROM visits').one().visits;",
+      '  }',
+      '}',
+    ],
+    next: ({ binding }) => [
+      `Call  await env.${binding}.getByName(id).visit()`,
+      `See   ${EXPLORER}, Durable Objects`,
+    ],
+  },
+  email: {
+    folder: 'email',
+    text: ({ name }) => [
+      ...jsDoc(`What mail to ${name} does, in a few words.`),
+      'const receive: EmailExportedHandler<Env> = (message) => {',
+      "  console.info('mail', message.rawSize);",
+      '};',
+      '',
+      'export default receive;',
+    ],
+    next: ({ name }) => [
+      'Runs  for mail Email Routing receives at that address, once deployed',
+      `Try   curl -X POST '<address>/cdn-cgi/local/email?from=sender@example.net&to=${name}' --data-binary @message.eml`,
+    ],
+  },
+} satisfies Record<string, Piece>;
+
+/** A piece of the platform `nube gen` writes. */
+export type PieceKind = keyof typeof PIECES;
+
+/** Whether a word names a piece `nube gen` writes. */
+export const isPieceKind = (kind: string): kind is PieceKind => Object.hasOwn(PIECES, kind);
+
+/** An address one mailbox receives at, lowercase as Email Routing matches it. */
+const ADDRESS = /^[a-z0-9._+-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
+
+/**
+ * Writes the file of one piece of the platform, `crons/<name>.ts` for a cron, which runs as it is: Nube reads the
+ * trigger, the export and the binding it needs from the file.
+ */
+export const generatePiece = (directory: string, kind: PieceKind, name: string, schedule = '0 8 * * *') => {
+  if (kind === 'email' ? !ADDRESS.test(name) : !isKebabCase(name)) {
+    const example =
+      kind === 'email' ? 'the address it receives, support@example.com' : 'kebab-case, such as fulfil-order';
+    throw new TypeError(`Name the file after ${example}: ${name}`);
+  }
+  checkSchedule(join(PIECES[kind].folder, `${name}.ts`), schedule);
+  const pascal = exportedClass(name);
+  const names: PieceNames = {
+    name,
+    pascal,
+    camel: `${pascal.charAt(0).toLowerCase()}${pascal.slice(1)}`,
+    binding: exportBinding(name),
+    schedule,
+  };
+  const { folder, text, next }: Piece = PIECES[kind];
+  const file = writeModule(resolve(directory), join(folder, `${name}.ts`), `${text(names).join('\n')}\n`);
+  return { file, kind, next: next(names) };
+};

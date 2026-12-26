@@ -1,0 +1,9 @@
+import type { HttpRoute } from '@arbol-ai/nube';
+
+/** GET /: outside the API, so anyone reads it. Business data belongs below routes/v1/, behind a token. */
+const home: HttpRoute<Env> = () =>
+  Promise.resolve(
+    new Response('Hello World\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } })
+  );
+
+export default home;

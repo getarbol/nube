@@ -1,0 +1,37 @@
+# Checks every pull request and every push to main. Workers Builds deploys: connect the repository
+# to the Worker in the Cloudflare dashboard, as README.md describes. This job holds no Cloudflare
+# credentials, so pull requests from forks run it too.
+name: Verify
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CF_SEND_TELEMETRY: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Later steps, dependency install scripts among them, never see the job token.
+          persist-credentials: false
+      # The global vp, and the Node.js that Vite Plus and Cloudflare run on.
+      - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
+        with:
+          node-version: '24'
+          run-install: false
+      # vp installs with the package manager whose lockfile the project commits.
+      - run: vp install --frozen-lockfile --ignore-scripts
+      # Types, lint, format and the build.
+      - run: vp run verify
+      - run: vp run test
+      # Validates the build Workers Builds would deploy, without credentials or an upload.
+      - run: vp run deploy:check

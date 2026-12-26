@@ -1,0 +1,12 @@
+# Response headers of the web app's static assets, which Cloudflare applies without running the Worker.
+# https://developers.cloudflare.com/workers/static-assets/headers/
+# The build adds a rule for each file under /assets/, named by its content's hash: a browser keeps it for a year.
+# When the app signs people in, add your identity provider's origin to connect-src, and to frame-src if it uses a hidden frame.
+
+/*
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; connect-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: blob:; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'
+  Cross-Origin-Opener-Policy: same-origin
+  Referrer-Policy: no-referrer
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY

@@ -1,0 +1,294 @@
+#!/usr/bin/env node
+/**
+ * The `nube` command: creates projects, generates their routes and tools, links the Nube skill for
+ * coding agents and writes `.nube/`. Vite+ owns development and builds; Cloudflare's `cf` deploys.
+ */
+import { basename, relative, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+
+/** The help the command prints for `--help` or a usage mistake. */
+const USAGE = [
+  'Usage: nube init <new-directory> [--name <name>] [--no-web] [--no-mcp] [--no-monorepo]',
+  '                                 [--package-manager bun|pnpm|npm]',
+  '       nube gen route <method> <path> [--tool <mcp_tool_name>] [--root <directory>]',
+  '       nube gen tool <name> [--root <directory>]',
+  "       nube gen cron <name> ['0 8 * * *'] [--root <directory>]",
+  '       nube gen queue|workflow|durable-object <name> [--root <directory>]',
+  '       nube gen email <address> [--root <directory>]',
+  '       nube skills [directory]',
+  '       nube check [directory] [--mode <environment>] [--json]',
+  '       nube prepare [directory] [--mode production|development|<environment>]',
+  '       nube openapi [directory] [--mode <environment>] [--out <file>] [--check]',
+  '       nube roles [directory] [--workos [--push]]',
+  '',
+  'init      creates a workspace with its first app in apps/, or adds an app to the workspace it runs in: an API',
+  '          whose greeting route is also an MCP tool, and a React app unless --no-web.',
+  'gen       writes one file: a route, whose handler you write, or an MCP tool, a cron, a queue consumer, a Workflow, a',
+  '          Durable Object or an email handler that runs as it is, bound to env with its trigger declared.',
+  "skills    links the installed Nube skill into the project's .agents and .claude skill folders.",
+  'check     validates the full generated application. --json lists its routes and MCP tools, each with its file.',
+  'prepare   writes .nube/ from nube.config.ts and the project files, as vp dev and vp build do.',
+  'openapi   writes the OpenAPI document of the routes with openapi: true, openapi.json; --check fails if it changed.',
+  'roles     says what each role of auth.ts may call. --workos says what the WorkOS environment of WORKOS_API_KEY lacks',
+  '          of its scopes and roles, and fails if it lacks any; --push creates them there.',
+  '',
+  'Each command says what it did; with --json it prints that as JSON instead, for scripts.',
+].join('\n');
+
+/** How `prepare` names the modules of each convention it counts, one and many. */
+const MODULES: Readonly<Record<string, readonly [string, string]>> = {
+  routes: ['route', 'routes'],
+  mcp: ['standalone MCP tool', 'standalone MCP tools'],
+  plainRoutes: ['plain route', 'plain routes'],
+  middleware: ['middleware module', 'middleware modules'],
+  crons: ['cron', 'crons'],
+  workflows: ['workflow', 'workflows'],
+  queues: ['queue', 'queues'],
+  email: ['email handler', 'email handlers'],
+  'durable-objects': ['Durable Object', 'Durable Objects'],
+  entrypoints: ['entrypoint', 'entrypoints'],
+  app: ['app page', 'app pages'],
+};
+
+/** The modules `prepare` found, as a person reads them: `5 routes, 1 MCP tool`, or `no modules`. */
+const modules = (counts: Readonly<Record<string, number>>): string => {
+  const found = Object.entries(counts).flatMap(([kind, count]) => {
+    const [one, many] = MODULES[kind] ?? [kind, kind];
+    return count > 0 ? [`${count} ${count === 1 ? one : many}`] : [];
+  });
+  if (!found.length) {
+    return 'no modules';
+  }
+  return found.join(', ');
+};
+
+/** A path as the person running the command reads it: relative to where they are. */
+const shown = (path: string): string => relative(process.cwd(), path) || '.';
+
+/** What every command takes; each reads those its usage names. */
+const OPTIONS = {
+  name: { type: 'string' },
+  web: { type: 'boolean', default: true },
+  mcp: { type: 'boolean', default: true },
+  monorepo: { type: 'boolean', default: true },
+  'package-manager': { type: 'string', default: 'bun' },
+  tool: { type: 'string' },
+  root: { type: 'string', default: '.' },
+  mode: { type: 'string' },
+  out: { type: 'string' },
+  check: { type: 'boolean', default: false },
+  workos: { type: 'boolean', default: false },
+  push: { type: 'boolean', default: false },
+  json: { type: 'boolean', default: false },
+  help: { type: 'boolean', default: false },
+} as const;
+
+/** The options as the arguments give them. */
+type Flags = ReturnType<typeof parseArgs<{ options: typeof OPTIONS }>>['values'];
+
+/** What a command did: a sentence for a person, and its details for `--json`. */
+interface Report {
+  details: object;
+  sentence: string;
+  /** Whether it found what it was asked to refuse, so the command exits with 1. */
+  failed?: boolean;
+}
+
+/** A count and its noun: `1 operation`, `2 operations`. */
+const counted = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+/** `nube check` */
+const checkContract = async ([directory = '.']: readonly string[], { mode }: Flags): Promise<Report> => {
+  const { checkProject } = await import('./project-check');
+  const details = await checkProject(directory, mode);
+  const { operations, routes, tools } = details;
+  const published = routes.filter(({ openapi }) => openapi).length;
+  return {
+    details,
+    sentence: `Checked ${counted(operations, 'operation')}, ${counted(tools.length, 'MCP tool')}, ${
+      published || !routes.length
+        ? `${counted(published, 'route')} in OpenAPI.`
+        : 'no route in OpenAPI: one that says openapi: true is what an SDK or a gateway sees.'
+    }`,
+  };
+};
+
+/** `nube init` */
+const init = async ([target]: readonly string[], flags: Flags): Promise<Report> => {
+  if (!target) {
+    throw new TypeError('Use nube init <new-directory> [--name <name>].');
+  }
+  const { scaffold, PACKAGE_MANAGERS } = await import('./create');
+  const packageManager = PACKAGE_MANAGERS.find((supported) => supported === flags['package-manager']);
+  if (!packageManager) {
+    throw new TypeError('Use --package-manager bun, pnpm or npm.');
+  }
+  const name = flags.name ?? basename(resolve(target));
+  const { mcp, web, monorepo } = flags;
+  const details = scaffold(target, name, { mcp, web, monorepo, packageManager });
+  const serves = details.mcp ? 'an API and its MCP server' : 'an API';
+  const app = details.web ? ' with a web app' : '';
+  return {
+    details,
+    sentence: `Created ${name} in ${shown(details.app)}/: ${serves}${app}.\n${details.next}`,
+  };
+};
+
+/** `nube gen`: a route, a tool or a piece of the platform. */
+const gen = async ([kind, ...args]: readonly string[], { root, tool }: Flags): Promise<Report> => {
+  const { generatePiece, generateRoute, generateTool, isPieceKind } = await import('./generate');
+  if (kind === 'route' && args.length === 2) {
+    const [method = '', path = ''] = args;
+    const details = generateRoute(root, method, path, tool);
+    const { http, mcp, client } = details.serves;
+    const sentence = [
+      ...(details.resource
+        ? [`Wrote ${shown(details.resource)}: the id and the schema its routes and tools share.`]
+        : []),
+      `Wrote ${shown(details.file)}. Its one contract serves:`,
+      `  HTTP  ${http}`,
+      mcp ? `  MCP   ${mcp}` : "  MCP   nothing yet: add mcp: 'tool_name' to publish it to agents",
+      ...(client ? [`  App   ${client}, from #nube/client`] : []),
+      'Write its description, input and output first, then the handler.',
+    ].join('\n');
+    return { details, sentence };
+  }
+  if (kind === 'tool' && args.length === 1) {
+    const details = generateTool(root, args[0] ?? '');
+    const sentence = [
+      `Wrote ${shown(details.file)}: the MCP tool ${details.tool}, which only agents call.`,
+      'When the app or another service needs it too, write a route with --tool instead: one contract serves both.',
+    ].join('\n');
+    return { details, sentence };
+  }
+  if (
+    kind !== undefined &&
+    isPieceKind(kind) &&
+    (args.length === 1 || (kind === 'cron' && args.length === 2))
+  ) {
+    const [name = '', schedule] = args;
+    const details = generatePiece(root, kind, name, schedule);
+    const next = details.next.map((line) => `  ${line}`);
+    return { details, sentence: [`Wrote ${shown(details.file)}. It runs as it is:`, ...next].join('\n') };
+  }
+  throw new TypeError(
+    'Use nube gen route <method> <path>, or nube gen tool, cron, queue, workflow, durable-object or email with a name.'
+  );
+};
+
+/** `nube skills` */
+const skills = async ([directory = '.']: readonly string[]): Promise<Report> => {
+  const { linkAgentSkills } = await import('./skills');
+  const linked = linkAgentSkills(directory);
+  const sentence = linked.length
+    ? `Linked the Nube skill for coding agents: ${linked.join(', ')}.`
+    : 'The Nube skill was already linked for coding agents.';
+  return { details: { linked }, sentence };
+};
+
+/** `nube prepare` */
+const prepare = async ([directory = '.']: readonly string[], { mode }: Flags): Promise<Report> => {
+  const { prepareConfiguredProject } = await import('../config/project');
+  const { project: details } = await prepareConfiguredProject(directory, mode);
+  const state = details.changed ? 'Prepared' : 'Kept';
+  return { details, sentence: `${state} .nube/ for ${details.mode}: ${modules(details.modules)}.` };
+};
+
+/** `nube openapi` */
+const openapi = async ([directory = '.']: readonly string[], flags: Flags): Promise<Report> => {
+  const { writeOpenApi } = await import('./openapi');
+  const details = await writeOpenApi(directory, {
+    ...(flags.out === undefined ? {} : { out: flags.out }),
+    ...(flags.mode === undefined ? {} : { mode: flags.mode }),
+    check: flags.check,
+  });
+  const file = shown(details.file);
+  if (flags.check && details.changed) {
+    const sentence = `${file} differs from what the routes declare; run nube openapi.`;
+    return { details, sentence, failed: true };
+  }
+  const written = details.changed ? 'was written' : 'was current';
+  const state = flags.check ? 'matches the routes' : written;
+  return { details, sentence: `${file} ${state}: ${counted(details.operations, 'operation')}.` };
+};
+
+/** How much of an API key says which environment it belongs to, `sk_test_`, and nothing that is secret. */
+const KEY_KIND = /^sk_[a-z]+_/;
+
+/** `nube roles` */
+const roles = async ([directory = '.']: readonly string[], flags: Flags): Promise<Report> => {
+  const { describeRoles, readAccess, rolesText } = await import('./roles');
+  const { root, operations, declared } = await readAccess(directory, flags.mode);
+  if (!flags.workos) {
+    if (flags.push) {
+      throw new TypeError('Use nube roles --workos --push.');
+    }
+    const details = describeRoles(operations, declared);
+    return { details, sentence: rolesText(details) };
+  }
+  const { localVariable } = await import('./development');
+  const key = localVariable(root, 'WORKOS_API_KEY');
+  if (!key) {
+    throw new TypeError(
+      'Set WORKOS_API_KEY, in the environment or in .dev.vars, to an API key of the WorkOS environment.'
+    );
+  }
+  const { changesText, compareWorkos, environmentOf, isCurrent, pushWorkos } = await import('./workos-roles');
+  const environment = `the WorkOS environment of the key ${KEY_KIND.exec(key)?.[0] ?? ''}…`;
+  const ask = environmentOf(key);
+  const details = await compareWorkos(ask, declared);
+  const listed = changesText(details);
+  const said = listed ? `${listed}\n` : '';
+  if (isCurrent(details)) {
+    return { details, sentence: `${said}${environment} has every scope and role of auth.ts.` };
+  }
+  if (!flags.push) {
+    const sentence = `${said}Not in ${environment}. Create it with nube roles --workos --push.`;
+    return { details, sentence, failed: true };
+  }
+  await pushWorkos(ask, details);
+  return { details, sentence: `${said}Created in ${environment}.` };
+};
+
+/** Each command by its name. */
+const COMMANDS = new Map(
+  Object.entries({ check: checkContract, init, gen, skills, prepare, openapi, roles })
+);
+
+/** Runs the command the arguments name; an unknown or incomplete option is a refusal like any other. */
+const main = async (): Promise<void> => {
+  const { values: flags, positionals } = parseArgs({
+    allowPositionals: true,
+    allowNegative: true,
+    options: OPTIONS,
+  });
+  const [name = '', ...rest] = positionals;
+  if (flags.help) {
+    console.info(USAGE);
+    return;
+  }
+  const command = COMMANDS.get(name);
+  if (!command) {
+    console.error(USAGE);
+    process.exitCode = 1;
+    return;
+  }
+  const { details, sentence, failed } = await command(rest, flags);
+  console.info(flags.json ? JSON.stringify(details) : sentence);
+  if (failed) {
+    process.exitCode = 1;
+  }
+};
+
+try {
+  await main();
+} catch (error) {
+  // A refusal or a usage mistake is a sentence for the developer, or JSON for a script that asked for it;
+  // NUBE_DEBUG=1 shows the stack.
+  const message = error instanceof Error ? error.message : String(error);
+  if (process.argv.includes('--json')) {
+    console.info(JSON.stringify({ error: message }));
+  }
+  console.error(process.env.NUBE_DEBUG ? error : `nube: ${message}`);
+  process.exitCode = 1;
+}

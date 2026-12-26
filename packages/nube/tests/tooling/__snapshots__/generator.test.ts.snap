@@ -1,0 +1,98 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`nube gen route > writes the routes of a resource as the conventions have them, on one id and one schema 1`] = `
+"import { defineId, t } from '@arbol-ai/nube';
+import type { Static } from '@arbol-ai/nube';
+
+/** Ids such as task_list_01jfw8c3zqe5s9t0hbg2mz8x4k, which sort by when they were made. */
+export const TaskListId = defineId('task_list');
+
+/** What every route and tool answers. Add its fields here, each with a description. */
+export const TaskList = t.Object({ id: TaskListId.schema, object: TaskListId.object }, { $id: 'TaskList' });
+export type TaskList = Static<typeof TaskList>;
+
+import { defineHandler, List, ListQuery } from '@arbol-ai/nube';
+
+import { TaskList, TaskListId } from '#lib/task-lists';
+
+/** GET /api/v1/task-lists: what it answers, in a few words. */
+export default defineHandler({
+  description: 'Write one sentence that tells callers what GET /api/v1/task-lists does.',
+  input: ListQuery(TaskListId),
+  output: List(TaskList),
+  handler() {
+    throw new Error('This handler is not written yet.');
+  },
+});
+
+import { defineHandler } from '@arbol-ai/nube';
+
+import { TaskList } from '#lib/task-lists';
+
+/** POST /api/v1/task-lists: what it answers, in a few words. */
+export default defineHandler({
+  description: 'Write one sentence that tells callers what POST /api/v1/task-lists does.',
+  http: { successStatus: 201 },
+  output: TaskList,
+  handler() {
+    throw new Error('This handler is not written yet.');
+  },
+});
+
+import { defineHandler } from '@arbol-ai/nube';
+
+import { TaskList, TaskListId } from '#lib/task-lists';
+
+/** GET /api/v1/task-lists/{listId}: what it answers, in a few words. */
+export default defineHandler({
+  description: 'Write one sentence that tells callers what GET /api/v1/task-lists/{listId} does.',
+  input: { listId: TaskListId.schema },
+  output: TaskList,
+  handler() {
+    throw new Error('This handler is not written yet.');
+  },
+});
+
+import { defineHandler, Deleted } from '@arbol-ai/nube';
+
+import { TaskListId } from '#lib/task-lists';
+
+/** DELETE /api/v1/task-lists/{listId}: what it answers, in a few words. */
+export default defineHandler({
+  description: 'Write one sentence that tells callers what DELETE /api/v1/task-lists/{listId} does.',
+  input: { listId: TaskListId.schema },
+  output: Deleted(TaskListId),
+  handler() {
+    throw new Error('This handler is not written yet.');
+  },
+});
+
+import { defineHandler } from '@arbol-ai/nube';
+
+import { TaskList, TaskListId } from '#lib/task-lists';
+
+/** POST /api/v1/task-lists/{listId}/archive: what it answers, in a few words. */
+export default defineHandler({
+  description: 'Write one sentence that tells callers what POST /api/v1/task-lists/{listId}/archive does.',
+  input: { listId: TaskListId.schema },
+  output: TaskList,
+  handler() {
+    throw new Error('This handler is not written yet.');
+  },
+});
+
+import { defineHandler, List, ListQuery, t } from '@arbol-ai/nube';
+
+import { TaskList, TaskListId } from '#lib/task-lists';
+
+/** GET /api/v1/projects/{projectId}/task-lists: what it answers, in a few words. */
+export default defineHandler({
+  description: 'Write one sentence that tells callers what GET /api/v1/projects/{projectId}/task-lists does.',
+  input: ListQuery(TaskListId, { projectId: t.String({ description: 'Resource identifier.' }) }),
+  output: List(TaskList),
+  handler() {
+    throw new Error('This handler is not written yet.');
+  },
+});
+"
+`;

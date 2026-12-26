@@ -1,0 +1,9 @@
+import { createFileRoute, Link } from '@tanstack/react-router';
+
+const Home = () => (
+  <main>
+    <h1>__PROJECT_NAME__</h1>
+    <Link to="/greetings">Greetings</Link>
+  </main>
+);
+export const Route = createFileRoute('/')({ component: Home });

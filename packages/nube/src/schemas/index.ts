@@ -1,0 +1,47 @@
+/**
+ * `@arbol-ai/nube/schemas`: the browser-safe schema vocabulary: TypeBox (`t`), its types, the validators
+ * and the shared identifier schemas, with nothing that needs a Worker runtime. A contract module that
+ * browsers import (a Dashboard reading an API's limits, a widget's settings) imports from here rather than
+ * the package root.
+ */
+export { Type, Type as t } from 'typebox';
+export type { Static, TSchema } from 'typebox';
+export type { SchemaKeywords, StaticDecode } from '../core/schemas/json-schema';
+
+export { SchemaValidationError, withDefault } from '../core/schemas/input';
+export type { SchemaInput, SchemaIssue } from '../core/schemas/input';
+export { checkSchema, readSchema } from '../core/schemas/validation';
+export type { Checked } from '../core/schemas/validation';
+export { withoutSecrets } from '../core/schemas/secrets';
+
+export { Attachment } from '../core/http/attachment';
+export { defineId } from '../core/schemas/ids';
+export type { IdKind, TypeId } from '../core/schemas/ids';
+export { List, ListQuery, ListLimit, listOf, listRange, sliceList } from '../core/schemas/pagination';
+export {
+  Deleted,
+  EmailAddress,
+  EmptyInput,
+  HexColor,
+  HttpsUrl,
+  LanguageTag,
+  Metadata,
+  NamedReference,
+  Nullable,
+  OrganizationId,
+  PhoneNumber,
+  PostalAddress,
+  SignedUrl,
+  Timestamp,
+  TimeZone,
+  Uuid,
+} from '../core/schemas/fields';
+export type { TDeleted } from '../core/schemas/fields';
+export type {
+  ListIdSchema,
+  ListOrder,
+  ListQueryFields,
+  ListRange,
+  TList,
+  TListQuery,
+} from '../core/schemas/pagination';

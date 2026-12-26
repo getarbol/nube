@@ -1,0 +1,276 @@
+/**
+ * Checks the package being released as whoever installs it: its exports and declarations, then what `create-nube`
+ * creates against it, a workspace with an app and one that joined it, and a project on its own, with its Worker,
+ * browser, generated contracts, the routes `nube gen` writes and what it costs when it grows. `--keep` leaves them all.
+ */
+import { strict as assert } from 'node:assert';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+import { checkApp } from './check-app';
+import { checkGrowth } from './check-growth';
+
+const directory = mkdtempSync(join(tmpdir(), 'nube-build-'));
+const workspace = join(directory, 'workspace');
+const cwd = join(directory, 'starter');
+try {
+  const source = resolve('packages/nube');
+  const archive = join(directory, 'nube.tgz');
+  execFileSync('bun', ['pm', 'pack', '--filename', archive], { cwd: source, stdio: 'pipe' });
+  // Every entry resolves to its code and its types, for a bundler and for Node.
+  execFileSync(resolve('node_modules/.bin/publint'), ['--strict', archive], { stdio: 'inherit' });
+  execFileSync(resolve('node_modules/.bin/attw'), [archive, '--profile', 'esm-only', '--quiet'], {
+    stdio: 'inherit',
+  });
+  /** Creates a project as a person does, with Nube from the archive. */
+  const create = (target: string, manifests: readonly string[], ...flags: string[]) => {
+    execFileSync('node', [resolve('packages/create-nube/dist/index.js'), target, '--yes', ...flags], {
+      stdio: 'inherit',
+    });
+    for (const folder of manifests) {
+      const file = join(folder, 'package.json');
+      const manifest = JSON.parse(readFileSync(file, 'utf-8'));
+      const field = manifest.workspaces ? 'devDependencies' : 'dependencies';
+      manifest[field]['@arbol-ai/nube'] = `file:${archive}`;
+      writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+    }
+  };
+  const developmentToken = 'a-developer-is-somebody-under-vp-dev-alone';
+  const env = { ...process.env, VITE_DEVELOPMENT_TOKEN: developmentToken };
+  const verify = (project: string) => {
+    execFileSync('bun', ['install', '--ignore-scripts'], { cwd: project, stdio: 'inherit' });
+    execFileSync('bun', ['run', 'verify'], { cwd: project, stdio: 'inherit', env });
+  };
+  create(workspace, [workspace, join(workspace, 'apps/workspace')]);
+  const billing = join(workspace, 'apps/billing');
+  create(billing, [billing], '--no-web');
+  verify(workspace);
+  create(cwd, [cwd], '--no-monorepo');
+  verify(cwd);
+  const built = join(cwd, '.cloudflare/output/v1');
+  /** Reads the last build: `app/auth.tsx` is in it, and whatever its environment holds, it signs nobody in as the developer. */
+  const checkSignIn = (written: string) => {
+    const code = readdirSync(built, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.js'))
+      .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf-8'));
+    assert.ok(code.some((text) => text.includes(written)));
+    assert.ok(!code.some((text) => text.includes(developmentToken)));
+  };
+  checkSignIn('Nobody can sign in yet');
+  // The build answers in Cloudflare's runtime as `scripts/cloud.ts` checks that it does once deployed.
+  const port = 5313;
+  const server = spawn(
+    join(cwd, 'node_modules/.bin/vp'),
+    ['preview', '--port', String(port), '--strictPort'],
+    {
+      cwd,
+      detached: true,
+      stdio: 'ignore',
+    }
+  );
+  try {
+    await checkApp(`http://localhost:${port}`);
+  } finally {
+    // The group: vp, the server it starts and its runtime.
+    if (server.pid) {
+      process.kill(-server.pid);
+    }
+  }
+  // A sound project is evaluated as one module, and warns when it is not: `orders` imports a package of its workspace.
+  for (const project of [join(workspace, 'apps/workspace'), billing, cwd, resolve('examples/orders')]) {
+    const { status, stderr } = spawnSync('bun', ['x', 'nube', 'prepare'], {
+      cwd: project,
+      encoding: 'utf-8',
+    });
+    assert.deepEqual({ status, stderr }, { status: 0, stderr: '' });
+  }
+  // `verify` checks the types and builds at once: what one says is read whole, and its failure is that of `verify`.
+  mkdirSync(join(cwd, 'lib'), { recursive: true });
+  writeFileSync(join(cwd, 'lib/wrong.ts'), 'export const wrong: string = 1;\n');
+  const refused = spawnSync('bun', ['run', 'verify'], {
+    cwd,
+    env: { ...env, NO_COLOR: '1' },
+    encoding: 'utf-8',
+  });
+  rmSync(join(cwd, 'lib/wrong.ts'));
+  assert.notEqual(refused.status, 0);
+  assert.match(
+    refused.stdout,
+    /^lib\/wrong\.ts.* error TS2322: Type 'number' is not assignable to type 'string'\.$/m
+  );
+  assert.match(refused.stdout, /built in/);
+
+  // The first test the skill gives a project runs as it is, and its command generates what it imports.
+  cpSync(
+    resolve('.agents/skills/nube/assets/greetings.test.ts.template'),
+    join(cwd, 'tests/greetings.test.ts')
+  );
+  rmSync(join(cwd, '.nube'), { recursive: true });
+  execFileSync('bun', ['run', 'test'], { cwd, stdio: 'inherit' });
+
+  // Resolve the published subpaths in a consuming project, outside the source workspace.
+  execFileSync(
+    'node',
+    [
+      '--input-type=module',
+      '-e',
+      `
+    import assert from 'node:assert/strict';
+    import { apiKey } from '@arbol-ai/nube/api-key';
+    import { authJwt } from '@arbol-ai/nube/auth-jwt';
+    import { auth0Access, auth0Auth } from '@arbol-ai/nube/auth0';
+    import { clerkAuth } from '@arbol-ai/nube/clerk';
+    import { cors } from '@arbol-ai/nube/cors';
+    import { mcp } from '@arbol-ai/nube/mcp';
+    import { verifyStandardWebhook, webhook } from '@arbol-ai/nube/webhook';
+    import { workosAccess, workosAuth } from '@arbol-ai/nube/workos';
+    for (const entry of [workosAccess, workosAuth, auth0Access, auth0Auth, clerkAuth, apiKey, authJwt, cors, mcp, webhook, verifyStandardWebhook]) {
+      assert.equal(typeof entry, 'function');
+    }
+  `,
+    ],
+    { cwd, stdio: 'inherit' }
+  );
+
+  // Exercise the packed CLI with a named build. The starter itself needs no Preview or credentials.
+  writeFileSync(
+    join(cwd, 'nube.config.ts'),
+    `import { defineConfig } from '@arbol-ai/nube/config';
+
+export default defineConfig({
+  origin: 'https://starter.example.test',
+  compatibilityDate: '2026-12-21',
+  http: { cors: { origin: ['https://browser.example.test'] } },
+  meter: { queue: true },
+  environments: { preview: {} },
+});
+`
+  );
+  writeFileSync(
+    join(cwd, 'meter.ts'),
+    `import { defineMeter } from '@arbol-ai/nube/meter';
+
+export default defineMeter({ features: ['greetings'], send: async () => {} });
+`
+  );
+  writeFileSync(
+    join(cwd, 'capture.ts'),
+    `import { defineCapture } from '@arbol-ai/nube/capture';
+
+export default defineCapture({ send: async () => {} });
+`
+  );
+  // A rule names an operation the project has. `verifier.ts` is part of the application, so its names cannot come from it.
+  writeFileSync(
+    join(cwd, 'verifier.ts'),
+    `import { defineAuth, principalOf } from '@arbol-ai/nube';
+
+export default defineAuth({
+  principal: (claims, { operation }) => {
+    const isListed = operation === 'listGreetings';
+    // @ts-expect-error -- no operation has this name.
+    const isMistaken = operation === 'listGreeting';
+    return isListed || isMistaken ? principalOf(claims) : null;
+  },
+});
+`
+  );
+  // The published types hand the project's own Env to what an entry makes, though nothing here names it.
+  writeFileSync(
+    join(cwd, 'logins.ts'),
+    `import { t } from '@arbol-ai/nube';
+import { workosLogins } from '@arbol-ai/nube/workos';
+
+export const logins = workosLogins({
+  provider: 'acme',
+  apiKey: (env) => String(env satisfies Env),
+  login: t.Object({ username: t.String() }),
+  identity: (organizationId, { username }) => ['acme', organizationId, username],
+});
+`
+  );
+  const cli = (...args: string[]) =>
+    execFileSync('node', ['node_modules/@arbol-ai/nube/bin/nube.js', ...args], {
+      cwd,
+      encoding: 'utf-8',
+      env: { ...process.env, NUBE_DEBUG: '1' },
+    });
+  assert.match(cli('prepare', '--mode', 'preview'), /for preview:/);
+  assert.equal(JSON.parse(cli('prepare', '--mode', 'preview', '--json')).mode, 'preview');
+  cli('openapi', '--mode', 'preview');
+  const contract = readFileSync(join(cwd, 'openapi.json'), 'utf-8');
+  assert.equal(contract, readFileSync(join(cwd, '.nube/openapi.json'), 'utf-8'));
+  assert.deepEqual(JSON.parse(contract).servers, [{ url: 'https://starter.example.test/api' }]);
+  /** Signs people in as the guide of an identity provider says: with the SDK it installs and the `app/auth.tsx` it shows. */
+  const signInWith = (provider: string) => {
+    const guide = readFileSync(resolve(`docs/guides/${provider}.md`), 'utf-8');
+    const [, sdk] = /^bun add (\S+)$/m.exec(guide) ?? [];
+    const [, file] = /^```tsx\n(\/\/ app\/auth\.tsx\n.+?)^```$/ms.exec(guide) ?? [];
+    assert.ok(sdk && file, `docs/guides/${provider}.md: no "bun add" line, or no app/auth.tsx`);
+    execFileSync('bun', ['add', '--ignore-scripts', sdk], { cwd, stdio: 'inherit' });
+    writeFileSync(join(cwd, 'app/auth.tsx'), file);
+  };
+  // Preview omits the Queue. Type-check the files as generated, without regenerating the default mode.
+  const typecheck = (...flags: string[]) =>
+    execFileSync(join(cwd, 'node_modules/.bin/tsc'), ['-p', '.', ...flags], { cwd, stdio: 'inherit' });
+  for (const provider of ['workos', 'auth0']) {
+    signInWith(provider);
+    typecheck();
+    execFileSync(join(cwd, 'node_modules/.bin/vp'), ['build', '--mode', 'preview'], {
+      cwd,
+      stdio: 'inherit',
+      env,
+    });
+    checkSignIn('YOUR_CLIENT_ID');
+  }
+  const output = JSON.parse(readFileSync(join(built, 'config.json'), 'utf-8'));
+  assert.equal(output.buildContext.isPreview, true);
+  assert.equal(output.buildContext.mode, 'preview');
+  // The types and the lint below read this one.
+  signInWith('clerk');
+  // What a person starts a resource from compiles, passes the lint and the formatter, and describes itself, as it is.
+  const taskList = '/v1/task-lists/$listId';
+  for (const [method, path] of [
+    ['get', '/v1/task-lists'],
+    ['post', '/v1/task-lists'],
+    ['get', taskList],
+    ['patch', taskList],
+    ['delete', taskList],
+    ['post', `${taskList}/archive`],
+    ['get', '/v1/projects/$projectId/task-lists'],
+    ['get', '/v1/me'],
+  ] as const) {
+    cli('gen', 'route', method, path);
+  }
+  cli('gen', 'cron', 'weekly-report', '0 8 * * MON');
+  // A group no query has would refresh nothing without a word.
+  const created = join(cwd, 'routes/v1/task-lists/index.post.ts');
+  const contractText = readFileSync(created, 'utf-8');
+  writeFileSync(created, contractText.replace('  output:', "  invalidates: ['projets'],\n  output:"));
+  assert.throws(
+    () => cli('check'),
+    /task-lists\/index\.post\.ts: Operation "createTaskList": invalidates names/
+  );
+  // What a module throws is said with its line.
+  writeFileSync(
+    created,
+    contractText.replace('export default', "throw new Error('No lists.');\nexport default")
+  );
+  const thrown = contractText.split('\n').findIndex((line) => line.startsWith('export default')) + 1;
+  assert.throws(() => cli('check'), new RegExp(`task-lists/index\\.post\\.ts:${thrown}:7`));
+  writeFileSync(created, contractText);
+  assert.equal(JSON.parse(cli('check', '--json')).routes.length, 9);
+  typecheck();
+  // `tsc --init` turns this on in a project that adopts Nube, whose generated modules nobody there can correct.
+  typecheck('--exactOptionalPropertyTypes');
+  execFileSync(join(cwd, 'node_modules/.bin/vp'), ['check'], { cwd, stdio: 'inherit' });
+  checkGrowth(cwd);
+} finally {
+  if (process.argv.includes('--keep')) {
+    console.info(`The projects are in ${directory}.`);
+  } else {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}

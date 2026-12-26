@@ -1,0 +1,18 @@
+import { defineRoles, defineScopes } from '@arbol-ai/nube';
+
+/**
+ * The scopes routes require, as an enum: each resource lists its actions, so `greetings: ['read']` names
+ * `Scope.GREETINGS_READ`, `'__PROJECT_NAME__:greetings:read'`. A route's `permissions` take only these and
+ * the `externalScopes` of `nube.config.ts`. Grant each full value in the identity provider.
+ */
+export const Scope = defineScopes('__PROJECT_NAME__', {
+  greetings: ['read'],
+});
+
+/**
+ * The roles to start with, each by the scopes it holds: an `editor: ['member', Scope.GREETINGS_WRITE]` has those of `member`
+ * too. No route asks for a role. `nube roles` says what each one may call, and `nube roles --workos --push` creates them in WorkOS.
+ */
+export const roles = defineRoles({
+  member: [Scope.GREETINGS_READ],
+});

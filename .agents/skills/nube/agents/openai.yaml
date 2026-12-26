@@ -1,0 +1,4 @@
+interface:
+  display_name: "Nube 2"
+  short_description: "Build typed Cloudflare APIs, MCP tools and React apps"
+  default_prompt: "Use $nube to add a typed route, name its MCP tool and verify its permissions with Vite Plus."

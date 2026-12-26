@@ -1,0 +1,293 @@
+# API conventions
+
+One house style for every route, so that a client, an agent and a reviewer can guess the next
+route from the last one. The model is Stripe's API: plural resources, objects that say what they
+are, lists paged by ids, and errors with a stable code. Nube derives most names from the file's
+path and method: keep the derived name unless an existing contract fixes another.
+
+## Paths and files
+
+| Rule                                                                            | Example                                    |
+| ------------------------------------------------------------------------------- | ------------------------------------------ |
+| The version comes first, under the base path (`/api` by default)                | `GET /api/v1/notes`                        |
+| A resource is a plural, kebab-case noun                                         | `routes/v1/care-plans/`                    |
+| A path parameter is the resource's ID in camelCase                              | `$noteId` (or `[noteId]`), never `$id`     |
+| List and create share the collection's `index`                                  | `index.get.ts`, `index.post.ts`            |
+| One item is `$<id>.<method>.ts`, or a folder when it has children               | `$noteId.get.ts`, `$noteId/index.patch.ts` |
+| A state change with its own effect is a POST to a verb under the item           | `$noteId/archive.post.ts` → `archiveNote`  |
+
+Methods are `get`, `post`, `put`, `patch` and `delete`. One method and path has one file.
+A route is published in OpenAPI only when it says `openapi: true`, as it is an MCP tool only when it
+says `mcp: '<name>'`. Leave `openapi` off to keep a route, such as a staff-only one, unpublished: it is
+still served, scope-checked, in the generated client and in `scopes_supported`. Publishing is not
+authorization: the scope is, whether the route is listed or not.
+
+## Names
+
+| What                | Convention                                                   | Example                              |
+| ------------------- | ------------------------------------------------------------ | ------------------------------------ |
+| Operation ID        | Verb and resource in camelCase, derived from method and path | `listNotes`, `getNote`, `createNote` |
+| Title (summary)     | Declared, or the first sentence of the description           | `title: 'Get a note'`                |
+| Group (OpenAPI tag) | The first segment after the version, in words                | `Notes`                              |
+| MCP tool            | `verb_noun` in snake_case, declared explicitly               | `mcp: 'get_note'`                    |
+| Scope value         | `<namespace>:<resource>:<action>`, lowercase                 | `notebook:notes:read`                |
+| Scope key           | Resource and action in UPPER_SNAKE_CASE, from `defineScopes` | `Scope.NOTES_READ`                   |
+| Failure code        | UPPER_SNAKE_CASE, resource then state                        | `NOTE_NOT_FOUND`, `NOTE_ARCHIVED`    |
+| Schema `$id`        | A PascalCase noun; a list is `<Item>List`                    | `Note`, `NoteList`                   |
+| Schema constant     | The same PascalCase name as its `$id`, without `Schema`      | `const Note`, `type Note`            |
+| Schema builder      | PascalCase, as `t.Object`; value helpers stay camelCase      | `List(Note)`, `Deleted(NoteId)`      |
+| Input of a write    | `Create<Item>`, `Update<Item>`, from the item's projection   | `CreateNote`, `UpdateNote`           |
+| Object type         | `object`: the kind in snake_case, the same as the id prefix  | `object: 'note'`, `'care_plan'`      |
+| Field               | camelCase; an ID crossing a boundary names its resource      | `noteId`, `createdAt`                |
+| ID value            | `defineId('note')`: the kind, then a UUIDv7                  | `note_01jfw8c3zqe5s9t0hbg2mz8x4k`    |
+
+The verbs are `list`, `get`, `create`, `update` and `delete`, plus a domain verb (`cancel`,
+`archive`, `publish`) for a transition with its own effect. [Code and performance](code.md)
+names private helpers.
+
+## Fields
+
+A field has one name everywhere: camelCase in TypeScript, in JSON, in the path and in the query string, and the same words
+in snake_case in its [column](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#name-tables-and-columns).
+The end of the name says what the value is, so nobody opens the schema to find out:
+
+| Ends in                  | Holds                                                  | Example                                 |
+| ------------------------ | ------------------------------------------------------ | --------------------------------------- |
+| `Id`                     | The ID of another resource; its own is `id`            | `ownerId`                               |
+| `At`                     | An instant, RFC 3339                                   | `createdAt`, `archivedAt`               |
+| `On`                     | A day, `YYYY-MM-DD`; `birthDate` keeps its usual name  | `dueOn`                                 |
+| `By`                     | The ID of who did it                                   | `createdBy`                             |
+| `Count`                  | How many                                               | `attemptCount`                          |
+| A unit                   | A quantity in that unit                                | `sizeBytes`, `timeoutMs`, `ttlSeconds`  |
+| `Percent`                | 0 to 100                                               | `discountPercent`                       |
+| `Minor`                  | Money, an integer in the minor unit of its `currency`  | `priceMinor`                            |
+| `Url`, `Sha256`          | An absolute URL; a hash, with its algorithm            | `sourceUrl`, `contentSha256`            |
+
+- A plural is an array: `notes` holds notes, and `noteCount` says how many there are.
+- A boolean is an adjective, without `is` or `has`: `active`, `pinned`. When the moment matters too, it is an instant that
+  may be null: `archivedAt`, not `archived`. `hasMore`, in lists, is the exception.
+- `status` is where something is in its life, and `kind` which sort of thing it is. Their values are lowercase, in
+  snake_case.
+- `startsAt` and `endsAt` are planned; `startedAt` and `endedAt` happened.
+- An ID that another system gave is `externalId`, beside the `source` that gave it.
+- What is not known is `null`, never an empty string or a 0.
+- A name that a standard or a provider fixes stays in the file that reads it, which translates it once.
+- A published field never changes its name in place: a new version of the route answers the new one.
+
+## Method, input and status
+
+| Method   | Input from                                            | Default effect | Success                                       |
+| -------- | ----------------------------------------------------- | -------------- | --------------------------------------------- |
+| `GET`    | The path and the query string                         | `read`         | 200                                           |
+| `POST`   | The path and a JSON body                              | `write`        | 200; `http: { successStatus: 201 }` to create |
+| `PUT`    | The path and a JSON body that replaces the resource   | `write`        | 200                                           |
+| `PATCH`  | The path and a JSON body of `t.Partial` fields        | `write`        | 200                                           |
+| `DELETE` | The path, and a JSON body only when the input has one | `delete`       | 200                                           |
+
+A path parameter comes only from the path, never also from the query or the body. A route with
+`task: true` answers 202 and its task when the caller sends `Prefer: respond-async` and the call
+outlasts the wait. A route with no `output` answers `{}`.
+
+### Query
+
+- A GET reads every declared input field outside the path from the query string, once, as its
+  kind: `?limit=2&active=true&tags=a,b` is `{ limit: 2, active: true, tags: ['a', 'b'] }`.
+- A field is text, an integer, a number, a boolean, one of several literals, or a list of one of them:
+  `years: t.Array(t.Integer())` reads `?years=2025,2026` as numbers. A build refuses what no query
+  string carries, such as an object or a list of objects, and names the field.
+- A list is one comma-separated value, never a repeated key. A repeated key or a value that does
+  not read as its kind answers `INVALID_INPUT` (400), with the field and what was expected in `errors`.
+- A write reads nothing from the query. A field of its input sent there is refused, never ignored; any
+  other key, such as `utm_source`, passes.
+- Search text is `q`, with a `maxLength`. A filter is a flat field named after what it compares:
+  `status=open`, `ownerId=user_…`. Give each a description and its limits.
+- A window of time is `from` and `to`. Instants include `from` and leave out `to`; days include both. A filter on another
+  instant is `<event>After`, at it or later, and `<event>Before`: `createdAfter`, `createdBefore`.
+- A lookup by sensitive data, such as an email address, is a POST with `effect: 'read'`: URLs reach
+  logs and caches.
+
+### Body
+
+- One JSON object, sent as `application/json`. Every object of a contract admits the fields it declares and no
+  other, at any depth: write no `additionalProperties: false`, and `additionalProperties: true` on one that admits
+  others. Another media type answers `UNSUPPORTED_MEDIA_TYPE` (415); an empty body with no content type is `{}`.
+- A body over `maxBodyBytes`, or the application's limit, answers `REQUEST_TOO_LARGE` (413). An
+  upload sets `http: { body: 'bytes' }` and calls `body.read()`. Its other fields travel in the query
+  string, or in the header `http.headers` names for one, and read as a GET's do. The field that reads `content-type` lists the
+  media types it takes with `t.Enum`.
+- Derive the input from the resource's projection with `t.Pick`, `t.Omit` and `t.Partial`.
+- A missing field and a null are different: `t.Optional(t.String())` may be absent;
+  `t.Union([t.String(), t.Null()])` clears a value.
+
+### Output
+
+- Return the resource itself: one item is its schema, never `{ data: item }`; a list is a `List`.
+- A resource is an object, as in Stripe: `id` first, then `object` with its kind, then its fields:
+  `{ id: 'note_01jfw8c3zqe5s9t0hbg2mz8x4k', object: 'note', title: '…', createdAt: '…' }`. A client
+  and an agent tell objects apart by `object` without knowing which route answered.
+- Declare both from the id kind, so the prefix lives in one place:
+  `t.Object({ id: NoteId.schema, object: NoteId.object, … }, { $id: 'Note' })`.
+- A delete answers what it deleted, `output: Deleted(NoteId)`, named `DeletedNote`:
+  `{ id: 'note_…', object: 'note', deleted: true }`.
+- Times are RFC 3339 strings named `<event>At` (`createdAt`, `archivedAt`), not Unix seconds.
+- Every output is a named, strict projection. Never spread a database row or a provider response
+  into it. Mark credentials `secret: true` and keep them out of outputs.
+
+## Lists
+
+Every list follows Stripe's contract: newest first, paged by the ids the client already holds.
+There is no offset, page number, opaque cursor or total.
+
+| Query field     | Meaning                                                                       |
+| --------------- | ----------------------------------------------------------------------------- |
+| `limit`         | 1 to 100 items, 10 by default; `ListQuery(NoteId, {}, { maximum: 20 })` lowers the cap |
+| `startingAfter` | An item id: the page starts after it. Send a page's last id for the next one  |
+| `endingBefore`  | An item id: the page ends before it. Send a page's first id for the previous |
+
+The answer is `{ object: 'list', data, hasMore }`. Ids from `defineId` sort by the time they were
+made, so ordering by id is ordering by time, and `id < startingAfter` still finds the next page
+after that item was deleted. A malformed id is `INVALID_INPUT` from its schema: there is no
+cursor failure to declare. Filters are flat query fields beside these three (`status`, `q`).
+
+The route is one line; the query lives in a named function beside the table.
+
+```ts
+// routes/v1/notes/index.get.ts → GET /api/v1/notes
+import { defineHandler, List, ListQuery } from '@arbol-ai/nube';
+
+import { Scope } from '#auth';
+import { listNotes, Note, NoteId } from '#lib/notes';
+
+export default defineHandler({
+  description: 'List the notes of the current organization, newest first.',
+  permissions: [Scope.NOTES_READ],
+  mcp: 'list_notes',
+  input: ListQuery(NoteId),
+  output: List(Note), // NoteList, named after Note
+  handler: ({ auth, db, input }) => listNotes(db, auth.organizationId, input),
+});
+```
+
+`listNotes` in `lib/notes.ts` reads one page with `listRange` and `listOf`, as the
+[database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof) shows in full:
+
+- `listRange(query)` answers the id bounds (`{ lt }`, `{ gt }`, both or none), the order, and
+  `limit + 1` rows to read. `listOf(rows, query)` keeps `limit` of them, turns a page read backward
+  back into the list's order and sets `hasMore`. The bounds fit Drizzle's and Prisma's where
+  objects as they are; in SQL they are `id < $1`, `id > $2` and `ORDER BY id DESC LIMIT $3`.
+- Index the tenant and the id together: `index().on(table.organizationId, table.id)`.
+- A list held whole in memory, such as a provider's complete answer, is `sliceList(items, input)`, which orders it by
+  id, newest first, and cuts the page. [Workers KV](https://github.com/getarbol/nube/blob/main/docs/guides/bindings.md#keep-a-small-list-in-kv)
+  pages its keys this way.
+- `listRange(query, { order: 'asc' })` lists oldest first, for a thread or a timeline.
+- Filters are the second argument: `input: ListQuery(NoteId, { status: t.Optional(NoteStatus) })`.
+  A filter named `limit`, `startingAfter` or `endingBefore` throws.
+- `ListQuery` takes the id kind, so `startingAfter` and `endingBefore` accept only `note_…` ids, and
+  `List(Note)` takes its name, `NoteList`, from the item's `$id`.
+- The generated client's `infiniteQueryOptions` asks each next page with the last item's id.
+
+## Stripe, side by side
+
+| Stripe                                      | Nube                                                       |
+| ------------------------------------------- | ------------------------------------------------------------- |
+| `GET /v1/customers/{id}`                    | `GET /api/v1/customers/{customerId}`, operation `getCustomer` |
+| `POST /v1/payment_intents/{id}/cancel`      | `POST /api/v1/payment-intents/{paymentIntentId}/cancel`       |
+| `POST /v1/customers/{id}` to update         | `PATCH`, the HTTP method for a partial update                 |
+| `cus_NffrFeUfNV2Hib`                        | `customer_01jfw8c3zqe5s9t0hbg2mz8x4k`: a TypeID, sorts by time |
+| `"object": "customer"`                      | `object: 'customer'`                                          |
+| `limit`, `starting_after`, `ending_before`  | `limit`, `startingAfter`, `endingBefore`                      |
+| `{ object: 'list', data, has_more }`        | `{ object: 'list', data, hasMore }`                           |
+| `{ id, object, deleted: true }`             | The same, `Deleted(NoteId)`                                   |
+| `{ error: { type, code, message, param } }` | RFC 9457: `code`, `title`, `errors[].pointer`, `retryable`    |
+| `Request-Id` header                         | `x-request-id`, and `requestId` in every failure              |
+| Restricted keys: read or write per resource | Scopes: `<namespace>:<resource>:<action>`                     |
+
+Field names are camelCase, the house standard, where Stripe uses snake_case.
+
+## One route, end to end
+
+```ts
+// routes/v1/notes/$noteId/archive.post.ts → POST /api/v1/notes/{noteId}/archive
+import { Scope } from '#auth';
+import { archiveNote, Note, NoteId } from '#lib/notes';
+import { defineHandler } from '#nube/routes/v1/notes/$noteId';
+
+export default defineHandler({
+  description: 'Archive a note so that it leaves the default list.',
+  permissions: [Scope.NOTES_WRITE],
+  mcp: 'archive_note',
+  input: { noteId: NoteId.schema },
+  output: Note,
+  errors: ['NOTE_ARCHIVED', 'NOTE_NOT_FOUND'],
+  async handler({ auth, note, db, errors }) {
+    if (note.archivedAt) {
+      throw errors.NOTE_ARCHIVED();
+    }
+    // Undefined when the note was deleted after the middleware loaded it.
+    const archived = await archiveNote(db, auth.organizationId, note.id);
+    if (!archived) {
+      throw errors.NOTE_NOT_FOUND();
+    }
+    return archived;
+  },
+});
+```
+
+Every field is typed from the declaration: `input` from the schemas, `note` from the folder's
+the codes of `errors` from the ones it lists, the client method from the path. `description`
+is required. Declare `permissions` with `Scope` keys; without them, the path's
+`<namespace>:<resource>:read` or `:write` applies. `permissions: false` opens the route to any
+caller and needs a reason in review.
+
+## Errors
+
+An error is RFC 9457 problem details, and a client branches on `code` alone:
+
+```json
+{
+  "type": "…",
+  "status": 404,
+  "title": "The note does not exist.",
+  "code": "NOTE_NOT_FOUND",
+  "retryable": false,
+  "requestId": "…"
+}
+```
+
+Any operation may answer the standard errors: `INVALID_INPUT` (400, `detail` and `errors` say
+where), `UNAUTHORIZED` (401), `USAGE_LIMIT_REACHED` (402), `FORBIDDEN` and `FEATURE_NOT_ENABLED`
+(403), `NOT_FOUND` (404, no route answers the path), `HTTP_METHOD_NOT_ALLOWED` (405),
+`REQUEST_TOO_LARGE` (413), `UNSUPPORTED_MEDIA_TYPE` (415), `RATE_LIMITED` (429, retry after
+`retryAfter`), `INTERNAL_ERROR` (500, its message is never sent), `OUTCOME_UNKNOWN` (502, an effect
+may have happened: reconcile before retrying), and the retryable `UPSTREAM_UNAVAILABLE` (503) and
+`UPSTREAM_TIMEOUT` (504). [Standard errors](https://github.com/getarbol/nube/blob/main/docs/reference/standard-errors.md) says when each is
+answered and what a caller does.
+
+- Declare an error of your own once in `errors.ts` with
+  `defineErrors` (status, message for people, optional `retryable` and data schema), list it in
+  the route's `errors` and `throw errors.NOTE_NOT_FOUND()`. Never throw an `Error` for an
+  expected outcome: it answers `INTERNAL_ERROR`.
+- A message never carries request data. Translations reach the generated client: the app shows
+  `messages[error.code][locale]` from `#nube/errors`, and the API answers in English.
+- Another tenant's private record answers exactly like a missing one.
+
+## OpenAPI and discovery
+
+- Both are opt-in per route. `openapi: true` lists the route in `/api/openapi.json` (OpenAPI 3.1)
+  and `/api/llms.txt`; `mcp: '<name>'` makes it a tool. Without a published route the Worker serves
+  no OpenAPI document (404). The project's own browser client calls every route.
+  Generate public SDKs from OpenAPI only. Never redistribute the internal browser client as a public SDK.
+- Both documents are generated from the declarations; never write either by hand. A named schema
+  becomes one component; reuse a `$id` only for the same shape.
+- `vp exec nube prepare` regenerates the types and client; `vp exec nube check --json` lists
+  the tools and permissions to review.
+
+## Review checklist
+
+- The path, file, operation ID and tool name follow the tables, or keep an existing contract.
+- Input fields have descriptions and limits; outputs are named strict projections.
+- A field's name ends as [Fields](#fields) says, and matches its column.
+- Resources carry `id` and `object` (`NoteId.schema`, `NoteId.object`); lists use `ListQuery` and `List`; every expected refusal is a
+  declared error.
+- The permission is a `Scope` key; the route admits the intended actor kinds, credentials and tenant.
+- Sensitive values stay out of URLs, messages and outputs.

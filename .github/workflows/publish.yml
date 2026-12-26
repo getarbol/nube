@@ -1,0 +1,96 @@
+name: Publish Nube
+# Once CI passes on a push to main, publishes the packages' version when npm does not have it yet, with
+# provenance when the source repository is public, and releases it on GitHub with its CHANGELOG section.
+# A manual run on main does the same.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+# One release at a time; a newer push waits instead of cancelling a publish in progress.
+concurrency:
+  group: publish-nube
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      # The release and its tag.
+      contents: write
+      # npm provenance, and npm trusted publishing once the packages trust this workflow.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit CI passed on, not whatever main holds by now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # Later steps, dependency install scripts among them, never see the job token.
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # npm publishes, with the registry it authenticates to: its CLI alone takes the workflow's OIDC token.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.x'
+          registry-url: https://registry.npmjs.org
+      - name: Check release notes and both package versions
+        id: release
+        run: bun scripts/publish.ts --plan >> "$GITHUB_OUTPUT"
+      - if: steps.release.outputs.publish == 'true'
+        # CI already verified and tested a push. A manual publication does both for the selected commit first.
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            bun run verify
+            bun run test
+          else
+            bun run build
+          fi
+      - if: steps.release.outputs.publish == 'true'
+        run: bun scripts/publish.ts --publish
+        env:
+          # Empty when the packages trust this workflow instead; npm then publishes through OIDC.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # npm rejects provenance for packages published from a private source repository.
+          NPM_CONFIG_PROVENANCE: ${{ !github.event.repository.private }}
+      # This step and the next also run for a version npm already has, so running the workflow again finishes a release
+      # that stopped halfway.
+      - name: Confirm the registry serves the published archives
+        if: steps.release.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        # The registry can take several minutes to serve a new package or version. The packages share it.
+        run: |
+          for package in @arbol-ai/nube create-nube; do
+            for attempt in $(seq 1 90); do
+              tarball=$(npm view --prefer-online "$package@$VERSION" dist.tarball 2>/dev/null) || tarball=''
+              if [ -n "$tarball" ] && curl --fail --silent --show-error --max-time 20 \
+                --output "$RUNNER_TEMP/npm-release.tgz" "$tarball" &&
+                tar -tzf "$RUNNER_TEMP/npm-release.tgz" >/dev/null; then
+                break
+              fi
+              if [ "$attempt" = 90 ]; then
+                echo "npm does not serve $package@$VERSION yet." >&2
+                exit 1
+              fi
+              sleep 10
+            done
+          done
+      - name: Release the version on GitHub
+        if: steps.release.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then exit 0; fi
+          # The version's CHANGELOG section, from its heading to the next one.
+          awk -v heading="## $VERSION " 'index($0, heading) == 1 { found = 1; next } /^## / { found = 0 } found' CHANGELOG.md > notes.md
+          prerelease=()
+          case "$VERSION" in *-*) prerelease=(--prerelease);; esac
+          gh release create "v$VERSION" --target "$COMMIT" --title "$VERSION" --notes-file notes.md "${prerelease[@]}"

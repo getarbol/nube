@@ -1,0 +1,49 @@
+# __PROJECT_NAME__
+
+Run `__PACKAGE_MANAGER__ install`, then `vp dev`. Without a global Vite Plus CLI, run the scripts through the
+package manager, such as `__RUN__ dev`. The API serves `GET /api/v1/greetings`. Read
+`/api/openapi.json` or `/api/llms.txt` for the contract of the routes that say `openapi: true`. The random `DEVELOPMENT_TOKEN`
+in `.dev.vars` works on localhost in development only.
+
+Before deploying, set the public `origin` and `tokens: { issuer }` in `nube.config.ts`: the
+OAuth 2.0 or OpenID Connect authorization server that signs your access tokens. Any issuer
+that publishes its keys works; grant the scopes in `auth.ts` there. For an API key or another
+credential that is not a JWT, export `defineAuth({ apiKey })` from `verifier.ts`.
+
+Use `vp lint` for source diagnostics and `vp exec nube check --json`
+to inspect declared MCP tools and permissions. For optional feedback in Codex and
+Claude Code, read the [agent hooks guide](__ROOT__.agents/skills/nube/references/agent-hooks.md)
+before adding its hooks block to their settings.
+Run `vp run verify` for types, the contract, formatting, lint and the Worker build.
+The pre-commit hook runs `vp staged`. Run `vp run test` for the suite; CI runs both on every pull
+request and every push to `main`.
+
+`vp dev` prints one line for everything that runs and shows the address of Cloudflare's Local Explorer, with its
+traces, logs, crons and stored data. `vp exec nube gen cron nightly-report '0 7 * * *'` adds a cron, and
+`vp exec nube --help` lists the other pieces: a queue, a Workflow, a Durable Object, an email address.
+
+Read the [installed skill](__ROOT__.agents/skills/nube/SKILL.md) for local workflows. If a link to it
+goes missing, `vp exec nube skills` links it again; read
+[skill installation](__ROOT__.agents/skills/nube/references/activation.md) for the package's install script.
+See the [Nube guides](https://github.com/getarbol/nube/blob/main/docs/README.md).
+
+## Deploy with Workers Builds
+
+Deploy with [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/), Cloudflare's
+Git integration: each push to `main` checks, builds and deploys the Worker, and the build log stays
+beside it in the dashboard. Push the repository to GitHub or GitLab, open **Workers & Pages** in the
+Cloudflare dashboard, import the repository as the Worker `__PROJECT_NAME__` and set:
+
+- **Production branch**: `main`
+- **Root directory**: the folder this file is in
+- **Build command**: `__RUN__ verify`
+- **Deploy command**: `__EXEC__ cf deploy --prebuilt --mode production`
+- **Preview command**: `__RUN__ deploy:preview`, with **Enable Preview Builds** on
+
+The build command checks and builds once, and the deploy command uploads exactly that build. Every other branch gets
+a Preview: the Worker with that branch's code and what `environments.preview` states in `nube.config.ts`, at a URL that
+Cloudflare writes in the pull request. Production's bindings that hold data are refused there: state the Preview's own. Set runtime secrets on the Worker,
+under **Settings** > **Variables and Secrets**, not as build variables. The workflow in
+`.github/workflows/ci.yml` checks pull requests without Cloudflare credentials. `vp run deploy`
+deploys from your machine after `cf auth login`; keep one deployer per branch. The
+[delivery guide](__ROOT__.agents/skills/nube/references/delivery.md) covers Previews and staging.

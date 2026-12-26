@@ -1,0 +1,480 @@
+/**
+ * Schema bundling: named schemas (`$id`) become shared components for an OpenAPI document, or are written
+ * in place for a reader without components, such as an MCP tool listing.
+ */
+import { StringKey } from 'typebox';
+
+import { isRecord } from '../internal/checks';
+
+/** A JSON Schema node, as a reader of a published schema sees it. */
+export type JsonSchema = Record<string, unknown>;
+/** The types JSON has values for. Any other `type` is no JSON Schema. */
+export const JSON_TYPES: ReadonlySet<unknown> = new Set([
+  'string',
+  'number',
+  'integer',
+  'boolean',
+  'object',
+  'array',
+  'null',
+]);
+/** Where a standalone schema keeps the definitions its `$ref`s name. */
+const DEFINITIONS = '#/$defs/';
+/** The keywords that hold one schema for each name, and how a path names what each holds. */
+const SCHEMA_MAPS = {
+  properties: (path: string, name: string) => `${path}.${name}`,
+  patternProperties: (path: string) => `${path}[]`,
+  $defs: (path: string, name: string) => `${name} (a definition of ${path})`,
+} as const;
+/** The keywords that hold a list of schemas, each one choice. */
+const SCHEMA_LISTS = ['anyOf', 'oneOf', 'allOf'] as const;
+/** The keywords that hold one schema, or a list of them. */
+const SCHEMA_SLOTS = [...SCHEMA_LISTS, 'items', 'prefixItems', 'additionalProperties', 'not'] as const;
+
+/** Every keyword that holds schemas. */
+const SCHEMA_KEYWORDS: ReadonlySet<string> = new Set([...Object.keys(SCHEMA_MAPS), ...SCHEMA_SLOTS]);
+/** The keywords that hold data, never schemas: a `secret` inside one is the data's own. */
+const DATA_KEYWORDS: ReadonlySet<string> = new Set(['const', 'default', 'enum', 'example', 'examples']);
+/** Whether a keyword holds data: one of those, or a note of the project. What is below it is no schema, whatever it is called. */
+export const holdsData = (keyword: string): boolean => DATA_KEYWORDS.has(keyword) || keyword.startsWith('x-');
+
+/** The pattern of a key that is any text. TypeBox writes `^.*$`, which leaves out a key with a line break. */
+export const ANY_KEY = '';
+
+/** The pattern of a map's keys and what each holds: a map is an object whose fields have no names of their own. */
+export const mapOf = (node: JsonSchema): [pattern: string, held: unknown] | undefined => {
+  const patterns = isRecord(node.patternProperties) ? Object.entries(node.patternProperties) : [];
+  return patterns.length === 1 && node.properties === undefined ? patterns[0] : undefined;
+};
+
+/** The schemas a keyword holds, a list or one for each name, each as `change` leaves it: the same value when none did. */
+const changedSchemas = (
+  held: unknown[] | JsonSchema,
+  change: (schema: unknown, name: string) => unknown
+): unknown[] | JsonSchema => {
+  const before = Object.entries(held);
+  const after = before.map(([name, schema]): [string, unknown] => [name, change(schema, name)]);
+  if (after.every(([, schema], index) => schema === before[index]?.[1])) {
+    return held;
+  }
+  return Array.isArray(held) ? after.map(([, schema]) => schema) : Object.fromEntries(after);
+};
+
+/**
+ * The keywords of a node below which `change` changed a schema, each with what it now holds. `change` takes every schema
+ * directly below the node, the keyword that holds it and its name there; one it answers as it was stays as it is.
+ */
+export const schemasIn = (
+  node: JsonSchema,
+  change: (schema: unknown, keyword: string, name?: string) => unknown
+): JsonSchema => {
+  const changed = Object.entries(node).flatMap(([keyword, held]) => {
+    if (!SCHEMA_KEYWORDS.has(keyword) || (!isRecord(held) && !Array.isArray(held))) {
+      return [];
+    }
+    const holdsSeveral = Array.isArray(held) || keyword in SCHEMA_MAPS;
+    const after = holdsSeveral
+      ? changedSchemas(held, (schema, name) => change(schema, keyword, name))
+      : change(held, keyword);
+    return after === held ? [] : [[keyword, after] as const];
+  });
+  return Object.fromEntries(changed);
+};
+
+/** A schema, or the definition under its listing's `$defs` that its local `$ref` names. */
+export const localDefinition = (node: JsonSchema, listing: JsonSchema): JsonSchema => {
+  const reference = typeof node.$ref === 'string' ? node.$ref : '';
+  const definitions = isRecord(listing.$defs) ? listing.$defs : {};
+  const named = reference.startsWith(DEFINITIONS)
+    ? definitions[reference.slice(DEFINITIONS.length)]
+    : undefined;
+  if (!isRecord(named)) {
+    return node;
+  }
+  return named;
+};
+
+/** Whether a node's `$ref` names a schema outside its standalone listing, which no reader may fetch. */
+export const refersOutside = (node: JsonSchema, listing: JsonSchema): boolean =>
+  typeof node.$ref === 'string' && localDefinition(node, listing) === node;
+
+/** A schema below another, and the path a fault names it by. */
+type SchemaAt = readonly [schema: unknown, path: string];
+
+/** The schemas directly below a node, in the order it declares them. */
+const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
+  const named = Object.entries(SCHEMA_MAPS).flatMap(([key, pathOf]) =>
+    Object.entries(isRecord(node[key]) ? node[key] : {}).map(([name, child]): SchemaAt => [
+      child,
+      pathOf(path, name),
+    ])
+  );
+  const choices = SCHEMA_LISTS.flatMap((key) =>
+    (Array.isArray(node[key]) ? node[key] : []).map((child, index): SchemaAt => [
+      child,
+      `${path} (choice ${index + 1})`,
+    ])
+  );
+  const positions = ([node.items, node.prefixItems].find(Array.isArray) ?? []).map(
+    (child, index): SchemaAt => [child, `${path}[${index}]`]
+  );
+  const everyElement =
+    !('items' in node) || node.items === false || Array.isArray(node.items) ? [] : [node.items];
+  // A boolean here opens or closes the object; only a schema says what its other keys hold.
+  const otherKeys = isRecord(node.additionalProperties) ? [node.additionalProperties] : [];
+  const held = [...everyElement, ...otherKeys].map((child): SchemaAt => [child, `${path}[]`]);
+  const excluded = isRecord(node.not) ? [[node.not, path] as const] : [];
+  return [...named, ...choices, ...positions, ...held, ...excluded];
+};
+
+/**
+ * Visits a standalone schema and every schema below it once, in the order it declares them, with the path a
+ * fault names it by: `input.filters[]` for each item or value of `filters`, `input.kind (choice 2)` for a
+ * union's second member, `input.pair[0]` for a tuple's first position. `parent` is the schema that holds it.
+ */
+export const walkSchema = (
+  listing: unknown,
+  root: string,
+  visit: (node: unknown, path: string, parent?: JsonSchema) => void
+): void => {
+  const seen = new Set<object>();
+  const walk = (node: unknown, path: string, parent?: JsonSchema): void => {
+    if (isRecord(node) && seen.has(node)) {
+      return;
+    }
+    visit(node, path, parent);
+    if (!isRecord(node)) {
+      return;
+    }
+    seen.add(node);
+    for (const [child, childPath] of schemasBelow(node, path)) {
+      walk(child, childPath, node);
+    }
+  };
+  walk(listing, root);
+};
+
+/**
+ * A map as the standard writes one: what each key holds in `additionalProperties`, and the pattern of its keys, when they
+ * have one, in `propertyNames`. TypeBox writes both in `patternProperties`, which several generators and hosts do not read:
+ * they take the map for an object of anything, or of nothing.
+ */
+const standardMap = (node: JsonSchema): JsonSchema => {
+  const { patternProperties: _patterns, additionalProperties, ...rest } = node;
+  const [pattern, held] = mapOf(node) ?? [];
+  if (pattern === ANY_KEY || pattern === StringKey) {
+    return { ...rest, additionalProperties: held };
+  }
+  return pattern !== undefined && additionalProperties === false
+    ? { ...rest, propertyNames: { type: 'string', pattern }, additionalProperties: held }
+    : node;
+};
+
+/**
+ * A tuple as the standard writes one: a schema for each position in `prefixItems`, and in `items` what follows them.
+ * TypeBox writes them in `items` and `additionalItems`, which JSON Schema 2020-12 has not.
+ */
+const standardTuple = (node: JsonSchema): JsonSchema => {
+  if (!Array.isArray(node.items)) {
+    return node;
+  }
+  const { items: positions, additionalItems, ...rest } = node;
+  return {
+    ...rest,
+    ...(positions.length ? { prefixItems: positions } : {}),
+    ...(additionalItems === undefined ? {} : { items: additionalItems }),
+  };
+};
+
+/**
+ * A copy of a schema or a document as its readers get it: without the `secret` keyword, and each map and tuple as the standard
+ * writes one. `named` is whether the keys are the names of schemas, one of which may be `secret`.
+ */
+const published = (node: unknown, named = false): unknown => {
+  if (Array.isArray(node)) {
+    return node.map((element) => published(element));
+  }
+  if (!isRecord(node)) {
+    return node;
+  }
+  if (named) {
+    return Object.fromEntries(Object.entries(node).map(([name, schema]) => [name, published(schema)]));
+  }
+  return Object.fromEntries(
+    Object.entries(standardTuple(standardMap(node)))
+      .filter(([key, held]) => !(key === 'secret' && held === true))
+      .map(([key, held]) => [key, holdsData(key) ? held : published(held, Object.hasOwn(SCHEMA_MAPS, key))])
+  );
+};
+
+/** Plain identifiers TypeBox uses for Cyclic/Ref schemas; URLs and pointers are left untouched. */
+const SCHEMA_ID = /^[A-Za-z][A-Za-z0-9_.-]{0,127}$/;
+/** Use-site annotations: they describe one occurrence and do not change which values validate. */
+const ANNOTATIONS = new Set([
+  'description',
+  'title',
+  'examples',
+  'default',
+  '$comment',
+  'deprecated',
+  'readOnly',
+  'writeOnly',
+]);
+/** Marks a reference resolved once every definition is known. */
+const PLACEHOLDER = '\u0000schema\u0000';
+
+/** The reference each name in scope resolves to, inside the definitions that enclose a schema. */
+type Scope = ReadonlyMap<string, string>;
+
+/** Whether a schema is TypeBox's Cyclic: a reference to one of the definitions it carries. */
+const isCyclic = (schema: JsonSchema): schema is JsonSchema & { $ref: string; $defs: JsonSchema } => {
+  const definitions = schema.$defs as JsonSchema | undefined;
+  const cyclic = Boolean(
+    definitions && typeof schema.$ref === 'string' && Object.hasOwn(definitions, schema.$ref)
+  );
+  return cyclic;
+};
+
+/** A schema's fields that decide which values validate, and those that only describe one use of it. */
+const splitAnnotations = (schema: JsonSchema) => {
+  const fields = Object.entries(schema);
+  const constraints = Object.fromEntries(fields.filter(([key]) => !ANNOTATIONS.has(key)));
+  const annotations = Object.fromEntries(fields.filter(([key]) => ANNOTATIONS.has(key)));
+  return { constraints, annotations };
+};
+
+/** A reference outside any definition, resolved once every variant is known. */
+const pending = (id: string): string => `${PLACEHOLDER}${id}`;
+
+/** A value's JSON with sorted keys, so two equal schemas have one text. */
+export const canonical = (value: unknown): string => {
+  if (Array.isArray(value)) {
+    const elements = value.map(canonical).join(',');
+    return `[${elements}]`;
+  }
+  if (value && typeof value === 'object') {
+    const fields = value as Record<string, unknown>;
+    // By code unit: a locale's order would load its collation data while every isolate starts.
+    const members = Object.keys(fields)
+      .filter((key) => fields[key] !== undefined)
+      .toSorted()
+      .map((key) => `${JSON.stringify(key)}:${canonical(fields[key])}`)
+      .join(',');
+    return `{${members}}`;
+  }
+  return JSON.stringify(value);
+};
+
+/** Every object found in a value, itself included and first, whatever lists and fields it is below. */
+const objectsIn = (value: unknown, found: JsonSchema[] = []): JsonSchema[] => {
+  if (!value || typeof value !== 'object') {
+    return found;
+  }
+  if (!Array.isArray(value)) {
+    found.push(value as JsonSchema);
+  }
+  for (const child of Object.values(value)) {
+    objectsIn(child, found);
+  }
+  return found;
+};
+
+/** Every plain `$id` the values name, which bundling makes components of. */
+export const schemaIds = (schemas: readonly unknown[]): Set<string> => {
+  const ids = new Set<string>();
+  for (const { $id: id } of objectsIn(schemas)) {
+    if (typeof id === 'string' && SCHEMA_ID.test(id)) {
+      ids.add(id);
+    }
+  }
+  return ids;
+};
+
+/** A copy of a value with every `$ref` passed through `replace`. */
+const replaceReferences = (value: unknown, replace: (reference: string) => string): unknown => {
+  if (Array.isArray(value)) {
+    return value.map((element) => replaceReferences(element, replace));
+  }
+  if (!value || typeof value !== 'object') {
+    return value;
+  }
+  const replaced = Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [
+      key,
+      key === '$ref' && typeof child === 'string' ? replace(child) : replaceReferences(child, replace),
+    ])
+  );
+  return replaced;
+};
+
+/**
+ * Bundles `$id`-named schemas (TypeBox Cyclic/Ref) into components so that every reference in an OpenAPI
+ * document is a local `#/components/schemas/<name>` pointer.
+ */
+export const bundleSchemas = (
+  sources: readonly unknown[],
+  /** What each source is, for a refusal to name: `the output of "getNote"`. */
+  names: readonly string[] = []
+): {
+  values: unknown[];
+  components: Record<string, unknown>;
+} => {
+  const schemas = sources.map((source) => published(source));
+  const ids = schemaIds(schemas);
+  const components: Record<string, unknown> = {};
+  /** The one shape each `$id` names, as canonical JSON, and the source it was first found in. */
+  const shapes = new Map<string, { shape: string; source: number }>();
+  /** The source being rewritten. */
+  let source = 0;
+  /** Whether a reference waits for every definition to be known. Most schemas hold none, and are copied once. */
+  let awaitsDefinition = false;
+
+  /**
+   * TypeBox's Cyclic: named definitions that refer to each other, and the one this schema is, whose reference
+   * keeps the annotations of this use.
+   */
+  const rewriteCyclic = (record: JsonSchema & { $ref: string; $defs: JsonSchema }, scope: Scope): object => {
+    for (const [name, definition] of Object.entries(record.$defs)) {
+      if (name !== record.$ref) {
+        rewrite(definition, scope);
+      }
+    }
+    const inlined = rewrite(record.$defs[record.$ref], scope) as object;
+    return { ...inlined, ...splitAnnotations(record).annotations };
+  };
+
+  /** A reference to the component a named schema is, which registers its one shape the first time. */
+  const rewriteNamed = ({ $id: id, ...rest }: JsonSchema & { $id: string }, scope: Scope): object => {
+    const { constraints, annotations } = splitAnnotations(rest);
+    const self = `#/components/schemas/${PLACEHOLDER}self`;
+    const shaped = rewrite(constraints, new Map([...scope, [id, self]]));
+    const shape = canonical(shaped);
+    const known = shapes.get(id);
+    if (known !== undefined && known.shape !== shape) {
+      const places = [...new Set([names[known.source], names[source]])].filter(Boolean).join(' and in ');
+      throw new TypeError(
+        `Two different schemas are named "${id}"${places && `, in ${places}`}, and a $id is one type of OpenAPI and every SDK. Share one schema, or name the other after what it is, such as { $id: "${id}Summary" }.`
+      );
+    }
+    const target = `#/components/schemas/${id}`;
+    if (known === undefined) {
+      shapes.set(id, { shape, source });
+      components[id] = replaceReferences(shaped, (reference) => (reference === self ? target : reference));
+    }
+    // JSON Schema 2020-12 and OpenAPI 3.1 allow annotations beside a reference.
+    return { $ref: target, ...annotations };
+  };
+
+  /** One field of a schema: a reference to a name resolved against the enclosing ones, or the field rewritten. */
+  const rewriteField = (key: string, child: unknown, scope: Scope): unknown => {
+    if (key === '$ref' && typeof child === 'string' && ids.has(child)) {
+      const known = scope.get(child);
+      awaitsDefinition ||= known === undefined;
+      return known ?? pending(child);
+    }
+    return rewrite(child, scope);
+  };
+
+  /**
+   * A copy of a value with every `$id`-named schema replaced by a reference to its component, registering
+   * each distinct shape once, and references resolved against the enclosing names.
+   */
+  const rewrite = (value: unknown, scope: Scope): unknown => {
+    if (Array.isArray(value)) {
+      return value.map((element) => rewrite(element, scope));
+    }
+    if (!value || typeof value !== 'object') {
+      return value;
+    }
+    const record = value as JsonSchema;
+    if (isCyclic(record)) {
+      return rewriteCyclic(record, scope);
+    }
+    if (typeof record.$id === 'string' && ids.has(record.$id)) {
+      return rewriteNamed({ ...record, $id: record.$id }, scope);
+    }
+    const rewrittenRecord = Object.fromEntries(
+      Object.entries(record).map(([key, child]) => [key, rewriteField(key, child, scope)])
+    );
+    return rewrittenRecord;
+  };
+
+  const rewritten = schemas.map((schema, index) => {
+    source = index;
+    return rewrite(schema, new Map());
+  });
+  /**
+   * A pending reference as the one component its name has once every variant is known; refused when the name
+   * has several shapes or none.
+   */
+  const resolve = (reference: string) => {
+    if (!reference.startsWith(PLACEHOLDER)) {
+      return reference;
+    }
+    const id = reference.slice(PLACEHOLDER.length);
+    if (!shapes.has(id)) {
+      throw new TypeError(`Schema reference "${id}" does not name exactly one definition.`);
+    }
+    return `#/components/schemas/${id}`;
+  };
+  for (const [name, schema] of Object.entries(components)) {
+    components[name] = replaceReferences(schema, resolve);
+  }
+  const bundled = awaitsDefinition
+    ? rewritten.map((schema) => replaceReferences(schema, resolve))
+    : rewritten;
+  return { values: bundled, components };
+};
+
+/**
+ * The schema with every `$id` nothing refers to removed, the definition left in place: what a reader that
+ * resolves no components meets, the same as before the schema was named.
+ */
+const inlineSchemaNames = (value: unknown): unknown => {
+  const nodes = objectsIn(value);
+  if (!nodes.some((node) => '$id' in node)) {
+    return value;
+  }
+  const references = new Set(nodes.map(({ $ref: reference }) => reference));
+  /** A copy of a node without the `$id`s nothing refers to. */
+  const strip = (node: unknown): unknown => {
+    if (Array.isArray(node)) {
+      return node.map(strip);
+    }
+    if (!node || typeof node !== 'object') {
+      return node;
+    }
+    const kept = Object.fromEntries(
+      Object.entries(node)
+        .filter(
+          ([key, child]) =>
+            !(key === '$id' && typeof child === 'string' && SCHEMA_ID.test(child) && !references.has(child))
+        )
+        .map(([key, child]) => [key, strip(child)])
+    );
+    return kept;
+  };
+  return strip(value);
+};
+
+/** Points each component reference at the schema's own `$defs`. */
+const local = (node: unknown): unknown =>
+  replaceReferences(node, (reference) =>
+    reference.startsWith('#/components/schemas/')
+      ? `#/$defs/${reference.slice('#/components/schemas/'.length)}`
+      : reference
+  );
+
+/**
+ * A self-contained schema for a reader with no components, such as an MCP tool listing: no `$id` left, each
+ * named definition written where it is used, and the ones a `$ref` names bundled once under `$defs`.
+ */
+export const standaloneSchema = (value: unknown): unknown => {
+  const { values, components } = bundleSchemas([inlineSchemaNames(value)]);
+  if (!Object.keys(components).length) {
+    return values[0];
+  }
+  const schema = local(values[0]) as Record<string, unknown>;
+  const definitions = local(components);
+  return { ...schema, $defs: definitions };
+};

@@ -1,0 +1,1 @@
+Use list_greetings to search by text. Greetings come newest first; to continue a list, pass the last greeting's id as startingAfter.

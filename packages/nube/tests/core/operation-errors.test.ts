@@ -1,0 +1,345 @@
+/**
+ * How a declaration ends a call with an error of its catalog: `throw errors.CODE()`, in a handler, the
+ * middleware of a folder or the project's context. Only the declared codes and the standard ones are answered.
+ */
+import { afterEach, expect, it, vi } from 'vite-plus/test';
+
+import {
+  defineContext,
+  defineErrors,
+  defineHandler,
+  defineMiddleware,
+  FieldIssues,
+  nube,
+  t,
+} from '../../src';
+import { bindContext, bindRoute } from '../../src/bind';
+import { createOpenApi } from '../../src/core/documents/openapi';
+import { delay } from '../../src/core/internal/wait';
+import { createTestHandler } from '../../src/testing';
+
+const origin = 'https://notes.example.test';
+const catalog = defineErrors({
+  NOTE_NOT_FOUND: { status: 404, message: 'No note has that id.' },
+  NOTE_LOCKED: {
+    status: 409,
+    message: 'Another person is editing this note.',
+    dataSchema: t.Object({ minutes: t.Integer() }, { additionalProperties: false }),
+  },
+  NOTE_MOVED: {
+    status: 409,
+    message: 'The note is in another notebook.',
+    dataSchema: t.Object({ notebook: t.String() }, { additionalProperties: false }),
+    publicData: true,
+  },
+  NOTE_INCOMPLETE: {
+    status: 422,
+    message: 'The note is not complete.',
+    dataSchema: t.Object({ issues: FieldIssues }, { additionalProperties: false }),
+  },
+});
+const base = nube({
+  name: 'notes',
+  namespace: 'notes',
+  title: 'Notes',
+  version: '1',
+  origin,
+  tokens: {},
+  errors: catalog,
+});
+type Handler = Parameters<typeof defineHandler>[0]['handler'];
+/** The codes of this catalog, as a project's generated types register them. */
+type Thrown = Record<
+  'NOTE_INCOMPLETE' | 'NOTE_MOVED' | 'NOTE_NOT_FOUND' | 'FORBIDDEN' | 'NOTE_LOCKED',
+  (details?: object) => Error
+>;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** The status and body of one call to a route with this handler, middleware and declared codes. */
+const call = async (
+  handler: (context: { errors: Thrown }) => unknown,
+  options: { declared?: string[]; middleware?: unknown; context?: unknown } = {}
+) => {
+  const { declared = ['NOTE_NOT_FOUND', 'NOTE_LOCKED'], middleware, context } = options;
+  const route = defineHandler({
+    description: 'Open a note.',
+    permissions: false,
+    errors: declared as never,
+    output: { opened: t.Boolean() },
+    handler: handler as unknown as Handler,
+  } as never);
+  const application = context ? bindContext(base, context as never) : base;
+  const app = application
+    .mount(
+      bindRoute(application as typeof base, route as never, {
+        method: 'POST',
+        path: '/v1/notes',
+        name: 'openNote',
+        ...(middleware ? { middleware: [middleware as never] } : {}),
+      })
+    )
+    .build();
+  const dispatch = createTestHandler(app, {
+    verify: async () => ({ sub: 'user_ana', org_id: 'org_acme', client_id: 'client_app' }),
+  });
+  const request = new Request(`${origin}/v1/notes`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer token', 'content-type': 'application/json' },
+    body: '{}',
+  });
+  const response = await dispatch(request, {});
+  const body = (await response.json()) as Record<string, unknown>;
+  return { status: response.status, body };
+};
+
+it("lists the fields to correct of an error whose data takes them, and no other error's data", async () => {
+  const incomplete = await call(
+    ({ errors }) => {
+      throw errors.NOTE_INCOMPLETE({
+        issues: [
+          { path: '/title', message: 'A title is required.', code: 'REQUIRED' },
+          { path: '/tags/0', message: 'Too long.' },
+        ],
+      });
+    },
+    { declared: ['NOTE_INCOMPLETE'] }
+  );
+  expect(incomplete.status).toBe(422);
+  expect(incomplete.body).toMatchObject({
+    code: 'NOTE_INCOMPLETE',
+    errors: [
+      { pointer: '/title', detail: 'A title is required.', code: 'REQUIRED' },
+      { pointer: '/tags/0', detail: 'Too long.' },
+    ],
+  });
+  const locked = await call(({ errors }) => {
+    throw errors.NOTE_LOCKED({ minutes: 5 });
+  });
+  expect(locked.body).not.toHaveProperty('errors');
+});
+
+/** The schema the OpenAPI document gives the error whose data the caller receives. */
+const movedProblem = () => {
+  const route = defineHandler({
+    description: 'Open a note.',
+    permissions: false,
+    openapi: true,
+    errors: ['NOTE_MOVED'],
+    output: { opened: t.Boolean({ description: 'Whether it opened.' }) },
+    handler: () => ({ opened: true }),
+  } as never);
+  const bound = bindRoute(base, route as never, { method: 'GET', path: '/v1/notes', name: 'openNote' });
+  const { components } = createOpenApi(base.mount(bound).build()) as {
+    components: { schemas: Record<string, unknown> };
+  };
+  return components.schemas.NoteMovedProblem;
+};
+
+it('sends the data of an error that says so, and of no other', async () => {
+  const moved = await call(
+    ({ errors }) => {
+      throw errors.NOTE_MOVED({ notebook: 'travel' });
+    },
+    { declared: ['NOTE_MOVED'] }
+  );
+  expect(moved).toMatchObject({ status: 409, body: { code: 'NOTE_MOVED', data: { notebook: 'travel' } } });
+  const locked = await call(({ errors }) => {
+    throw errors.NOTE_LOCKED({ minutes: 5 });
+  });
+  expect(locked.body).not.toHaveProperty('data');
+  expect(movedProblem()).toMatchObject({
+    allOf: [{}, { required: ['data'], properties: { data: { required: ['notebook'] } } }],
+  });
+  expect(() => defineErrors({ LOST: { status: 404, message: 'Lost.', publicData: true } })).toThrow(
+    /dataSchema/
+  );
+});
+
+it('answers a thrown error with its status, code and data, however deep it was thrown', async () => {
+  const missing = await call(({ errors }) => {
+    throw errors.NOTE_NOT_FOUND();
+  });
+  expect(missing).toMatchObject({
+    status: 404,
+    body: { code: 'NOTE_NOT_FOUND', title: 'No note has that id.' },
+  });
+  const rollback = vi.fn();
+  /** A database's transaction: an exception rolls it back, as any driver does. */
+  const transaction = async (work: () => Promise<void>) => {
+    try {
+      await work();
+    } catch (error) {
+      rollback();
+      throw error;
+    }
+  };
+  const locked = await call(async ({ errors }) => {
+    await transaction(async () => {
+      throw errors.NOTE_LOCKED({ minutes: 5 });
+    });
+    return { opened: true };
+  });
+  expect(locked).toMatchObject({ status: 409, body: { code: 'NOTE_LOCKED' } });
+  expect(rollback).toHaveBeenCalledOnce();
+  const standard = await call(({ errors }) => {
+    throw errors.FORBIDDEN();
+  });
+  expect(standard).toMatchObject({ status: 403, body: { code: 'FORBIDDEN' } });
+});
+
+it('keeps an undeclared error and any other exception out of the answer', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const undeclared = await call(
+    ({ errors }) => {
+      throw errors.NOTE_NOT_FOUND();
+    },
+    { declared: [] }
+  );
+  expect(undeclared).toMatchObject({ status: 500, body: { code: 'INTERNAL_ERROR' } });
+  const unexpected = await call(() => {
+    throw Object.assign(new Error('password=secret'), { code: 'NOTE_NOT_FOUND' });
+  });
+  expect(unexpected).toMatchObject({ status: 500, body: { code: 'INTERNAL_ERROR' } });
+  expect(JSON.stringify([unexpected.body, log.mock.calls])).not.toContain('secret');
+});
+
+it('says in the log what to correct when a call answers what it did not declare, and never the data', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const twice = {
+    handler: async (_context: unknown, goOn: (fields: object) => Promise<unknown>) => {
+      await goOn({});
+      return goOn({});
+    },
+  };
+  const opens = () => ({ opened: true });
+  const mistakes = [
+    call(
+      ({ errors }) => {
+        throw errors.NOTE_NOT_FOUND();
+      },
+      { declared: [] }
+    ),
+    call(() => ({ opened: 'Ana Ruiz' })),
+    call(({ errors }) => {
+      throw errors.NOTE_LOCKED({ minutes: 'Ana Ruiz' });
+    }),
+    call(opens, { middleware: twice }),
+    call(opens, {
+      middleware: { handler: (_context: unknown, goOn: (fields: object) => unknown) => goOn({ input: {} }) },
+    }),
+  ];
+  for (const { status, body } of await Promise.all(mistakes)) {
+    expect([status, body.code]).toEqual([500, 'INTERNAL_ERROR']);
+    expect(JSON.stringify(body)).not.toMatch(/openNote|minutes|Ana Ruiz/);
+  }
+  const messages = log.mock.calls.map(([error]) => String(error)).toSorted();
+  expect(messages).toEqual([
+    'ProjectError: A middleware called next twice: what it wraps runs once.',
+    'ProjectError: A middleware gave next input, which the context already has. Name what it adds something else.',
+    'ProjectError: NOTE_LOCKED was given data its dataSchema does not declare: /minutes must be integer.',
+    `ProjectError: Operation "openNote" answered NOTE_NOT_FOUND, which its errors do not list. Write errors: ['NOTE_NOT_FOUND'], beside the others it answers.`,
+    'ProjectError: Operation "openNote" answered what its output does not declare: /opened must be boolean.',
+  ]);
+});
+
+it('ends the call from a folder middleware or the context, before the handler runs', async () => {
+  const handler = vi.fn(() => ({ opened: true }));
+  const middleware = defineMiddleware({
+    errors: ['NOTE_LOCKED'],
+    handler({ errors }) {
+      throw (errors as unknown as Thrown).NOTE_LOCKED({ minutes: 1 });
+    },
+  });
+  const stopped = await call(handler, { declared: [], middleware });
+  expect(stopped).toMatchObject({ status: 409, body: { code: 'NOTE_LOCKED' } });
+  const context = defineContext(({ errors, principal }) => {
+    if (principal.actorKind === 'user') {
+      throw errors.FORBIDDEN();
+    }
+    return { reader: principal.actorId };
+  });
+  const refused = await call(handler, { context });
+  expect(refused).toMatchObject({ status: 403, body: { code: 'FORBIDDEN' } });
+  expect(handler).not.toHaveBeenCalled();
+  // A middleware that goes on answers what the handler threw.
+  const passes = defineMiddleware({ handler: (_context, next) => next({ reader: 'ana' }) });
+  const downstream = await call(
+    ({ errors }) => {
+      throw errors.NOTE_NOT_FOUND();
+    },
+    { middleware: passes }
+  );
+  expect(downstream.status).toBe(404);
+});
+
+it('refuses a middleware and a context that could do nothing', () => {
+  const handler = () => undefined as never;
+  // @ts-expect-error -- `erors` is misspelled.
+  expect(() => defineMiddleware({ erors: ['NOTE_LOCKED'], handler })).toThrow(
+    'defineMiddleware does not take erors. It takes errors, handler.'
+  );
+  expect(() => defineMiddleware({ errors: ['NOTE_LOCKED'] } as never)).toThrow(
+    'defineMiddleware needs a handler: defineMiddleware({ handler: (context, next) => next({ … }) }).'
+  );
+  expect(() => defineContext({ reader: 'ana' } as never)).toThrow(
+    'defineContext takes the function that prepares each call: defineContext(({ env }) => ({ … })).'
+  );
+});
+
+it('answers the error a folder middleware makes of what failed behind it', async () => {
+  const fails = vi.fn(async () => {
+    throw new Error('connection refused');
+  });
+  const translates = defineMiddleware({
+    async handler({ errors }, next) {
+      try {
+        return await next({});
+      } catch {
+        throw errors.UPSTREAM_UNAVAILABLE();
+      }
+    },
+  });
+  expect(await call(fails, { middleware: translates })).toMatchObject({
+    status: 503,
+    body: { code: 'UPSTREAM_UNAVAILABLE' },
+  });
+  expect(fails).toHaveBeenCalledOnce();
+});
+
+it('refuses a middleware that hides a failure, and one that does not wait, once the handler is done', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const hides = {
+    handler: async (_context: unknown, goOn: (fields: object) => Promise<unknown>) => {
+      await goOn({}).catch(() => undefined);
+    },
+  };
+  const hidden = await call(
+    () => {
+      throw new Error('connection refused');
+    },
+    { middleware: hides }
+  );
+  expect(hidden).toMatchObject({ status: 500, body: { code: 'INTERNAL_ERROR' } });
+  const done = vi.fn();
+  const hurries = {
+    handler: (_context: unknown, goOn: (fields: object) => Promise<unknown>) => {
+      void goOn({});
+    },
+  };
+  const hurried = await call(
+    async () => {
+      await delay(5);
+      done();
+      return { opened: true };
+    },
+    { middleware: hurries }
+  );
+  expect(hurried).toMatchObject({ status: 500, body: { code: 'INTERNAL_ERROR' } });
+  expect(done).toHaveBeenCalledOnce();
+});

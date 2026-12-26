@@ -1,0 +1,164 @@
+# Build a feature API first
+
+Every feature starts as one contract: a file that says what an operation takes, answers, requires and may refuse.
+Nube serves that contract to everyone who needs it. Nobody writes a second schema, client or permission check.
+
+| From one route file | You get                                                                       |
+| ------------------- | ----------------------------------------------------------------------------- |
+| Its path and method | `GET /api/v1/notes/{noteId}`, checked on the way in and out                   |
+| `mcp: 'get_note'`   | The tool agents call, with the same input, permissions and errors             |
+| `openapi: true`     | Its page in `/api/openapi.json` and `/api/llms.txt`, for other teams and SDKs |
+| Nothing more        | `api.notes.get({ noteId })`, typed, with cached queries for the web app       |
+
+## 1. Write the contract
+
+```sh
+vp exec nube gen route get '/v1/notes/$noteId' --tool get_note
+```
+
+The command writes the route, and `lib/notes.ts` with the resource's id and schema when no route has yet. It says where
+the contract is served:
+
+```text
+Wrote lib/notes.ts: the id and the schema its routes and tools share.
+Wrote routes/v1/notes/$noteId.get.ts. Its one contract serves:
+  HTTP  GET /api/v1/notes/{noteId}
+  MCP   get_note
+  App   api.notes.get({ noteId }), from #nube/client
+Write its description, input and output first, then the handler.
+```
+
+Fill the contract in before the handler, in the order a reader asks: what it does, who may call it, what it
+takes, what it answers and how it fails.
+
+```ts
+// routes/v1/notes/$noteId.get.ts
+import { defineHandler } from '@arbol-ai/nube';
+
+import { Scope } from '#auth';
+import { findNote, Note, NoteId } from '#lib/notes';
+
+export default defineHandler({
+  description: 'Read one note of the organization.',
+  permissions: [Scope.NOTES_READ],
+  openapi: true,
+  mcp: 'get_note',
+  input: { noteId: NoteId.schema },
+  output: Note,
+  errors: ['NOTE_NOT_FOUND'],
+  async handler({ input, auth, errors }) {
+    const note = await findNote(auth.organizationId, input.noteId);
+    if (!note) {
+      throw errors.NOTE_NOT_FOUND();
+    }
+    return note;
+  },
+});
+```
+
+The scope is named in [`auth.ts`](scopes.md), the error in `errors.ts`, and the resource's
+[schema and id](ids.md) in `lib/notes.ts`, which the list, create and update routes share. The path sets the
+operation's name. Follow the [API conventions](../../.agents/skills/nube/references/conventions.md) for paths,
+pagination and status codes.
+
+A caller who may read notes but not _this_ one is a [question of its own](access.md): add
+`access: { action: 'read', resource: 'note', id: 'noteId' }`.
+
+## 2. Check it before writing a screen
+
+```sh
+vp exec nube check
+vp dev
+```
+
+`nube check` refuses a contract nobody could use well, such as a field with no description, and names the file. The type
+check refuses a handler that answers a field `output` does not declare or throws an error `errors` does not list. Then
+call it with the development token of `.dev.vars`:
+
+```sh
+curl -H "authorization: Bearer $DEVELOPMENT_TOKEN" http://localhost:5173/api/v1/notes/note_1
+```
+
+## 3. Give it to agents
+
+`mcp: 'get_note'` already did. Reach for a tool of its own only when the task an agent has is not one a route
+answers, such as summarizing several records:
+
+```sh
+vp exec nube gen tool summarize-notes
+```
+
+`mcp/tools/summarize-notes.ts` calls the same functions of `lib/` as the routes do. See
+[Serve operations to agents](mcp.md).
+
+## 4. Use it from a page
+
+Create `app/routes/notes/$noteId.tsx`. While `vp dev` runs, the router fills a new empty file in and adds it to its
+tree. The page asks the generated client, never `fetch` with a path of its own:
+
+```tsx
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { createFileRoute } from '@tanstack/react-router';
+
+const NotePage = () => {
+  const { api } = Route.useRouteContext();
+  const { data: note } = useSuspenseQuery(api.notes.get.queryOptions(Route.useParams()));
+  return <h1>{note.title}</h1>;
+};
+
+export const Route = createFileRoute('/notes/$noteId')({
+  loader: ({ context: { api, queryClient }, params }) =>
+    queryClient.ensureQueryData(api.notes.get.queryOptions(params)),
+  component: NotePage,
+});
+```
+
+Change the contract and the page stops compiling where it no longer fits. The [web app guide](web-apps.md) covers
+forms, lists and where files go.
+
+## 5. Publish an SDK
+
+`openapi.json` is all a generator needs: standard OpenAPI 3.1, with the operation's name, its schemas, its errors and the
+scopes of each credential the service admits, and no extension a generator must know. With
+[Cloudflare Forge](https://github.com/cloudflare/forge), each operation is a method, `client.getNote({ noteId })`:
+
+```sh
+vp exec nube openapi
+npx @cloudflare/forge generate --input openapi.json --target ts --out sdk
+```
+
+Forge reads the `date` and `date-time` formats as `Temporal` values, which older browsers lack. Generate again when
+`openapi.json` changes, not on every deploy.
+
+A gateway that publishes several services as one API joins their documents: it prefixes each `operationId` with the
+service, `billing.getInvoice`, which a generator reads as `client.billing.getInvoice()`, and keeps one `oauth2` and one
+`apiKey` scheme with every service's scopes. Every Nube service writes them the same way, so the join needs no rule for
+one of them.
+
+## 6. Keep the contract honest
+
+- Commit `openapi.json` with `vp exec nube openapi`, and run it with `--check` in CI, so a change to a published
+  route shows in the review.
+- Add a field as optional. Rename or remove one in a new version of the path, `/v2/notes`.
+- Leave a route that changes its method or its path [answering where it was](#move-a-route).
+- A caller that cannot send your token, such as a payment provider, gets a file outside the version:
+  [`routes/hooks/payments.post.ts`](webhooks.md).
+- Put a rule every caller must meet in the contract or in `lib/`, never in a page or a tool alone.
+
+### Move a route
+
+Callers change later than you do. When a route changes its method or its path, leave a file at its former address that
+exports the one it became:
+
+```ts
+// routes/v1/notes/search.post.ts, now search.get.ts
+export { default } from './search.get';
+```
+
+Whoever still calls `POST /api/v1/notes/search` gets the same operation, with the same scope, effect and errors. Its input
+is read from where that method carries it, a JSON body here. OpenAPI, `llms.txt` and MCP name only the route it became, so
+nobody new starts with the former one.
+
+The operation keeps its own name, `getNotesSearch`, for every rule of yours at the former address too: in `verifier.ts`,
+`context.ts`, a middleware, `meter.ts` and the `dimensions` of `capture.ts`. Its log lines, spans and capture records name that
+address `getNotesSearchByPost`, which says whether anyone calls it still. When nobody does, delete the file.

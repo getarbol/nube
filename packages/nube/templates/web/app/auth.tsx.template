@@ -1,0 +1,11 @@
+/**
+ * Who uses the app: the only file of `app/` that knows the identity provider. This one has none: under `vp dev` everybody
+ * is the local developer, and a built app signs nobody in. To sign people in, call your provider's entry instead, with its
+ * settings: https://github.com/getarbol/nube/blob/main/docs/guides/web-apps.md#sign-people-in
+ */
+import { defineSession } from '@arbol-ai/nube/react';
+
+export const { Authenticated, getAccessToken, useSession } = defineSession({
+  // The token `nube init` wrote to `.env.development.local`, which Git ignores. No build carries it.
+  developmentToken: import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN,
+});
