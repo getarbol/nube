@@ -120,7 +120,7 @@ const checkSettings = (stated: Auth0AuthSettings): void => {
 };
 
 /**
- * What `defineAuth` takes in a `verifier.ts` whose callers sign in with Auth0. `tokens.issuer` in `nube.config.ts` is
+ * What `defineAuth` takes in an `auth.ts` whose callers sign in with Auth0. `tokens.issuer` in `nube.config.ts` is
  * the Auth0 domain, final slash included. In a shared package, name the environment in `defineAuth<E>`.
  *
  * @example

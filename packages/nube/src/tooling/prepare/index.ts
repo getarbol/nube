@@ -42,7 +42,7 @@ import {
   workerModule,
 } from './modules';
 import type { ApplicationModules } from './modules';
-import { cronExpression, exportsConst, queueConsumer, readProjectModule } from './source';
+import { cronExpression, exportsConst, exportsDefault, queueConsumer, readProjectModule } from './source';
 import type { QueueConsumer } from './source';
 
 /**
@@ -134,17 +134,8 @@ export interface PreparedProject {
   modules: Record<string, number>;
 }
 
-/** The root modules a project may have, each at most once: `errors.ts`, `verifier.ts`, … */
-export const ROOT_MODULES = [
-  'errors',
-  'verifier',
-  'context',
-  'capture',
-  'meter',
-  'auth',
-  'features',
-  'policy',
-];
+/** The root modules a project may have, each at most once: `errors.ts`, `auth.ts`, … */
+export const ROOT_MODULES = ['errors', 'auth', 'context', 'capture', 'meter', 'features', 'policy'];
 
 /** Whether the project is a web app. */
 const discoverWebApp = (root: string, project: ProjectOptions): boolean => {
@@ -167,13 +158,21 @@ const discoverWebApp = (root: string, project: ProjectOptions): boolean => {
 };
 
 /**
- * The optional modules that complete the application. `auth.ts` names the scopes that type `permissions`, and
- * `features.ts` the features that type `requires`.
+ * The optional modules that complete the application. `auth.ts` says who enters, by its default export, and names the scopes
+ * that type `permissions`; `features.ts` names the features that type `requires`.
  */
 const applicationModules = (root: string, project: ProjectOptions): ApplicationModules => {
   const found = Object.fromEntries(ROOT_MODULES.map((name) => [name, rootModule(root, name)]));
-  const { errors, verifier, context, capture, meter, auth, features, policy } = found;
-  const scopes = auth && exportsConst(root, join(root, auth), 'Scope') ? auth : undefined;
+  const { errors, context, capture, meter, features, policy } = found;
+  const former = rootModule(root, 'verifier');
+  if (former) {
+    throw new TypeError(
+      `${former} is not read: its default export goes in auth.ts, beside Scope. Move defineAuth there and delete ${former}.`
+    );
+  }
+  const file = found.auth;
+  const scopes = file && exportsConst(root, join(root, file), 'Scope') ? file : undefined;
+  const auth = file && exportsDefault(root, join(root, file)) ? file : undefined;
   if (features && !exportsConst(root, join(root, features), 'Feature')) {
     throw new TypeError(
       `${features} names the features an organization can have enabled: export const Feature = defineFeatures({ features, resolve }).`
@@ -184,12 +183,12 @@ const applicationModules = (root: string, project: ProjectOptions): ApplicationM
       'meter: { queue: true } in nube.config.ts delivers the usage meter.ts declares: add meter.ts with defineMeter.'
     );
   }
-  for (const module of [errors, verifier, context, capture, meter, features, policy]) {
+  for (const module of [errors, context, capture, meter, features, policy]) {
     if (module) {
       readProjectModule(root, join(root, module), 'config');
     }
   }
-  return { errors, verifier, context, capture, meter, scopes, features, policy };
+  return { errors, auth, context, capture, meter, scopes, features, policy };
 };
 
 /** Whether a module of `routes/` is a folder's middleware. */

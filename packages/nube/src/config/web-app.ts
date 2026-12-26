@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
+import { normalizePath, parseSync } from 'vite';
 import type { Plugin, PluginOption, Rolldown, Rollup } from 'vite';
 
 /** The packages every page runs on: they change with an update of the project, not with the app. */
@@ -263,6 +264,63 @@ const browserBuild = (): Plugin => {
   };
 };
 
+/** The names a top-level import or `const` gives a module, or none for a statement that must stay. */
+const localNames = (node: ReturnType<typeof parseSync>['program']['body'][number]): string[] => {
+  if (node.type === 'ImportDeclaration') {
+    return node.specifiers.map(({ local }) => local.name);
+  }
+  const names =
+    node.type === 'VariableDeclaration'
+      ? node.declarations.map(({ id }) => (id.type === 'Identifier' ? id.name : ''))
+      : [];
+  return names.includes('') ? [] : names;
+};
+
+/**
+ * `auth.ts` as a page reads it: its scopes, without its default export and what only that used. Who enters is decided
+ * in the Worker, and the identity provider's code would weigh more than the page.
+ */
+export const scopesOnly = (text: string): string => {
+  const { body } = parseSync('auth.ts', text).program;
+  let kept = text;
+  /** Empties a statement and keeps its lines, so every other one stays where its source says. */
+  const drop = ({ start, end }: { start: number; end: number }) => {
+    kept = kept.slice(0, start) + kept.slice(start, end).replaceAll(/[^\n]/g, ' ') + kept.slice(end);
+  };
+  for (const node of body) {
+    const passesOn =
+      node.type === 'ExportNamedDeclaration' &&
+      node.specifiers.length === 1 &&
+      node.specifiers.every(({ exported }) => exported.type === 'Identifier' && exported.name === 'default');
+    if (passesOn || node.type === 'ExportDefaultDeclaration') {
+      drop(node);
+    }
+  }
+  // From the last one up, since what a statement uses is declared before it.
+  for (const node of body.toReversed()) {
+    const names = localNames(node);
+    const rest = kept.slice(0, node.start) + kept.slice(node.end);
+    if (names.length > 0 && !names.some((name) => rest.split(/[^\w$]+/).includes(name))) {
+      drop(node);
+    }
+  }
+  return kept;
+};
+
+/** Gives the pages the scopes of `auth.ts` alone, in development and in a build. */
+const browserScopes = (): Plugin => {
+  let auth = '';
+  return {
+    name: 'nube:browser-scopes',
+    enforce: 'pre',
+    applyToEnvironment: ({ name }) => name === 'client',
+    configResolved({ root }) {
+      auth = normalizePath(join(root, 'auth.ts'));
+    },
+    transform: (code, id) => (id === auth ? { code: scopesOnly(code), map: null } : undefined),
+  };
+};
+
 /** Where TanStack Router reads the pages and writes their tree. */
 const ROUTER = {
   target: 'react',
@@ -290,5 +348,5 @@ export const writeRouteTree = async (root: string): Promise<void> => {
 export const webAppPlugins = (own: readonly Plugin[]): PluginOption[] => {
   const router = tanstackRouter(ROUTER);
   const bringsReact = own.some(({ name }) => name.startsWith('vite:react'));
-  return bringsReact ? [router, browserBuild()] : [router, react(), browserBuild()];
+  return [browserScopes(), router, ...(bringsReact ? [] : [react()]), browserBuild()];
 };

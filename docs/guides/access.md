@@ -35,7 +35,7 @@ Who signs callers in and who decides are two choices, and a project may make eac
 
 | I want to                                     | With WorkOS                                                                        | With Auth0                                                               | With Clerk                                   |
 | --------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------- |
-| Admit callers, in `verifier.ts`               | `workosAuth`, of `/workos`                                                         | `auth0Auth`, of `/auth0`                                                 | `clerkAuth`, of `/clerk`                     |
+| Admit callers, in `auth.ts`                   | `workosAuth`, of `/workos`                                                         | `auth0Auth`, of `/auth0`                                                 | `clerkAuth`, of `/clerk`                     |
 | Decide access to one resource, in `policy.ts` | `workosPolicy`, of `/workos`, which asks [WorkOS FGA](https://workos.com/docs/fga) | `auth0Policy`, of `/auth0`, which asks [Auth0 FGA](https://docs.fga.dev) | Clerk has no such service: use your own code |
 
 Your own code is an object with `{ evaluate, search }`, such as one that reads a table of grants.
@@ -486,7 +486,7 @@ writes the row: then there is no order to keep.
 ## Check it
 
 Test three callers: one with the role, one without it and one of another organization. When WorkOS decides, `createTestWorkos`
-holds what the test says and answers as WorkOS does, so your own `verifier.ts`, `policy.ts` and handlers run as in production:
+holds what the test says and answers as WorkOS does, so your own `auth.ts`, `policy.ts` and handlers run as in production:
 
 ```ts
 // tests/people.test.ts

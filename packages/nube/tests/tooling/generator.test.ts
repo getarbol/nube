@@ -298,6 +298,34 @@ describe('prepareProject', () => {
     expect(generated(plain, 'register.d.ts')).not.toContain('scopes:');
   });
 
+  it('admits callers by the default export of auth.ts, its own or one it passes on', () => {
+    const scope = "export const Scope = { NOTES_READ: 'notes:notes:read' };\n";
+    const root = notesProject();
+    const base = (text: string) => {
+      write(root, 'auth.ts', text);
+      prepareProject(root, 'production', options());
+      return generated(root, 'base.ts');
+    };
+    expect(base(scope)).not.toContain('defineAuth');
+    for (const entry of ['export default {};\n', "export { default } from '@acme/identity';\n"]) {
+      expect(base(scope + entry)).toContain('import auth from "../auth";');
+      expect(generated(root, 'base.ts')).toContain('...defineAuth(auth)');
+      expect(generated(root, 'register.d.ts')).toContain('scopes: typeof Scope;');
+    }
+    // It is part of the application, so it cannot import what is generated from it.
+    expect(() => base("import '#nube/app';\nexport default {};\n")).toThrow(
+      'generated-module cycle in auth.ts'
+    );
+  });
+
+  it('refuses the file that said who enters before, since a service would admit nobody by it', () => {
+    const root = notesProject();
+    write(root, 'verifier.ts', 'export default {};\n');
+    expect(() => prepareProject(root, 'production', options())).toThrow(
+      'verifier.ts is not read: its default export goes in auth.ts, beside Scope.'
+    );
+  });
+
   it('joins the Feature features.ts exports to the application and types requires by it', () => {
     const root = notesProject();
     write(

@@ -263,7 +263,7 @@ export interface HandlerOptions {
   actorKinds?: Exposure['actorKinds'];
   /**
    * What a caller may present, such as `['session']` for one only a person in your own web app may call: any credential
-   * when omitted. A caller of whom `verifier.ts` says none is refused.
+   * when omitted. A caller of whom `auth.ts` says none is refused.
    */
   credentials?: Exposure['credentials'];
   /** `true` publishes the route in the OpenAPI document and the Markdown references for agents. */
@@ -712,7 +712,7 @@ export type PreparedContext<T> = T extends ContextDeclaration<infer D, infer E> 
 export const isContextDeclaration = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && contexts.has(value);
 
-/** The token fields an application states in code, as `verifier.ts` declares them; the rest are configuration. */
+/** The token fields an application states in code, as `auth.ts` declares them; the rest are configuration. */
 export type AuthOptions<E = RegisteredEnv> = Pick<
   TokenPolicy<E>,
   | 'principal'
@@ -724,7 +724,7 @@ export type AuthOptions<E = RegisteredEnv> = Pick<
   | 'resourceMetadataUrl'
   | 'resources'
 >;
-/** The fields `verifier.ts` states: code. The issuer, its keys and the audience are configuration. */
+/** The fields `auth.ts` states: code. The issuer, its keys and the audience are configuration. */
 const AUTH_FIELDS: ReadonlySet<string> = new Set([
   'principal',
   'accessToken',
@@ -736,12 +736,12 @@ const AUTH_FIELDS: ReadonlySet<string> = new Set([
   'resources',
 ]);
 /**
- * What only this project's sign-in needs, in `verifier.ts`: `principal` reads the caller from a JWT's claims,
+ * What only this project's sign-in needs, in `auth.ts`: `principal` reads the caller from a JWT's claims,
  * `accessToken` verifies a whole one and `apiKey` checks a key.
  *
  * @see [docs/guides/authentication-and-scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#map-another-issuers-claims)
  * @example
- * // verifier.ts
+ * // auth.ts
  * export default defineAuth({
  *   principal(claims) {
  *     const caller = principalOf(claims);

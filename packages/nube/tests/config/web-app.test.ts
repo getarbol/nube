@@ -5,7 +5,13 @@
 import type { Plugin } from 'vite';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { admitInlineScripts, hashedFiles, immutableRules, webAppPlugins } from '../../src/config/web-app';
+import {
+  admitInlineScripts,
+  hashedFiles,
+  immutableRules,
+  scopesOnly,
+  webAppPlugins,
+} from '../../src/config/web-app';
 
 /** What Nube's plugin adds to one environment of a build. */
 const buildOf = (name: string, build: object = {}) => {
@@ -20,6 +26,38 @@ const buildOf = (name: string, build: object = {}) => {
     | { build: { assetsInlineLimit?: (file: string) => boolean | undefined; rolldownOptions?: object } }
     | undefined;
 };
+
+it('gives a page the scopes of auth.ts, without who enters nor what only that used', () => {
+  const text = [
+    "import { defineAuth, defineScopes } from '@arbol-ai/nube';",
+    "import { workosAuth } from '@arbol-ai/nube/workos';",
+    "const ISSUER = 'https://login.example.test';",
+    'const settings = { issuer: ISSUER };',
+    "const SERVICE = 'notes';",
+    "export const Scope = defineScopes(SERVICE, { notes: ['read'] });",
+    'export default defineAuth(',
+    '  workosAuth(() => settings)',
+    ');',
+    'export const LAST = SERVICE;',
+  ].join('\n');
+  const kept = scopesOnly(text).split('\n');
+  // Each line that stays is where it was, as its source map says.
+  expect(kept.map((line) => line.trim())).toEqual([
+    "import { defineAuth, defineScopes } from '@arbol-ai/nube';",
+    '',
+    '',
+    '',
+    "const SERVICE = 'notes';",
+    "export const Scope = defineScopes(SERVICE, { notes: ['read'] });",
+    '',
+    '',
+    '',
+    'export const LAST = SERVICE;',
+  ]);
+  const alone = "import './setup';\nexport const Scope = {};\n";
+  expect(scopesOnly(alone)).toBe(alone);
+  expect(scopesOnly(`${alone}export { default } from '@acme/identity';`).trimEnd()).toBe(alone.trimEnd());
+});
 
 it('gives each file of the build its own rule, never one a missing file would match', () => {
   expect(immutableRules('/*\n  X-Frame-Options: DENY\n', ['assets/index-a1.js', 'assets/index-b2.css'])).toBe(

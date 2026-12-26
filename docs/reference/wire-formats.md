@@ -71,7 +71,7 @@ client say the same. Choose it before the first client is installed: one generat
 `/api/openapi.json` and `/api/openapi.yaml` describe the routes that say `openapi: true`, and answer
 `404` when none does. The OpenAPI
 document declares the credentials the service admits: `oauth2` (`tokens.issuer`), whose
-`flows.authorizationCode.scopes` describes every scope, `apiKey` (an `apiKey` in `verifier.ts`), or `bearer` when it has
+`flows.authorizationCode.scopes` describes every scope, `apiKey` (an `apiKey` in `auth.ts`), or `bearer` when it has
 neither. Each operation's `security` has one alternative for each, with the scopes it requires. A
 single error code references a reusable response. Multiple codes for a status use `oneOf`.
 
@@ -82,13 +82,13 @@ documents under `.nube/` with `permissions.md`, the scopes each operation requir
 
 ## Discovery
 
-| Path                                        | Standard                          | Served                                             |
-| ------------------------------------------- | --------------------------------- | -------------------------------------------------- |
-| `/.well-known/oauth-protected-resource`     | RFC 9728                          | Unless `verifier.ts` lists `resources`; `/mcp` too |
-| `/.well-known/oauth-protected-resource/api` | RFC 9728                          | When Nube verifies the API's tokens                |
-| `/mcp/server-card`                          | MCP Server Card (SEP-2127)        | With MCP; `discovery.serverCard: false` stops      |
-| `/oauth/client.json`                        | OAuth Client ID Metadata Document | In a web app; `discovery.oauthClient: false`       |
-| `/api/llms.txt`, `/api/operations/<id>.md`  | Markdown references for agents    | `discovery.llmsTxt: false` stops                   |
+| Path                                        | Standard                          | Served                                         |
+| ------------------------------------------- | --------------------------------- | ---------------------------------------------- |
+| `/.well-known/oauth-protected-resource`     | RFC 9728                          | Unless `auth.ts` lists `resources`; `/mcp` too |
+| `/.well-known/oauth-protected-resource/api` | RFC 9728                          | When Nube verifies the API's tokens            |
+| `/mcp/server-card`                          | MCP Server Card (SEP-2127)        | With MCP; `discovery.serverCard: false` stops  |
+| `/oauth/client.json`                        | OAuth Client ID Metadata Document | In a web app; `discovery.oauthClient: false`   |
+| `/api/llms.txt`, `/api/operations/<id>.md`  | Markdown references for agents    | `discovery.llmsTxt: false` stops               |
 
 Every one is public. The metadata, the Server Card and the client document are readable from any origin;
 the Markdown references are not. The Server Card and the client document carry

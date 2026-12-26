@@ -1,6 +1,6 @@
 /**
  * The projects of the access guide, from the request of a person to WorkOS and back: created, shared, moved and deleted
- * through the API, with the project's own `verifier.ts` and `policy.ts`. Only WorkOS and the table are invented.
+ * through the API, with the project's own `auth.ts` and `policy.ts`. Only WorkOS and the table are invented.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 

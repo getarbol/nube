@@ -1,7 +1,7 @@
 import type { AccessHolder } from '../core/execution/access-check';
 /**
  * WorkOS for a project's tests: an organization, its callers, its accounts and what Fine-Grained Authorization
- * decides. The project's own `verifier.ts` and `policy.ts` read signed tokens; only what WorkOS holds is invented.
+ * decides. The project's own `auth.ts` and `policy.ts` read signed tokens; only what WorkOS holds is invented.
  */
 import type { ResourceName } from '../core/execution/policy';
 import type { Claims } from '../core/identity/principal';
@@ -18,7 +18,7 @@ const API = 'https://api.workos.com';
 /** The person at the web app, who allowed an application and has a key of their own, and a machine of the organization. */
 const PERSON = 'user_TEST';
 const MACHINE = 'client_ROBOT';
-/** The web app they sign in to, for a `verifier.ts` that reads which one of the environment. */
+/** The web app they sign in to, for an `auth.ts` that reads which one of the environment. */
 const WEB_APP = 'client_APP';
 
 /** How many records a page holds when nobody says how many. */
@@ -59,7 +59,7 @@ export interface TestWorkosOptions {
    */
   organizationId?: string;
   /**
-   * The application the person allowed, for a `verifier.ts` that lists some in `connect.clients`, or in `introspection` with
+   * The application the person allowed, for an `auth.ts` that lists some in `connect.clients`, or in `introspection` with
    * the secret of `env`.
    *
    * @default 'client_TEST'
@@ -71,7 +71,7 @@ export interface TestWorkosOptions {
    */
   audience?: string;
   /**
-   * The `sessions` of a `verifier.ts` that writes them itself. Left out, those that `env` names, for one that reads them
+   * The `sessions` of an `auth.ts` that writes them itself. Left out, those that `env` names, for one that reads them
    * there. People sign in to the first of `clients`.
    */
   sessions?: NonNullable<WorkosAuthSettings['sessions']>;
@@ -127,7 +127,7 @@ const sentIn = async (request: Request): Promise<Readonly<Record<string, string>
 };
 
 /**
- * Stands in for WorkOS in a test of a project whose callers sign in there. The project's own `verifier.ts` and `policy.ts`
+ * Stands in for WorkOS in a test of a project whose callers sign in there. The project's own `auth.ts` and `policy.ts`
  * decide, as in production, so its `createTestHandler` takes no `verify`.
  *
  * @example
@@ -272,7 +272,7 @@ export const createTestWorkos = ({
     /** The organization every caller acts in, unless the test says another. */
     organizationId,
     /**
-     * What `verifier.ts` and `policy.ts` read of the environment, by the names of the guide. WorkOS answers 401 to any other
+     * What `auth.ts` and `policy.ts` read of the environment, by the names of the guide. WorkOS answers 401 to any other
      * key or secret. Add the bindings the operation reads: `{ ...workos.env, DB }`.
      */
     env,

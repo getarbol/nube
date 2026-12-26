@@ -21,10 +21,9 @@ notebook/
   README.md                    purpose, usage, configuration and verification
   docs/                        access policy, protocols and operating procedures
   context.ts                   resources common to admitted operations
-  auth.ts                      scope names shared by routes, imported as #auth
+  auth.ts                      who enters (defineAuth, its default export) and the scope names routes import as #auth
   features.ts                  optional features an organization enables (defineFeatures), imported as #features
   policy.ts                    optional resources whose access is decided one by one, their roles, and who decides (definePolicy)
-  verifier.ts                  optional claim mapping or another credential (defineAuth)
   errors.ts                    domain codes and translations
   database/                    schema.ts, relations.ts, index.ts and migrations if used
   lib/
@@ -68,7 +67,7 @@ Do not add a dashboard, a login page or an HTTP admin endpoint to demonstrate a 
 
 Keep `public/` for static files. Add `capture.ts` only for an authorized destination.
 Use `#auth`, `#features`, `#lib/*` and `#nube/*` for the project's scope names, features,
-domain and generated modules. The framework does not read `auth.ts`; it joins `features.ts`'s
+domain and generated modules. Nube joins the default export of `auth.ts` and `features.ts`'s
 `Feature` to the application. Commit the sources and lockfile.
 Ignore `.nube/`, `.cloudflare/`, `.dev.vars*` and `.env*`. The web starter tracks
 `app/routeTree.gen.ts`, which the router plugin rewrites. A `.dev` module joins local

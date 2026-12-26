@@ -1,6 +1,6 @@
 /**
  * Clerk for a project's tests: an organization, a person, an application they allowed and an API key. The project's
- * own `verifier.ts` reads signed tokens; only what Clerk holds is invented.
+ * own `auth.ts` reads signed tokens; only what Clerk holds is invented.
  */
 import { decodeJwt } from 'jose';
 
@@ -40,7 +40,7 @@ export interface TestClerkOptions {
    */
   organizationId?: string;
   /**
-   * The application the person allowed, for a `verifier.ts` that lists some in `connect.clients`.
+   * The application the person allowed, for an `auth.ts` that lists some in `connect.clients`.
    *
    * @default 'client_TEST'
    */
@@ -82,7 +82,7 @@ const consentOf = (token: string): object | null => {
 };
 
 /**
- * Stands in for Clerk in a test of a project whose callers sign in there. The project's own `verifier.ts` decides whom it
+ * Stands in for Clerk in a test of a project whose callers sign in there. The project's own `auth.ts` decides whom it
  * admits, so its `createTestHandler` takes no `verify`.
  *
  * @see [docs/guides/clerk.md](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md)
@@ -153,7 +153,7 @@ export const createTestClerk = ({
   return {
     /** The organization every caller acts in. */
     organizationId,
-    /** What `verifier.ts` reads of the environment. Add the bindings the operation reads: `{ ...clerk.env, DB }`. */
+    /** What `auth.ts` reads of the environment. Add the bindings the operation reads: `{ ...clerk.env, DB }`. */
     env: {
       /** The secret key of the instance `issuer` is: Clerk's API answers 401 to any other. */
       CLERK_SECRET_KEY: secretKey,

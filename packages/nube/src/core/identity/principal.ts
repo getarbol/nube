@@ -50,7 +50,7 @@ export const usableCredentials = ({
   credentials.filter((credential) => actorKinds.some((kind) => PRESENTED[kind].includes(credential)));
 /**
  * What a verified token grants: the caller, its scopes, the client it was issued to and, when it is known, what was
- * presented. A `principal` or `apiKey` of `verifier.ts` returns this.
+ * presented. A `principal` or `apiKey` of `auth.ts` returns this.
  */
 export const TokenPrincipal = Type.Object(
   {
@@ -61,7 +61,7 @@ export const TokenPrincipal = Type.Object(
   },
   { additionalProperties: false }
 );
-/** What a verified credential grants: who calls and the scopes it holds, which `verifier.ts` answers. */
+/** What a verified credential grants: who calls and the scopes it holds, which `auth.ts` answers. */
 export type TokenPrincipal = {
   /** The id of who calls, as the issuer names it: a person's or a service's. */
   actorId: string;
@@ -83,7 +83,7 @@ export type TokenPrincipal = {
 export type Claims = Readonly<Record<string, unknown>>;
 /**
  * An admitted caller: its principal and the claims handlers read, those of a token the issuer signed or the ones an
- * `apiKey` or `accessToken` of `verifier.ts` answers with it.
+ * `apiKey` or `accessToken` of `auth.ts` answers with it.
  */
 export type Admitted = TokenPrincipal & {
   /** What a handler reads as `claims`, and `features.ts` and `policy.ts` decide by; empty for a caller without them. */

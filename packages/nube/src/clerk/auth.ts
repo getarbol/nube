@@ -269,7 +269,7 @@ const secretKeyOf = async (secret: Secret, issuer: string): Promise<string> => {
 };
 
 /**
- * What `defineAuth` takes in a `verifier.ts` whose callers sign in with Clerk. `tokens.issuer` in `nube.config.ts` is
+ * What `defineAuth` takes in an `auth.ts` whose callers sign in with Clerk. `tokens.issuer` in `nube.config.ts` is
  * the instance's Frontend API URL. In a shared package, name the environment in `defineAuth<E>`.
  *
  * @see [docs/guides/clerk.md](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md)

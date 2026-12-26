@@ -1,4 +1,4 @@
-/** Opaque bearer keys for verifier.ts. Nube routes issuer JWTs through its own verification path. */
+/** Opaque bearer keys for auth.ts. Nube routes issuer JWTs through its own verification path. */
 import type { RegisteredEnv } from '../core/application/handler';
 import { DEFAULT_CACHE_TTL_MS, checkCacheTtl, createGrantCache } from '../core/identity/grant-cache';
 import { isRefused } from '../core/identity/principal';
@@ -28,12 +28,12 @@ export interface ApiKeyOptions<E> {
 }
 
 /**
- * The `apiKey` of a `verifier.ts`, over a function that says whose key it is. It keeps a grant for a while, never a
+ * The `apiKey` of an `auth.ts`, over a function that says whose key it is. It keeps a grant for a while, never a
  * refusal, under a digest of the key.
  *
  * @see [docs/guides/authentication-and-scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#admit-an-api-key)
  * @example
- * // verifier.ts
+ * // auth.ts
  * export default defineAuth({ apiKey: apiKey({ prefix: 'sk_', verify: (key, env) => findKey(env.DATABASE, key) }) });
  */
 export const apiKey = <E = RegisteredEnv>({

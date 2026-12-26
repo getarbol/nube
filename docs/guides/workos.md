@@ -101,7 +101,7 @@ lists. Run it once for each environment, with that one's key.
 ## Admit callers
 
 ```ts
-// verifier.ts
+// auth.ts
 import { defineAuth } from '@arbol-ai/nube';
 import { workosAuth } from '@arbol-ai/nube/workos';
 
@@ -304,7 +304,7 @@ an organization have no membership, and no role on a project either: give them s
 
 ## Test it
 
-`createTestWorkos` stands in for your environment, so a test proves whom your own `verifier.ts` admits, without a network or an account:
+`createTestWorkos` stands in for your environment, so a test proves whom your own `auth.ts` admits, without a network or an account:
 
 ```ts
 // tests/callers.test.ts
@@ -345,7 +345,7 @@ it.each([
 ```
 
 - **`permissions`** are the scopes that all five have. With `[]`, each is a caller who may do nothing.
-- **`workos.env`** holds the five names of `nube.config.ts` above. When your `verifier.ts` reads others, the test says which is which:
+- **`workos.env`** holds the five names of `nube.config.ts` above. When your `auth.ts` reads others, the test says which is which:
   `{ ...workos.env, AUTH_API_KEY: workos.env.WORKOS_API_KEY }`.
 - **Somebody else** is `workos.sessionOf('user_EVA', { organizationId: 'org_OTHER' })`, a session of another customer, who must not read the
   first one's notes. `role` gives them a role of `roles` in the whole organization.
@@ -369,7 +369,7 @@ WorkOS's own:
 | `org_id`                                         | The person signed in, or allowed the application, without an organization                                                                                                                                                             | Make them a member of one, and have them sign in again                                                                                  |
 | `membership`                                     | The person is no longer an active member of the organization                                                                                                                                                                          | Add them again, if they should be                                                                                                       |
 | `revoked`                                        | The consent was withdrawn, or WorkOS does not know the key or the machine's application. Also a client with a secret                                                                                                                  | Connect again, or create another key. For such a client, turn on Client ID Metadata Document                                            |
-| `connect`                                        | `verifier.ts` leaves out `connect`                                                                                                                                                                                                    | State it, if applications that people allow should be admitted                                                                          |
+| `connect`                                        | `auth.ts` leaves out `connect`                                                                                                                                                                                                        | State it, if applications that people allow should be admitted                                                                          |
 | `owner`                                          | The API key is an agent's, or of a person in no organization                                                                                                                                                                          | Create it for the organization, or for a member                                                                                         |
 | `own_key`                                        | Somebody sent the Worker's own API key as theirs                                                                                                                                                                                      | Replace that key: it opens all of your environment                                                                                      |
 | `opaque`                                         | It is neither a JWT nor written as a key is. It was never sent to WorkOS                                                                                                                                                              | Send one of those                                                                                                                       |

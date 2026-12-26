@@ -21,6 +21,20 @@ Breaking:
 - A web client that an earlier version generated takes a problem without `title` for `INTERNAL_ERROR`. A service publishes its page and its API together, so only a page
   that was open during the release meets it, until it is reloaded.
 
+### One `auth.ts`
+
+`auth.ts` says who enters and what a scope opens. `Scope` and `roles` are its named exports, as before, and what `verifier.ts` exported by default is now its default export:
+
+```ts
+export const Scope = defineScopes('notebook', { notes: ['read'] });
+
+export default defineAuth(workosAuth((env) => ({ apiKey: env.WORKOS_API_KEY })));
+```
+
+A page that imports `Scope` from `#auth` gets the scopes alone: the browser never downloads who enters, nor the identity provider's code.
+
+Breaking: `verifier.ts` is not read, and the build refuses it instead of admitting nobody. Move its default export to `auth.ts`, delete it and take it out of `tsconfig.json`.
+
 ### Examples
 
 [`examples/`](examples/README.md) is two services of a clinic: `payer`, an integration that stores nothing, and `clinic`, a health record in FHIR with each piece of Cloudflare once.

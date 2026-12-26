@@ -115,16 +115,15 @@ A project with `index.html` at its root is a [web app](../guides/web-apps.md). I
 
 The code that completes the configuration lives in modules at the project's root, each optional:
 
-| Module        | What it declares                                                                      |
-| ------------- | ------------------------------------------------------------------------------------- |
-| `auth.ts`     | The `Scope` enum, which types every route's `permissions`                             |
-| `features.ts` | The `Feature` enum, which types every route's `requires`                              |
-| `policy.ts`   | The resources access is decided on one by one, and [who decides](../guides/access.md) |
-| `errors.ts`   | The project's domain errors                                                           |
-| `verifier.ts` | A `principal` for an issuer's claims, an `apiKey` for keys                            |
-| `context.ts`  | What every handler receives besides its input                                         |
-| `capture.ts`  | Where call records go                                                                 |
-| `meter.ts`    | The usage each billable call is, and where it is sent                                 |
+| Module        | What it declares                                                                                                |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| `auth.ts`     | Who enters, its default export with `defineAuth`, and the `Scope` enum, which types every route's `permissions` |
+| `features.ts` | The `Feature` enum, which types every route's `requires`                                                        |
+| `policy.ts`   | The resources access is decided on one by one, and [who decides](../guides/access.md)                           |
+| `errors.ts`   | The project's domain errors                                                                                     |
+| `context.ts`  | What every handler receives besides its input                                                                   |
+| `capture.ts`  | Where call records go                                                                                           |
+| `meter.ts`    | The usage each billable call is, and where it is sent                                                           |
 
 `vp dev` prepares the project again when one of them is added or removed. The issuer is public
 configuration. Never commit a secret or a token.

@@ -91,7 +91,7 @@ const policy = definePolicy({
   provider: workosPolicy<Env>(({ WORKOS_API_KEY }) => ({ apiKey: WORKOS_API_KEY })) as PolicyProvider,
 });
 
-/** The project, with the issuer its `nube.config.ts` names and the settings of its `verifier.ts`. */
+/** The project, with the issuer its `nube.config.ts` names and the settings of its `auth.ts`. */
 const applicationOf = (
   settings: (env: Env) => WorkosAuthSettings,
   { issuer = ISSUER, isPreview = false } = {}
@@ -116,7 +116,7 @@ const applicationOf = (
     )
     .build();
 };
-/** The `verifier.ts` of the guide, which reads each name of the environment. */
+/** The `auth.ts` of the guide, which reads each name of the environment. */
 const settingsOf = (env: Env): WorkosAuthSettings => ({
   apiKey: env.WORKOS_API_KEY,
   sessions: { issuer: env.WORKOS_SESSION_ISSUER, clients: [env.WORKOS_CLIENT_ID] },
@@ -241,7 +241,7 @@ describe('the callers of createTestWorkos', () => {
     });
   });
 
-  it('signs the sessions of a verifier.ts that names them itself', async () => {
+  it('signs the sessions of a auth.ts that names them itself', async () => {
     // An authentication domain of the project, whose keys stay at WorkOS.
     const sessions = {
       issuer: 'https://login.example.test/user_management/client_environment',

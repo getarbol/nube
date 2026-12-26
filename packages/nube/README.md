@@ -8,11 +8,11 @@ handler, each one file that runs as it is.
 Authentication is standard OAuth 2.0: set `tokens: { issuer }` in `nube.config.ts` to the
 authorization server that signs your access tokens, and the Worker verifies each one
 against the keys that issuer publishes. Any OAuth 2.0 or OpenID Connect provider works,
-and none is bundled. For an API key or an opaque token, export `defineAuth({ apiKey })`
-from `verifier.ts`. Each operation under `routes/` supplies OpenAPI, typed browser calls
+and none is bundled. For an API key or an opaque token, make `defineAuth({ apiKey })`
+the default export of `auth.ts`. Each operation under `routes/` supplies OpenAPI, typed browser calls
 and optional MCP tools.
 
-Name the project's scopes once in `auth.ts` with `defineScopes`, and declare
+Name the project's scopes once in the same file with `defineScopes`, and declare
 `permissions: [Scope.NOTES_READ]` with the scopes the token must grant. Add
 `mcp: 'get_note'` to expose the same route as a tool. Use `defineTool({ ... })` in
 `mcp/tools/` for a standalone tool. Inspect both with `vp exec nube check --json`.

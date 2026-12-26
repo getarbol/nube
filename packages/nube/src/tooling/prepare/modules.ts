@@ -8,7 +8,8 @@ import { generatedModule, objectLiteral, relativeModule, withoutExtension } from
 /** The root modules that complete the application, by what each one is, as paths from the project's root. */
 export interface ApplicationModules {
   errors: string | undefined;
-  verifier: string | undefined;
+  /** `auth.ts`, when it has a default export: who enters. */
+  auth: string | undefined;
   context: string | undefined;
   capture: string | undefined;
   meter: string | undefined;
@@ -110,10 +111,10 @@ export const baseModule = (
   modules: ApplicationModules,
   describesMcp: boolean
 ): string => {
-  const { errors, verifier, context, capture, meter, features, policy } = modules;
+  const { errors, auth, context, capture, meter, features, policy } = modules;
   const fromNube = [
     ...when(policy, 'definePolicy'),
-    ...when(verifier, 'defineAuth'),
+    ...when(auth, 'defineAuth'),
     'nube',
     ...when(!errors, 'standardErrors'),
   ];
@@ -123,7 +124,7 @@ export const baseModule = (
     : 'meter: defineMeter(meter)';
   const fields = [
     '...application',
-    ...when(verifier, 'tokens: { ...application.tokens, ...defineAuth(verifier) }'),
+    ...when(auth, 'tokens: { ...application.tokens, ...defineAuth(auth) }'),
     errors ? 'errors' : 'errors: standardErrors',
     ...when(describesMcp, application.mcp ? 'mcp: { ...mcp, ...application.mcp }' : 'mcp'),
     ...when(capture, 'capture: defineCapture(capture)'),
@@ -141,7 +142,7 @@ export const baseModule = (
       "import { application } from './config';",
       ...when(describesMcp, "import { mcp } from './mcp';"),
       ...importing('errors', errors),
-      ...importing('verifier', verifier),
+      ...importing('auth', auth),
       ...importing('context', context),
       ...importing('capture', capture),
       ...importing('meter', meter),

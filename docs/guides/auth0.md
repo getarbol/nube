@@ -68,7 +68,7 @@ app's settings. A Preview's address is new each time: sign in at an environment 
 ## Admit callers
 
 ```ts
-// verifier.ts
+// auth.ts
 import { defineAuth } from '@arbol-ai/nube';
 import { auth0Auth } from '@arbol-ai/nube/auth0';
 
@@ -218,7 +218,7 @@ exports.onExecuteCredentialsExchange = async (event, api) => {
 Then read it where the token names none:
 
 ```ts
-// verifier.ts
+// auth.ts
 import { defineAuth } from '@arbol-ai/nube';
 import { auth0Auth } from '@arbol-ai/nube/auth0';
 
@@ -239,7 +239,7 @@ product and an account of its own. [Decide with Auth0 FGA](access.md#decide-with
 
 ## Test it
 
-`createTestAuth0` stands in for your tenant, so a test proves whom your own `verifier.ts` admits, without a network or an account:
+`createTestAuth0` stands in for your tenant, so a test proves whom your own `auth.ts` admits, without a network or an account:
 
 ```ts
 // tests/callers.test.ts
@@ -280,9 +280,9 @@ it.each([
 - **`permissions`** are the scopes that all three have. With `[]`, each is a caller who may do nothing.
 - **`auth0.sessionOf('auth0|ANA')`** is the session of anybody else. Its second argument gives them other `permissions`, or another
   `organizationId`, such as `org_OTHER`, who must not read the first one's notes.
-- **`namesOrganization: false`** is for a `verifier.ts` that states `organizationId`: no token names one. State the same
+- **`namesOrganization: false`** is for an `auth.ts` that states `organizationId`: no token names one. State the same
   `organizationId` in the test.
-- **`clientId`** names the application, for a `verifier.ts` that lists some in `connect.clients`. **`audience`** names what it may
+- **`clientId`** names the application, for an `auth.ts` that lists some in `connect.clients`. **`audience`** names what it may
   call, such as `${origin}/mcp`: a token opens one of the two.
 - **`roles`**, `auth0.register` and `auth0.grant` say what each person may open, when `policy.ts` asks Auth0 FGA. See
   [Check it](access.md#check-it).
@@ -308,7 +308,7 @@ Auth0's own:
 | `sub`, `gty`, `sub_profile` | A visitor, an AI agent or a guest of one                                                                  | Nothing: they are not callers of this service                                                                                  |
 | `act`                       | Somebody else, such as an AI agent, acts in the person's place                                            | Nothing: only the person may                                                                                                   |
 | `cnf`                       | The token is bound to a key                                                                               | Leave the API's [sender constraining](https://auth0.com/docs/secure/sender-constraining/configure-sender-constraining) at none |
-| `caller`                    | A setting is wrong, and the log says which                                                                | Correct it in `verifier.ts`, or give the environment its variable                                                              |
+| `caller`                    | A setting is wrong, and the log says which                                                                | Correct it in `auth.ts`, or give the environment its variable                                                                  |
 
 A 403 with the reason `scope` is a role without the permission, a consent without the scope, or an API without **Add Permissions in the
 Access Token**, whose tokens grant a person nothing.

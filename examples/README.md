@@ -39,7 +39,7 @@ CI does this on every pull request. A branch also gets a [Preview](../docs/guide
 | A lookup that is also an MCP tool               | [`affiliations/lookup.get.ts`](payer/routes/v1/affiliations/lookup.get.ts)                            |
 | A list of what a payer authorized               | [`authorizations/index.get.ts`](payer/routes/v1/authorizations/index.get.ts)                          |
 | A payer's words in the names every payer shares | [`lib/answers.ts`](payer/lib/answers.ts), with [`payerMapping`](../docs/guides/payers.md#map-a-payer) |
-| An API key, on the API and on MCP               | [`verifier.ts`](payer/verifier.ts)                                                                    |
+| An API key, on the API and on MCP               | [`auth.ts`](payer/auth.ts)                                                                            |
 | A Preview that takes everything as production   | [`nube.config.ts`](payer/nube.config.ts)                                                              |
 
 ## A health record
