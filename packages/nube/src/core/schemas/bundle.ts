@@ -5,6 +5,7 @@
 import { StringKey } from 'typebox';
 
 import { isRecord } from '../internal/checks';
+import { standardValues } from './choices';
 
 /** A JSON Schema node, as a reader of a published schema sees it. */
 export type JsonSchema = Record<string, unknown>;
@@ -190,8 +191,8 @@ const standardTuple = (node: JsonSchema): JsonSchema => {
 type Published = Readonly<Record<'schema' | 'names', Map<object, unknown>>>;
 
 /**
- * A copy of a schema or a document as its readers get it: without the `secret` keyword, and each map and tuple as the standard
- * writes one. `named` is whether the keys are the names of schemas, one of which may be `secret`. An object used in several places
+ * A copy of a schema or a document as its readers get it: without the `secret` keyword, and each map, tuple and list of values as
+ * the standard writes one. `named` is whether the keys are the names of schemas, one of which may be `secret`. An object used in several places
  * is copied once and shared, as it was: a FHIR resource holds the same few types hundreds of times.
  */
 const published = (
@@ -213,7 +214,7 @@ const published = (
   const copy = named
     ? Object.fromEntries(Object.entries(node).map(([name, schema]) => [name, published(schema, known)]))
     : Object.fromEntries(
-        Object.entries(standardTuple(standardMap(node)))
+        Object.entries(standardValues(standardTuple(standardMap(node))))
           .filter(([key, held]) => !(key === 'secret' && held === true))
           .map(([key, held]) => [
             key,

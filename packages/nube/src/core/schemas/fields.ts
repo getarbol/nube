@@ -86,6 +86,16 @@ export const Timestamp = Type.String({
 /** An instant in RFC 3339 format, in UTC. */
 export type Timestamp = Static<typeof Timestamp>;
 
+/** A day of the calendar, as `YYYY-MM-DD`, with no time and no time zone, named `Day`. */
+export const Day = Type.String({
+  $id: 'Day',
+  format: 'date',
+  description: 'A day, as YYYY-MM-DD.',
+  examples: ['2026-01-31'],
+});
+/** A day of the calendar, as `YYYY-MM-DD`. */
+export type Day = Static<typeof Day>;
+
 /** A BCP 47 language tag such as `es` or `es-CO`, named `LanguageTag`. */
 export const LanguageTag = Type.String({
   $id: 'LanguageTag',

@@ -21,6 +21,7 @@ export { List, ListQuery, ListLimit, listOf, listRange, sliceList } from '../cor
 export { Lookup, ReportedField, ReportedTable } from '../core/schemas/lookup';
 export type { TLookup } from '../core/schemas/lookup';
 export {
+  Day,
   Deleted,
   EmailAddress,
   EmptyInput,
@@ -39,6 +40,14 @@ export {
   Uuid,
 } from '../core/schemas/fields';
 export type { TDeleted } from '../core/schemas/fields';
+export {
+  Conversation,
+  FilePart,
+  Message,
+  MessagePart,
+  MessageRole,
+  TextPart,
+} from '../core/schemas/messages';
 export type {
   ListIdSchema,
   ListOrder,

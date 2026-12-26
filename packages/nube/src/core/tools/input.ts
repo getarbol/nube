@@ -14,6 +14,7 @@ import {
   walkSchema,
 } from '../schemas/bundle';
 import type { JsonSchema } from '../schemas/bundle';
+import { sharedType, standardValues } from '../schemas/choices';
 import { wireInput } from '../schemas/input';
 
 /** A tool's `inputSchema`: an object at the root, as MCP requires. */
@@ -37,52 +38,18 @@ const SHAPES = ['type', 'enum', 'const', '$ref', 'anyOf', 'oneOf', 'allOf', 'not
 /** Each operation input's listing, built once: an application's operations never change. */
 const listings = new WeakMap<TSchema, ToolInputSchema>();
 
-/** The JSON type every value of a list has, when they share one. */
-const sharedType = (literals: readonly unknown[]): string | undefined => {
-  const types = new Set(literals.map((literal) => (literal === null ? 'null' : typeof literal)));
-  const [type] = types;
-  return types.size === 1 && (type === 'string' || type === 'number' || type === 'boolean' || type === 'null')
-    ? type
-    : undefined;
-};
-
-/** Whether a schema is a list of literals of one stated type and nothing else. */
-const bareEnum = (schema: unknown): schema is JsonSchema & { type: string; enum: unknown[] } =>
-  isRecord(schema) &&
-  typeof schema.type === 'string' &&
-  Array.isArray(schema.enum) &&
-  Object.keys(schema).every((key) => key === 'enum' || key === 'type');
-
-/** A node as hosts read it best, admitting the same values. */
+/** A node as hosts read it best, admitting the same values: one literal is a list of one, and an object names its fields. */
 const listedNode = (node: JsonSchema): JsonSchema => {
-  const { const: literal, ...unlabelled } = node;
-  const literalType = 'const' in node && node.enum === undefined ? sharedType([literal]) : undefined;
-  const stated: JsonSchema = literalType === undefined ? node : { ...unlabelled, enum: [literal] };
-  const valuesType =
-    Array.isArray(stated.enum) && stated.enum.length && stated.type === undefined
-      ? sharedType(stated.enum)
-      : undefined;
-  const typed: JsonSchema = valuesType === undefined ? stated : { type: valuesType, ...stated };
-  const { anyOf, ...rest } = typed;
-  const [first] = Array.isArray(anyOf) ? anyOf : [];
-  if (
-    Array.isArray(anyOf) &&
-    anyOf.length > 1 &&
-    anyOf.every(bareEnum) &&
-    bareEnum(first) &&
-    anyOf.every((member) => member.type === first.type) &&
-    rest.enum === undefined &&
-    (rest.type === undefined || rest.type === first.type)
-  ) {
-    const allowed = [...new Set(anyOf.flatMap((member) => member.enum))];
-    return { ...rest, type: first.type, enum: allowed };
+  const { const: literal, ...own } = node;
+  if ('const' in node && node.enum === undefined && sharedType([literal]) !== undefined) {
+    return { ...own, enum: [literal] };
   }
-  return typed.type === 'object' && typed.properties === undefined ? { ...typed, properties: {} } : typed;
+  return node.type === 'object' && node.properties === undefined ? { ...node, properties: {} } : node;
 };
 
 /** A copy of a schema with every schema below it, and then itself, as hosts read it best. */
 const listed = (schema: unknown): unknown =>
-  isRecord(schema) ? listedNode({ ...schema, ...schemasIn(schema, listed) }) : schema;
+  isRecord(schema) ? listedNode(standardValues({ ...schema, ...schemasIn(schema, listed) })) : schema;
 
 /** One field of a listed union: the one schema every member that declares it gives it, or each as a choice. */
 const fieldChoices = (schemas: readonly JsonSchema[]): JsonSchema => {

@@ -120,11 +120,13 @@ The package root and `/schemas` export the values services publish alike, each w
 | `NamedReference`                 | Another resource, by its id and name                                                  |
 | `PostalAddress`                  | A postal address, shaped as FHIR `Address`                                            |
 | `Timestamp`                      | An instant in RFC 3339 format, in UTC                                                 |
+| `Day`                            | A day, as `YYYY-MM-DD`, with no time and no time zone                                 |
 | `LanguageTag`                    | A BCP 47 language tag                                                                 |
 | `TimeZone`                       | An IANA time zone the runtime knows                                                   |
 | `Metadata`                       | The caller's own keys and values, as Stripe's                                         |
 | `EmptyInput`                     | The input of an operation that takes none                                             |
 | `ReportedField`, `ReportedTable` | What another system showed, in its own words, in a [`Lookup`](fhir.md#ask-an-insurer) |
+| `Conversation`, `Message`        | A chat, a thread or a call, and [what is said in it](#conversations-and-messages)     |
 | `Attachment`                     | The output of an HTTP operation that answers with a file                              |
 
 A resource's own id is an id kind from `defineId`, never `Uuid`: see [Prefixed ids](ids.md). A patient, a diagnosis and
@@ -133,6 +135,47 @@ everything else of a chart come from `/fhir`: see [Publish health data](fhir.md)
 
 `Nullable(schema)` also admits `null`, for a field that is always answered and may hold nothing. The schema's description is
 the field's.
+
+## Choices
+
+| What you choose among        | Declare                                                           | What readers get                                                           |
+| ---------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| A value out of a few         | `t.Enum(['open', 'done'], { $id: 'NoteStatus' })`                 | One `enum` with its type, and one name for it in every generated client    |
+| One object of several        | `t.Union([TextPart, FilePart])`, each with its `$id` and a `type` | `oneOf`, with the `discriminator` that says which component each `type` is |
+| A value, or nothing          | `Nullable(NoteStatus)`                                            | `anyOf` of the two                                                         |
+| An object with all of others | `t.Object({ ...Note.properties, body: t.String() })`              | One object, which is easier to read than `allOf`                           |
+
+The field that tells the objects of a union apart holds another `t.Literal` in each, and is required in all. A wrong value is then refused with what is
+wrong in the object it was meant to be, and not with what is wrong in every one.
+
+## Conversations and messages
+
+A chat with an assistant, a WhatsApp thread and a call are the same two objects, so a page and an agent read them alike:
+
+```ts
+import { defineId, List, ListQuery, Message, t } from '@arbol-ai/nube/schemas';
+
+export const MessageId = defineId('message');
+export const ConversationId = defineId('conversation');
+
+/** A message of WhatsApp, which also says whether it arrived. */
+export const ThreadMessage = t.Object(
+  {
+    ...Message.properties,
+    id: MessageId.schema,
+    conversationId: ConversationId.schema,
+    deliveryStatus: t.Enum(['sent', 'delivered', 'read', 'failed'], { description: 'How far it got.' }),
+  },
+  { $id: 'ThreadMessage' }
+);
+export const input = ListQuery(MessageId, { conversationId: ConversationId.schema });
+export const output = List(ThreadMessage);
+```
+
+- `role` and `parts` are those of a `UIMessage` of the [AI SDK](https://ai-sdk.dev/docs/reference/ai-sdk-core/ui-message), so its hooks take the answer as it is.
+  `user` is who came to the service, such as a patient, and `assistant` who answers for it: `authorKind` says whether that was a person or an agent.
+- A conversation does not carry its messages: they are a list of their own, which pages like every other.
+- The transcript of a call is its messages. A visit to a doctor is no conversation: it is an `Encounter` of [FHIR](fhir.md), and may have one.
 
 ## Defaults, codecs and rules of your own
 

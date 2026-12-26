@@ -55,7 +55,7 @@ The end of the name says what the value is, so nobody opens the schema to find o
 | ------------------------ | ------------------------------------------------------ | --------------------------------------- |
 | `Id`                     | The ID of another resource; its own is `id`            | `ownerId`                               |
 | `At`                     | An instant, RFC 3339                                   | `createdAt`, `archivedAt`               |
-| `On`                     | A day, `YYYY-MM-DD`; `birthDate` keeps its usual name  | `dueOn`                                 |
+| `On`                     | A `Day`, `YYYY-MM-DD`; `birthDate` keeps its usual name | `dueOn`                                 |
 | `By`                     | The ID of who did it                                   | `createdBy`                             |
 | `Count`                  | How many                                               | `attemptCount`                          |
 | A unit                   | A quantity in that unit                                | `sizeBytes`, `timeoutMs`, `ttlSeconds`  |
@@ -68,6 +68,10 @@ The end of the name says what the value is, so nobody opens the schema to find o
   may be null: `archivedAt`, not `archived`. `hasMore`, in lists, is the exception.
 - `status` is where something is in its life, and `kind` which sort of thing it is. Their values are lowercase, in
   snake_case.
+- A value out of a few is `t.Enum([…], { $id: 'NoteStatus' })`, declared once and named, so every field, filter and client shares it. A choice
+  among objects is a `t.Union` of named ones, told apart by a required `type`: see
+  [Choices](https://github.com/getarbol/nube/blob/main/docs/guides/schemas-and-validation.md#choices).
+- A chat, a thread or a call is a `Conversation`, and what is said in it a list of `Message`, both from `@arbol-ai/nube/schemas`.
 - `startsAt` and `endsAt` are planned; `startedAt` and `endedAt` happened.
 - An ID that another system gave is `externalId`, beside the `source` that gave it.
 - What is not known is `null`, never an empty string or a 0.

@@ -445,25 +445,14 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "description": "The operation's value, once completed.",
           },
           "status": {
-            "anyOf": [
-              {
-                "const": "working",
-                "type": "string",
-              },
-              {
-                "const": "completed",
-                "type": "string",
-              },
-              {
-                "const": "failed",
-                "type": "string",
-              },
-              {
-                "const": "cancelled",
-                "type": "string",
-              },
-            ],
             "description": "Where the task is. Only \`working\` changes.",
+            "enum": [
+              "working",
+              "completed",
+              "failed",
+              "cancelled",
+            ],
+            "type": "string",
           },
           "taskId": {
             "description": "The id to read or cancel the task by.",
@@ -1023,6 +1012,13 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "content": {
               "application/problem+json": {
                 "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "NOTE_ARCHIVED": "#/components/schemas/NoteArchivedProblem",
+                      "NOTE_LOCKED": "#/components/schemas/NoteLockedProblem",
+                    },
+                    "propertyName": "code",
+                  },
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/NoteLockedProblem",
@@ -1274,6 +1270,13 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "content": {
               "application/problem+json": {
                 "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "FEATURE_NOT_ENABLED": "#/components/schemas/FeatureNotEnabledProblem",
+                      "FORBIDDEN": "#/components/schemas/ForbiddenProblem",
+                    },
+                    "propertyName": "code",
+                  },
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/ForbiddenProblem",
@@ -1296,6 +1299,13 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "content": {
               "application/problem+json": {
                 "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "NOTE_ARCHIVED": "#/components/schemas/NoteArchivedProblem",
+                      "NOTE_LOCKED": "#/components/schemas/NoteLockedProblem",
+                    },
+                    "propertyName": "code",
+                  },
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/NoteLockedProblem",

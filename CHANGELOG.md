@@ -33,6 +33,12 @@ What an insurer answers has one shape for every insurer: `Affiliation`, a FHIR `
 `affiliation()` and `authorization()` write from plain facts. `Lookup(Authorization)` is the answer of any system you ask: whether it was found,
 what it means, and every field and table it showed, in its own words. See [Ask an insurer](docs/guides/fhir.md#ask-an-insurer).
 
+OpenAPI and tools publish a value out of a few as one `enum` with its type, however it was declared. A choice of named objects, and the failures of
+one status, are `oneOf` with the `discriminator` that tells them apart. See [Choices](docs/guides/schemas-and-validation.md#choices).
+
+`Conversation` and `Message` are a chat, a thread or a call in one shape, with the `role` and `parts` of the AI SDK, and `Day` is a date with no
+time. See [Conversations and messages](docs/guides/schemas-and-validation.md#conversations-and-messages).
+
 [One name for each thing](.agents/skills/nube/references/conventions.md#one-name-for-each-thing) says how each fact is written in a FHIR
 resource and in a field on its own.
 

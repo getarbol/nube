@@ -60,6 +60,7 @@ export { EmptyInput, OrganizationId, Uuid } from './schemas';
 export { defineId } from './core/schemas/ids';
 export type { IdKind, TypeId } from './core/schemas/ids';
 export {
+  Day,
   Deleted,
   EmailAddress,
   HexColor,
@@ -75,6 +76,7 @@ export {
   TimeZone,
 } from './core/schemas/fields';
 export type { TDeleted } from './core/schemas/fields';
+export { Conversation, FilePart, Message, MessagePart, MessageRole, TextPart } from './core/schemas/messages';
 export { List, ListQuery, ListLimit, listOf, listRange, sliceList } from './core/schemas/pagination';
 export type {
   ListIdSchema,

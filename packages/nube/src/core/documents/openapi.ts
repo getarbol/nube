@@ -21,6 +21,7 @@ import { pathParameterSchemas, routeGroup } from '../http/routes';
 import type { TokenPolicy } from '../identity/admission';
 import { refuse } from '../internal/checks';
 import { bundleSchemas, schemaIds } from '../schemas/bundle';
+import { discriminated } from '../schemas/choices';
 import { wireInput } from '../schemas/input';
 import type { SchemaKeywords } from '../schemas/json-schema';
 import { ComponentSchemas, EMPTY_OBJECT, generatedNames, pascalCase } from './openapi-components';
@@ -152,10 +153,10 @@ const bundledDocument = <E, C, O extends Record<string, OperationShape>>(
   );
   return {
     ...document,
-    paths,
+    paths: discriminated(paths, named),
     components: {
       ...document.components,
-      schemas: sortedSchemas,
+      schemas: discriminated(sortedSchemas, named),
     },
   };
 };
@@ -634,7 +635,10 @@ const failureResponse = (status: number, failures: ErrorDefinition[], parts: Sha
   }
   const schemas = failures.map((failure) => problemSchema(failure, parts));
   const [only, ...others] = failures;
-  const schema = others.length ? { oneOf: schemas } : schemas[0];
+  const mapping = Object.fromEntries(failures.map(({ code }, index) => [code, schemas[index]?.$ref]));
+  const schema = others.length
+    ? { oneOf: schemas, discriminator: { propertyName: 'code', mapping } }
+    : schemas[0];
   const response: FailureResponse = {
     description: failures.map(({ message }) => message).join(' '),
     headers,
