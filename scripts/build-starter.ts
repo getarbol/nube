@@ -123,12 +123,14 @@ try {
     import { auth0Access, auth0Auth } from '@arbol-ai/nube/auth0';
     import { clerkAuth } from '@arbol-ai/nube/clerk';
     import { cors } from '@arbol-ai/nube/cors';
+    import { Diagnosis } from '@arbol-ai/nube/fhir';
     import { mcp } from '@arbol-ai/nube/mcp';
     import { verifyStandardWebhook, webhook } from '@arbol-ai/nube/webhook';
     import { workosAccess, workosAuth } from '@arbol-ai/nube/workos';
     for (const entry of [workosAccess, workosAuth, auth0Access, auth0Auth, clerkAuth, apiKey, authJwt, cors, mcp, webhook, verifyStandardWebhook]) {
       assert.equal(typeof entry, 'function');
     }
+    assert.equal(Diagnosis.$id, 'Diagnosis');
   `,
     ],
     { cwd, stdio: 'inherit' }

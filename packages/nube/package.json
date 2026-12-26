@@ -1,6 +1,6 @@
 {
   "name": "@arbol-ai/nube",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Build a typed API, MCP tools and a single-page app on one Cloudflare Worker.",
   "keywords": [
     "api",
@@ -157,6 +157,10 @@
     "./encryption": {
       "types": "./dist/encryption/index.d.ts",
       "import": "./dist/encryption/index.js"
+    },
+    "./fhir": {
+      "types": "./dist/fhir/index.d.ts",
+      "import": "./dist/fhir/index.js"
     },
     "./files": {
       "types": "./dist/files/index.d.ts",

@@ -21,6 +21,11 @@ Include what you can:
 - steps or a minimal application that reproduce it;
 - any suggested fix.
 
+A person answers for a report, as for [any other change](CONTRIBUTING.md#changes-made-with-ai). You may look for a
+vulnerability with an AI tool. Before you send what it found, reproduce it yourself, make sure you can explain each step, and say
+who it affects: a real deployment, or a case nobody has met. An AI tool is never credited as the reporter or as an author of the
+fix, and we may close, without an answer, a report that no person reviewed.
+
 We will acknowledge the report, keep you informed while we investigate, and credit you in the
 advisory if you wish. We coordinate disclosure with you and publish an advisory with the fixed
 version.

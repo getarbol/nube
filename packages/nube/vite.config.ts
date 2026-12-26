@@ -22,6 +22,7 @@ const entries = {
   'cors/index': 'src/cors/index.ts',
   'encryption/index': 'src/encryption/index.ts',
   'fetch/index': 'src/fetch/index.ts',
+  'fhir/index': 'src/fhir/index.ts',
   'files/index': 'src/files/index.ts',
   'portal/index': 'src/portal/index.ts',
   'react/index': 'src/react/index.tsx',

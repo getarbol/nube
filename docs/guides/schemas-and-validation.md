@@ -126,7 +126,8 @@ The package root and `/schemas` export the values services publish alike, each w
 | `EmptyInput`     | The input of an operation that takes none                |
 | `Attachment`     | The output of an HTTP operation that answers with a file |
 
-A resource's own id is an id kind from `defineId`, never `Uuid`: see [Prefixed ids](ids.md).
+A resource's own id is an id kind from `defineId`, never `Uuid`: see [Prefixed ids](ids.md). A diagnosis in ICD-10 or ICD-11 and any
+other coded value of a chart come from `/fhir`: see [Publish health data](fhir.md).
 
 `Nullable(schema)` also admits `null`, for a field that is always answered and may hold nothing. The schema's description is
 the field's.

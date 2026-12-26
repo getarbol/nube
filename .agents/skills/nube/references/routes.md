@@ -41,6 +41,7 @@ Use `t` from the root for Worker-only modules. Use the runtime-free schemas entr
 browser shares the module. A public field needs a meaningful description, limits and explicit
 nullability. Distinguish a missing property from a supplied null. Reuse a schema name only for
 the same shape. Mark credentials `secret: true` and exclude them from result projections.
+A diagnosis in ICD-10 or ICD-11, or any other coded value of a chart, comes from `@arbol-ai/nube/fhir`.
 
 For Drizzle, take column schemas from `createSelectSchema(notes, { title: (title) => t.String({ ...title, description }) })`
 of `drizzle-orm/typebox` and build `Note` with `t.Object({ id: NoteId.schema, object: NoteId.object, … }, { $id: 'Note' })`.

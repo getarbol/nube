@@ -3,6 +3,15 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## 3.1.0 - 2026-12-26
+
+`@arbol-ai/nube/fhir` publishes health data in the shape of HL7 FHIR R4: `Diagnosis` takes a code of ICD-10 (CIE-10), of ICD-11
+(CIE-11) or one of each, written as WHO or as Colombia writes them, and `Coding` and `CodeableConcept` take a code of any other system.
+It checks how a code is written and carries no list of codes. See [Publish health data](docs/guides/fhir.md).
+
+`AGENTS.md` tells an agent what [Go's policy](https://go.dev/blog/llm-era) asks of the person it works for, and `SECURITY.md` asks the same of a
+vulnerability report: a person reviews it, can explain it and answers for it, and no AI tool is an author.
+
 ## 3.0.0 - 2026-12-26
 
 Breaking, `workosAuth`, `clerkAuth` and `apiKey` keep an admitted caller for thirty seconds, where they asked the provider on every

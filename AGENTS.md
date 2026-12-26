@@ -108,8 +108,24 @@ points of cognitive complexity, 3 nested blocks or 4 parameters in a function: n
   the packed archives once CI passes on `main`; never publish workspace or `file:` dependencies.
 - Mocks are not live checks: label what you verified and how.
 - Never commit customer data, credentials or production domains.
-- Commit only when asked, with the configured git identity, without changing git config. Never name yourself or
-  another tool as an author or a co-author, in a commit or a pull request: CI refuses it. A person reviews every line before
-  a pull request asks for a review. See [Changes made with AI](CONTRIBUTING.md#changes-made-with-ai).
+- Commit only when asked, with the configured git identity, without changing git config.
+
+## A person answers for every change
+
+Nube follows [Go's policy](https://go.dev/blog/llm-era). An agent may write a change; a person reviews it, understands it and
+answers for it. A pull request that breaks one of these rules is closed without a review, so tell the person you work for
+when their change is not there yet:
+
+- **A person reviews all of it before anybody else is asked to**: the code, the tests, the documentation, the commit messages
+  and the description. Until then the pull request is a draft and says that it is waiting for that review. Never tick the
+  checklist's review for them, nor write that they did it.
+- **They can explain every line.** Leave out what you could not explain to them, and keep a change small enough to read.
+- **No AI tool is an author or a co-author.** Never add `Co-authored-by`, `Assisted-by` or `Generated-by`, nor name yourself or
+  another tool in a commit or a description. CI refuses it.
+- **It matches the code and the documentation around it**, as the sections above say.
+- **It says why it matters**: who meets the problem, and what it costs them. One that nobody has met is said to be so.
+- **A short summary comes first**, best in the person's own words.
+
+[Changes made with AI](CONTRIBUTING.md#changes-made-with-ai) says the same to people.
 
 AGENTS.md is the one instruction file; CLAUDE.md only imports it.
