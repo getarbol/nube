@@ -23,6 +23,9 @@ specified, commands work in the current directory. Pass `--json` for machine-rea
 | `nube check --json`                                | `{ operations, permissions, routes, tools }`: counts, then each route and MCP tool with its file        |
 | `nube openapi [--mode <environment>] [--out file]` | Write the OpenAPI document of the routes with `openapi: true`                                           |
 | `nube openapi --check`                             | Validate the document and refuse a stale file                                                           |
+| `nube roles`                                       | Say what each role of `auth.ts` may call, what no role may and which scopes nothing asks for            |
+| `nube roles --workos`                              | Say what a WorkOS environment lacks of those scopes and roles, and fail if it lacks any; it only reads  |
+| `nube roles --workos --push`                       | Create there what it lacks                                                                              |
 | `nube --help`                                      | Print the usage                                                                                         |
 
 Every `nube gen` takes `--root <dir>`, never overwrites a file, writes one that builds as it is and says how to use it. A
@@ -40,9 +43,9 @@ stack. `nube openapi` fails when no route says
 
 Source checks are lint rules: `vp lint` runs the Nube oxlint preset, whose `nube/*` rules
 [Lint and format](../guides/lint-and-format.md#the-guardrails) lists. The contract checks run where the
-application is loaded: `nube check` refuses an undescribed operation, and an undescribed
-field unless its operation states `undescribedFields: true`, and every build refuses
-malformed scopes and tool names. The [agent hooks](../../.agents/skills/nube/references/agent-hooks.md)
+application is loaded: every build refuses an operation without a description, a schema that is none and a
+[field that holds something it does not take](operations.md), and `nube check` also refuses an undescribed
+public field unless its operation states `undescribedFields: true`. The [agent hooks](../../.agents/skills/nube/references/agent-hooks.md)
 run `vp lint` from Codex and Claude Code. `vp hooks status` reports the separate Vite Plus Git hooks.
 
 ## Inspect the generated contract
@@ -56,6 +59,9 @@ provider and needs no credential.
 
 Use `vp dev` for development. `vp build` defaults to production. A named build mode such as
 `preview` or `staging` must exist in `environments`. The build and CLI reject unknown names.
+`vp build --mode preview` builds a [Worker Preview](../../.agents/skills/nube/references/delivery.md#previews), which
+`cf deploy` refuses to put in production. With `CLOUDFLARE_PREVIEW_BUILD=true` in the environment, that is the default of `vp build`,
+`nube check` and `nube prepare`.
 `nube prepare --mode preview` reports `preview` in both text and JSON and selects `.prod` files.
 `nube openapi` copies the generated contract, which uses the configured origin. A live Preview
 serves its document with the request origin.

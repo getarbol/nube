@@ -2,8 +2,9 @@
  * Schema bundling: named schemas (`$id`) become shared components for an OpenAPI document, or are written
  * in place for a reader without components, such as an MCP tool listing.
  */
+import { StringKey } from 'typebox';
+
 import { isRecord } from '../internal/checks';
-import { withoutSecretKeyword } from './secrets';
 
 /** A JSON Schema node, as a reader of a published schema sees it. */
 export type JsonSchema = Record<string, unknown>;
@@ -27,6 +28,58 @@ const SCHEMA_MAPS = {
 } as const;
 /** The keywords that hold a list of schemas, each one choice. */
 const SCHEMA_LISTS = ['anyOf', 'oneOf', 'allOf'] as const;
+/** The keywords that hold one schema, or a list of them. */
+const SCHEMA_SLOTS = [...SCHEMA_LISTS, 'items', 'prefixItems', 'additionalProperties', 'not'] as const;
+
+/** Every keyword that holds schemas. */
+const SCHEMA_KEYWORDS: ReadonlySet<string> = new Set([...Object.keys(SCHEMA_MAPS), ...SCHEMA_SLOTS]);
+/** The keywords that hold data, never schemas: a `secret` inside one is the data's own. */
+const DATA_KEYWORDS: ReadonlySet<string> = new Set(['const', 'default', 'enum', 'example', 'examples']);
+/** Whether a keyword holds data: one of those, or a note of the project. What is below it is no schema, whatever it is called. */
+export const holdsData = (keyword: string): boolean => DATA_KEYWORDS.has(keyword) || keyword.startsWith('x-');
+
+/** The pattern of a key that is any text. TypeBox writes `^.*$`, which leaves out a key with a line break. */
+export const ANY_KEY = '';
+
+/** The pattern of a map's keys and what each holds: a map is an object whose fields have no names of their own. */
+export const mapOf = (node: JsonSchema): [pattern: string, held: unknown] | undefined => {
+  const patterns = isRecord(node.patternProperties) ? Object.entries(node.patternProperties) : [];
+  return patterns.length === 1 && node.properties === undefined ? patterns[0] : undefined;
+};
+
+/** The schemas a keyword holds, a list or one for each name, each as `change` leaves it: the same value when none did. */
+const changedSchemas = (
+  held: unknown[] | JsonSchema,
+  change: (schema: unknown, name: string) => unknown
+): unknown[] | JsonSchema => {
+  const before = Object.entries(held);
+  const after = before.map(([name, schema]): [string, unknown] => [name, change(schema, name)]);
+  if (after.every(([, schema], index) => schema === before[index]?.[1])) {
+    return held;
+  }
+  return Array.isArray(held) ? after.map(([, schema]) => schema) : Object.fromEntries(after);
+};
+
+/**
+ * The keywords of a node below which `change` changed a schema, each with what it now holds. `change` takes every schema
+ * directly below the node, the keyword that holds it and its name there; one it answers as it was stays as it is.
+ */
+export const schemasIn = (
+  node: JsonSchema,
+  change: (schema: unknown, keyword: string, name?: string) => unknown
+): JsonSchema => {
+  const changed = Object.entries(node).flatMap(([keyword, held]) => {
+    if (!SCHEMA_KEYWORDS.has(keyword) || (!isRecord(held) && !Array.isArray(held))) {
+      return [];
+    }
+    const holdsSeveral = Array.isArray(held) || keyword in SCHEMA_MAPS;
+    const after = holdsSeveral
+      ? changedSchemas(held, (schema, name) => change(schema, keyword, name))
+      : change(held, keyword);
+    return after === held ? [] : [[keyword, after] as const];
+  });
+  return Object.fromEntries(changed);
+};
 
 /** A schema, or the definition under its listing's `$defs` that its local `$ref` names. */
 export const localDefinition = (node: JsonSchema, listing: JsonSchema): JsonSchema => {
@@ -44,20 +97,6 @@ export const localDefinition = (node: JsonSchema, listing: JsonSchema): JsonSche
 /** Whether a node's `$ref` names a schema outside its standalone listing, which no reader may fetch. */
 export const refersOutside = (node: JsonSchema, listing: JsonSchema): boolean =>
   typeof node.$ref === 'string' && localDefinition(node, listing) === node;
-
-/** Why a `pattern` is no regular expression, or nothing when it is one or the keyword is absent. */
-export const patternError = (pattern: unknown): string | undefined => {
-  if (typeof pattern !== 'string') {
-    return undefined;
-  }
-  try {
-    // JSON Schema patterns are ECMA-262 regular expressions, read as Unicode: compiling one is the check.
-    const compiled = new RegExp(pattern, 'u');
-    return compiled.source === undefined ? 'It has no source.' : undefined;
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-};
 
 /** A schema below another, and the path a fault names it by. */
 type SchemaAt = readonly [schema: unknown, path: string];
@@ -80,7 +119,7 @@ const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
     (child, index): SchemaAt => [child, `${path}[${index}]`]
   );
   const everyElement =
-    node.items === undefined || node.items === false || Array.isArray(node.items) ? [] : [node.items];
+    !('items' in node) || node.items === false || Array.isArray(node.items) ? [] : [node.items];
   // A boolean here opens or closes the object; only a schema says what its other keys hold.
   const otherKeys = isRecord(node.additionalProperties) ? [node.additionalProperties] : [];
   const held = [...everyElement, ...otherKeys].map((child): SchemaAt => [child, `${path}[]`]);
@@ -91,28 +130,81 @@ const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
 /**
  * Visits a standalone schema and every schema below it once, in the order it declares them, with the path a
  * fault names it by: `input.filters[]` for each item or value of `filters`, `input.kind (choice 2)` for a
- * union's second member, `input.pair[0]` for a tuple's first position.
+ * union's second member, `input.pair[0]` for a tuple's first position. `parent` is the schema that holds it.
  */
 export const walkSchema = (
-  listing: JsonSchema,
+  listing: unknown,
   root: string,
-  visit: (node: unknown, path: string) => void
+  visit: (node: unknown, path: string, parent?: JsonSchema) => void
 ): void => {
   const seen = new Set<object>();
-  const walk = (node: unknown, path: string): void => {
+  const walk = (node: unknown, path: string, parent?: JsonSchema): void => {
     if (isRecord(node) && seen.has(node)) {
       return;
     }
-    visit(node, path);
+    visit(node, path, parent);
     if (!isRecord(node)) {
       return;
     }
     seen.add(node);
     for (const [child, childPath] of schemasBelow(node, path)) {
-      walk(child, childPath);
+      walk(child, childPath, node);
     }
   };
   walk(listing, root);
+};
+
+/**
+ * A map as the standard writes one: what each key holds in `additionalProperties`, and the pattern of its keys, when they
+ * have one, in `propertyNames`. TypeBox writes both in `patternProperties`, which several generators and hosts do not read:
+ * they take the map for an object of anything, or of nothing.
+ */
+const standardMap = (node: JsonSchema): JsonSchema => {
+  const { patternProperties: _patterns, additionalProperties, ...rest } = node;
+  const [pattern, held] = mapOf(node) ?? [];
+  if (pattern === ANY_KEY || pattern === StringKey) {
+    return { ...rest, additionalProperties: held };
+  }
+  return pattern !== undefined && additionalProperties === false
+    ? { ...rest, propertyNames: { type: 'string', pattern }, additionalProperties: held }
+    : node;
+};
+
+/**
+ * A tuple as the standard writes one: a schema for each position in `prefixItems`, and in `items` what follows them.
+ * TypeBox writes them in `items` and `additionalItems`, which JSON Schema 2020-12 has not.
+ */
+const standardTuple = (node: JsonSchema): JsonSchema => {
+  if (!Array.isArray(node.items)) {
+    return node;
+  }
+  const { items: positions, additionalItems, ...rest } = node;
+  return {
+    ...rest,
+    ...(positions.length ? { prefixItems: positions } : {}),
+    ...(additionalItems === undefined ? {} : { items: additionalItems }),
+  };
+};
+
+/**
+ * A copy of a schema or a document as its readers get it: without the `secret` keyword, and each map and tuple as the standard
+ * writes one. `named` is whether the keys are the names of schemas, one of which may be `secret`.
+ */
+const published = (node: unknown, named = false): unknown => {
+  if (Array.isArray(node)) {
+    return node.map((element) => published(element));
+  }
+  if (!isRecord(node)) {
+    return node;
+  }
+  if (named) {
+    return Object.fromEntries(Object.entries(node).map(([name, schema]) => [name, published(schema)]));
+  }
+  return Object.fromEntries(
+    Object.entries(standardTuple(standardMap(node)))
+      .filter(([key, held]) => !(key === 'secret' && held === true))
+      .map(([key, held]) => [key, holdsData(key) ? held : published(held, Object.hasOwn(SCHEMA_MAPS, key))])
+  );
 };
 
 /** Plain identifiers TypeBox uses for Cyclic/Ref schemas; URLs and pointers are left untouched. */
@@ -220,16 +312,20 @@ const replaceReferences = (value: unknown, replace: (reference: string) => strin
  * document is a local `#/components/schemas/<name>` pointer.
  */
 export const bundleSchemas = (
-  sources: readonly unknown[]
+  sources: readonly unknown[],
+  /** What each source is, for a refusal to name: `the output of "getNote"`. */
+  names: readonly string[] = []
 ): {
   values: unknown[];
   components: Record<string, unknown>;
 } => {
-  const published = sources.map((source) => withoutSecretKeyword(source));
-  const ids = schemaIds(published);
+  const schemas = sources.map((source) => published(source));
+  const ids = schemaIds(schemas);
   const components: Record<string, unknown> = {};
-  /** The one shape each `$id` names, as canonical JSON. */
-  const shapes = new Map<string, string>();
+  /** The one shape each `$id` names, as canonical JSON, and the source it was first found in. */
+  const shapes = new Map<string, { shape: string; source: number }>();
+  /** The source being rewritten. */
+  let source = 0;
   /** Whether a reference waits for every definition to be known. Most schemas hold none, and are copied once. */
   let awaitsDefinition = false;
 
@@ -254,12 +350,15 @@ export const bundleSchemas = (
     const shaped = rewrite(constraints, new Map([...scope, [id, self]]));
     const shape = canonical(shaped);
     const known = shapes.get(id);
-    if (known !== undefined && known !== shape) {
-      throw new TypeError(`Conflicting shapes for schema $id ${id}`);
+    if (known !== undefined && known.shape !== shape) {
+      const places = [...new Set([names[known.source], names[source]])].filter(Boolean).join(' and in ');
+      throw new TypeError(
+        `Two different schemas are named "${id}"${places && `, in ${places}`}, and a $id is one type of OpenAPI and every SDK. Share one schema, or name the other after what it is, such as { $id: "${id}Summary" }.`
+      );
     }
     const target = `#/components/schemas/${id}`;
     if (known === undefined) {
-      shapes.set(id, shape);
+      shapes.set(id, { shape, source });
       components[id] = replaceReferences(shaped, (reference) => (reference === self ? target : reference));
     }
     // JSON Schema 2020-12 and OpenAPI 3.1 allow annotations beside a reference.
@@ -300,7 +399,10 @@ export const bundleSchemas = (
     return rewrittenRecord;
   };
 
-  const rewritten = published.map((source) => rewrite(source, new Map()));
+  const rewritten = schemas.map((schema, index) => {
+    source = index;
+    return rewrite(schema, new Map());
+  });
   /**
    * A pending reference as the one component its name has once every variant is known; refused when the name
    * has several shapes or none.

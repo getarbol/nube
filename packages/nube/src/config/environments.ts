@@ -211,6 +211,15 @@ const checkStated = (name: string, stated: EnvironmentOptions): void => {
   }
 };
 
+/** Refuses a compatibility date that is none. Cloudflare's own tools build a Worker with any text there. */
+const checkCompatibilityDate = (date: string): void => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
+    throw new TypeError(
+      `compatibilityDate: "${date}" is no date. Write the year, the month and the day, such as 2026-12-21.`
+    );
+  }
+};
+
 /** The token policy of an environment: the shared one with its own over it. */
 const environmentTokens = (stated: NubeOptions, own: EnvironmentOptions, apart: boolean) => {
   if (!stated.tokens && !own.tokens) {
@@ -250,6 +259,7 @@ export const resolveEnvironment = (options: NubeOptions, name: string, service: 
       `Unknown environment "${name}". Declare environments.${name} in nube.config.ts or use --mode production.`
     );
   }
+  checkCompatibilityDate(own?.compatibilityDate ?? stated.compatibilityDate);
   if (own === undefined) {
     return { name, options: withStoredSecrets(stated), apart: false, ownOrigin: false };
   }

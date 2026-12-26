@@ -24,7 +24,7 @@ open the one your task names, below `.agents/skills/nube/`, before writing code.
 | `lib/` | The product's rules, schemas and queries, which routes, tools and jobs call |
 | `auth.ts`, `errors.ts` | The scopes a route requires and the errors it may answer |
 | `nube.config.ts` | Origin, token issuer, bindings and environments: the only configuration |
-| `app/` | The web app, when there is one. It reads data through `#nube/client` alone |
+| `app/` | The web app, when there is one. It reads data through `#nube/client` alone, and `app/auth.tsx` signs people in |
 | `.nube/` | Generated. Read `.nube/operations/`; never edit it |
 
 `vp exec nube gen` writes each piece as a file: a route's contract, with a handler that throws until you write it, and
@@ -50,7 +50,7 @@ anything else running as it is. The file is the declaration: never add its trigg
 3. **Try it.** `vp dev` serves the route at `/api/v1/…` and the tool at `/mcp`, for the `DEVELOPMENT_TOKEN` of
    `.dev.vars` as the bearer. It prints a line for everything that runs and the
    address of the Local Explorer, with its traces and logs.
-4. **Finish.** `vp run verify` runs the contract, types, format, lint and build; `vp run test` runs the tests.
+4. **Finish.** `vp run verify` runs the contract, format, lint, types and build; `vp run test` runs the tests.
 
 Clean checks do not prove access. Every query filters by `auth.organizationId`, never by a field of the input. Prove it
 with a test: one organization's record, asked for with another's token, answers as if it never existed.

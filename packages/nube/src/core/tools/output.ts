@@ -6,14 +6,7 @@
 import type { TSchema } from 'typebox';
 
 import { isRecord } from '../internal/checks';
-import {
-  JSON_TYPES,
-  localDefinition,
-  patternError,
-  refersOutside,
-  standaloneSchema,
-  walkSchema,
-} from '../schemas/bundle';
+import { localDefinition, refersOutside, standaloneSchema, walkSchema } from '../schemas/bundle';
 import type { JsonSchema } from '../schemas/bundle';
 import { toolInputSchema } from './input';
 import type { ToolInputFault } from './input';
@@ -67,27 +60,11 @@ const compileFaults = (listing: JsonSchema): ToolOutputFault[] => {
     if (!isRecord(node)) {
       return;
     }
-    const foreign = [node.type].flat().filter((type) => type !== undefined && !JSON_TYPES.has(type));
-    if (foreign.length) {
-      faults.push({
-        path,
-        problem: `the type ${foreign.map((type) => JSON.stringify(type)).join(', ')}, which JSON has no value for: MCP requires a valid JSON Schema, and a client that compiles it to check results fails every call`,
-        fix: 'a string, number, integer, boolean, array or object: an RFC 3339 string for a time, base64 text for bytes',
-      });
-    }
     if (refersOutside(node, listing)) {
       faults.push({
         path,
         problem: `a reference to ${JSON.stringify(node.$ref)}, a schema outside the listing, which MCP forbids a client to fetch`,
         fix: 'the schema itself, or a t.Cyclic definition, which lists under $defs',
-      });
-    }
-    const invalid = patternError(node.pattern);
-    if (invalid !== undefined) {
-      faults.push({
-        path,
-        problem: `a pattern that is no regular expression (${invalid}): a client cannot compile it`,
-        fix: 'a pattern new RegExp(pattern, "u") accepts',
       });
     }
   });

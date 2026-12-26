@@ -11,6 +11,7 @@ import type { ContainerConfig, WorkerConfig } from 'cf/config';
 
 import { CLIENT_METADATA_PATH } from '../core/documents/discovery';
 import type { CorsOptions } from '../core/http/cors';
+import type { ProblemTypes } from '../core/http/problems';
 import type { MachineTokenPolicy, TokenDevelopment } from '../core/identity/admission';
 import { isKebabCase, isRecord } from '../core/internal/checks';
 import type { ProjectOptions } from '../tooling/prepare';
@@ -22,19 +23,19 @@ import { boundQueues, consumedQueue, ownExports, withFileBindings, workerExports
 /** Where the Worker runs: `development` under `vp dev`, `production` in every build. */
 export type Phase = 'development' | 'production';
 
-/** How the service's callers prove who they are. */
+/** How the service's callers prove who they are. An address may come from a variable of the build that is not set. */
 export interface TokenOptions {
   /**
    * The authorization server that issues the API's access tokens, exactly as their `iss` claim names it, such
    * as `https://auth.example.com`: any OAuth 2.0 or OpenID Connect issuer that signs JWT access tokens.
    */
-  issuer?: string;
+  issuer?: string | undefined;
   /** Where the issuer publishes its signing keys, when its metadata does not name it. */
-  jwksUri?: string;
+  jwksUri?: string | undefined;
   /** Where the issuer signs a person in, for the OpenAPI document: `<issuer>/authorize` unless stated. */
-  authorizationUrl?: string;
+  authorizationUrl?: string | undefined;
   /** Where the issuer answers tokens, for the OpenAPI document: `<issuer>/token` unless stated. */
-  tokenUrl?: string;
+  tokenUrl?: string | undefined;
   /**
    * The development token `vp dev` accepts, in the binding `DEVELOPMENT_TOKEN` unless this names another; `false` for
    * none. No deployed Worker carries it.
@@ -63,13 +64,36 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   icon?: string | false;
   /**
    * Which standard discovery documents the Worker serves besides OAuth protected-resource metadata; each is
-   * on by default where it applies, and `false` turns it off. - `serverCard`: the MCP Server Card at
-   * `/mcp/server-card`, when the project serves MCP. - `oauthClient`: the web app's OAuth Client ID Metadata
-   * Document at `/oauth/client.json`, whose URL is its `client_id`.
+   * on by default where it applies, and `false` turns it off.
    */
   discovery?: {
+    /**
+     * The MCP Server Card at `/mcp/server-card`, when the project serves MCP.
+     *
+     * @default true
+     */
     serverCard?: boolean;
-    oauthClient?: boolean | { redirectPaths: readonly string[] };
+    /**
+     * The web app's OAuth Client ID Metadata Document at `/oauth/client.json`, whose URL is its `client_id`. Only a
+     * project with a web app has one.
+     *
+     * @default true
+     */
+    oauthClient?:
+      | boolean
+      | {
+          /**
+           * The paths the authorization server may send the person back to.
+           *
+           * @default ['/callback']
+           */
+          redirectPaths: readonly string[];
+        };
+    /**
+     * `/llms.txt` and the pages it lists, which tell an agent how to call the API.
+     *
+     * @default true
+     */
     llmsTxt?: boolean;
   };
   /**
@@ -90,28 +114,88 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
    * reached in OpenAPI, MCP resources, OAuth discovery and token audiences, so a Worker Preview takes none.
    */
   origin: string;
+  /**
+   * What the `type` of a problem starts with, before its code in kebab case. With `{ project:
+   * 'https://docs.example.com/problems/' }`, `NOTE_LOCKED` answers `https://docs.example.com/problems/note-locked`, a page
+   * its reader can open; by default it is a URN of Nube's. `standard` does the same for the standard errors.
+   */
+  problemTypes?: ProblemTypes;
   /** The issuer of the API's access tokens, and the development token of `vp dev`. */
   tokens?: TokenOptions;
+  /** Where the API answers, and to whom. */
+  http?: {
+    /**
+     * What every operation's path starts with, before its version. It is part of the audience of an access token.
+     *
+     * @default '/api'
+     */
+    basePath?: string;
+    /**
+     * Where the Worker says that it runs, which asks no dependency and needs no token.
+     *
+     * @default '/health'
+     */
+    healthPath?: string;
+    /** The web apps at other origins that may call the API from a browser: none without it. */
+    cors?: CorsOptions;
+    /**
+     * What an access token may be for besides `<request origin><basePath>`, such as the origin of a proxy that serves
+     * the API too.
+     */
+    audiences?: readonly string[];
+  };
   /**
-   * Where the API and the health check answer, `/api` and `/health` by default, and the audiences besides
-   * `<request origin><basePath>` its access tokens may carry, such as a proxy's origin that serves the API too.
+   * The request body limit of every operation that sets none, in bytes: 32 KiB.
+   *
+   * @default 32_768
    */
-  http?: { basePath?: string; healthPath?: string; cors?: CorsOptions; audiences?: readonly string[] };
-  /** The request body limit of every operation that sets none, in bytes: 32 KiB by default. */
   maxBodyBytes?: number;
-  /** The output limit of every operation that sets none, in bytes: 256 KiB by default. */
+  /**
+   * The output limit of every operation that sets none, in bytes: 256 KiB.
+   *
+   * @default 262_144
+   */
   maxOutputBytes?: number;
   /** A rate limiting binding every HTTP and MCP call passes, per organization and actor. */
-  rateLimit?: { binding: string; retryAfter?: number };
+  rateLimit?: {
+    /** The name of the binding in `env`, `'RATE_LIMITER'`, whose limit and period `env` states. */
+    binding: string;
+    /**
+     * The seconds a refused caller is told to wait, in `Retry-After`: the period of the limit.
+     *
+     * @default 60
+     */
+    retryAfter?: number;
+  };
+  /** What the MCP server serves beside its tools and the Markdown of `mcp/`. */
+  mcp?: {
+    /**
+     * An R2 binding of `env`, `'SKILLS'`, with skills that change without a deployment: each a folder `<name>/SKILL.md`
+     * beside the files it names. Without it, the skills are those of `mcp/skills/`.
+     */
+    skillsBucket?: string;
+    /** The name of a tool that reads the skills, `'read_skill'`, for clients that import only tools. None without it. */
+    skillTool?: string;
+  };
   /** How usage reaches the billing provider. */
-  meter?: { queue?: boolean };
+  meter?: {
+    /**
+     * Whether usage waits in a Queue that Nube declares, which sends it again while the provider is down. Without it,
+     * usage is sent once, after the response.
+     *
+     * @default false
+     */
+    queue?: boolean;
+  };
   /** The Container applications the Worker's Durable Objects run, from `cf/config`'s `defineContainer`. */
   containers?: ContainerConfig[];
   /** The Worker's bindings, from `cf/config`'s `bindings`; the generated `Env` is inferred from them. */
   env?: WorkerConfig['env'];
   /**
    * Whether `vp dev` connects the bindings that only run on Cloudflare, such as Workers AI, to the account you are
-   * logged in to: true by default. With `false` it starts without an account, and calling one fails.
+   * logged in to. With `false` it starts without an account, and calling one fails.
+   *
+   * @default true
    */
   remoteBindings?: boolean;
   /**
@@ -119,15 +203,17 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
    * editor that attaches to it, such as 9229, or `false` for no debugger. `/__debug` opens it wherever it is.
    */
   inspectorPort?: number | false;
-  /**
-   * The account's Secrets Store the Worker reads: its id, and the names of the secrets. Each is a binding of that name,
-   * whose value `await env.PAYMENTS_KEY.get()` reads.
-   */
-  secretsStore?: { id: string; secrets: readonly string[] };
+  /** The account's Secrets Store the Worker reads. */
+  secretsStore?: {
+    /** The store's id, as the Cloudflare dashboard shows it. It is no secret. */
+    id: string;
+    /** The names of the secrets. Each is a binding of that name, whose value `await env.PAYMENTS_KEY.get()` reads. */
+    secrets: readonly string[];
+  };
   /**
    * What each environment changes over these options, by its name, which is the Vite mode that builds it: `vp
-   * build --mode preview` builds `preview`, the Worker's Previews, which state no `origin`. A shared binding that
-   * would reach production's data is refused until the environment declares its own, or `false`.
+   * build --mode staging` builds `staging`. `preview` is the Worker's Previews, which state no `origin`. A shared
+   * binding that would reach production's data is refused until the environment declares its own, or `false`.
    */
   environments?: Readonly<Record<string, EnvironmentOptions>>;
 }
@@ -140,7 +226,9 @@ export type EnvironmentOptions = Partial<Omit<NubeOptions, 'name' | 'namespace' 
  * `nube.*` lines, Workers traces, whose spans Nube names, and Workers Issues, which groups failures; query
  * strings are redacted.
  */
-const observability = (own: WorkerConfig['observability'] = {}): WorkerConfig['observability'] => {
+const observability = (
+  own: WorkerConfig['observability'] = {}
+): NonNullable<WorkerConfig['observability']> => {
   const enabled = own.enabled ?? true;
   return {
     enabled,
@@ -168,11 +256,13 @@ const NUBE_KEYS = new Set<string>([
   'version',
   'forbiddenWords',
   'origin',
+  'problemTypes',
   'tokens',
   'http',
   'maxBodyBytes',
   'maxOutputBytes',
   'rateLimit',
+  'mcp',
   'meter',
   'env',
   'remoteBindings',
@@ -188,10 +278,12 @@ const workerSettings = (options: NubeOptions): Omit<WorkerConfig, 'name' | 'entr
   return worker as Omit<WorkerConfig, 'name' | 'entrypoint' | 'env'>;
 };
 
+/** The fields of `T` that have a value. */
+type Defined<T> = { [K in keyof T]?: Exclude<T[K], undefined> };
 /** The entries of `fields` whose value is defined. */
-const defined = <T extends object>(fields: T): Partial<T> => {
+const defined = <T extends object>(fields: T): Defined<T> => {
   const kept = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
-  return kept as Partial<T>;
+  return kept as Defined<T>;
 };
 
 /** Whether the project is a web app: `index.html` at its root, which Vite builds for the browser. */
@@ -417,9 +509,11 @@ export const projectOptions = (
         description: options.description,
         icon,
         groups: options.groups,
+        problemTypes: options.problemTypes,
         maxBodyBytes: options.maxBodyBytes,
         maxOutputBytes: options.maxOutputBytes,
         rateLimit: options.rateLimit,
+        mcp: options.mcp,
       }),
       version,
       origin: options.origin,
@@ -669,7 +763,7 @@ export const workerConfig = (
     env: {
       ...deployedBindings(workerEnv(options, phase), service, name, environment),
       ...nubeBindings(root, options, environment),
-    } as WorkerConfig['env'],
+    } as NonNullable<WorkerConfig['env']>,
     triggers: workerTriggers(worker.triggers ?? [], discovered, usage, environment),
     ...workerExports(project, environment, worker.exports, {
       worker: name,

@@ -49,9 +49,9 @@ fails to compile. Routes import it through a `#features` alias; add it to `impor
 }
 ```
 
-`resolve` receives `{ principal, claims, env, features }`: the verified caller (its `organizationId`,
+`resolve` receives `{ principal, claims, env, features, signal }`: the verified caller (its `organizationId`,
 `actorId`, `actorKind` and `requestId`), the claims of its verified token (empty when there are none), the
-Worker's bindings and every slug `features.ts` declares. It answers the slugs the organization has enabled, at
+Worker's bindings, every slug `features.ts` declares and a signal that aborts when its time to answer ends. It answers the slugs the organization has enabled, at
 once or as a promise. A slug `features.ts` does not declare is ignored.
 
 `defineFeatures` refuses, when the module loads, a name that is not UPPER_SNAKE_CASE, a slug that does not
@@ -67,6 +67,79 @@ An absent claim grants nothing. A change takes effect on the next token that car
 
 Claims share the token's size. AuthKit, for one, caps the custom claims of an access token at 3,072 bytes. With
 many features, or features that change often, answer from a flag service or a lookup instead.
+
+### From a Clerk Billing plan
+
+A [Clerk](clerk.md) session lists the features of the organization's plan, and `organizationFeatures` reads them from its claims.
+The token of an application and an API key list none, so ask Clerk for the subscription:
+
+```ts
+// features.ts
+import { defineFeatures } from '@arbol-ai/nube';
+import { organizationFeatures } from '@arbol-ai/nube/clerk';
+
+/** What Clerk answers of a subscription, as far as this service reads it. */
+interface Subscription {
+  subscription_items: { status: string; plan: { features?: { slug: string }[] } | null }[];
+}
+/** The states in which a plan still counts. A canceled one lasts until its period ends. */
+const COUNTS = new Set(['active', 'canceled']);
+
+/** The features of the plans this service checks, by the slugs they have at Clerk. */
+export const Feature = defineFeatures({
+  features: { ANALYTICS: 'analytics', CALENDAR_SYNC: 'calendar-sync' },
+  async resolve({ principal, claims, env, signal }) {
+    // Of all Clerk issues, only a session has a `sid`.
+    if (typeof claims.sid === 'string') {
+      return organizationFeatures(claims);
+    }
+    const answer = await fetch(
+      `https://api.clerk.com/v1/organizations/${principal.organizationId}/billing/subscription`,
+      { headers: { authorization: `Bearer ${env.CLERK_SECRET_KEY}` }, redirect: 'manual', signal }
+    );
+    if (!answer.ok) {
+      throw new TypeError(`Clerk answered ${answer.status} for a subscription.`);
+    }
+    const { subscription_items: bought } = await answer.json<Subscription>();
+    return bought
+      .filter(({ status }) => COUNTS.has(status))
+      .flatMap(({ plan }) => (plan?.features ?? []).map(({ slug }) => slug));
+  },
+});
+```
+
+Clerk does not document what a `past_due` plan still gives: decide it in `COUNTS`.
+
+### From Auth0
+
+Auth0 [keeps `entitlements` for itself](https://auth0.com/docs/secure/tokens/json-web-tokens/create-custom-claims) and lets an API's
+token carry only claims named by a URL, so `fromClaims` reads nothing there. Write the features in the metadata of the
+organization, and have a post-login [Action](https://auth0.com/docs/customize/actions) sign them:
+
+```js
+exports.onExecutePostLogin = async (event, api) => {
+  const { features = '' } = event.organization?.metadata ?? {};
+  api.accessToken.setCustomClaim(
+    'https://notebook.example.com/features',
+    features.split(' ').filter(Boolean)
+  );
+};
+```
+
+```ts
+// features.ts
+import { defineFeatures } from '@arbol-ai/nube';
+
+export const Feature = defineFeatures({
+  features: { ANALYTICS: 'analytics', CALENDAR_SYNC: 'calendar-sync' },
+  resolve({ claims }) {
+    const enabled = claims['https://notebook.example.com/features'];
+    return Array.isArray(enabled) ? enabled.filter((slug) => typeof slug === 'string') : [];
+  },
+});
+```
+
+A machine's token runs another trigger, and lists none until an Action of that one signs them too.
 
 ### From Cloudflare Flagship
 
@@ -239,7 +312,7 @@ const EnabledFeatures = t.Object(
       description: "The features the caller's organization has enabled.",
     }),
   },
-  { additionalProperties: false, $id: 'EnabledFeatures' }
+  { $id: 'EnabledFeatures' }
 );
 
 export default defineHandler({

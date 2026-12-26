@@ -4,10 +4,13 @@
  * a task, metering, required features and domain errors. The snapshot holds the document exactly, so a
  * change to how it is written shows as a diff.
  */
+import type { TSchema } from 'typebox';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { Attachment, createOpenApi, t } from '../../src';
+import { Attachment, createOpenApi, defineHandler, t } from '../../src';
+import { bindRoute } from '../../src/bind';
 import { nube, registerOperation } from '../../src/core/application/builder';
+import { operationDocs } from '../../src/core/documents/operation-docs';
 import { defineErrors } from '../../src/core/errors/errors';
 import { ok } from '../../src/core/errors/result';
 import { defineFeatures } from '../../src/core/execution/features';
@@ -81,6 +84,7 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       description: 'Delete a note.',
       effect: 'delete',
       openapi: true,
+      credentials: ['session', 'consent'],
       errors: [],
       input: t.Object({ noteId: t.String() }, strict),
       output: t.Object({}, strict),
@@ -97,6 +101,7 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       description: 'Upload the bytes of a file.',
       effect: 'write',
       openapi: true,
+      credentials: ['api_key'],
       errors: [],
       maxBodyBytes: 1024,
       input: t.Object({ name: t.String(), kind: t.Optional(t.String()) }, strict),
@@ -134,11 +139,11 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       group: 'notes',
       errors: [],
       input: t.Object({}, strict),
-      output: t.Object({ summary: t.String() }, strict),
+      output: t.Object({ summary: t.String(), words: t.Record(t.String(), t.Integer()) }, strict),
       events: t.Object({ step: t.String() }, strict),
       http: { method: 'POST', path: '/v1/notes/summary', successStatus: 202 },
     },
-    async () => ok({ summary: '' })
+    async () => ok({ summary: '', words: {} })
   );
   const withHiddenNote = registerOperation(
     withSummarizeNotes,
@@ -161,6 +166,83 @@ describe('createOpenApi', () => {
   it('writes the document of every kind of route', () => {
     const document = createOpenApi(application());
     expect(document).toMatchSnapshot();
+  });
+
+  it('publishes the components it refers to, and no other', () => {
+    const { paths, components } = createOpenApi(application()) as Record<string, Record<string, object>>;
+    const { securitySchemes: _named, ...referable } = components ?? {};
+    const published = Object.entries(referable).flatMap(([kind, named]) =>
+      Object.keys(named).map((name) => `#/components/${kind}/${name}`)
+    );
+    const text = JSON.stringify([paths, referable]);
+    const referred = new Set([...text.matchAll(/"\$ref":"([^"]+)"/g)].map(([, reference]) => reference));
+    expect(published.toSorted()).toEqual([...referred].toSorted());
+  });
+
+  it("gives an upload's body the media types the field that reads its Content-Type lists", () => {
+    const upload = (contentType: TSchema) => {
+      const base = nube({
+        name: 'notes',
+        namespace: 'notes',
+        title: 'Notes',
+        version: '1',
+        origin: ORIGIN,
+        tokens: {},
+        errors: defineErrors({}),
+      });
+      const route = defineHandler({
+        description: 'Upload a scan.',
+        permissions: false,
+        openapi: true,
+        input: { contentType, name: t.String({ description: 'Its name.' }) },
+        http: { body: 'bytes', headers: { contentType: 'Content-Type', name: 'x-file-name' } },
+        handler: () => ({}),
+      });
+      const app = base
+        .mount(bindRoute(base, route, { method: 'POST', path: '/v1/scans', name: 'uploadScan' }))
+        .build();
+      const { paths } = createOpenApi(app) as {
+        paths: Record<
+          string,
+          { post?: { parameters: { name: string }[]; requestBody: { content: object } } }
+        >;
+      };
+      const { parameters = [], requestBody } = paths['/v1/scans']?.post ?? {};
+      expect(parameters.map(({ name }) => name)).toEqual(['Content-Type', 'x-file-name']);
+      return requestBody?.content;
+    };
+    const bytes = { schema: { type: 'string', format: 'binary' } };
+    const images = { 'image/png': bytes, 'image/jpeg': bytes };
+    const description = 'What the scan is.';
+    const literals = [t.Literal('image/png'), t.Literal('image/jpeg')];
+    expect(upload(t.Enum(['image/png', 'image/jpeg'], { description }))).toEqual(images);
+    expect(upload(t.Union(literals, { description }))).toEqual(images);
+    const any = { 'application/octet-stream': bytes };
+    expect(upload(t.String({ description, pattern: '^image/' }))).toEqual(any);
+    expect(upload(t.Union([...literals, t.String()], { description }))).toEqual(any);
+  });
+
+  it('gives each operation the failures its Markdown page lists', () => {
+    const app = application();
+    const { paths } = createOpenApi(app) as {
+      paths: Record<string, Record<string, { operationId: string; responses: Record<string, unknown> }>>;
+    };
+    const errors = JSON.parse(operationDocs(app, '/api')['/errors.json']) as {
+      status: number;
+      operations: string[];
+    }[];
+    const operations = Object.values(paths).flatMap((methods) => Object.values(methods));
+    const documented = operations.map(({ operationId, responses }) => [
+      operationId,
+      Object.keys(responses).filter((status) => Number(status) >= 400),
+    ]);
+    const listed = operations.map(({ operationId }) => {
+      const answered = errors.filter((failure) => failure.operations.includes(operationId));
+      return [operationId, [...new Set(answered.map(({ status }) => String(status)))].toSorted()];
+    });
+    expect(documented).toEqual(listed);
+    // Its path carries all it takes, so it has no body to refuse.
+    expect(Object.fromEntries(documented).deleteNote).not.toEqual(expect.arrayContaining(['413']));
   });
 
   it('offers each credential the service admits, for a gateway or a generator with no rule of ours', () => {
@@ -196,9 +278,12 @@ describe('createOpenApi', () => {
       { oauth2: ['notes:notes:read'] },
       { apiKey: ['notes:notes:read'] },
     ]);
+    const securityOf = (name: string) => operations.find(({ operationId }) => operationId === name)?.security;
     // A key is of a service: one for people alone does not offer it, unless the application admits nothing else.
-    const forPeople = operations.find(({ operationId }) => operationId === 'downloadFile');
-    expect(forPeople?.security).toEqual([{ oauth2: ['notes:files:read'] }]);
+    expect(securityOf('downloadFile')).toEqual([{ oauth2: ['notes:files:read'] }]);
+    // One that states its credentials offers those alone.
+    expect(securityOf('deleteNote')).toEqual([{ oauth2: ['notes:notes:write'] }]);
+    expect(securityOf('uploadFile')).toEqual([{ apiKey: ['notes:files:write'] }]);
     const { paths: keyed } = documentOf({ apiKey });
     expect(keyed['/v1/files/{fileId}']?.get?.security).toEqual([{ apiKey: ['notes:files:read'] }]);
     expect(JSON.stringify(operations)).not.toContain('"x-forge');

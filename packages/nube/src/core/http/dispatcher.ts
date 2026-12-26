@@ -8,14 +8,21 @@ import {
   DEFAULT_MAX_BODY_BYTES,
   operationMatchesScopes,
   operationOutputLimit,
+  declaredScopes,
   operationScopes,
+  ownName,
 } from '../application/manifest';
-import type { AppManifest, InvocationAuthority, OperationShape } from '../application/manifest';
+import type {
+  AppManifest,
+  InvocationAuthority,
+  McpConfiguration,
+  OperationShape,
+} from '../application/manifest';
 import { createDiscovery, METADATA_PATH } from '../documents/discovery';
 import type { DiscoveryOptions } from '../documents/discovery';
 import { correctsFields, standardErrors } from '../errors/errors';
 import type { ErrorDefinition, Failure } from '../errors/errors';
-import { err, ok } from '../errors/result';
+import { err } from '../errors/result';
 import type { Result } from '../errors/result';
 import { acceptsEvents, answerWithEvents } from '../execution/events';
 import type { EventSink } from '../execution/events';
@@ -28,8 +35,9 @@ import type { TaskAccess } from '../execution/tasks';
 import { isJwtShaped } from '../identity/access-tokens';
 import {
   createTokenAuthorization,
+  forbiddenFor,
   isIssuerToken,
-  isScopeRefusal,
+  refusalReason,
   presentedToken,
 } from '../identity/admission';
 import type {
@@ -38,30 +46,35 @@ import type {
   Principal,
   TokenResolutionContext,
 } from '../identity/admission';
+import { createAdmittedCallers } from '../identity/admitted-callers';
+import type { KnownCaller } from '../identity/admitted-callers';
 import { httpsIdentifier } from '../identity/oauth';
+import { takesCredential } from '../identity/principal';
 import type { Admitted, Claims } from '../identity/principal';
 import { callerAddress, createRefusedKeys } from '../identity/refused-keys';
 import type { Limiter } from '../identity/refused-keys';
-import { refuse } from '../internal/checks';
+import { isHttpsOrigin, refuse } from '../internal/checks';
 import { sha256Hex } from '../internal/identifiers';
+import { observeRequest, outcomeOf } from '../observability/calls';
 import { recordCapture } from '../observability/capture';
 import type { VerifiedCaller } from '../observability/capture';
 import { inSpan, logAdmission, reportUnexpected } from '../observability/telemetry';
 import type { BackgroundContext } from '../observability/telemetry';
 import { timeOrderedUuid } from '../schemas/ids';
-import { jsonPointer } from '../schemas/issues';
 import type { Attachment } from './attachment';
 import { attachmentResponse, binaryBody } from './binary';
 import { compileCors } from './cors';
 import type { CorsOptions } from './cors';
+import { operationInput, refusedBody } from './input';
+import type { ServedRoute } from './input';
 import { mediaType } from './json';
 import { pinnedOrigin, publicOrigin } from './origin';
 import { createHttpRouteResolver, withoutTrailingSlash } from './paths';
 import type { HttpRouteMatch } from './paths';
 import { problem } from './problems';
-import { queryInput, queryKinds } from './query';
-import type { QueryKind } from './query';
+import { queryFields } from './query';
 import { readBodyText } from './read-body';
+import type { HttpBodyFailureReason } from './read-body';
 import { composition, httpTransports, nativePaths, ownsPrefix, VERSIONED_PATH } from './routes';
 import type { NativePaths } from './routes';
 
@@ -82,8 +95,13 @@ export interface TransportContext {
    */
   application: Pick<
     AppManifest<unknown, unknown, Record<string, OperationShape>>,
-    'name' | 'title' | 'version' | 'origin' | 'icon' | 'mcp'
-  >;
+    'name' | 'title' | 'version' | 'origin' | 'icon'
+  > & {
+    /** The MCP server's instructions, guides and skills, when the application has any. */
+    mcp?: McpConfiguration<never>;
+  };
+  /** A binding of the Worker by the name the application's configuration gives it. */
+  binding: (name: string) => unknown;
   /** The operations the transport may run, as `[name, operation]` pairs; `invoke` refuses any other. */
   operations: readonly [string, OperationShape][];
   /** Returns the application's OpenAPI document, the one its `/openapi.json` serves. */
@@ -97,8 +115,8 @@ export interface TransportContext {
   url: (path: string) => string;
   /**
    * Runs one of `operations` through the shared execution path as the verified caller and answers its Result:
-   * an operation not among them fails with `NOT_FOUND`, and one whose scopes the caller lacks with
-   * `FORBIDDEN`.
+   * an operation not among them fails with `NOT_FOUND`, and one whose scopes the caller lacks, or whose
+   * `credentials` do not admit it, with `FORBIDDEN`.
    */
   invoke: (name: string, operation: OperationShape, input: unknown) => Promise<Result<unknown, Failure>>;
   /**
@@ -175,7 +193,19 @@ export interface AnnotatedCall {
   /** What the call is, as a span names it: `POST /api/v1/notes/{noteId}`, or `tools/call <tool>` over MCP. */
   name: string;
   /** Set once the call has answered. */
-  outcome?: { ok: true } | { ok: false; code: string; status: number };
+  outcome?:
+    | {
+        /** Whether it answered its output. */
+        ok: true;
+      }
+    | {
+        /** Whether it answered its output. */
+        ok: false;
+        /** The code of the error it answered, `NOTE_NOT_FOUND`. */
+        code: string;
+        /** The HTTP status of that error, over MCP too. */
+        status: number;
+      };
   /** How long it ran, set with its outcome. */
   durationMs?: number;
 }
@@ -185,7 +215,10 @@ export interface HttpOptions<E = unknown> extends DiscoveryOptions {
   origins?: readonly string[];
   /** Browser origins allowed to read HTTP operations. Separate from the Worker host allowlist. */
   cors?: CorsOptions;
-  /** Called before each operation runs, and again with its outcome, while telemetry is on. */
+  /**
+   * Called before each operation runs, and again with its outcome, for a host that traces on its own. A Worker of
+   * `createWorker` names its spans without it.
+   */
   annotate?: (call: AnnotatedCall) => void;
   /** Protocol transports served beside the operations, such as `mcp()`. */
   transports?: readonly HttpTransport[];
@@ -226,14 +259,6 @@ export interface TestAdmission {
   verify?: (token: string) => Promise<Claims | null>;
 }
 
-/** An operation the origin serves over REST: its name, declaration, exposure and the query fields a GET reads. */
-interface ServedRoute {
-  name: string;
-  op: OperationShape;
-  http: OperationShape['http'];
-  query: ReadonlyMap<string, QueryKind>;
-}
-
 /** How a refusal before execution is answered: the scopes to ask for, a detail and extra headers. */
 interface Refusal {
   scopes?: readonly string[];
@@ -268,7 +293,7 @@ const authorityOf = (
   surface: InvocationAuthority['surface'],
   token: string | undefined
 ): InvocationAuthority | undefined => {
-  const { clientId, scopes, claims } = admitted;
+  const { clientId, credential, scopes, claims } = admitted;
   if (!clientId) {
     return undefined;
   }
@@ -278,6 +303,7 @@ const authorityOf = (
     surface,
     scopes,
     clientId,
+    ...(credential ? { credential } : {}),
     ...(claims ? { claims } : {}),
     ...(accessToken ? { token: accessToken } : {}),
   };
@@ -285,31 +311,44 @@ const authorityOf = (
 };
 
 /** What capture states of an admitted caller. */
-const verifiedCaller = ({ scopes, clientId }: Admitted, token: string | undefined): VerifiedCaller => ({
+const verifiedCaller = (
+  { scopes, clientId, credential }: Admitted,
+  token: string | undefined
+): VerifiedCaller => ({
   scopes,
   ...(clientId ? { clientId } : {}),
+  ...(credential ? { credential } : {}),
   ...(token ? { token } : {}),
 });
 
+/** The failure of a body that could not be read: over its limit, not text, or broken off by its sender. */
+const unreadBody = (reason: HttpBodyFailureReason): Failure => {
+  if (reason === 'too_large') {
+    return standardErrors.tooLarge.create();
+  }
+  return refusedBody(reason === 'invalid_utf8' ? 'must be UTF-8 text' : 'must arrive whole');
+};
+
+/** The name of an operation's span when a transport calls it as a tool. */
+const toolSpan = (name: string, op: OperationShape | undefined): string =>
+  `tools/call ${op?.mcp?.name ?? name}`;
+
 /** The name of a call's span: its route template, or the tool a transport calls. */
 const spanName = ({ transport, name, op }: Invoked, basePath: string): string =>
-  transport || !op.http
-    ? `tools/call ${op.mcp?.name ?? name}`
-    : `${op.http.method} ${basePath}${op.http.path}`;
+  transport || !op.http ? toolSpan(name, op) : `${op.http.method} ${basePath}${op.http.path}`;
 
 /** Serves an application over HTTP as one function, `(request, env, background?) => Promise<Response>`. */
 export const createHttpHandler = <E, C, O extends Record<string, OperationShape>>(
+  /** What `.build()` answered. */
   manifest: AppManifest<E, C, O>,
+  /** The origins it answers and what it serves beside the operations. */
   options: HttpOptions<E> = {}
 ) => createRequestDispatcher(manifest, options);
-
-/** Whether an origin is anything but an exact HTTPS origin. */
-const inexactOrigin = (origin: string) => new URL(origin).origin !== origin || !origin.startsWith('https:');
 
 /** Refuses origins that are not exact HTTPS origins, and audiences that are not HTTPS identifiers. */
 const checkOptions = <E>(options: HttpOptions<E>): void => {
   refuse(
-    options.origins && (!options.origins.length || options.origins.some(inexactOrigin)),
+    options.origins && (!options.origins.length || !options.origins.every(isHttpsOrigin)),
     'HTTP origins must be exact HTTPS origins.'
   );
   refuse(
@@ -379,10 +418,11 @@ const createProblems = <E, C, O extends Record<string, OperationShape>>(
       return policyChallenge;
     }
     const metadata = metadataUrl(context);
-    const scopePart = scopes?.length ? `scope="${scopes.join(' ')}"` : undefined;
-    if (status === 403 && scopePart) {
+    // A client asks for what a challenge names and nothing else, so it names the issuer's own scopes too.
+    const asked = [...(scopes ?? []), ...(manifest.tokens.issuerScopes ?? [])].join(' ');
+    if (status === 403 && scopes?.length) {
       const metadataPart = metadata === null ? '' : `, resource_metadata="${metadata}"`;
-      return `Bearer error="insufficient_scope", ${scopePart}${metadataPart}`;
+      return `Bearer error="insufficient_scope", scope="${asked}"${metadataPart}`;
     }
     if (status !== 401) {
       return undefined;
@@ -390,7 +430,7 @@ const createProblems = <E, C, O extends Record<string, OperationShape>>(
     const parts = [
       ...(context.request.headers.has('authorization') ? ['error="invalid_token"'] : []),
       ...(metadata === null ? [] : [`resource_metadata="${metadata}"`]),
-      ...(scopePart ? [scopePart] : []),
+      ...(asked ? [`scope="${asked}"`] : []),
     ];
     return parts.length ? `Bearer ${parts.join(', ')}` : 'Bearer';
   };
@@ -438,7 +478,7 @@ const problemBody =
   (refusedWith: Failure, requestId: string, detail?: string) => {
     const error = manifest.errors.validate(refusedWith);
     const definition = definitions.get(error.code);
-    const body = problem(manifest.namespace, manifest.errors.status(error.code), error, {
+    const body = problem(manifest, manifest.errors.status(error.code), error, {
       correctsFields: definition !== undefined && correctsFields(definition),
       publicData: definition?.publicData ?? false,
       requestId,
@@ -461,7 +501,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
   const operations = Object.entries(manifest.operations);
   const fallbackBodyBytes = manifest.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   const routes = createHttpRouteResolver<ServedRoute>(
-    operations.map(([name, op]) => ({ name, op, http: op.http, query: queryKinds(op) }))
+    operations.map(([name, op]) => ({ name, op, http: op.http, query: queryFields(op) }))
   );
   const transports = httpTransports(options.transports, manifest.mcp !== undefined);
   if (transports.mcp?.path === '/') {
@@ -476,10 +516,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
   });
   const discovery = createDiscovery(manifest, paths, { transports, transportScopes }, options);
   const applicationScopes = Object.freeze([
-    ...new Set([
-      ...operations.flatMap(([, op]) => [...operationScopes(op), ...(op.conditionalScopes ?? [])]),
-      ...transportScopes,
-    ]),
+    ...new Set([...declaredScopes(operations.map(([, op]) => op)), ...transportScopes]),
   ]);
   // An HTTP operation's token is for the REST resource at the Worker's origin or an audience `audiences` adds.
   const authorize = createTokenAuthorization<E>(manifest.tokens, testing.verify, {
@@ -488,12 +525,13 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     ...(pinned === undefined ? {} : { pinned }),
   });
 
-  /** The operations a caller may run, those its scopes and actor kind admit: what sizes a transport's body. */
+  /** The operations a caller may run, which its scopes, its kind and its credential admit: what sizes a transport's body. */
   const runnableBy = (caller: TokenPrincipal) =>
     operations.filter(
       ([, op]) =>
         operationMatchesScopes(op, caller.scopes) &&
-        (!op.actorKinds || op.actorKinds.includes(caller.actorKind))
+        (!op.actorKinds || op.actorKinds.includes(caller.actorKind)) &&
+        takesCredential(op, caller)
     );
 
   /** The rate limiting binding the application names, if it names one. */
@@ -505,7 +543,11 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
    * calls. The binding weighs one call by `delta`. A refusal stops the whole batch before execution.
    * Cloudflare keeps approximate counters per location.
    */
-  const withinRateLimit = async (env: E, caller: TokenPrincipal, delta = 1): Promise<boolean> => {
+  const withinRateLimit = async (
+    env: E,
+    caller: Pick<TokenPrincipal, 'actorId' | 'organizationId'>,
+    delta = 1
+  ): Promise<boolean> => {
     const limiter = limiterOf(env);
     if (!limiter) {
       return true;
@@ -515,6 +557,10 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     return success;
   };
   const refusedKeys = createRefusedKeys();
+  const admittedCallers = createAdmittedCallers();
+
+  /** How a call that answered this result ended, as its span says it. */
+  const endedWith = (answer: Result<unknown, Failure>) => outcomeOf(manifest.errors, answer);
 
   /** Whether a path no plain route claims is still the handler's own, so the fallback never answers it. */
   const reservedPath = (path: string, local: string | null): boolean =>
@@ -537,6 +583,8 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     // answer names starts with.
     const origin = publicOrigin(url, pinned);
     const local = paths.local(url.pathname);
+    const requested = `${incoming.method} ${url.pathname}`;
+    const observed = observeRequest(manifest.name, { requestId, requested, startedAt: started });
     let principal: Principal | null = null;
     let operation: string | null = null;
     let surface: 'http' | 'mcp' = 'http';
@@ -551,9 +599,9 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       env,
       request: incoming,
       surface,
-      ...(operation ? { operation } : {}),
+      ...(operation ? { operation: ownName(operation, manifest.operations[operation]) } : {}),
       applicationScopes,
-      background,
+      ...(background ? { background } : {}),
     });
     const context: RouteContext = {
       requestId,
@@ -588,9 +636,18 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       });
     };
 
-    /** Logs and captures a refusal the handler or a transport answers before any operation runs. */
+    /** Logs, observes and captures a refusal the handler or a transport answers before any operation runs. */
     const recordRefusal = (error: Failure, refused: string | null): void => {
-      logAdmission(manifest, { operation: refused, requestId, surface, started, errorCode: error.code });
+      const reason = refusalReason(error);
+      logAdmission(manifest, {
+        operation: refused,
+        requestId,
+        surface,
+        started,
+        errorCode: error.code,
+        reason,
+      });
+      observed.end({ ok: false, status: manifest.errors.status(error.code), code: error.code, reason });
       captureRefusal(error, refused);
     };
 
@@ -606,14 +663,17 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       const found = composed.plainRoute(url.pathname);
       if (found) {
         plain = true;
+        observed.learn({ name: `${incoming.method} ${found.path}`, surface: 'route' });
         return await found.route(incoming, env, { ...context, params: found.params });
       }
       const slashless = withoutTrailingSlash(url.pathname);
       const reads = incoming.method === 'GET' || incoming.method === 'HEAD';
-      if (!slashless || !reads || !composed.plainRoute(slashless)) {
+      const moved = slashless && reads ? composed.plainRoute(slashless) : null;
+      if (!moved) {
         return null;
       }
       plain = true;
+      observed.learn({ name: `${incoming.method} ${moved.path}`, surface: 'route' });
       return Response.redirect(new URL(`${slashless}${url.search}`, url.origin).href, 308);
     };
 
@@ -652,7 +712,10 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       }
       if (options.fallback && !reservedPath(url.pathname, local)) {
         plain = true;
-        return await options.fallback(incoming, env, context);
+        observed.learn({ surface: 'route' });
+        const fallback = await options.fallback(incoming, env, context);
+        observed.answered(fallback);
+        return fallback;
       }
       return reject(standardErrors.notFound.create(), {
         detail: `No operation answers ${incoming.method} ${url.pathname}; the OpenAPI document lists the routes.`,
@@ -661,33 +724,48 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
 
     /** The answer to a caller admission refused, which learns the scopes to ask for when a token would help. */
     const refusedCaller = (error: Failure, asked: readonly string[]): Response => {
-      if (!isScopeRefusal(error) && error.code !== 'UNAUTHORIZED') {
+      if (refusalReason(error) !== 'scope' && error.code !== 'UNAUTHORIZED') {
         return reject(error);
       }
       return reject(error, { scopes: asked });
     };
 
     /** Verifies the token. An address that keeps inventing keys waits: only whoever issued a key can refuse it. */
-    const authenticate = async (requirement: AdmissionRequirement): Promise<Result<Admitted, Failure>> => {
+    const authenticate = async (
+      requirement: AdmissionRequirement,
+      known: KnownCaller | undefined
+    ): Promise<Result<Admitted, Failure>> => {
       const token = presentedToken(incoming);
-      const limiter = token && manifest.tokens.apiKey && !isJwtShaped(token) ? limiterOf(env) : undefined;
-      const address = limiter && callerAddress(incoming);
-      if (!token || !address) {
+      const limiter = limiterOf(env);
+      if (!token || !limiter) {
         return await authorize(incoming, requirement, resolution());
       }
-      if (await refusedKeys.waits(address, token)) {
+      const address = manifest.tokens.apiKey && !isJwtShaped(token) ? callerAddress(incoming) : null;
+      if (address && !known && refusedKeys.waits(address)) {
         return err(standardErrors.rateLimited.create());
       }
       const authorized = await authorize(incoming, requirement, resolution());
       if (authorized.ok) {
-        await refusedKeys.admit(token);
+        await admittedCallers.admit(token, authorized.value);
       } else if (authorized.error.code === 'UNAUTHORIZED') {
-        await refusedKeys.refuse(address, token, limiter);
+        await admittedCallers.forget(token);
+        if (address) {
+          await refusedKeys.refuse(address, limiter);
+        }
       }
       return authorized;
     };
 
-    /** Verifies the token for an operation or a transport, then the rate limit: the caller, or the refusal. */
+    /** Whom the token named when it was last admitted, when a rate limit counts callers: no provider is asked. */
+    const knownCaller = async (): Promise<KnownCaller | undefined> => {
+      const token = limiterOf(env) && presentedToken(incoming);
+      return token ? await admittedCallers.of(token) : undefined;
+    };
+
+    /**
+     * Verifies the token for an operation or a transport, and the rate limit: the caller, or the refusal. A caller
+     * admitted before is counted first, so one over the limit spends no question to whoever issued its token.
+     */
     const admit = async (
       route: HttpRouteMatch<ServedRoute> | null,
       transport: HttpTransport | undefined
@@ -698,8 +776,19 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       const asked = op ? operationScopes(op) : transportScopesAsked;
       // An operation that needs authentication alone is admitted by `false`, else by its scopes.
       const scope = op ? op.scope !== false && asked : transportScope;
-      const requirement = { scope, scopeMatch: op?.scopeMatch, actorKinds: op?.actorKinds };
-      const authorized = await inSpan('authenticate', () => authenticate(requirement));
+      const requirement = {
+        scope,
+        scopeMatch: op?.scopeMatch,
+        actorKinds: op?.actorKinds,
+        credentials: op?.credentials,
+      };
+      const known = await knownCaller();
+      if (known && !(await withinRateLimit(env, known))) {
+        principal = { ...known, requestId };
+        observed.learn({ organizationId: known.organizationId });
+        return reject(standardErrors.rateLimited.create());
+      }
+      const authorized = await inSpan('authenticate', () => authenticate(requirement, known));
       if (!authorized.ok) {
         return refusedCaller(authorized.error, asked);
       }
@@ -707,12 +796,13 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       const { actorId, actorKind, organizationId, claims } = authenticated;
       const actor: Principal = { actorId, actorKind, organizationId, requestId };
       principal = actor;
+      observed.learn({ organizationId });
       const token = presentedToken(incoming);
       const authority = authorityOf(authenticated, surface, token);
       if (manifest.capture) {
         verified = verifiedCaller(authenticated, token);
       }
-      if (!(await withinRateLimit(env, authenticated))) {
+      if (!known && !(await withinRateLimit(env, authenticated))) {
         return reject(standardErrors.rateLimited.create());
       }
       const answers = callerAnswers(manifest, { principal: actor, claims: claims ?? {}, env });
@@ -750,8 +840,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
           fallbackBodyBytes);
       const body = await readBodyText(incoming, { maxBytes });
       if (!body.ok) {
-        const tooLarge = body.error.data.reason === 'too_large';
-        return reject(tooLarge ? standardErrors.tooLarge.create() : standardErrors.invalidInput.create());
+        return reject(unreadBody(body.error.data.reason));
       }
       // Without a type only an empty body is read, as nothing: `vp dev` hands a POST that sent none an empty stream.
       if (readsJson && type === null && body.value && incoming.method !== 'DELETE') {
@@ -768,26 +857,31 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
 
     /**
      * Why a transport may not run what it names, or undefined when it may: the operation must be one of the
-     * application's, and the caller must hold its scope even when the token names no client and so carries no
-     * authority for execution.
+     * application's and admit what the caller presented, and the caller must hold its scope even when the token names
+     * no client and so carries no authority for execution.
      */
     const refusedInvocation = (caller: AdmittedCaller, { name, op }: Invoked): Failure | undefined => {
       if (!operations.some(([known, declared]) => known === name && declared === op)) {
         const unknown = standardErrors.notFound.create();
-        captureRefusal(unknown, null);
+        recordRefusal(unknown, null);
         return unknown;
+      }
+      if (!takesCredential(op, caller.authenticated)) {
+        const unadmitted = forbiddenFor('credential');
+        recordRefusal(unadmitted, name);
+        return unadmitted;
       }
       if (!operationMatchesScopes(op, caller.authenticated.scopes)) {
         const forbidden = standardErrors.forbidden.create();
-        captureRefusal(forbidden, name);
+        recordRefusal(forbidden, name);
         return forbidden;
       }
       return undefined;
     };
 
     /**
-     * Runs one operation through the shared execution path as the admitted caller, then annotates the span,
-     * captures the call and reports the fact a billable call is.
+     * Runs one operation through the shared execution path as the admitted caller, then says how it ended, captures
+     * the call and reports the fact a billable call is.
      */
     const invoke = async (caller: AdmittedCaller, invoked: Invoked): Promise<Result<unknown, Failure>> => {
       const { transport, name, op, input, events } = invoked;
@@ -824,13 +918,12 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
           body,
           call,
         });
-      // A transport's request may carry several calls, and each has a span of its own.
-      const output = await (transport
-        ? inSpan(annotation.name, runOnce, { 'operation.name': name })
-        : runOnce());
-      const outcome: AnnotatedCall['outcome'] = output.ok
-        ? { ok: true }
-        : { ok: false, code: output.error.code, status: manifest.errors.status(output.error.code) };
+      // A transport's request may carry several calls, and each has a span and a line of its own.
+      const output = await (transport ? observed.carry(annotation, runOnce, endedWith) : runOnce());
+      const outcome = endedWith(output);
+      if (!transport) {
+        observed.end(outcome);
+      }
       options.annotate?.({ ...annotation, outcome, durationMs: performance.now() - executionStarted });
       recordCapture(manifest, env, background, {
         operation: name,
@@ -863,23 +956,46 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
         }
         return undefined;
       };
+      /** What a tool call that reaches no `invoke` is, as its span names it. */
+      const toolCall = (called: string) => ({
+        name: toolSpan(called, manifest.operations[called]),
+        operation: called,
+      });
+      const { tasks } = caller;
+      /** The caller's tasks, each started as the tool call that answers it. */
+      const startedTasks: TaskAccess | undefined = tasks && {
+        ...tasks,
+        start: (name, input) =>
+          observed.carry(
+            toolCall(name),
+            () => tasks.start(name, input),
+            ({ result }) => (result ? endedWith(result) : { ok: true })
+          ),
+      };
       const transportResponse = await transport.handle({
         request: body.request,
         requestId,
         authenticated: caller.authenticated,
         application: { ...manifest, origin },
+        binding: (name) => env[name as keyof E],
         operations,
         contract: () => discovery.contract(origin),
         contractText: (format) => discovery.contractText(format, origin),
         url: (path) => `${origin}${paths.mount(path)}`,
         invoke: (name, op, input) => invoke(caller, { transport, name, op, input }),
         admitCarried,
-        refused: (error, name) => recordRefusal(error, name ?? null),
+        refused: (error, name) => {
+          if (name !== undefined) {
+            observed.learn(toolCall(name));
+          }
+          recordRefusal(error, name ?? null);
+        },
         body: body.text,
         bodyLimit: (op) => op.maxBodyBytes ?? fallbackBodyBytes,
         features: caller.answers.features,
-        ...(caller.tasks ? { tasks: caller.tasks } : {}),
+        ...(startedTasks ? { tasks: startedTasks } : {}),
       });
+      observed.answered(transportResponse);
       return transportResponse;
     };
 
@@ -905,7 +1021,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       bodyText: string
     ): Promise<Response> => {
       const { name, op: served } = route.definition;
-      const input = operationInput(route, incoming, url, bodyText);
+      const input = operationInput(route, incoming, url.searchParams, bodyText);
       if (!input.ok) {
         return reject(input.error);
       }
@@ -919,14 +1035,17 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
             location: `${origin}${paths.mount(`/v1/operation-tasks/${task.taskId}`)}`,
           },
         });
+        observed.answered(accepted);
         return accepted;
       }
       if (task?.result) {
+        observed.end(endedWith(task.result));
         return respond(served, task.result);
       }
       // A caller that asks for events reads them as the handler sends them, and the same response last.
       if (served.events && acceptsEvents(incoming)) {
         const eventResponse = await answerWithEvents({
+          operation: name,
           schema: served.events,
           maxEventBytes: operationOutputLimit(manifest, served),
           signal: incoming.signal,
@@ -954,7 +1073,11 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       plain = true;
       const upgrade = await options.upgrade(incoming, env);
       plain = Boolean(upgrade);
-      return upgrade || null;
+      if (!upgrade) {
+        return null;
+      }
+      observed.learn({ surface: 'route' });
+      return upgrade;
     };
 
     /** The answer to a browser's preflight for an operation this Worker serves, or null for any other request. */
@@ -963,7 +1086,12 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       if (!cors || incoming.method !== 'OPTIONS' || !incoming.headers.has('origin') || !method) {
         return null;
       }
-      return routes.match(method, local ?? '') ? cors.preflight(incoming, method) : null;
+      const route = routes.match(method, local ?? '');
+      if (!route) {
+        return null;
+      }
+      observed.learn({ name: `OPTIONS ${paths.base}${route.path}`, operation: route.definition.name });
+      return cors.preflight(incoming, method);
     };
 
     /** Admits the caller and the body of a request an operation or a transport claims, then serves it. */
@@ -988,6 +1116,21 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       return await serveOperation(route, caller, body.text);
     };
 
+    /** What is answered without a token: an upgrade, a plain route, a document of the framework's or a preflight. */
+    const answerWithoutToken = async (): Promise<Response | null> => {
+      const routed = (await upgraded()) ?? (await plainRoute());
+      if (routed) {
+        return routed;
+      }
+      const document = await nativeDocument();
+      if (!document) {
+        return preflight();
+      }
+      // The framework serves its documents at constant paths, so the path requested names one.
+      observed.learn({ name: requested });
+      return document;
+    };
+
     /**
      * Routes the request: origin pinning, plain routes, liveness and discovery documents, then an operation
      * or a transport through admission, else the fallback or NOT_FOUND.
@@ -996,9 +1139,10 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       if (options.origins && !options.origins.includes(url.origin)) {
         return reject(standardErrors.notFound.create());
       }
-      const native = (await upgraded()) ?? (await plainRoute()) ?? (await nativeDocument()) ?? preflight();
-      if (native) {
-        return native;
+      const open = await answerWithoutToken();
+      if (open) {
+        observed.answered(open);
+        return open;
       }
       const route = routes.match(incoming.method, local ?? '');
       const transport = transports.byPath.get(url.pathname);
@@ -1008,6 +1152,12 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       if (!route && !transport) {
         return await unclaimed();
       }
+      observed.learn({
+        surface,
+        // A transport answers its own path alone, and a route any its template takes.
+        name: route ? `${incoming.method} ${paths.base}${route.path}` : requested,
+        ...(operation ? { operation } : {}),
+      });
       return await serveClaimed(route, transport);
     };
 
@@ -1017,6 +1167,10 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     } catch (error) {
       reportUnexpected(error, plain ? 'route' : surface, requestId);
       const internal = standardErrors.internal.create();
+      if (plain) {
+        observed.learn({ surface: 'route' });
+        observed.end(endedWith(err(internal)));
+      }
       response = plain ? failure(internal, requestId, resolution()) : reject(internal);
     }
     const stamped = stamp(response, requestId, started, plain);
@@ -1050,90 +1204,4 @@ const stamp = (response: Response, requestId: string, started: number, plain: bo
     headers,
   });
   return stamped;
-};
-
-/** The metadata of a byte body: its query and the headers the operation declares, each field from one place. */
-const byteBodyInput = (headers: Readonly<Record<string, string>>, request: Request, url: URL) => {
-  const queried = [...url.searchParams.keys()];
-  const declared = Object.entries(headers);
-  const repeated = new Set(queried).size !== queried.length;
-  if (repeated || declared.some(([field]) => url.searchParams.has(field))) {
-    return err(standardErrors.invalidInput.create());
-  }
-  const sent = declared.flatMap(([field, header]) => {
-    const headerValue = request.headers.get(header);
-    return headerValue === null ? [] : [[field, headerValue] as const];
-  });
-  const metadata = Object.fromEntries([...url.searchParams, ...sent]);
-  return ok(metadata);
-};
-
-/** The input a JSON body states. */
-const jsonBodyInput = (request: Request, bodyText: string): Result<unknown, Failure> => {
-  // An absent body is the empty input: `fetch(url, { method: 'POST' })` reaches the input schema.
-  if (bodyText === '' && !request.headers.has('content-type')) {
-    return ok({});
-  }
-  if (mediaType(request.headers.get('content-type')) !== 'application/json') {
-    return err(standardErrors.unsupportedMedia.create());
-  }
-  try {
-    const parsed: unknown = JSON.parse(bodyText);
-    return ok(parsed);
-  } catch {
-    return err(standardErrors.invalidInput.create());
-  }
-};
-
-/** The refusal of one query field, unless its name is too long to repeat. */
-const refusedField = ({ field, message }: { field: string; message: string }): Failure => {
-  const path = jsonPointer([field]);
-  return standardErrors.invalidInput.create(path.length > 256 ? {} : { issues: [{ path, message }] });
-};
-
-/** An operation's input from its request before the path parameters. */
-const requestInput = (
-  route: HttpRouteMatch<ServedRoute>,
-  request: Request,
-  url: URL,
-  bodyText: string
-): Result<unknown, Failure> => {
-  const { op, query } = route.definition;
-  if (op.http?.body === 'bytes') {
-    return byteBodyInput(op.http.headers ?? {}, request, url);
-  }
-  if (request.method === 'GET') {
-    // Each declared field as its kind; no nested-object parsing or duplicate-key ambiguity.
-    const fields = queryInput(query, url.searchParams);
-    return fields.ok ? fields : err(refusedField(fields.error));
-  }
-  return jsonBodyInput(request, bodyText);
-};
-
-/**
- * An operation's input from its HTTP request with the path parameters added. A path parameter may come only
- * from the path, never also from the query or the body.
- */
-const operationInput = (
-  route: HttpRouteMatch<ServedRoute>,
-  request: Request,
-  url: URL,
-  bodyText: string
-): Result<unknown, Failure> => {
-  const input = requestInput(route, request, url, bodyText);
-  const names = Object.keys(route.parameters);
-  if (!input.ok || names.length === 0) {
-    return input;
-  }
-  const body = input.value;
-  if (
-    names.some((name) => url.searchParams.has(name)) ||
-    typeof body !== 'object' ||
-    body === null ||
-    Array.isArray(body) ||
-    names.some((name) => Object.hasOwn(body, name))
-  ) {
-    return err(standardErrors.invalidInput.create());
-  }
-  return ok({ ...body, ...route.parameters });
 };

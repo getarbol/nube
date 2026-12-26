@@ -13,7 +13,7 @@
     "check": "vp check",
     "fix": "vp check --fix",
     "test": "vp run -r test",
-    "verify": "vp check && vp run -r verify",
+    "verify": "vp check && vp run -r --no-bail --log grouped verify",
     "deploy:check": "vp run -r deploy:check"
   }
 }

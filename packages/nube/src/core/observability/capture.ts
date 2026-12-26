@@ -2,8 +2,8 @@
  * Capture: one complete record of every operation call and refusal, built and handed to the project's own
  * `send` as background work, so it always states what the caller received and never changes it.
  */
-import { operationScopes } from '../application/manifest';
-import type { InvocationAuthority, OperationShape } from '../application/manifest';
+import { operationScopes, ownName } from '../application/manifest';
+import type { InvocationAuthority, OperationName, OperationShape } from '../application/manifest';
 import type { ErrorCatalog, Failure } from '../errors/errors';
 import type { Result } from '../errors/result';
 import type { ExecutionCall } from '../execution/execution';
@@ -12,6 +12,7 @@ import type { MeterConfig } from '../execution/metering';
 import type { Attachment } from '../http/attachment';
 import { isAttachmentSchema } from '../http/binary';
 import type { Principal } from '../identity/admission';
+import type { Credential } from '../identity/principal';
 import { sha256Hex } from '../internal/identifiers';
 import { delay } from '../internal/wait';
 import { timeOrderedUuid } from '../schemas/ids';
@@ -33,8 +34,11 @@ export type AnyContext = Record<string, any>;
 export interface CaptureInvocation<E, C = AnyContext> {
   /** The Worker's bindings. */
   readonly env: E;
-  /** The operation's name; null when a refusal names none. */
-  readonly operation: string | null;
+  /**
+   * The operation's own name, at a former address of its route too, whose record keeps the name of that address; null
+   * when a refusal names none.
+   */
+  readonly operation: OperationName | null;
   /** The transport that admitted the call. */
   readonly surface: CaptureRecord['surface'];
   /** The verified caller; null when the refusal came before it was verified. */
@@ -52,13 +56,19 @@ export interface CaptureInvocation<E, C = AnyContext> {
 export type CaptureDimensions = Readonly<Record<string, string | null | undefined>>;
 /** What a project's `capture.ts` declares, and what `nube()` takes as `capture`. */
 export interface CaptureConfig<E = unknown, C = AnyContext> {
-  /** Whether calls are captured: a boolean, or a function that decides for each env; on by default. */
+  /**
+   * Whether calls are captured, or a function that decides it by the environment.
+   *
+   * @default true
+   */
   enabled?: boolean | ((env: E) => boolean);
   /** Keeps the records of one call, such as `env.CALLS.send(records)` on a Pipelines binding. */
   send: (records: CaptureRecord[], env: E) => Promise<unknown>;
   /**
    * `all` also records each decoded input, checked output and failure data, without what their schemas mark
-   * `secret: true`; `none`, the default, records the metadata alone.
+   * `secret: true`; `none` records the metadata alone.
+   *
+   * @default 'none'
    */
   payloads?: 'all' | 'none';
   /** What the call is about, as `record.dimensions`. */
@@ -81,6 +91,8 @@ export interface VerifiedCaller {
   readonly scopes: readonly string[];
   /** The id of the OAuth client it was issued to, when it names one. */
   readonly clientId?: string;
+  /** What it is, when who verified it said so. */
+  readonly credential?: Credential;
   /** The token as presented, which only its digest leaves this module as. */
   readonly token?: string;
 }
@@ -162,7 +174,7 @@ const recordedDimensions = <E>(
     const { operation, surface, principal, verified, call } = captured;
     const named = dimensions({
       env,
-      operation,
+      operation: operation && ownName(operation, declaredOperation(application, operation)),
       surface,
       principal,
       ...(verified?.clientId
@@ -171,6 +183,7 @@ const recordedDimensions = <E>(
               surface,
               scopes: verified.scopes,
               clientId: verified.clientId,
+              ...(verified.credential ? { credential: verified.credential } : {}),
             },
           }
         : {}),

@@ -2,12 +2,13 @@
  * Metering's hook in the core. A billable call becomes usage events in the CloudEvents 1.0 format: the
  * declared `meter` of an operation once it has answered, and `usage.track()` from its handler.
  */
-import type { OperationShape } from '../application/manifest';
+import { ownName } from '../application/manifest';
+import type { OperationName, OperationShape } from '../application/manifest';
 import { standardErrors } from '../errors/errors';
 import type { Failure } from '../errors/errors';
 import type { Result } from '../errors/result';
 import type { Principal } from '../identity/admission';
-import { isRecord } from '../internal/checks';
+import { ProjectError, isRecord } from '../internal/checks';
 import { delay, untilAborted } from '../internal/wait';
 import { logFailure, switchedOn } from '../observability/telemetry';
 import type { BackgroundContext, LogFields } from '../observability/telemetry';
@@ -30,8 +31,8 @@ const FEATURE = /^[A-Za-z][\w.:-]{0,63}$/;
 export interface UsageData {
   /** How many of the feature's units the call used; never a price, which the provider's plan decides. */
   value: number;
-  /** The operation that used them. */
-  operation: string;
+  /** The operation that used them, by its own name, at a former address of its route too. */
+  operation: OperationName;
   /** The id of the request, which the service's logs carry. */
   requestId: string;
   /** Its labels: ids and short codes, such as a model's name, never text a person wrote. */
@@ -43,6 +44,7 @@ export interface UsageData {
  * `time` when the usage happened and `data` how much of it.
  */
 export interface UsageEvent<Feature extends string = MeterFeature> {
+  /** The version of CloudEvents it follows. */
   specversion: '1.0';
   /** A UUIDv7 generated once per event, shared by capture and every queue delivery. */
   id: string;
@@ -54,24 +56,33 @@ export interface UsageEvent<Feature extends string = MeterFeature> {
   subject: string;
   /** When the usage happened, an RFC 3339 instant: when it was recorded, never when it was sent. */
   time: string;
+  /** How `data` travels, as CloudEvents asks an event to say. */
   datacontenttype: 'application/json';
+  /** How much was used, by what operation and in which request. */
   data: UsageData;
 }
 
 /** What the meter's `check` is asked: whether an organization can spend `value` units of a feature. */
 export interface UsageRequest<Feature extends string = MeterFeature> {
+  /** The organization that would pay: the verified caller's. */
   organizationId: string;
+  /** What the call would use, by the name the billing provider gives it. */
   feature: Feature;
   /** The units the call would spend: 1 unless the operation or the handler says how many. */
   value: number;
-  /** The operation asking. */
-  operation: string;
+  /** The operation asking, by its own name, at a former address of its route too. */
+  operation: OperationName;
 }
 
 /** What a check answers: whether to go on and, when the provider said, the balance left. */
 export interface UsageVerdict {
+  /**
+   * `false` answers `USAGE_LIMIT_REACHED`, and the handler of an operation that asked with `meter.check` never
+   * runs.
+   */
   allowed: boolean;
-  balance?: number;
+  /** The units left, when the provider says. Nube reads nothing in it: it is for the handler that asked. */
+  balance?: number | undefined;
 }
 
 /** Sends one batch of usage events to a billing provider; a rejection in the queue consumer retries the batch. */
@@ -87,7 +98,11 @@ export type UsageSender<E = unknown, Feature extends string = MeterFeature> = (
 export interface MeterConfig<E = unknown, Feature extends string = string> {
   /** The features routes and handlers may name; any name when omitted. */
   features?: readonly Feature[];
-  /** Whether usage is metered, or a function that decides per env; on by default. */
+  /**
+   * Whether usage is metered, or a function that decides it by the environment.
+   *
+   * @default true
+   */
   enabled?: boolean | ((env: E) => boolean);
   /** Forwards a batch of usage events to the billing provider, such as with `fetch`. */
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a meter typed by its features fits.
@@ -108,15 +123,22 @@ export interface MeterConfig<E = unknown, Feature extends string = string> {
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a meter typed by its features fits.
   check?(request: UsageRequest<Feature>, env: E): UsageVerdict | Promise<UsageVerdict>;
   /**
-   * What a call does when `check` throws or takes longer than three seconds: `allow`, the default, lets it run
-   * and logs `nube.meter.check_failed`; `deny` answers `USAGE_LIMIT_REACHED`.
+   * What a call does when `check` throws or takes longer than three seconds: `allow` lets it run and logs
+   * `nube.meter.check_failed`; `deny` answers `USAGE_LIMIT_REACHED`.
+   *
+   * @default 'allow'
    */
   onCheckError?: 'allow' | 'deny';
   /**
    * The Queue usage goes through instead of being sent after the response: its producer binding, and its
    * name, which this Worker consumes.
    */
-  queue?: { binding: string; name: string };
+  queue?: {
+    /** The producer binding in `env`. */
+    binding: string;
+    /** The queue's name in Cloudflare, by which this Worker tells its batches from those of its other queues. */
+    name: string;
+  };
 }
 
 /**
@@ -144,8 +166,19 @@ export type OperationMeterInput<Output = never, Input = never, Feature extends s
   | Feature
   | OperationMeter<Output, Input, Feature>;
 
-/** What `usage.track()` takes beside the feature: how many units, 1 when omitted, and the event's labels. */
-export type TrackedUsage = number | { value?: number; properties?: Readonly<Record<string, string>> };
+/** What `usage.track()` takes beside the feature: how many units, or those and the event's labels. */
+export type TrackedUsage =
+  | number
+  | {
+      /**
+       * The feature's units, never a price.
+       *
+       * @default 1
+       */
+      value?: number;
+      /** The event's labels: ids and short codes, never text a person wrote. Up to 32, or `track` throws. */
+      properties?: Readonly<Record<string, string>>;
+    };
 
 /** What a handler records usage with, beside the operation's declared `meter`. */
 export interface UsageTracker<Feature extends string = MeterFeature> {
@@ -160,7 +193,7 @@ export interface UsageTracker<Feature extends string = MeterFeature> {
 
 /** One call that answered, as a transport hands it to `recordMeter`. */
 export interface MeteredCall {
-  /** The operation's name. */
+  /** The name the operation is declared under. */
   operation: string;
   /** The verified caller, whose organization the usage belongs to. */
   principal: Principal;
@@ -195,13 +228,18 @@ interface UsageQueue {
 
 /** One message of a queue batch, as the consumer settles it. */
 export interface UsageMessage {
+  /** One usage event, as the queue kept it. It is checked before it is sent. */
   readonly body: unknown;
+  /** Says that it was sent, so the queue forgets it. */
   ack: () => void;
+  /** Leaves it for a later batch. */
   retry: () => void;
 }
 /** A batch the usage queue delivers. */
 export interface UsageBatch {
+  /** The queue it comes from, by its name in Cloudflare. */
   readonly queue: string;
+  /** The events it brings, each acknowledged by itself. */
   readonly messages: readonly UsageMessage[];
 }
 
@@ -217,12 +255,12 @@ const operationMeter = (meter: OperationMeterInput | undefined): OperationMeter 
 /** Refuses a feature the project does not list, or a name no provider takes. */
 const checkFeature = (meter: MeterConfig<unknown>, feature: unknown): string => {
   if (typeof feature !== 'string' || !FEATURE.test(feature)) {
-    throw new TypeError(
+    throw new ProjectError(
       'A usage feature is a letter, then letters, digits, _, -, . or :, up to 64 characters.'
     );
   }
   if (meter.features && !meter.features.includes(feature)) {
-    throw new TypeError(`Usage feature ${feature} is not one meter.ts lists in features.`);
+    throw new ProjectError(`Usage feature ${feature} is not one meter.ts lists in features.`);
   }
   return feature;
 };
@@ -230,7 +268,7 @@ const checkFeature = (meter: MeterConfig<unknown>, feature: unknown): string => 
 /** Refuses a value that is not a finite number. A negative value gives usage back, as a provider allows. */
 const checkUnits = (value: unknown): number => {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new TypeError('A usage value is a finite number.');
+    throw new ProjectError('A usage value is a finite number.');
   }
   return value;
 };
@@ -245,7 +283,7 @@ const checkProperties = (properties: unknown): Readonly<Record<string, string>> 
     Object.keys(properties).length > MAX_PROPERTIES ||
     Object.values(properties).some((label) => typeof label !== 'string' || label.length > MAX_PROPERTY_LENGTH)
   ) {
-    throw new TypeError('Usage properties are up to 32 strings of up to 256 characters each.');
+    throw new ProjectError('Usage properties are up to 32 strings of up to 256 characters each.');
   }
   return { ...(properties as Record<string, string>) };
 };
@@ -290,7 +328,7 @@ interface UsageOrigin {
   /** The application's configured origin, which names the producer. */
   source: string;
   principal: Principal;
-  operation: string;
+  operation: OperationName;
 }
 
 /** The event one use is. */
@@ -365,10 +403,15 @@ const buildUsage = (application: MeterApplication<unknown>, metered: MeteredCall
     return [];
   }
   const { operation, principal, result, call } = metered;
-  const declared = Object.hasOwn(application.operations, operation)
-    ? operationMeter(application.operations[operation]?.meter)
+  const called = Object.hasOwn(application.operations, operation)
+    ? application.operations[operation]
     : undefined;
-  const origin: UsageOrigin = { source: application.origin, principal, operation };
+  const declared = operationMeter(called?.meter);
+  const origin: UsageOrigin = {
+    source: application.origin,
+    principal,
+    operation: ownName(operation, called),
+  };
   const events: UsageEvent<string>[] = [];
   if (declared && result.ok) {
     const time = new Date().toISOString();
@@ -485,12 +528,12 @@ export const recordMeter = <E>(
   scheduleDelivery({ meter, env, background, fields }, () => callUsage(application, metered));
 };
 
-/** The meter's answer to one request: allowed without a `check` or while the meter is off. */
+/** The meter's answer to one request: allowed without a `check` or while the meter is off. `fields` name the call in a log line. */
 const verdict = async <E>(
   meter: MeterConfig<E>,
   env: E,
   request: UsageRequest<string>,
-  requestId: string
+  fields: LogFields
 ) => {
   if (!meter.check || !switchedOn(meter.enabled, env, 'nube.meter.switch_failed')) {
     return { allowed: true };
@@ -499,7 +542,7 @@ const verdict = async <E>(
     const checking = Promise.resolve(meter.check(request, env));
     const answer: unknown = await untilAborted(checking, AbortSignal.timeout(CHECK_TIMEOUT_MILLISECONDS));
     if (!isRecord(answer) || typeof answer.allowed !== 'boolean') {
-      throw new TypeError('A usage check answers { allowed, balance? }.');
+      throw new ProjectError('A usage check answers { allowed, balance? }.');
     }
     const balance =
       typeof answer.balance === 'number' && Number.isFinite(answer.balance)
@@ -507,12 +550,12 @@ const verdict = async <E>(
         : {};
     return { allowed: answer.allowed, ...balance };
   } catch (error) {
-    logFailure('nube.meter.check_failed', { operation: request.operation, requestId }, error);
+    logFailure('nube.meter.check_failed', fields, error);
     return { allowed: meter.onCheckError !== 'deny' };
   }
 };
 
-/** The name the application gives an operation, by identity. */
+/** The name the application declares an operation under, by identity. */
 export const operationName = (
   operations: Readonly<Record<string, OperationShape>>,
   operation: OperationShape
@@ -534,6 +577,7 @@ export const refusedUsage = async <E>(
     return undefined;
   }
   const units = checkUnits(declared.check === true ? 1 : declared.check(input as never));
+  const name = operationName(application.operations, operation);
   const answer = await verdict(
     meter,
     env,
@@ -541,9 +585,9 @@ export const refusedUsage = async <E>(
       organizationId: principal.organizationId,
       feature: checkFeature(meter as MeterConfig<unknown>, declared.feature),
       value: units,
-      operation: operationName(application.operations, operation),
+      operation: ownName(name, operation),
     },
-    principal.requestId
+    { operation: name, requestId: principal.requestId }
   );
   if (answer.allowed) {
     return undefined;
@@ -554,7 +598,9 @@ export const refusedUsage = async <E>(
 /** The tracker of an application without a meter: usage it tracks would go nowhere, so tracking throws. */
 const UNMETERED: UsageTracker<string> = Object.freeze({
   track() {
-    throw new TypeError('usage.track() sends usage to the meter: declare it in meter.ts with defineMeter.');
+    throw new ProjectError(
+      'usage.track() sends usage to the meter: declare it in meter.ts with defineMeter.'
+    );
   },
   check() {
     return Promise.resolve({ allowed: true });
@@ -581,6 +627,8 @@ export const usageTracker = <E>(
     return UNMETERED;
   }
   const untyped = meter as MeterConfig<unknown>;
+  const named = ownName(operation, application.operations[operation]);
+  const fields = { operation, requestId: principal.requestId };
   const tracker: UsageTracker<string> = Object.freeze({
     track(feature: string, usage?: TrackedUsage) {
       const tracked: TrackedEvent = {
@@ -594,8 +642,7 @@ export const usageTracker = <E>(
         return;
       }
       if (background) {
-        const fields = { operation, requestId: principal.requestId };
-        const origin: UsageOrigin = { source: application.origin, principal, operation };
+        const origin: UsageOrigin = { source: application.origin, principal, operation: named };
         scheduleDelivery({ meter, env, background, fields }, () => [
           usageEvent(origin, tracked, tracked.time),
         ]);
@@ -609,9 +656,9 @@ export const usageTracker = <E>(
           organizationId: principal.organizationId,
           feature: checkFeature(untyped, feature),
           value: checkUnits(units),
-          operation,
+          operation: named,
         },
-        principal.requestId
+        fields
       );
       return usageVerdict;
     },
@@ -638,7 +685,7 @@ export const deliverUsage = async <E>(
   meter: Pick<MeterConfig<E>, 'onEvent' | 'send'>
 ): Promise<void> => {
   if (typeof meter.send !== 'function') {
-    throw new TypeError('The usage queue needs send in meter.ts to forward its events.');
+    throw new ProjectError('The usage queue needs send in meter.ts to forward its events.');
   }
   const accepted: { message: UsageMessage; event: UsageEvent<string> }[] = [];
   for (const message of batch.messages) {

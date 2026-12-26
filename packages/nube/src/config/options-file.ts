@@ -16,8 +16,26 @@ const NUBE_CONFIG = 'nube.config.ts';
 /** What `vite.config.ts` holds in every project. */
 const BRIDGE = "export { default } from './nube.config';";
 
+/** The variable that tells Cloudflare's Vite plugin to build a Worker Preview, which `cf deploy` then refuses. */
+const PREVIEW_BUILD = 'CLOUDFLARE_PREVIEW_BUILD';
+
+/** Whether this command builds a Worker Preview. */
+export const buildsPreview = (): boolean => process.env[PREVIEW_BUILD] === 'true';
+
+/** Makes what this command builds a Worker Preview. Cloudflare's plugin has no option for it. */
+export const buildAsPreview = (): void => {
+  process.env[PREVIEW_BUILD] = 'true';
+};
+
+/**
+ * The mode of a command that names none: `preview` when it builds a Worker Preview of a project that declares that
+ * environment, and `production` otherwise.
+ */
+export const defaultMode = ({ environments }: NubeOptions): string =>
+  buildsPreview() && environments?.preview ? 'preview' : 'production';
+
 /** The options `nube.config.ts` states for the project at `root`. */
-export const loadOptions = async (root: string, mode: string): Promise<NubeOptions> => {
+export const loadOptions = async (root: string, mode = 'production'): Promise<NubeOptions> => {
   if (!existsSync(join(root, NUBE_CONFIG))) {
     throw new TypeError(
       `Found no ${NUBE_CONFIG} in ${root}. Configure the project there: export default defineConfig({ origin, compatibilityDate }), with defineConfig from @arbol-ai/nube/config.`

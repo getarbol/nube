@@ -54,6 +54,7 @@ export class ComponentSchemas {
   }
 }
 
+/** The input of an operation that takes nothing. */
 export const EMPTY_OBJECT = {
   type: 'object',
   description: 'No fields.',

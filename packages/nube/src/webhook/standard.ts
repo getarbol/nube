@@ -7,6 +7,7 @@ import { Webhook, WebhookVerificationError } from 'standardwebhooks';
 
 import type { Failure } from '../core/errors/errors';
 import type { Result } from '../core/errors/result';
+import { ProjectError } from '../core/internal/checks';
 
 /** Why a webhook signature was refused: absent, malformed, outside the time tolerance, or not matching. */
 export const WEBHOOK_SIGNATURE_FAILURES = ['missing', 'malformed', 'expired', 'mismatch'] as const;
@@ -42,7 +43,7 @@ const failure = (reason: WebhookSignatureFailureReason): Result<never, WebhookSi
 const requireSecret = (secret: string | null | undefined): string => {
   // The key is what follows the optional prefix: `whsec_` alone is as empty as no secret.
   if (typeof secret !== 'string' || !secret.replace(/^whsec_/, '')) {
-    throw new TypeError('A webhook secret is required; check the binding that holds it.');
+    throw new ProjectError('A webhook secret is required; check the binding that holds it.');
   }
   return secret;
 };
@@ -72,8 +73,11 @@ const refusalReason = (error: unknown): WebhookSignatureFailureReason => {
  */
 // oxlint-disable-next-line require-await -- a missing secret rejects, as every other failure to verify does.
 export const verifyStandardWebhook = async (options: {
+  /** The body as it came: parsed and written again, JSON no longer matches. */
   body: string | Uint8Array;
+  /** The headers of the request, which hold the id, the time and the signatures. */
   headers: Pick<Headers, 'get'>;
+  /** The secret the sender gave, `whsec_…`. An empty one rejects, so a missing binding is never a valid signature. */
   secret: string;
 }): Promise<Result<{ id: string; timestamp: number }, WebhookSignatureFailure>> => {
   const secret = requireSecret(options.secret);
@@ -104,9 +108,13 @@ export const verifyStandardWebhook = async (options: {
 
 /** Signs a Standard Webhooks delivery: the headers to send with `payload`, exactly as given. */
 export const signStandardWebhook = (options: {
+  /** The id of the delivery: send the same one again, and its receiver knows it has it. */
   id: string;
+  /** When it is signed, in Unix milliseconds, for a test: now, without it. */
   now?: () => number;
+  /** The body, exactly as it will be sent. */
   payload: string;
+  /** The secret the receiver was given, `whsec_…`. */
   secret: string;
 }): Record<'webhook-id' | 'webhook-signature' | 'webhook-timestamp', string> => {
   const timestamp = new Date(options.now?.() ?? Date.now());

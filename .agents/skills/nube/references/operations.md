@@ -4,7 +4,8 @@
 
 A stable code tells a caller what to do. Reuse a standard error where it already
 describes that recovery. Add your own to `errors.ts`. Give each one a
-fixed HTTP status and a safe English message. A front end that shows messages in other
+fixed HTTP status, a 4xx or 5xx that HTTP registers, and a safe English message. Its other fields are `retryable`, `retryAfter`, `dataSchema`
+and `publicData`; the build refuses any other. A front end that shows messages in other
 languages passes `{ en, <language>: … }`; a project that must translate every message
 declares its languages once in an `ErrorLanguages` module augmentation.
 
@@ -40,12 +41,14 @@ identifiers, provider text, cookies or stack traces into a public failure.
 
 Document the code, status, user-visible meaning, recovery and retry safety for each operation.
 Distinguish a confirmed empty result from a failed lookup. HTTP problems have
-`application/problem+json`, a stable `code` and an English title. The app can use
+`application/problem+json`, a stable `code` and an English title, and a `type` that starts with what `problemTypes` of
+`nube.config.ts` states, such as the page that documents your errors. The app can use
 `messages[error.code][locale]` from `#nube/errors`. Use the response's `X-Request-Id`
 for support. Translate at the presentation boundary.
 
 Add domain languages by augmenting `ErrorLanguages` in `@arbol-ai/nube` with a
-property per locale. Fall back to English for framework failures missing a translation.
+property per locale. The standard errors come in English and Spanish. For another language keep a table of your own, which
+`satisfies Record<StandardCode, string>` with the type of `@arbol-ai/nube/standard-errors`, so none is missing.
 For `INVALID_INPUT` the client decodes JSON Pointers into `issue.path`. Pass the
 `ClientError` and registered field names to `formIssues` from `@arbol-ai/nube/client`.
 Render `fields` beside the corresponding inputs and `summary` above the form. Keep
@@ -57,12 +60,14 @@ Observability is Cloudflare's own, and on by default: Workers Logs index the `nu
 invocation with a named span for each step, and Workers Issues groups errors by their class and stack. There are no
 observers and no switch of Nube's own: the Worker's `observability` settings in `nube.config.ts` keep or drop each.
 
-- While developing, read what `vp dev` prints: a line for each request, tool call, cron, batch and Workflow step, and
-  each error whole. Then query the Local Explorer it names, over the tables `spans` and `logs`:
-  `POST /cdn-cgi/local/explorer/api/local/observability/query` with `{"sql":"SELECT name, outcome, duration_ms, error
+- While developing, read what `vp dev` prints: a line for each request, tool call, task, cron, batch and Workflow step,
+  named by its route with its code, and each error whole. A credential refused says why: `401 UNAUTHORIZED (aud)`. Then
+  query the Local Explorer it names, over the tables `spans` and `logs`: `POST /cdn-cgi/local/explorer/api/local/observability/query` with `{"sql":"SELECT name, outcome, duration_ms, error
   FROM spans ORDER BY start_ms DESC LIMIT 20"}`. Do this before you add a `console.log`.
 - In production, start from the issue, then its trace, then the Workers Logs query `event = "nube.unexpected"` and its
-  `requestId`. Refusals before execution are `nube.admission.rejected` with their `errorCode`.
+  `requestId`. A `ProjectError` is a mistake of the project, and its message names the operation and the field to correct.
+  Refusals before execution are `nube.admission.rejected` with their `errorCode` and, for a credential, the `reason`. A
+  webhook refused is `nube.webhook.rejected` with its `reason`.
 - Report an error you catch with `reportUnexpected(error, surface, requestId)`, so it opens an issue without its message.
 - Name a step worth timing with `tracing.enterSpan('compare carriers', …)` from `cloudflare:workers`: a constant name,
   ids and counts as attributes. Never add an OpenTelemetry SDK, and never invent a trace id.

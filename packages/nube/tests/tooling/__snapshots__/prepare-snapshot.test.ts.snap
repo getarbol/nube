@@ -303,6 +303,7 @@ exports[`prepareProject modules > writes a project that uses every convention 2`
       "name": "notes-staging-reminders",
     },
   ],
+  "scopes": "auth.ts",
   "webApp": false,
   "workflows": [
     {

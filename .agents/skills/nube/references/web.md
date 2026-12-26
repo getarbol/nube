@@ -36,20 +36,46 @@ decisions:
    `app/routes/__root.tsx`. Nube guards no browser route: the API checks every call.
 2. Declare the router context once in `app/routes/__root.tsx`: `api: Api` from `#nube/client`
    and the `queryClient`. Keep domain components under `app/features/`.
-3. In `app/main.tsx` create the typed client, the query cache and the router once, register the
-   router type and mount them. The client is generated at `.nube/client.ts` for a web project
-   only.
+3. `app/main.tsx` makes the typed client, the query cache and the router inside `Authenticated`, so
+   each person in each organization has their own. Never move them to the top of a module. The client
+   is generated at `.nube/client.ts` for a web project only.
+4. Give the router a `defaultErrorComponent` and `reloadIfReplaced`, of `@arbol-ai/nube/client`, as
+   `defaultOnCatch`: a page left open during a deployment then loads the new version. Write no
+   reload of your own.
 
 ## Sign people in
 
-`getAccessToken` is where the app plugs in its identity provider's browser SDK; every API call
-sends what it returns as a bearer. Return an access token for the API's audience at the origin the
-app is served from, `<origin>/api` by default, so a Preview asks for its own URL. See
-[identity](identity.md). The starter returns `import.meta.env.VITE_DEVELOPMENT_TOKEN`, which
-`nube init` writes to the ignored `.env.development.local` and the Worker admits only on
-localhost under `vp dev`. A `VITE_` variable ships in the browser bundle: keep server credentials
-out of browser code, HTML, public assets and client-exposed variables. Register the app's exact
-HTTPS origin and redirect URI with your identity provider for each environment.
+`app/auth.tsx` is the only file that knows the identity provider, and exports `Authenticated`,
+`getAccessToken` and `useSession` for all of them. To add or change the provider, call its entry there with its
+settings, as its page shows, and leave the pages alone: they read who is signed in from `useSession`.
+[Auth0's](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md) is `auth0Session` of
+`@arbol-ai/nube/auth0/react`, [Clerk's](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md)
+`clerkSession` of `@arbol-ai/nube/clerk/react`, and
+[WorkOS's](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md) `workosSession` of
+`@arbol-ai/nube/workos/react`, whose `domain` is set before the first real person signs in. The starter calls
+`defineSession` of `@arbol-ai/nube/react` without a provider: it knows only the developer of `vp dev`, and
+signs nobody in once it is built.
+
+- Keep that file to settings. Nube starts the sign-in once, shows a failed one with a button, starts the app
+  again for another person or organization, and hides a page that comes back with Back until its token is
+  renewed for the same person. Write none of it, nor a listener of `pageshow`. What a team changes is an option:
+  `failed` and `loading`.
+- For a provider without an entry, pass `provider`, a `SessionProvider` over the provider's own browser SDK: see
+  [another provider](https://github.com/getarbol/nube/blob/main/docs/guides/web-apps.md#another-provider).
+- Every API call sends what `getAccessToken` returns as a bearer: an access token for the API's audience at
+  the origin the app is served from, `<origin>/api` by default, so a Preview asks for its own URL, and
+  `null` when nobody is signed in. It never redirects, since a preload calls it. See [identity](identity.md).
+- After the API refuses a token the client asks once more, with `forceRefresh: true`, and sends the call
+  again: never write a retry on 401 of your own.
+- When the session has ended, calls fail with `UNAUTHORIZED`: offer a reload there, which signs the person in
+  and comes back to the page, and `signOut` of `useSession` beside it, for a session the API never admits.
+- A `VITE_` variable ships in the browser bundle: keep server credentials out of browser code, HTML, public
+  assets and client-exposed variables. `VITE_DEVELOPMENT_TOKEN`, in the ignored `.env.development.local`, is
+  admitted only on localhost under `vp dev`.
+- Register the app's exact HTTPS origin and redirect URI with your identity provider for each environment.
+
+Follow an address that comes from outside the code, such as the `returnTo` of a sign-in, through
+`localPath` of `@arbol-ai/nube/client`: it answers a page of this site, or `/`.
 
 ## Keep the Worker's paths and headers
 
@@ -60,9 +86,12 @@ HTTPS origin and redirect URI with your identity provider for each environment.
   Worker.
 - Keep the API below a base path, `/api` by default; a web app refuses an empty or `/` base path.
 - Import images, fonts and styles from `app/assets/`, so the build hashes them. Keep `public/` for
-  addresses that must not change, such as `robots.txt`. Load a heavy component with React's `lazy`.
-- Never add a `/assets/*` cache rule to `public/_headers`: the build writes one per file, because the
-  wildcard would also keep the HTML that answers for a file of another version.
+  addresses that must not change, such as `robots.txt`: one that is missing there answers `index.html`
+  with a 200. Load a heavy component with React's `lazy`.
+- Give no `max-age`, `immutable` or `stale-while-revalidate` to `/assets/*` in `public/_headers`: the build writes a rule per file
+  and refuses that one, which would also keep the HTML that answers for a file of another version.
+- Leave Vite's `chunkImportMap` off unless a measured download asks for it, and read the web apps guide first:
+  a file can keep its name with other contents.
 - The app's headers come from `public/_headers`, which applies to asset responses only. Add your
   identity provider's origin to `connect-src` when the app signs people in.
 
@@ -91,10 +120,10 @@ export const Route = createFileRoute('/notes/$id')({
 
 Here `$id` is the browser route parameter. Map it to the operation's `noteId` explicitly.
 The server enforces every action: a call without the scope fails with 403 and the page
-renders that failure. To hide an edit control, compare the scopes your identity provider's
-SDK reports with `api.notes.update.permissions` and `scopeMatch`. When the person or the
-organization changes, clear the query cache and reload the router so data cannot leak
-across identities.
+renders that failure. To hide an edit control, ask `can(me.permissions, api.notes.update)` of
+`@arbol-ai/nube/client`, with the `auth.permissions` that a route of your own answers. Keep what a person read in the
+query cache alone: `Authenticated` starts it again for another person or organization, and nothing
+does that for a module's variable or `localStorage`.
 
 - For lists use the generated `infiniteQueryOptions` in loader and component. Keep search,
   filters and selection in the URL when safe to share. Never put sensitive values there.

@@ -12,7 +12,11 @@ export interface StandardError {
   readonly status: number;
   /** A fixed message for people; it never carries request data. */
   readonly message: string;
-  /** Whether the same request may succeed later; false when absent. */
+  /**
+   * Whether the same request may succeed later.
+   *
+   * @default false
+   */
   readonly retryable?: boolean;
   /** The seconds a client waits before retrying, sent as `Retry-After`. */
   readonly retryAfter?: number;
@@ -85,3 +89,6 @@ export const STANDARD_ERRORS = {
     message: 'The operation may have been applied; check its result before repeating it.',
   },
 } as const satisfies Record<string, StandardError>;
+
+/** The code of a standard error, such as `NOT_FOUND`: a table of yours that names each one is a `Record<StandardCode, …>`. */
+export type StandardCode = (typeof STANDARD_ERRORS)[keyof typeof STANDARD_ERRORS]['code'];

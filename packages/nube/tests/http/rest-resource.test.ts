@@ -15,14 +15,16 @@ import {
   fromClaims,
   nube,
   ok,
+  principalOf,
   standardErrors,
   t,
 } from '../../src';
-import type { TokenPolicy, TokenPrincipal } from '../../src';
+import type { Claims, Credential, HttpTransport, TokenPolicy, TokenPrincipal } from '../../src';
 import { authJwt } from '../../src/auth-jwt';
 import { bindRoute } from '../../src/bind';
 import { registerOperation } from '../../src/core/application/builder';
 import { isJwtShaped } from '../../src/core/identity/access-tokens';
+import { mcp } from '../../src/mcp';
 import { createTestHandler } from '../../src/testing';
 
 const ORIGIN = 'https://records.example.test';
@@ -57,12 +59,14 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** A records service with one public REST route and the MCP audience the Vite plugin gives it. */
 const application = (
   tokens: Partial<TokenPolicy<Record<string, string>>> = { issuer: ISSUER },
-  actors: readonly ('user' | 'service')[] | null = ['user', 'service']
+  actors: readonly ('user' | 'service')[] | null = ['user', 'service'],
+  credentials?: readonly Credential[]
 ) =>
   registerOperation(
     nube<Record<string, string>>({
@@ -81,6 +85,7 @@ const application = (
       description: 'List the organization records.',
       effect: 'read',
       ...(actors ? { actorKinds: actors } : {}),
+      ...(credentials ? { credentials } : {}),
       input: t.Object({}, { additionalProperties: false }),
       output: t.Object(
         { actor: t.String(), kind: t.String(), organization: t.String(), subject: t.String() },
@@ -119,6 +124,165 @@ const accessToken = async (claims: Record<string, unknown> = {}, signer: Keys = 
 /** The REST route's answer for a bearer token. */
 const call = async (token: string, dispatch = createHttpHandler(application(), { basePath: '/api' })) =>
   dispatch(new Request(`${ORIGIN}/api/v1/records`, { headers: { authorization: `Bearer ${token}` } }), {});
+
+it('says in the log why a credential was refused, and never in the answer', async () => {
+  const lines: { reason?: string }[] = [];
+  const log = vi.spyOn(console, 'warn').mockImplementation((line: string) => {
+    lines.push(JSON.parse(line) as { reason?: string });
+  });
+  const past = Math.floor(Date.now() / 1000) - 3600;
+  const refused = [
+    ['opaque', 'sk_0123456789'],
+    ['aud', await accessToken({ aud: `${ORIGIN}/mcp` })],
+    ['iss', await accessToken({ iss: `${ISSUER}/` })],
+    ['iss', await accessToken({ iss: 'https://another.example.test' }, stranger)],
+    ['exp', await accessToken({ exp: past })],
+    ['sub', await accessToken({ sub: undefined })],
+    ['signature', await accessToken({}, stranger)],
+    ['caller', await accessToken({ client_id: undefined })],
+  ] as const;
+  const details = new Set<unknown>();
+  for (const [, token] of refused) {
+    const response = await call(token);
+    expect(response.status).toBe(401);
+    details.add(((await response.json()) as { detail: unknown }).detail);
+  }
+  expect((await call(await accessToken({ scope: 'records:records:write' }))).status).toBe(403);
+  const dispatch = createHttpHandler(application(), { basePath: '/api' });
+  await dispatch(new Request(`${ORIGIN}/api/v1/records`), {});
+  expect(lines.map(({ reason }) => reason)).toEqual([...refused.map(([why]) => why), 'scope', 'missing']);
+  // Whoever presents a wrong token learns the same, whatever is wrong with it.
+  expect(details.size).toBe(1);
+  log.mockRestore();
+});
+
+it("says in the log why the project's own check refuses, and never in the answer", async () => {
+  const reasons = loggedReasons();
+  const refusals: [string, string, Partial<TokenPolicy<Record<string, string>>>][] = [
+    ['tenant', await accessToken(), { principal: () => ({ refused: 'tenant' }) }],
+    ['suspended', await accessToken(), { accessToken: async () => ({ refused: 'suspended' }) }],
+    ['revoked', 'sk_0123456789', { apiKey: () => ({ refused: 'revoked' }) }],
+    // The project's word on a machine whose binding it already is.
+    ['paused', await accessToken(machineClaims), { machine, principal: () => ({ refused: 'paused' }) }],
+  ];
+  for (const [reason, credential, tokens] of refusals) {
+    const dispatch = createHttpHandler(application({ issuer: ISSUER, ...tokens }), { basePath: '/api' });
+    const response = await call(credential, dispatch);
+    expect(response.status).toBe(401);
+    expect(JSON.stringify([...response.headers, await response.text()])).not.toContain(reason);
+  }
+  expect(reasons).toEqual(refusals.map(([reason]) => reason));
+});
+
+/** Reads what a caller presented from a claim of its own, as a verifier does that knows its issuer. */
+const presenting = (claims: Claims): TokenPrincipal | null => {
+  const caller = principalOf(claims);
+  return caller && claims.came_by ? { ...caller, credential: claims.came_by as Credential } : caller;
+};
+
+/** Why each refusal of this test was, as its log says it. */
+const loggedReasons = () => {
+  const reasons: unknown[] = [];
+  vi.spyOn(console, 'warn').mockImplementation((line: string) => {
+    reasons.push((JSON.parse(line) as { reason?: string }).reason);
+  });
+  return reasons;
+};
+
+it('admits a caller by a credential the operation takes, and says in the log alone that another is none', async () => {
+  const reasons = loggedReasons();
+  const forPeople = application({ issuer: ISSUER, principal: presenting }, null, ['session']);
+  const dispatch = createHttpHandler(forPeople, { basePath: '/api' });
+  expect((await call(await accessToken({ came_by: 'session' }), dispatch)).status).toBe(200);
+  const refused = [
+    { came_by: 'consent' },
+    // Its verifier says nothing of it, or it is no person at all.
+    {},
+    { sub: 'client_app' },
+    // It lacks the scope too, and is not sent for one that would not admit it.
+    { came_by: 'consent', scope: 'records:records:write' },
+  ];
+  for (const claims of refused) {
+    const response = await call(await accessToken(claims), dispatch);
+    expect(response.status).toBe(403);
+    expect(response.headers.get('www-authenticate')).toBeNull();
+    expect(await response.text()).not.toContain('credential');
+  }
+  expect(reasons).toEqual(refused.map(() => 'credential'));
+});
+
+it('runs an operation from another transport for the credential it takes alone', async () => {
+  const reasons = loggedReasons();
+  const offered: string[][] = [];
+  const batch: HttpTransport = {
+    path: '/batch',
+    scope: () => false,
+    maxBodyBytes: (operations, fallback) => {
+      offered.push(operations.map(([name]) => name));
+      return fallback;
+    },
+    handle: async ({ operations: [first], invoke }) => {
+      const [name, operation] = first ?? [];
+      return Response.json(name && operation ? await invoke(name, operation, {}) : null);
+    },
+  };
+  const app = application({ issuer: ISSUER, principal: presenting }, null, ['session']);
+  const dispatch = createHttpHandler(app, { transports: [batch] });
+  const outcomeOf = async (claims: Claims) => {
+    const token = await accessToken({ aud: `${ORIGIN}/mcp`, ...claims });
+    const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+    const response = await dispatch(
+      new Request(`${ORIGIN}/batch`, { method: 'POST', headers, body: '{}' }),
+      {}
+    );
+    return await response.json();
+  };
+  expect(await outcomeOf({ came_by: 'session' })).toMatchObject({ ok: true, value: { actor: 'user_1' } });
+  expect(await outcomeOf({ came_by: 'consent' })).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+  expect(offered).toEqual([['listRecords'], []]);
+  expect(reasons).toEqual(['credential']);
+});
+
+it('tells a handler what its caller presented, when who verified it can', async () => {
+  const base = nube({
+    name: 'records',
+    namespace: 'records',
+    title: 'Records',
+    version: '1',
+    origin: ORIGIN,
+    tokens: { issuer: ISSUER, principal: presenting },
+    errors: standardErrors,
+  });
+  const readCaller = defineHandler({
+    description: 'Say how the caller came.',
+    permissions: false,
+    output: { credential: t.String() },
+    handler: ({ authority }) => ({ credential: authority?.credential ?? 'unsaid' }),
+  });
+  const app = base
+    .mount(bindRoute(base, readCaller, { method: 'GET', path: '/v1/records', name: 'readCaller' }))
+    .build();
+  const dispatch = createHttpHandler(app, { basePath: '/api' });
+  const said = async (claims: Claims) => await (await call(await accessToken(claims), dispatch)).json();
+  expect(await said({ came_by: 'consent' })).toEqual({ credential: 'consent' });
+  expect(await said({ sub: 'client_app' })).toEqual({ credential: 'machine' });
+  expect(await said({})).toEqual({ credential: 'unsaid' });
+});
+
+it('refuses a caller that names no client by any credential, since it has no authority to say it in', async () => {
+  const reasons = loggedReasons();
+  const unnamed = (claims: Claims): TokenPrincipal | null => {
+    const { clientId: _, ...caller } = principalOf(claims) ?? {};
+    return { ...caller, credential: 'session' } as TokenPrincipal;
+  };
+  const statusOf = async (credentials?: readonly Credential[]) => {
+    const app = application({ issuer: ISSUER, principal: unnamed }, null, credentials);
+    return (await call(await accessToken(), createHttpHandler(app, { basePath: '/api' }))).status;
+  };
+  expect(await statusOf()).toBe(200);
+  expect(await statusOf(['session'])).toBe(403);
+  expect(reasons).toEqual(['credential']);
+});
 
 it('publishes the REST API as its own resource at the base path', async () => {
   const dispatch = createHttpHandler(application(), { basePath: '/api' });
@@ -189,6 +353,47 @@ it("points a REST route's challenge at the REST resource", async () => {
   expect(plain.headers.get('www-authenticate')).toBe(
     `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource", scope="${RECORDS_READ}"`
   );
+});
+
+it("names the issuer's own scopes to whoever asks for a token, and asks no caller for them", async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const verifier = defineAuth({ issuerScopes: ['organization'], principal: presenting });
+  const tokens = { issuer: ISSUER, ...verifier };
+  const dispatch = createHttpHandler(application(tokens, null, ['consent']), {
+    basePath: '/api',
+    transports: [mcp({ scope: false })],
+  });
+  const metadata = `${ORIGIN}/.well-known/oauth-protected-resource`;
+  for (const url of [metadata, `${metadata}/mcp`, `${metadata}/api`]) {
+    const described = (await (await dispatch(new Request(url), {})).json()) as { scopes_supported: string[] };
+    expect(described.scopes_supported).toEqual([RECORDS_READ, 'organization']);
+  }
+  const without = async (path: string) =>
+    (await dispatch(new Request(`${ORIGIN}${path}`), {})).headers.get('www-authenticate');
+  expect(await without('/api/v1/records')).toMatch(/, scope="records:records:read organization"$/);
+  // An MCP server that needs no scope of its own still says what its client asks the issuer for.
+  expect(await without('/mcp')).toMatch(/, scope="organization"$/);
+  const presented = async (claims: Claims) => await call(await accessToken(claims), dispatch);
+  const lacking = await presented({ came_by: 'consent', scope: 'openid' });
+  expect(lacking.status).toBe(403);
+  expect(lacking.headers.get('www-authenticate')).toMatch(
+    /^Bearer error="insufficient_scope", scope="records:records:read organization", /
+  );
+  expect(await lacking.text()).not.toContain('organization');
+  // No scope would admit it, so the answer names none.
+  expect((await presented({ came_by: 'session' })).headers.get('www-authenticate')).toBeNull();
+  expect((await presented({ came_by: 'consent' })).status).toBe(200);
+});
+
+it("refuses an issuer's scope that no challenge can name, or that is the client's own matter, or nobody's", () => {
+  const stating = (issuerScopes: unknown) => () =>
+    application({ issuer: ISSUER, issuerScopes: issuerScopes as string[] });
+  expect(stating(['openid profile'])).toThrow(/^issuerScopes lists scopes of who issues the tokens/);
+  expect(stating(['a"b'])).toThrow(TypeError);
+  expect(stating('profile')).toThrow(/^issuerScopes lists scopes/);
+  expect(stating(['profile', 'offline_access'])).toThrow(/^issuerScopes takes no offline_access/);
+  expect(stating([])).not.toThrow();
+  expect(() => application({ issuerScopes: ['organization'] })).toThrow(/state tokens\.issuer/);
 });
 
 it('admits a token for the REST resource or a configured audience, and no other', async () => {
@@ -396,7 +601,11 @@ it('admits the caller apiKey answers for an opaque key, with the claims it retur
     organization: 'org_1',
     subject: 'key_1',
   });
-  expect(apiKey.mock.calls[0]?.[1]).toMatchObject({ surface: 'http' });
+  // An opaque token's own service says for whom it is, which the check compares with what this one expects.
+  expect(apiKey.mock.calls[0]?.[1]).toMatchObject({
+    surface: 'http',
+    expected: { issuer: ISSUER, audience: [`${ORIGIN}/api`] },
+  });
   // A key apiKey does not know is refused.
   expect((await call('nbk_unknown', dispatch)).status).toBe(401);
 });
@@ -536,6 +745,25 @@ it('requires distinct, trusted machine configuration', () => {
   ]) {
     expect(() => application({ issuer: ISSUER, machine: invalid })).toThrow(/tokens.machine/);
   }
+});
+
+it('knows a bound machine for one, whatever the project maps', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const principal = (claims: Claims): TokenPrincipal => ({
+    actorId: String(claims.sub),
+    clientId: String(claims.client_id),
+    organizationId: 'org_1',
+    actorKind: 'service',
+    scopes: [RECORDS_READ],
+    credential: 'session',
+  });
+  const statusOf = async (credentials: readonly Credential[]) => {
+    const app = application({ issuer: ISSUER, machine, principal }, ['user', 'service'], credentials);
+    return (await call(await accessToken(machineClaims), createHttpHandler(app, { basePath: '/api' })))
+      .status;
+  };
+  expect(await statusOf(['machine'])).toBe(200);
+  expect(await statusOf(['session'])).toBe(403);
 });
 
 it('checks the machine binding before calling project code and caps the mapped grant', async () => {

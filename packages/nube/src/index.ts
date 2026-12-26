@@ -12,6 +12,7 @@ export type { ApplicationBuilder, ApplicationConfiguration } from './core/applic
 export type {
   AppManifest,
   Exposure,
+  OperationName,
   OperationShape,
   OperationScope,
   OperationMiddleware,
@@ -49,8 +50,6 @@ export type {
   OperationErrors,
   PreparedContext,
   RouteBody,
-  SchemaOf,
-  SchemaOrFields,
   ToolDeclaration,
   ToolOptions,
 } from './core/application/handler';
@@ -58,6 +57,7 @@ export type {
 // Schemas: TypeBox as `t`, the validators and the schemas services share.
 export { Type, Type as t } from 'typebox';
 export type { Static, TSchema } from 'typebox';
+export type { SchemaOf, SchemaOrFields } from './core/schemas/contract';
 export type { SchemaKeywords } from './core/schemas/json-schema';
 export { EmptyInput, OrganizationId, Uuid } from './schemas';
 export { defineId } from './core/schemas/ids';
@@ -105,7 +105,7 @@ export type {
 
 // Tokens and scopes.
 export { Principal } from './core/identity/principal';
-export type { Admitted, Claims, TokenPrincipal } from './core/identity/principal';
+export type { Admitted, Claims, Credential, Refused, TokenPrincipal } from './core/identity/principal';
 export type {
   AccessTokenContext,
   MachineTokenPolicy,
@@ -113,7 +113,9 @@ export type {
   TokenResolutionContext,
   TokenDevelopment,
 } from './core/identity/admission';
-export { defineScopes, matchesScopes } from './core/identity/scopes';
+export { defineScopes, matchesScopes, resolveScopeGroups } from './core/identity/scopes';
+export { defineRoles } from './core/identity/roles';
+export type { Roles } from './core/identity/roles';
 export { principalOf, verifyAccessToken } from './core/identity/access-tokens';
 export type { AccessTokenPolicy } from './core/identity/access-tokens';
 export type { Auth, Authorized, Permission, Permissions, ScopeName } from './core/identity/auth';
@@ -132,17 +134,21 @@ export type {
 
 // Access to one resource, which an operation's `access` states and a handler asks with `access.check`.
 export { defineAccess } from './core/execution/access';
+export type { AccessConfig, AccessRule, ResourceName, ResourceRole } from './core/execution/access';
+export type { AccessCheck } from './core/execution/access-check';
 export type {
-  AccessCheck,
-  AccessConfig,
   AccessContext,
   AccessEntity,
+  AccessGrant,
+  AccessPerson,
+  AccessPlacement,
   AccessProvider,
   AccessRequest,
-  AccessRule,
   AccessSearch,
-  ResourceName,
-} from './core/execution/access';
+} from './core/execution/access-provider';
+
+// Streamed answers: what a handler sends the events its contract declares with.
+export type { EventSink } from './core/execution/events';
 
 // HTTP: the handler and its plain routes. Bounded body readers are in `/body`.
 export { createHttpHandler } from './core/http/dispatcher';

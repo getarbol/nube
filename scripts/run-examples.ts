@@ -1,10 +1,12 @@
 /**
  * Runs the examples as `vp dev` does, in Cloudflare's own runtime, and follows one order through every piece: the
- * API, the Durable Object, the Workflow, the other Worker, R2, the queue, the cron and the traces. No account needed.
+ * API, the Durable Object, the Workflow, the other Worker, R2, the queue, the cron, a skill and the traces. No account
+ * needed.
  */
 import { strict as assert } from 'node:assert';
-import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -71,6 +73,8 @@ try {
   });
   assert.equal(placed.status, 201);
   const { id } = (await placed.json()) as { id: string };
+  // It prepares the project for production beside the server, which goes on admitting the development token.
+  execFileSync('bun', ['x', 'nube', 'check'], { cwd: ORDERS.directory, stdio: 'pipe' });
   assert.equal((await call(`/api/v1/orders/${id}/receipt`)).status, 409);
 
   const payload = JSON.stringify({ orderId: id, reference: 'pay_1' });
@@ -97,17 +101,37 @@ try {
   const summary = (await (await call('/api/v1/summary')).json()) as { shipped: number };
   assert.ok(summary.shipped >= 1);
 
-  const tools = await call('/mcp', {
-    method: 'POST',
-    headers: { accept: 'application/json, text/event-stream' },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: { name: 'get_order', arguments: { orderId: id } },
-    }),
-  });
-  assert.match(await tools.text(), /shipped/);
+  const callTool = async (name: string, input: Record<string, string>): Promise<string> => {
+    const answer = await call('/mcp', {
+      method: 'POST',
+      headers: { accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: input },
+      }),
+    });
+    return await answer.text();
+  };
+  assert.match(await callTool('get_order', { orderId: id }), /shipped/);
+
+  // A skill put in the bucket while the Worker runs is served beside the one of the code.
+  const folder = mkdtempSync(join(tmpdir(), 'nube-skill-'));
+  const skill = join(folder, 'SKILL.md');
+  writeFileSync(skill, '---\nname: refund-order\ndescription: Refund an order.\n---\n\nAsk why first.\n');
+  const bucket = ['--bucket-name', 'orders-skills', '--local', '--persist-to', '.cloudflare/state'];
+  execFileSync(
+    'bun',
+    ['x', 'cf', 'r2', 'objects', 'put', 'refund-order/SKILL.md', ...bucket, '--file', skill],
+    {
+      cwd: ORDERS.directory,
+      stdio: 'pipe',
+    }
+  );
+  rmSync(folder, { recursive: true });
+  assert.match(await callTool('read_skill', { name: 'refund-order' }), /Ask why first/);
+  assert.match(await callTool('read_skill', { name: 'place-order' }), /reserves stock/);
 
   // Every piece shows up in the traces under its own name.
   const expected = [

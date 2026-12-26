@@ -1,221 +1,164 @@
 /**
- * Access to one resource, such as editing a project: what a token's scopes cannot say. The question and its
- * parts are those of the OpenID AuthZEN Authorization API 1.0 (a subject, an action and a resource answer a
- * decision), so any policy service can answer it. A project names its resources and who decides once, in
- * `access.ts` with `defineAccess`; a route states the access it needs in its contract, and execution asks
- * before the handler runs, over HTTP and MCP alike. A denial is `FORBIDDEN`; no answer is never a grant.
+ * Access to one resource, such as editing a project: what a token's scopes cannot say. The question and its parts
+ * are the same whoever decides: a subject, an action and a resource answer a decision. This module holds what a
+ * project states: its resources and who decides, once, in `access.ts` with `defineAccess`, and the access a route
+ * needs, in its contract. What whoever decides is asked is in `access-provider.ts`, and what execution and a
+ * handler ask in `access-check.ts`.
  */
 import type { RegisteredEnv } from '../application/handler';
-import type { Principal } from '../identity/admission';
-import type { Claims } from '../identity/principal';
-import { refuse, refuseUnknownFields } from '../internal/checks';
-import { answerTo } from './ask';
-import type { AskingCaller } from './ask';
+import { isRecord, refuse, refuseUnknownFields } from '../internal/checks';
+import type { AccessProvider } from './access-provider';
 
-/** The resource types a project names, each with the actions it takes: `{ project: ['read', 'edit'] }`. */
-export type AccessResources = Readonly<Record<string, readonly string[]>>;
+/** A resource type whose access the project also writes, with `access.register` and `access.grant`. */
+export interface AccessResource {
+  /** What may be done to one. */
+  readonly actions: readonly string[];
+  /** The roles a person or a group can be given on one, as the policy service names them. */
+  readonly roles?: readonly string[];
+  /** The type one is in, or each it may be in: `organization`, directly in it, when omitted. */
+  readonly parent?: string | readonly string[];
+}
+/**
+ * The resource types a project names, each with the actions it takes: `{ project: ['read', 'edit'] }`, or the object form
+ * for one whose access the project also writes: `{ project: { parent: 'workspace', actions: ['read'], roles: ['viewer'] } }`.
+ */
+export type AccessResources = Readonly<Record<string, readonly string[] | AccessResource>>;
 /** The resources `access.ts` names, or any when the project has none registered. */
 type ProjectResources = NubeRegister extends { access: { resources: infer R extends AccessResources } }
   ? R
-  : AccessResources;
+  : Readonly<Record<string, Required<AccessResource>>>;
+/** The provider `access.ts` names, or one that can do everything when the project has none registered. */
+export type ProjectProvider = NubeRegister extends { access: { provider: infer P } } ? P : AccessProvider;
+/** The names one field of a type's object form holds, or `Missing` for a type without that field. */
+type NamesOf<T extends ResourceName, Field extends keyof AccessResource, Missing> =
+  ProjectResources[T] extends Readonly<Record<Field, infer Names>>
+    ? Names extends readonly (infer Name)[]
+      ? Name
+      : Names
+    : Missing;
+
 /** The type of a resource the project names. */
 export type ResourceName = keyof ProjectResources & string;
 /** An action of one of the project's resources. */
-export type ResourceAction<T extends ResourceName> = ProjectResources[T][number];
+export type ResourceAction<T extends ResourceName> = T extends ResourceName
+  ? ProjectResources[T] extends readonly (infer Action extends string)[]
+    ? Action
+    : NamesOf<T, 'actions', never> & string
+  : never;
+/** The type of a resource whose access the project writes: one in the object form. */
+export type WrittenResource = {
+  [T in ResourceName]: ProjectResources[T] extends readonly string[] ? never : T;
+}[ResourceName];
+/** A role of one of them, or what the compiler says in its place when `access.ts` declares none. */
+export type ResourceRole<T extends ResourceName> = NamesOf<
+  T,
+  'roles',
+  'declare its roles in access.ts first'
+>;
+/** The roles `access.ts` declares for a type, or none. */
+export type DeclaredRole<T extends ResourceName> = NamesOf<T, 'roles', never> & string;
+/** The type of what one may be in: `organization` when `access.ts` does not say. */
+export type ResourceParent<T extends ResourceName> = NamesOf<T, 'parent', 'organization'>;
 
 /** The access a route needs: an action on the resource one of its input fields identifies. */
 export type AccessRule = {
   [T in ResourceName]: {
+    /** What the caller would do: one of the actions `access.ts` lists for the resource. */
     readonly action: ResourceAction<T>;
+    /** The type of the resource, as `access.ts` names it. */
     readonly resource: T;
     /** The input field that holds the resource's id, such as `projectId`. */
     readonly id: string;
   };
 }[ResourceName];
 
-/** A subject or a resource, as AuthZEN names both. */
-export interface AccessEntity {
-  readonly type: string;
-  /** Its id, unique within its type: the caller's actor id, or the project's own id of the resource. */
-  readonly id: string;
-  readonly properties?: Readonly<Record<string, unknown>>;
-}
-/** One question: may this subject do this to this resource? */
-export interface AccessRequest {
-  /** The verified caller, `user` or `service`, with its `organization_id` among the properties. */
-  readonly subject: AccessEntity;
-  readonly action: { readonly name: string };
-  readonly resource: AccessEntity;
-}
-/** Which resources of a type may this subject do this to? */
-export interface AccessSearch {
-  readonly subject: AccessEntity;
-  readonly action: { readonly name: string };
-  readonly resource: {
-    readonly type: string;
-    /** The resource the ones searched are in, such as their workspace. */
-    readonly parent?: Pick<AccessEntity, 'type' | 'id'>;
-  };
-}
-/** What a provider may read of the request besides the question. */
-export interface AccessContext<E = RegisteredEnv> {
-  readonly env: E;
-  readonly principal: Principal;
-  /** The claims of the caller's token, as its issuer signed them; empty when admission kept none. */
-  readonly claims: Claims;
-  /** Aborts at the deadline: pass it to `fetch`. */
-  readonly signal: AbortSignal;
-}
-/**
- * Who decides: a policy service, through `/access/authzen` or `/workos`, or the project's own code. A
- * throw means it could not decide, which fails the call with `UPSTREAM_UNAVAILABLE` and is never a denial.
- */
-export interface AccessProvider<E = RegisteredEnv> {
-  evaluate: (request: AccessRequest, context: AccessContext<E>) => boolean | Promise<boolean>;
-  /** The ids a subject may act on, all of them: one that cannot answer them all throws. */
-  search?: (
-    request: AccessSearch,
-    context: AccessContext<E>
-  ) => readonly string[] | Promise<readonly string[]>;
-}
 /** What `access.ts` states. */
-export interface AccessConfig<R extends AccessResources = AccessResources, E = RegisteredEnv> {
+export interface AccessConfig<
+  R extends AccessResources = AccessResources,
+  E = RegisteredEnv,
+  P extends AccessProvider<E> = AccessProvider<E>,
+> {
+  /** The types access is decided on one by one, each with its actions: a rule or a question about any other does not compile. */
   resources: R;
-  provider: AccessProvider<E>;
+  /** Who decides: `workosAccess`, `auth0Access` or an object of your own with `evaluate`. */
+  provider: P;
 }
 
-/** A resource type or an action: a letter or digit, then up to 63 letters, digits, `_`, `.`, `:` or `-`. */
+/** A resource type, an action or a role: a letter or digit, then up to 63 letters, digits, `_`, `.`, `:` or `-`. */
 const NAME = /^[A-Za-z0-9][\w.:-]{0,63}$/;
+/** Whether a value lists names, each once. */
+const areNames = (names: unknown): names is readonly string[] =>
+  Array.isArray(names) &&
+  names.length > 0 &&
+  names.every((name) => typeof name === 'string' && NAME.test(name)) &&
+  new Set(names).size === names.length;
+
+/** What `access.ts` states of a resource type, whichever its form, or undefined for one it does not name. */
+export const statedOf = (resources: AccessResources, type: string): AccessResource | undefined => {
+  const resource = Object.hasOwn(resources, type) ? resources[type] : undefined;
+  return resource && ('actions' in resource ? resource : { actions: resource });
+};
+/** The types one may be in, `organization` among them for one directly in it. The short form does not say, so it has none. */
+export const parentsOf = (resources: AccessResources, type: string): readonly string[] =>
+  Array.isArray(resources[type]) ? [] : [statedOf(resources, type)?.parent ?? 'organization'].flat();
+
+/** Refuses a resource type that is misnamed, or whose actions, roles or parent nobody could decide by. */
+const checkResource = (type: string, resource: unknown, resources: object): void => {
+  const isShort = !isRecord(resource);
+  const { actions, roles, parent }: Record<string, unknown> = isShort ? { actions: resource } : resource;
+  refuse(
+    !NAME.test(type) || !areNames(actions),
+    `access.ts: ${type} lists each of its actions once, such as project: ['read', 'edit'].`
+  );
+  if (isShort) {
+    return;
+  }
+  refuseUnknownFields(`access.ts: ${type}`, resource, ['parent', 'actions', 'roles']);
+  refuse(
+    type === 'organization',
+    "access.ts: organization is the caller's own, which nobody registers. List its actions alone, such as organization: ['invite']."
+  );
+  refuse(
+    roles !== undefined && !areNames(roles),
+    `access.ts: ${type} lists each of its roles once, such as roles: ['project-editor', 'project-viewer'].`
+  );
+  const parents = typeof parent === 'string' ? [parent] : (parent ?? ['organization']);
+  refuse(
+    !areNames(parents) || !parents.every((name) => name === 'organization' || Object.hasOwn(resources, name)),
+    `access.ts: the parent of ${type} is a type that resources names, or 'organization', not ${JSON.stringify(parent)}.`
+  );
+};
 
 /**
  * Declares, as `access.ts`'s default export, the resources whose access is decided one by one, the actions each
  * takes, and who decides.
  *
+ * @example
  * ```ts
  * export default defineAccess({
  *   resources: { project: ['read', 'edit'] },
- *   provider: workosAccess({ apiKey: (env) => env.WORKOS_API_KEY }),
+ *   provider: workosAccess((env) => ({ apiKey: env.WORKOS_API_KEY })),
  * });
  * ```
+ * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md)
  */
-export const defineAccess = <const R extends AccessResources, E = RegisteredEnv>(
-  access: AccessConfig<R, E>
-): AccessConfig<R, E> => {
+export const defineAccess = <
+  const R extends AccessResources,
+  E = RegisteredEnv,
+  P extends AccessProvider<E> = AccessProvider<E>,
+>(
+  access: AccessConfig<R, E, P>
+): AccessConfig<R, E, P> => {
   refuse(typeof access !== 'object' || access === null, 'defineAccess takes { resources, provider }.');
   refuseUnknownFields('access.ts', access, ['resources', 'provider']);
   const resources = Object.entries(access.resources ?? {});
   refuse(!resources.length, "access.ts: name at least one resource, such as { project: ['read', 'edit'] }.");
-  for (const [type, actions] of resources) {
-    refuse(
-      !NAME.test(type) ||
-        !Array.isArray(actions) ||
-        !actions.length ||
-        !actions.every((action) => typeof action === 'string' && NAME.test(action)) ||
-        new Set(actions).size !== actions.length,
-      `access.ts: ${type} lists each of its actions once, such as project: ['read', 'edit'].`
-    );
+  for (const [type, resource] of resources) {
+    checkResource(type, resource, access.resources);
   }
   refuse(
     typeof access.provider?.evaluate !== 'function',
-    'access.ts: provider says who decides: workosAccess, authzenAccess or an object with evaluate.'
+    'access.ts: provider says who decides: workosAccess, auth0Access or an object with evaluate.'
   );
   return Object.freeze(access);
-};
-
-/** What a handler asks about resources its contract does not name. */
-export interface AccessCheck {
-  /** Whether the caller may do `action` to one resource: `await access.check('read', 'note', noteId)`. */
-  check: <T extends ResourceName>(action: ResourceAction<T>, resource: T, id: string) => Promise<boolean>;
-  /**
-   * The ids of the resources the caller may do `action` to, for a query to filter by: one question for a whole
-   * list, never one per row. `parent` is the resource they are in, which some providers require.
-   */
-  list: <T extends ResourceName>(
-    action: ResourceAction<T>,
-    resource: T,
-    parent?: { type: ResourceName; id: string }
-  ) => Promise<readonly string[]>;
-}
-
-/** Whether a provider's answer to a search is a list of ids. */
-const areIds = (answer: unknown): answer is readonly string[] =>
-  Array.isArray(answer) && answer.every((id) => typeof id === 'string');
-/** Whether a provider's answer to a question is a decision, and nothing that only looks like one. */
-const isDecision = (answer: unknown): answer is boolean => typeof answer === 'boolean';
-
-/**
- * The access of one request's caller, as `access` (what `defineAccess` returned) decides it. Each question is
- * asked once per request, whoever repeats it.
- */
-export const accessOf = <E>(access: AccessConfig | undefined, caller: AskingCaller<E>): AccessCheck => {
-  const { principal } = caller;
-  const subject: AccessEntity = {
-    type: principal.actorKind,
-    id: principal.actorId,
-    properties: { organization_id: principal.organizationId },
-  };
-  const decided = new Map<string, Promise<boolean>>();
-  /** The provider, once the question names a resource and an action `access.ts` declares. */
-  const providerOf = (action: string, resource: string): AccessProvider<never> => {
-    if (!access) {
-      throw new TypeError('access asks who may touch a resource: declare it in access.ts with defineAccess.');
-    }
-    refuse(
-      !Object.hasOwn(access.resources, resource) || !access.resources[resource]?.includes(action),
-      `access.ts declares no action ${action} of ${resource}.`
-    );
-    return access.provider as AccessProvider<never>;
-  };
-  const evaluate = (action: string, resource: string, id: string): Promise<boolean> => {
-    const provider = providerOf(action, resource);
-    const request: AccessRequest = { subject, action: { name: action }, resource: { type: resource, id } };
-    const decision = answerTo({
-      span: `access ${action} ${resource}`,
-      event: 'nube.access.check_failed',
-      fields: { requestId: principal.requestId, action, resource },
-      ask: (signal) => provider.evaluate(request, { ...caller, signal } as never),
-      isAnswer: isDecision,
-    });
-    return decision;
-  };
-  return {
-    async check(action, resource, id) {
-      const key = JSON.stringify([action, resource, id]);
-      const pending = decided.get(key) ?? evaluate(action, resource, id);
-      decided.set(key, pending);
-      return await pending;
-    },
-    async list(action, resource, parent) {
-      const { search } = providerOf(action, resource);
-      if (!search) {
-        throw new TypeError('The provider of access.ts has no search, which access.list asks.');
-      }
-      const request: AccessSearch = {
-        subject,
-        action: { name: action },
-        resource: { type: resource, ...(parent ? { parent } : {}) },
-      };
-      const ids = await answerTo({
-        span: `access list ${action} ${resource}`,
-        event: 'nube.access.list_failed',
-        fields: { requestId: principal.requestId, action, resource },
-        ask: (signal) => search(request, { ...caller, signal } as never),
-        isAnswer: areIds,
-      });
-      return ids;
-    },
-  };
-};
-
-/** Whether the caller has the access a rule states, on the resource its admitted input names. */
-export const hasAccess = async (access: AccessCheck, rule: AccessRule, input: unknown): Promise<boolean> => {
-  const id = (input as Readonly<Record<string, unknown>>)[rule.id];
-  if (typeof id !== 'string') {
-    throw new TypeError(`The input field ${rule.id} holds no resource id.`);
-  }
-  if (!id) {
-    // No resource has an empty id, so nobody has access to it.
-    return false;
-  }
-  return await access.check(rule.action, rule.resource, id);
 };

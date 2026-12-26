@@ -8,7 +8,7 @@ import { relative, resolve } from 'node:path';
 import { isRecord } from '../core/internal/checks';
 
 /** A layer's JSON over the one below it: objects merged field by field, lists joined without repeats. */
-export const mergeJson = (base: unknown, layer: unknown): unknown => {
+const mergeJson = (base: unknown, layer: unknown): unknown => {
   if (Array.isArray(base) && Array.isArray(layer)) {
     return [...new Set([...base, ...layer])];
   }

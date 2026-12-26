@@ -9,7 +9,6 @@ export default defineHandler({
   permissions: [Scope.ORDERS_READ],
   input: { orderId: OrderId.schema },
   output: Attachment,
-  http: { response: 'attachment' },
   errors: ['RECEIPT_NOT_READY'],
   async handler({ input, env, auth, errors }) {
     const receipt = await env.RECEIPTS.get(`${auth.organizationId}/${input.orderId}.txt`);

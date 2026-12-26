@@ -12,7 +12,7 @@ import { withTaskOperations } from '../execution/tasks';
 import type { WithTaskOperations } from '../execution/tasks';
 import { refuse } from '../internal/checks';
 import { defineApp } from './define-app';
-import { composeOperations } from './manifest';
+import { composeOperations, ownName } from './manifest';
 import type {
   AppManifest,
   Invocation,
@@ -34,8 +34,11 @@ export type ApplicationConfiguration<E> = Omit<
 >;
 /** What `.mount()` reads of a module: a builder of an application with the same bindings. */
 interface ResourceModule<E> {
+  /** What the builder has collected so far. */
   readonly definition: {
+    /** What its operations receive, which stays its own when another application mounts it. */
     readonly context: (invocation: Invocation<E>) => unknown;
+    /** Its operations by name, which must not repeat one of the application that mounts it. */
     readonly operations: Record<string, OperationShape>;
   };
 }
@@ -195,7 +198,8 @@ export const registerOperation = <
       ...definition,
       execute: operationHandler,
       pipeline: {
-        context: (invocation: Invocation<E>) => base.definition.context({ ...invocation, operation: name }),
+        context: (invocation: Invocation<E>) =>
+          base.definition.context({ ...invocation, operation: ownName(name, definition) }),
         middleware: base.definition.middleware ?? [],
       },
     },

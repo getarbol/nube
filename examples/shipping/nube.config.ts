@@ -4,4 +4,6 @@ import { defineConfig } from '@arbol-ai/nube/config';
 export default defineConfig({
   origin: 'https://shipping.example.com',
   compatibilityDate: '2026-12-21',
+  // Each branch's Preview takes everything as production does.
+  environments: { preview: {} },
 });

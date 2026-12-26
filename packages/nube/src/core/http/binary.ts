@@ -14,6 +14,7 @@ import { readBodyBytes } from './read-body';
 
 /** Why a byte body could not be read: it exceeds the limit, it is compressed, or it broke off. */
 export type BodyFailure = Failure & {
+  /** Too large, compressed, or cut short, in that order. */
   code: 'REQUEST_TOO_LARGE' | 'UNSUPPORTED_MEDIA_TYPE' | 'INVALID_INPUT';
 };
 

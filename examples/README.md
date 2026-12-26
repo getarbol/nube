@@ -13,7 +13,8 @@ cd examples/orders && bun run dev     # in another
 `vp dev` writes a development token to `.dev.vars` the first time, prints one line for everything that runs, and
 serves Cloudflare's Local Explorer, with traces, logs, crons, Workflows and stored data, at the address it shows.
 
-`bun run examples` builds both and follows one order through all of it: CI runs it on every pull request.
+`bun run examples` builds both and follows one order through all of it: CI runs it on every pull request. Each one also runs on
+Cloudflare, as [CONTRIBUTING.md](../CONTRIBUTING.md#check-your-change) says.
 
 ## I want to see
 
@@ -31,6 +32,7 @@ serves Cloudflare's Local Explorer, with traces, logs, crons, Workflows and stor
 | Signed webhook                                          | [`routes/hooks/payments.post.ts`](orders/routes/hooks/payments.post.ts)                                                                                                         |                                                     |
 | Tool only agents call, with Workers AI                  | [`mcp/tools/describe-order.ts`](orders/mcp/tools/describe-order.ts)                                                                                                             | `nube gen tool describe-order`                      |
 | File from R2                                            | [`$orderId/receipt.get.ts`](orders/routes/v1/orders/$orderId/receipt.get.ts)                                                                                                    |                                                     |
+| Skill for agents, in the code and in R2                 | [`mcp/skills/place-order.md`](orders/mcp/skills/place-order.md), and the bucket of `mcp.skillsBucket` in [`orders/nube.config.ts`](orders/nube.config.ts)                       |                                                     |
 | KV                                                      | [`routes/v1/summary/index.get.ts`](orders/routes/v1/summary/index.get.ts)                                                                                                       |                                                     |
 | Analytics Engine                                        | [`routes/v1/orders/index.post.ts`](orders/routes/v1/orders/index.post.ts)                                                                                                       |                                                     |
 | Call to another Worker, typed                           | [`shipping/entrypoints/quotes.ts`](shipping/entrypoints/quotes.ts), bound in [`orders/nube.config.ts`](orders/nube.config.ts) and typed in [`orders/env.d.ts`](orders/env.d.ts) |                                                     |

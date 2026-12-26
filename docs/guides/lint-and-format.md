@@ -10,7 +10,7 @@ enforce and how to extend them.
 | --------------- | ------------------------------------------------------------------------ |
 | `vp run check`  | `nube check && vp check` validates the contract, formatting and lint.    |
 | `vp run fix`    | `vp check --fix`: formats the files and applies the fixes lint can make. |
-| `vp run verify` | Types, contract validation, lint, format and build.                      |
+| `vp run verify` | The contract, format and lint, then the types and the build at once.     |
 
 The starter installs `oxlint`, `oxfmt` and `ultracite` beside Vite+, as optional peers of
 `@arbol-ai/nube`.
@@ -25,8 +25,8 @@ in an existing project. Preserve commit guards and ignore the generated `.vite-h
 `defineConfig` in `nube.config.ts` puts the presets in the configuration that `vp check`, `vp lint` and
 `vp fmt` read, without loading the project's Vite plugins:
 
-- `lint`: `@arbol-ai/nube/oxlint`, without type-aware rules (`options: { typeAware: false }`), since
-  `tsc` checks the types in `vp run typecheck`.
+- `lint`: `@arbol-ai/nube/oxlint`. oxlint runs its type-aware rules only when `options: { typeAware: true }`
+  asks for them, and `tsc` checks the types in `vp run typecheck`.
 - `fmt`: `@arbol-ai/nube/oxfmt`.
 
 Each one applies unless the project sets its own under `vite`: a configuration with its own `vite.lint` keeps
@@ -39,16 +39,17 @@ configuration, so its guardrails never drop out unnoticed.
 
 Each guardrail stops a mistake type checking cannot see, and its message says what to do instead:
 
-| Rule                                      | Refuses                                                    | Because                                                                                                                              |
-| ----------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `nube/no-fetch-redirect-error`            | `redirect: 'error'` in any object literal                  | A Worker's `fetch` throws on it before it sends the request. Use `redirect: 'manual'` and refuse a `3xx` answer yourself.            |
-| `no-restricted-properties`                | `process.env`                                              | A Worker reads its configuration from its `env` bindings, and secrets from Secrets Store (`await env.NAME.get()`).                   |
-| `no-restricted-imports`                   | `zod`                                                      | Nube schemas are TypeBox: `t` from `@arbol-ai/nube`, or from `@arbol-ai/nube/schemas` in a browser.                                  |
-| `no-restricted-imports`                   | `hono`, `elysia`                                           | Nube serves HTTP and MCP from one definition, and a second router splits the contract. Plain routes and the fallback serve the rest. |
-| `nube/throw-error`                        | A bare or returned `errors.X()`                            | Building an error stops nothing: alone, the handler goes on, and returned it is an output. Write `throw errors.X()`.                 |
-| `nube/tenant-filter`                      | A tenant table queried without `organizationId` in `where` | A table with an `organizationId` column holds every tenant's rows. Filter on the verified organization.                              |
-| `nube/tenant-input` (warning)             | `input.organizationId` in a tenant predicate               | The caller chooses its input. Use `auth.organizationId`.                                                                             |
-| `nube/no-generated-description` (warning) | The description `nube gen` writes                          | It describes nothing yet. Write what the operation does for its caller.                                                              |
+| Rule                                      | Refuses                                                                  | Because                                                                                                                              |
+| ----------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `nube/no-fetch-redirect-error`            | `redirect: 'error'` in any object literal                                | A Worker's `fetch` throws on it before it sends the request. Use `redirect: 'manual'` and refuse a `3xx` answer yourself.            |
+| `no-restricted-properties`                | `process.env`                                                            | A Worker reads its configuration from its `env` bindings, and secrets from Secrets Store (`await env.NAME.get()`).                   |
+| `no-restricted-imports`                   | `zod`                                                                    | Nube schemas are TypeBox: `t` from `@arbol-ai/nube`, or from `@arbol-ai/nube/schemas` in a browser.                                  |
+| `no-restricted-imports`                   | `hono`, `elysia`                                                         | Nube serves HTTP and MCP from one definition, and a second router splits the contract. Plain routes and the fallback serve the rest. |
+| `nube/throw-error`                        | A bare or returned `errors.X()`                                          | Building an error stops nothing: alone, the handler goes on, and returned it is an output. Write `throw errors.X()`.                 |
+| `nube/await-access`                       | An `access.check(…)`, or any other verb of `access`, that nothing awaits | A promise is always true, so `if (!access.check(…))` refuses nobody. Write `await`, or keep the promise and await it later.          |
+| `nube/tenant-filter`                      | A tenant table queried without `organizationId` in `where`               | A table with an `organizationId` column holds every tenant's rows. Filter on the verified organization.                              |
+| `nube/tenant-input` (warning)             | `input.organizationId` in a tenant predicate                             | The caller chooses its input. Use `auth.organizationId`.                                                                             |
+| `nube/no-generated-description` (warning) | The description `nube gen` writes                                        | It describes nothing yet. Write what the operation does for its caller.                                                              |
 
 The tenant rules find the tables with an `organizationId` column in the `database/` folder beside the
 nearest `package.json`; name them yourself with `settings: { nube: { tenantTables: ['notes'] } }` when
@@ -149,7 +150,6 @@ export default defineConfig({
     lint: {
       extends: [lint, react],
       ignorePatterns: [...lint.ignorePatterns, 'app/generated/**'],
-      options: { typeAware: false },
     },
     fmt: { ...fmt, ignorePatterns: [...fmt.ignorePatterns, 'app/generated/**'] },
   },

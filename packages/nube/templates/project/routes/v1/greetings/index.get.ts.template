@@ -1,32 +1,23 @@
 import { defineHandler, List, ListQuery, sliceList, t } from '@arbol-ai/nube';
 
 import { Scope } from '#auth';
+import { Greeting, GreetingId } from '#lib/greetings';
 
-// Fixed ids keep these sample pages stable. A stored resource declares its id once with
-// defineId('greeting') and uses GreetingId.schema and GreetingId.object here.
-const GreetingId = t.String({
-  pattern: '^greeting_[0-9]{3}$',
-  description: 'A greeting id: "greeting_" and three digits.',
-});
-
-const Greeting = t.Object(
-  {
-    id: GreetingId,
-    object: t.Literal('greeting', { description: 'Always "greeting".' }),
-    message: t.String({ description: 'The greeting to display.' }),
-  },
-  { additionalProperties: false, $id: 'Greeting' }
-);
-const greetings = Array.from({ length: 100 }, (_, index) => {
-  const number = String(index + 1).padStart(3, '0');
-  return { id: `greeting_${number}`, object: 'greeting' as const, message: `Hello ${number}` };
+// Sample data, until a store of your own answers. Its ids are fixed, so its pages are always the same.
+const greetings = Array.from({ length: 100 }, (_, index): Greeting => {
+  const number = String(index + 1);
+  return {
+    id: `greeting_${number.padStart(26, '0')}`,
+    object: 'greeting',
+    message: `Hello ${number.padStart(3, '0')}`,
+  };
 });
 
 export default defineHandler({
   description: 'List greetings whose message matches the search, newest first.',
   permissions: [Scope.GREETINGS_READ],
   openapi: true,
-__MCP_TOOL__  input: ListQuery(GreetingId, {
+__MCP_TOOL__  input: ListQuery(GreetingId.schema, {
     q: t.Optional(t.String({ description: 'Text to find in a greeting.', maxLength: 80 })),
   }),
   output: List(Greeting),

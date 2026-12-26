@@ -11,6 +11,7 @@ before adding tests. Report static evidence separately.
 | Does the contract compile? | `vp run typecheck` and `vp exec nube check --json` | Generated application, tool names, effects and resolved grants |
 | Can the app ship? | `vp run verify` on the starter | Static checks plus a Worker and browser build where applicable |
 | Does a pure decision behave correctly? | `vp test run tests/permissions.test.ts` | Allowed and refused inputs, boundary cases, deterministic results |
+| Does `verifier.ts` admit who it should? | `createTestHandler` over `createTestIssuer`, or your provider's own stand-in, without `verify` | The status each kind of caller gets, on tokens really signed |
 | Does the Worker behave correctly? | A separately authorized local exercise in [the local workflow](local.md) | A request, response and observed effect with isolated bindings |
 | Who can discover a tool? | Authorized local MCP client with two synthetic callers | `tools/list` and `tools/call` agree with the actual access policy |
 
@@ -26,12 +27,13 @@ the operation and grant when copying to another service. Use an unused destinati
 # Only on an eligible change in a project that wants a suite
 mkdir -p tests
 cp -n .agents/skills/nube/assets/greetings.test.ts.template tests/greetings.test.ts
-vp exec nube prepare
 vp test run tests/greetings.test.ts
 ```
 
-Keep tests in `tests/` outside file-based route discovery. Include that directory in
-`tsconfig.json` to typecheck test files. Import `it`, `expect` and `vi` from `vite-plus/test`.
+`vp test` generates `.nube/` before it runs, as `vp dev` does, so nothing prepares it first.
+
+Keep tests in `tests/` outside file-based route discovery. `tsc` checks them when `tsconfig.json` includes `tests`, as a new
+project's does: add it to an older one. Import `it`, `expect` and `vi` from `vite-plus/test`.
 Vite Plus supplies Vitest. Start with its defaults. Put any necessary `test` options
 under `vite` in `nube.config.ts`. For a project that deliberately keeps every test
 under one folder, `vite: { test: { include: ['tests/**/*.test.ts'] } }` restricts discovery there.
@@ -76,25 +78,79 @@ const handler = createTestHandler(app, {
 ```
 
 Call it as `handler(request, env)` with `authorization: Bearer reader-token` and explicit
-fake bindings. To cover verification itself, sign short-lived tokens with a key pair made in
-the test and stub `fetch` for the issuer's metadata and key set. Never use a real token.
+fake bindings.
 
-When callers sign in with WorkOS, `createTestWorkos` of the same entry stands in for it. It holds one organization, a token
-of every kind of caller `workosAuth` admits and the accounts the organization connected. The verifier's API keys, the
-choice of an account and its login from the Vault run as they do in production, with no network:
+`verify` takes the place of the issuer and of the project's `accessToken`. An operation that states `credentials` then refuses
+a person, since their claims do not say what they presented, unless your `principal` does. To prove whom `verifier.ts` admits,
+leave `verify` out and sign the tokens: `createTestIssuer` stands in for the issuer, and publishes its key where Nube looks for
+it. Never use a real token.
+
+```ts
+import { mcp } from '@arbol-ai/nube/mcp';
+import { createTestHandler, createTestIssuer } from '@arbol-ai/nube/testing';
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+
+import { app } from '../.nube/app';
+import { application, worker } from '../.nube/config';
+
+const issuer = createTestIssuer(application.tokens.issuer);
+const handler = createTestHandler(app, {
+  ...worker.http,
+  transports: [mcp({ scope: false })], // as above, when the project serves MCP
+});
+const env = {}; // the fake bindings the route reads
+const reader = {
+  sub: 'user_1',
+  client_id: 'client_web',
+  org_id: 'org_1234567890abcdef',
+  aud: `${application.origin}/api`,
+  scope: 'notebook:notes:read',
+};
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', issuer.fetch());
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+it.each([
+  ['a person who may read', reader, 200],
+  ['a person who may not', { ...reader, scope: 'notebook:notes:write' }, 403],
+  ['a token for the MCP server', { ...reader, aud: `${application.origin}/mcp` }, 401],
+])('answers %s', async (_caller, claims, status) => {
+  const headers = { authorization: `Bearer ${issuer.sign(claims)}` };
+  const request = new Request(`${application.origin}/api/v1/notes`, { headers });
+  expect((await handler(request, env)).status).toBe(status);
+});
+```
+
+These claims do not say what a person presented either. Where an operation states `credentials`, the `principal` of your
+`verifier.ts` says it, or the entry of your provider, which its own stand-in tests.
+
+`sign` fills `iss`, `iat` and an `exp` an hour away, unless the claims say otherwise. Its second argument does the same to the
+header, such as `{ typ: 'JWT' }`. A project that states `tokens.jwksUri` passes it on: `createTestIssuer(issuer, { jwksUri })`. A
+service that `verifier.ts` asks about a credential answers in the test too: `issuer.fetch(keyService)`.
+
+When callers sign in with WorkOS, `createTestWorkos` of the same entry stands in for it, over signed tokens. It holds an
+organization, a token of every kind of caller `workosAuth` admits, who has which role on what, and the accounts the organization
+connected. Your own `verifier.ts` and `access.ts`, the choice of an account and its login from the Vault run as they do in
+production, with no network:
 
 ```ts
 import { createTestHandler, createTestWorkos } from '@arbol-ai/nube/testing';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
 import { app } from '../.nube/app';
-import { worker } from '../.nube/config';
+import { application, worker } from '../.nube/config';
 import { logins } from '../lib/logins';
 import { acmePortal } from './support/portal';
 
+const { origin, tokens } = application;
+const handler = createTestHandler(app, worker.http);
 let workos: ReturnType<typeof createTestWorkos>;
 beforeEach(() => {
-  workos = createTestWorkos({ permissions: ['acme:orders:read'] });
+  workos = createTestWorkos({ issuer: tokens.issuer, origin, permissions: ['acme:orders:read'] });
   // WorkOS answers its own requests, and the invented portal every other.
   vi.stubGlobal('fetch', workos.fetch(acmePortal));
 });
@@ -103,16 +159,29 @@ afterEach(() => vi.unstubAllGlobals());
 it('asks which account when the organization connected two', async () => {
   await workos.connect(logins, { username: 'ana', password: 'invented' });
   await workos.connect(logins, { username: 'eva', password: 'invented' });
-  const handler = createTestHandler(app, { ...worker.http, verify: workos.verify });
-  const request = new Request('https://acme.example.com/api/v1/orders', {
-    headers: { authorization: `Bearer ${workos.tokens.session}` },
-  });
-  expect((await handler(request, { WORKOS_API_KEY: 'sk_test' })).status).toBe(409);
+  const headers = { authorization: `Bearer ${workos.tokens.session}` };
+  const request = new Request(`${origin}/api/v1/orders`, { headers });
+  expect((await handler(request, workos.env)).status).toBe(409);
 });
 ```
 
-`workos.tokens` has a `session`, a `consent`, a `machine`, an `organizationKey` and a `userKey`. `workos.asked` lists what
-WorkOS was asked, and `workos.outage.isDown = true` makes it stop answering.
+`workos.tokens` has a `session`, a `consent`, a `machine`, an `organizationKey` and a `userKey`. A consent is for the HTTP API,
+unless you name another `audience`, such as `${origin}/mcp`. `workos.sessionOf('user_ANA')` is the session of anybody else, and
+`roles`, `workos.register` and `workos.grant` say what each may open, as
+[Check it](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#check-it) shows. `workos.asked` lists what WorkOS was
+asked, who calls included, and `workos.outage.isDown = true` makes it stop answering. Its handler takes no `verify`: a session is
+admitted as one only by your own `verifier.ts`.
+
+When callers sign in with Auth0, `createTestAuth0` stands in for it and for Auth0 FGA, over signed tokens: a `session`, a `consent`
+and a `machine`, and `auth0.env` with what `verifier.ts` and `access.ts` read. `auth0.sessionOf('auth0|ANA')` is the session of
+anybody else, and `roles`, `auth0.register` and `auth0.grant` say what each may open. It does not read your authorization model:
+`roles` states what each role lets people do. The whole test is in
+[Auth0](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md#test-it).
+
+When callers sign in with Clerk, `createTestClerk` stands in for it, over signed tokens: a `session`, a `consent` and an
+`organizationKey`, all with the scopes you give it, and `clerk.env` with the secret key `verifier.ts` reads. A session lives a
+minute, so write `clerk.tokens.session` where the test sends it, never once for the whole file. The whole test is in
+[Clerk](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md#test-it).
 
 ## Choose a command when tests are allowed
 

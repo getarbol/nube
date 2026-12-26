@@ -19,28 +19,37 @@ Move one service at a time, starting with the one that has the fewest routes. It
   `undescribedFields: true` in that operation.
 - **Webhooks** stay at the address each provider calls: `routes/api/webhooks/payments.post.ts` answers
   `POST /api/webhooks/payments`.
-- **Errors** are RFC 9457 problems in both. Clients branch on `code`, which stays. The problem's `type` is now
-  `urn:nube:problem:…`, for a client that read it.
+- **Errors** are RFC 9457 problems in both, with the same `code`. A client generated from the OpenAPI document may know them
+  by their `type`, which Nube starts with a URN. Keep the addresses your installed clients have:
+
+  ```ts
+  // nube.config.ts
+  problemTypes: {
+    standard: 'https://docs.example.com/problems/maximus/',
+    project: 'https://docs.example.com/problems/notebook/',
+  },
+  ```
 
 ## Edit
 
-| In Maximus                                                                     | In Nube                                                                           |
-| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `maximus({ … })` in `vite.config.ts`                                           | [`defineConfig({ … })`](../reference/configuration.md) in `nube.config.ts`        |
-| `WORKOS_*` bindings the framework read                                         | `tokens.issuer` and [`workosAuth`](identity-providers.md#workos) in `verifier.ts` |
-| `workos-permissions.json`                                                      | `defineScopes` in `auth.ts`                                                       |
-| `defineHandler(handler, contract)`                                             | `defineHandler({ …contract, handler })`                                           |
-| `permissions: ['NOTES_READ']`                                                  | `permissions: [Scope.NOTES_READ]`                                                 |
-| `failures: ['NOTE_LOCKED']`, `return fail('NOTE_LOCKED')`                      | `errors: ['NOTE_LOCKED']`, `throw errors.NOTE_LOCKED()`                           |
-| Published unless `visibility: 'internal'`                                      | Published when it says `openapi: true`                                            |
-| A second contract for callers of a former address                              | [A file that exports the route it became](api-first.md#move-a-route)              |
-| `workos` in the handler                                                        | `new WorkOS(…)` from `@workos-inc/node` in `context.ts`                           |
-| `pages/status.ts`                                                              | `routes/status.get.ts`                                                            |
-| `FailureSchema`, `OrganizationIdSchema`                                        | `Failure`, `OrganizationId`: a schema has the name of its type                    |
-| `LiteralUnion`, `StrictObject`, `refineSchema`, `transformSchema` and the like | TypeBox's own `t.Enum`, `t.Object`, `t.Refine` and `t.Codec`                      |
-| `inputSchema(schema)`                                                          | `schema`                                                                          |
-| `defaultSchema`, `sharedScopes`                                                | `withDefault`, `externalScopes`                                                   |
-| `secretsStore: id` and `storeSecret()` for each secret                         | `secretsStore: { id, secrets: ['PAYMENTS_KEY'] }`                                 |
+| In Maximus                                                                     | In Nube                                                                      |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `maximus({ … })` in `vite.config.ts`                                           | [`defineConfig({ … })`](../reference/configuration.md) in `nube.config.ts`   |
+| `WORKOS_*` bindings the framework read                                         | `tokens.issuer` and [`workosAuth`](workos.md#admit-callers) in `verifier.ts` |
+| `workos-permissions.json`                                                      | `defineScopes` and `defineRoles` in `auth.ts`                                |
+| `maximus prepare --workos`                                                     | [`nube roles --workos`](workos.md#create-the-permissions-and-the-roles)      |
+| `defineHandler(handler, contract)`                                             | `defineHandler({ …contract, handler })`                                      |
+| `permissions: ['NOTES_READ']`                                                  | `permissions: [Scope.NOTES_READ]`                                            |
+| `failures: ['NOTE_LOCKED']`, `return fail('NOTE_LOCKED')`                      | `errors: ['NOTE_LOCKED']`, `throw errors.NOTE_LOCKED()`                      |
+| Published unless `visibility: 'internal'`                                      | Published when it says `openapi: true`                                       |
+| A second contract for callers of a former address                              | [A file that exports the route it became](api-first.md#move-a-route)         |
+| `workos` in the handler                                                        | `new WorkOS(…)` from `@workos-inc/node` in `context.ts`                      |
+| `pages/status.ts`                                                              | `routes/status.get.ts`                                                       |
+| `FailureSchema`, `OrganizationIdSchema`                                        | `Failure`, `OrganizationId`: a schema has the name of its type               |
+| `LiteralUnion`, `StrictObject`, `refineSchema`, `transformSchema` and the like | TypeBox's own `t.Enum`, `t.Object`, `t.Refine` and `t.Codec`                 |
+| `inputSchema(schema)`                                                          | `schema`                                                                     |
+| `defaultSchema`, `sharedScopes`                                                | `withDefault`, `externalScopes`                                              |
+| `secretsStore: id` and `storeSecret()` for each secret                         | `secretsStore: { id, secrets: ['PAYMENTS_KEY'] }`                            |
 
 ## Look at twice
 
@@ -69,6 +78,9 @@ Move one service at a time, starting with the one that has the fewest routes. It
 
 1. `nube check` and `tsc` name what is left, file by file.
 2. Compare `.nube/openapi.json` with the document the service publishes today: its paths, `operationId`s, scopes,
-   inputs and outputs are equal.
+   inputs and outputs are equal. Two things are written another way and are the same in a call: a file a route answers is
+   `*/*`, where it was `application/octet-stream`, and a map holds its values in `additionalProperties`, where it was
+   `patternProperties`. Every object says `additionalProperties: false`:
+   [it admits the fields it declares](schemas-and-validation.md#what-an-object-admits) and no other.
 3. Generate the SDK and the CLI from the joined document with the new one in it, before deploying.
 4. Deploy it to an [environment apart](staging.md), and call it with each credential it must admit and one it must not.

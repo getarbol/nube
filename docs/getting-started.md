@@ -51,13 +51,14 @@ The starter reads `GET /api/v1/greetings`, searches by `q`, and pages newest fir
 page starts after the last greeting's id (`startingAfter`), while `hasMore` is true. Its search
 field takes its length limit from the operation's input. Follow the scope name in `auth.ts` to
 `routes/v1/greetings/index.get.ts` and `app/routes/greetings.tsx`; add the service's own errors
-to `errors.ts`.
+to `errors.ts`. `lib/greetings.ts` holds the id and the schema that every route about greetings shares: `nube gen route post
+/v1/greetings` writes one that already answers it. Say in `auth.ts` which roles the product starts with, and
+[`nube roles`](guides/scopes.md#give-people-roles) says what each may call.
 
 The app opens under `vp dev` with no identity provider. The creator, or the first `vp dev` of a clone, writes one random
 development token: `.dev.vars` holds it as `DEVELOPMENT_TOKEN` for the Worker, and
-`.env.development.local` as `VITE_DEVELOPMENT_TOKEN` for the app, whose `getAccessToken` in
-`app/main.tsx` returns it. Git ignores both files. The token works only for a loopback host in
-development, with every scope the project declares.
+`.env.development.local` as `VITE_DEVELOPMENT_TOKEN` for the app, which `app/auth.tsx` reads. Git ignores both files. The
+token works only for a loopback host in development, with every scope the project declares.
 
 For local API work, use the same token as a bearer token. Read `/api/llms.txt` to find the
 operation page and `/api/openapi.json` for the contract of the routes that say `openapi: true`;
@@ -72,9 +73,9 @@ origin: 'https://notebook.example.com',
 tokens: { issuer: 'https://auth.example.com' },
 ```
 
-Grant the scope named in `auth.ts` in your identity provider, and return its access token from
-`getAccessToken`. See [authentication and scopes](guides/authentication-and-scopes.md) and
-[web apps](guides/web-apps.md). Keep secret values out of shell history and Git.
+Grant the scope named in `auth.ts` in your identity provider, and say in `app/auth.tsx` how it signs people in: until then a
+built app signs nobody in. See [authentication and scopes](guides/authentication-and-scopes.md) and
+[web apps](guides/web-apps.md#sign-people-in). Keep secret values out of shell history and Git.
 
 Use `--no-web` for an API alone and `--no-mcp` to leave out the agent transport.
 See [project structure](../.agents/skills/nube/references/project.md) for the files to keep under version control.
@@ -84,6 +85,7 @@ See [project structure](../.agents/skills/nube/references/project.md) for the fi
 Deploy with [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/): connect the
 repository to the Worker in the Cloudflare dashboard, with the app's folder as the root directory, `bun run verify` as the build command and
 `bunx cf deploy --prebuilt --mode production` as the deploy command. Each push to `main` then deploys
-exactly the build that passed verification. The starter's README lists the settings, and the
+exactly the build that passed verification. With `bun run deploy:preview` as the Preview command, every other branch gets a
+Preview, a copy of the Worker at an address that the pull request names. The starter's README lists the settings, and the
 [delivery guide](../.agents/skills/nube/references/delivery.md) covers Previews, staging and
 rollback. The starter's GitHub Actions workflow only checks; it holds no Cloudflare credentials.

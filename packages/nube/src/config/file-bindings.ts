@@ -245,5 +245,5 @@ export const workerExports = (
     return [exportedClass(name), workflow] as const;
   });
   const declared = { ...Object.fromEntries([...durableObjects, ...runs]), ...stated };
-  return Object.keys(declared).length ? { exports: declared as WorkerConfig['exports'] } : {};
+  return Object.keys(declared).length ? { exports: declared as NonNullable<WorkerConfig['exports']> } : {};
 };

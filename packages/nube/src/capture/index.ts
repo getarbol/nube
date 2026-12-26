@@ -19,6 +19,14 @@ const CAPTURE_FIELDS: ReadonlySet<string> = new Set(['enabled', 'send', 'payload
  * (`send`), whether they carry each input and output (`payloads`) and what each call is about (`dimensions`).
  * `C` names the context `dimensions` reads, `PreparedContext<typeof context>`, importing the type alone. Any
  * other field throws a TypeError.
+ *
+ * @see [docs/guides/capture.md](https://github.com/getarbol/nube/blob/main/docs/guides/capture.md)
+ * @example
+ * // capture.ts
+ * export default defineCapture({
+ *   payloads: 'all',
+ *   send: (records, env) => env.CALLS.send(records),
+ * });
  */
 export const defineCapture = <C = AnyContext>(
   capture: CaptureConfig<RegisteredEnv, C>

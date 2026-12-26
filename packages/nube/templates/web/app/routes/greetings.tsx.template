@@ -1,6 +1,6 @@
 import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useState } from 'react';
+import { startTransition, useState } from 'react';
 
 import { messages } from '#nube/errors';
 
@@ -16,7 +16,8 @@ const Greetings = () => {
         onSubmit={(event) => {
           event.preventDefault();
           const typed = new FormData(event.currentTarget).get('q');
-          search(typeof typed === 'string' ? typed : '');
+          // Until the answer arrives the page stays as it is, with the focus where it was.
+          startTransition(() => search(typeof typed === 'string' ? typed : ''));
         }}
       >
         <label>

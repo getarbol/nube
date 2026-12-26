@@ -35,6 +35,7 @@
     "env.d.ts",
     "nube.config.ts",
     "vite.config.ts",
+    "tests",
     ".nube/*.ts"
   ]
 }

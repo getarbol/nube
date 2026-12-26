@@ -15,7 +15,7 @@ const SKILL_CACHE = { ttlMs: 300_000, cacheScope: 'public' } as const;
 const catalogs = new WeakMap<readonly McpSkill[], SkillCatalog>();
 
 /** The served `SKILL.md`: frontmatter generated from the name and description, then the instructions. */
-const skillDocument = (skill: McpSkill): string => {
+export const skillDocument = (skill: McpSkill): string => {
   // Double-quoted JSON strings are YAML scalars.
   const frontmatter = `name: ${JSON.stringify(skill.name)}\ndescription: ${JSON.stringify(skill.description)}\n`;
   const instructions = skill.text.trim();

@@ -31,7 +31,8 @@ mechanism. Every line we write is ours to maintain.
   provider's SDK lives only in its entry. Runtime code never imports the CLI, `process`,
   templates or filesystem code.
 - The starter lives in `packages/nube/templates/`: a Bun and Vite+ workspace with its first app.
-  `bun scripts/build-starter.ts` generates and builds it from the packed framework.
+  `bun scripts/build-starter.ts` generates and builds it from the packed framework, and refuses a change that makes a page
+  cost more in a larger project.
 - The canonical skill is `.agents/skills/nube/`, linked from `.claude/skills`. The build copies
   it into `packages/nube/skills/` with `docs/` inside, which is what an agent reads in a project; never edit that copy. `.agents/skills/nube-contributing/`
   is the skill for changing the framework itself: where a change goes, build checks, naming,
@@ -50,16 +51,22 @@ mechanism. Every line we write is ours to maintain.
   envelopes. Never replace a check with a cast or a trust flag.
 - The framework verifies JWT access tokens against `tokens.issuer` and bundles no identity
   provider's code in its core. Custom verification belongs to the project's `defineAuth`, with
-  cryptographic validation and strict claim parsing. Middleware cannot bypass authentication and
-  annotations are not authorization.
+  cryptographic validation and strict claim parsing. What one provider needs is an entry of its own, such as
+  `/auth0` or `/clerk`: it answers what a project could write there, without the provider's SDK. Middleware cannot bypass
+  authentication and annotations are not authorization.
 - Scopes are `<namespace>:<resource>:<action>`. The issuer grants them; the framework keeps no list
   of them. Projects name them with `defineScopes` as an UPPER_SNAKE_CASE enum.
 - Whether an organization has a feature (a plan entitlement, a flag, a connected integration) is not a
   scope. Projects name features with `defineFeatures` in `features.ts` and say where the answer comes
   from; a route declares `requires`, and execution asks once per request and answers `FEATURE_NOT_ENABLED`.
-- Whether a caller may touch one resource is asked in the shape of OpenID AuthZEN: `access.ts` names the resources
-  with `defineAccess` and who decides, a route declares `access`, and execution asks before the handler. A
-  provider that does not speak AuthZEN is translated in an entry of its own, `/workos`, without its SDK.
+- Whether a caller may touch one resource is one question whoever decides: a subject, an action and a resource.
+  `access.ts` names the resources with `defineAccess` and who decides, a route declares `access`, and execution asks
+  before the handler. A handler also says what exists and who has a role, with `access.register` and `access.grant`; a
+  verb the provider cannot answer is a type error. A provider is translated in an entry of its own, such as `/workos`
+  or `/auth0`, without its SDK.
+- Who uses a web app is asked by `defineSession`, of `/react`, the same for every identity provider: one person in one
+  organization, and the app starts again for anybody else. A provider is a `SessionProvider`, an object over its own
+  browser SDK, in an entry such as `/auth0/react` or `/clerk/react`. React and that SDK are optional peers, which no Worker loads.
 - Failures are RFC 9457 problem details with a stable `code`, `retryable` and `requestId`. A
   failure never becomes a successful empty answer, and an unexpected error's message is never
   sent.
@@ -101,7 +108,8 @@ points of cognitive complexity, 3 nested blocks or 4 parameters in a function: n
   the packed archives once CI passes on `main`; never publish workspace or `file:` dependencies.
 - Mocks are not live checks: label what you verified and how.
 - Never commit customer data, credentials or production domains.
-- Commit only when asked, with the configured git identity, without changing git config and
-  without assistant attribution.
+- Commit only when asked, with the configured git identity, without changing git config. Never name yourself or
+  another tool as an author or a co-author, in a commit or a pull request: CI refuses it. A person reviews every line before
+  a pull request asks for a review. See [Changes made with AI](CONTRIBUTING.md#changes-made-with-ai).
 
 AGENTS.md is the one instruction file; CLAUDE.md only imports it.

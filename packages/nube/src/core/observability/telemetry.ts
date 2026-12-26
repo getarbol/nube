@@ -29,10 +29,22 @@ export type LogFields = Record<string, string | number | boolean | null | undefi
 /** What a span says besides its name and duration: constant names, ids and counts, never input or output. */
 export type SpanAttributes = Readonly<Record<string, string | number | boolean | undefined>>;
 
+/** What a span that already runs is told. */
+export interface SpanAnnotation {
+  /** The name it takes, instead of the one it started with. */
+  name?: string;
+  /** Attributes it adds to its own. */
+  attributes?: SpanAttributes;
+  /** The failure that marks it as an error, by a constant name. */
+  error?: string;
+}
+
 /** The runtime's own observability. */
 export interface NativeRuntime {
   /** Runs `work` in a span of the active trace, which ends when it settles. */
   enterSpan: <T>(name: string, work: () => T, attributes?: SpanAttributes) => T;
+  /** Names the active span and adds to what it says. */
+  annotateSpan: (annotation: SpanAnnotation) => void;
   /** Records an error on the active span. */
   recordException: (error: Error) => void;
   /** Whether this is `vp dev`, where an error is shown whole to the person who wrote it. */
@@ -51,8 +63,13 @@ export const observeThrough = (runtime: NativeRuntime | undefined): void => {
 export const inSpan = <T>(name: string, work: () => T, attributes?: SpanAttributes): T =>
   current ? current.enterSpan(name, work, attributes) : work();
 
+/** Names the active span and adds to what it says, where there is one: `cron 0 8 * * *`. */
+export const annotateSpan = (annotation: SpanAnnotation): void => {
+  current?.annotateSpan(annotation);
+};
+
 /** Records an error on the active span, where there is one. */
-export const recordException = (error: Error): void => {
+const recordException = (error: Error): void => {
   current?.recordException(error);
 };
 
@@ -139,13 +156,25 @@ export const switchedOn = <E>(
   }
 };
 
+/** Logs an unexpected error with what is known of the call it broke: its `surface`, its request's id, its operation. */
+export const logUnexpected = (error: unknown, call: LogFields & { surface: string }): void => {
+  const thrown = error ?? new Error('Nothing was thrown.');
+  logFailure('nube.unexpected', { ...call, ...describeError(error) }, thrown);
+};
+
 /**
  * Logs an unexpected error, `nube.unexpected`: the error with its stack, which opens or joins an issue in Workers
  * Issues, and a line with its surface, the request's id and the error's safe description.
  */
-export const reportUnexpected = (error: unknown, surface = 'application', requestId?: string): void => {
-  const thrown = error ?? new Error('Nothing was thrown.');
-  logFailure('nube.unexpected', { surface, requestId, ...describeError(error) }, thrown);
+export const reportUnexpected = (
+  /** What was caught. Its message is withheld, since it may quote data. */
+  error: unknown,
+  /** Where it happened, a constant name such as `billing-sync`. */
+  surface = 'application',
+  /** The call it belongs to, `principal.requestId` in a handler. */
+  requestId?: string
+): void => {
+  logUnexpected(error, { surface, requestId });
 };
 
 /**
@@ -162,7 +191,8 @@ export const reportThrown = (error: unknown, surface: string): void => {
 
 /**
  * Logs a request refused before any operation ran (`nube.admission.rejected`): the operation when known,
- * the request and trace ids, the surface, the timing and the failure code. Never a path, header or body.
+ * the request and trace ids, the surface, the timing, the failure code and, for a credential, why it was refused. Never
+ * a path, header or body. Under `vp dev` the request's own line says it.
  */
 export const logAdmission = (
   manifest: { name: string; telemetry?: TelemetryConfig },
@@ -172,10 +202,10 @@ export const logAdmission = (
     surface: 'http' | 'mcp';
     started: number;
     errorCode: string;
+    reason?: string | undefined;
   }
 ): void => {
   if (inDevelopment()) {
-    showFinished(`${refusal.surface} ${refusal.operation ?? 'request'}`, refusal.errorCode, refusal.started);
     return;
   }
   logEvent('nube.admission.rejected', {
@@ -187,6 +217,7 @@ export const logAdmission = (
     occurredAt: Date.now(),
     durationMicros: elapsedMicros(refusal.started),
     errorCode: refusal.errorCode,
+    reason: refusal.reason,
   });
 };
 
@@ -214,7 +245,12 @@ export interface DurableCorrelation {
  * The correlation to persist with durable work: a valid request id and, when it parses, the originating
  * `traceparent`. A request id that is not one throws a TypeError.
  */
-export const durableCorrelation = (requestId: string, originTraceParent?: string): DurableCorrelation => {
+export const durableCorrelation = (
+  /** The call that starts the work, `principal.requestId` in a handler. */
+  requestId: string,
+  /** Its `traceparent`, which ties the later trace to this one. */
+  originTraceParent?: string
+): DurableCorrelation => {
   if (!isRequestId(requestId)) {
     throw new TypeError('Invalid correlation id');
   }

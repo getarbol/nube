@@ -32,10 +32,10 @@ const addVariable = (root: string, file: string, line: string): void => {
   appendFileSync(path, `${separator}${line}\n`, { mode: 0o600 });
 };
 
-/** The development token a project states, in the environment or in the files Cloudflare's plugin reads. */
-const statedToken = (root: string, binding: string): string | undefined =>
-  process.env[binding] ??
-  [SECRETS, ...ENVIRONMENT_FILES].map((file) => variableIn(root, file, binding)).find(Boolean);
+/** What a project states for a variable on this machine: in the environment, or in the files Cloudflare's plugin reads. */
+export const localVariable = (root: string, name: string): string | undefined =>
+  process.env[name] ??
+  [SECRETS, ...ENVIRONMENT_FILES].map((file) => variableIn(root, file, name)).find(Boolean);
 
 /**
  * Gives a project its development token when nothing states one, and its web app the same one. Answers the files it
@@ -43,7 +43,7 @@ const statedToken = (root: string, binding: string): string | undefined =>
  */
 export const ensureDevelopmentToken = (root: string, binding: string, webApp: boolean): string[] => {
   const written: string[] = [];
-  const stated = statedToken(root, binding);
+  const stated = localVariable(root, binding);
   const readsEnvironment =
     !existsSync(join(root, SECRETS)) && ENVIRONMENT_FILES.some((file) => existsSync(join(root, file)));
   if (!stated && readsEnvironment) {

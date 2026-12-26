@@ -6,7 +6,10 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
+import { normalizePath } from 'vite';
+
 import type { ApplicationConfiguration } from '../../core/application/builder';
+import type { AuthOptions } from '../../core/application/handler';
 import type { CorsOptions } from '../../core/http/cors';
 import type { TokenPolicy } from '../../core/identity/admission';
 import type { OwnExports } from '../../workers/runtime';
@@ -53,9 +56,11 @@ export interface ProjectOptions {
     ApplicationConfiguration<unknown>,
     'errors' | 'tokens' | 'telemetry' | 'capture' | 'mcp' | 'rateLimit' | 'meter' | 'features' | 'access'
   > & {
-    tokens: Omit<TokenPolicy, 'principal' | 'apiKey' | 'challenge' | 'resources' | 'resourceMetadataUrl'>;
+    tokens: Omit<TokenPolicy, keyof AuthOptions>;
     /** The rate limiting binding's name, which the generated application checks against `Env`. */
     rateLimit?: { binding: string; retryAfter?: number };
+    /** The skills beside those of `mcp/`: the binding of their bucket, checked against `Env` too, and their tool. */
+    mcp?: { skillsBucket?: string; skillTool?: string };
     /**
      * The Queue the meter delivers through, `meter: { queue: true }` in `nube.config.ts`: its binding, which Nube
      * declares, and its name, which this Worker consumes. `meter.ts` states the rest.
@@ -99,6 +104,8 @@ export interface PreparedProject {
   mode: string;
   /** Whether any generated module changed. */
   changed: boolean;
+  /** Each generated module of `.nube/`, by its path as Vite writes it: what the files say until another command prepares them. */
+  generated: ReadonlyMap<string, string>;
   /** The Durable Object modules, whose classes the Worker exports. */
   durableObjects: string[];
   /** The Workflow modules, whose classes the Worker exports, each with the schedule it states as a literal. */
@@ -111,6 +118,8 @@ export interface PreparedProject {
   queues: { name: string; consumer: QueueConsumer }[];
   /** The addresses the email modules are named after: the Worker's email trigger. */
   email: string[];
+  /** `auth.ts`, when it exports `Scope`. */
+  scopes: string | undefined;
   /** Whether the project has `meter.ts`, whose usage the Worker consumes from the meter's queue. */
   meter: boolean;
   /** Whether the project is a web app, whose build Cloudflare serves as static assets. */
@@ -275,8 +284,9 @@ export const prepareProject = (directory: string, mode: string, project: Project
     .toSorted((left, right) => left.prefix.length - right.prefix.length);
   const routes = discoverRoutes(root, routeFiles, application, folders);
   const tools = discoverTools(root, files.mcp, application);
-  // A route or a tool that MCP serves, or Markdown that describes the server, needs the MCP transport.
-  const servesMcp = routes.mcp || tools.modules.length > 0 || described !== undefined;
+  // A route or a tool that MCP serves, or what describes the server, needs the MCP transport.
+  const describesMcp = described !== undefined || project.application.mcp !== undefined;
+  const servesMcp = routes.mcp || tools.modules.length > 0 || describesMcp;
 
   const worker = new Imports(output);
   const sockets = upgrades.map(({ file, name }, index) => {
@@ -347,6 +357,9 @@ export const prepareProject = (directory: string, mode: string, project: Project
     basePath: project.worker.http.basePath,
     mode,
     changed,
+    generated: new Map(
+      Object.entries(generated).map(([name, text]) => [normalizePath(join(output, name)), text])
+    ),
     durableObjects: files['durable-objects'].map(({ file }) => file),
     workflows: files.workflows.map(({ name, file }) => ({ name, file, cron: cronExpression(root, file) })),
     entrypoints: files.entrypoints.map(({ file }) => file),
@@ -357,6 +370,7 @@ export const prepareProject = (directory: string, mode: string, project: Project
       return { name: queueName(name), consumer: { ...consumer, ...deadLetters } };
     }),
     email: files.email.flatMap(({ name }) => (name === '_default' ? [] : [name])),
+    scopes: modules.scopes,
     meter: modules.meter !== undefined,
     webApp,
     mcp: servesMcp,

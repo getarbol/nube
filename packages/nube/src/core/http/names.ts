@@ -203,6 +203,14 @@ export const routeName = (method: HttpMethod, path: string): string => {
   return `${name}${suffix}`;
 };
 
+/** A tool's operation name, from its file's: `summarize-tasks` is `summarizeTasks`. */
+export const toolName = (file: string): string =>
+  file.replaceAll(/[-_](.)/g, (_, letter: string) => letter.toUpperCase());
+
+/** The name of a route's former address, by the method it answers: `getNote` at the POST it once was is `getNoteByPost`. */
+export const formerName = (operation: string, method: HttpMethod): string =>
+  `${operation}By${method.charAt(0)}${method.slice(1).toLowerCase()}`;
+
 /**
  * Where the typed client keeps an operation: `getNote` on `/v1/notes/{noteId}` is `api.notes.get`. The group is
  * the resource the path starts with, and the method the operation's name without it.

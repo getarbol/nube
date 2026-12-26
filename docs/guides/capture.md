@@ -60,7 +60,7 @@ A schema marks a field with `secret: true`:
 input: {
   username: t.String(),
   password: t.String({ secret: true }),
-  logins: t.Array(t.Object({ user: t.String(), totpSecret: t.String({ secret: true }) }, { additionalProperties: false })),
+  logins: t.Array(t.Object({ user: t.String(), totpSecret: t.String({ secret: true }) })),
 },
 ```
 
@@ -97,7 +97,7 @@ call never reached it.
 
 | `id` | This record and no other: a UUIDv7, so ids sort by time. A `send` that retries keeps it; a consumer deduplicates on it. |
 | `service` | The application's name. |
-| `operation` | The operation's name; `null` when a refusal names none. A requested path never travels. |
+| `operation` | The operation's name, such as `getNotesSearchByPost` at the [former address](api-first.md#move-a-route) of its route; `null` when a refusal names none. A requested path never travels. |
 | `organizationId` | The verified caller's organization; `null` before verification. |
 | `actorId` | The verified caller, as its token states it. |
 | `actorKind` | `user` or `service`. |

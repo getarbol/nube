@@ -23,7 +23,7 @@ notebook/
   context.ts                   resources common to admitted operations
   auth.ts                      scope names shared by routes, imported as #auth
   features.ts                  optional features an organization enables (defineFeatures), imported as #features
-  access.ts                    optional resources whose access is decided one by one, and who decides (defineAccess)
+  access.ts                    optional resources whose access is decided one by one, their roles, and who decides (defineAccess)
   verifier.ts                  optional claim mapping or another credential (defineAuth)
   errors.ts                    domain codes and translations
   database/                    schema.ts, relations.ts, index.ts and migrations if used
@@ -50,7 +50,9 @@ notebook/
   index.html                   browser shell when a web app exists
   public/_headers              response headers of the web app's static assets
   app/
-    main.tsx                   API client, query cache and router
+    main.tsx                   API client, query cache and router, one of each for the person signed in
+    auth.tsx                   who signs people in: the only file that knows the identity provider
+    page-error.tsx             what stands in the place of a page that failed
     routeTree.gen.ts           written by the router plugin
     routes/__root.tsx
     routes/notes/$id.tsx

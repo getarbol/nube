@@ -24,6 +24,19 @@ export const untilAborted = async <T>(pending: Promise<T>, signal: AbortSignal):
   }
 };
 
+/** Runs work a few at a time, in as many lanes: each one starts once the one before it in its lane has ended. */
+export const inLanes = (count: number): (<T>(work: () => Promise<T>) => Promise<T>) => {
+  const lanes: Promise<unknown>[] = [];
+  let turn = 0;
+  return async (work) => {
+    const lane = turn % count;
+    turn += 1;
+    const ended = (lanes[lane] ?? Promise.resolve()).then(work);
+    lanes[lane] = ended.catch(ignore);
+    return await ended;
+  };
+};
+
 /** Resolves after `milliseconds`, or as soon as `signal` aborts. */
 export const delay = (milliseconds: number, signal?: AbortSignal): Promise<void> => {
   // oxlint-disable-next-line promise/avoid-new -- Every runtime the core runs in has this timer in callback form.

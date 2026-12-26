@@ -10,11 +10,12 @@ import type { Static, TObject, TSchema } from 'typebox';
 import { OperationError } from '../core/application/handler';
 import type { RegisteredEnv } from '../core/application/handler';
 import { standardErrors } from '../core/errors/errors';
-import { isRecord } from '../core/internal/checks';
+import { ProjectError, isRecord } from '../core/internal/checks';
 import { sha256Hex } from '../core/internal/identifiers';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
 import { delay } from '../core/internal/wait';
+import { reportUnexpected } from '../core/observability/telemetry';
 import type { StaticDecode } from '../core/schemas/json-schema';
 import { checkSchema } from '../core/schemas/validation';
 import { everyRecord, workosClient } from './api';
@@ -34,6 +35,7 @@ export const ConnectionId = Type.String({
   description: 'The connected account to use, by its id. Needed only when the organization has several.',
 });
 
+/** A connection as the cache holds it. */
 const Connection = Type.Object({
   id: ConnectionId,
   key: Type.String({ pattern: '^(?:\\.[0-9a-f]{16})?$' }),
@@ -71,15 +73,25 @@ export interface WorkosConnectionsOptions<E> {
 
 /** The connections of one organization. What WorkOS does not answer throws `UPSTREAM_UNAVAILABLE`. */
 export interface OrganizationConnections {
-  /** All of them. `fresh` asks WorkOS whatever the cache holds. */
-  readonly list: (options?: { fresh?: boolean }) => Promise<Connection[]>;
+  /** All of them. */
+  readonly list: (options?: {
+    /**
+     * Asks WorkOS whatever the cache holds, as a page does right after the person connected an account.
+     *
+     * @default false
+     */
+    fresh?: boolean;
+  }) => Promise<Connection[]>;
   /** The one a call uses: the one it names, or the only one. The cache may still hold one that was just removed. */
   readonly choose: (connectionId: string | undefined, errors: ConnectionErrors) => Promise<Connection>;
   /** The one with this id if it is connected now, never from the cache. */
   readonly current: (connectionId: string) => Promise<Connection | undefined>;
 }
 
-/** Asks again what WorkOS did not answer, as its own SDK does: every question here only reads. */
+/**
+ * Asks again what WorkOS did not answer, as its own SDK does: every question here only reads. The caller learns only that a
+ * service is unavailable, so the log says why.
+ */
 const persistently =
   (key: () => Promise<string>): AskWorkos =>
   async (path, question) => {
@@ -87,8 +99,9 @@ const persistently =
     for (let attempt = 1; ; attempt += 1) {
       try {
         return await workosClient(await key(), signal)(path, { ...question, repeat: false });
-      } catch {
+      } catch (error) {
         if (attempt === RETRY.attempts || signal.aborted) {
+          reportUnexpected(error, 'workos');
           throw new OperationError(standardErrors.upstreamUnavailable.create());
         }
         await delay(attempt * RETRY.waitMs, signal);
@@ -123,11 +136,12 @@ const connectionOf = (
 /**
  * What organizations connected at one provider.
  *
- * ```ts
+ * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md)
+ * @example
+ * // lib/connections.ts
  * export const connections = workosConnections({ provider: 'acme', apiKey: (env) => env.WORKOS_API_KEY });
  * // In a handler that lists CONNECTION_NOT_FOUND and CONNECTION_REQUIRED in its errors:
  * const connection = await connections.of(env, principal.organizationId).choose(input.connectionId, errors);
- * ```
  */
 export const workosConnections = <E = RegisteredEnv>({
   provider,
@@ -196,12 +210,15 @@ export interface WorkosLoginsOptions<E, L extends TSchema> extends WorkosConnect
 
 /** A login and the account it opens, as a digest that a new password keeps. */
 export interface VerifiedLogin<Login> {
+  /** The digest of what `identity` answers: the same for the same account, whatever its password. */
   readonly account: string;
+  /** The login itself, a secret: only the service that seals it receives it. */
   readonly login: Login;
 }
 
 /** A login the Vault holds, with its object and version, which change whenever it is sealed again. */
 export interface SealedLogin<Login> extends VerifiedLogin<Login> {
+  /** The Vault's object and its version. A session kept under them ends when the login is sealed again. */
   readonly revision: readonly [object: string, version: string];
 }
 
@@ -210,7 +227,12 @@ export interface OrganizationLogins<Login> extends OrganizationConnections {
   /** The login of a connection, or undefined when the Vault holds none. One that is not this very account's throws. */
   readonly login: (connection: Pick<Connection, 'key'>) => Promise<SealedLogin<Login> | undefined>;
   /** The connection an account has or, with no id, the one that connecting it would make. */
-  readonly opened: (account: string) => Promise<Pick<Connection, 'key'> & { readonly id: string | null }>;
+  readonly opened: (account: string) => Promise<
+    Pick<Connection, 'key'> & {
+      /** The connection's id, or null when the account is not connected. */
+      readonly id: string | null;
+    }
+  >;
 }
 
 /** The digest that stands for an account wherever its login is not needed. */
@@ -243,7 +265,8 @@ export interface WorkosLogins<E, L extends TSchema> {
  * of the connection. `VerifiedLogin` is the output of the operation that proves a login, and `verified` its answer: the
  * service that connects the account seals it as it is.
  *
- * ```ts
+ * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md)
+ * @example
  * // lib/logins.ts
  * export const logins = workosLogins({
  *   provider: 'acme',
@@ -255,7 +278,6 @@ export interface WorkosLogins<E, L extends TSchema> {
  * // In a handler:
  * const own = logins.of(env, principal.organizationId);
  * const sealed = await own.login(await own.choose(input.connectionId, errors));
- * ```
  */
 export const workosLogins = <L extends TSchema, E = RegisteredEnv>(
   options: WorkosLoginsOptions<E, L>
@@ -319,7 +341,7 @@ export const workosLogins = <L extends TSchema, E = RegisteredEnv>(
       const login: OrganizationLogins<Login>['login'] = async (connection) => {
         const sealed = await held(connection);
         if (sealed && !sealed.login) {
-          throw new TypeError(`The Vault holds something other than a login of this ${provider} account.`);
+          throw new ProjectError(`The Vault holds something other than a login of this ${provider} account.`);
         }
         return sealed?.login;
       };

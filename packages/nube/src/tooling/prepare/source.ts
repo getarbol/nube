@@ -52,9 +52,12 @@ const checkRuntimeImport = (source: string, role: ModuleRole, shown: string): vo
  */
 export const readProjectModule = (root: string, file: string, role: ModuleRole) => {
   const shown = relative(root, file);
-  const parsed = parseSync(file, readFileSync(file, 'utf-8'));
-  if (parsed.errors.length) {
-    throw new TypeError(`Cannot discover ${shown}: ${parsed.errors[0]?.message}`);
+  const text = readFileSync(file, 'utf-8');
+  const parsed = parseSync(file, text);
+  const [mistake] = parsed.errors;
+  if (mistake) {
+    const lines = text.slice(0, mistake.labels[0]?.start ?? 0).split('\n');
+    throw new TypeError(`${shown}:${lines.length}:${(lines.at(-1)?.length ?? 0) + 1}: ${mistake.message}`);
   }
   for (const source of parsed.program.body.map(runtimeSource)) {
     if (source) {
@@ -182,28 +185,42 @@ const declaresHandlerFirst = (body: readonly Statement[]): boolean => {
   return first?.type === 'ArrowFunctionExpression' || first?.type === 'FunctionExpression';
 };
 
-/** A hidden spread can obscure the transport, so discovery must distinguish it from omission. */
-const declaresMcp = (body: readonly Statement[]): boolean | undefined => {
-  const argument = declarationContract(body);
-  if (!argument) {
+/** The name of a contract's field, or undefined for one only running the module tells: a spread or a computed key. */
+const fieldName = (
+  property: Extract<Exported, { type: 'ObjectExpression' }>['properties'][number]
+): string | undefined => {
+  if (property.type !== 'Property') {
     return undefined;
   }
-  let exposed: boolean | undefined = false;
-  for (const property of argument.properties) {
-    if (property.type !== 'Property' || (property.computed && property.key.type !== 'Literal')) {
-      // A visible opt-in still needs a transport when other options are spread after it.
-      if (!exposed) {
-        exposed = undefined;
-      }
-    } else if (
-      (property.key.type === 'Identifier' && !property.computed && property.key.name === 'mcp') ||
-      (property.key.type === 'Literal' && property.key.value === 'mcp')
-    ) {
-      const exposure = unwrap(property.value);
-      exposed = !(exposure?.type === 'Literal' && exposure.value === false);
-    }
+  const { key, computed } = property;
+  if (key.type === 'Literal') {
+    return String(key.value);
   }
-  return exposed;
+  return key.type === 'Identifier' && !computed ? key.name : undefined;
+};
+
+/** What a contract states in one of its fields, read and not run. */
+const statedField = (body: readonly Statement[], name: string): Exported | undefined => {
+  const property = declarationContract(body)?.properties.findLast((field) => fieldName(field) === name);
+  return property?.type === 'Property' ? unwrap(property.value) : undefined;
+};
+
+/** The `operationId` a contract states as text. */
+const statedName = (body: readonly Statement[]): string | undefined => {
+  const stated = statedField(body, 'operationId');
+  return stated?.type === 'Literal' && typeof stated.value === 'string' ? stated.value : undefined;
+};
+
+/** Whether a route is an MCP tool too, or undefined when its contract hides it: only running a spread tells its fields. */
+const declaresMcp = (body: readonly Statement[]): boolean | undefined => {
+  const exposure = statedField(body, 'mcp');
+  // A visible opt-in needs a transport, whatever is spread after it.
+  if (exposure && !(exposure.type === 'Literal' && exposure.value === false)) {
+    return true;
+  }
+  const names = declarationContract(body)?.properties.map(fieldName);
+  const hides = !names || names.lastIndexOf(undefined) > names.lastIndexOf('mcp');
+  return hides ? undefined : false;
 };
 
 /** Whether a module default-exports a `defineHandler` contract, which only an API route may. */
@@ -216,12 +233,15 @@ export const declaresOperation = (root: string, file: string): boolean => {
   );
 };
 
-/** A `defineHandler` route or `defineTool` module: one default export, the declaration, and types. */
+/**
+ * What discovery reads of a `defineHandler` route or `defineTool` module, which has one default export, the declaration,
+ * and types: whether it is an MCP tool, and the `operationId` its contract states as text.
+ */
 export const declarationExports = (
   root: string,
   file: string,
   helperName: 'defineHandler' | 'defineTool'
-): { mcp: boolean } => {
+): { mcp: boolean; operationId?: string | undefined } => {
   const parsed = readProjectModule(root, file, 'route');
   const names = new Set<string>();
   for (const statement of parsed.module.staticExports) {
@@ -250,7 +270,7 @@ export const declarationExports = (
       `${relative(root, file)} must write its defineHandler contract as an object, in the call or in a const of the module: prepare reads from it whether the route is an MCP tool.`
     );
   }
-  return { mcp };
+  return { mcp, operationId: statedName(body) };
 };
 
 /**
@@ -280,6 +300,7 @@ export interface QueueConsumer {
   retryDelay?: number;
   visibilityTimeoutMs?: number;
 }
+/** The settings a queue module may state. */
 const CONSUMER_SETTINGS = [
   'deadLetterQueue',
   'maxBatchSize',

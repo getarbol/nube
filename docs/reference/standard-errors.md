@@ -28,6 +28,42 @@ before a handler could: `NOT_FOUND`, `HTTP_METHOD_NOT_ALLOWED`, `UNAUTHORIZED`, 
 `UNSUPPORTED_MEDIA_TYPE`. A handler's `errors` has no such code in its type, and one it answers anyway is
 `INTERNAL_ERROR`; a byte body's `read()` throws the last two itself.
 
+## Errors of your own
+
+`errors.ts` names them with `defineErrors`, by a code in capitals such as `NOTE_LOCKED`. A field it does not know, or one that
+holds something else, stops the build:
+
+| Field        | Takes                                                                                                |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| `status`     | The HTTP status of a failure, one of 4xx or 5xx that HTTP registers: `404`, `409`                    |
+| `message`    | A sentence for people, or `{ en, … }` with the same one in each language; a call answers `en`        |
+| `retryable`  | `true` when the same request may succeed later                                                       |
+| `retryAfter` | The seconds a client waits before it tries again                                                     |
+| `dataSchema` | The fields of its data, `{ minutes: t.Integer() }`, which `errors.NOTE_LOCKED({ minutes: 5 })` fills |
+| `publicData` | `true` to answer that data over HTTP too                                                             |
+
+## Show them to people
+
+The API answers in English. For a screen, `messages` of `#nube/errors` holds what each error says by its code and its language: the
+standard ones in English and Spanish, and yours in the languages you write.
+
+```ts
+import { messages } from '#nube/errors';
+
+export const wordsOf = (code: keyof typeof messages, locale: 'en' | 'es') => messages[code][locale];
+```
+
+For another language keep a table of your own. It names every standard code, so one it leaves out does not compile:
+
+```ts
+import type { StandardCode } from '@arbol-ai/nube/standard-errors';
+
+export const portuguese = {
+  NOT_FOUND: 'O recurso solicitado não existe.',
+  // …
+} satisfies Record<StandardCode, string>;
+```
+
 ## Input corrections
 
 An invalid parameter, malformed JSON, repeated query key or an input that fails its schema can
@@ -39,13 +75,13 @@ answered as `errors`, declared in the OpenAPI document and read by `ClientError.
 
 ```ts
 // errors.ts
-import { defineErrors, FieldIssues, t } from '@arbol-ai/nube';
+import { defineErrors, FieldIssues } from '@arbol-ai/nube';
 
 export default defineErrors({
   INVOICE_INCOMPLETE: {
     status: 422,
     message: 'The invoice is not complete.',
-    dataSchema: t.Object({ issues: FieldIssues }, { additionalProperties: false }),
+    dataSchema: { issues: FieldIssues },
   },
 });
 ```
@@ -58,6 +94,9 @@ throw errors.INVOICE_INCOMPLETE({
 
 Say where and what was expected, never the value that was sent.
 
+A correction with an empty `pointer` is about no field that Nube could name. `NOT_IN_ORGANIZATION` is one: the person or the group
+that [`access.grant`](../guides/access.md#let-people-share) was to give a role is not of the caller's organization.
+
 HTTP answers no other data of an error, which an MCP tool does carry, unless the error says `publicData: true`. Its problem then
 carries `data`, as
 `dataSchema` declares it in the OpenAPI document, and `ClientError.data` reads it. Use it when the caller needs more than the code
@@ -67,7 +106,7 @@ to go on, such as the choices it can still take:
 SLOT_TAKEN: {
   status: 409,
   message: 'Somebody took that time.',
-  dataSchema: t.Object({ next: t.Array(t.String({ format: 'date-time' }), { maxItems: 5 }) }, { additionalProperties: false }),
+  dataSchema: { next: t.Array(t.String({ format: 'date-time' }), { maxItems: 5 }) },
   publicData: true,
 },
 ```
@@ -76,10 +115,10 @@ SLOT_TAKEN: {
 
 A missing, expired or invalid access token gives `UNAUTHORIZED`, as does one signed by another
 issuer or issued for another audience. A verified caller whose token lacks the required scopes
-receives `FORBIDDEN`, as does a caller whose kind the operation's `actorKinds` does not admit. `NOT_FOUND`
-answers only a path no operation serves; a record that is not the caller's answers the resource's own
-not-found error, such as `NOTE_NOT_FOUND`, exactly as a missing one. When the issuer's metadata or signing keys cannot be read, the code is
-`UPSTREAM_UNAVAILABLE`.
+receives `FORBIDDEN`, as does a caller whose kind the operation's `actorKinds` does not admit, or who presents
+what its `credentials` does not list. `NOT_FOUND` answers only a path no operation serves; a record that is
+not the caller's answers the resource's own not-found error, such as `NOTE_NOT_FOUND`, exactly as a missing
+one. When the issuer's metadata or signing keys cannot be read, the code is `UPSTREAM_UNAVAILABLE`.
 
 ## Usage limits
 

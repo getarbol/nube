@@ -3,6 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Opens the connection the API is called on while the scripts load: a call without cookies never shares the page's.
+         Vite takes an address here for a file of the project, unless it is told to ignore it. -->
+    <link vite-ignore rel="preconnect" href="/" crossorigin />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>__PROJECT_NAME__</title>
   </head>

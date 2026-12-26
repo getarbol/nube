@@ -7,7 +7,7 @@ import { defineConfig as defineViteConfig, lazyPlugins } from 'vite-plus';
 import type { UserConfig, ViteUserConfigFnPromise } from 'vite-plus';
 
 import type { NubeOptions } from './options';
-import { OPTIONS } from './options-file';
+import { defaultMode, OPTIONS } from './options-file';
 
 export type { EnvironmentOptions, NubeOptions, TokenOptions } from './options';
 
@@ -39,7 +39,7 @@ const presets = async (): Promise<Pick<UserConfig, 'fmt' | 'lint'>> => {
       import('@arbol-ai/nube/oxfmt'),
       import('@arbol-ai/nube/oxlint'),
     ]);
-    return { fmt, lint: { ...lint, options: { typeAware: false } } };
+    return { fmt, lint };
   } catch (error) {
     // Only a missing optional peer leaves the defaults: a preset that fails otherwise would silently drop the
     // guardrails it enforces.
@@ -54,11 +54,24 @@ const presets = async (): Promise<Pick<UserConfig, 'fmt' | 'lint'>> => {
  * Configures a Nube project. `vp dev`, `vp build` and `vp test` get TanStack Router, React and Cloudflare's
  * Vite plugin, with the Worker these options describe; `vp check`, `vp lint` and `vp fmt` read their settings
  * without loading any of them.
+ *
+ * @see [docs/reference/configuration.md](https://github.com/getarbol/nube/blob/main/docs/reference/configuration.md)
+ * @example
+ * // nube.config.ts
+ * export default defineConfig({
+ *   name: 'notebook',
+ *   compatibilityDate: '2026-12-01',
+ *   origin: 'https://notebook.example.com',
+ *   tokens: { issuer: 'https://auth.example.com' },
+ *   env: { DATABASE: bindings.hyperdrive({ id: 'YOUR_HYPERDRIVE_ID' }) },
+ * });
  */
 export const defineConfig = ({ vite = {}, ...options }: NubeConfig): ViteUserConfigFnPromise =>
-  defineViteConfig(async () => {
+  defineViteConfig(async ({ command }) => {
     warnUnguarded(vite.lint);
     return {
+      // Vite takes it when the command names no mode.
+      ...(command === 'build' ? { mode: defaultMode(options) } : {}),
       ...(await presets()),
       staged: { '*': 'vp check --fix' },
       ...vite,

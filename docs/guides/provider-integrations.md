@@ -66,7 +66,7 @@ export const Claim = t.Object(
     billedMinor: t.Integer({ minimum: 0, description: 'The billed amount, in cents.' }),
     submittedAt: t.String({ format: 'date-time', description: 'When the claim was submitted.' }),
   },
-  { $id: 'Claim', additionalProperties: false }
+  { $id: 'Claim' }
 );
 export type Claim = Static<typeof Claim>;
 ```
@@ -270,7 +270,8 @@ async handler({ env, auth, input, errors }) {
 - **`opened`** says which connection a login opens, or the key the service would give it, before anyone connects it.
 - **A provider without a login** needs `workosConnections` alone, with the same `list`, `choose` and `current`.
 
-WorkOS out of reach answers `UPSTREAM_UNAVAILABLE` after three tries, never that nothing is connected.
+WorkOS out of reach answers `UPSTREAM_UNAVAILABLE` after three tries, never that nothing is connected. The log says which
+status it answered.
 
 ## Keep these properties in code
 
@@ -325,7 +326,8 @@ It reads the contract, not what a provider answers at run time: project each ans
 
 ## Previews
 
-A project with no staging tenant builds every Preview with production's settings: the branch's code
+A project with no staging tenant declares no `preview` environment, and builds every Preview with production's settings, with
+`CLOUDFLARE_PREVIEW_BUILD=true` and no `--mode`; the build says so each time. The branch's code
 runs against the same identity provider, credential store and provider as production. It still admits
 only tokens issued for its own URL, since the audience a token must carry is the URL the request
 reached, so a production token is refused on a Preview. Cloudflare never moves [production routes or custom domains](https://developers.cloudflare.com/workers/previews/resources/)

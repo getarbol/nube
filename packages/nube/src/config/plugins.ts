@@ -3,7 +3,7 @@
  * and Cloudflare's, which builds, runs and deploys the Worker `nube.config.ts` describes.
  */
 import { existsSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { cloudflare } from '@cloudflare/vite-plugin';
 import type { ContainerConfig, WorkerConfig } from 'cf/config';
@@ -11,13 +11,14 @@ import type { Plugin, PluginOption } from 'vite';
 
 import { workersStandIn } from '../tooling/create';
 import { ensureDevelopmentToken } from '../tooling/development';
-import { ROOT_MODULES } from '../tooling/prepare';
 import type { PreparedProject } from '../tooling/prepare';
 import { PROJECT_DIRECTORIES } from '../tooling/prepare/files';
-import { environmentName } from './environments';
+import { environmentName, PREVIEWS } from './environments';
 import { containerConfigs, developmentToken, servesWebApp, workerConfig } from './options';
 import type { NubeOptions, Phase } from './options';
-import { generateProject } from './project';
+import { buildAsPreview, buildsPreview } from './options-file';
+import { openProject } from './project';
+import type { OpenProject } from './project';
 import { webAppPlugins } from './web-app';
 
 /** Where Cloudflare's plugin serves the Local Explorer. */
@@ -28,18 +29,6 @@ interface Deployment {
   worker: WorkerConfig;
   containers: ContainerConfig[];
 }
-
-/** The root modules that complete the application, and `index.html`, which makes the project a web app. */
-const ROOT_MODULE = new RegExp(`^(?:(?:${ROOT_MODULES.join('|')})\\.(?:ts|mts|js|mjs)|index\\.html)$`);
-
-/** Whether a changed file is one the project is prepared from. */
-const isProjectFile = (root: string, file: string): boolean => {
-  const [first = '', ...rest] = relative(root, file).split(/[\\/]/);
-  const inProject =
-    (PROJECT_DIRECTORIES as readonly string[]).includes(first) ||
-    (rest.length === 0 && ROOT_MODULE.test(first));
-  return inProject;
-};
 
 /**
  * What the Worker's configuration and exports follow from a prepared project: Cloudflare's plugin reads them as
@@ -57,43 +46,47 @@ const workerShape = (prepared: PreparedProject): string => {
  * changes, and tells `deploy` the Worker that follows from it.
  */
 const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) => void): Plugin => {
-  let root = process.cwd();
-  let phase: Phase = 'production';
-  let environment = 'production';
-  let prepared: PreparedProject;
+  let project: OpenProject;
+  /** The Worker that `deploy` was told of. */
+  let shape: string;
   /** The files that got a development token as the server started. */
   let tokenFiles: string[] = [];
-  /** Whether a build already started from what `config` prepared, so the next one of `--watch` prepares again. */
-  let started = false;
+  /** The environments already built: `--watch` builds one again from what the files say then. */
+  const built = new Set<string>();
   /** The last file change, which Vite reports once for each of its environments. */
-  let change: { timestamp: number; result: Promise<{ restart: boolean; changed: boolean }> } | undefined;
-
-  const prepare = async () => {
-    const previous = prepared;
-    prepared = await generateProject(root, options, phase, environment);
-    const restart = workerShape(previous) !== workerShape(prepared);
-    return { restart, changed: prepared.changed };
-  };
+  let change: { timestamp: number; result: Promise<string[]> } | undefined;
 
   return {
     name: 'nube',
     enforce: 'pre',
     async config(config, { command, isPreview, mode }) {
-      root = resolve(config.root ?? root);
+      const root = resolve(config.root ?? process.cwd());
       if (existsSync(join(root, 'cloudflare.config.ts'))) {
         throw new TypeError('nube.config.ts configures the Worker: move cloudflare.config.ts into it.');
       }
       // Development is `vp dev`: a build or a preview is production, whatever its Vite mode, which names the
       // environment it is for.
-      phase = command === 'serve' && !isPreview ? 'development' : 'production';
-      environment = environmentName(phase, mode);
+      const phase: Phase = command === 'serve' && !isPreview ? 'development' : 'production';
+      const environment = environmentName(phase, mode);
+      if (command === 'build' && environment === PREVIEWS) {
+        buildAsPreview();
+      } else if (environment === 'production' && buildsPreview()) {
+        console.warn(
+          'nube.config.ts: this Preview is built with the bindings and the issuer of production. Declare environments: { preview: {} } to give Previews their own.'
+        );
+      }
       const token = phase === 'development' && !process.env.VITEST && developmentToken(options);
       tokenFiles = token ? ensureDevelopmentToken(root, token.binding, servesWebApp(root)) : [];
-      prepared = await generateProject(root, options, phase, environment);
+      project = await openProject(root, options, phase, environment);
+      const { prepared } = project.current();
+      shape = workerShape(prepared);
       deploy({
         worker: workerConfig(root, options, prepared, { phase, environment }),
         containers: containerConfigs(root, options, environment),
       });
+      // The browser and the Worker are built with this configuration. Vite would resolve it again for each, and prepare the
+      // project again with it: three times in all. A plugin that cannot serve both asks for that with `false`.
+      return { builder: { sharedConfigBuild: config.builder?.sharedConfigBuild ?? true } };
     },
     /** Points a person at Cloudflare's Local Explorer, whose own hint only a coding agent is shown. */
     configureServer(server) {
@@ -122,38 +115,47 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) =>
         build: { minify: config.build?.minify ?? true },
       };
     },
+    load: {
+      filter: { id: /\/\.nube\// },
+      handler: (id) => project.current().prepared.generated.get(id),
+    },
     async buildStart() {
-      if (started && this.meta.watchMode && this.environment.mode === 'build') {
-        await prepare();
+      const { name } = this.environment;
+      if (built.has(name)) {
+        await project.update();
       }
-      started = true;
+      built.add(name);
+      const { directory: root, files } = project.current().prepared;
       // Watching the project root would also observe generated output and can loop in build --watch.
       const directories = PROJECT_DIRECTORIES.map((directory) => join(root, directory));
-      for (const path of [...prepared.files, ...directories.filter((directory) => existsSync(directory))]) {
+      for (const path of [...files, ...directories.filter((directory) => existsSync(directory))]) {
         this.addWatchFile(path);
       }
     },
     hotUpdate: {
       order: 'pre',
-      async handler({ file, server, timestamp }) {
-        if (!isProjectFile(root, file)) {
-          return;
+      async handler({ file, modules, server, timestamp }) {
+        // Whoever wrote it, this server loads the one it has.
+        if (project.current().prepared.generated.has(file)) {
+          return [];
+        }
+        if (!project.isSource(file)) {
+          return undefined;
         }
         // This hook receives create/update/delete before affected Worker modules are reloaded.
         // Throwing reports the discovery failure through Vite instead of loading a stale graph.
         const first = change?.timestamp !== timestamp;
-        const current = change && !first ? change : { timestamp, result: prepare() };
+        const current = change && !first ? change : { timestamp, result: project.update() };
         change = current;
-        const { restart, changed } = await current.result;
-        if (restart) {
+        const changed = await current.result;
+        if (workerShape(project.current().prepared) !== shape) {
           if (first) {
             await server.restart();
           }
           return [];
         }
-        if (changed) {
-          this.environment.hot.send({ type: 'full-reload' });
-        }
+        const { moduleGraph } = this.environment;
+        return [...modules, ...changed.flatMap((id) => [...(moduleGraph.getModulesByFile(id) ?? [])])];
       },
     },
   };
@@ -215,7 +217,9 @@ export const nubePlugins = async (options: NubeOptions, own: PluginOption = []):
         test: { server: { deps: { inline: [/@arbol-ai\/nube/] } } },
       }),
     };
-    return [project, testing, ...added];
+    // Tests that watch read what `vp dev` writes beside them.
+    const { load: _, ...tested } = project;
+    return [tested, testing, ...added];
   }
   const web = servesWebApp(process.cwd()) ? webAppPlugins(added) : [];
   const worker = cloudflare({

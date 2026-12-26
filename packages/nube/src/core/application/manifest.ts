@@ -1,20 +1,22 @@
 /**
  * What an application is: its operations, their exposure on each transport and the configuration
- * every transport reads. `define-app.ts` holds the rules `.build()` checks against these shapes.
+ * every transport reads. `define-app.ts` and `operation-rules.ts` hold the rules `.build()` checks against these shapes.
  */
 import type { Static, TSchema } from 'typebox';
 
 import type { Failure, ErrorCatalog } from '../errors/errors';
 import type { Result } from '../errors/result';
 import { STANDARD_ERRORS } from '../errors/standard';
-import type { AccessCheck, AccessConfig, AccessRule } from '../execution/access';
+import type { AccessConfig, AccessRule } from '../execution/access';
+import type { AccessCheck } from '../execution/access-check';
 import type { EventSink } from '../execution/events';
 import type { DefinedFeatures, FeatureCheck } from '../execution/features';
 import type { MeterConfig, OperationMeterInput, UsageTracker } from '../execution/metering';
 import type { BinaryBody } from '../http/binary';
+import type { ProblemTypes } from '../http/problems';
 import type { Principal, TokenPolicy } from '../identity/admission';
 import type { Authorized } from '../identity/auth';
-import type { Claims } from '../identity/principal';
+import type { Claims, Credential } from '../identity/principal';
 import { matchesScopes } from '../identity/scopes';
 import type { ScopeMatch } from '../identity/scopes';
 import type { CaptureConfig } from '../observability/capture';
@@ -31,6 +33,8 @@ export interface InvocationAuthority {
   readonly scopes: readonly string[];
   /** The id of the OAuth client the verified token was issued to. */
   readonly clientId: string;
+  /** What the caller presented, when who verified it said so: an operation asks for it with `credentials`. */
+  readonly credential?: Credential;
   /**
    * The access token the call was admitted with, when the issuer signed it and the framework verified it.
    * Never log, store or return it.
@@ -82,8 +86,8 @@ export interface Invocation<Env> {
    * it: `await access.check('read', 'note', noteId)`, or `access.list('read', 'note')` for a query to filter by.
    */
   readonly access: AccessCheck;
-  /** The name of the operation being called, which the builder sets; never taken from caller input. */
-  readonly operation?: string;
+  /** The operation's own name, at a former address of its route too: `createNote`. Never taken from caller input. */
+  readonly operation?: OperationName;
   /** What the operation does, as it declares: `read`, `write` or `delete`. */
   readonly effect?: 'read' | 'write' | 'delete';
   /** The id of the task the call runs as, when it runs as one: the task store sets it, never caller input. */
@@ -101,26 +105,51 @@ export const isPublishedOperation = (declaration: {
 }): boolean => declaration.openapi === true && declaration.http !== undefined;
 
 /** The permissions a caller needs for an operation. */
-export const operationScopes = (declaration: { scope: OperationScope }): readonly string[] => {
+export const operationScopes = (declaration: Pick<OperationShape, 'scope'>): readonly string[] => {
   if (declaration.scope === false) {
     return [];
   }
   return typeof declaration.scope === 'string' ? [declaration.scope] : declaration.scope;
 };
 
+/** Every scope that operations name, the conditional ones too, each once. */
+export const declaredScopes = (operations: readonly OperationShape[]): string[] => [
+  ...new Set(operations.flatMap((op) => [...operationScopes(op), ...(op.conditionalScopes ?? [])])),
+];
+
 /**
  * Whether granted scopes admit an operation: any one of its scopes, or every one under `scopeMatch: 'all'`.
  */
 export const operationMatchesScopes = (
-  declaration: { scope: OperationScope; scopeMatch?: ScopeMatch },
+  declaration: Pick<OperationShape, 'scope' | 'scopeMatch'>,
   granted: readonly string[]
 ): boolean =>
   declaration.scope === false || matchesScopes(operationScopes(declaration), granted, declaration.scopeMatch);
+
+/**
+ * The name of one of the project's operations, such as `'createNote'`, which `nube prepare` lists in `.nube/names.d.ts`: a
+ * rule that names an operation the project does not have stops the type check. Any text where nothing is prepared.
+ */
+export type OperationName = NubeRegister extends { operations: infer Name extends string } ? Name : string;
+
+/**
+ * The name every rule of a project knows an operation by, given the one it is declared under: its own, at a former address
+ * of its route too. Its log lines, spans and records keep the declared one, which says who still calls that address.
+ */
+export const ownName = (
+  name: string,
+  declaration: Pick<OperationShape, 'became'> | undefined
+): OperationName => declaration?.became ?? name;
 
 /** Where and to whom an operation is reachable. */
 export interface Exposure {
   /** The principal kinds the operation admits: every kind when omitted. */
   actorKinds?: readonly Principal['actorKind'][];
+  /**
+   * What a caller may present, such as `['session']` for one only a person in your own web app may call: any credential
+   * when omitted. A caller of whom the verifier says none is refused.
+   */
+  credentials?: readonly Credential[];
   /** The HTTP route: its method, its versioned path and how its body and answer travel. */
   http?: {
     /** The route's method; only a read may use `GET`. */
@@ -140,9 +169,13 @@ export interface Exposure {
      * `content-length` and `content-encoding` are never input.
      */
     headers?: Readonly<Record<string, string>>;
-    /** `attachment`: the operation answers a file, its output `Attachment`. HTTP-only. */
+    /** `attachment`: the operation answers a file. A route whose output is `Attachment` need not say it. HTTP-only. */
     response?: 'attachment';
-    /** The status of a successful answer; 200 by default. */
+    /**
+     * The status of a successful answer.
+     *
+     * @default 200
+     */
     successStatus?: 200 | 201 | 202;
   };
   /** Whether the route is published in the OpenAPI document and the Markdown references for agents. */
@@ -159,7 +192,11 @@ export interface Exposure {
     name: string;
     /** Whether repeating a call is safe, published as the tool's `idempotentHint`. */
     idempotent: boolean;
-    /** Whether the tool reaches outside the service, published as its `openWorldHint`; `true` when absent. */
+    /**
+     * Whether the tool reaches outside the service, published as its `openWorldHint`.
+     *
+     * @default true
+     */
     openWorld?: boolean;
     /** The feature whose organizations are not offered the tool, the opposite of `requires`. */
     unless?: string;
@@ -178,7 +215,11 @@ export interface Exposure {
 export interface OperationShape extends Exposure {
   /** The scope a caller needs, `<namespace>:<resource>:<action>`. */
   scope: OperationScope;
-  /** How several scopes admit a caller: `any` (the default) needs one of them, `all` needs every one. */
+  /**
+   * How several scopes admit a caller: `any` needs one of them, `all` needs every one.
+   *
+   * @default 'any'
+   */
   scopeMatch?: ScopeMatch;
   /** The schema of one event the operation may send while it works: a strict object or a union of them. */
   events?: TSchema;
@@ -202,7 +243,7 @@ export interface OperationShape extends Exposure {
   title: string;
   /** What the operation does, for people and agents. */
   description: string;
-  /** The OpenAPI tag; defaults to the operation's name. */
+  /** Its OpenAPI tag and its group in the client; the resource its path names by default, such as `notes`. */
   group?: string;
   /** Whether the operation reads, writes or deletes. */
   effect: 'read' | 'write' | 'delete';
@@ -228,6 +269,8 @@ export interface OperationShape extends Exposure {
    * output: the feature's name for one unit per call, or `{ feature, when?, value?, properties?, check? }`.
    */
   meter?: OperationMeterInput;
+  /** At a former address of its route, the name of the operation it became, which its binding gives it. */
+  became?: string;
   /** The handler: it receives the prepared context and the decoded input and returns a `Result`. */
   execute: (context: never, input: never) => unknown;
   /**
@@ -327,7 +370,7 @@ export interface McpSkill {
   text: string;
 }
 /** The MCP server's own description: instructions for clients, guides, skills and an optional skill tool. */
-export interface McpConfiguration {
+export interface McpConfiguration<Env = unknown> {
   /** Server guidance returned when a client connects. */
   instructions?: string;
   /** Markdown usage guides, each served as a resource and as a prompt. */
@@ -337,6 +380,11 @@ export interface McpConfiguration {
    * caller.
    */
   skills?: readonly McpSkill[];
+  /**
+   * An R2 binding with more skills, each a folder `<name>/SKILL.md` beside the files it names, which change without a
+   * deployment. One with the name of a skill of the code takes its place.
+   */
+  skillsBucket?: keyof Env & string;
   /** Also serve the skills through one read-only tool with this name, for clients that import only tools. */
   skillTool?: string;
 }
@@ -383,16 +431,15 @@ interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationSha
   requestOrigin?: boolean;
   /** The catalog `defineErrors()` returns; every failure a call answers is validated against it. */
   errors: ErrorCatalog;
+  /** What the `type` of a failure's problem details starts with, for the standard errors and for the catalog's own. */
+  problemTypes?: ProblemTypes;
   /** The middleware `.use()` added, in the order it runs. */
   middleware?: readonly OperationMiddleware<C>[];
   /** Prepares a call's context from its invocation with what each `.derive()` adds. */
   context: (invocation: Invocation<Env>) => Promise<Result<C, Failure>>;
   /** The application's operations by name; each name is also its OpenAPI `operationId`. */
   operations: Ops;
-  /**
-   * Whether Nube writes its `nube.*` log lines and annotates the trace span, and where the trace id
-   * comes from.
-   */
+  /** Where the trace id of Nube's log lines comes from. */
   telemetry?: TelemetryConfig;
   /**
    * One complete record of every operation call and refusal for a store the application declares, apart from
@@ -415,15 +462,23 @@ interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationSha
   rateLimit?: {
     /** The name of the rate limiting binding in the env. */
     binding: keyof Env;
-    /** The `Retry-After` seconds a refusal sends; 60 by default. */
+    /**
+     * The `Retry-After` seconds a refusal sends.
+     *
+     * @default 60
+     */
     retryAfter?: number;
   };
   /** The request body limit, in bytes, of every operation that sets none. */
   maxBodyBytes?: number;
-  /** The output limit, in bytes, of every operation that sets none: 256 KiB by default, at most 16 MiB. */
+  /**
+   * The output limit, in bytes, of every operation that sets none: 256 KiB, and at most 16 MiB.
+   *
+   * @default 262_144
+   */
   maxOutputBytes?: number;
   /** The MCP server's instructions, guides and skills; setting it requires the MCP transport. */
-  mcp?: McpConfiguration;
+  mcp?: McpConfiguration<Env>;
 }
 /**
  * A built application: its identity, token policy, error catalog, operations and the configuration every

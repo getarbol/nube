@@ -8,11 +8,11 @@ import type { DurableObject } from 'cloudflare:workers';
 import type { AppManifest, OperationShape } from '../core/application/manifest';
 import type { TaskStore } from '../core/execution/tasks';
 import { createRequestDispatcher } from '../core/http/dispatcher';
-import type { HttpOptions, HttpRoute } from '../core/http/dispatcher';
-import { observeThrough, reportThrown, showFinished } from '../core/observability/telemetry';
-import type { SpanAttributes } from '../core/observability/telemetry';
+import type { HttpOptions, HttpRoute, HttpTransport } from '../core/http/dispatcher';
+import { annotateSpan, observeThrough, reportThrown, showFinished } from '../core/observability/telemetry';
+import type { SpanAnnotation } from '../core/observability/telemetry';
 import { tasksObject } from './tasks';
-import { annotateInvocation, nameInvocation, nativeTraceId, workersRuntime } from './tracing';
+import { nativeTraceId, workersRuntime } from './tracing';
 import { observedWorkflow } from './workflows';
 
 /** What `createWorker` returns: the default export's handler and the task store. */
@@ -43,9 +43,16 @@ type WorkerEventHandler<E> = (
 export type OwnExports = Readonly<
   Record<
     string,
-    | { exportName: string; props?: Readonly<Record<string, unknown>> }
-    /** Why this environment has no such binding, which using it then says. */
-    | { missing: string }
+    | {
+        /** The class or entrypoint the Worker exports, or `default`. */
+        exportName: string;
+        /** What the entrypoint reads as `this.ctx.props`. */
+        props?: Readonly<Record<string, unknown>>;
+      }
+    | {
+        /** Why this environment has no such binding, which using it then says. */
+        missing: string;
+      }
   >
 >;
 
@@ -57,7 +64,7 @@ export interface WorkerOptions<E> {
   /** The Worker's other handlers (`scheduled`, `queue`, …), merged into the default export. */
   handlers?: Omit<ExportedHandler<E>, 'fetch'>;
   /** Protocol transports served beside the operations, such as `mcp()`. */
-  transports?: HttpOptions<E>['transports'];
+  transports?: readonly HttpTransport[];
   /** The HTTP handler's other options: origins, `basePath`, `healthPath`, `audiences` and `fallback`. */
   http?: Omit<HttpOptions<E>, 'transports' | 'routes' | 'annotate'>;
   /**
@@ -68,7 +75,12 @@ export interface WorkerOptions<E> {
    * The bindings `env` takes from the Worker's own `exports`, of `cloudflare:workers`. In a Worker Preview a
    * binding by the Worker's name would reach what production deployed.
    */
-  own?: { exports: object; bindings: OwnExports };
+  own?: {
+    /** `exports`, as `cloudflare:workers` gives it. */
+    exports: object;
+    /** Which of them each binding is. */
+    bindings: OwnExports;
+  };
   /**
    * Whether this is `vp dev`, which prints a line for everything that runs and each error whole, its message included.
    * The generated Worker says so there alone: never in a Worker you deploy.
@@ -117,7 +129,7 @@ const withOwnExports = <E>(own: WorkerOptions<E>['own']): ((env: E) => E) => {
 };
 
 /** What an event's span is named after, in constant words: its schedule or its queue, never a message or an address. */
-const eventSpan = (event: string, payload: unknown): { name: string; attributes: SpanAttributes } => {
+const eventSpan = (event: string, payload: unknown): SpanAnnotation & { name: string } => {
   const { cron, queue, messages } = payload as {
     cron?: string;
     queue?: string;
@@ -139,7 +151,9 @@ const eventSpan = (event: string, payload: unknown): { name: string; attributes:
  * platform to retry and to record with its stack, as it would be without Nube.
  */
 export const createWorker = <E, C, O extends Record<string, OperationShape>>(
+  /** What `.build()` answered. */
   application: AppManifest<E, C, O>,
+  /** What it serves beside the operations. */
   options: WorkerOptions<E> = {}
 ): WorkerRuntime<E> => {
   // Log lines and capture records carry the trace id of the span Workers traces.
@@ -147,19 +161,8 @@ export const createWorker = <E, C, O extends Record<string, OperationShape>>(
     ? application
     : { ...application, telemetry: { ...application.telemetry, traceId: nativeTraceId } };
   observeThrough(workersRuntime(options.development === true));
-  const dispatch = createRequestDispatcher(manifest, {
-    ...options.http,
-    transports: options.transports,
-    routes: options.routes,
-    annotate(call) {
-      annotateInvocation(manifest.name, call);
-      const { outcome, durationMs = 0 } = call;
-      if (outcome) {
-        const answer = outcome.ok ? 'ok' : `${outcome.status} ${outcome.code}`;
-        showFinished(call.name, answer, performance.now() - durationMs);
-      }
-    },
-  });
+  const { http, transports = [], routes = {} } = options;
+  const dispatch = createRequestDispatcher(manifest, { ...http, transports, routes });
   const complete = withOwnExports<E>(options.own);
   const handler: Record<string, unknown> = {
     fetch: (request: Request, env: E, ctx: ExecutionContext) => dispatch(request, complete(env), ctx),
@@ -174,9 +177,9 @@ export const createWorker = <E, C, O extends Record<string, OperationShape>>(
       env: E,
       context: ExecutionContext
     ) {
-      const { name, attributes } = eventSpan(event, payload);
+      const span = eventSpan(event, payload);
       const startedAt = performance.now();
-      nameInvocation(name, attributes);
+      annotateSpan(span);
       let ended = 'failed';
       try {
         const returned = await (run as WorkerEventHandler<E>).call(this, payload, complete(env), context);
@@ -186,7 +189,7 @@ export const createWorker = <E, C, O extends Record<string, OperationShape>>(
         reportThrown(error, event);
         throw error;
       } finally {
-        showFinished(name, ended, startedAt);
+        showFinished(span.name, ended, startedAt);
       }
     };
   }

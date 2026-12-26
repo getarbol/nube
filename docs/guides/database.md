@@ -173,15 +173,12 @@ export const Note = t.Object(
     title: NoteColumns.properties.title,
     createdAt: t.String({ format: 'date-time', description: 'When the note was written.' }),
   },
-  { $id: 'Note', additionalProperties: false }
+  { $id: 'Note' }
 );
 export type Note = Static<typeof Note>;
 
 /** What creating a note takes. */
-export const CreateNote = t.Object(
-  { title: NoteColumns.properties.title },
-  { $id: 'CreateNote', additionalProperties: false }
-);
+export const CreateNote = t.Object({ title: NoteColumns.properties.title }, { $id: 'CreateNote' });
 export type CreateNote = Static<typeof CreateNote>;
 
 /** The note a row stores. */
@@ -234,7 +231,9 @@ export default defineHandler({
 `title` gets `maxLength: 200` from its `varchar`. Refine what the table cannot say: a description on every
 public field, `minLength`, the id's TypeID pattern (`NoteId.schema`), and `format: 'date-time'` for a
 timestamp, which the integration reads as a `Date` the API never sends. Answer a row through a function such
-as `presentNote`, never as it is. See [Schemas and validation](schemas-and-validation.md).
+as `presentNote`, never as it is, and read a JSON column there with `readSchema(NoteSettings, row.settings)`: its `$type` says
+what you meant to keep, and a field left by an older version would fail the answer. See
+[Schemas and validation](schemas-and-validation.md#read-what-you-did-not-write).
 
 ## Write in a transaction
 

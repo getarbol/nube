@@ -16,9 +16,12 @@ import { err } from '../core/errors/result';
 import { UnansweredError } from '../core/execution/ask';
 import type { FeatureAccess } from '../core/execution/features';
 import type { TransportContext } from '../core/http/dispatcher';
+import { forbiddenFor } from '../core/identity/admission';
+import { takesCredential } from '../core/identity/principal';
 import { reportUnexpected } from '../core/observability/telemetry';
 import { toolInputSchema } from '../core/tools/input';
 import { toolOutputSchema } from '../core/tools/output';
+import { librarySkills, skillLibrary, skillsBucketOf } from './bucket-skills';
 import { readSkill, skillCatalog, skillTool } from './skills';
 import {
   attachTasks,
@@ -87,6 +90,14 @@ const dependsOnFeatures = ({ requires, mcp }: ToolOperation): boolean =>
 const isOffered = ({ requires = [], mcp }: ToolOperation, enabled: ReadonlySet<string>): boolean =>
   requires.every((slug) => enabled.has(slug)) && (mcp.unless === undefined || !enabled.has(mcp.unless));
 
+/** How a call to a tool its caller does not see is recorded: it is forbidden to it, unless there is no such tool. */
+const unseenTool = (op: OperationShape | undefined, caller: TransportContext['authenticated']): Failure => {
+  if (!op) {
+    return standardErrors.notFound.create();
+  }
+  return takesCredential(op, caller) ? standardErrors.forbidden.create() : forbiddenFor('credential');
+};
+
 /** The failure of a question nobody answered, which the call answers. Any other error stays one. */
 const unanswered = (error: unknown): Failure => {
   if (error instanceof UnansweredError) {
@@ -118,6 +129,7 @@ export const handleMcp = async ({
   requestId,
   authenticated,
   application,
+  binding,
   operations,
   contractText,
   url,
@@ -139,8 +151,8 @@ export const handleMcp = async ({
   /** The cursor of the page after the one that ends with an operation, valid for this version only. */
   const pageCursor = (name: string) => `${application.version}:${name}`;
   /**
-   * Runs one of the server's own handlers: a protocol error answers as thrown, and any other failure is
-   * reported by its safe description and answers a generic internal error, never its message.
+   * Runs one of the server's own handlers: a protocol error answers as thrown, and any other failure is reported by
+   * its safe description, recorded as the refusal it is and answers a generic internal error, never its message.
    */
   const answer = async <R>(work: () => R | Promise<R>): Promise<R> => {
     try {
@@ -150,6 +162,7 @@ export const handleMcp = async ({
         throw error;
       }
       reportUnexpected(error, 'mcp', requestId);
+      refused(standardErrors.internal.create());
       throw new ProtocolError(ProtocolErrorCode.InternalError, 'Internal error');
     }
   };
@@ -157,7 +170,8 @@ export const handleMcp = async ({
     (entry): entry is [string, ToolOperation] =>
       Boolean(entry[1].mcp) &&
       operationMatchesScopes(entry[1], authenticated.scopes) &&
-      (!entry[1].actorKinds || entry[1].actorKinds.includes(authenticated.actorKind))
+      (!entry[1].actorKinds || entry[1].actorKinds.includes(authenticated.actorKind)) &&
+      takesCredential(entry[1], authenticated)
   );
   const servesTasks = tasks !== undefined && visible.some(([, op]) => op.task);
   // The SDK drops the task ids of a subscription, so one that names tasks is answered before it.
@@ -171,8 +185,39 @@ export const handleMcp = async ({
     return subscriptionResponse;
   }
   const icon = iconOf(application);
-  const skills = application.mcp?.skills ?? [];
-  const skillToolName = skills.length ? application.mcp?.skillTool : undefined;
+  const {
+    instructions,
+    guides = [],
+    skills = [],
+    skillsBucket,
+    skillTool: skillToolName,
+  } = application.mcp ?? {};
+  const report = (error: unknown) => reportUnexpected(error, 'mcp', requestId);
+  /** The skills of the bucket and the code, read when a client asks for them and never for another call. */
+  const library =
+    skillsBucket === undefined
+      ? undefined
+      : async () =>
+          await skillLibrary({ bucket: skillsBucketOf(skillsBucket, binding(skillsBucket)), skills, report });
+
+  /** The skills the tool reads: those of the code, and of the bucket when there is one. */
+  const servedSkills = async () => {
+    if (!library) {
+      return skills;
+    }
+    const served = await library();
+    return served.skills;
+  };
+
+  /** What the skill tool lists. A bucket that cannot be read takes no other tool away, and leaves those of the code. */
+  const listedSkills = async () => {
+    try {
+      return await servedSkills();
+    } catch (error) {
+      report(error);
+      return skills;
+    }
+  };
 
   /**
    * The tool a caller may run under a name, which is the one its organization is offered. One it lacks a feature for is
@@ -189,7 +234,7 @@ export const handleMcp = async ({
     }
     // The caller learns only that it has no such tool; the record names a tool it may not call.
     const hidden = operations.find(([, op]) => op.mcp?.name === name);
-    refused(hidden ? standardErrors.forbidden.create() : standardErrors.notFound.create(), hidden?.[0]);
+    refused(unseenTool(hidden?.[1], authenticated), hidden?.[0]);
     throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Tool not found');
   };
 
@@ -202,7 +247,7 @@ export const handleMcp = async ({
   /** Runs a tool, or answers its task to a client that takes one when the call outlasts the wait. */
   const callTool = async (called: string, args: Record<string, unknown>, takesTasks: boolean) => {
     if (skillToolName && called === skillToolName) {
-      return readSkill(skills, args);
+      return readSkill(await servedSkills(), args);
     }
     const selected = await callableTool(called).catch(unanswered);
     if ('code' in selected) {
@@ -231,11 +276,12 @@ export const handleMcp = async ({
     }
     const page = listable.slice(previous + 1, previous + 1 + PAGE_SIZE);
     const last = page.at(-1);
+    // Skills lead the first page: tool-only clients meet the workflows before the operations.
+    const offered = skillToolName && cursor === undefined ? await listedSkills() : [];
     const continues = last && previous + 1 + PAGE_SIZE < listable.length;
     return {
       tools: [
-        // Skills lead the first page: tool-only clients meet the workflows before the operations.
-        ...(skillToolName && cursor === undefined ? [skillTool(skillToolName, skills)] : []),
+        ...(skillToolName && offered.length ? [skillTool(skillToolName, offered)] : []),
         ...page.map(([, op]) => toolDefinition(op)),
       ],
       ...(continues ? { nextCursor: pageCursor(last[0]) } : {}),
@@ -252,7 +298,7 @@ export const handleMcp = async ({
           ...(icon ? { icons: [icon] } : {}),
         },
         {
-          instructions: application.mcp?.instructions,
+          ...(instructions === undefined ? {} : { instructions }),
           // The lists change only with a deployment, and a stateless server sends no notifications:
           // listChanged stays false, which the SDK would otherwise declare true, so a
           // `subscriptions/listen` stream closes at once instead of waiting for changes that never come.
@@ -296,7 +342,7 @@ export const handleMcp = async ({
           () => answer(() => ({ contents: [{ uri, mimeType, text: contractText(extension) }] }))
         );
       }
-      for (const guide of application.mcp?.guides ?? []) {
+      for (const guide of guides) {
         const uri = `${application.origin}/guides/${guide.name}`;
         server.registerResource(guide.name, uri, { title: guide.title, mimeType: 'text/markdown' }, () =>
           answer(() => ({ contents: [{ uri, mimeType: 'text/markdown', text: guide.text }] }))
@@ -310,7 +356,9 @@ export const handleMcp = async ({
             }))
         );
       }
-      if (skills.length) {
+      if (library) {
+        librarySkills(() => answer(library)).attach(server);
+      } else if (skills.length) {
         const catalog = await skillCatalog(skills);
         // Declares the Skills extension and serves `skills/list`, `skills/get` and each skill's files.
         catalog.attach(server);

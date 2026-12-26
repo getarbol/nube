@@ -54,6 +54,7 @@ export type McpOAuthErrorCode =
 
 /** A refusal or failure, described by its code alone. */
 export class McpOAuthError extends Error {
+  /** What to branch on: `AUTHORIZATION_REQUIRED` asks the person to connect again, `SERVER_UNAVAILABLE` to wait. */
   readonly code: McpOAuthErrorCode;
   /** The OAuth error code the authorization server answered, such as `access_denied`, when it is one. */
   readonly reason?: string;
@@ -74,20 +75,27 @@ export type McpOAuthClientInformation = OAuthClientInformationMixed;
 
 /** The server, resource, issuer and client of a connection: an authorization in progress and a grant hold them. */
 export interface McpOAuthConnection {
+  /** The MCP server's address, as `authorize` was given it. */
   serverUrl: string;
   /** The resource the tokens are for: they are sent to no other server. */
   resource: string;
+  /** The authorization server, as its metadata names itself: an answer of another one is refused. */
   issuer: string;
+  /** This service as that issuer knows it, with its secret when it has one. */
   client: McpOAuthClientInformation;
+  /** The scopes asked for, separated by spaces; absent when neither the caller nor the server named any. */
   scope?: string;
 }
 
 /** An authorization in progress, kept from the redirect to its callback. */
 export interface McpPendingAuthorization extends McpOAuthConnection {
+  /** The id its grant is stored under once it completes. */
   connection: string;
   /** Who started it, as `authorize` was told: only they complete it. */
   initiator: string;
+  /** The PKCE secret that proves the callback answers this very redirect. */
   codeVerifier: string;
+  /** The callback it was started with, which the exchange repeats. */
   redirectUrl: string;
   /** When the callback is no longer accepted, in Unix milliseconds. */
   expiresAt: number;
@@ -95,7 +103,11 @@ export interface McpPendingAuthorization extends McpOAuthConnection {
 
 /** What a connection was granted: secrets, to be kept encrypted. */
 export interface McpOAuthGrant extends McpOAuthConnection {
+  /** What the server is called with. Ask `accessToken()` for it, which refreshes it first. */
   accessToken: string;
+  /**
+   * What gets the next one. Absent when the server gives none: the person then authorizes again once it expires.
+   */
   refreshToken?: string;
   /** When the access token expires, in Unix milliseconds; absent when the server does not say. */
   expiresAt?: number;
@@ -105,12 +117,17 @@ export interface McpOAuthGrant extends McpOAuthConnection {
 export interface McpOAuthStorage {
   /** The client to use at an issuer: registered by hand, or kept by `putClient` after a registration. */
   getClient: (issuer: string) => Promise<McpOAuthClientInformation | undefined>;
+  /** Keeps the client a registration made, for every later connection at that issuer. */
   putClient: (issuer: string, client: McpOAuthClientInformation) => Promise<void>;
+  /** Keeps an authorization until its callback, by the `state` the callback brings. */
   putPending: (state: string, pending: McpPendingAuthorization) => Promise<void>;
   /** Answers the authorization `state` names and deletes it in the same step, so a callback is used once. */
   takePending: (state: string) => Promise<McpPendingAuthorization | undefined>;
+  /** The grant of a connection, or undefined when nobody authorized it. */
   getGrant: (connection: string) => Promise<McpOAuthGrant | undefined>;
+  /** Replaces the grant of a connection. A refresh token is often good once, so what this loses is lost. */
   putGrant: (connection: string, grant: McpOAuthGrant) => Promise<void>;
+  /** Forgets the grant of a connection. */
   deleteGrant: (connection: string) => Promise<void>;
   /** Runs the refreshes and the disconnection of one connection one at a time, wherever they start. */
   exclusive: <T>(connection: string, refresh: () => Promise<T>) => Promise<T>;
@@ -120,6 +137,7 @@ export interface McpOAuthStorage {
 export interface McpOAuthOptions {
   /** Sends every request: the caller's, which limits where a server's metadata may lead it. */
   fetch: (input: string | URL, init?: RequestInit) => Promise<Response>;
+  /** Where they are kept: encrypt what it is given. */
   storage: McpOAuthStorage;
   /** The service's callback, one HTTPS URL, which hands its query to `complete`. */
   redirectUrl: string;
@@ -134,9 +152,13 @@ export interface McpOAuthOptions {
 
 /** An MCP server's resource and the authorization server that grants it, both checked. */
 export interface McpAuthorizationServer {
+  /** The address `discover` was asked about. */
   serverUrl: string;
+  /** What its tokens are for, as its metadata names it. */
   resource: string;
+  /** The authorization server chosen among those the resource names. */
   issuer: string;
+  /** The endpoints and abilities it publishes. */
   metadata: AuthorizationServerMetadata;
   /** The scopes to ask for: those the challenge names, or else those the resource publishes. */
   scope?: string;
@@ -147,17 +169,17 @@ export interface McpAuthorizeRequest {
   /** The caller's own id for the connection, which its grant is stored under. */
   connection: string;
   /**
-   * What ties the callback to the person who starts the authorization, so nobody else's account is connected in
-   * their name: their verified actor id when an API call completes it, or a random value kept in an `HttpOnly`
-   * cookie of the browser that is redirected.
+   * The verified actor id of the person who starts the authorization. `complete` takes that of whoever brings the callback,
+   * and refuses another one, so nobody else's account is connected in their name.
    */
   initiator: string;
+  /** The MCP server's HTTPS address, the one its requests are sent to. */
   serverUrl: string;
   /** The `401` or `403` the server answered, whose challenge names its metadata and the scopes to ask for. */
   challenge?: Response;
   /** The scopes to ask for, instead of those the server names. */
   scope?: string;
-  /** One of the resource's authorization servers; the first one by default. */
+  /** One of the resource's authorization servers. Without it, the first one the resource names. */
   issuer?: string;
 }
 
@@ -168,7 +190,12 @@ export interface McpOAuth {
     request: Pick<McpAuthorizeRequest, 'serverUrl' | 'challenge' | 'scope' | 'issuer'>
   ) => Promise<McpAuthorizationServer>;
   /** Starts an authorization: the URL to send the person to. It is accepted back for ten minutes. */
-  authorize: (request: McpAuthorizeRequest) => Promise<{ authorizationUrl: string; state: string }>;
+  authorize: (request: McpAuthorizeRequest) => Promise<{
+    /** Where to send the person's browser. */
+    authorizationUrl: string;
+    /** The one in that URL, by which the callback finds this authorization. */
+    state: string;
+  }>;
   /**
    * Finishes one from its callback's query: exchanges the code and stores the grant. `initiator` is the value
    * `authorize` took, read again from whoever brings the callback; another one's is refused.
@@ -176,7 +203,12 @@ export interface McpOAuth {
   complete: (
     callback: URLSearchParams,
     initiator: string
-  ) => Promise<{ connection: string; grant: McpOAuthGrant }>;
+  ) => Promise<{
+    /** The id `authorize` was given. */
+    connection: string;
+    /** What was granted, already stored. */
+    grant: McpOAuthGrant;
+  }>;
   /**
    * The access token of a connection for one request to `serverUrl`, refreshed when it is about to expire.
    * `AUTHORIZATION_REQUIRED` means a person has to authorize it again.
@@ -186,9 +218,12 @@ export interface McpOAuth {
   refresh: (connection: string, refused: string) => Promise<string>;
   /**
    * Disconnects: revokes the tokens at the authorization server, when it takes revocations, and deletes the
-   * grant either way. `revoked` says whether the authorization server accepted it.
+   * grant either way.
    */
-  revoke: (connection: string) => Promise<{ revoked: boolean }>;
+  revoke: (connection: string) => Promise<{
+    /** Whether the authorization server accepted it. With `false`, the tokens may still work there until they expire. */
+    revoked: boolean;
+  }>;
 }
 
 /** How long a callback is accepted. */
@@ -312,7 +347,20 @@ const authenticate = (
   }
 };
 
-/** Creates the OAuth client a service connects to external MCP servers with. */
+/**
+ * The OAuth client a service connects to external MCP servers with: it finds who authorizes each server, sends the
+ * person there, and renews what they allowed.
+ *
+ * @see [docs/guides/mcp.md](https://github.com/getarbol/nube/blob/main/docs/guides/mcp.md#connect-to-external-mcp-servers)
+ * @example
+ * const oauth = createMcpOAuth({ fetch, storage, redirectUrl, clientMetadata: { client_name: 'Notebook' } });
+ * // In a route of the person who connects the server, which then sends their browser there:
+ * const { authorizationUrl } = await oauth.authorize({ connection, serverUrl, initiator: principal.actorId });
+ * // In the route that receives the redirect's query, called with that same person's token:
+ * await oauth.complete(callback, principal.actorId);
+ * // Before each request to that server:
+ * const token = await oauth.accessToken(connection, serverUrl);
+ */
 export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
   const { fetch: fetchFn, storage, clientMetadata, clientMetadataUrl } = options;
   const redirectUrl = secureUrl(options.redirectUrl, 'The redirect URL').href;

@@ -65,6 +65,13 @@ describe('project upgrades', () => {
     expect(response.headers.get('x-request-id')).toBeTruthy();
   });
 
+  it('refuses a socket at the address of a route', () => {
+    const upgrades = { '/v1/rooms': () => new Response('socket') };
+    expect(() => createProjectWorker(application(), { upgrades })).toThrow(
+      'Duplicate operation route: GET /v1/rooms'
+    );
+  });
+
   it('answers NOT_FOUND to another origin without reaching the socket', async () => {
     const socket = vi.fn(() => new Response('socket'));
     const response = await worker(socket)('https://other.example.test/api/v1/rooms/room_7/live');

@@ -10,6 +10,9 @@ import { standardErrors } from '../core/errors/errors';
 import { mediaType, readJsonResponse, retryAfterSeconds } from '../core/http/json';
 import { readBodyBytes } from '../core/http/read-body';
 import type { HttpBodyFailure } from '../core/http/read-body';
+import { hasDotSegment } from '../core/internal/checks';
+import { reportUnexpected } from '../core/observability/telemetry';
+import { schemaMistake } from '../core/schemas/issues';
 import type { StaticDecode } from '../core/schemas/json-schema';
 import { checkSchema } from '../core/schemas/validation';
 
@@ -33,9 +36,17 @@ const REPEATABLE: ReadonlySet<string> = new Set(['GET', 'PUT', 'DELETE']);
 
 /** What `UpstreamError` holds beside its fault. */
 interface UpstreamDetail {
+  /**
+   * The method of the call, by which `isOutcomeUnknown` is decided.
+   *
+   * @default 'GET'
+   */
   method?: string;
+  /** The status the service answered, when it did. */
   status?: number | undefined;
+  /** The JSON of its refusal. */
   refusal?: unknown;
+  /** The seconds it asks to wait. */
   retryAfter?: number | undefined;
 }
 
@@ -89,9 +100,17 @@ export interface ServiceOptions {
   origin: string;
   /** What every call sends, such as the credential. A function is asked before each call. */
   headers?: HeadersInit | (() => HeadersInit | Promise<HeadersInit>);
-  /** The longest a call waits for its whole answer, in milliseconds: 15 seconds by default. */
+  /**
+   * The longest a call waits for its whole answer, in milliseconds.
+   *
+   * @default 15_000
+   */
   timeoutMs?: number;
-  /** The largest answer a call reads, in bytes: 4 MiB by default. */
+  /**
+   * The largest answer a call reads, in bytes: 4 MiB.
+   *
+   * @default 4_194_304
+   */
   maxBytes?: number;
 }
 
@@ -100,7 +119,12 @@ type Expected = TSchema | 'bytes' | 'response' | undefined;
 
 /** What a call answers, by the `answer` it states. */
 export type Answer<A> = A extends 'bytes'
-  ? { bytes: Uint8Array<ArrayBuffer>; type: string }
+  ? {
+      /** The whole file, up to `maxBytes`. */
+      bytes: Uint8Array<ArrayBuffer>;
+      /** Its media type, as the service says it: it proves nothing of what the bytes are. */
+      type: string;
+    }
   : A extends 'response'
     ? Response
     : A extends undefined
@@ -114,12 +138,19 @@ export interface CallOptions<A extends Expected = undefined> extends Pick<
   ServiceOptions,
   'maxBytes' | 'timeoutMs'
 > {
+  /**
+   * Nothing is repeated, whatever the method.
+   *
+   * @default 'GET'
+   */
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** What follows `?`, encoded for you: write no value into the path. */
   query?: Readonly<Record<string, QueryValue | readonly QueryValue[]>>;
   /** Sent as JSON. */
   json?: unknown;
   /** Sent as it is: a form or a file. */
   body?: BodyInit;
+  /** Added to those of the service; one of the same name replaces it. */
   headers?: HeadersInit;
   /**
    * What the call reads. A schema: the JSON it describes, without the fields it does not name. `'bytes'`: a file, and its
@@ -130,12 +161,9 @@ export interface CallOptions<A extends Expected = undefined> extends Pick<
   signal?: AbortSignal;
 }
 
-/** A `.` or `..` in a path, spelled either way: a URL resolves it to an address the caller did not write. */
-const DOT_SEGMENT = /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i;
-
 /** The address of a call: the service's origin and path, then the call's own, which can never leave them. */
 const addressOf = (origin: string, path: string, query: CallOptions['query'] = {}): URL => {
-  if (!path.startsWith('/') || DOT_SEGMENT.test(path)) {
+  if (!path.startsWith('/') || hasDotSegment(path)) {
     throw new TypeError('A path starts with "/" and has no "." or ".." segment. Encode what a caller sends.');
   }
   const url = new URL(`${origin.replace(/\/$/, '')}${path}`);
@@ -185,6 +213,13 @@ const answerOf = async (
   }
   const checked = checkSchema(answer, json.value);
   if (!checked.success) {
+    // The caller learns only that the service is unavailable, so the log says what to correct in the schema.
+    const fault = schemaMistake(
+      'A service answered what its call does not declare',
+      answer,
+      checked.error.issues
+    );
+    reportUnexpected(fault, 'fetch');
     throw failed('unreadable');
   }
   return checked.data;
@@ -194,6 +229,7 @@ const answerOf = async (
  * A `fetch` for one service. It never repeats a call and never follows a redirect, which would carry the credential to
  * another address.
  *
+ * @see [docs/guides/calling-services.md](https://github.com/getarbol/nube/blob/main/docs/guides/calling-services.md)
  * @example
  * const acme = createFetch({ origin: 'https://api.acme.example', headers: { authorization: `Bearer ${key}` } });
  * const { claims } = await acme(`/v2/members/${encodeURIComponent(memberId)}/claims`, { answer: AcmeClaims });

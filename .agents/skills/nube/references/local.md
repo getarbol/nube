@@ -70,8 +70,8 @@ are intended. See [hooks and commands](toolchain.md).
 | --- | --- |
 | Editor cannot infer `db`, `Env` or `note` | Generated declarations, TS includes and the closest middleware import after preparation |
 | A scope is refused at build | Installed version, the `<namespace>:<resource>:<action>` form, the project's `namespace` and `externalScopes` |
-| 401 versus 403 | For 401 the token's `iss` against `tokens.issuer`, its `aud` for the surface, expiry and signature. For 403 its scopes, then actor kind, tenant and resource policy |
-| 503 `UPSTREAM_UNAVAILABLE` at admission | The issuer's metadata and `jwks_uri` are reachable over HTTPS and the metadata names the same issuer. Otherwise set `tokens.jwksUri` |
+| 401 versus 403 | The reason in the request's line: for 401 the claim that is wrong (`iss`, `aud`, `exp`), `signature`, `caller`, `opaque` or `missing`; for 403 `scope` or `credential`, else actor kind, tenant and resource policy |
+| 503 `UPSTREAM_UNAVAILABLE` at admission | The error in the log. The issuer's metadata and `jwks_uri` are reachable over HTTPS and the metadata names the same issuer. Otherwise set `tokens.jwksUri` |
 | `vp dev` asks for a Cloudflare login | A binding that only runs on Cloudflare, such as Workers AI. Log in, or set `remoteBindings: false` |
 | `env.X` says a Preview has none | A Worker Preview has no Workflows and consumes no queue. Use an environment such as `staging` |
 | Missing MCP tool | Route exposure, standalone discovery inputs, generated transport, caller permissions and tool name |

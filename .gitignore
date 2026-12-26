@@ -13,10 +13,11 @@ dist/
 .turbo/
 packages/nube/skills/
 packages/nube/LICENSE
-packages/vite-plugin/LICENSE
 packages/create-nube/LICENSE
 
 .vite-plus/
 .tanstack/
 
 app/routeTree.gen.ts
+
+packages/nube/tests/types/.examples/

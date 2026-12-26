@@ -4,7 +4,7 @@
  */
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 
-import type { AccessProvider, AccessRequest, TSchema } from '../../src';
+import type { AccessConfig, AccessProvider, AccessRequest, TSchema } from '../../src';
 import { defineAccess, defineHandler, nube, standardErrors, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { mcp } from '../../src/mcp';
@@ -25,7 +25,7 @@ const application = (
   projectId: TSchema = t.String({ description: 'The project.' })
 ) => {
   const access = defineAccess({
-    resources: { project: ['read', 'edit'], note: ['read'] },
+    resources: { project: { actions: ['read', 'edit'], roles: ['project-editor'] }, note: ['read'] },
     provider: { evaluate, search },
   });
   const base = nube({
@@ -174,7 +174,9 @@ it('refuses at build a rule that access.ts or the input does not back', () => {
   expect(() => application({ action: 'edit', resource: 'project', id: 'project' })).toThrow(
     'which must be a required text field of the input'
   );
-  expect(() => application({ action: 'edit', resource: 'project' })).toThrow('access states an action');
+  expect(() => application({ action: 'edit', resource: 'project' })).toThrow(
+    'access.id takes the input field that identifies the resource'
+  );
   // Neither null nor what a codec decodes to is the id the caller sent.
   const wrapped = t.Decode(t.String({ description: 'The project.' }), (id) => ({ id }));
   const nullable = t.Union([t.String(), t.Null()], { description: 'The project.' });
@@ -195,4 +197,42 @@ it('refuses a definition nobody could decide by', () => {
   expect(() => defineAccess({ resources: { project: ['read'] }, provider, cache: 1 } as never)).toThrow(
     'does not take cache'
   );
+});
+
+it('takes a resource in the object form, and says which of its fields holds a mistake', () => {
+  const project = { parent: 'workspace', actions: ['read', 'edit'], roles: ['project-editor'] };
+  const workspace = { actions: ['read'] };
+  const stating = (stated: unknown, others: object = { workspace }) =>
+    defineAccess({
+      resources: { ...others, project: stated } as AccessConfig['resources'],
+      provider: { evaluate },
+    });
+  expect(stating(project).resources.project).toEqual(project);
+  expect(stating({ ...project, parent: ['organization', 'project'] }, {}).resources).toHaveProperty(
+    'project'
+  );
+  const wrong: [stated: unknown, why: string][] = [
+    [
+      { ...project, action: ['read'] },
+      'access.ts: project does not take action. It takes parent, actions, roles.',
+    ],
+    [{ ...project, actions: undefined }, 'access.ts: project lists each of its actions once'],
+    [null, 'access.ts: project lists each of its actions once'],
+    ['read', 'access.ts: project lists each of its actions once'],
+    [{ ...project, roles: [] }, 'access.ts: project lists each of its roles once'],
+    [{ ...project, roles: ['editor', 'editor'] }, 'access.ts: project lists each of its roles once'],
+    [
+      { ...project, parent: 'workspce' },
+      `access.ts: the parent of project is a type that resources names, or 'organization', not "workspce".`,
+    ],
+    [{ ...project, parent: [] }, 'access.ts: the parent of project is a type that resources names'],
+    [{ ...project, parent: { type: 'workspace' } }, 'not {"type":"workspace"}.'],
+  ];
+  for (const [stated, why] of wrong) {
+    expect(() => stating(stated)).toThrow(why);
+  }
+  expect(() => stating(project, { workspace, organization: { actions: ['invite'] } })).toThrow(
+    "List its actions alone, such as organization: ['invite']"
+  );
+  expect(stating(project, { workspace, organization: ['invite'] }).resources).toHaveProperty('organization');
 });

@@ -34,7 +34,7 @@ and `execution/execution.ts` runs. The core is `packages/nube/src/core/`, a fold
 
 | Folder of `core/` | Holds                                                                                                                                                                              |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `application/`    | What an application and an operation are (`manifest.ts`), the builder, `defineHandler` and `defineTool` (`handler.ts`) and every rule `.build()` checks (`define-app.ts`)          |
+| `application/`    | What applications and operations are (`manifest.ts`), the builder, `defineHandler` and `defineTool` (`handler.ts`), what `.build()` checks (`define-app.ts`, `operation-rules.ts`) |
 | `execution/`      | Running an operation: eligibility, input, context, middleware, handler and output checks (`execution.ts`), and what a call may use: features, events, tasks and metering           |
 | `identity/`       | JWT verification and the caller its claims name (`access-tokens.ts`), what a transport admits (`admission.ts`), principals, scopes and permissions, RFC 9728 metadata (`oauth.ts`) |
 | `http/`           | The `fetch` handler (`dispatcher.ts`), the router (`paths.ts`), who owns which path (`routes.ts`), queries, bodies and files, problem details and CORS                             |
@@ -61,6 +61,22 @@ core and the core on none of them, which lint checks.
 Run `bun run verify` and `bun run test` before pushing. CI runs both on every pull request and
 every push to `main`; `verify` builds a generated project from a local archive. Nothing in CI
 deploys. Record what you checked and any gaps in the pull request.
+
+[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) puts three Workers on Cloudflare with the package of each
+commit: `main` deploys them, and every other branch gets a Preview of each, whose address is in the pull request's checks.
+
+| Worker          | What it is                               | `<project>` |
+| --------------- | ---------------------------------------- | ----------- |
+| `nube-starter`  | The project that `create-nube` creates   | `starter`   |
+| `nube-orders`   | [`examples/orders`](examples/orders)     | `orders`    |
+| `nube-shipping` | [`examples/shipping`](examples/shipping) | `shipping`  |
+
+Its build command is `bun run cloud:build <project>`, its deploy command `bun run cloud:deploy <project>` and its Preview command
+`bun run cloud:preview <project>`. A build fails unless the API and the MCP server answer there, and the page and its files too for the
+starter. Nobody can sign in to them, and none holds anything real. In a new
+account, first deploy each once, `shipping` before `orders`, and create the buckets `nube-orders-receipts-preview` and
+`nube-orders-skills-preview`. A Preview has no queue, no Workflow and no call to another
+Worker, so `bun run examples` is what follows an order from start to end.
 
 When a change touches behavior, add a test beside the ones for the module you changed:
 `tests/core/` covers the pure modules, `tests/http/` the handler, `tests/mcp/` the MCP transport,
@@ -92,6 +108,8 @@ why.
 - Diagnostics carry no request or response bodies, credentials, cookies or error text, and never an
   invented trace id.
 - Failures never become successful empty data.
+- A project costs in proportion to its size. A page pays for the types of the routes it names, never for all of them, and
+  a command evaluates the application once: `verify` counts both in a project that grows to 60 pages.
 - Readability comes before deduplication: keep named functions and clear folders rather than
   indirect registries.
 - Defaults, fixtures, tests and documentation contain no customer data, credentials, private
@@ -104,6 +122,9 @@ why.
 - Each module, test and script opens with a comment saying what it owns or covers. In the package's
   `src/`, each declaration, exported or not, has a doc comment saying what it is.
   A comment inside a function says why, never what the next line does.
+- An editor shows those comments, so each field a developer writes or reads has one too: what its type does not say, such as
+  what happens without it. `verify` refuses a field without words, an `@example` that does not compile and an `@see` that
+  leads nowhere. An example that needs another name of a project declares it in `packages/nube/tests/types/examples.ts`.
 - A change in behavior updates the guide or reference page that describes it in the same pull
   request. Prose in `docs/` is not formatted automatically; keep lines near 100 characters.
 - Edit the skill only in `.agents/skills/nube/`, never the generated copy.
@@ -113,6 +134,21 @@ why.
 Write the subject in the imperative, saying what changes for users (for example, "Let an explicit
 route live beneath a transport's path"), without a type prefix. Use the body to explain why, and what
 a consumer must do, if anything. Keep one logical change per commit.
+
+## Changes made with AI
+
+You may use an AI tool. A person answers for the result, as in
+[Go](https://go.dev/blog/llm-era), whose policy this follows. Before you ask for a review:
+
+- **Review all of it yourself**: the code, the tests, the documentation, the commit messages and what the issue or the
+  pull request says. Take out what you do not need.
+- **Understand every line.** A reviewer may ask why any of them is there, and you answer, not the tool.
+- **Commit as yourself.** An AI tool is never an author or a co-author: no `Co-authored-by`, `Assisted-by` or
+  `Generated-by` line, for anyone. CI refuses a pull request that has one, or a commit by a tool.
+- **Say why the change matters**, in a short description of your own: who the problem affects, and what you checked.
+
+A maintainer may close, without a review, a pull request that no person reviewed first. Someone who keeps sending them
+may lose access to the project. Mark a draft you have not reviewed yet as one.
 
 ## Propose a change
 

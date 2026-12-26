@@ -81,6 +81,13 @@ describe('prepareProject modules', () => {
     );
   });
 
+  it('says the line and the column of a syntax error', () => {
+    const root = project({ 'routes/v1/notes/index.get.ts': '// Lists the notes.\nconst é = ;\n' });
+    expect(() => prepareProject(root, 'production', options())).toThrow(
+      'routes/v1/notes/index.get.ts:2:11: Unexpected token'
+    );
+  });
+
   it('writes a project that uses every convention', () => {
     const root = project({
       'errors.ts': 'export default {};\n',
@@ -113,8 +120,9 @@ describe('prepareProject modules', () => {
     const stated = options(production);
     const queues = { bound: { REMINDERS: 'reminders' }, named: (name: string) => `notes-staging-${name}` };
     const worker = { ...stated.worker, queues };
-    const prepared = prepareProject(root, 'development', { ...stated, worker });
+    const { generated, ...prepared } = prepareProject(root, 'development', { ...stated, worker });
     expect(modules(root)).toMatchSnapshot();
+    expect([...generated].filter(([file, text]) => readFileSync(file, 'utf-8') !== text)).toEqual([]);
     const shown = JSON.parse(
       JSON.stringify({ ...prepared, files: prepared.files.length }).replaceAll(root, '<root>')
     );

@@ -268,20 +268,45 @@ describe('rateLimit', () => {
   });
 
   it('admits a key it admitted before while its address waits, until the key is refused', async () => {
-    const { asked, from, revoked } = keyed(2);
+    const { asked, from, revoked } = keyed(5);
     const address = '192.0.2.7';
     // The caller's own limit has another key than its address, and this limiter counts both together.
     expect(await from(address, 'sk_known_ana')).toBe(200);
-    expect(await from(address, 'sk_invented_1')).toBe(401);
-    expect(await from(address, 'sk_invented_2')).toBe(401);
+    for (const key of ['sk_invented_1', 'sk_invented_2', 'sk_invented_3']) {
+      // oxlint-disable-next-line no-await-in-loop -- one after another, as one address presents them.
+      expect(await from(address, key)).toBe(401);
+    }
+    expect(await from(address, 'sk_known_ana')).toBe(200);
+    // Over the limit: the address waits from here, and a key nobody admitted yet is not looked at.
+    expect(await from(address, 'sk_invented_4')).toBe(401);
     asked.mockClear();
     expect(await from(address, 'sk_known_eva')).toBe(429);
     expect(asked).not.toHaveBeenCalled();
-    await from(address, 'sk_known_ana');
-    expect(asked).toHaveBeenCalledWith('sk_known_ana');
     revoked.add('sk_known_ana');
-    expect(await from(address, 'sk_known_ana')).toBe(401);
     expect(await from(address, 'sk_known_ana')).toBe(429);
+  });
+
+  it('asks nobody about a caller over the limit that it admitted before', async () => {
+    const { asked, deltas, from } = keyed(2);
+    expect(await from('192.0.2.7', 'sk_known')).toBe(200);
+    expect(await from('192.0.2.7', 'sk_known')).toBe(200);
+    expect(deltas).toEqual([1, 1]);
+    expect(asked).toHaveBeenCalledTimes(2);
+    expect(await from('192.0.2.7', 'sk_known')).toBe(429);
+    expect(asked).toHaveBeenCalledTimes(2);
+  });
+
+  it('still verifies a caller within the limit on every call, and forgets one that is refused', async () => {
+    const { asked, deltas, from, revoked } = keyed(10);
+    expect(await from('192.0.2.7', 'sk_known')).toBe(200);
+    revoked.add('sk_known');
+    expect(await from('192.0.2.7', 'sk_known')).toBe(401);
+    expect(asked).toHaveBeenCalledTimes(2);
+    // The admitted call, the refused one, and the address that presented a refused key.
+    expect(deltas).toEqual([1, 1, 1]);
+    expect(await from('192.0.2.7', 'sk_known')).toBe(401);
+    // Nobody known any more: its address alone is counted.
+    expect(deltas).toHaveLength(4);
   });
 
   it('never counts nor makes wait the address that Workers of other zones share', async () => {

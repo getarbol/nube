@@ -5,8 +5,9 @@
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { createTokenAuthorization } from '../../src/core/identity/admission';
-import { credentialOf, workosAuth } from '../../src/workos';
+import { createTokenAuthorization, refusalReason } from '../../src/core/identity/admission';
+import { pageOf } from '../../src/testing/workos';
+import { workosAuth } from '../../src/workos';
 import type { WorkosAuthSettings } from '../../src/workos';
 
 const AUTHKIT = 'https://auth.example.test';
@@ -71,6 +72,7 @@ const initial = () => ({
       expires_at: 1,
     },
     sk_agent: { id: 'api_key_3', owner: { type: 'organization', id: 'org_ACME' }, permissions: [NOTES_READ] },
+    sk_alone: { id: 'api_key_7', owner: { type: 'user', id: 'user_ANA' }, permissions: [NOTES_READ] },
     // WorkOS would hardly answer for the Worker's own key; if it did, it is still no caller's.
     sk_environment: {
       id: 'api_key_4',
@@ -88,6 +90,8 @@ const initial = () => ({
   status: 503,
   /** How many requests it answers so, before it answers what it holds again. */
   times: Number.POSITIVE_INFINITY,
+  /** How long it takes to answer, in milliseconds. */
+  delay: 0,
 });
 let workos: ReturnType<typeof initial>;
 /** Every request that reached WorkOS, but for its public metadata and keys. */
@@ -96,8 +100,8 @@ let asked: { path: string; form?: Record<string, string> }[];
 const claimsOf = (token: string): Record<string, unknown> =>
   JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString());
 
-/** The answer of the stand-in at one path of WorkOS's API. */
-const answerAt = (path: string, sent: string): unknown => {
+/** The answer of the stand-in to one question of WorkOS's API. */
+const answerAt = ({ pathname: path, searchParams: query }: URL, sent: string): unknown => {
   if (path === '/user_management/organization_memberships') {
     return { data: [workos.membership] };
   }
@@ -105,7 +109,11 @@ const answerAt = (path: string, sent: string): unknown => {
     return { data: workos.roles };
   }
   if (path.endsWith('/role_assignments')) {
-    return { data: workos.assignments, list_metadata: { after: null } };
+    const assignments = workos.assignments.map((assignment, index) => ({
+      id: `role_${index}`,
+      ...assignment,
+    }));
+    return pageOf(assignments, query);
   }
   if (path === '/api_keys/validations') {
     const { value } = JSON.parse(sent) as { value: string };
@@ -155,6 +163,12 @@ beforeEach(() => {
     const form =
       pathname === '/oauth2/introspection' ? Object.fromEntries(new URLSearchParams(sent)) : undefined;
     asked.push({ path: pathname, ...(form ? { form } : {}) });
+    if (workos.delay) {
+      const { promise, resolve, reject } = Promise.withResolvers<unknown>();
+      setTimeout(resolve, workos.delay);
+      request.signal.addEventListener('abort', () => reject(request.signal.reason));
+      await promise;
+    }
     if (workos.down && pathname.includes(workos.down) && workos.times > 0) {
       workos.times -= 1;
       return new Response(null, { status: workos.status });
@@ -166,7 +180,7 @@ beforeEach(() => {
       expect(new URL(request.url).searchParams.get('resource_type_slug')).toBe('organization');
     }
     expect(request.headers.get('authorization')).toBe('Bearer sk_environment');
-    const answer = answerAt(pathname, sent);
+    const answer = answerAt(new URL(request.url), sent);
     return answer ? Response.json(answer) : new Response(null, { status: 404 });
   });
 });
@@ -182,20 +196,31 @@ const settings: WorkosAuthSettings = {
 };
 const env = { NAME: 'notes' };
 
-/** What a request with this bearer is admitted as, or the code it is refused with. */
+/** What a test says of a request: the settings it changes or states whole, and the scope its operation needs. */
+interface Arrival {
+  surface?: 'http' | 'mcp';
+  changes?: Partial<WorkosAuthSettings>;
+  stated?: WorkosAuthSettings;
+  scope?: false | string;
+  /** What admits the callers, to keep it from one arrival to the next. */
+  auth?: ReturnType<typeof workosAuth<typeof env>>;
+}
+
+/** What a request with this bearer is admitted as, or how the log says that it was refused: `UNAUTHORIZED (aud)`. */
 const admission = async (
   bearer: string,
   {
-    surface = 'http' as 'http' | 'mcp',
-    changes = {} as Partial<WorkosAuthSettings>,
-    scope = false as false | string,
-  } = {}
+    surface = 'http',
+    changes,
+    stated = { ...settings, ...changes },
+    scope = false,
+    auth = workosAuth<typeof env>(() => stated),
+  }: Arrival = {}
 ) => {
-  const authorize = createTokenAuthorization(
-    { issuer: AUTHKIT, ...workosAuth<typeof env>(() => ({ ...settings, ...changes })) },
-    undefined,
-    { basePath: '/api', others: [] }
-  );
+  const authorize = createTokenAuthorization({ issuer: AUTHKIT, ...auth }, undefined, {
+    basePath: '/api',
+    others: [],
+  });
   const request = new Request(surface === 'mcp' ? MCP : `${API}/v1/notes`, {
     headers: { authorization: `Bearer ${bearer}` },
   });
@@ -204,7 +229,11 @@ const admission = async (
     { scope },
     { env, request, surface, applicationScopes: [NOTES_READ, NOTES_WRITE] }
   );
-  return outcome.ok ? outcome.value : outcome.error.code;
+  if (outcome.ok) {
+    return outcome.value;
+  }
+  const reason = refusalReason(outcome.error);
+  return reason ? `${outcome.error.code} (${reason})` : outcome.error.code;
 };
 
 /** A token WorkOS signed with these claims; `undefined` leaves one out. */
@@ -267,6 +296,29 @@ describe('people', () => {
     });
   });
 
+  it('tells a handler the roles the person has now, whatever they presented and whatever it says', async () => {
+    const rolesOf = async (bearer: string) => {
+      const caller = await admission(bearer);
+      const { role, roles } = (typeof caller === 'object' && caller.claims) || {};
+      return { role, roles };
+    };
+    const demoted = await signed({ ...session, role: 'owner', roles: ['owner', 'editor'] });
+    const bearers = [demoted, await signed({ ...consent, aud: API }), 'sk_ana'];
+    expect(await Promise.all(bearers.map(rolesOf))).toEqual(
+      bearers.map(() => ({ role: 'member', roles: ['member'] }))
+    );
+    workos.membership.roles = [{ slug: 'member' }, { slug: 'auditor' }];
+    workos.assignments = [
+      {
+        organization_membership_id: 'om_ANA',
+        role: { slug: 'editor' },
+        resource: { resource_type_slug: 'organization' },
+        source: { type: 'group' },
+      },
+    ];
+    expect(await rolesOf(demoted)).toEqual({ role: 'member', roles: ['member', 'auditor', 'editor'] });
+  });
+
   it('admits what a wildcard role covers, up to what the credential allows', async () => {
     workos.roles = [{ slug: 'member', resource_type_slug: 'organization', permissions: ['notes:*'] }];
     expect(await admission(await signed({ ...session, permissions: ['notes:*'] }))).toMatchObject({
@@ -277,15 +329,41 @@ describe('people', () => {
     });
     expect(
       await admission(await signed({ ...consent, aud: API, scope: NOTES_READ }), { scope: NOTES_WRITE })
-    ).toBe('FORBIDDEN');
+    ).toBe('FORBIDDEN (scope)');
   });
 
   it('reads a group of namespaces only when the service names it', async () => {
     workos.roles = [{ slug: 'member', resource_type_slug: 'organization', permissions: ['integrations:*'] }];
     const grouped = await signed({ ...session, permissions: ['integrations:*'] });
-    expect(await admission(grouped, { scope: NOTES_READ })).toBe('FORBIDDEN');
+    expect(await admission(grouped, { scope: NOTES_READ })).toBe('FORBIDDEN (scope)');
     const changes = { scopeGroups: ['integrations:notes'] };
     expect(await admission(grouped, { scope: NOTES_READ, changes })).toMatchObject({ actorId: 'user_ANA' });
+
+    const [application] = Object.values(workos.applications);
+    workos.applications = { client_ROBOT: { ...application, scopes: ['integrations:*'] } };
+    workos.keys = Object.fromEntries(
+      Object.entries(workos.keys).map(([key, held]) => [key, { ...held, permissions: ['integrations:*'] }])
+    );
+    const robot = await signed({ ...machine, scope: 'integrations:notes:notes:read' });
+    for (const bearer of ['sk_org', 'sk_ana', robot, await signed(machine)]) {
+      // oxlint-disable-next-line no-await-in-loop -- one caller at a time, so a failure says whose it is
+      expect(await admission(bearer, { scope: NOTES_READ })).toBe('FORBIDDEN (scope)');
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      expect(await admission(bearer, { scope: NOTES_READ, changes })).toMatchObject({
+        scopes: expect.any(Array),
+      });
+    }
+    expect(await admission(robot, { scope: NOTES_WRITE, changes })).toBe('FORBIDDEN (scope)');
+  });
+
+  it('admits a session whose JWT template adds an audience, when it is this API or its application', async () => {
+    for (const aud of [API, 'client_APP', ['https://other.example.test/api', API]]) {
+      // oxlint-disable-next-line no-await-in-loop -- one audience at a time, so a failure says which
+      expect(await admission(await signed({ ...session, aud }))).toMatchObject({ actorId: 'user_ANA' });
+    }
+    expect(await admission(await signed({ ...session, aud: MCP }), { surface: 'mcp' })).toBe(
+      'UNAUTHORIZED (aud)'
+    );
   });
 
   it('counts only a role assigned to this membership in the whole organization', async () => {
@@ -306,7 +384,7 @@ describe('people', () => {
   it('tells a person at your own application from one who allowed another, a machine and a key', async () => {
     const presented = async (bearer: string) => {
       const caller = await admission(bearer);
-      return typeof caller === 'object' ? credentialOf(caller.claims ?? {}) : caller;
+      return typeof caller === 'object' ? caller.credential : caller;
     };
     expect(await presented(await signed(session))).toBe('session');
     expect(await presented(await signed({ ...consent, aud: API }))).toBe('consent');
@@ -326,6 +404,40 @@ describe('people', () => {
     expect(await formOf('client_CHAT')).toEqual(['client_CHAT']);
   });
 
+  it('reads the roles of a key beside the rest once it knows whose membership it is, and never of another', async () => {
+    workos.keys.sk_eva = {
+      id: 'api_key_7',
+      owner: { type: 'user', id: 'user_EVA', organization_id: 'org_ACME' },
+      permissions: [NOTES_READ, NOTES_WRITE],
+    };
+    const memberIs = (id: string, slug: string) => {
+      workos.membership = { ...workos.membership, id, user_id: 'user_EVA' };
+      workos.assignments = [
+        {
+          organization_membership_id: id,
+          role: { slug },
+          resource: { resource_type_slug: 'organization' },
+        },
+      ];
+    };
+    const auth = workosAuth<typeof env>(() => ({ ...settings, cacheTtlMs: 0 }));
+    const admitted = async () => {
+      asked = [];
+      const caller = await admission('sk_eva', { auth });
+      const asks = asked.flatMap(({ path }) => /memberships\/(om_\w+)\/role/.exec(path)?.[1] ?? []);
+      return { scopes: typeof caller === 'object' ? caller.scopes : caller, asks };
+    };
+    memberIs('om_EVA', 'editor');
+    expect(await admitted()).toEqual({ scopes: [NOTES_READ, NOTES_WRITE], asks: ['om_EVA'] });
+    expect(await admitted()).toEqual({ scopes: [NOTES_READ, NOTES_WRITE], asks: ['om_EVA'] });
+    // Removed and invited again, she has another membership, and only what that one was assigned.
+    memberIs('om_EVA2', 'member');
+    expect(await admitted()).toEqual({ scopes: [NOTES_READ], asks: ['om_EVA', 'om_EVA2'] });
+    expect(await admitted()).toEqual({ scopes: [NOTES_READ], asks: ['om_EVA2'] });
+    workos.membership = { ...workos.membership, status: 'inactive' };
+    expect((await admitted()).scopes).toBe('UNAUTHORIZED (membership)');
+  });
+
   it('asks WorkOS once for everything when the token names its membership', async () => {
     await admission(await signed({ ...session, organization_membership_id: 'om_ANA' }));
     expect(asked.map(({ path }) => path).toSorted()).toEqual([
@@ -335,48 +447,61 @@ describe('people', () => {
     ]);
   });
 
-  it.each<[string, Record<string, unknown>]>([
-    ['an application that is not listed', { client_id: 'client_OTHER' }],
-    ['another issuer', { iss: 'https://evil.example.test' }],
-    ['an expired session', { exp: 1 }],
-    ['an audience that is not its own application', { aud: 'client_CLI' }],
-    ['a consent', { scope: NOTES_READ }],
-    ['an impersonator', { act: { sub: 'support@example.test' } }],
-    ['an impersonator by the other name', { impersonator: { email: 'support@example.test' } }],
-    ['an agent', { sub_profile: 'ai_agent' }],
-    ['a widget', { sub_type: 'widget' }],
-    ['no sign-in', { sid: undefined }],
-    ['no time of sign-in', { auth_time: undefined }],
-    ['no time of issue', { iat: undefined }],
-    ['a time that has not come', { iat: Math.floor(Date.now() / 1000) + HOUR }],
-    ['permissions that are no list', { permissions: NOTES_READ }],
-    ['no organization', { org_id: undefined }],
-    ['an organization that is no id', { org_id: 'org_ACME/../org_B' }],
-    ['a subject that is no person', { sub: 'agent_1' }],
-    ['a membership that is no id', { organization_membership_id: 'om_ANA/../om_BEN' }],
-  ])('refuses a session of %s, without asking WorkOS', async (_name, change) => {
-    expect(await admission(await signed({ ...session, ...change }))).toBe('UNAUTHORIZED');
+  it.each<[string, reason: string, Record<string, unknown>]>([
+    ['an application that is not listed', 'client_id', { client_id: 'client_OTHER' }],
+    ['another issuer', 'iss', { iss: 'https://evil.example.test' }],
+    ['an expired session', 'exp', { exp: 1 }],
+    ['the audience of another application', 'aud', { aud: 'client_CLI' }],
+    ['the audience of another service', 'aud', { aud: ['https://other.example.test/api', MCP] }],
+    ['a consent', 'scope', { scope: NOTES_READ }],
+    ['an impersonator', 'act', { act: { sub: 'support@example.test' } }],
+    [
+      'an impersonator by the other name',
+      'impersonator',
+      { impersonator: { email: 'support@example.test' } },
+    ],
+    ['an agent', 'sub_profile', { sub_profile: 'ai_agent' }],
+    ['a widget', 'sub_type', { sub_type: 'widget' }],
+    ['no sign-in', 'sid', { sid: undefined }],
+    ['no time of sign-in', 'auth_time', { auth_time: undefined }],
+    ['no time of issue', 'iat', { iat: undefined }],
+    ['a time that has not come', 'iat', { iat: Math.floor(Date.now() / 1000) + HOUR }],
+    ['permissions that are no list', 'permissions', { permissions: NOTES_READ }],
+    ['no organization', 'org_id', { org_id: undefined }],
+    ['an organization that is no id', 'org_id', { org_id: 'org_ACME/../org_B' }],
+    ['a subject that is no person', 'sub', { sub: 'agent_1' }],
+    [
+      'a membership that is no id',
+      'organization_membership_id',
+      { organization_membership_id: 'om_ANA/../om_BEN' },
+    ],
+  ])('refuses a session of %s, without asking WorkOS, and the log says %s', async (_name, reason, change) => {
+    expect(await admission(await signed({ ...session, ...change }))).toBe(`UNAUTHORIZED (${reason})`);
     expect(asked).toEqual([]);
   });
 
   it('refuses a token that names another membership than the active one', async () => {
     const token = await signed({ ...session, organization_membership_id: 'om_OTHER' });
-    expect(await admission(token)).toBe('UNAUTHORIZED');
+    expect(await admission(token)).toBe('UNAUTHORIZED (membership)');
   });
 
-  it.each<[string, Record<string, unknown>]>([
-    ['another resource', { aud: 'https://other.example.test/mcp' }],
-    ['the REST API, at MCP', { aud: API }],
-    ['no resource', { aud: undefined }],
-    ['several resources', { aud: [MCP, API] }],
-    ['no scope', { scope: undefined }],
-    ['an agent acting for the person', { act: { sub: 'user_BEN' } }],
-    ['no application', { client_id: undefined }],
-    ['an agent of its own', { sub_profile: 'ai_agent' }],
-  ])('refuses a consent for %s, without asking WorkOS', async (_name, change) => {
-    expect(await admission(await signed({ ...consent, ...change }), { surface: 'mcp' })).toBe('UNAUTHORIZED');
-    expect(asked).toEqual([]);
-  });
+  it.each<[string, reason: string, Record<string, unknown>]>([
+    ['another resource', 'aud', { aud: 'https://other.example.test/mcp' }],
+    ['the REST API, at MCP', 'aud', { aud: API }],
+    ['no resource', 'aud', { aud: undefined }],
+    ['several resources', 'aud', { aud: [MCP, API] }],
+    ['no scope', 'scope', { scope: undefined }],
+    ['an agent acting for the person', 'act', { act: { sub: 'user_BEN' } }],
+    ['no application', 'client_id', { client_id: undefined }],
+    ['an agent of its own', 'sub_profile', { sub_profile: 'ai_agent' }],
+  ])(
+    'refuses a consent for %s, without asking WorkOS, and the log says %s',
+    async (_name, reason, change) => {
+      const token = await signed({ ...consent, ...change });
+      expect(await admission(token, { surface: 'mcp' })).toBe(`UNAUTHORIZED (${reason})`);
+      expect(asked).toEqual([]);
+    }
+  );
 
   it.each<[string, Record<string, unknown>]>([
     ['was withdrawn', { active: false }],
@@ -388,14 +513,14 @@ describe('people', () => {
     ['is of another issuer', { iss: 'https://evil.example.test' }],
   ])('refuses a consent that %s', async (_name, change) => {
     workos.consent = { ...workos.consent, ...change };
-    expect(await admission(await signed(consent), { surface: 'mcp' })).toBe('UNAUTHORIZED');
+    expect(await admission(await signed(consent), { surface: 'mcp' })).toBe('UNAUTHORIZED (revoked)');
   });
 
   it('refuses a token nobody published the key of, without asking WorkOS', async () => {
     const forged = [session, consent, machine].map(
       async (claims) => await admission(await signed(claims, stranger.privateKey), { surface: 'http' })
     );
-    expect(await Promise.all(forged)).toEqual(['UNAUTHORIZED', 'UNAUTHORIZED', 'UNAUTHORIZED']);
+    expect(new Set(await Promise.all(forged))).toEqual(new Set(['UNAUTHORIZED (signature)']));
     expect(asked).toEqual([]);
   });
 
@@ -408,21 +533,23 @@ describe('people', () => {
       workos = initial();
       Object.assign(workos.membership, change);
       // oxlint-disable-next-line no-await-in-loop -- each one changes what the stand-in holds.
-      expect(await admission(await signed(session))).toBe('UNAUTHORIZED');
+      expect(await admission(await signed(session))).toBe('UNAUTHORIZED (membership)');
     }
   });
 
   it('never opens MCP with a session, and holds the HTTP API to the applications it lists', async () => {
-    expect(await admission(await signed(session), { surface: 'mcp' })).toBe('UNAUTHORIZED');
+    expect(await admission(await signed(session), { surface: 'mcp' })).toBe('UNAUTHORIZED (aud)');
     const connect = { ...settings.connect, clients: ['client_CHAT'] } as WorkosAuthSettings['connect'];
     const changes = { connect } as Partial<WorkosAuthSettings>;
     const forApi = { ...consent, aud: API };
-    expect(await admission(await signed(forApi), { changes })).toBe('UNAUTHORIZED');
+    expect(await admission(await signed(forApi), { changes })).toBe('UNAUTHORIZED (client_id)');
     expect(await admission(await signed({ ...forApi, client_id: 'client_CHAT' }), { changes })).toMatchObject(
       {
         clientId: 'client_CHAT',
       }
     );
+    const closed = { connect: { ...connect, clients: [] } } as Partial<WorkosAuthSettings>;
+    expect(await admission(await signed(forApi), { changes: closed })).toBe('UNAUTHORIZED (client_id)');
     // A person chooses their own MCP client, so the list says nothing there.
     expect(await admission(await signed(consent), { changes, surface: 'mcp' })).toMatchObject({
       scopes: [NOTES_READ],
@@ -451,19 +578,28 @@ describe('people', () => {
   });
 
   it('refuses the kinds of token its settings leave out', async () => {
-    const only = { apiKey: 'sk_environment' };
-    const authorize = createTokenAuthorization({ issuer: AUTHKIT, ...workosAuth<typeof env>(() => only) });
-    const outcomes = [session, consent].map(async (claims) => {
-      const request = new Request(MCP, { headers: { authorization: `Bearer ${await signed(claims)}` } });
-      const surface = claims === consent ? 'mcp' : 'http';
-      return await authorize(request, { scope: false }, { env, request, surface, applicationScopes: [] });
-    });
-    expect(await Promise.all(outcomes)).toMatchObject([{ ok: false }, { ok: false }]);
+    const stated = { apiKey: 'sk_environment' };
+    // Without `sessions`, nothing says that WorkOS signed one.
+    expect(await admission(await signed(session), { stated })).toBe('UNAUTHORIZED (iss)');
+    const forApi = await signed({ ...consent, aud: API });
+    expect(await admission(forApi, { stated })).toBe('UNAUTHORIZED (connect)');
+    const forMcp = await signed(consent);
+    expect(await admission(forMcp, { stated, surface: 'mcp' })).toBe('UNAUTHORIZED (connect)');
+    expect(asked).toEqual([]);
   });
 });
 
 describe('services', () => {
-  it('admits a machine with what its application is granted now', async () => {
+  it('admits a machine with what its token says and its application is granted now', async () => {
+    const [application] = Object.values(workos.applications);
+    workos.applications = { client_ROBOT: { ...application, scopes: [NOTES_READ, NOTES_WRITE] } };
+    const reader = await signed({ ...machine, scope: NOTES_READ });
+    expect(await admission(reader)).toMatchObject({ scopes: [NOTES_READ] });
+    expect(await admission(reader, { scope: NOTES_WRITE })).toBe('FORBIDDEN (scope)');
+    // One whose token says nothing of it has what the application has.
+    expect(await admission(await signed(machine))).toMatchObject({ scopes: [NOTES_READ, NOTES_WRITE] });
+
+    workos.applications = { client_ROBOT: { ...application, scopes: [NOTES_READ] } };
     const token = await signed({ ...machine, scope: `${NOTES_READ} ${NOTES_WRITE}` });
     expect(await admission(token)).toMatchObject({
       actorId: 'client_ROBOT',
@@ -471,7 +607,7 @@ describe('services', () => {
       organizationId: 'org_ACME',
       scopes: [NOTES_READ],
     });
-    expect(await admission(token, { scope: NOTES_WRITE })).toBe('FORBIDDEN');
+    expect(await admission(token, { scope: NOTES_WRITE })).toBe('FORBIDDEN (scope)');
   });
 
   it.each<[string, Record<string, unknown> | undefined]>([
@@ -482,7 +618,15 @@ describe('services', () => {
   ])('refuses a machine whose application is %s', async (_name, change) => {
     const [application] = Object.values(workos.applications);
     workos.applications = change ? { client_ROBOT: { ...application, ...change } } : {};
-    expect(await admission(await signed(machine))).toBe('UNAUTHORIZED');
+    expect(await admission(await signed(machine))).toBe('UNAUTHORIZED (revoked)');
+  });
+
+  it('refuses a machine whose token is not as WorkOS writes it, without asking WorkOS', async () => {
+    const other = { sub: 'robot', client_id: 'robot' };
+    expect(await admission(await signed({ ...machine, ...other }))).toBe('UNAUTHORIZED (sub)');
+    expect(await admission(await signed({ ...machine, org_id: undefined }))).toBe('UNAUTHORIZED (org_id)');
+    expect(await admission(await signed({ ...machine, scope: [NOTES_READ] }))).toBe('UNAUTHORIZED (scope)');
+    expect(asked).toEqual([]);
   });
 
   it('admits a key as its organization, or as a member with what its roles still grant', async () => {
@@ -492,6 +636,7 @@ describe('services', () => {
       organizationId: 'org_ACME',
       scopes: [NOTES_READ],
       clientId: 'api_key_1',
+      credential: 'api_key',
       claims: {},
     });
     expect(await admission('sk_ana', { surface: 'mcp' })).toMatchObject({
@@ -502,19 +647,42 @@ describe('services', () => {
       claims: { sub: 'user_ANA', org_id: 'org_ACME', organization_membership_id: 'om_ANA' },
     });
     workos.membership.status = 'inactive';
-    expect(await admission('sk_ana')).toBe('UNAUTHORIZED');
+    expect(await admission('sk_ana')).toBe('UNAUTHORIZED (membership)');
   });
 
-  it('refuses a key WorkOS does not know, an expired one, an agent’s and the Worker’s own', async () => {
-    const refused = await Promise.all(
-      ['sk_unknown', 'sk_old', 'sk_odd', 'sk_agent', 'sk_environment'].map((key) => admission(key))
-    );
-    expect(new Set(refused)).toEqual(new Set(['UNAUTHORIZED']));
-    expect(asked).toHaveLength(4);
+  it.each([
+    ['WorkOS does not know', 'sk_unknown', 'revoked'],
+    ['that expired', 'sk_old', 'exp'],
+    ['whose expiry is no date', 'sk_odd', 'exp'],
+    ['of an agent', 'sk_agent', 'owner'],
+    ['of a person in no organization', 'sk_alone', 'owner'],
+    ['that is the Worker’s own', 'sk_environment', 'own_key'],
+    ['that no key looks like', 'sk/../other', 'opaque'],
+  ])('refuses a key %s', async (_name, key, reason) => {
+    expect(await admission(key)).toBe(`UNAUTHORIZED (${reason})`);
+    // The last two are never sent.
+    expect(asked).toHaveLength(['own_key', 'opaque'].includes(reason) ? 0 : 1);
   });
 });
 
 describe('what WorkOS does not answer', () => {
+  it('has five seconds for each question, not for all of them', async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => timeout(ms / 20));
+    workos.keys.sk_new = {
+      id: 'api_key_8',
+      owner: { type: 'user', id: 'user_NEW', organization_id: 'org_ACME' },
+      permissions: [NOTES_READ],
+    };
+    workos.membership = { ...workos.membership, id: 'om_NEW', user_id: 'user_NEW' };
+    const auth = workosAuth<typeof env>(() => ({ ...settings, cacheTtlMs: 0 }));
+    // Two seconds each: about the key, then about the member, then about their roles.
+    workos.delay = 2000 / 20;
+    expect(await admission('sk_new', { auth })).toMatchObject({ actorId: 'user_NEW' });
+    workos.delay = 6000 / 20;
+    expect(await admission('sk_new', { auth })).toBe('UPSTREAM_UNAVAILABLE');
+  });
+
   it.each([
     ['memberships', session, 'http'],
     ['roles', session, 'http'],
@@ -578,13 +746,13 @@ describe('what WorkOS does not answer', () => {
   });
 
   it('refuses a key only when its validation says there is none', async () => {
-    for (const validation of [{}, { error: 'try later' }, { api_key: 'sk_org' }]) {
+    for (const validation of [{}, { error: 'try later' }, { api_key: 'sk_org' }, { api_key: {} }]) {
       workos.validation = validation;
       // oxlint-disable-next-line no-await-in-loop -- each one changes what the stand-in answers.
       expect(await admission('sk_org')).toBe('UPSTREAM_UNAVAILABLE');
     }
     workos.validation = { api_key: null };
-    expect(await admission('sk_org')).toBe('UNAUTHORIZED');
+    expect(await admission('sk_org')).toBe('UNAUTHORIZED (revoked)');
   });
 
   it('is asked again for what it failed to answer ahead, and refuses who is no longer a member', async () => {
@@ -593,30 +761,79 @@ describe('what WorkOS does not answer', () => {
     expect(await admission(token)).toBe('UPSTREAM_UNAVAILABLE');
     expect(asked.filter(({ path }) => path.endsWith('/role_assignments'))).toHaveLength(4);
     workos.membership.status = 'inactive';
-    expect(await admission(token)).toBe('UNAUTHORIZED');
+    expect(await admission(token)).toBe('UNAUTHORIZED (membership)');
   });
 
-  it('is told apart from settings that would admit nobody', async () => {
-    const wrong: Partial<WorkosAuthSettings>[] = [
-      { sessions: { issuer: SESSIONS, clients: [''] } },
-      { sessions: { issuer: '', clients: ['client_APP'] } },
-      { connect: { introspection: {} } },
-      { sessions: { issuer: AUTHKIT, clients: ['client_APP'] } },
-      { cacheTtlMs: 300_001 },
-      { apiKey: '' },
+  it('is told apart from wrong settings, which the log of a deployed Worker names', async () => {
+    // What a variable is that the project declares and this environment lacks.
+    const { WORKOS_CLIENT_ID: unset } = {} as { WORKOS_CLIENT_ID: string };
+    const noSession =
+      'sessions takes the issuer of a session and the client ids of the applications it admits.';
+    const wrong: [changes: Partial<WorkosAuthSettings>, said: string][] = [
+      [{ sessions: { issuer: SESSIONS, clients: [''] } }, noSession],
+      [{ sessions: { issuer: '', clients: ['client_APP'] } }, noSession],
+      [
+        { sessions: { issuer: AUTHKIT, clients: ['client_APP'] } },
+        'sessions.issuer is the iss of a session, never the AuthKit domain that tokens.issuer names.',
+      ],
+      [
+        { connect: { introspection: {} } },
+        'connect.introspection takes the client secret of a first-party application, by its client id.',
+      ],
+      [
+        { connect: { introspection: { client_GATEWAY: 'gateway-secret' }, clients: ['client_CHAT', unset] } },
+        'connect.clients takes the client ids of the applications the HTTP API admits.',
+      ],
+      [
+        // The compiler refuses it, unless whoever wrote it said otherwise.
+        { connect: { introspection: { client_GATEWAY: 'gateway-secret' }, clients: undefined as never } },
+        'connect.clients takes the client ids of the applications the HTTP API admits.',
+      ],
+      [
+        { scopeGroups: ['notebook'] },
+        'scopeGroups takes <group>:<namespace> pairs, such as integrations:notebook.',
+      ],
+      [{ cacheTtlMs: 300_001 }, 'cacheTtlMs takes whole milliseconds, from 0 to 300000.'],
+      [{ apiKey: '' }, 'apiKey answered no secret.'],
     ];
     const token = await signed(session);
-    expect(await Promise.all(wrong.map((changes) => admission(token, { changes })))).toEqual(
-      wrong.map(() => 'UPSTREAM_UNAVAILABLE')
-    );
-    const { accessToken } = workosAuth<typeof env>(() => ({
-      ...settings,
-      sessions: { issuer: SESSIONS, clients: [''] },
-    }));
-    const request = new Request(API);
-    const context = { env, request, surface: 'http' as const, applicationScopes: [], expected: undefined };
-    await expect(accessToken(token, context)).rejects.toThrow('client ids of the applications it admits');
+    for (const [changes, said] of wrong) {
+      // oxlint-disable-next-line no-await-in-loop -- the log is read after each one.
+      expect(await admission(token, { changes })).toBe('UPSTREAM_UNAVAILABLE');
+      expect(String(vi.mocked(console.error).mock.lastCall?.[0])).toBe(`ProjectError: workosAuth: ${said}`);
+    }
   });
+});
+
+it('takes the settings it declares and no other, for the compiler and for a call', async () => {
+  const { apiKey } = settings;
+  const sessions = { issuer: SESSIONS, clients: ['client_APP'] };
+  const connect = { introspection: { client_GATEWAY: 'gateway-secret' } };
+  const context = {
+    env,
+    request: new Request(API),
+    surface: 'http' as const,
+    applicationScopes: [],
+    expected: undefined,
+  };
+  const chosen = workosAuth((own: typeof env) =>
+    own.NAME === 'notes' ? { apiKey, sessions, connect } : { apiKey, scopeGroups: ['integrations:notes'] }
+  );
+  expect(await chosen.apiKey('sk_org', context)).toMatchObject({ actorId: 'org_ACME' });
+  const misspelled = [
+    // @ts-expect-error -- it is called scopeGroups.
+    workosAuth(() => ({ apiKey, scopeGroup: ['integrations:notes'] })),
+    // @ts-expect-error -- it is called clients.
+    workosAuth(() => ({ apiKey, sessions: { ...sessions, client: 'client_APP' } })),
+    // @ts-expect-error -- the issuer of consents is tokens.issuer.
+    workosAuth(() => ({ apiKey, connect: { ...connect, issuer: AUTHKIT } })),
+  ];
+  const refusals = await Promise.allSettled(misspelled.map((auth) => auth.apiKey('sk_org', context)));
+  expect(refusals.map((refusal) => refusal.status === 'rejected' && String(refusal.reason))).toEqual([
+    'ProjectError: workosAuth does not take scopeGroup. It takes apiKey, sessions, connect, scopeGroups, cacheTtlMs.',
+    'ProjectError: workosAuth: sessions does not take client. It takes issuer, clients, jwksUri.',
+    'ProjectError: workosAuth: connect does not take issuer. It takes introspection, clients.',
+  ]);
 });
 
 it('keeps an answer only for as long as the project says a revocation may wait', async () => {
@@ -634,10 +851,10 @@ it('keeps an answer only for as long as the project says a revocation may wait',
   expect(asked).toHaveLength(3);
   vi.useFakeTimers({ now: Date.now() + 1001 });
   try {
-    expect(await accessToken(token, context)).toBeNull();
+    expect(await accessToken(token, context)).toEqual({ refused: 'membership' });
     // What is kept is what WorkOS answered, never that the token was good: it still expires.
     vi.setSystemTime(Date.now() + HOUR * 1000);
-    expect(await accessToken(token, context)).toBeNull();
+    expect(await accessToken(token, context)).toEqual({ refused: 'exp' });
   } finally {
     vi.useRealTimers();
   }
@@ -648,13 +865,14 @@ it('never keeps an answer past the expiry of its key', async () => {
   try {
     Object.assign(workos.keys.sk_org ?? {}, { expires_at: '2026-12-22T12:00:05.000Z' });
     const { apiKey } = workosAuth<typeof env>(() => ({ ...settings, cacheTtlMs: 300_000 }));
-    const context = { env, request: new Request(API), surface: 'http' as const, applicationScopes: [] };
+    const request = new Request(API);
+    const context = { env, request, surface: 'http' as const, applicationScopes: [], expected: undefined };
     expect(await apiKey('sk_org', context)).toMatchObject({ actorId: 'org_ACME' });
     vi.advanceTimersByTime(4000);
     expect(await apiKey('sk_org', context)).toMatchObject({ actorId: 'org_ACME' });
     expect(asked).toHaveLength(1);
     vi.advanceTimersByTime(1000);
-    expect(await apiKey('sk_org', context)).toBeNull();
+    expect(await apiKey('sk_org', context)).toEqual({ refused: 'exp' });
   } finally {
     vi.useRealTimers();
   }

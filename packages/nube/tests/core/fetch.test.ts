@@ -49,10 +49,23 @@ describe('createFetch', () => {
   });
 
   it('refuses a path that would leave the service', async () => {
-    for (const path of ['claims', '/claims/../admin', '/claims/%2e%2E/admin', '/claims/..']) {
-      await expect(acme(path)).rejects.toThrow(TypeError);
+    const leaves = ['claims', '/claims/../admin', '/claims/%2e%2E/admin', '/claims/..'];
+    const endsEarly = [
+      '/claims/..?full=1',
+      '/claims/.#lines',
+      '/claims/%2E%2e?full=1',
+      '/claims/..\\admin',
+      '/..\\admin',
+    ];
+    for (const path of [...leaves, ...endsEarly]) {
+      await expect(acme(path), path).rejects.toThrow(TypeError);
     }
     expect(send).not.toHaveBeenCalled();
+    for (const path of ['/claims/...', '/claims/.well-known', '/claims/a..b?full=..', '/claims?from=../a']) {
+      send.mockResolvedValueOnce(new Response(null, { status: 204 }));
+      await acme(path);
+    }
+    expect(send).toHaveBeenCalledTimes(4);
   });
 
   it('answers what the call asked for: JSON without other fields, bytes, the response or nothing', async () => {
@@ -87,17 +100,34 @@ describe('createFetch', () => {
       refusal: undefined,
       status: 404,
     });
-    send.mockResolvedValueOnce(Response.json({ claims: 'none' }));
-    expect(await failureOf(acme('/claims', { answer: Claims }))).toMatchObject({
-      fault: 'unreadable',
-      status: 200,
-    });
     send.mockResolvedValueOnce(Response.json({ claims: [] }));
     expect(await failureOf(acme('/claims', { answer: Claims, maxBytes: 4 }))).toMatchObject({
       fault: 'unreadable',
     });
     send.mockRejectedValueOnce(new TypeError('connection lost'));
     expect(await failureOf(acme('/claims'))).toMatchObject({ fault: 'unreachable', status: undefined });
+  });
+
+  it('logs what an answer has that its call does not declare, for whoever wrote the schema', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    send.mockResolvedValueOnce(
+      Response.json({
+        claims: [
+          { id: 'ana', note: 'x' },
+          { id: 7, note: 'x' },
+        ],
+      })
+    );
+    expect(await failureOf(acme('/claims', { answer: Claims }))).toMatchObject({
+      code: 'UPSTREAM_UNAVAILABLE',
+      fault: 'unreadable',
+      status: 200,
+    });
+    expect(errors.mock.calls.map(([error]) => String(error))).toEqual([
+      'ProjectError: A service answered what its call does not declare: /claims/*/id must be string.',
+    ]);
+    vi.restoreAllMocks();
   });
 
   it('waits no longer than the call allows, and stops with the request', async () => {

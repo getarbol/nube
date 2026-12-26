@@ -8,11 +8,13 @@ import { isPublishedOperation, operationScopes } from '../application/manifest';
 import type { AppManifest, OperationShape } from '../application/manifest';
 import { standardErrors } from '../errors/errors';
 import type { Failure } from '../errors/errors';
+import { hasCurrentCopy } from '../http/entity-tags';
 import type { NativePaths, Transports } from '../http/routes';
 import { mcpAudience } from '../identity/admission';
 import { protectedResourceMetadata } from '../identity/oauth';
 import { refuse } from '../internal/checks';
 import { sha256Hex } from '../internal/identifiers';
+import { keepLatest } from '../internal/latest';
 import { createOpenApi } from './openapi';
 import { operationDocs } from './operation-docs';
 
@@ -49,8 +51,21 @@ export interface OAuthClientOptions {
 export interface DiscoveryOptions {
   /** The web app's OAuth client, published at `/oauth/client.json`; none by default. */
   oauthClient?: OAuthClientOptions;
-  /** `serverCard`: the MCP Server Card, on by default with MCP. `llmsTxt`: `llms.txt` and its pages, on. */
-  discovery?: { serverCard?: boolean; llmsTxt?: boolean };
+  /** The other documents, each on where it applies. */
+  discovery?: {
+    /**
+     * The MCP Server Card at `/mcp/server-card`, when the handler serves MCP.
+     *
+     * @default true
+     */
+    serverCard?: boolean;
+    /**
+     * `/llms.txt` and the pages it lists, which tell an agent how to call the API.
+     *
+     * @default true
+     */
+    llmsTxt?: boolean;
+  };
 }
 
 /** The media type of an icon, by its file extension. */
@@ -155,7 +170,7 @@ const publicDocument = (request: Request, { body, etag }: PublicText, type: stri
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers });
   }
-  if (request.headers.get('if-none-match') === etag) {
+  if (hasCurrentCopy(request, etag)) {
     return new Response(null, { status: 304, headers });
   }
   headers.set('content-type', type);
@@ -229,15 +244,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
     }
     const body = JSON.stringify(build());
     const digest = await sha256Hex(body);
-    const built: PublicText = { body, etag: `"${digest.slice(0, 32)}"` };
-    if (publicTexts.size >= CONTRACT_TEXTS_KEPT * 2) {
-      const oldest = publicTexts.keys().next().value;
-      if (oldest !== undefined) {
-        publicTexts.delete(oldest);
-      }
-    }
-    publicTexts.set(key, built);
-    return built;
+    return keepLatest(publicTexts, CONTRACT_TEXTS_KEPT * 2, key, { body, etag: `"${digest.slice(0, 32)}"` });
   };
 
   /** The service as an origin names it: what the OAuth client and the Server Card describe. */
@@ -257,16 +264,9 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
       return kept;
     }
     const text = format === 'json' ? JSON.stringify(contract(origin)) : yamlText(contract(origin));
-    if (texts.size >= CONTRACT_TEXTS_KEPT) {
-      const oldest = texts.keys().next().value;
-      if (oldest !== undefined) {
-        texts.delete(oldest);
-      }
-    }
-    texts.set(key, text);
-    return text;
+    return keepLatest(texts, CONTRACT_TEXTS_KEPT, key, text);
   };
-  /** RFC 9728 metadata of one resource at an origin: the scopes of the operations it serves, and the transports'. */
+  /** RFC 9728 metadata of one resource at an origin: the scopes of the operations it serves, the transports' and the issuer's. */
   const metadata = (
     origin: string,
     resource: string,
@@ -281,6 +281,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
       ...new Set([
         ...operations.filter(([, op]) => served(op)).flatMap(([, op]) => operationScopes(op)),
         ...extra,
+        ...(manifest.tokens.issuerScopes ?? []),
       ]),
     ],
     ...resourceDocumentation(origin),
@@ -313,7 +314,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
       return metadataDocument(protectedResourceMetadata(resource, env, manifest.title));
     }
     const describesRest = path === paths.restMetadata;
-    const local = localPath(path);
+    const local = belowBase(path);
     if (!describesRest && local !== METADATA_PATH && local !== `${METADATA_PATH}/mcp`) {
       return null;
     }
@@ -330,7 +331,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
   };
 
   /** `path` below the base path: discovery answers at the origin's root and keeps its own. */
-  const localPath = (path: string): string | null =>
+  const belowBase = (path: string): string | null =>
     path.startsWith('/.well-known/') ? path : paths.local(path);
 
   /** One of the Markdown references for agents, or null when `local` names none this Worker serves. */
@@ -363,7 +364,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
   /** One of the API's GET documents by its absolute path, at the origin the request reached. */
   const documentAt = (path: string, env: E, origin: string): Response | Failure | null => {
     const resource = resourceAt(path, env, origin);
-    const local = localPath(path);
+    const local = belowBase(path);
     if (resource || local === null) {
       return resource;
     }

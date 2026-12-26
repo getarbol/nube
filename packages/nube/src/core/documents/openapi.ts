@@ -1,8 +1,8 @@
 /**
  * An application's OpenAPI 3.1 document, as its origin serves it and as SDK generators read it: one tag per
- * group of routes, and every request body, success envelope and failure a named component, so a generated
- * client reads `createNote(body: CreateNoteBody): NoteResponse`. The `x-*` extensions carry what OpenAPI
- * cannot say: scopes, effects, limits and MCP tools.
+ * group of routes, and every request body, result and failure a named component, so a generated client reads
+ * `createNote(body: CreateNoteBody): Note`. `x-requires` and `x-access` carry what OpenAPI cannot say: the
+ * features an operation requires and the access it asks for.
  */
 import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
@@ -15,7 +15,8 @@ import { STANDARD_ERRORS } from '../errors/standard';
 import { TASK_GROUP, TASK_GROUP_DESCRIPTION } from '../execution/tasks';
 import { operationPathParameters } from '../http/paths';
 import { problemType } from '../http/problems';
-import { queryKinds } from '../http/query';
+import type { ProblemOwner } from '../http/problems';
+import { queryFields, readsSingleFields } from '../http/query';
 import { pathParameterSchemas, routeGroup } from '../http/routes';
 import type { TokenPolicy } from '../identity/admission';
 import { refuse } from '../internal/checks';
@@ -38,6 +39,9 @@ const HEADERS = {
 const headerReference = (name: keyof typeof HEADERS): { $ref: string } => ({
   $ref: `#/components/headers/${name}`,
 });
+
+/** An operation's route, as its contract states it. */
+type HttpBinding = NonNullable<OperationShape['http']>;
 
 /** Whether an object schema holds no field at all, so that `{}` is its one value. */
 const isEmptyObject = (schema: SchemaKeywords): boolean =>
@@ -76,6 +80,18 @@ const bodyWithoutPathParameters = (input: SchemaKeywords, names: ReadonlySet<str
   } as TSchema;
 };
 
+/** What an operation takes as JSON: its input as callers send it, without the fields its path carries. */
+const jsonBody = (op: OperationShape, http: HttpBinding): SchemaKeywords => {
+  const input: SchemaKeywords = wireInput(op.input);
+  const pathNames = new Set(operationPathParameters(http.path));
+  return pathNames.size ? bodyWithoutPathParameters(input, pathNames) : input;
+};
+
+/** Whether a request carries a body: a `GET` never does, nor a `DELETE` whose path carries its whole input. */
+const takesBody = (op: OperationShape, http: HttpBinding): boolean =>
+  http.body === 'bytes' ||
+  (http.method !== 'GET' && !(http.method === 'DELETE' && isEmptyObject(jsonBody(op, http))));
+
 /** An OpenAPI document as Nube writes it: JSON, with its paths, component schemas and extensions. */
 interface OpenApiDocument {
   /** The document's other fields: `openapi`, `info`, `servers` and `tags`. */
@@ -83,8 +99,8 @@ interface OpenApiDocument {
   /** The OpenAPI `paths` object: each route template, with its operation under the lowercase HTTP method. */
   paths: unknown;
   /**
-   * The OpenAPI `components` object: the named `schemas`, such as `CreateNoteBody`, `NoteResponse` and
-   * `NoteNotFoundError`, the `headers` and the `securitySchemes`.
+   * The OpenAPI `components` object: the named `schemas`, such as `CreateNoteBody`, `Note` and
+   * `NoteNotFoundProblem`, the `responses`, the `headers` and the `securitySchemes`.
    */
   components: { [key: string]: unknown; schemas: Record<string, unknown> };
 }
@@ -168,19 +184,19 @@ const checkComponentNames = (
 
 /** What the document says of one route: its text, who may call it, its input and what it answers. */
 const operationObject = (
-  { name, op, http }: { name: string; op: OperationShape; http: NonNullable<OperationShape['http']> },
+  { name, op, http }: { name: string; op: OperationShape; http: HttpBinding },
   definitions: Readonly<Record<string, ErrorDefinition>>,
   parts: SharedParts
 ): Record<string, unknown> => {
   const request = requestContract(name, op, http, parts.components);
-  const failures = failureResponses(op, 'requestBody' in request, definitions, parts);
+  const failures = failureResponses(op, definitions, parts);
   return {
     operationId: name,
     summary: op.title,
     // A route that says no more than its title documents none.
     ...(op.description ? { description: op.description } : {}),
     security: operationSecurity(op, parts.tokens),
-    // The features the organization must have enabled, named as `x-scopes` names the scopes.
+    // The features the organization must have enabled.
     ...(op.requires?.length ? { 'x-requires': [...op.requires] } : {}),
     // The access the caller must have to the resource one of the parameters or fields names.
     ...(op.access ? { 'x-access': { ...op.access } } : {}),
@@ -215,7 +231,7 @@ const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
   const components = new ComponentSchemas();
   const responses: Record<string, FailureResponse> = {};
   const parts: SharedParts = {
-    namespace: manifest.namespace,
+    application: manifest,
     tokens: manifest.tokens,
     components,
     responses,
@@ -323,6 +339,31 @@ const parameter = ({
   return { name, in: location, required, description, ...style, schema };
 };
 
+/** A file's bytes, in the form OpenAPI 3.0 gave them, which every generator still reads. */
+const BYTES = { schema: { type: 'string', format: 'binary' } };
+
+/** The media types a field that reads `Content-Type` lists; nothing for one that takes a pattern or any text. */
+const listedTypes = ({
+  anyOf,
+  enum: listed,
+  const: only,
+}: SchemaKeywords): readonly unknown[] | undefined => {
+  if (anyOf) {
+    const types = anyOf.map(listedTypes);
+    return types.includes(undefined) ? undefined : types.flat();
+  }
+  return only === undefined ? listed : [only];
+};
+
+/**
+ * An upload's body, of the media types its contract lists. The field that reads `Content-Type` stays a parameter too, which
+ * OpenAPI has tools ignore: some generators do not, and their clients ask the caller for the type.
+ */
+const byteBody = (contentType: SchemaKeywords | undefined): object => {
+  const types = (contentType && listedTypes(contentType)) ?? ['application/octet-stream'];
+  return { required: true, content: Object.fromEntries(types.map((type) => [String(type), BYTES])) };
+};
+
 /**
  * Where an operation's input travels: its path parameters, then a byte body's query and header metadata, a
  * GET's query, or a JSON body without the fields the path carries.
@@ -330,7 +371,7 @@ const parameter = ({
 const requestContract = (
   name: string,
   op: OperationShape,
-  http: NonNullable<OperationShape['http']>,
+  http: HttpBinding,
   components: ComponentSchemas
 ): object => {
   // As callers send it: a field with a default is optional.
@@ -351,46 +392,33 @@ const requestContract = (
   const properties = input.properties ?? {};
   const required = input.required ?? [];
   const fields = Object.entries(properties).filter(([field]) => !pathNames.has(field));
-  if (http.body === 'bytes') {
-    const metadataParameters = fields.map(([field, schema]) => {
-      const header = http.headers && Object.hasOwn(http.headers, field) ? http.headers[field] : undefined;
-      const metadataParameter = parameter({
+  if (readsSingleFields(http)) {
+    const query = queryFields(op);
+    const headers = http.headers ?? {};
+    const typeField = Object.keys(headers).find((field) => headers[field]?.toLowerCase() === 'content-type');
+    const fieldParameters = fields.map(([field, schema]) => {
+      const header = Object.hasOwn(headers, field) ? headers[field] : undefined;
+      return parameter({
         name: header ?? field,
         location: header ? 'header' : 'query',
         required: required.includes(field),
         schema,
+        // A list travels as one comma-separated value, `tags=a,b`, never as a repeated key; a header's always does.
+        style: !header && query.get(field)?.list ? { style: 'form', explode: false } : {},
       });
-      return metadataParameter;
     });
     return {
-      parameters: [...pathParameters, ...metadataParameters],
-      requestBody: {
-        required: true,
-        content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
-      },
+      parameters: [...pathParameters, ...fieldParameters],
+      ...(http.body === 'bytes'
+        ? { requestBody: byteBody(typeField ? properties[typeField] : undefined) }
+        : {}),
     };
   }
-  if (http.method === 'GET') {
-    const kinds = queryKinds(op);
-    const queryParameters = fields.map(([field, schema]) =>
-      parameter({
-        name: field,
-        location: 'query',
-        required: required.includes(field),
-        schema,
-        // A list travels as one comma-separated value, `tags=a,b`, never as a repeated key.
-        style: kinds.get(field) === 'list' ? { style: 'form', explode: false } : {},
-      })
-    );
-    return {
-      parameters: [...pathParameters, ...queryParameters],
-    };
-  }
-  const body = pathNames.size ? bodyWithoutPathParameters(input, pathNames) : input;
   const located = pathParameters.length ? { parameters: pathParameters } : {};
-  if (http.method === 'DELETE' && isEmptyObject(body)) {
+  if (!takesBody(op, http)) {
     return located;
   }
+  const body = jsonBody(op, http);
   // A DELETE may send no body at all, and is then its empty input: its body is required only when its
   // input requires a field the path does not carry. Any other method sends a JSON body, `{}` at least.
   const bodyRequired = http.method !== 'DELETE' || requiresField(body);
@@ -420,19 +448,29 @@ const namedSchema = (
   return components.add(`${pascalCase(name)}${suffix}`, schema);
 };
 
+/** What an operation that sends events says of them. */
+const EVENTS =
+  "With `Accept: text/event-stream`, a call that sends events answers them as Server-Sent Events: each message's data is one event, and the last event, named `result` or `error`, carries the resource or problem.";
+
+/** What an operation that declares `task` says of it: words, for a second success would be every caller's to read. */
+const LONG_CALL =
+  'With `Prefer: respond-async`, a call that outlasts a short wait answers `202` with its task, which `getOperationTask` reads at its `Location`.';
+
 /** The success response: the resource or problem, or a validated attachment's bytes and headers. */
 const successResponse = (
   name: string,
   op: OperationShape,
-  http: NonNullable<OperationShape['http']>,
+  http: HttpBinding,
   components: ComponentSchemas
 ): object => {
   const headers = { 'X-Request-Id': headerReference('RequestId') };
   if (http.response !== 'attachment') {
     const jsonResponse = {
-      description: op.events
-        ? "Successful operation. With `Accept: text/event-stream`, a call that sends events answers them as Server-Sent Events: each message's data is one event, and the last event, named `result` or `error`, carries the resource or problem."
-        : 'Successful operation.',
+      description: [
+        'Successful operation.',
+        ...(op.events ? [EVENTS] : []),
+        ...(op.task ? [LONG_CALL] : []),
+      ].join(' '),
       headers,
       content: {
         'application/json': { schema: namedSchema(name, 'Result', op.output, components) },
@@ -449,7 +487,8 @@ const successResponse = (
   }
   return {
     description: 'Successful operation.',
-    content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+    // Of any media type: the file's own is in `Content-Type`.
+    content: { '*/*': BYTES },
     headers: {
       ...headers,
       'Content-Type': { schema: { type: 'string' }, description: 'Validated attachment media type.' },
@@ -465,6 +504,7 @@ const successResponse = (
   };
 };
 
+/** The response of one status that is a failure. */
 type FailureResponse = {
   description: string;
   headers: Record<string, unknown>;
@@ -472,7 +512,7 @@ type FailureResponse = {
 };
 /** What every operation of a document writes to: its components and its failures' responses, by name. */
 interface SharedParts {
-  namespace: string;
+  application: ProblemOwner;
   tokens: DocumentedTokens;
   components: ComponentSchemas;
   responses: Record<string, FailureResponse>;
@@ -484,29 +524,23 @@ interface SharedParts {
  */
 const failureResponses = (
   op: OperationShape,
-  sendsBody: boolean,
   definitions: Readonly<Record<string, ErrorDefinition>>,
   parts: SharedParts
 ): Record<number, unknown> => {
-  const statuses = new Map<number, ErrorDefinition[]>();
-  for (const definition of Object.values(definitions)) {
-    if (documentsFailure(op, sendsBody, definition.code)) {
-      statuses.set(definition.status, [...(statuses.get(definition.status) ?? []), definition]);
-    }
-  }
-  const byStatus = Object.fromEntries(
-    [...statuses].map(([status, failures]) => [status, failureResponse(status, failures, parts)])
+  const documented = Object.values(definitions).filter(({ code }) => documentsFailure(op, code));
+  const byStatus = Map.groupBy(documented, ({ status }) => status);
+  return Object.fromEntries(
+    [...byStatus].map(([status, failures]) => [status, failureResponse(status, failures, parts)])
   );
-  return byStatus;
 };
 
 /** Whether an operation's document lists a failure, as `failureResponses` describes. */
-export const documentsFailure = (op: OperationShape, sendsBody: boolean, code: string): boolean => {
+export const documentsFailure = (op: OperationShape, code: string): boolean => {
   if (ROUTING_CODES.has(code)) {
     return false;
   }
   if (BODY_CODES.has(code)) {
-    return sendsBody;
+    return op.http !== undefined && takesBody(op, op.http);
   }
   // Only an operation that meters its calls answers that its organization has no usage left.
   if (code === STANDARD_ERRORS.usageLimitReached.code) {
@@ -519,12 +553,78 @@ export const documentsFailure = (op: OperationShape, sendsBody: boolean, code: s
   return STANDARD_CODES.has(code) || !op.errors || op.errors.includes(code);
 };
 
-/** The response of one status: the failure it answers, or one of several. */
-const failureResponse = (
-  status: number,
-  failures: ErrorDefinition[],
-  { namespace, components, responses }: SharedParts
-) => {
+/** What every problem has: the component each failure's own schema extends. */
+const PROBLEM = {
+  type: 'object',
+  description:
+    'RFC 9457 problem details. Branch on `code`; show `title` to people; `detail` tells a developer what to do next.',
+  required: ['type', 'status', 'title', 'code', 'retryable', 'requestId'],
+  properties: {
+    type: {
+      type: 'string',
+      format: 'uri',
+      description: 'Names the failure, whatever language `title` is in.',
+    },
+    title: { type: 'string', description: 'What went wrong, for people; it never contains input values.' },
+    status: { type: 'integer', minimum: 400, maximum: 599 },
+    code: { type: 'string', description: 'The failure code, stable across releases.' },
+    detail: { type: 'string', description: 'What a developer does next about this occurrence.' },
+    retryable: { type: 'boolean', description: 'Whether repeating the same request may succeed.' },
+    requestId: {
+      type: 'string',
+      format: 'uuid',
+      description: 'The id `X-Request-Id` repeats, which the service logs carry.',
+    },
+  },
+};
+
+/** The `errors` of a failure that says which fields to correct. */
+const CORRECTIONS = {
+  type: 'array',
+  maxItems: MAX_FIELD_ISSUES,
+  items: {
+    type: 'object',
+    required: ['pointer', 'detail'],
+    properties: {
+      pointer: { type: 'string', maxLength: 256 },
+      detail: { type: 'string', maxLength: 256 },
+      code: { type: 'string' },
+    },
+  },
+};
+
+/** The `features` of `FEATURE_NOT_ENABLED`. */
+const MISSING_FEATURES = {
+  type: 'array',
+  minItems: 1,
+  items: { type: 'string', maxLength: 64 },
+  description:
+    'The required features the organization has not enabled. An administrator of the organization enables them.',
+};
+
+/** The component that describes one failure: a problem with its own `type`, `status`, `code` and public data. */
+const problemSchema = (failure: ErrorDefinition, { application, components }: SharedParts) => {
+  const { code, status, dataSchema, publicData } = failure;
+  const own = {
+    type: 'object',
+    properties: {
+      type: { const: problemType(application, code) },
+      status: { const: status },
+      code: { const: code },
+      ...(correctsFields(failure) ? { errors: CORRECTIONS } : {}),
+      ...(publicData ? { data: dataSchema } : {}),
+      ...(code === STANDARD_ERRORS.featureNotEnabled.code ? { features: MISSING_FEATURES } : {}),
+    },
+    ...(publicData ? { required: ['data'] } : {}),
+  };
+  return components.add(`${pascalCase(code)}Problem`, { allOf: [components.add('Problem', PROBLEM), own] });
+};
+
+/**
+ * The response of one status. One failure is a component every operation that answers it shares; several are one of
+ * them, in the operation itself.
+ */
+const failureResponse = (status: number, failures: ErrorDefinition[], parts: SharedParts) => {
   const headers: Record<string, unknown> = { 'X-Request-Id': headerReference('RequestId') };
   if (status === 429 || failures.some((failure) => failure.retryAfter)) {
     headers['Retry-After'] = headerReference('RetryAfter');
@@ -535,82 +635,20 @@ const failureResponse = (
       description: 'Bearer challenge and resource metadata.',
     };
   }
-  const base = components.add('Problem', {
-    type: 'object',
-    description:
-      'RFC 9457 problem details. Branch on `code`; show `title` to people; `detail` tells a developer what to do next.',
-    required: ['type', 'status', 'title', 'code', 'retryable', 'requestId'],
-    properties: {
-      type: {
-        type: 'string',
-        format: 'uri',
-        description: 'Names the failure, whatever language `title` is in.',
-      },
-      title: { type: 'string', description: 'What went wrong, for people; it never contains input values.' },
-      status: { type: 'integer', minimum: 400, maximum: 599 },
-      code: { type: 'string', description: 'The failure code, stable across releases.' },
-      detail: { type: 'string', description: 'What a developer does next about this occurrence.' },
-      retryable: { type: 'boolean', description: 'Whether repeating the same request may succeed.' },
-      requestId: {
-        type: 'string',
-        format: 'uuid',
-        description: 'The id `X-Request-Id` repeats, which the service logs carry.',
-      },
-    },
-  });
-  const alternatives = failures.map((failed) => {
-    const { code, message, dataSchema, publicData } = failed;
-    const name = pascalCase(code);
-    const correction = {
-      type: 'array',
-      maxItems: MAX_FIELD_ISSUES,
-      items: {
-        type: 'object',
-        required: ['pointer', 'detail'],
-        properties: {
-          pointer: { type: 'string', maxLength: 256 },
-          detail: { type: 'string', maxLength: 256 },
-          code: { type: 'string' },
-        },
-      },
-    };
-    const missingFeatures = {
-      type: 'array',
-      minItems: 1,
-      items: { type: 'string', maxLength: 64 },
-      description:
-        'The required features the organization has not enabled. An administrator of the organization enables them.',
-    };
-    const schema = components.add(`${name}Problem`, {
-      allOf: [
-        base,
-        {
-          type: 'object',
-          properties: {
-            type: { const: problemType(namespace, code) },
-            status: { const: status },
-            code: { const: code },
-            ...(correctsFields(failed) ? { errors: correction } : {}),
-            ...(publicData ? { data: dataSchema } : {}),
-            ...(code === STANDARD_ERRORS.featureNotEnabled.code ? { features: missingFeatures } : {}),
-          },
-          ...(publicData ? { required: ['data'] } : {}),
-        },
-      ],
-    });
-    responses[name] = { description: message, headers, content: { 'application/problem+json': { schema } } };
-    return schema;
-  });
-  if (failures.length === 1 && failures[0]) {
-    const responseName = pascalCase(failures[0].code);
-    return { $ref: `#/components/responses/${responseName}` };
-  }
-  const description = failures.map((failure) => failure.message).join(' ');
-  return {
-    description,
+  const schemas = failures.map((failure) => problemSchema(failure, parts));
+  const [only, ...others] = failures;
+  const schema = others.length ? { oneOf: schemas } : schemas[0];
+  const response: FailureResponse = {
+    description: failures.map(({ message }) => message).join(' '),
     headers,
-    content: { 'application/problem+json': { schema: { oneOf: alternatives } } },
+    content: { 'application/problem+json': { schema } },
   };
+  if (!only || others.length) {
+    return response;
+  }
+  const name = pascalCase(only.code);
+  parts.responses[name] = response;
+  return { $ref: `#/components/responses/${name}` };
 };
 
 /** How a caller proves who they are, by the names gateways and generators read: each is an alternative. */
@@ -632,15 +670,22 @@ type DocumentedTokens = Pick<
 >;
 
 /**
- * Each scope that is enough, or all of them together, under each credential the operation admits: a key is of a service, so
- * one for people alone (`actorKinds: ['user']`) does not list it.
+ * Whether an operation admits a scheme of the document, by its `credentials`. One that states none admits every scheme, and
+ * a key is of a service: one for people alone (`actorKinds: ['user']`) does not list it.
  */
+const admitsScheme = ({ credentials, actorKinds }: OperationShape, name: SchemeName): boolean => {
+  if (credentials) {
+    return credentials.some((credential) => (credential === 'api_key') === (name === 'apiKey'));
+  }
+  return name !== 'apiKey' || !actorKinds || actorKinds.includes('service');
+};
+
+/** Each scope that is enough, or all of them together, under each credential the operation admits. */
 const operationSecurity = (op: OperationShape, tokens: DocumentedTokens) => {
   const scopes = [...operationScopes(op)];
   const alternatives = op.scopeMatch === 'all' || !scopes.length ? [scopes] : scopes.map((scope) => [scope]);
-  const admitted = schemeNames(tokens);
-  const isForPeople = op.actorKinds !== undefined && !op.actorKinds.includes('service');
-  const names = isForPeople && admitted.length > 1 ? admitted.filter((name) => name !== 'apiKey') : admitted;
+  const schemes = schemeNames(tokens);
+  const names = schemes.length > 1 ? schemes.filter((name) => admitsScheme(op, name)) : schemes;
   return alternatives.flatMap((group) => names.map((name) => ({ [name]: group })));
 };
 

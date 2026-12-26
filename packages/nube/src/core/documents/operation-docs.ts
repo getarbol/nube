@@ -1,6 +1,9 @@
+/** The Markdown an agent or a person reads of the public operations: `llms.txt` and a page for each of them. */
 import { isPublishedOperation, operationScopes } from '../application/manifest';
 import type { AppManifest, OperationShape } from '../application/manifest';
 import { translations } from '../http/problems';
+import { usableCredentials } from '../identity/principal';
+import type { Credential } from '../identity/principal';
 import { wireInput } from '../schemas/input';
 import { documentsFailure } from './openapi';
 
@@ -12,17 +15,50 @@ interface DocumentedError {
   operations: string[];
 }
 
-/** What a caller needs to run an operation: its scopes, and the features its organization must have enabled. */
+/** A caller of one kind, in words: the one who holds an API key, and everybody an operation for that kind alone admits. */
+const KINDS = {
+  user: { holder: 'a person', everybody: 'a person or an application that a person allowed' },
+  service: { holder: 'a service', everybody: 'a service that acts for itself' },
+} as const;
+
+/**
+ * Who may call beside what the scopes say, when the contract states it, and nothing for one that admits everybody. In words:
+ * whoever reads a page knows neither the names of a contract nor why a call with the right scopes was refused.
+ */
+const callersOf = (operation: OperationShape): string => {
+  const { actorKinds, credentials } = operation;
+  // Both kinds are everybody.
+  const kind = actorKinds?.length === 1 ? actorKinds[0] : undefined;
+  if (!credentials) {
+    return kind ? KINDS[kind].everybody : '';
+  }
+  const words: Record<Credential, string> = {
+    session: "a person signed in to this service's own app",
+    consent: 'an application that a person allowed',
+    machine: 'a service with a token of its own',
+    api_key: `${kind ? KINDS[kind].holder : 'a caller'} with an API key`,
+  };
+  return usableCredentials(operation)
+    .map((credential) => words[credential])
+    .join(' or ');
+};
+
+/** What a caller needs to run an operation: its scopes, the features its organization has enabled, and who it has to be. */
 const requirementsOf = (operation: OperationShape) => {
   const scopes = operationScopes(operation).join(operation.scopeMatch === 'all' ? ' and ' : ' or ');
   const features = operation.requires?.join(' and ') ?? '';
-  return { grants: scopes || 'Authenticated caller', features };
+  return { grants: scopes || 'Authenticated caller', features, callers: callersOf(operation) };
 };
 
 /** The page of one operation: its route, what it requires, its schemas and the errors it may answer. */
 const operationPage = (operation: OperationShape, route: string, errorCodes: readonly string[]): string => {
-  const { grants, features } = requirementsOf(operation);
+  const { grants, features, callers } = requirementsOf(operation);
   const { access } = operation;
+  const callerLines = [
+    'Caller required',
+    `Only ${callers}. Any other is answered FORBIDDEN, whatever its scopes.`,
+    '',
+  ];
   const accessLines = access
     ? [
         'Access required',
@@ -45,6 +81,7 @@ const operationPage = (operation: OperationShape, route: string, errorCodes: rea
     'Permissions required',
     grants,
     '',
+    ...(callers ? callerLines : []),
     ...accessLines,
     ...(features ? featureLines : []),
     '## Input',
@@ -86,12 +123,13 @@ export const operationDocs = <E, C, O extends Record<string, OperationShape>>(
       continue;
     }
     const path = `/operations/${name}.md`;
-    const { grants, features } = requirementsOf(operation);
-    permissions.push(`| ${name} | ${grants}${features && `; features ${features}`} |`);
-    index.push(
-      `- [${name}](${base}${path}) — ${operation.description}${features && ` Requires the features ${features}.`}`
+    const { grants, features, callers } = requirementsOf(operation);
+    permissions.push(
+      `| ${name} | ${grants}${features && `; features ${features}`}${callers && `; only ${callers}`} |`
     );
-    const answered = errors.filter(({ code }) => documentsFailure(operation, http.method !== 'GET', code));
+    const needs = `${features && ` Requires the features ${features}.`}${callers && ` Only ${callers} may call it.`}`;
+    index.push(`- [${name}](${base}${path}) — ${operation.description}${needs}`);
+    const answered = errors.filter(({ code }) => documentsFailure(operation, code));
     for (const documented of answered) {
       documented.operations.push(name);
     }

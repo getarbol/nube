@@ -238,6 +238,20 @@ describe('prepareProject', () => {
     expect(generated(plain, 'http.ts')).not.toContain('mcp');
   });
 
+  it('serves the skills of a bucket, alone or beside what mcp/ holds', () => {
+    const root = notesProject();
+    const project = options();
+    const withBucket = {
+      ...project,
+      application: { ...project.application, mcp: { skillsBucket: 'SKILLS' } },
+    };
+    expect(prepareProject(root, 'production', withBucket).mcp).toBe(true);
+    expect(generated(root, 'config.ts')).toContain('"skillsBucket"');
+    write(root, 'mcp/instructions.md', 'Use the notes tools.\n');
+    prepareProject(root, 'production', withBucket);
+    expect(generated(root, 'base.ts')).toContain('mcp: { ...mcp, ...application.mcp }');
+  });
+
   it('joins meter.ts to the application and types the features it lists', () => {
     const root = notesProject();
     write(
@@ -416,6 +430,14 @@ describe('prepareProject', () => {
     expect(() => prepareProject(linkedFile, 'production', options())).toThrow(/symlink/);
   });
 
+  it('names the files of two routes that match one path, and says what to rename', () => {
+    const root = notesProject();
+    write(root, 'routes/v1/$collection/archive.get.ts', route('Read what is archived.'));
+    expect(() => prepareProject(root, 'production', options())).toThrow(
+      'routes/v1/$collection/archive.get.ts (GET /v1/{collection}/archive) and routes/v1/notes/[noteId].get.ts (GET /v1/notes/{noteId}) both match /v1/notes/archive, so nothing says which one answers. Rename one: two routes differ in their length, or in a segment that both write.'
+    );
+  });
+
   it('keeps the previous output when a later prepare is refused', () => {
     const root = notesProject();
     prepareProject(root, 'production', options());
@@ -481,6 +503,24 @@ describe('nube gen route', () => {
     expect([readFileSync(join(root, 'lib/task-lists.ts'), 'utf-8'), ...texts].join('\n')).toMatchSnapshot();
   });
 
+  it('writes the schema of a resource as the formatter does, whatever the length of its name', () => {
+    const root = temporaryDirectory();
+    write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
+    generateRoute(root, 'get', '/v1/notes');
+    generateRoute(root, 'get', '/v1/appointment-reminders');
+    expect(readFileSync(join(root, 'lib/notes.ts'), 'utf-8')).toContain(
+      "export const Note = t.Object({ id: NoteId.schema, object: NoteId.object }, { $id: 'Note' });\n"
+    );
+    expect(readFileSync(join(root, 'lib/appointment-reminders.ts'), 'utf-8')).toContain(
+      [
+        'export const AppointmentReminder = t.Object(',
+        '  { id: AppointmentReminderId.schema, object: AppointmentReminderId.object },',
+        "  { $id: 'AppointmentReminder' }",
+        ');\n',
+      ].join('\n')
+    );
+  });
+
   it("leaves alone a module of lib/ that is not the resource's, and a path about none", () => {
     const root = temporaryDirectory();
     write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
@@ -515,6 +555,14 @@ describe.skipIf(!built)('scaffold', () => {
     );
     expect(generated(root, 'worker.ts')).not.toMatch(/\bGatewayService\b|\bexport\b[^\n]*\bService\b/);
     expect(prepareProject(root, 'production', options()).changed).toBe(false);
+  });
+
+  it('gives a route generated in a new project the schema of the one it came with', () => {
+    const root = join(temporaryDirectory(), 'notes');
+    scaffold(root, 'notes', { web: false, monorepo: false });
+    const { file, resource } = generateRoute(root, 'post', '/v1/greetings');
+    expect(resource).toBeUndefined();
+    expect(readFileSync(file, 'utf-8')).toContain("import { Greeting } from '#lib/greetings';");
   });
 
   it('never overwrites an existing directory, and takes only a kebab-case name', () => {

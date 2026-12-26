@@ -7,10 +7,9 @@ import type { TSchema } from 'typebox';
 import { isRecord } from '../internal/checks';
 import {
   canonical,
-  JSON_TYPES,
   localDefinition,
-  patternError,
   refersOutside,
+  schemasIn,
   standaloneSchema,
   walkSchema,
 } from '../schemas/bundle';
@@ -32,18 +31,8 @@ export interface ToolInputFault {
 
 /** The names the Anthropic API takes for a field of a tool input. */
 const FIELD_NAME = /^[a-zA-Z0-9_.-]{1,64}$/;
-/** The keywords that hold schemas by name, which a listing rewrites one by one. */
-const SCHEMA_MAPS = ['properties', 'patternProperties', '$defs'] as const;
-/** The keywords that hold one schema or a list of them. */
-const SCHEMA_SLOTS = ['anyOf', 'oneOf', 'allOf', 'items', 'additionalProperties', 'not'] as const;
 /** The keywords that say what a value is; a schema with none of them admits anything. */
 const SHAPES = ['type', 'enum', 'const', '$ref', 'anyOf', 'oneOf', 'allOf', 'not'] as const;
-/** What to write in place of a type JSON has no value for. */
-const TYPE_FIXES: Readonly<Record<string, string>> = {
-  bigint: 't.String({ pattern: "^-?[0-9]+$" }) and convert it in the handler, or t.Integer()',
-  undefined: 't.Optional(…) on the field, which leaves it out',
-  void: 't.Optional(…) on the field, which leaves it out',
-};
 
 /** Each operation input's listing, built once: an application's operations never change. */
 const listings = new WeakMap<TSchema, ToolInputSchema>();
@@ -92,27 +81,8 @@ const listedNode = (node: JsonSchema): JsonSchema => {
 };
 
 /** A copy of a schema with every schema below it, and then itself, as hosts read it best. */
-const listed = (schema: unknown): unknown => {
-  if (!isRecord(schema)) {
-    return schema;
-  }
-  const copy: JsonSchema = { ...schema };
-  for (const key of SCHEMA_MAPS) {
-    const children = schema[key];
-    if (isRecord(children)) {
-      copy[key] = Object.fromEntries(Object.entries(children).map(([name, child]) => [name, listed(child)]));
-    }
-  }
-  for (const key of SCHEMA_SLOTS) {
-    const children = schema[key];
-    if (Array.isArray(children)) {
-      copy[key] = children.map(listed);
-    } else if (isRecord(children)) {
-      copy[key] = listed(children);
-    }
-  }
-  return listedNode(copy);
-};
+const listed = (schema: unknown): unknown =>
+  isRecord(schema) ? listedNode({ ...schema, ...schemasIn(schema, listed) }) : schema;
 
 /** One field of a listed union: the one schema every member that declares it gives it, or each as a choice. */
 const fieldChoices = (schemas: readonly JsonSchema[]): JsonSchema => {
@@ -126,25 +96,20 @@ const fields = (member: JsonSchema): Record<string, JsonSchema> =>
   (member.properties ?? {}) as Record<string, JsonSchema>;
 
 /**
- * A union of objects as one object: every member's fields and key patterns, a field required when every
- * member requires it, and a field the members declare differently as their choices.
+ * A union of objects as one object: every member's fields, a field required when every member requires it, and a field
+ * the members declare differently as their choices. A member that is a map says what any other key holds.
  */
 const mergedMembers = (root: JsonSchema, members: readonly JsonSchema[]): JsonSchema => {
   const names = [...new Set(members.flatMap((member) => Object.keys(fields(member))))];
-  // A record member admits keys by pattern: its patterns join the listing, as its fields would.
-  const patterns = new Map<string, JsonSchema[]>();
-  for (const member of members) {
-    for (const [pattern, keys] of Object.entries(
-      (member.patternProperties ?? {}) as Record<string, JsonSchema>
-    )) {
-      const declared = patterns.get(pattern) ?? [];
-      declared.push(keys);
-      patterns.set(pattern, declared);
-    }
-  }
   const required = names.filter((name) =>
     members.every((member) => Array.isArray(member.required) && member.required.includes(name))
   );
+  const others = members.flatMap(({ patternProperties, additionalProperties }) =>
+    [...Object.values(isRecord(patternProperties) ? patternProperties : {}), additionalProperties].filter(
+      isRecord
+    )
+  );
+  const isClosed = members.every((member) => member.additionalProperties === false);
   const merged: JsonSchema = {
     type: 'object',
     ...root,
@@ -156,17 +121,9 @@ const mergedMembers = (root: JsonSchema, members: readonly JsonSchema[]): JsonSc
         ),
       ])
     ),
-    ...(patterns.size
-      ? {
-          patternProperties: Object.fromEntries(
-            [...patterns].map(([pattern, schemas]) => [pattern, fieldChoices(schemas)])
-          ),
-        }
-      : {}),
     ...(required.length ? { required } : {}),
-    ...(members.every((member) => member.additionalProperties === false)
-      ? { additionalProperties: false }
-      : {}),
+    ...(isClosed ? { additionalProperties: false } : {}),
+    ...(others.length ? { additionalProperties: fieldChoices(others) } : {}),
   };
   return merged;
 };
@@ -203,19 +160,6 @@ export const toolInputSchema = (input: TSchema): ToolInputSchema => {
   return listing;
 };
 
-/** How a fault names a type no JSON value has, and what to write for it. */
-const foreignType = (path: string, types: readonly unknown[]): ToolInputFault => {
-  const [first] = types;
-  const typeList = types.map((type) => JSON.stringify(type)).join(', ');
-  const fix =
-    TYPE_FIXES[String(first)] ?? 'a string, number, integer, boolean, array or object the handler converts';
-  return {
-    path,
-    problem: `the type ${typeList}, which JSON has no value for: MCP requires a valid JSON Schema and the Anthropic API checks it`,
-    fix,
-  };
-};
-
 /** A field that says nothing about its value. */
 const untyped = (path: string): ToolInputFault => ({
   path,
@@ -243,11 +187,8 @@ export const toolInputFaults = (listing: JsonSchema): ToolInputFault[] => {
     if (!isRecord(node)) {
       return;
     }
-    const types = [node.type].flat().filter((type) => type !== undefined);
-    const foreign = types.filter((type) => !JSON_TYPES.has(type));
-    if (foreign.length) {
-      faults.push(foreignType(path, foreign));
-    } else if (!SHAPES.some((keyword) => keyword in node)) {
+    const types = new Set([node.type].flat());
+    if (!SHAPES.some((keyword) => keyword in node)) {
       faults.push(untyped(path));
     }
     if (refersOutside(node, listing)) {
@@ -257,26 +198,17 @@ export const toolInputFaults = (listing: JsonSchema): ToolInputFault[] => {
         fix: 'the schema itself, or a t.Cyclic definition, which lists under $defs',
       });
     }
-    if (types.includes('array') && (Array.isArray(node.items) || node.prefixItems !== undefined)) {
+    if (types.has('array') && (Array.isArray(node.items) || node.prefixItems !== undefined)) {
       faults.push({
         path,
-        problem:
-          'a tuple, a list with a schema for each position, in a form JSON Schema 2020-12 dropped: the Anthropic and OpenAI APIs refuse it',
+        problem: 'a tuple, a list with a schema for each position: the Anthropic and OpenAI APIs refuse it',
         fix: 'an object with a named field for each position, or t.Array(item, { minItems, maxItems })',
       });
-    } else if (types.includes('array') && node.items === undefined) {
+    } else if (types.has('array') && node.items === undefined) {
       faults.push({
         path,
         problem: 'an array that does not say what its items are: OpenAI and Gemini refuse it',
         fix: 't.Array(item) with the schema of one item',
-      });
-    }
-    const invalid = patternError(node.pattern);
-    if (invalid !== undefined) {
-      faults.push({
-        path,
-        problem: `a pattern that is no regular expression (${invalid}): the Anthropic API refuses it`,
-        fix: 'a pattern new RegExp(pattern, "u") accepts',
       });
     }
     const misnamed = Object.keys(isRecord(node.properties) ? node.properties : {}).filter(

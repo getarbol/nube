@@ -22,7 +22,7 @@ export interface Attachment {
    */
   byteLength: number;
 }
-/** The output of an operation that answers with a file (`http.response: 'attachment'`). */
+/** The output of a route that answers a file: `output: Attachment`. */
 export const Attachment = Type.Unsafe<Attachment>(
   // Its kind is hidden, as TypeBox keeps its own: it names the schema to Nube, never to a document.
   Memory.Update(

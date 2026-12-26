@@ -3,6 +3,7 @@ import { expect, it } from 'vite-plus/test';
 
 import { t } from '../../src';
 import type { OperationShape } from '../../src/core/application/manifest';
+import { withTaskOperations } from '../../src/core/execution/tasks';
 import { namesIn, undescribed } from '../../src/tooling/project-check';
 
 it('finds a private name in the prose, the values and the fields of a contract', () => {
@@ -32,7 +33,18 @@ it('asks for the description of every field, unless the operation says that they
     'describe input.query, output.note.id. A contract whose texts must not change states undescribedFields: true.'
   );
   expect(undescribed({ ...contract, undescribedFields: true })).toBeUndefined();
-  expect(undescribed({ ...contract, undescribedFields: true, description: ' ' })).toBe(
-    'describe the operation.'
+  const events = t.Object({ step: t.String() });
+  expect(undescribed({ ...contract, events })).toMatch(
+    /^describe input.query, output.note.id, events.step\./
   );
+});
+
+it('finds every field described in the task routes, which a project cannot describe itself', () => {
+  const exportNotes = { scope: 'notes:notes:write', task: true } as unknown as OperationShape;
+  const operations: Record<string, OperationShape> = withTaskOperations({ exportNotes }, 'notes');
+  const { getOperationTask, cancelOperationTask } = operations;
+  expect([getOperationTask, cancelOperationTask].map((task) => task && undescribed(task))).toEqual([
+    undefined,
+    undefined,
+  ]);
 });

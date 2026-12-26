@@ -42,14 +42,17 @@ const DIGITS = new Int8Array(128).fill(-1);
 for (const [value, character] of [...ALPHABET].entries()) {
   DIGITS[character.charCodeAt(0)] = value;
 }
+/** The digits of a UUID. */
 const HEX = '0123456789abcdef';
 /** A valid prefix, as the specification states it, without the empty one. */
 const PREFIX = /^[a-z](?:[a-z_]{0,61}[a-z])?$/u;
+/** A valid suffix: 26 characters, the first up to 7, since they encode 128 bits. */
 const SUFFIX = /^[0-7][0-9a-hjkmnp-tv-z]{25}$/u;
 
 /** Random words drawn in batches: one call to the platform for every 256 ids. */
 const words = new Uint32Array(512);
 let drawn = words.length;
+/** The next random word, from a new batch when the last one is spent. */
 const randomWord = (): number => {
   if (drawn === words.length) {
     crypto.getRandomValues(words);
@@ -138,6 +141,7 @@ export const timeOrderedUuid = (): string => suffixToUuid(newSuffix());
  * One kind of id, named by its prefix: lowercase letters and inner underscores, at most 63 characters, such as
  * `note` or `invoice_line`. Define each kind once, beside the resource it names.
  *
+ * @see [docs/guides/ids.md](https://github.com/getarbol/nube/blob/main/docs/guides/ids.md)
  * @example
  * export const NoteId = defineId('note');
  * const id = NoteId.create(); // 'note_01jfw8c3zqe5s9t0hbg2mz8x4k'

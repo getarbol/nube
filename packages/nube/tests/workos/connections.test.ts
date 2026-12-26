@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { OperationError } from '../../src';
 import { t } from '../../src/schemas';
+import { pageOf } from '../../src/testing/workos';
 import { workosConnections, workosLogins } from '../../src/workos';
 
 const ACME = 'org_ACME';
@@ -28,7 +29,7 @@ const connected = (id: string, externalId: string, changes: object = {}) => ({
   ...changes,
 });
 /** What WorkOS holds, and every path it was asked. */
-let resources: object[];
+let resources: ReturnType<typeof connected>[];
 let vault: Map<string, object>;
 let asked: URL[];
 /** The statuses it answers instead, in order. */
@@ -46,9 +47,9 @@ const seal = async (key: string, username: string, changes: object = {}) => {
 
 const answerAt = (url: URL): Response => {
   if (url.pathname === '/authorization/resources') {
-    const start = Number(url.searchParams.get('after') ?? 0);
-    const after = start + 2 < resources.length ? String(start + 2) : null;
-    return Response.json({ data: resources.slice(start, start + 2), list_metadata: { after } });
+    const query = new URLSearchParams(url.searchParams);
+    query.set('limit', '2');
+    return Response.json(pageOf(resources, query));
   }
   const stored = vault.get(decodeURIComponent(url.pathname.replace('/vault/v1/kv/name/', '')));
   return stored ? Response.json(stored) : new Response(null, { status: 404 });
@@ -68,6 +69,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -98,12 +100,12 @@ describe('workosConnections', () => {
   it('lists what the organization has at this provider, page by page, and nothing else', async () => {
     resources = [
       connected('resource_1', 'acme'),
-      connected('resource_2', 'acme.0123456789abcdef'),
       connected('resource_3', 'acme-billing'),
       connected('resource_4', 'acme', { organization_id: 'org_OTHER' }),
       connected('resource_5', 'acme', { resource_type_slug: 'project' }),
       connected('resource_6', 'other'),
       connected('not an id', 'acme'),
+      connected('resource_2', 'acme.0123456789abcdef'),
     ];
     const found = await connections.of(env, ACME).list();
     expect(found.map(({ id, key }) => [id, key])).toEqual([
@@ -114,6 +116,7 @@ describe('workosConnections', () => {
     expect(Object.fromEntries(asked[0]?.searchParams ?? [])).toEqual({
       organization_id: ACME,
       resource_type_slug: 'integration',
+      order: 'desc',
       limit: '100',
     });
   });
@@ -158,17 +161,23 @@ describe('workosConnections', () => {
   });
 
   it('asks again what WorkOS did not answer, and never reads an outage as nothing connected', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     failures = [503, 429];
     const answered = connections.of(env, ACME).list();
     await vi.runAllTimersAsync();
     expect(await answered).toHaveLength(1);
-    failures = [503, 500, 503];
+    expect(logged).not.toHaveBeenCalled();
+    failures = [503, 500, 401];
     asked = [];
     const failed = refusal(connections.of(env, ACME).choose(undefined, errors));
     await vi.runAllTimersAsync();
     expect(await failed).toBeInstanceOf(OperationError);
     expect(await failed).toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
     expect(asked).toHaveLength(3);
+    // Its caller learns only that a service is unavailable: the log says which, and what to look at.
+    expect(logged.mock.calls.map(String)).toEqual([
+      'ProjectError: api.workos.com answered 401. Check the credential this Worker sends it.',
+    ]);
   });
 });
 

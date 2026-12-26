@@ -4,7 +4,7 @@
 import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { clientFor } from '../../src/client';
+import { clientOf } from '../../src/client';
 
 const greetings = Array.from({ length: 5 }, (_, index) => ({ id: `greeting_${5 - index}` }));
 
@@ -44,14 +44,13 @@ describe('infiniteQueryOptions', () => {
   it('asks each next page after the last id and stops when hasMore is false', async () => {
     const asked: URLSearchParams[] = [];
     const queryClient = new QueryClient();
-    // oxlint-disable-next-line typescript/no-explicit-any -- the test stands in for an application's generated types.
-    const api = clientFor<any>()(contract, {
+    const api = clientOf<{
+      greetings: { list: { infiniteQueryOptions: (input: { limit: number }) => never } };
+    }>(contract, {
       origin: 'https://service.test',
       getAccessToken: () => Promise.resolve('token'),
       fetch: listService(asked),
-    }) as unknown as {
-      greetings: { list: { infiniteQueryOptions: (input: { limit: number }) => never } };
-    };
+    });
     const observer = new InfiniteQueryObserver(
       queryClient,
       api.greetings.list.infiniteQueryOptions({ limit: 2 })
@@ -80,8 +79,7 @@ it('gives the fields to correct of any error that lists them', async () => {
     title: 'Not complete.',
     retryable: false,
   };
-  // oxlint-disable-next-line typescript/no-explicit-any -- the test stands in for an application's generated types.
-  const api = clientFor<any>()(
+  const api = clientOf<{ greetings: { list: (input: object) => Promise<unknown> } }>(
     { ...contract, problems: { GREETING_INCOMPLETE: problem } },
     {
       origin: 'https://service.test',
@@ -96,7 +94,7 @@ it('gives the fields to correct of any error that lists them', async () => {
           { status: 422, headers: { 'content-type': 'application/problem+json' } }
         ),
     }
-  ) as unknown as { greetings: { list: (input: object) => Promise<unknown> } };
+  );
   await expect(api.greetings.list({})).rejects.toMatchObject({
     code: 'GREETING_INCOMPLETE',
     issues: [{ path: ['text'], pointer: '/text', detail: 'Write one.', code: 'REQUIRED' }],
@@ -113,8 +111,7 @@ describe('a read that fails', () => {
       title: 'Not now.',
       retryable: status === 503,
     };
-    // oxlint-disable-next-line typescript/no-explicit-any -- the test stands in for an application's generated types.
-    const api = clientFor<any>()(
+    const api = clientOf<{ greetings: { list: { queryOptions: (input: object) => never } } }>(
       { ...contract, problems: { [code]: problem } },
       {
         origin: 'https://service.test',
@@ -127,7 +124,7 @@ describe('a read that fails', () => {
           );
         },
       }
-    ) as unknown as { greetings: { list: { queryOptions: (input: object) => never } } };
+    );
     const options = { ...(api.greetings.list.queryOptions({}) as object), retryDelay: 0 } as never;
     await new QueryClient().fetchQuery(options).catch(() => undefined);
     return asked;

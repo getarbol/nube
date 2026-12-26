@@ -5,6 +5,7 @@
 import { Type } from 'typebox';
 import { describe, expect, it } from 'vite-plus/test';
 
+import { schemaOf } from '../../src/core/schemas/contract';
 import { checkToolInput, toolInputFaults, toolInputSchema } from '../../src/core/tools/input';
 import { withDefault, t } from '../../src/schemas';
 
@@ -36,13 +37,39 @@ describe('MCP tool inputs', () => {
     });
   });
 
+  it('lists a map by what each of its keys holds, which hosts read, and the pattern of its keys apart', () => {
+    const Counts = t.Record(t.String(), t.Integer(), { description: 'How many of each.' });
+    const Labels = t.Record(t.String({ pattern: '^[a-z]+$' }), t.String());
+    const labels = {
+      type: 'object',
+      properties: {},
+      propertyNames: { type: 'string', pattern: '^[a-z]+$' },
+      additionalProperties: { type: 'string' },
+    };
+    const listing = toolInputSchema(schemaOf({ counts: Counts, labels: Labels }));
+    expect(listing.properties).toStrictEqual({
+      counts: {
+        type: 'object',
+        properties: {},
+        additionalProperties: { type: 'integer' },
+        description: 'How many of each.',
+      },
+      labels,
+    });
+    expect(toolInputFaults(listing)).toStrictEqual([]);
+    const merged = toolInputSchema(schemaOf(t.Union([t.Object({ id: t.String() }), Labels])));
+    expect(merged).toStrictEqual({
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      additionalProperties: { type: 'string' },
+    });
+  });
+
   it('refuses what hosts refuse, each at its field', () => {
     const input = strict({
       anything: t.Unknown(),
-      total: Type.Unsafe<bigint>({ type: 'bigint' }),
       author: Type.Unsafe<string>({ $ref: 'https://schemas.example.test/author.json' }),
       pair: t.Tuple([t.String(), t.Number()]),
-      code: t.String({ pattern: '[' }),
       'given name': t.String(),
       tags: t.Array(t.Unknown()),
     });
@@ -50,10 +77,8 @@ describe('MCP tool inputs', () => {
     expect(paths).toStrictEqual([
       'input.given name',
       'input.anything',
-      'input.total',
       'input.author',
       'input.pair',
-      'input.code',
       'input.tags[]',
     ]);
   });

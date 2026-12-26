@@ -1,0 +1,16 @@
+import { defineId, t } from '@arbol-ai/nube';
+import type { Static } from '@arbol-ai/nube';
+
+/** Ids such as greeting_01jfw8c3zqe5s9t0hbg2mz8x4k, which sort by when they were made. */
+export const GreetingId = defineId('greeting');
+
+/** What every route and tool about greetings answers. Add its fields here, each with a description. */
+export const Greeting = t.Object(
+  {
+    id: GreetingId.schema,
+    object: GreetingId.object,
+    message: t.String({ description: 'The greeting to display.' }),
+  },
+  { $id: 'Greeting' }
+);
+export type Greeting = Static<typeof Greeting>;

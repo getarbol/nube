@@ -153,7 +153,19 @@ describe('senders with a signature of their own', () => {
 describe('webhook POST pages', () => {
   const payload = '{"note":"✓"}\n';
   const env = { secret: secretOf('the-current-secret') };
-  const context = {} as RouteContext;
+  const context = { requestId: 'request_1' } as RouteContext;
+  const lines: string[] = [];
+  beforeEach(() => {
+    lines.length = 0;
+    vi.spyOn(console, 'warn').mockImplementation((line: string) => {
+      lines.push(line);
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  /** The reasons the log gives, one for each delivery refused. */
+  const reasons = () => lines.map((line) => (JSON.parse(line) as { reason: string }).reason);
   const signed = (id = 'delivery_1') => signStandardWebhook({ id, payload, secret: env.secret });
   const request = (headers: HeadersInit, body: BodyInit = payload) =>
     new Request('https://notes.example.test/hook', { method: 'POST', headers, body });
@@ -170,6 +182,12 @@ describe('webhook POST pages', () => {
     expect(await statusOf(request(signed(), '{'))).toBe(401);
     expect(await statusOf(request({ ...signed(), 'webhook-id': 'delivery_2' }))).toBe(401);
     expect(onDelivery).not.toHaveBeenCalled();
+    expect(JSON.parse(lines[0] ?? '')).toEqual({
+      event: 'nube.webhook.rejected',
+      requestId: 'request_1',
+      reason: 'missing',
+    });
+    expect(reasons()).toEqual(['missing', 'mismatch', 'mismatch', 'mismatch']);
     const answer = await receive(request(signed()), env, context);
     expect(await answer.json()).toEqual({ note: '✓' });
     expect(onDelivery).toHaveBeenCalledTimes(1);
@@ -185,6 +203,7 @@ describe('webhook POST pages', () => {
     expect(await answer.json()).toEqual({ id: 'delivery_1', text: payload });
     expect((await receive(request(signed(), 'a'.repeat(65)), env, context)).status).toBe(413);
     expect((await receive(new Request('https://notes.example.test/hook'), env, context)).status).toBe(405);
+    expect(reasons()).toEqual(['too_large']);
   });
 
   it('checks a sender of another scheme and the event it says, dropping what the event does not name', async () => {
@@ -196,16 +215,23 @@ describe('webhook POST pages', () => {
     });
     const send = async (text: string) =>
       await receive(request({ 'x-signature': await hmacOf('shared', text) }, text), undefined, context);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await (await send('{"note":"a","extra":1}')).json()).toEqual({ event: { note: 'a' } });
     expect((await send('{"note":1}')).status).toBe(400);
     expect((await send('not JSON')).status).toBe(400);
     expect((await receive(request({ 'x-signature': '00' }), undefined, context)).status).toBe(401);
+    expect(reasons()).toEqual(['event', 'event', 'mismatch']);
+    // The sender is who it says, so an event refused is the project's to correct: its log says what.
+    expect(errors.mock.calls.map(([error]) => String(error))).toEqual([
+      'ProjectError: A webhook was sent what its event does not declare: /note must be string.',
+      'ProjectError: A webhook was sent what its event does not declare: the whole value must be object.',
+    ]);
   });
 
   it('throws without a signing secret: the deployment is wrong, not the sender', async () => {
     const receive = webhook<typeof env>({ secret: () => [], handle: () => new Response(null) });
     await expect(receive(request(signed()), env, context)).rejects.toThrow(
-      'Configure a webhook signing secret.'
+      'A webhook answered no signing secret: check the binding that holds it.'
     );
   });
 });

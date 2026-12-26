@@ -34,7 +34,9 @@ three before your first change.
 
 | Change | Where | Test beside |
 | --- | --- | --- |
-| A rule every operation keeps | `src/core/application/define-app.ts` (`checkOperation`) | `tests/` for that surface |
+| A rule every operation keeps | `src/core/application/operation-rules.ts` (`checkOperation`) | `tests/core/operation-rules.test.ts` |
+| What a field of a contract, of `nube.config.ts` or of an error takes | its table (`operationFields`, `configurationFields`, `DEFINITION`), whose descriptions end the refusal | the rules' tests |
+| What a schema may say: its rules, formats and defaults | `src/core/schemas/rules.ts` | `tests/core/schema-rules.test.ts` |
 | What an MCP tool lists or refuses | `src/core/tools/`, `src/mcp/server.ts` | `tests/mcp/` |
 | HTTP routing, query parsing, problem details | `src/core/http/` | `tests/http/` |
 | Running an operation | `src/core/execution/execution.ts` | the surface's tests |
@@ -42,6 +44,7 @@ three before your first change.
 | Tokens and scopes | `src/core/identity/` | `tests/core/scopes.test.ts`, `tests/http/` |
 | Features and `requires` | `src/core/execution/features.ts`, `src/mcp/server.ts` | `tests/core/features.test.ts` |
 | A root module (`auth.ts`, `features.ts`, `meter.ts`, …) | `src/config/plugins.ts` (`ROOT_MODULE`), `src/tooling/prepare/index.ts` | `tests/tooling/generator.test.ts` |
+| How people sign in to a web app | `src/react/`, the same for every provider; a provider is a `SessionProvider` in `src/<provider>/react.ts` | `tests/react/`, `tests/<provider>/`, then a browser |
 | An optional capability | a new `src/<entry>/`, an `exports` entry in `packages/nube/package.json`, `docs/reference/exports.md` | `tests/core/<entry>.test.ts` |
 | What a file of `workflows/`, `queues/`, … gives the Worker | `src/config/file-bindings.ts`, `src/tooling/prepare/` | `tests/config/file-bindings.test.ts` |
 | `nube prepare`, `nube check`, `nube gen` and `nube init` | `src/tooling/` | `tests/tooling/` |
@@ -89,6 +92,29 @@ The MCP guide covers this under "Answer what an agent can use".
   `<namespace>:<resource>:<action>`.
 - Comments say what a thing is and why, in full sentences. Names describe the domain, never
   `data`, `info`, `item` or `handle`.
+
+## Write the words an editor shows
+
+A person and their agent read them on hover and while they write, more often than any guide. They belong to every name a
+project imports and to every field it writes or reads, those of what `nube prepare` generates included:
+
+- **A comment**, one sentence, with what the type does not say: what happens without it, its unit, who decides. None that
+  repeats the name, and none for a field or a parameter that no project sees.
+- **On the parameter itself** when a project calls the function with two or more positional ones:
+  `(/** The kind of id, such as \`note\`. */ prefix: string)`. During the call an editor shows no `@param`, since our
+  functions are `const`. The package has no `@param`, `@returns` or `@throws`, and an overload has words once.
+- **`@default`** when the default is a value, `@default 15_000`. When leaving it out means a behavior, a sentence.
+- **`@example`** on each `define*` and on what a project calls with a contract or options. It compiles.
+- **`@see`**, one, on each of those, to its guide:
+  `@see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md)`. A person clicks it, and an
+  agent finds the same path in the installed skill.
+
+A generic that infers what it is given shows that, and not the words of the type it extends. Ask for both,
+`contract: C & Contract`, and hover it in a project.
+
+A mistake the compiler can see is refused there too, with the sentence the build says: `Mistake<'Name each action in lowercase, such
+as read'>` of `core/internal/checks.ts`, and `OnlyFieldsOf` for a field that a type does not know. Test it with
+`// @ts-expect-error`.
 
 ## Write code a reader follows once
 
@@ -143,6 +169,8 @@ bun run test     # the package's tests, synthetic data, no network
 
 - In the package: `bunx --no-install tsc --noEmit -p .`, `bunx --no-install vp test run <file>` and
   `bunx --no-install vp check --fix <files>` for a fast loop.
+- What the compiler says of the names a project registers is checked in `packages/nube/tests/types`, a program of its own:
+  `bunx --no-install tsc --noEmit -p tests/types`. Each `@ts-expect-error` there is a mistake that must not compile.
 - A change a project sees gets a live check: pack the framework, scaffold a starter from it, run
   `vp dev` and call the route or tool with the development token. Say what you checked live and
   what only a mock covered.
@@ -150,8 +178,8 @@ bun run test     # the package's tests, synthetic data, no network
 
 ## Ship
 
-- Commit with the configured git identity, without changing git config and without assistant
-  attribution. Commit only when asked.
+- Commit with the configured git identity, without changing git config, and only when asked. No AI tool is an author or a
+  co-author, and a person reviews every line first: CI refuses the first, and a maintainer closes what skips the second.
 - The pull request says what changed, why, what was checked and how, and what is left.
 - Nothing in CI deploys. The release workflow publishes the packed archives once CI passes on
   `main`.

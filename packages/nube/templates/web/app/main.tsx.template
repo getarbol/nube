@@ -2,33 +2,48 @@
  * Where the app starts in the browser. Nube does no server-side rendering: every page is rendered here, and
  * reads its data from the API that agents and other services call.
  */
+import { reloadIfReplaced } from '@arbol-ai/nube/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
-import { StrictMode } from 'react';
+import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { createClient } from '#nube/client';
 
+import { Authenticated, getAccessToken } from './auth';
+import { PageError } from './page-error';
 import { routeTree } from './routeTree.gen';
 
-/**
- * The access token every API call carries. Under `vp dev` it is the development token of `.env.development.local`;
- * replace it with the access token your identity provider's SDK returns for the person signed in.
- */
-const getAccessToken = (): Promise<string> => {
-  const token: unknown = import.meta.env.VITE_DEVELOPMENT_TOKEN;
-  return Promise.resolve(typeof token === 'string' ? token : '');
+/** What one person in one organization uses. It is made inside `Authenticated`, so nobody finds what another read. */
+const createApp = () => {
+  // Who comes back to a page within 30 seconds sees what they read. A write through the client still asks again.
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
+  const api = createClient({ queryClient, getAccessToken });
+  const router = createRouter({
+    routeTree,
+    context: { api, queryClient },
+    defaultPreload: 'intent',
+    defaultErrorComponent: PageError,
+    // A deployment while the app is open takes away the files of the pages it has not loaded yet.
+    defaultOnCatch: reloadIfReplaced,
+  });
+  return { queryClient, router };
 };
-
-const queryClient = new QueryClient();
-const api = createClient({ queryClient, getAccessToken });
-const router = createRouter({ routeTree, context: { api, queryClient }, defaultPreload: 'intent' });
 
 declare module '@tanstack/react-router' {
   interface Register {
-    router: typeof router;
+    router: ReturnType<typeof createApp>['router'];
   }
 }
+
+const App = () => {
+  const [{ queryClient, router }] = useState(createApp);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
+};
 
 const root = document.querySelector('#root');
 if (!root) {
@@ -36,8 +51,8 @@ if (!root) {
 }
 createRoot(root).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
+    <Authenticated>
+      <App />
+    </Authenticated>
   </StrictMode>
 );

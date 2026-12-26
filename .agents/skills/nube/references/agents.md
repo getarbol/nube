@@ -88,6 +88,7 @@ The build's message is the authority for the installed version.
 | `mcp/instructions.md` | Short server-wide rules a connecting agent needs |
 | `mcp/guides/find-notes.md` | A resource and prompt beginning with a level-one heading |
 | `mcp/skills/find-notes.md` | A runtime skill with one-line `description` frontmatter and optional matching `name` |
+| `find-notes/SKILL.md` in the R2 bucket of `mcp.skillsBucket` | A runtime skill, with the files it names, that changes [without a deployment](https://github.com/getarbol/nube/blob/main/docs/guides/mcp.md#change-skills-without-a-deployment) |
 | `.agents/skills/nube/SKILL.md` | Local developer guidance. Keep it out of the runtime catalog |
 
 Use lowercase file names with hyphens. Never include credentials, internal admin endpoints,

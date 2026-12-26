@@ -17,7 +17,7 @@ import type { UsageEvent } from '../../src/core/execution/metering';
 import { delay } from '../../src/core/internal/wait';
 import type { CaptureConfig } from '../../src/core/observability/capture';
 import type { BackgroundContext } from '../../src/core/observability/telemetry';
-import { parseInput } from '../../src/core/schemas/validation';
+import { Value } from '../../src/core/schemas/typebox';
 import { mcp } from '../../src/mcp';
 import { createTestHandler } from '../../src/testing';
 
@@ -92,8 +92,11 @@ const application = (capture: CaptureConfig<Record<string, string>>) => {
   return withLockNote.build();
 };
 
-/** The handler of a captured application, whose verifier admits TOKEN with both scopes. */
-const captured = (config: Partial<CaptureConfig<Record<string, string>>> = {}) => {
+/** The handler of a captured application, whose verifier admits TOKEN with both scopes and the claims `changes` give it. */
+const captured = (
+  config: Partial<CaptureConfig<Record<string, string>>> = {},
+  changes: Record<string, unknown> = {}
+) => {
   const { records, send } = memorySink();
   const dispatch = createTestHandler(application({ send, ...config }), {
     transports: [mcp()],
@@ -104,6 +107,7 @@ const captured = (config: Partial<CaptureConfig<Record<string, string>>> = {}) =
             client_id: 'client_app',
             org_id: 'org_1',
             scope: `${NOTES_READ} ${WRITE} notes:mcp:use`,
+            ...changes,
           }
         : null,
   });
@@ -121,7 +125,7 @@ const request = (path: string, init: RequestInit = {}, token: string | null = TO
 };
 
 /** Whether a record is one the published schema admits. */
-const valid = (record: CaptureRecord | undefined) => parseInput(CaptureRecord, record).ok;
+const valid = (record: CaptureRecord | undefined) => Value.Check(CaptureRecord, record);
 
 describe('capture', () => {
   it('records a successful call once, by its route template and its verified caller', async () => {
@@ -319,6 +323,21 @@ describe('capture', () => {
     await handle(request('/v1/notes/note_42'), {}, background);
     await settled();
     expect(records[0]?.dimensions).toStrictEqual({ noteId: 'note_42', organization: 'org_1' });
+  });
+
+  it('says to dimensions what the caller presented, when who verified it said so', async () => {
+    const dimensions: CaptureConfig<Record<string, string>>['dimensions'] = ({ authority }) => ({
+      credential: authority?.credential ?? 'unsaid',
+    });
+    const stated = async (changes: Record<string, unknown>) => {
+      const { handle, records } = captured({ dimensions }, changes);
+      const { background, settled } = backgroundWork();
+      await handle(request('/v1/notes/note_42'), {}, background);
+      await settled();
+      return records[0]?.dimensions?.credential;
+    };
+    expect(await stated({ sub: 'client_app' })).toBe('machine');
+    expect(await stated({})).toBe('unsaid');
   });
 
   it('records nothing without background work, or while off', async () => {

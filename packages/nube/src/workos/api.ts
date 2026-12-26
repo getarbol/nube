@@ -1,7 +1,8 @@
 /** WorkOS's API as identity and access ask it: one bounded JSON request with the environment's key. */
 import { askService, everyPage, recordsOf } from '../access/service';
-import { isRecord } from '../core/internal/checks';
+import { ProjectError, hasDotSegment, isRecord } from '../core/internal/checks';
 
+/** Where WorkOS answers. */
 const API = 'https://api.workos.com';
 /** How many objects one page of a list holds, the most WorkOS answers. */
 const PAGE_SIZE = '100';
@@ -10,15 +11,19 @@ const MEMBERSHIP = /^om_[A-Za-z0-9]+$/;
 
 /** What a request asks beside its path. */
 interface Question {
-  /** The JSON of a POST; without one it is a GET. */
+  /** A POST when there is a body and a GET when there is none, unless it says otherwise. */
+  method?: 'PATCH' | 'PUT' | 'DELETE';
+  /** The JSON of a request that has one. */
   body?: object;
   /** Whether WorkOS may not know what is asked about: a 404 is then `null`, and an error otherwise. */
   mayBeAbsent?: boolean;
-  /** Whether WorkOS is asked once more when it is out of reach: a GET is, and a POST that says it changes nothing. */
+  /** Whether WorkOS may already hold what is created: a 409 is then `null`, and an error otherwise. */
+  mayExist?: boolean;
+  /** Whether WorkOS is asked once more when it is out of reach: a GET is, and any other that ends the same when repeated. */
   repeat?: boolean;
 }
 
-/** The JSON object WorkOS answers at a path, or `null` for what may be absent and is. */
+/** The JSON object WorkOS answers at a path, or `null` for what may be absent, or there already, and is. */
 export type AskWorkos = (
   path: string,
   question?: Question
@@ -27,29 +32,46 @@ export type AskWorkos = (
 /** Asks WorkOS as the environment `key` belongs to. */
 export const workosClient =
   (key: string, signal: AbortSignal): AskWorkos =>
-  async (path, { body, mayBeAbsent = false, repeat } = {}) =>
-    await askService(
+  async (path, { body, method = body ? 'POST' : 'GET', mayBeAbsent, mayExist, repeat } = {}) => {
+    // An id of `.` or `..` names nothing WorkOS has, and its address would be another's.
+    if (hasDotSegment(path)) {
+      if (mayBeAbsent) {
+        return null;
+      }
+      throw new ProjectError('An id of "." or ".." names nothing in WorkOS.');
+    }
+    return await askService(
       `${API}${path}`,
       {
-        method: body ? 'POST' : 'GET',
-        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        method,
+        headers: { authorization: `Bearer ${key}`, ...(body ? { 'content-type': 'application/json' } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
         signal,
       },
-      { absent: mayBeAbsent ? [404] : [], repeat }
+      { absent: [...(mayBeAbsent ? [404] : []), ...(mayExist ? [409] : [])], repeat }
     );
+  };
 
-/** Every object of a list WorkOS answers in pages, or none for a list that may be absent and is. */
+/**
+ * Every object of a list WorkOS answers in pages, or none for a list that may be absent and is. The order is stated, since
+ * the default one, `normal`, has the next page in `before`, and a list that follows `after` ends at its first page
+ * (https://workos.com/docs/reference/fga/access-check/list-resources).
+ */
 export const everyRecord = async (
   ask: AskWorkos,
   path: string,
   { filters, mayBeAbsent = false }: { filters: Readonly<Record<string, string>>; mayBeAbsent?: boolean }
 ): Promise<Readonly<Record<string, unknown>>[]> =>
   await everyPage(async (after) => {
-    const query = new URLSearchParams({ ...filters, limit: PAGE_SIZE, ...(after ? { after } : {}) });
+    const query = new URLSearchParams({
+      ...filters,
+      order: 'desc',
+      limit: PAGE_SIZE,
+      ...(after ? { after } : {}),
+    });
     const answer = await ask(`${path}?${query}`, { mayBeAbsent });
     if (!answer && after) {
-      throw new Error('WorkOS lost the list between two of its pages.');
+      throw new ProjectError('WorkOS lost the list between two of its pages.');
     }
     const page = answer?.list_metadata;
     return {
@@ -65,16 +87,33 @@ export const isMembershipId = (value: unknown): value is string =>
 /** A membership as WorkOS answers it. */
 export type Membership = Readonly<Record<string, unknown>> & { readonly id: string };
 
-/** A person's active membership of one organization, or undefined when it has none. */
-export const activeMembership = async (
+/** A person, and the organization they may be a member of. */
+interface Member {
+  readonly userId: string;
+  readonly organizationId: string;
+}
+
+/** A person's membership of one organization in one of `statuses`, or undefined when it has none. */
+const membershipIn = async (
   ask: AskWorkos,
-  { userId, organizationId }: { userId: string; organizationId: string }
+  { userId, organizationId }: Member,
+  statuses: readonly string[]
 ): Promise<Membership | undefined> => {
-  const query = new URLSearchParams({ user_id: userId, organization_id: organizationId, statuses: 'active' });
+  const query = new URLSearchParams({
+    user_id: userId,
+    organization_id: organizationId,
+    statuses: statuses.join(','),
+  });
   const answer = await ask(`/user_management/organization_memberships?${query}`);
   const found = recordsOf(answer?.data).find(
     ({ status, user_id: member, organization_id: organization }) =>
-      status === 'active' && member === userId && organization === organizationId
+      statuses.includes(String(status)) && member === userId && organization === organizationId
   );
   return found && isMembershipId(found.id) ? { ...found, id: found.id } : undefined;
 };
+/** A person's active membership of one organization, or undefined when it has none. */
+export const activeMembership = async (ask: AskWorkos, member: Member): Promise<Membership | undefined> =>
+  await membershipIn(ask, member, ['active']);
+/** A person's membership of one organization, active or not: one that is not keeps its roles for when it is again. */
+export const anyMembership = async (ask: AskWorkos, member: Member): Promise<Membership | undefined> =>
+  await membershipIn(ask, member, ['active', 'inactive', 'pending']);

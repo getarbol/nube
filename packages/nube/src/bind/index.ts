@@ -32,14 +32,16 @@ import type {
 } from '../core/application/manifest';
 import type { ErrorCatalog, Failure } from '../core/errors/errors';
 import { err, ok } from '../core/errors/result';
+import type { Attachment } from '../core/http/attachment';
+import { isAttachmentSchema } from '../core/http/binary';
 import type { BinaryBody } from '../core/http/binary';
-import { routeGroup } from '../core/http/names';
+import { formerName, routeGroup, toolName } from '../core/http/names';
 import type { HttpMethod } from '../core/http/names';
-import { declaredPermission } from '../core/identity/auth';
-import { isKebabCase } from '../core/internal/checks';
+import { requiredScope } from '../core/identity/auth';
+import { ProjectError, isKebabCase, refuse, refuseMistake } from '../core/internal/checks';
 import { inSpan } from '../core/observability/telemetry';
 
-export { routeName } from '../core/http/names';
+export { routeName, toolName } from '../core/http/names';
 
 /** A segment or parameter name in PascalCase: `task-lists` and `task_lists` are `TaskLists`. */
 type Word<S extends string> = S extends `${infer Head}-${infer Tail}`
@@ -64,12 +66,22 @@ type RouteEffect<X, M> = X extends { effect: infer E }
     : M extends 'DELETE'
       ? 'delete'
       : 'write';
-/** The exposure a bound route keeps: what it declares, its path and method, and its effect. */
-type BoundRoute<X, M extends HttpMethod, P extends string, W> = Pick<
+/** What a route whose output is `Attachment` answers: a file, never JSON. */
+type FileAnswer<O> = O extends typeof Attachment ? { response: 'attachment' } : unknown;
+/** The exposure a bound route keeps: what it declares, its path and method, what it answers and its effect. */
+type BoundRoute<X, O, M extends HttpMethod, P extends string, W> = Pick<
   X,
-  Extract<keyof X, 'actorKinds' | 'errors'>
+  Extract<keyof X, 'actorKinds' | 'credentials' | 'errors'>
 > & {
-  http: (X extends { http: infer H } ? H : unknown) & { method: M; path: P };
+  /** Its method and path, what it answers, and the HTTP options its contract states. */
+  http: (X extends { http: infer H } ? H : unknown) &
+    FileAnswer<O> & {
+      /** The method its file ends with. */
+      method: M;
+      /** Its path below the API's base path, `/v1/notes/{noteId}`. */
+      path: P;
+    };
+  /** What the contract states, or what the method means: GET reads, DELETE deletes and the rest write. */
   effect: RouteEffect<X, W extends Successor ? W['method'] : M>;
 } & (W extends Successor ? unknown : BoundRouteTool<X>);
 /** The MCP tool of a bound route that declares one. */
@@ -79,8 +91,18 @@ type BoundRouteTool<X> = X extends { mcp: infer T extends string | object }
 /** The name of a route that moved: that of the one it became, and the method it still answers. */
 type FormerName<N extends string, M extends HttpMethod> = `${N}By${Capitalize<Lowercase<M>>}`;
 /** The exposure a bound tool keeps: what it declares, its effect and its MCP tool. */
-type BoundTool<X, F extends string> = Pick<X, Extract<keyof X, 'actorKinds' | 'effect'>> & {
-  mcp: { name: ToolMcpName<F>; idempotent: boolean; openWorld?: boolean; unless?: string };
+type BoundTool<X, F extends string> = Pick<X, Extract<keyof X, 'actorKinds' | 'credentials' | 'effect'>> & {
+  /** The tool as MCP lists it. */
+  mcp: {
+    /** Its file's name in snake_case. */
+    name: ToolMcpName<F>;
+    /** Whether a call may be repeated: what its contract states, or else whether it only reads. */
+    idempotent: boolean;
+    /** Whether it reaches outside the service, when its contract says so. */
+    openWorld?: boolean;
+    /** The feature whose organizations are not offered it, when its contract names one. */
+    unless?: string;
+  };
 };
 
 /** A route's effect when it declares none: GET reads, DELETE deletes and the other methods write. */
@@ -93,31 +115,16 @@ const methodEffect = (method: HttpMethod): 'read' | 'write' | 'delete' => {
 /** The methods HTTP defines as idempotent: the default idempotent hint of a route's tool. */
 const IDEMPOTENT_METHODS: ReadonlySet<HttpMethod> = new Set(['GET', 'PUT', 'DELETE']);
 
-/** What the object form of a route's tool may state. */
-const TOOL_FIELDS: ReadonlySet<string> = new Set(['name', 'idempotent', 'openWorld', 'unless']);
-
-/** Only an explicit tool declaration may add an HTTP operation to agent discovery. */
-const routeTool = (mcp: HandlerOptions['mcp'], method: HttpMethod, operationId: string) => {
+/**
+ * The tool a route also is, for a contract that names one: only that adds an HTTP operation to what agents discover.
+ * Repeating its call is as safe as its HTTP method says, unless the contract says otherwise.
+ */
+const routeTool = (mcp: HandlerOptions['mcp'], method: HttpMethod) => {
   if (mcp === undefined || mcp === false) {
-    return undefined;
+    return {};
   }
-  if (typeof mcp === 'string') {
-    const idempotent = IDEMPOTENT_METHODS.has(method);
-    return { name: mcp, idempotent };
-  }
-  if (typeof mcp?.name !== 'string' || Object.keys(mcp).some((key) => !TOOL_FIELDS.has(key))) {
-    throw new TypeError(
-      `${operationId}: name its MCP tool, mcp: 'get_note', or give mcp an object with name, idempotent, openWorld and unless.`
-    );
-  }
-  if (
-    (mcp.idempotent !== undefined && typeof mcp.idempotent !== 'boolean') ||
-    (mcp.openWorld !== undefined && typeof mcp.openWorld !== 'boolean')
-  ) {
-    throw new TypeError(`${operationId}: MCP tool hints must be booleans.`);
-  }
-  const idempotentHint = mcp.idempotent ?? IDEMPOTENT_METHODS.has(method);
-  return { ...mcp, idempotent: idempotentHint };
+  const tool = typeof mcp === 'string' ? { name: mcp } : mcp;
+  return { mcp: { ...tool, idempotent: tool.idempotent ?? IDEMPOTENT_METHODS.has(method) } };
 };
 
 /** `complete_task` as `Complete task`: a tool's default title. */
@@ -132,17 +139,6 @@ const humanize = (name: string): string => {
 const firstSentence = (description: string): string => {
   const [sentence = ''] = description.trim().split(/(?<=[.!?])\s/);
   return sentence.replace(/\.$/, '');
-};
-/** A segment name in PascalCase, as `Word` types it. */
-const word = (segment: string): string =>
-  segment
-    .split(/[-_]/)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join('');
-/** A tool's operation name, as `ToolName` types it. */
-export const toolName = (file: string): string => {
-  const name = word(file);
-  return name.charAt(0).toLowerCase() + name.slice(1);
 };
 /** The resource a route's scope names by default: its first fixed segment after the version, in kebab-case. */
 const routeResource = (path: string): string | undefined => {
@@ -219,12 +215,12 @@ const operationOf = (
     let settled = false;
     let continuation: { value: unknown } | undefined;
     const next = async <D extends object>(fields: D) => {
-      if (pending || settled) {
-        throw new TypeError('Middleware must call next at most once');
-      }
-      if (Object.keys(fields).some((key) => Object.hasOwn(current, key))) {
-        throw new TypeError('Middleware cannot replace context fields');
-      }
+      refuseMistake(pending || settled, 'A middleware called next twice: what it wraps runs once.');
+      const taken = Object.keys(fields).filter((key) => Object.hasOwn(current, key));
+      refuseMistake(
+        taken.length,
+        `A middleware gave next ${taken.join(', ')}, which the context already has. Name what it adds something else.`
+      );
       pending = runFrom(index + 1, { ...current, ...fields });
       const downstream = await pending;
       const answer = { fields, value: downstream };
@@ -244,7 +240,9 @@ const operationOf = (
       return answer;
     }
     if (!continuation || answer !== continuation) {
-      throw new TypeError('Middleware must return what next answers, or throw one of its errors');
+      throw new ProjectError(
+        'A middleware answered something other than what next did. Write return await next({ … }), or throw one of its errors.'
+      );
     }
     return continuation.value;
   };
@@ -257,36 +255,9 @@ const operationOf = (
     return ok(answer);
   };
 };
-/** The features a declaration requires, as the operation holds them: one feature is a list of one. */
-const requiredFeatures = (requires: HandlerOptions['requires']) => {
-  if (requires === undefined) {
-    return {};
-  }
-  if (typeof requires === 'string') {
-    return { requires: [requires] };
-  }
-  return { requires };
-};
-const permissions = (
-  options: Pick<HandlerOptions, 'permissions' | 'scopeMatch'>,
-  fallback: string | undefined,
-  location: string
-) => {
-  const requirement = declaredPermission(options, location) ?? fallback;
-  if (requirement === undefined) {
-    throw new TypeError(`${location}: no fixed segment names its scope. Declare permissions.`);
-  }
-  if (typeof requirement !== 'object') {
-    return { scope: requirement };
-  }
-  if ('all' in requirement && 'any' in requirement) {
-    throw new TypeError('Choose either all or any permissions');
-  }
-  if (requirement.all) {
-    return { scope: requirement.all, scopeMatch: 'all' as const };
-  }
-  return { scope: requirement.any, scopeMatch: 'any' as const };
-};
+/** The features a contract requires, as its operation holds them: one feature is a list of one. */
+const requiredFeatures = (requires: HandlerOptions['requires']) =>
+  requires === undefined ? {} : { requires: [requires].flat() };
 
 /**
  * Prepares every call's context with `context.ts`'s declaration, after admission: what it returns joins the
@@ -316,7 +287,9 @@ export const bindContext = <E, D extends object>(
 
 /** Where a route that moved answers now. */
 export interface Successor {
+  /** The method it answers now, which also decides the effect and the default scope at the former address. */
   readonly method: HttpMethod;
+  /** The path it answers now, below the API's base path. */
   readonly path: string;
 }
 
@@ -327,6 +300,7 @@ export interface RouteBinding<
   N extends string,
   W extends Successor | undefined = undefined,
 > {
+  /** The method its file ends with, `index.get.ts`. */
   method: M;
   /** The versioned path below the API's base path, `/v1/notes/{noteId}`. */
   path: P;
@@ -361,38 +335,30 @@ export const bindRoute = <
   const { path, method, name, middleware = [], became } = route;
   // What an address gives a route, its effect, scope and group, comes from the one it has now.
   const current: Successor = became ?? route;
-  if (!isHandlerDeclaration(declaration)) {
-    throw new TypeError(
-      `${method} ${path}: a route file's default export must come from defineHandler. A webhook, or another function of the request, lives outside the version: routes/hooks/payments.post.ts.`
-    );
-  }
+  refuse(
+    !isHandlerDeclaration(declaration),
+    `Operation "${name}": a route file's default export must come from defineHandler. A webhook, or another function of the request, lives outside the version: routes/hooks/payments.post.ts.`
+  );
   const {
     operationId = name,
     effect = methodEffect(current.method),
     permissions: _permissions,
     scopeMatch: _scopeMatch,
-    title: declaredTitle,
-    group = routeGroup(current.path),
     description = '',
+    title = firstSentence(description),
+    group = routeGroup(current.path),
+    errors = [],
     http,
     mcp,
     openapi,
     requires,
     ...options
   }: HandlerOptions = declaration.options;
-  const operation = became ? `${operationId}By${word(method.toLowerCase())}` : operationId;
+  const operation = became ? formerName(operationId, method) : operationId;
   const resource = routeResource(current.path);
-  if (!description.trim()) {
-    throw new TypeError(`${method} ${path}: a route describes what it does.`);
-  }
-  const title = declaredTitle ?? firstSentence(description);
-  if (method === 'DELETE' && effect === 'read') {
-    throw new TypeError(
-      `${method} ${path}: a DELETE route deletes; its effect is delete or write, never read.`
-    );
-  }
-  const tool = became ? undefined : routeTool(mcp, method, operation);
-  type Bound = BoundRoute<X, M, P, W>;
+  const access = effect === 'read' ? 'read' : 'write';
+  const folderErrors: readonly string[] = middleware.flatMap((step) => step.errors ?? []);
+  type Bound = BoundRoute<X, O, M, P, W>;
   type Name = W extends Successor ? FormerName<BoundRouteName<X, N>, M> : BoundRouteName<X, N>;
   const definition = {
     ...options,
@@ -402,25 +368,28 @@ export const bindRoute = <
     description,
     effect,
     ...requiredFeatures(requires),
-    ...permissions(
+    ...requiredScope(
+      operation,
       declaration.options,
-      resource === undefined
-        ? undefined
-        : `${base.definition.namespace}:${resource}:${effect === 'read' ? 'read' : 'write'}`,
-      `${method} ${path} (${operation})`
+      resource && `${base.definition.namespace}:${resource}:${access}`
     ),
-    errors: [...new Set([...middleware.flatMap((step) => step.errors ?? []), ...(options.errors ?? [])])],
+    // What is no list stays as it is, for `.build()` to refuse.
+    errors: Array.isArray(errors) ? [...new Set([...folderErrors, ...errors])] : errors,
     input: declaration.input,
     output: declaration.output,
-    http: { ...http, method, path },
-    ...(tool ? { mcp: tool } : {}),
+    http: {
+      ...(isAttachmentSchema(declaration.output) ? { response: 'attachment' } : {}),
+      ...http,
+      method,
+      path,
+    },
+    ...(became ? { became: operationId } : routeTool(mcp, method)),
   };
   const bound = registerOperation<E, C, Record<never, never>, Name, I, O, Bound>(
     base,
     // The declaration's type gave `operationId` its literal type, which `Name` takes when it is declared.
     operation as Name,
-    // The declaration's fields, which its own type checked, and the derived ones; `.build()` still refuses
-    // any field no operation has.
+    // The declaration's fields, which its own type checked, and the derived ones; `.build()` checks them all again.
     definition as unknown as OperationDefinition<I, O, Bound> & KnownOperationFields<Bound>,
     // Its handler takes the context this base prepares (the declaration's type requires it) and answers a
     // value the execution path checks against the output schema.
@@ -438,12 +407,15 @@ export const bindTool = <E, C, I extends TSchema, O extends TSchema, X, const F 
   declaration: ToolDeclaration<I, O, X, C>,
   file: F
 ) => {
-  if (!isToolDeclaration(declaration)) {
-    throw new TypeError(`Tool ${file}: an MCP tool file's default export must come from defineTool.`);
-  }
-  if (!isKebabCase(file)) {
-    throw new TypeError(`Tool ${file}: name tool files in kebab-case, such as summarize-tasks.ts.`);
-  }
+  const operation = toolName(file);
+  refuse(
+    !isToolDeclaration(declaration),
+    `Operation "${operation}": an MCP tool file's default export must come from defineTool.`
+  );
+  refuse(
+    !isKebabCase(file),
+    `Operation "${operation}": name a tool's file in kebab-case, such as summarize-tasks.ts.`
+  );
   const {
     effect,
     permissions: _permissions,
@@ -456,17 +428,14 @@ export const bindTool = <E, C, I extends TSchema, O extends TSchema, X, const F 
     ...options
   }: ToolOptions = declaration.options;
   const name = file.replaceAll('-', '_');
+  const access = effect === 'read' ? 'read' : 'write';
   type Bound = BoundTool<X, F>;
   const definition = {
     ...options,
     title: title ?? humanize(name),
     effect,
     ...requiredFeatures(requires),
-    ...permissions(
-      declaration.options,
-      `${base.definition.namespace}:${file}:${effect === 'read' ? 'read' : 'write'}`,
-      `mcp/tools/${file}`
-    ),
+    ...requiredScope(operation, declaration.options, `${base.definition.namespace}:${file}:${access}`),
     input: declaration.input,
     output: declaration.output,
     mcp: {
@@ -479,7 +448,7 @@ export const bindTool = <E, C, I extends TSchema, O extends TSchema, X, const F 
   const bound = registerOperation<E, C, Record<never, never>, ToolName<F>, I, O, Bound>(
     base,
     // `toolName` derives at runtime the name `ToolName` derives in the type.
-    toolName(file) as ToolName<F>,
+    operation as ToolName<F>,
     // As for a route: the declaration's checked fields and the derived ones.
     definition as unknown as OperationDefinition<I, O, Bound> & KnownOperationFields<Bound>,
     operationOf(base.definition.errors, declaration.handler) as OperationHandler<C, I, O, Bound>

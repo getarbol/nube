@@ -92,8 +92,13 @@ outlasts the wait. A route with no `output` answers `{}`.
 
 - A GET reads every declared input field outside the path from the query string, once, as its
   kind: `?limit=2&active=true&tags=a,b` is `{ limit: 2, active: true, tags: ['a', 'b'] }`.
+- A field is text, an integer, a number, a boolean, one of several literals, or a list of one of them:
+  `years: t.Array(t.Integer())` reads `?years=2025,2026` as numbers. A build refuses what no query
+  string carries, such as an object or a list of objects, and names the field.
 - A list is one comma-separated value, never a repeated key. A repeated key or a value that does
-  not read as its kind answers `INVALID_INPUT` (400).
+  not read as its kind answers `INVALID_INPUT` (400), with the field and what was expected in `errors`.
+- A write reads nothing from the query. A field of its input sent there is refused, never ignored; any
+  other key, such as `utm_source`, passes.
 - Search text is `q`, with a `maxLength`. A filter is a flat field named after what it compares:
   `status=open`, `ownerId=user_…`. Give each a description and its limits.
 - A window of time is `from` and `to`. Instants include `from` and leave out `to`; days include both. A filter on another
@@ -103,10 +108,13 @@ outlasts the wait. A route with no `output` answers `{}`.
 
 ### Body
 
-- One JSON object, sent as `application/json`, with `additionalProperties: false`. Another media
-  type answers `UNSUPPORTED_MEDIA_TYPE` (415); an empty body with no content type is `{}`.
+- One JSON object, sent as `application/json`. Every object of a contract admits the fields it declares and no
+  other, at any depth: write no `additionalProperties: false`, and `additionalProperties: true` on one that admits
+  others. Another media type answers `UNSUPPORTED_MEDIA_TYPE` (415); an empty body with no content type is `{}`.
 - A body over `maxBodyBytes`, or the application's limit, answers `REQUEST_TOO_LARGE` (413). An
-  upload sets `http: { body: 'bytes' }` and calls `body.read()`.
+  upload sets `http: { body: 'bytes' }` and calls `body.read()`. Its other fields travel in the query
+  string, or in the header `http.headers` names for one, and read as a GET's do. The field that reads `content-type` lists the
+  media types it takes with `t.Enum`.
 - Derive the input from the resource's projection with `t.Pick`, `t.Omit` and `t.Partial`.
 - A missing field and a null are different: `t.Optional(t.String())` may be absent;
   `t.Union([t.String(), t.Null()])` clears a value.
@@ -260,7 +268,7 @@ answered and what a caller does.
   the route's `errors` and `throw errors.NOTE_NOT_FOUND()`. Never throw an `Error` for an
   expected outcome: it answers `INTERNAL_ERROR`.
 - A message never carries request data. Translations reach the generated client: the app shows
-  `messages[error.code]` from `#nube/errors`, and the API answers in English.
+  `messages[error.code][locale]` from `#nube/errors`, and the API answers in English.
 - Another tenant's private record answers exactly like a missing one.
 
 ## OpenAPI and discovery
@@ -281,5 +289,5 @@ answered and what a caller does.
 - A field's name ends as [Fields](#fields) says, and matches its column.
 - Resources carry `id` and `object` (`NoteId.schema`, `NoteId.object`); lists use `ListQuery` and `List`; every expected refusal is a
   declared error.
-- The permission is a `Scope` key; the route admits the intended actor kinds and tenant.
+- The permission is a `Scope` key; the route admits the intended actor kinds, credentials and tenant.
 - Sensitive values stay out of URLs, messages and outputs.

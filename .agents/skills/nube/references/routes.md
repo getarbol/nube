@@ -31,7 +31,7 @@ export const Note = t.Object(
     object: NoteId.object,
     title: t.String({ minLength: 1, maxLength: 120, description: 'The title shown to readers.' }),
   },
-  { $id: 'Note', additionalProperties: false }
+  { $id: 'Note' }
 );
 export type Note = Static<typeof Note>;
 export const CreateNote = t.Pick(Note, ['title']);
@@ -45,7 +45,8 @@ the same shape. Mark credentials `secret: true` and exclude them from result pro
 For Drizzle, take column schemas from `createSelectSchema(notes, { title: (title) => t.String({ ...title, description }) })`
 of `drizzle-orm/typebox` and build `Note` with `t.Object({ id: NoteId.schema, object: NoteId.object, … }, { $id: 'Note' })`.
 Declare a timestamp as `t.String({ format: 'date-time' })` and answer `toISOString()`: the integration reads it as a `Date`.
-Derive input with `t.Pick`, `t.Omit` and `t.Partial`. Never spread a database row into a response.
+Derive input with `t.Pick`, `t.Omit` and `t.Partial`. Never spread a database row into a response, and read a JSON column with
+`readSchema`, which drops the fields its schema does not name: one left there by an older version fails the answer.
 For lists use `ListQuery`, `List` and `listRange` with `listOf` (or `sliceList` in memory); the
 [API conventions](conventions.md#lists) show the route and the query.
 
@@ -132,8 +133,9 @@ use `#nube/routes/index`. With no folder middleware, import from `@arbol-ai/nube
 The child still declares its path fields. The folder's errors are added automatically.
 Declare the operation's own beside them. The permission above is a scope the token's
 issuer grants. Name scopes once with `defineScopes` in `auth.ts` and import `Scope` from `#auth`.
-Document whether the operation admits people, services or both, and declare `actorKinds`
-when only one kind may call. A route that needs a feature the organization enables declares
+Declare `actorKinds` when only people or only services may call, or `credentials` when only
+some may be presented, such as `['session']`. The operation's page, `llms.txt` and `permissions.md`
+say it in words, so the description need not. A route that needs a feature the organization enables declares
 `requires: Feature.CALENDAR_SYNC`, with `Feature` from `#features`; the handler asks
 `await features.has(Feature.ANALYTICS)`. See [identity](identity.md#require-a-feature-the-organization-enabled).
 
@@ -145,11 +147,18 @@ The contract types its handler, so write the contract first and answer plain lit
   as a `const note = { object: 'note' }`, is typed on its own: annotate it, `const note: Note = …`, or return it directly.
 - `'declare this field in output'` means the route answers a value and declares no `output`.
 - `'fields the output does not declare': "ownerEmail"` means the answer has a field `output` lacks, often a column of a
-  query's row. Declare it, or select the columns the caller needs. At run time it would be `INTERNAL_ERROR`.
+  query's row, and `"note.ownerEmail"` one inside it. Declare it, or select the columns the caller needs. At run time it
+  would be `INTERNAL_ERROR`.
+- `has no properties in common with type 'TypeBoxType'`, or `does not exist in type 'TypeBoxType'`, means a field of `input`
+  or `output` holds no schema: `{ id: 'string' }` is `{ id: t.String() }`, and `{ note: { id: t.String() } }` is
+  `{ note: t.Object({ id: t.String() }) }`.
 - `'declare the error in errors.ts first'` means the project's catalog lacks the code. A code that `errors` leaves out is
   not on the handler's `errors` either.
 
-`vp exec nube check` finds what types cannot, such as a path parameter its input lacks, and names the file.
+`vp exec nube check` finds what types cannot, such as a path parameter its input lacks, or a rule of a schema that nothing
+keeps: `maxLenght`, a `maximum` on a text, `format: 'datetime'`, a default its own schema refuses. It names the file, the
+operation and the field, and says what to write there: write that, and run it again. A keyword of your own in a schema
+starts with `x-`.
 
 ## Move a route
 
@@ -160,9 +169,9 @@ When a route changes its method or its path, rename its file and leave one at th
 export { default } from './search.get';
 ```
 
-It is the same operation with the same scope, effect and errors, for whoever still calls it there. OpenAPI and MCP name
-only the new address, and traces name this one `searchNotesByPost`. Never copy the contract. Delete the file when nobody
-calls it.
+It is the same operation with the same scope, effect and errors, for whoever still calls it there, and every rule reads its
+own name, `getNotesSearch`. OpenAPI and MCP name only the new address, and traces name this one `getNotesSearchByPost`. Never
+copy the contract. Delete the file when nobody calls it.
 
 ## Answer a caller without a token
 
@@ -191,8 +200,11 @@ in place of `secret`, with `verifyHmacSignature` or `verifyTimestampedSignature`
 Run `nube prepare` and check the inferred input, context and client method. Use `nube check`
 and typecheck. Nube enforces the operation result once. Validate untrusted provider responses,
 stored rows and independently callable entrypoints where they enter. Keep protocol parsing out
-of the public schema. For uploads set `http.body` to `'bytes'` and call `body.read()`.
-Declare an attachment response for downloads, `events` for a stream and `task` for asynchronous work.
+of the public schema. For an upload set `http.body` to `'bytes'` and call `body.read()`,
+and for a download state `output: Attachment`: see
+[files](https://github.com/getarbol/nube/blob/main/docs/guides/files.md). For a stream declare in `events` what one event is,
+and send each with `events?.send(event)`: it is undefined for a caller that asked for the answer alone. Declare `task` for
+asynchronous work.
 
 For a WebSocket use a file such as `routes/v1/notes/$noteId/live.upgrade.ts`.
 Export a function taking `(request, env, params)` and returning the upgrade response.

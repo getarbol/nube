@@ -93,7 +93,9 @@ const readChunks = async (
  * answers them unchanged, as a signature check needs them; an absent body is no bytes.
  */
 export const readBodyBytes = async (
+  /** A request or a response. */
   source: BodySource,
+  /** How much to read, and until when. */
   options: BodyReadOptions
 ): Promise<Result<Uint8Array<ArrayBuffer>, HttpBodyFailure>> => {
   const { maxBytes, signal } = options;
@@ -135,8 +137,17 @@ export const readBodyBytes = async (
 
 /** Reads a body as `readBodyBytes` does and decodes it as UTF-8. */
 export const readBodyText = async (
+  /** A request or a response. */
   source: BodySource,
-  options: BodyReadOptions & { fatalUtf8?: boolean }
+  /** How much to read, and until when. */
+  options: BodyReadOptions & {
+    /**
+     * Whether bytes that are no UTF-8 fail as `invalid_utf8`, in place of reading as U+FFFD.
+     *
+     * @default true
+     */
+    fatalUtf8?: boolean;
+  }
 ): Promise<Result<string, HttpBodyFailure>> => {
   const bytes = await readBodyBytes(source, options);
   if (!bytes.ok) {

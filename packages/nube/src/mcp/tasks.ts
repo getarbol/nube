@@ -12,7 +12,7 @@ import {
   SERVER_INFO_META_KEY,
   SUBSCRIPTION_ID_META_KEY,
 } from '@modelcontextprotocol/server';
-import type { McpServer, StandardSchemaV1 } from '@modelcontextprotocol/server';
+import type { InboundHttpRequest, McpServer, StandardSchemaV1 } from '@modelcontextprotocol/server';
 
 import { declaresTasks, MAX_TASK_ID_LENGTH, mcpTask, TASKS_EXTENSION } from '../core/execution/tasks';
 import type { McpTask, TaskAccess, TaskState } from '../core/execution/tasks';
@@ -93,13 +93,15 @@ export const taskSubscription = (request: Request, body: string): TaskSubscripti
     return undefined;
   }
   const header = (name: string) => request.headers.get(name) ?? undefined;
-  const route = classifyInboundRequest({
+  const inbound = {
     httpMethod: request.method,
     protocolVersionHeader: header('mcp-protocol-version'),
     mcpMethodHeader: header('mcp-method'),
     mcpNameHeader: header('mcp-name'),
     body: message,
-  });
+  };
+  // The SDK reads an undefined header as one the request lacks.
+  const route = classifyInboundRequest(inbound as InboundHttpRequest);
   if (route.kind !== 'modern' || route.messageKind !== 'request') {
     return undefined;
   }
@@ -121,7 +123,12 @@ interface TaskSubscriptionOptions {
   /** The request's signal, aborted when the client leaves. */
   signal: AbortSignal;
   /** The server, as the subscription's last message names it. */
-  serverInfo?: { name: string; version: string };
+  serverInfo?: {
+    /** The service's name, the same as in `initialize`. */
+    name: string;
+    /** The version it runs. */
+    version: string;
+  };
   /** Told of the failure that ended a subscription, or kept it from starting; the client reads a generic one. */
   onerror?: (error: unknown) => void;
 }

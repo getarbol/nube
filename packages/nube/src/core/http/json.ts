@@ -3,7 +3,7 @@
  */
 import type { Result } from '../errors/result';
 import { httpBodyFailure, readBodyText } from './read-body';
-import type { HttpBodyFailure } from './read-body';
+import type { BodyReadOptions, HttpBodyFailure } from './read-body';
 
 /** The media type of a Content-Type value, lowercased and without its parameters. */
 export const mediaType = (contentType: string | null): string | undefined =>
@@ -20,10 +20,15 @@ export const isJsonMediaType = (contentType: string | null): boolean => {
 
 /** Reads a JSON body within `maxBytes` and parses it, as `unknown` for a schema to check. */
 export const readJsonBody = async (
+  /** A request or a response, with its `content-type`. */
   source: Pick<Request, 'body' | 'headers'>,
-  options: {
-    maxBytes: number;
-    signal?: AbortSignal;
+  /** How much to read, and until when. */
+  options: BodyReadOptions & {
+    /**
+     * Whether a `+json` type is read too, such as `application/fhir+json`. Any other fails as `unexpected_content_type`.
+     *
+     * @default false
+     */
     allowJsonSuffix?: boolean;
   }
 ): Promise<Result<unknown, HttpBodyFailure>> => {
@@ -54,8 +59,10 @@ export const readJsonBody = async (
  * `null`, and a signal already aborted fails as `aborted` without reading.
  */
 export const readJsonResponse = async (
+  /** The answer of another service. */
   response: Response,
-  options: { maxBytes: number; signal: AbortSignal }
+  /** How much to read, and until when. */
+  options: BodyReadOptions & Required<Pick<BodyReadOptions, 'signal'>>
 ): Promise<Result<unknown, HttpBodyFailure>> => {
   if (options.signal.aborted) {
     void response.body?.cancel().catch(() => {});

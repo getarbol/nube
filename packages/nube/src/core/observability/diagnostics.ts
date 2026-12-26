@@ -1,8 +1,9 @@
 /**
  * What may be said of an error outside the code that threw it: its class, where in the code it was thrown and, for
- * the engine's own errors, a message that names only code. Any other message may hold a record, a URL or a query
- * parameter, so it is withheld.
+ * the engine's own errors and a `ProjectError`, a message that names only code. Any other message may hold a record, a
+ * URL or a query parameter, so it is withheld.
  */
+import { ProjectError } from '../internal/checks';
 
 /** The built-in error names. */
 const BUILTIN_ERROR_NAMES: ReadonlySet<string> = new Set([
@@ -28,7 +29,12 @@ export interface ErrorDescription {
   /** How many entries its `issues` array holds, or its direct cause's; absent when neither has one. */
   issueCount?: number;
   /** Line and column numbers of up to eight stack frames, without file names; absent when there are none. */
-  locations?: { line: number; column: number }[];
+  locations?: {
+    /** The line in the file that runs: the bundle in a deployed Worker, which its source map reads. */
+    line: number;
+    /** The column of that line, by which a source map finds the source in a bundle of few lines. */
+    column: number;
+  }[];
 }
 
 /**
@@ -78,8 +84,11 @@ const ENGINE_MESSAGES = [
   String.raw`Invalid time value`,
 ].map((message) => new RegExp(`^${message}$`));
 
-/** The error's message when it is the engine's own and names only code; undefined for any other. */
-const engineMessage = (error: unknown): string | undefined => {
+/** The error's message when it names only code, as a `ProjectError`'s and the engine's own do; undefined for any other. */
+const codeMessage = (error: unknown): string | undefined => {
+  if (error instanceof ProjectError) {
+    return error.logged;
+  }
   const message = errorProperty(error, 'message');
   const isBuiltin = BUILTIN_ERROR_NAMES.has(String(errorProperty(error, 'name')));
   if (typeof message !== 'string' || !isBuiltin || !ENGINE_MESSAGES.some((known) => known.test(message))) {
@@ -118,7 +127,7 @@ export const reportableError = (error: unknown, context: string): Error => {
     return new Error(context);
   }
   const name = error instanceof Error ? safeErrorName(error) : 'NonError';
-  const message = engineMessage(error) ?? `${context}. Its message is withheld, since it may hold data.`;
+  const message = codeMessage(error) ?? `${context}. Its message is withheld, since it may hold data.`;
   const reported = new Error(message);
   const frames = error instanceof Error ? stackFrames(error, 20) : [];
   Object.defineProperty(reported, 'name', { value: name, enumerable: false });
@@ -136,7 +145,12 @@ const stackLocations = (error: Error): ErrorDescription['locations'] => {
 };
 
 /** The error's safe description: its name, up to three cause names, its issue count and stack locations. */
-export const describeError = (error: unknown, known: readonly string[] = []): ErrorDescription => {
+export const describeError = (
+  /** What was caught. */
+  error: unknown,
+  /** Names of errors of yours that do not end in `Error`, which are safe to log: any other is `UnknownError`. */
+  known: readonly string[] = []
+): ErrorDescription => {
   if (!(error instanceof Error)) {
     const nonError: ErrorDescription = { name: 'NonError' };
     return nonError;

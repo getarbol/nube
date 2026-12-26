@@ -4,8 +4,8 @@ Run `vp lint` in the Worker directory. The Nube oxlint preset, which `defineConf
 Vite Plus, adds rules for what only the source shows. Each message says what to write instead.
 An error sets a non-zero exit code; warnings call for judgment and leave it at zero.
 
-The `nube/*` rules report an `errors.X()` that is not thrown (`throw-error`, error), a query of
-a table with an `organizationId` column that never filters on it (`tenant-filter`, error), a tenant
+The `nube/*` rules report an `errors.X()` that is not thrown (`throw-error`, error), an answer of `access` that
+nothing awaits (`await-access`, error), a query of a table with an `organizationId` column that never filters on it (`tenant-filter`, error), a tenant
 predicate that reads `input.organizationId` instead of `auth.organizationId` (`tenant-input`,
 warning) and the description `nube gen` writes, left in place (`no-generated-description`,
 warning). The tenant rules read Drizzle's fluent and relational queries; a join, raw SQL, a wrapper

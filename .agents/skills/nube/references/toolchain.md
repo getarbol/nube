@@ -64,9 +64,18 @@ Adjust the mode for a named build throughout generation, checking and bundling.
     "check": "nube check && vp check",
     "fix": "vp check --fix",
     "build": "vp build",
-    "verify": "nube check && tsc && vp check && vp build"
+    "verify": "nube check && vp check && vp run --no-bail --log grouped types-and-build"
   }
 }
+```
+
+`types-and-build` is a task of `nube.config.ts`, which runs the two slowest steps at once. Each prints its output whole, and a
+failure of either fails `verify`, and `deploy` after it:
+
+```ts
+vite: {
+  run: { tasks: { 'types-and-build': { command: [], dependsOn: ['types', 'build'] }, types: 'tsc' } },
+},
 ```
 
 Keep deployment in the selected delivery workflow. Add `#database` or `#auth` only if a
@@ -89,7 +98,7 @@ workflow commands, package consumers, documentation and scheduled jobs for its c
    agent instructions intact. Run once after creating the hook or via the reviewed prepare step.
 3. Confirm the dispatcher with `vp hooks status` and inspect the resolved
    rules with `vp lint --print-config`. Check for
-   `nube/no-fetch-redirect-error`, `nube/throw-error` and `nube/tenant-filter`. When authorized to fix staged files, review the staged
+   `nube/no-fetch-redirect-error`, `nube/throw-error`, `nube/await-access` and `nube/tenant-filter`. When authorized to fix staged files, review the staged
    diff again after `vp staged`. Keep hooks free of tests, network calls and publication.
 
 Vite Plus may load development configuration while checking a production change. Nothing in
@@ -113,13 +122,13 @@ integrate the staged command there. A nested Worker does not need its own dispat
 
 - Use TypeScript's strict settings, `module: "preserve"`, `moduleResolution: "bundler"`,
   `isolatedModules`, `verbatimModuleSyntax` and `noEmit`.
-  Include `nube.config.ts`, root modules, source folders and `.nube/*.ts`. Add
+  Include `nube.config.ts`, root modules, source folders, `tests` and `.nube/*.ts`. Add
   `@cloudflare/workers-types` and the starter's tooling types. Web projects add DOM libraries,
   `vite/client` for CSS imports, `jsx: "react-jsx"` and `app/`. Follow the installed template
   when upgrading.
 - Declare bindings in `env` of `nube.config.ts` using `cf/config`. Run `nube prepare` after
-  changing bindings, middleware, context, schemas or permissions. Check the generated
-  `env.d.ts`, `register.d.ts` and the nearest generated route module. Correct the source
+  changing bindings, middleware, context, schemas, permissions or the name of an operation. Check the generated
+  `env.d.ts`, `register.d.ts`, `names.d.ts` and the nearest generated route module. Correct the source
   if inference is missing. Avoid shadow interfaces, manual global declarations and casts.
 - Keep `.nube/`, `.cloudflare/`, build output, `.dev.vars` and local environment
   files out of Git. A web app's route tree, `app/routeTree.gen.ts`, is written by TanStack
