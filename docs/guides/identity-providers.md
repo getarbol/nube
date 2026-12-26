@@ -275,7 +275,8 @@ The Worker serves nothing more of OAuth. From there the client talks to the prov
 - know every scope in `scopes_supported`, since a client may ask for all of them;
 - let the MCP clients you serve register: dynamic client registration (RFC 7591) when those clients
   rely on it, or another registration method they and the provider share. A client you register at
-  the provider in advance skips this step;
+  the provider in advance skips this step, and so does one that
+  [a server of your own](mcp.md#sign-in-through-a-server-of-your-own) registers;
 - ask for consent, and limit who may authorize which clients, as your product requires.
 
 The generated project requires no transport scope. Each tool requires its operation's scopes, and a

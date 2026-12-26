@@ -5,6 +5,12 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+### Sign in to an MCP server
+
+- `mcp: { authorizationServer: 'https://mcp.example.com' }`, in `nube.config.ts`, sends an MCP client to sign a person in at a server in front of `tokens.issuer`. The issuer
+  still signs the tokens. See [Sign in through a server of your own](docs/guides/mcp.md#sign-in-through-a-server-of-your-own).
+- The metadata of `/mcp` lists the scopes of its tools alone, so a client no longer asks a person for the permission of a route that no tool uses. That of the HTTP API is as it was.
+
 ### Errors
 
 An error is its code. It has no message, in English or in any other language.

@@ -9,6 +9,7 @@ import { featureDefinition } from '../execution/features';
 import { definePolicy } from '../execution/policy';
 import { createHttpRouteResolver } from '../http/paths';
 import { checkTokenPolicy } from '../identity/admission';
+import { httpsIdentifier } from '../identity/oauth';
 import { isNamespacedScope, isScopeName } from '../identity/scopes';
 import { isHttpsOrigin, isToolName, refuse } from '../internal/checks';
 import type { BuiltWorker } from '../internal/checks';
@@ -170,6 +171,7 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   );
   checkGuidance(mcp, claimed.tools);
   checkTokenPolicy(tokens);
+  checkMcpSignIn(mcp?.authorizationServer, tokens);
   tokens.checkScopes?.(declaredScopes(Object.values(operations)));
   refuse(
     !admits(Telemetry, manifest.telemetry),
@@ -231,6 +233,18 @@ const checkGuidance = (
   refuse(
     skillTool !== undefined && (!hasSkills || !isToolName(skillTool) || tools.has(skillTool)),
     'A skill tool requires skills, of mcp/skills/ or of mcp.skillsBucket, and a safe name no operation uses.'
+  );
+};
+
+/** Where an MCP client signs a person in: an HTTPS address, which the metadata that Nube writes names. */
+const checkMcpSignIn = (server: string | undefined, { resources }: { resources?: unknown }): void => {
+  refuse(
+    server !== undefined && !(typeof server === 'string' && httpsIdentifier(server, true)),
+    'mcp.authorizationServer takes the HTTPS address where an MCP client signs a person in, such as https://mcp.example.com.'
+  );
+  refuse(
+    server !== undefined && resources !== undefined,
+    'mcp.authorizationServer goes unread beside resources: name it in the authorizationServers of the MCP one.'
   );
 };
 

@@ -364,10 +364,13 @@ it("names the issuer's own scopes to whoever asks for a token, and asks no calle
     transports: [mcp({ scope: false })],
   });
   const metadata = `${ORIGIN}/.well-known/oauth-protected-resource`;
-  for (const url of [metadata, `${metadata}/mcp`, `${metadata}/api`]) {
-    const described = (await (await dispatch(new Request(url), {})).json()) as { scopes_supported: string[] };
-    expect(described.scopes_supported).toEqual([RECORDS_READ, 'organization']);
-  }
+  const supported = async (path: string) =>
+    ((await (await dispatch(new Request(`${metadata}${path}`), {})).json()) as { scopes_supported: string[] })
+      .scopes_supported;
+  expect(await supported('/api')).toEqual([RECORDS_READ, 'organization']);
+  // No tool reads the records, so a client of the MCP server never asks for that.
+  expect(await supported('')).toEqual(['organization']);
+  expect(await supported('/mcp')).toEqual(['organization']);
   const without = async (path: string) =>
     (await dispatch(new Request(`${ORIGIN}${path}`), {})).headers.get('www-authenticate');
   expect(await without('/api/v1/records')).toMatch(/, scope="records:records:read organization"$/);

@@ -370,6 +370,11 @@ export interface McpConfiguration<Env = unknown> {
   skillsBucket?: keyof Env & string;
   /** Also serve the skills through one read-only tool with this name, for clients that import only tools. */
   skillTool?: string;
+  /**
+   * Where an MCP client registers and signs a person in, when it is not `tokens.issuer`: a server in front of the
+   * issuer, whose tokens reach the client as they are. It changes nothing about how a token is verified.
+   */
+  authorizationServer?: string;
 }
 /**
  * A built application without its token policy, whose shape depends on the contract the application states: its

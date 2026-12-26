@@ -58,6 +58,7 @@ route, a tool or an error with [one of them](../guides/provider-integrations.md#
 | `rateLimit`                                  | None                                                                    | `{ binding, retryAfter }`: a rate limiting binding per organization and actor; `retryAfter` is 60 seconds by default      |
 | `mcp.skillsBucket`                           | None                                                                    | The R2 binding with [skills that change without a deployment](../guides/mcp.md#change-skills-without-a-deployment)        |
 | `mcp.skillTool`                              | None                                                                    | The name of a read-only tool that also serves the skills, for clients that import only tools                              |
+| `mcp.authorizationServer`                    | `tokens.issuer`                                                         | [Where an MCP client signs a person in](../guides/mcp.md#sign-in-through-a-server-of-your-own)                            |
 
 See [Authentication and scopes](../guides/authentication-and-scopes.md).
 

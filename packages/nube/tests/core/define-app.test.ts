@@ -68,7 +68,10 @@ describe('defineApp', () => {
         icon: '/favicon.svg',
         externalScopes: ['platform:audit:read'],
         maxBodyBytes: 1024,
-        mcp: { guides: [{ name: 'start', title: 'Start', text: 'Read me.' }] },
+        mcp: {
+          guides: [{ name: 'start', title: 'Start', text: 'Read me.' }],
+          authorizationServer: 'https://mcp.example.test',
+        },
       },
       {
         requires: ['sync'],
@@ -145,6 +148,15 @@ describe('defineApp', () => {
       /MCP resource name openapi-json is taken/,
     ],
     [{ mcp: { skillTool: 'skills' } }, /A skill tool requires skills/],
+    [{ mcp: { authorizationServer: 'mcp.example.test' } }, /authorizationServer takes the HTTPS address/],
+    [{ mcp: { authorizationServer: 'https://mcp.example.test?a=1' } }, /takes the HTTPS address/],
+    [
+      {
+        mcp: { authorizationServer: 'https://mcp.example.test' },
+        tokens: { audience: `${ORIGIN}/mcp`, resourceMetadataUrl: null, resources: {} },
+      },
+      /authorizationServer goes unread beside resources/,
+    ],
   ])('refuses the application option %j', (app, message) => {
     expect(() => build(app)).toThrow(message);
   });

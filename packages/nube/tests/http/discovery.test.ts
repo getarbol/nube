@@ -205,6 +205,49 @@ describe('the application icon', () => {
   );
 });
 
+describe('protected-resource metadata', () => {
+  const METADATA = '/.well-known/oauth-protected-resource';
+  const SIGN_IN = 'https://mcp.example.test';
+  const described = async (
+    path: string,
+    authorizationServer?: string,
+    basePath: string | undefined = '/api'
+  ) => {
+    const dispatch = createHttpHandler(
+      { ...application(), ...(authorizationServer ? { mcp: { authorizationServer } } : {}) },
+      { basePath, transports: [mcp({ scope: false })] }
+    );
+    return await (await dispatch(requestTo(path), {})).json();
+  };
+
+  it('asks an MCP client for the permissions of the tools alone, and a client of the API for those of its routes', async () => {
+    for (const path of [METADATA, `${METADATA}/mcp`]) {
+      // oxlint-disable-next-line no-await-in-loop -- one document after the other.
+      expect(await described(path)).toMatchObject({
+        resource: `${ORIGIN}/mcp`,
+        authorization_servers: [ISSUER],
+        scopes_supported: [NOTES_READ],
+      });
+    }
+    expect(await described(`${METADATA}/api`)).toMatchObject({ scopes_supported: [NOTES_READ, AUDIT] });
+  });
+
+  it('names the permissions of the routes too where the API has no resource of its own', async () => {
+    expect(await described(METADATA, undefined, '')).toMatchObject({ scopes_supported: [NOTES_READ, AUDIT] });
+  });
+
+  it('sends an MCP client to sign in where the application says, and a client of the API to the issuer', async () => {
+    for (const path of [METADATA, `${METADATA}/mcp`]) {
+      // oxlint-disable-next-line no-await-in-loop -- one document after the other.
+      expect(await described(path, SIGN_IN)).toMatchObject({
+        resource: `${ORIGIN}/mcp`,
+        authorization_servers: [SIGN_IN],
+      });
+    }
+    expect(await described(`${METADATA}/api`, SIGN_IN)).toMatchObject({ authorization_servers: [ISSUER] });
+  });
+});
+
 describe('the 401 challenge', () => {
   it('names the scopes the operation needs, as MCP clients request them first', async () => {
     const response = await handler()(requestTo('/api/v1/notes/count'), {});
