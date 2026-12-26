@@ -2,7 +2,7 @@
 import { Value } from 'typebox/value';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { Bundle, colombianInsurer, ICD_11, Patient, referenceTo, resourceFrom } from '../../../src/fhir';
+import { Bundle, colombianInsurer, Icd11, Patient, referenceTo, readResource } from '../../../src/fhir';
 import type {
   CompositionSection,
   Encounter,
@@ -118,7 +118,7 @@ describe('a resource as a guide asks for it', () => {
   });
 
   it('asks for what a source left blank, and keeps the mark', () => {
-    const blank = resourceFrom(Patient, { ...patient, birthDate: '' }, { extensionUrl: `${url}/` });
+    const blank = readResource(Patient, { ...patient, birthDate: '' }, { extensionUrl: `${url}/` });
     const marked = { ...blank, _birthDate: { extension: [{ url: ABSENT, valueCode: 'unknown' }] } };
     const { resource, missing } = PatientRDA.write(marked as Patient);
     expect(missing).toStrictEqual(['Patient.birthDate']);
@@ -131,7 +131,7 @@ describe('a resource as a guide asks for it', () => {
       'http://hl7.org/fhir/sid/icd-10',
       'http://hl7.org/fhir/sid/icd-11',
     ]);
-    expect(gastroenteritis.code?.coding?.[1]?.system).toBe(ICD_11);
+    expect(gastroenteritis.code?.coding?.[1]?.system).toBe(Icd11.system);
   });
 
   it('writes the names and the ids that the guide gives', () => {

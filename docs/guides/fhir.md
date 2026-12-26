@@ -87,12 +87,12 @@ is; a field it does not have is refused.
 ## From the words of a source
 
 A clinical system, a laboratory or a file from the state seldom writes FHIR as FHIR is: a coding where a concept goes, one value where
-a list goes, a field of its own. `resourceFrom` puts each fact where it belongs and answers the resource:
+a list goes, a field of its own. `readResource` puts each fact where it belongs and answers the resource:
 
 ```ts
-import { Observation, resourceFrom } from '@arbol-ai/nube/fhir';
+import { Observation, readResource } from '@arbol-ai/nube/fhir';
 
-resourceFrom(
+readResource(
   Observation,
   {
     status: 'final',

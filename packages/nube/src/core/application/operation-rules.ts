@@ -453,7 +453,7 @@ const areAlternatives = (one: OperationShape, other: OperationShape): boolean =>
   hides(one, other) || hides(other, one);
 
 /** The MCP tool an operation is: a name every host takes and no other tool has, and what agents and models can use. */
-const checkTool = (name: string, op: OperationShape, { claimed, errors }: OperationApplication): void => {
+const checkTool = (name: string, op: OperationShape, { claimed }: OperationApplication): void => {
   const { mcp } = op;
   const { tools } = claimed;
   if (!mcp) {

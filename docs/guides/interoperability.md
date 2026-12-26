@@ -14,7 +14,7 @@ a guide asks for is an object of Nube with its name, and all have the same verb:
 [us-core]: https://hl7.org/fhir/us/core/
 [ips]: https://hl7.org/fhir/uv/ips/
 
-1. **Take in** what each source says with [`resourceFrom`](fhir.md#from-the-words-of-a-source), and nothing is lost.
+1. **Take in** what each source says with [`readResource`](fhir.md#from-the-words-of-a-source), and nothing is lost.
 2. **Keep** the FHIR resource whole, with the source's own code beside the standard one. Keep nothing of a country's document: write it again.
 3. **Write** it as the other system asks for it: `UsCorePatient.write(patient)`, `AmbulatoryRDA.write(visit)`.
 4. **Look at `missing`** before you send. It says what the guide asks for and nobody has said.

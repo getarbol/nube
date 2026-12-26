@@ -1,11 +1,11 @@
 /** A consultation as a service keeps it: FHIR as HL7 writes it, for no guide in particular. Everything is invented. */
 import {
   colombianIdentifier,
-  CUPS,
-  ICD_10,
-  ICD_11,
+  Cups,
+  Icd10,
+  Icd11,
   IDENTIFIER_TYPES,
-  LOINC,
+  Loinc,
   personName,
   referenceTo,
 } from '../../../src/fhir';
@@ -156,7 +156,9 @@ export const consultation: Encounter = {
   class: { system: `${TERMS}/v3-ActCode`, code: 'AMB' },
   type: [listed('ColombianTechModality', '01'), listed('EntornoAtencion', '05')],
   serviceType: {
-    coding: [{ system: CUPS, code: '890201', display: 'CONSULTA DE PRIMERA VEZ POR MEDICINA GENERAL' }],
+    coding: [
+      { system: Cups.system, code: '890201', display: 'CONSULTA DE PRIMERA VEZ POR MEDICINA GENERAL' },
+    ],
   },
   subject,
   participant: [
@@ -186,8 +188,8 @@ export const gastroenteritis: Condition = {
   verificationStatus: { coding: [{ system: `${TERMS}/condition-ver-status`, code: 'confirmed' }] },
   code: {
     coding: [
-      { system: ICD_10, code: 'A09.9', display: 'Gastroenteritis y colitis de origen no especificado' },
-      { system: ICD_11, code: '1A40.Z', display: 'Gastroenteritis o colitis sin especificación' },
+      { system: Icd10.system, code: 'A09.9', display: 'Gastroenteritis y colitis de origen no especificado' },
+      { system: Icd11.system, code: '1A40.Z', display: 'Gastroenteritis o colitis sin especificación' },
     ],
     text: 'Gastroenteritis',
   },
@@ -199,7 +201,7 @@ export const dengue: Condition = {
   resourceType: 'Condition',
   id: DENGUE,
   clinicalStatus: { coding: [{ system: `${TERMS}/condition-clinical`, code: 'resolved' }] },
-  code: { coding: [{ system: ICD_10, code: 'A97.0', display: 'Dengue sin signos de alarma' }] },
+  code: { coding: [{ system: Icd10.system, code: 'A97.0', display: 'Dengue sin signos de alarma' }] },
   subject,
 };
 export const penicillin: AllergyIntolerance = {
@@ -215,7 +217,7 @@ export const weight: Observation = {
   id: WEIGHT,
   status: 'final',
   category: [{ coding: [{ system: `${TERMS}/observation-category`, code: 'vital-signs' }] }],
-  code: { coding: [{ system: LOINC, code: '29463-7', display: 'Body weight' }] },
+  code: { coding: [{ system: Loinc.system, code: '29463-7', display: 'Body weight' }] },
   subject,
   effectiveDateTime: '2026-12-01T10:05:00-05:00',
   valueQuantity: { value: 62.5, unit: 'kg', system: 'http://unitsofmeasure.org', code: 'kg' },

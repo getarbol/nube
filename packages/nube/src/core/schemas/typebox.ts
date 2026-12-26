@@ -92,7 +92,7 @@ export const hasCodec = (schema: TSchema): boolean => {
 const isTemporal = (held: object): boolean =>
   Object.prototype.toString.call(held).startsWith('[object Temporal.');
 
-const datesAsText = (held: unknown): unknown => {
+export const datesAsText = (held: unknown): unknown => {
   if (Array.isArray(held)) {
     return held.map(datesAsText);
   }

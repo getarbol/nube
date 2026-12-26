@@ -12,7 +12,7 @@ import { registerOperation } from '../../src/core/application/builder';
 import { toolInputSchema } from '../../src/core/tools/input';
 import { toolOutputFaults, toolOutputSchema } from '../../src/core/tools/output';
 import * as fhir from '../../src/fhir';
-import { Bundle, Condition, Diagnosis, Extension, ICD_10, Patient, Questionnaire } from '../../src/fhir';
+import { Bundle, Condition, Diagnosis, Extension, Icd10, Patient, Questionnaire } from '../../src/fhir';
 import { RESOURCE_TYPES } from '../../src/fhir/r4/resource-types';
 import { checkSchema } from '../../src/schemas';
 
@@ -35,7 +35,7 @@ const patient: Patient = {
 const condition: Condition = {
   resourceType: 'Condition',
   subject: { reference: 'Patient/1' },
-  code: { coding: [{ system: ICD_10, code: 'A09.0' }] },
+  code: { coding: [{ system: Icd10.system, code: 'A09.0' }] },
   onsetDateTime: '2026-12-01',
 };
 
@@ -149,7 +149,7 @@ describe('a concept whose list of codes FHIR closes', () => {
 
   it.each([
     ['that is not of the list', { system: VERIFICATION, code: 'seguro' }],
-    ['of another system', { system: ICD_10, code: 'confirmed' }],
+    ['of another system', { system: Icd10.system, code: 'confirmed' }],
     ['that is missing', { display: 'Confirmed' }],
   ])('refuses a code %s', (_, coding) => {
     expect(issuesOf(Condition, verified(coding)).join('\n')).toMatch(
@@ -166,7 +166,7 @@ describe('an extension', () => {
     ['a day', { url, valueDate: '2026-12-26' }],
     ['a number', { url, valueInteger: 3 }],
     ['a no', { url, valueBoolean: false }],
-    ['a coded value', { url, valueCoding: { system: ICD_10, code: 'A09' } }],
+    ['a coded value', { url, valueCoding: { system: Icd10.system, code: 'A09' } }],
     ['extensions of its own', { url, extension: [{ url: 'one', valueString: '1' }] }],
   ])('holds %s', (_, extension) => {
     expect(issuesOf(Extension, extension)).toStrictEqual([]);
@@ -187,7 +187,7 @@ describe('an extension', () => {
 
 describe('a diagnosis', () => {
   it('is the code of a condition', () => {
-    const code: Diagnosis = { coding: [{ system: ICD_10, code: 'A09.0' }], text: 'Diarrea aguda' };
+    const code: Diagnosis = { coding: [{ system: Icd10.system, code: 'A09.0' }], text: 'Diarrea aguda' };
     const diagnosed: Condition = { ...condition, code };
     expect(issuesOf(Diagnosis, code)).toStrictEqual([]);
     expect(issuesOf(Condition, diagnosed)).toStrictEqual([]);

@@ -41,7 +41,7 @@ the schema, and loses nothing: a field left blank is named in `blankFields`, and
 OpenAPI and tools publish a value out of a few as one `enum` with its type, however it was declared. A choice of named objects, and the failures of
 one status, are `oneOf` with the `discriminator` that tells them apart. See [Choices](docs/guides/schemas-and-validation.md#choices).
 
-`resourceFrom` turns what a source writes its own way into a FHIR resource: each fact in its field, and what FHIR has no field for in an extension,
+`readResource` turns what a source writes its own way into a FHIR resource: each fact in its field, and what FHIR has no field for in an extension,
 so nothing is lost. See [From the words of a source](docs/guides/fhir.md#from-the-words-of-a-source).
 
 One record is written as each country asks for it: `PatientRDA.write(patient)` for a resource and `AmbulatoryRDA.write(visit)` for a whole document, with

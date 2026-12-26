@@ -125,6 +125,7 @@ export const AuthorizedService = named(
       ),
       serviceName: text('The name of the service.'),
       quantity: Type.Optional(Type.Number({ description: 'How many.' })),
+      unit: text('What `quantity` counts, such as `sessions` or `mg`.'),
       status: Type.Optional(AuthorizationStatus),
       payerStatus: text("The status of this service in the payer's own words, when it has one of its own."),
       details,

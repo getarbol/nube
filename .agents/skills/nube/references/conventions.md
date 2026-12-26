@@ -107,7 +107,7 @@ A fact about a person, their health, their insurer or their care is written in o
 | Which resource it is       | `resourceType`                      | `resourceType`, a `ResourceType`                                 | `fhirType`, `entity`                |
 
 One file turns a record into fields, or the reverse, and it is the only one that knows both columns. What another system writes its own way
-becomes a record with `resourceFrom`, which keeps in an extension what FHIR has no field for. For what is no health data and is not on this
+becomes a record with `readResource`, which keeps in an extension what FHIR has no field for. For what is no health data and is not on this
 page, such as a place's `openingHours`, look for the word in [schema.org](https://schema.org/docs/full.html). It is a dictionary, not a shape to copy: no
 `@type`, and the ending still says what the value is.
 

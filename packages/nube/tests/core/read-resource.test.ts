@@ -8,7 +8,7 @@ import {
   Encounter,
   Observation,
   Patient,
-  resourceFrom,
+  readResource,
   ServiceRequest,
 } from '../../src/fhir';
 
@@ -27,11 +27,11 @@ describe('the facts of a source as a resource', () => {
       birthDate: '1985-03',
       _gender: ABSENT,
     };
-    expect(resourceFrom(Patient, patient, FROM)).toStrictEqual(patient);
+    expect(readResource(Patient, patient, FROM)).toStrictEqual(patient);
   });
 
   it('writes a shorter shape whole', () => {
-    const observation = resourceFrom(
+    const observation = readResource(
       Observation,
       {
         status: 'final',
@@ -73,11 +73,11 @@ describe('the facts of a source as a resource', () => {
     [{ start: '2026-12-01' }, { valuePeriod: { start: '2026-12-01' } }],
   ])('finds the field of a choice by its value: %o', (measured, expected) => {
     const facts = { status: 'final', code: 'Glucose', value: measured };
-    expect(resourceFrom(Observation, facts, FROM)).toMatchObject(expected);
+    expect(readResource(Observation, facts, FROM)).toMatchObject(expected);
   });
 
   it('keeps what FHIR has no field for, under the name the source gave it', () => {
-    const { extension } = resourceFrom(
+    const { extension } = readResource(
       ServiceRequest,
       {
         status: 'Activo',
@@ -113,7 +113,7 @@ describe('the facts of a source as a resource', () => {
   });
 
   it('gives a field, and a choice, to the first of two facts', () => {
-    const observation = resourceFrom(
+    const observation = readResource(
       Observation,
       { status: 'final', code: 'Glucose', valueQuantity: { value: 90 }, valueString: '90', value: 'high' },
       FROM
@@ -132,7 +132,7 @@ describe('the facts of a source as a resource', () => {
   });
 
   it('takes a list item by item', () => {
-    const request = resourceFrom(
+    const request = readResource(
       ServiceRequest,
       {
         status: 'active',
@@ -150,7 +150,7 @@ describe('the facts of a source as a resource', () => {
         { url: 'https://acme.example/fhir/requester', valueReference: { reference: 'Practitioner/2' } },
       ],
     });
-    expect(resourceFrom(Patient, { telecom: ['3001234567', { system: 'phone' }] }, FROM)).toStrictEqual({
+    expect(readResource(Patient, { telecom: ['3001234567', { system: 'phone' }] }, FROM)).toStrictEqual({
       resourceType: 'Patient',
       telecom: [{ system: 'phone' }],
       extension: [{ url: 'https://acme.example/fhir/telecom', valueString: '3001234567' }],
@@ -158,7 +158,7 @@ describe('the facts of a source as a resource', () => {
   });
 
   it('says in its place what FHIR requires and the source did not say', () => {
-    const coverage = resourceFrom(Coverage, { status: 'Activo', beneficiary: subject, payor: [] }, FROM);
+    const coverage = readResource(Coverage, { status: 'Activo', beneficiary: subject, payor: [] }, FROM);
     expect(coverage).toStrictEqual({
       resourceType: 'Coverage',
       beneficiary: subject,
@@ -170,7 +170,7 @@ describe('the facts of a source as a resource', () => {
   });
 
   it('says it in a part of the resource too, and keeps a part that says nothing FHIR knows', () => {
-    const appointment = resourceFrom(
+    const appointment = readResource(
       Appointment,
       { status: 'booked', participant: [{ actor: subject }, { actor: 'Dr. Ruiz', status: 'accepted' }] },
       FROM
@@ -183,7 +183,7 @@ describe('the facts of a source as a resource', () => {
         { actor: { display: 'Dr. Ruiz' }, status: 'accepted' },
       ],
     });
-    expect(resourceFrom(Appointment, { status: 'booked', participant: [{ room: 3 }] }, FROM)).toMatchObject({
+    expect(readResource(Appointment, { status: 'booked', participant: [{ room: 3 }] }, FROM)).toMatchObject({
       extension: [
         {
           url: 'https://acme.example/fhir/participant',
@@ -195,7 +195,7 @@ describe('the facts of a source as a resource', () => {
   });
 
   it('writes no blank, at any depth, and adds to the extensions that came', () => {
-    const encounter = resourceFrom(
+    const encounter = readResource(
       Encounter,
       {
         status: 'finished',
@@ -228,7 +228,7 @@ describe('the facts of a source as a resource', () => {
   });
 
   it('is of the type asked for, whatever the source calls it', () => {
-    expect(resourceFrom(Patient, { resourceType: 'Persona', id: 'ana' }, FROM)).toMatchObject({
+    expect(readResource(Patient, { resourceType: 'Persona', id: 'ana' }, FROM)).toMatchObject({
       resourceType: 'Patient',
       id: 'ana',
     });

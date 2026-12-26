@@ -28,8 +28,8 @@ const sizeOf = async (entry: string, name: string): Promise<number> => {
 };
 
 it.each([
-  ['fhir/index', 'CUPS', 3000],
-  ['fhir/index', 'resourceFrom', 65_000],
+  ['fhir/index', 'Cups', 3000],
+  ['fhir/index', 'readResource', 65_000],
   ['fhir/colombia', 'PatientRDA', 16_000],
   ['fhir/colombia', 'AmbulatoryRDA', 80_000],
   ['fhir/international', 'SummaryIPS', 33_000],

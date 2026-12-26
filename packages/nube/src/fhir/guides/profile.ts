@@ -118,7 +118,7 @@ const isObject = (said: unknown): said is Fields =>
   typeof said === 'object' && said !== null && !Array.isArray(said);
 const isBlank = (said: unknown): boolean =>
   said === undefined || (typeof said === 'object' && said !== null && Object.keys(said).length === 0);
-/** Whether nothing is said, or only why it is not known, as `resourceFrom` marks what a source left blank. */
+/** Whether nothing is said, or only why it is not known, as `readResource` marks what a source left blank. */
 const isUnsaid = (said: unknown): boolean => {
   if (Array.isArray(said)) {
     return said.every(isUnsaid);
