@@ -75,6 +75,8 @@ vp build --mode dev && cf deploy --prebuilt --mode dev
 cf workers delete payer-dev --delete-containers
 ```
 
+- **Let it build the Dockerfile, and production name a published image** by its digest. See
+  [Deploy with Workers Builds](../../.agents/skills/nube/references/delivery.md#deploy-with-workers-builds).
 - **Give the container a name of its own**, `payer-dev-portal`: with production's, the deployment would replace it.
 - **Never deploy it from the Workers Builds of production's Worker.** They
   [put it on production](https://developers.cloudflare.com/containers/guides/deploy/), whatever the mode says.

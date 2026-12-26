@@ -26,7 +26,7 @@ jobs:
       # The global vp, and the Node.js that Vite Plus and Cloudflare run on.
       - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
-          node-version: '24'
+          node-version-file: package.json
           run-install: false
       # vp installs with the package manager whose lockfile the project commits.
       - run: vp install --frozen-lockfile --ignore-scripts

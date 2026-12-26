@@ -631,6 +631,8 @@ describe.skipIf(!built)('scaffold', () => {
     expect(Object.keys(app.devDependencies ?? {})).toEqual(['@types/react', '@types/react-dom']);
     expect(existsSync(join(root, '.github/workflows/ci.yml'))).toBe(true);
     expect(existsSync(join(root, 'apps/acme/.github'))).toBe(false);
+    // Cloudflare's build reads it in its root directory, which is the app's folder.
+    expect(readFileSync(join(root, 'apps/acme/.node-version'), 'utf-8')).toMatch(/^26\./);
     expect(readFileSync(join(root, 'apps/acme/README.md'), 'utf-8')).toContain(
       '(../../.agents/skills/nube/SKILL.md)'
     );

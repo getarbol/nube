@@ -37,7 +37,7 @@ jobs:
       # npm publishes, with the registry it authenticates to: its CLI alone takes the workflow's OIDC token.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26.15.x'
+          node-version-file: .node-version
           registry-url: https://registry.npmjs.org
       - name: Check release notes and both package versions
         id: release

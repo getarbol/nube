@@ -3,6 +3,15 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## Unreleased
+
+### Builds
+
+- A build on a Node.js without `Temporal` stops and names it: `Nube needs Node.js 26.12 or later, and this is v24.22.1`. It stopped before over a `compatibilityDate` that was right.
+- `nube init` and `create-nube` write `.node-version`, which Cloudflare's Workers Builds reads, and the project's GitHub workflow runs the Node.js of its `package.json`. Both ran Node.js 24, where the
+  project does not build.
+- The delivery guide says how to release a container whose image Cloudflare's registry takes too long to store.
+
 ## 3.2.0 - 2026-12-26
 
 ### Sign in to an MCP server
