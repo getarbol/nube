@@ -1,25 +1,25 @@
 # Standard errors
 
 Every error catalog holds these errors, and every operation may answer them without declaring them. This
-page lists each one with its status, its retry semantics, its message and what a caller does about it, then
+page lists each one with its status, its retry semantics and what a caller does about it, then
 when it is answered and the data it carries. It is the one list of them; other pages link here. [Errors, recovery and telemetry](../../.agents/skills/nube/references/operations.md) explains how to declare your own.
 
-| Name                  | Code                      | Status | Retryable | Message                                                                    | What a caller does                                                                                |
-| --------------------- | ------------------------- | ------ | --------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `invalidInput`        | `INVALID_INPUT`           | 400    | No        | The request does not match the published schema.                           | Correct the fields in `errors`                                                                    |
-| `unauthorized`        | `UNAUTHORIZED`            | 401    | No        | A valid access token is required.                                          | Send `Authorization: Bearer <token>`; a refused token's challenge carries `error="invalid_token"` |
-| `usageLimitReached`   | `USAGE_LIMIT_REACHED`     | 402    | No        | The organization has no usage left for this operation.                     | Upgrade the plan or add credit, then retry                                                        |
-| `forbidden`           | `FORBIDDEN`               | 403    | No        | The token does not authorize this operation.                               | Ask for the scope `WWW-Authenticate` names                                                        |
-| `featureNotEnabled`   | `FEATURE_NOT_ENABLED`     | 403    | No        | The organization does not have this feature enabled.                       | An administrator enables the features `features` lists; retrying will not help                    |
-| `notFound`            | `NOT_FOUND`               | 404    | No        | The requested resource does not exist.                                     | Check the path against the OpenAPI document                                                       |
-| `methodNotAllowed`    | `HTTP_METHOD_NOT_ALLOWED` | 405    | No        | The HTTP method is not supported for this resource.                        | Use a method `Allow` lists                                                                        |
-| `tooLarge`            | `REQUEST_TOO_LARGE`       | 413    | No        | The request exceeds the allowed size.                                      | Send a smaller body                                                                               |
-| `unsupportedMedia`    | `UNSUPPORTED_MEDIA_TYPE`  | 415    | No        | The request content type is not supported.                                 | Send a type the operation lists                                                                   |
-| `rateLimited`         | `RATE_LIMITED`            | 429    | Yes       | The request rate limit was exceeded. Try again later.                      | Wait `Retry-After` seconds: 60, or the application's `rateLimit.retryAfter`                       |
-| `internal`            | `INTERNAL_ERROR`          | 500    | No        | The service could not complete the operation.                              | Report the `requestId`; the error's message is never sent                                         |
-| `upstreamUnavailable` | `UPSTREAM_UNAVAILABLE`    | 503    | Yes       | The upstream service could not complete the request.                       | Retry later                                                                                       |
-| `upstreamTimeout`     | `UPSTREAM_TIMEOUT`        | 504    | Yes       | The upstream service did not respond before its deadline.                  | Retry later                                                                                       |
-| `outcomeUnknown`      | `OUTCOME_UNKNOWN`         | 502    | No        | The operation may have been applied; check its result before repeating it. | Read the resource before repeating                                                                |
+| Name                  | Code                      | Status | Retryable | What a caller does                                                                                |
+| --------------------- | ------------------------- | ------ | --------- | ------------------------------------------------------------------------------------------------- |
+| `invalidInput`        | `INVALID_INPUT`           | 400    | No        | Correct the fields in `errors`                                                                    |
+| `unauthorized`        | `UNAUTHORIZED`            | 401    | No        | Send `Authorization: Bearer <token>`; a refused token's challenge carries `error="invalid_token"` |
+| `usageLimitReached`   | `USAGE_LIMIT_REACHED`     | 402    | No        | Upgrade the plan or add credit, then retry                                                        |
+| `forbidden`           | `FORBIDDEN`               | 403    | No        | Ask for the scope `WWW-Authenticate` names                                                        |
+| `featureNotEnabled`   | `FEATURE_NOT_ENABLED`     | 403    | No        | An administrator enables the features `features` lists; retrying will not help                    |
+| `notFound`            | `NOT_FOUND`               | 404    | No        | Check the path against the OpenAPI document                                                       |
+| `methodNotAllowed`    | `HTTP_METHOD_NOT_ALLOWED` | 405    | No        | Use a method `Allow` lists                                                                        |
+| `tooLarge`            | `REQUEST_TOO_LARGE`       | 413    | No        | Send a smaller body                                                                               |
+| `unsupportedMedia`    | `UNSUPPORTED_MEDIA_TYPE`  | 415    | No        | Send a type the operation lists                                                                   |
+| `rateLimited`         | `RATE_LIMITED`            | 429    | Yes       | Wait `Retry-After` seconds: 60, or the application's `rateLimit.retryAfter`                       |
+| `internal`            | `INTERNAL_ERROR`          | 500    | No        | Report the `requestId`; the exception's message is never sent                                     |
+| `upstreamUnavailable` | `UPSTREAM_UNAVAILABLE`    | 503    | Yes       | Retry later                                                                                       |
+| `upstreamTimeout`     | `UPSTREAM_TIMEOUT`        | 504    | Yes       | Retry later                                                                                       |
+| `outcomeUnknown`      | `OUTCOME_UNKNOWN`         | 502    | No        | Read the resource before repeating                                                                |
 
 The name is the error's factory in every catalog, `standardErrors.notFound.create()`, and `defineErrors` refuses
 an error of your own with the same name or code. A handler throws any of them, `throw errors.FORBIDDEN()`,
@@ -28,40 +28,65 @@ before a handler could: `NOT_FOUND`, `HTTP_METHOD_NOT_ALLOWED`, `UNAUTHORIZED`, 
 `UNSUPPORTED_MEDIA_TYPE`. A handler's `errors` has no such code in its type, and one it answers anyway is
 `INTERNAL_ERROR`; a byte body's `read()` throws the last two itself.
 
+## Errors of integrations
+
+An integration with an insurer or another portal answers these too. Nube has them, so no `errors.ts` declares them: a route lists
+those it may answer, `errors: ['CONNECTION_NOT_FOUND']`, and only then are they in its contract.
+
+| Code                        | Status | Retryable  | What it says                                                                                    |
+| --------------------------- | ------ | ---------- | ----------------------------------------------------------------------------------------------- |
+| `CONNECTION_NOT_FOUND`      | 404    | No         | The organization has not connected this account. An administrator connects it                   |
+| `CONNECTION_REQUIRED`       | 409    | No         | The organization has several accounts: say which one with `connectionId`                        |
+| `CONNECTION_BUSY`           | 409    | Yes, 15 s  | Another sign-in of the same account is in progress                                              |
+| `LOGIN_COOLING_DOWN`        | 429    | Yes, 120 s | The last sign-in failed, and the service waits so that the portal does not lock the account     |
+| `CREDENTIALS_REJECTED`      | 422    | No         | The portal refused the user or the password. An administrator corrects them                     |
+| `LOGIN_FORM_RETURNED`       | 422    | No         | The portal showed its login form again and did not say why                                      |
+| `SELECTION_REQUIRED`        | 409    | No         | The account opens several branches and the service cannot choose one                            |
+| `SIGN_IN_OUTCOME_UNKNOWN`   | 502    | No         | The sign-in was sent and its answer was lost: a wrong password would count twice                |
+| `SESSION_EXPIRED`           | 503    | Yes, 5 s   | The session ended during the call, which signs in again when it is repeated                     |
+| `PROVIDER_ACCESS_DENIED`    | 403    | No         | The portal refused the request itself, whoever asked                                            |
+| `PROVIDER_PROTOCOL_CHANGED` | 502    | No         | The portal answered something the service does not know how to read                             |
+| `AFFILIATION_UNRESOLVED`    | 502    | Yes        | The answer could not be confirmed as this person's. It never means that they are not affiliated |
+| `AUTHORIZATIONS_UNRESOLVED` | 502    | No         | The same of a list of authorizations: a part of it is never given as the whole                  |
+
+A portal that does not answer is `UPSTREAM_UNAVAILABLE`, and one that takes too long `UPSTREAM_TIMEOUT`. An integration that needs another
+status or data of its own declares the code in `errors.ts`, and its own takes the place of this one.
+
 ## Errors of your own
 
-`errors.ts` names them with `defineErrors`, by a code in capitals such as `NOTE_LOCKED`. A field it does not know, or one that
-holds something else, stops the build:
+`errors.ts` names them with `defineErrors`, by a code in capitals such as `NOTE_LOCKED`, with its status or its fields:
+
+```ts
+export default defineErrors({
+  NOTE_NOT_FOUND: 404,
+  NOTE_LOCKED: { status: 409, retryable: true, retryAfter: 5 },
+});
+```
+
+A field it does not know, or one that holds something else, stops the build:
 
 | Field        | Takes                                                                                                      |
 | ------------ | ---------------------------------------------------------------------------------------------------------- |
 | `status`     | The HTTP status of a failure, one of 4xx or 5xx that HTTP registers: `404`, `409`                          |
-| `message`    | A sentence for people, or `{ en, … }` with the same one in each language; a call answers `en`              |
 | `retryable`  | `true` when the same request may succeed later                                                             |
 | `retryAfter` | The seconds a client waits before it tries again                                                           |
 | `dataSchema` | What the caller gets with it, `{ minutes: t.Integer() }`, which `errors.NOTE_LOCKED({ minutes: 5 })` fills |
 
 ## Show them to people
 
-The API answers in English. For a screen, `messages` of `#nube/errors` holds what each error says by its code and its language: the
-standard ones in English and Spanish, and yours in the languages you write.
+An error has no message: its code says what happened, and a comment above it in `errors.ts` says more to whoever reads the code. A
+screen words the codes that its people meet, in their language and beside its other texts, and has one sentence for the rest:
 
 ```ts
-import { messages } from '#nube/errors';
+const words: Partial<Record<string, string>> = {
+  NOTE_NOT_FOUND: 'Esta nota ya no existe.',
+  NOTE_LOCKED: 'Otra persona está editando la nota.',
+};
 
-export const wordsOf = (code: keyof typeof messages, locale: 'en' | 'es') => messages[code][locale];
+export const wordsOf = (error: ClientError) => words[error.code] ?? 'No se pudo completar. Intenta de nuevo.';
 ```
 
-For another language keep a table of your own. It names every standard code, so one it leaves out does not compile:
-
-```ts
-import type { StandardCode } from '@arbol-ai/nube/errors';
-
-export const portuguese = {
-  NOT_FOUND: 'O recurso solicitado não existe.',
-  // …
-} satisfies Record<StandardCode, string>;
-```
+For an agent, the tool's `description` says what a failure means: "An error leaves the affiliation unknown."
 
 ## Input corrections
 
@@ -79,7 +104,6 @@ import { defineErrors, FieldIssues } from '@arbol-ai/nube';
 export default defineErrors({
   REFERRAL_INCOMPLETE: {
     status: 422,
-    message: 'The referral is not complete.',
     dataSchema: { issues: FieldIssues },
   },
 });
@@ -102,7 +126,6 @@ The rest of a `dataSchema` is the problem's `data`, over HTTP and in a tool alik
 ```ts
 SLOT_TAKEN: {
   status: 409,
-  message: 'Somebody took that time.',
   dataSchema: { next: t.Array(Timestamp, { maxItems: 5 }) },
 },
 ```

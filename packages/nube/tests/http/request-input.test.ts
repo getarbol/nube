@@ -82,7 +82,7 @@ const dispatch = createTestHandler(withPutFile.build(), {
   verify: async () => ({ sub: 'user_1', client_id: 'web', org_id: 'org_1', scope: 'notes:notes:write' }),
 });
 
-/** What the service answers: what its handler read, or the refusal's detail and errors. */
+/** What the service answers: what its handler read, or the refusal's status and errors. */
 const send = async (method: string, path: string, body?: BodyInit, headers: Record<string, string> = {}) => {
   const response = await dispatch(
     new Request(`${ORIGIN}/api${path}`, {
@@ -92,14 +92,12 @@ const send = async (method: string, path: string, body?: BodyInit, headers: Reco
     }),
     {}
   );
-  const { read, detail, errors } = (await response.json()) as Record<string, unknown>;
-  return response.ok ? read : { status: response.status, detail, errors };
+  const { read, errors } = (await response.json()) as Record<string, unknown>;
+  return response.ok ? read : { status: response.status, errors };
 };
 const json = { 'content-type': 'application/json' };
-const LISTED = 'Correct the fields `errors` lists; the OpenAPI document describes each one.';
 const refused = (pointer: string, detail: string) => ({
   status: 400,
-  detail: LISTED,
   errors: [{ pointer, detail }],
 });
 

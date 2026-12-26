@@ -11,7 +11,7 @@ import type { InlineConfig, Plugin, Rolldown } from 'vite';
 
 import type { AppManifest, OperationShape } from '../core/application/manifest';
 import { operationScopes } from '../core/application/manifest';
-import { createOpenApi } from '../core/documents/openapi';
+import { answeredErrors, createOpenApi } from '../core/documents/openapi';
 import { operationDocs } from '../core/documents/operation-docs';
 import type { ErrorDefinition } from '../core/errors/errors';
 import { clientMethod } from '../core/http/names';
@@ -20,7 +20,6 @@ import { isRecord } from '../core/internal/checks';
 import { holdsData } from '../core/schemas/bundle';
 import { wireInput } from '../core/schemas/input';
 import { workersStandIn } from './create';
-import { messagesModule } from './messages';
 import type { PreparedProject } from './prepare';
 import { relativeModule } from './prepare/discover';
 import { namesModule } from './prepare/modules';
@@ -288,7 +287,7 @@ const routeWords = (
     : 'for any verified caller';
   const refusals = definitions
     .filter(({ code }) => errors.includes(code))
-    .map(({ code, status, message }) => `@throws \`${code}\` (${status}): ${message}`);
+    .map(({ code, status }) => `@throws \`${code}\` (${status})`);
   const tags = source ? [...refusals, `@see ${source}`] : refusals;
   const said = [description, '', `\`${http?.method} ${base}${http?.path}\`, ${needed}.`];
   return tags.length ? [...said, '', ...tags] : said;
@@ -390,14 +389,13 @@ export const generateContract = async (prepared: PreparedProject): Promise<Gener
     root,
     operationDocs(app, base, (operation) => operation.http !== undefined)
   );
-  emitModule('errors.ts', messagesModule(app.errors.definitions));
   if (!web) {
     return { ...loaded, generated };
   }
   const files = new Map(prepared.operations.map(({ route, file }) => [route, file]));
   const routes: CalledRoute[] = [];
   const groups: Record<string, Record<string, unknown>> = {};
-  const definitions = Object.values(app.errors.definitions);
+  const definitions = answeredErrors(app.errors, app.operations);
   const problems = Object.fromEntries(
     definitions.map((definition) => [
       definition.code,
@@ -405,7 +403,6 @@ export const generateContract = async (prepared: PreparedProject): Promise<Gener
         type: problemType(app, definition.code),
         status: definition.status,
         retryable: definition.retryable ?? false,
-        title: definition.message,
       },
     ])
   );

@@ -37,10 +37,10 @@ const login = t.Object({ username: t.String(), password: t.String() });
 const scope = defineScopes('notebook', { notes: ['read', 'write'] });
 const schemas = t;
 const catalog = defineErrors({
-  NOTE_NOT_FOUND: { status: 404, message: 'This note is unavailable.' },
-  CONNECTION_NOT_FOUND: { status: 404, message: 'This account is not connected.' },
-  CONNECTION_REQUIRED: { status: 409, message: 'Choose one of the connected accounts.' },
-  CREDENTIALS_REJECTED: { status: 409, message: 'The website refused the user or the password.' },
+  NOTE_NOT_FOUND: 404,
+  CONNECTION_NOT_FOUND: 404,
+  CONNECTION_REQUIRED: 409,
+  CREDENTIALS_REJECTED: 409,
 });
 type Row = Static<typeof noteSchema>;
 interface Database {

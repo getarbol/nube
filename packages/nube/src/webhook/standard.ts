@@ -25,7 +25,6 @@ export interface WebhookSignatureFailure extends Failure<{ reason: WebhookSignat
 /** The failure for a refused webhook signature. */
 export const webhookSignatureFailure = (reason: WebhookSignatureFailureReason): WebhookSignatureFailure => ({
   code: 'WEBHOOK_SIGNATURE_INVALID',
-  message: 'Webhook signature could not be verified',
   retryable: false,
   data: { reason },
 });

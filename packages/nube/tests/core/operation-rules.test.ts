@@ -34,7 +34,7 @@ const service = (app: Fields = {}) =>
     version: '1',
     origin: ORIGIN,
     tokens: { audience: `${ORIGIN}/mcp` },
-    errors: defineErrors({ NOTE_LOCKED: { status: 409, message: 'The note is locked.' } }),
+    errors: defineErrors({ NOTE_LOCKED: 409 }),
     ...app,
   } as unknown as ApplicationConfiguration<unknown>);
 

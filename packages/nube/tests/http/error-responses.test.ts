@@ -1,7 +1,7 @@
 /**
  * The failures a caller meets before or around an operation, as a developer and a front end read them: one
- * problem+json shape with the code to branch on, whether to retry, the request id the logs carry, and a detail
- * that says what to do next, without ever echoing a server error.
+ * problem+json shape with the code to branch on, whether to retry and the request id the logs carry, without ever
+ * echoing a server error.
  */
 import { describe, expect, it } from 'vite-plus/test';
 
@@ -14,10 +14,7 @@ const ORIGIN = 'https://records.example.test';
 const RECORDS_READ = 'records:records:read';
 const WRITE = 'records:records:write';
 const errors = defineErrors({
-  RECORD_NOT_FOUND: {
-    status: 404,
-    message: 'The record does not exist.',
-  },
+  RECORD_NOT_FOUND: 404,
 });
 
 const base = nube<Record<string, string>>({
@@ -95,19 +92,17 @@ describe('failures over HTTP', () => {
     expect(body).toMatchObject({ status: 401, code: 'UNAUTHORIZED', retryable: false });
   });
 
-  it('tells a caller without a token to send one, and one with a refused token that it was refused', async () => {
+  it('challenges a caller without a token, and says invalid_token to one whose token was refused', async () => {
     const missing = await call('/api/v1/records/1');
-    expect(missing.body.detail).toMatch(/Authorization: Bearer/);
     expect(missing.response.headers.get('www-authenticate')).not.toMatch(/invalid_token/);
     const refused = await call('/api/v1/records/1', 'forged');
-    expect(refused.body.detail).toMatch(/refused/);
     expect(refused.response.headers.get('www-authenticate')).toMatch(/^Bearer error="invalid_token"/);
   });
 
-  it('names the scope a token lacks', async () => {
-    const { response, body } = await call('/api/v1/records/1', 'writer');
+  it('names the scope a token lacks in the challenge', async () => {
+    const { response } = await call('/api/v1/records/1', 'writer');
     expect(response.status).toBe(403);
-    expect(body.detail).toContain(RECORDS_READ);
+    expect(response.headers.get('www-authenticate')).toContain(`scope="${RECORDS_READ}"`);
   });
 
   it('answers a route with another method 405 and the methods it allows', async () => {
@@ -117,19 +112,21 @@ describe('failures over HTTP', () => {
     expect(body).toMatchObject({ code: 'HTTP_METHOD_NOT_ALLOWED' });
   });
 
-  it('answers an unknown route 404 and says no operation answers it', async () => {
+  it('answers an unknown route 404', async () => {
     const { response, body } = await call('/api/v1/nothing', 'reader');
     expect(response.status).toBe(404);
-    expect(body.detail).toMatch(/No operation answers GET \/api\/v1\/nothing/);
+    expect(body).toMatchObject({ code: 'NOT_FOUND', retryable: false });
   });
 
   it("answers a domain error with the service's own type and code", async () => {
     const { response, body } = await call('/api/v1/records/missing', 'reader');
     expect(response.status).toBe(404);
-    expect(body).toMatchObject({
+    expect(body).toEqual({
       type: 'urn:nube:problem:records:record-not-found',
+      status: 404,
       code: 'RECORD_NOT_FOUND',
-      title: 'The record does not exist.',
+      retryable: false,
+      requestId: response.headers.get('x-request-id'),
     });
   });
 
@@ -175,7 +172,7 @@ describe('failures over HTTP', () => {
     expect(response.status).toBe(500);
     expect(JSON.stringify(body)).not.toMatch(/password/);
     expect(body).toMatchObject({ code: 'INTERNAL_ERROR', retryable: false });
-    expect(body.detail).toMatch(/requestId/);
+    expect(body.requestId).toBe(response.headers.get('x-request-id'));
   });
 });
 

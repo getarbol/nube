@@ -328,9 +328,8 @@ another scope, its button follows. The API still decides, and what [`access`](ac
   notes group and any additional groups the route names in `invalidates`. Use
   `queryClient.invalidateQueries({ queryKey: api.notes.queryKey })` for external changes.
 - Use `api.notes.update.input` for form rules: the starter's search field takes its `maxLength` from
-  the operation. Query errors include the declared error codes and decoded field corrections, and
-  `messages` from `#nube/errors` holds each code's message by language, the standard ones
-  [in English and Spanish](../reference/standard-errors.md#show-them-to-people).
+  the operation. Query errors include the declared error codes and decoded field corrections. The page
+  [words each code](../reference/standard-errors.md#show-them-to-people).
   See [failures](../../.agents/skills/nube/references/operations.md).
 - `createClient` takes `getAccessToken` and optionally `origin` (the page's own by default),
   `queryClient`, `fetch`, `signal`, `beforeRequest`, `afterResponse` and `maxResponseBytes`. The two hooks run for each

@@ -59,7 +59,6 @@ export const isResult = (value: unknown): value is Result<unknown, Failure> => {
     value.ok === false &&
     isRecord(error) &&
     typeof error.code === 'string' &&
-    typeof error.message === 'string' &&
     typeof error.retryable === 'boolean' &&
     isRecord(error.data);
   return isFailure;

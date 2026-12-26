@@ -78,8 +78,7 @@ No entry wraps the database: a project imports `drizzle-orm`, `pg` and its Hyper
 
 ## Generated modules
 
-Generated imports belong to the project. Use `#nube/errors` for `messages`, what each error
-[says to people](standard-errors.md#show-them-to-people), and `#nube/routes/<folder>` for the handler declaration typed by
+Generated imports belong to the project. Use `#nube/routes/<folder>` for the handler declaration typed by
 [folder middleware](../../.agents/skills/nube/references/routes.md#choose-the-narrowest-place-to-load-data). A
 web app also gets `#nube/client` for `createClient` and `Api`. `.nube/names.d.ts` lists the project's operations, which
 `OperationName` is one of. Rebuild these modules with `nube prepare` whenever the source contract changes.

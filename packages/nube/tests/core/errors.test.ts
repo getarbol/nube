@@ -1,4 +1,4 @@
-/** `defineErrors`: a project's own errors, with a message in English and, when it wants, its translations. */
+/** `defineErrors`: a project's own errors, by their code, beside those Nube already has. */
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { t } from '../../src';
@@ -9,36 +9,30 @@ afterEach(() => {
 });
 
 describe('defineErrors', () => {
-  it('takes a plain English message', () => {
-    const errors = defineErrors({ NOTE_NOT_FOUND: { status: 404, message: 'The note does not exist.' } });
-    expect(errors.NOTE_NOT_FOUND.create()).toMatchObject({
-      code: 'NOTE_NOT_FOUND',
-      message: 'The note does not exist.',
-      retryable: false,
-    });
-    expect(errors.definitions.NOTE_NOT_FOUND?.messages).toEqual({ en: 'The note does not exist.' });
+  it('takes the status of an error alone, or its fields', () => {
+    const errors = defineErrors({ NOTE_NOT_FOUND: 404, NOTE_LOCKED: { status: 409, retryable: true } });
+    expect(errors.NOTE_NOT_FOUND.create()).toEqual({ code: 'NOTE_NOT_FOUND', retryable: false, data: {} });
+    expect(errors.NOTE_LOCKED.create()).toEqual({ code: 'NOTE_LOCKED', retryable: true, data: {} });
+    expect([errors.status('NOTE_NOT_FOUND'), errors.status('NOTE_LOCKED')]).toEqual([404, 409]);
   });
 
-  it('keeps translations beside the English message the API answers with', () => {
-    const errors = defineErrors({
-      NOTE_LOCKED: {
-        status: 409,
-        message: { en: 'The note is locked.', 'en-GB': 'The note is locked, please wait.' },
-      },
+  it('has the errors that integrations share, which a project may define itself', () => {
+    expect(defineErrors({}).CONNECTION_NOT_FOUND.create().code).toBe('CONNECTION_NOT_FOUND');
+    const own = defineErrors({
+      CREDENTIALS_REJECTED: { status: 409, dataSchema: { attempts: t.Integer() } },
     });
-    expect(errors.NOTE_LOCKED.create().message).toBe('The note is locked.');
-    expect(errors.definitions.NOTE_LOCKED?.messages).toEqual({
-      en: 'The note is locked.',
-      'en-GB': 'The note is locked, please wait.',
-    });
+    expect(own.CREDENTIALS_REJECTED.create({ attempts: 2 }).data).toEqual({ attempts: 2 });
+    expect([own.status('CREDENTIALS_REJECTED'), own.status('SESSION_EXPIRED')]).toEqual([409, 503]);
   });
 
-  const messageRule = 'message takes a sentence for people, or { en, … } with the same one in each language.';
+  it('refuses a message: the code says what happened', () => {
+    const worded = { NOTE_GONE: { status: 410, message: 'The note is gone.' } };
+    expect(() => defineErrors(worded as never)).toThrow(
+      'NOTE_GONE does not take message. It takes status, retryable, retryAfter, dataSchema.'
+    );
+  });
+
   it.each([
-    ['message', { message: undefined }, messageRule],
-    ['message', { message: ' ' }, messageRule],
-    ['message', { message: { 'en-GB': 'Gone.' } }, messageRule],
-    ['message', { message: { en: 'Gone.', 'en-GB': ' ' } }, messageRule],
     ['status', { status: 200 }, 'status takes the HTTP status of a failure, such as 404 or 409.'],
     ['status', { status: '410' }, 'status takes the HTTP status of a failure, such as 404 or 409.'],
     ['status', { status: 499 }, 'status takes the HTTP status of a failure, such as 404 or 409.'],
@@ -59,29 +53,29 @@ describe('defineErrors', () => {
       'dataSchema.by is no schema. Write a TypeBox type, such as t.String(), or t.Object({ … }) around nested fields.',
     ],
   ])('refuses a wrong %s, %j, and says what it takes', (_, wrong, sentence) => {
-    const stated = { NOTE_GONE: { status: 410, message: 'The note is gone.', ...wrong } };
+    const stated = { NOTE_GONE: { status: 410, ...wrong } };
     expect(() => defineErrors(stated as never)).toThrow(new TypeError(`NOTE_GONE: ${sentence}`));
   });
 
   it('refuses a field no error has, in the editor and at build', () => {
     // @ts-expect-error -- `retriable` is misspelled.
-    const misspelled = () => defineErrors({ NOTE_BUSY: { status: 409, message: 'Busy.', retriable: true } });
+    const misspelled = () => defineErrors({ NOTE_BUSY: { status: 409, retriable: true } });
     expect(misspelled).toThrow(
-      'NOTE_BUSY does not take retriable. It takes status, message, retryable, retryAfter, dataSchema.'
+      'NOTE_BUSY does not take retriable. It takes status, retryable, retryAfter, dataSchema.'
     );
   });
 
   it('takes in the editor a status of HTTP alone, and only one the compiler knows', () => {
     // @ts-expect-error -- 200 is no failure.
-    expect(() => defineErrors({ NOTE_GONE: { status: 200, message: 'Gone.' } })).toThrow('NOTE_GONE: status');
-    const gone = { status: 410, message: 'Gone.' };
+    expect(() => defineErrors({ NOTE_GONE: 200 })).toThrow('NOTE_GONE: status');
+    const gone = { status: 410 };
     // @ts-expect-error -- the compiler reads any number there: `as const` keeps the 410.
     expect(defineErrors({ NOTE_GONE: gone }).NOTE_GONE).toBeDefined();
     expect(defineErrors({ NOTE_GONE: { ...gone, status: 410 } }).status('NOTE_GONE')).toBe(410);
   });
 
   it('refuses a name that is no code, and one another error or the catalog has', () => {
-    const gone = { status: 404, message: 'The note is gone.' } as const;
+    const gone = 404 as const;
     expect(() => defineErrors({ noteGone: gone })).toThrow(
       'noteGone: code takes capitals joined by underscores, such as NOTE_NOT_FOUND.'
     );
@@ -97,7 +91,7 @@ describe('defineErrors', () => {
   it('checks nothing again in a built Worker, and still closes the data of an error', () => {
     const define = () =>
       defineErrors({
-        noteLocked: { status: 409, message: 'The note is locked.', dataSchema: { minutes: t.Integer() } },
+        noteLocked: { status: 409, dataSchema: { minutes: t.Integer() } },
       });
     vi.stubGlobal('NUBE_APPLICATION_CHECKED', true);
     const { noteLocked, status } = define();
@@ -111,12 +105,10 @@ describe('defineErrors', () => {
     const errors = defineErrors({
       NOTE_LOCKED: {
         status: 409,
-        message: 'The note is locked.',
         dataSchema: { minutes: t.Integer(), by: t.Optional(t.Object({ name: t.String() })) },
       },
       NOTE_BUSY: {
         status: 409,
-        message: 'Somebody edits the note.',
         dataSchema: t.Object({ minutes: t.Integer() }),
       },
     });
@@ -131,7 +123,7 @@ describe('defineErrors', () => {
       'NOTE_LOCKED was given data its dataSchema does not declare: /by/email must not be present.'
     );
     expect(() => errors.NOTE_BUSY.create({ minutes: 5, ...person })).toThrow(/name must not be present/);
-    const list = { status: 409, message: 'Busy.', dataSchema: t.Array(t.String()) };
+    const list = { status: 409, dataSchema: t.Array(t.String()) };
     expect(() => defineErrors({ NOTE_BUSY: list as never })).toThrow(
       'NOTE_BUSY: dataSchema is an object that admits the fields it declares alone, such as { minutes: t.Integer() }.'
     );
@@ -141,7 +133,6 @@ describe('defineErrors', () => {
     const errors = defineErrors({
       NOTE_LOCKED: {
         status: 409,
-        message: 'The note is locked.',
         dataSchema: t.Object({ minutes: t.Integer() }, { additionalProperties: false }),
       },
     });

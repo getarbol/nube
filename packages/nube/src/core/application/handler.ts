@@ -74,7 +74,7 @@ export class OperationError<Code extends string = string> extends Error {
       code: Code;
     }
   ) {
-    super(failure.message);
+    super(failure.code);
     this.name = 'OperationError';
     this.code = failure.code;
     this.failure = failure;

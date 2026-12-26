@@ -4,20 +4,15 @@
 
 A stable code tells a caller what to do. Reuse a standard error where it already
 describes that recovery. Add your own to `errors.ts`. Give each one a
-fixed HTTP status, a 4xx or 5xx that HTTP registers, and a safe English message. Its other fields are `retryable`, `retryAfter` and
-`dataSchema`; the build refuses any other. A front end that shows messages in other
-languages passes `{ en, <language>: … }`; a project that must translate every message
-declares its languages once in an `ErrorLanguages` module augmentation.
+fixed HTTP status, a 4xx or 5xx that HTTP registers. Its other fields are `retryable`, `retryAfter` and
+`dataSchema`; the build refuses any other, and a message among them: the code says what happened.
 
 ```ts
 // errors.ts
 import { defineErrors } from '@arbol-ai/nube';
 
 export default defineErrors({
-  NOTE_NOT_FOUND: {
-    status: 404,
-    message: 'This note is unavailable. Return to the list and select another note.',
-  },
+  NOTE_NOT_FOUND: 404,
 });
 ```
 
@@ -41,14 +36,13 @@ identifiers, provider text, cookies or stack traces into a public failure.
 
 Document the code, status, user-visible meaning, recovery and retry safety for each operation.
 Distinguish a confirmed empty result from a failed lookup. HTTP problems have
-`application/problem+json`, a stable `code` and an English title, and a `type` that starts with what `problemTypes` of
-`nube.config.ts` states, such as the page that documents your errors. The app can use
-`messages[error.code][locale]` from `#nube/errors`. Use the response's `X-Request-Id`
-for support. Translate at the presentation boundary.
+`application/problem+json`, a stable `code`, and a `type` that starts with what `problemTypes` of
+`nube.config.ts` states, such as the page that documents your errors. They carry no message in any language: the app words the
+codes its people meet, and an MCP tool's `description` says what a failure means. Use the response's `X-Request-Id`
+for support.
 
-Add domain languages by augmenting `ErrorLanguages` in `@arbol-ai/nube` with a
-property per locale. The standard errors come in English and Spanish. For another language keep a table of your own, which
-`satisfies Record<StandardCode, string>` with the type of `@arbol-ai/nube/errors`, so none is missing.
+An integration with a portal uses the codes that Nube shares, such as `CONNECTION_NOT_FOUND` and `CREDENTIALS_REJECTED`: list them in the
+route's `errors`, and do not declare them in `errors.ts`. See [Errors of integrations](https://github.com/getarbol/nube/blob/main/docs/reference/standard-errors.md#errors-of-integrations).
 For `INVALID_INPUT` the client decodes JSON Pointers into `issue.path`. Pass the
 `ClientError` and registered field names to `formIssues` from `@arbol-ai/nube/client`.
 Render `fields` beside the corresponding inputs and `summary` above the form. Keep

@@ -23,8 +23,8 @@ const Note = t.Object({ id: t.String(), text: t.String() }, { ...strict, $id: 'N
 /** A notes service with one route of each kind. */
 const application = (tokens: object = { issuer: 'https://issuer.example.test' }) => {
   const errors = defineErrors({
-    NOTE_LOCKED: { status: 409, message: 'The note is locked.', retryAfter: 5 },
-    NOTE_ARCHIVED: { status: 409, message: 'The note is archived.' },
+    NOTE_LOCKED: { status: 409, retryAfter: 5 },
+    NOTE_ARCHIVED: 409,
   });
   const features = defineFeatures({ features: { SYNC: 'sync' }, resolve: () => ['sync'] });
   const base = nube<Record<string, string>>({

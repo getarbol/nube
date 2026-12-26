@@ -1,6 +1,6 @@
 /**
- * The framework's own errors as plain data: code, HTTP status, message, retryability and Retry-After. `defineErrors`
- * builds their schemas from this same table.
+ * The framework's own errors as plain data: code, HTTP status, retryability and Retry-After. `defineErrors` builds their
+ * schemas from these same tables.
  */
 
 /** One of the framework's own errors. */
@@ -9,8 +9,6 @@ export interface StandardError {
   readonly code: string;
   /** The HTTP status that answers it. */
   readonly status: number;
-  /** A fixed message for people; it never carries request data. */
-  readonly message: string;
   /**
    * Whether the same request may succeed later.
    *
@@ -23,70 +21,73 @@ export interface StandardError {
 
 /** The framework's own errors, by the name `standardErrors` gives each. */
 export const STANDARD_ERRORS = {
-  invalidInput: {
-    code: 'INVALID_INPUT',
-    status: 400,
-    message: 'The request does not match the published schema.',
-  },
-  unauthorized: {
-    code: 'UNAUTHORIZED',
-    status: 401,
-    message: 'A valid access token is required.',
-  },
-  forbidden: { code: 'FORBIDDEN', status: 403, message: 'The token does not authorize this operation.' },
-  notFound: { code: 'NOT_FOUND', status: 404, message: 'The requested resource does not exist.' },
+  invalidInput: { code: 'INVALID_INPUT', status: 400 },
+  unauthorized: { code: 'UNAUTHORIZED', status: 401 },
+  forbidden: { code: 'FORBIDDEN', status: 403 },
+  notFound: { code: 'NOT_FOUND', status: 404 },
   /** The organization has no usage left for what the call would spend: the meter's `check` refused it. */
-  usageLimitReached: {
-    code: 'USAGE_LIMIT_REACHED',
-    status: 402,
-    message: 'The organization has no usage left for this operation.',
-  },
+  usageLimitReached: { code: 'USAGE_LIMIT_REACHED', status: 402 },
   /** The organization has not turned on a feature the operation `requires`. */
-  featureNotEnabled: {
-    code: 'FEATURE_NOT_ENABLED',
-    status: 403,
-    message: 'The organization does not have this feature enabled.',
-  },
-  methodNotAllowed: {
-    code: 'HTTP_METHOD_NOT_ALLOWED',
-    status: 405,
-    message: 'The HTTP method is not supported for this resource.',
-  },
-  tooLarge: { code: 'REQUEST_TOO_LARGE', status: 413, message: 'The request exceeds the allowed size.' },
-  unsupportedMedia: {
-    code: 'UNSUPPORTED_MEDIA_TYPE',
-    status: 415,
-    message: 'The request content type is not supported.',
-  },
+  featureNotEnabled: { code: 'FEATURE_NOT_ENABLED', status: 403 },
+  methodNotAllowed: { code: 'HTTP_METHOD_NOT_ALLOWED', status: 405 },
+  tooLarge: { code: 'REQUEST_TOO_LARGE', status: 413 },
+  unsupportedMedia: { code: 'UNSUPPORTED_MEDIA_TYPE', status: 415 },
   rateLimited: {
     code: 'RATE_LIMITED',
     status: 429,
-    message: 'The request rate limit was exceeded. Try again later.',
     retryable: true,
     retryAfter: 60,
   },
-  internal: { code: 'INTERNAL_ERROR', status: 500, message: 'The service could not complete the operation.' },
+  internal: { code: 'INTERNAL_ERROR', status: 500 },
   upstreamUnavailable: {
     code: 'UPSTREAM_UNAVAILABLE',
     status: 503,
-    message: 'The upstream service could not complete the request.',
     retryable: true,
   },
   upstreamTimeout: {
     code: 'UPSTREAM_TIMEOUT',
     status: 504,
-    message: 'The upstream service did not respond before its deadline.',
     retryable: true,
   },
   /**
    * A write may have been applied and its answer was lost. Never retried: the caller reconciles (reads
    * the resource or polls the operation) before deciding to repeat anything.
    */
-  outcomeUnknown: {
-    code: 'OUTCOME_UNKNOWN',
-    status: 502,
-    message: 'The operation may have been applied; check its result before repeating it.',
-  },
+  outcomeUnknown: { code: 'OUTCOME_UNKNOWN', status: 502 },
+} as const satisfies Record<string, StandardError>;
+
+/**
+ * The errors that integrations with an insurer or another portal share, by code. A contract lists those it may answer, and
+ * `errors.ts` does not declare them: `errors: ['CONNECTION_NOT_FOUND']`. A portal that does not answer is
+ * `UPSTREAM_UNAVAILABLE`.
+ */
+export const INTEGRATION_ERRORS = {
+  /** The organization has not connected this account. An administrator connects it. */
+  CONNECTION_NOT_FOUND: { code: 'CONNECTION_NOT_FOUND', status: 404 },
+  /** The organization has several accounts: the call says which one with `connectionId`. */
+  CONNECTION_REQUIRED: { code: 'CONNECTION_REQUIRED', status: 409 },
+  /** Another sign-in of the same account is in progress. */
+  CONNECTION_BUSY: { code: 'CONNECTION_BUSY', status: 409, retryable: true, retryAfter: 15 },
+  /** The last sign-in failed, and the service waits before the next one so that the portal does not lock the account. */
+  LOGIN_COOLING_DOWN: { code: 'LOGIN_COOLING_DOWN', status: 429, retryable: true, retryAfter: 120 },
+  /** The portal refused the user or the password. An administrator corrects them. */
+  CREDENTIALS_REJECTED: { code: 'CREDENTIALS_REJECTED', status: 422 },
+  /** The portal showed its login form again and did not say why. */
+  LOGIN_FORM_RETURNED: { code: 'LOGIN_FORM_RETURNED', status: 422 },
+  /** The account opens several branches and the service cannot choose one. */
+  SELECTION_REQUIRED: { code: 'SELECTION_REQUIRED', status: 409 },
+  /** The sign-in was sent and its answer was lost. Never repeated: a wrong password would count twice. */
+  SIGN_IN_OUTCOME_UNKNOWN: { code: 'SIGN_IN_OUTCOME_UNKNOWN', status: 502 },
+  /** The session ended during the call, which signs in again when it is repeated. */
+  SESSION_EXPIRED: { code: 'SESSION_EXPIRED', status: 503, retryable: true, retryAfter: 5 },
+  /** The portal refused the request itself, whoever asked. */
+  PROVIDER_ACCESS_DENIED: { code: 'PROVIDER_ACCESS_DENIED', status: 403 },
+  /** The portal answered something the service does not know how to read. */
+  PROVIDER_PROTOCOL_CHANGED: { code: 'PROVIDER_PROTOCOL_CHANGED', status: 502 },
+  /** The answer could not be confirmed as this person's. It never means that the person is not affiliated. */
+  AFFILIATION_UNRESOLVED: { code: 'AFFILIATION_UNRESOLVED', status: 502, retryable: true },
+  /** The same of a list of authorizations: a part of it is never given as the whole. */
+  AUTHORIZATIONS_UNRESOLVED: { code: 'AUTHORIZATIONS_UNRESOLVED', status: 502 },
 } as const satisfies Record<string, StandardError>;
 
 /** The code of a standard error, such as `NOT_FOUND`: a table of yours that names each one is a `Record<StandardCode, …>`. */

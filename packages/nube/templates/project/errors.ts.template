@@ -1,8 +1,7 @@
 import { defineErrors } from '@arbol-ai/nube';
 
 /**
- * This service's own errors, beside the standard ones such as FORBIDDEN. Add one as
- * `NOTE_ARCHIVED: { status: 409, message: 'Restore the note before you edit it.' }`, list it in a
+ * This service's own errors, beside the standard ones such as FORBIDDEN. Add one as `NOTE_ARCHIVED: 409`, list it in a
  * route's `errors: ['NOTE_ARCHIVED']` and answer it with `throw errors.NOTE_ARCHIVED()`.
  */
 export default defineErrors({});

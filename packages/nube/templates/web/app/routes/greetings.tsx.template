@@ -2,8 +2,6 @@ import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { startTransition, useState } from 'react';
 
-import { messages } from '#nube/errors';
-
 const Greetings = () => {
   const { api } = Route.useRouteContext();
   const [q, search] = useState('');
@@ -31,7 +29,7 @@ const Greetings = () => {
           <li key={id}>{message}</li>
         ))}
       </ul>
-      {query.error ? <p role="alert">{messages[query.error.code].en}</p> : null}
+      {query.error ? <p role="alert">{query.error.code}</p> : null}
       {query.hasNextPage ? (
         <button type="button" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
           More greetings

@@ -7,8 +7,8 @@ import type { TSchema } from 'typebox';
 
 import { BODY_CODES, STANDARD_CODES, isPublishedOperation, operationScopes } from '../application/manifest';
 import type { AppManifest, OperationShape } from '../application/manifest';
-import { answeredData, correctsFields, MAX_FIELD_ISSUES } from '../errors/errors';
-import type { ErrorDefinition } from '../errors/errors';
+import { answeredData, correctsFields, isIntegrationError, MAX_FIELD_ISSUES } from '../errors/errors';
+import type { ErrorCatalog, ErrorDefinition } from '../errors/errors';
 import { STANDARD_ERRORS } from '../errors/standard';
 import { TASK_GROUP, TASK_GROUP_DESCRIPTION } from '../execution/tasks';
 import { operationPathParameters } from '../http/paths';
@@ -515,7 +515,7 @@ const failureResponses = (
   definitions: Readonly<Record<string, ErrorDefinition>>,
   parts: SharedParts
 ): Record<number, unknown> => {
-  const documented = Object.values(definitions).filter(({ code }) => documentsFailure(op, code));
+  const documented = Object.values(definitions).filter((definition) => documentsFailure(op, definition));
   const byStatus = Map.groupBy(documented, ({ status }) => status);
   return Object.fromEntries(
     [...byStatus].map(([status, failures]) => [status, failureResponse(status, failures, parts)])
@@ -523,7 +523,8 @@ const failureResponses = (
 };
 
 /** Whether an operation's document lists a failure, as `failureResponses` describes. */
-export const documentsFailure = (op: OperationShape, code: string): boolean => {
+export const documentsFailure = (op: OperationShape, definition: ErrorDefinition): boolean => {
+  const { code } = definition;
   if (ROUTING_CODES.has(code)) {
     return false;
   }
@@ -538,25 +539,34 @@ export const documentsFailure = (op: OperationShape, code: string): boolean => {
   if (code === STANDARD_ERRORS.featureNotEnabled.code) {
     return Boolean(op.requires?.length);
   }
-  return STANDARD_CODES.has(code) || !op.errors || op.errors.includes(code);
+  return STANDARD_CODES.has(code) || (op.errors?.includes(code) ?? !isIntegrationError(definition));
+};
+
+/** The errors an application may answer: one that integrations share, only when an operation lists it. */
+export const answeredErrors = (
+  { definitions }: Pick<ErrorCatalog, 'definitions'>,
+  operations: Readonly<Record<string, OperationShape>>
+): ErrorDefinition[] => {
+  const listed = new Set(Object.values(operations).flatMap(({ errors }) => errors ?? []));
+  return Object.values(definitions).filter(
+    (definition) => !isIntegrationError(definition) || listed.has(definition.code)
+  );
 };
 
 /** What every problem has: the component each failure's own schema extends. */
 const PROBLEM = {
   type: 'object',
   description:
-    'RFC 9457 problem details. Branch on `code`; show `title` to people; `detail` tells a developer what to do next.',
-  required: ['type', 'status', 'title', 'code', 'retryable', 'requestId'],
+    'RFC 9457 problem details. Branch on `code`, which says what happened: whoever shows it to people words it.',
+  required: ['type', 'status', 'code', 'retryable', 'requestId'],
   properties: {
     type: {
       type: 'string',
       format: 'uri',
-      description: 'Names the failure, whatever language `title` is in.',
+      description: 'Names the failure by its code.',
     },
-    title: { type: 'string', description: 'What went wrong, for people; it never contains input values.' },
     status: { type: 'integer', minimum: 400, maximum: 599 },
     code: { type: 'string', description: 'The failure code, stable across releases.' },
-    detail: { type: 'string', description: 'What a developer does next about this occurrence.' },
     retryable: { type: 'boolean', description: 'Whether repeating the same request may succeed.' },
     requestId: {
       type: 'string',
@@ -631,7 +641,7 @@ const failureResponse = (status: number, failures: ErrorDefinition[], parts: Sha
     ? { oneOf: schemas, discriminator: { propertyName: 'code', mapping } }
     : schemas[0];
   const response: FailureResponse = {
-    description: failures.map(({ message }) => message).join(' '),
+    description: failures.map(({ code }) => code).join(', '),
     headers,
     content: { 'application/problem+json': { schema } },
   };

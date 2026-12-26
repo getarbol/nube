@@ -10,7 +10,7 @@ import { createTestHandler } from '../../src/testing';
 
 const Scope = defineScopes('notes', { notes: ['share'] });
 const errors = defineErrors({
-  LOGIN_REFUSED: { status: 401, message: 'The other service refused this login.' },
+  LOGIN_REFUSED: 401,
 });
 const base = nube({
   name: 'notes',
@@ -80,9 +80,9 @@ const described = {
   effect: 'write',
 } as const;
 const problems = Object.fromEntries(
-  Object.values(app.errors.definitions).map(({ code, status, message, retryable = false }) => [
+  Object.values(app.errors.definitions).map(({ code, status, retryable = false }) => [
     code,
-    { type: problemType(app, code), status, title: message, retryable },
+    { type: problemType(app, code), status, retryable },
   ])
 );
 const contract = {
