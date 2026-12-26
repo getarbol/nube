@@ -115,6 +115,11 @@ try {
     const { labRequests } = (await (await call('/api/v1/usage')).json()) as { labRequests: number };
     return labRequests >= 2 || undefined;
   });
+  // The terminal says it too, as `vp dev` does for whoever checks a meter by hand.
+  await eventually(
+    'the lines of the usage',
+    async () => /send usage +lab_requests \d/.test(servers[1]?.output.join('') ?? '') || undefined
+  );
 
   const scheduled = await fetch(`${EXPLORER}/explorer/api/local/scheduled?worker=clinic`, {
     method: 'POST',
@@ -153,6 +158,8 @@ try {
     'step ask the payer',
     'queue clinic-notifications',
     'cron nightly-summary',
+    'queue usage',
+    'send usage',
     'tools/call get_lab_request',
   ];
   await eventually(`the spans ${expected.join(', ')}`, async () => {

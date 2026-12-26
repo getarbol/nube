@@ -41,7 +41,9 @@ export const documentIdentifier = (document: IdentityDocument): Identifier =>
 
 /** A document of each country. */
 interface DocumentOf {
+  /** One of Colombia, such as a cédula. */
   CO: ColombianDocument;
+  /** One of the United States, such as a Medicare number. */
   US: UsDocument;
 }
 /**
