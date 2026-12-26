@@ -6,7 +6,7 @@ keep reports of security problems [private](SECURITY.md).
 
 ## Set up
 
-You need [Bun](https://bun.sh) 1.4.4 or later, which runs every command and script, and Node.js (22.23+, 24.22+ or 26.12+)
+You need [Bun](https://bun.sh) 1.4.4 or later, which runs every command and script, and Node.js 26.12 or later
 installed beside it: Vite+ and Cloudflare's local runtime, Miniflare, run on Node.js underneath, since
 Miniflare reaches workerd through an undici dispatcher that Bun's `fetch` does not take. Publishing uses
 npm's CLI for one step, the upload, which alone exchanges the workflow's OIDC token for npm's trusted

@@ -196,12 +196,12 @@ describe('dateRange', () => {
   const instant = (text: string) => Temporal.Instant.from(text);
 
   it('is the from and the to of a list, each optional and a date in code', () => {
-    const query = ListQuery(NoteId, dateRange(Day));
+    const query = ListQuery(defineId('note'), dateRange(Day));
     const { from, to } = Value.Decode(query, { limit: 10, from: '2026-12-01' });
     expect(String(from)).toBe('2026-12-01');
     expect(to).toBeUndefined();
     expect(Value.Check(query, { limit: 10, to: '01/12/2026' })).toBe(false);
-    expect(dateRange(Timestamp).to.description).toBe('Only what is before this date.');
+    expect(dateRange(Timestamp).to).toMatchObject({ description: 'Only what is before this date.' });
   });
 
   it('includes both days', () => {

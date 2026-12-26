@@ -43,16 +43,13 @@ export type Day = StaticDecode<typeof Day>;
  */
 export const dateRange = <D extends typeof Day | typeof Timestamp>(
   date: D
-): { from: TOptional<D>; to: TOptional<D> } => ({
-  from: Type.Optional(
-    Type.With(date, { description: 'Only what is at this date or after it.' })
-  ) as TOptional<D>,
-  to: Type.Optional(
-    Type.With(date, {
-      description: `Only what is before this date${date.$id === 'Day' ? ', or on it' : ''}.`,
-    })
-  ) as TOptional<D>,
-});
+): { from: TOptional<D>; to: TOptional<D> } => {
+  const at = (description: string) => Type.Optional(Type.With(date, { description })) as TOptional<D>;
+  return {
+    from: at('Only what is at this date or after it.'),
+    to: at(`Only what is before this date${Object.is(date, Day) ? ', or on it' : ''}.`),
+  };
+};
 
 const compare = (one: Day | Timestamp, other: Day | Timestamp): number =>
   one instanceof Temporal.PlainDate

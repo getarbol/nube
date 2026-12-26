@@ -120,7 +120,7 @@ re-exports it, because Vite+ looks for that name. [Every option](docs/reference/
 
 ## Requirements
 
-[Bun](https://bun.sh) 1.4+, with Node.js 22.23+, 24.22+ or 26.12+ beside it, which Vite+ and Cloudflare's local
+[Bun](https://bun.sh) 1.4+, with Node.js 26.12+ beside it, which Vite+ and Cloudflare's local
 runtime run on. pnpm and npm work too. A project uses TypeScript 7.1
 and [Vite+](https://viteplus.dev) (`vp`). Deploying needs a Cloudflare account; building and running
 locally does not.
