@@ -4,7 +4,7 @@
  */
 import { Type } from 'typebox';
 
-import { Extension } from './extension';
+import { Element, Extension, UNKNOWN } from './extension';
 import type { FhirSchema } from './fhir-object';
 import { dateTime, many, one, string } from './fields';
 import {
@@ -90,7 +90,6 @@ export interface Authorization extends Pick<
   | 'resourceType'
   | 'type'
   | 'identifier'
-  | 'created'
   | 'preAuthPeriod'
   | 'disposition'
   | 'patient'
@@ -105,6 +104,10 @@ export interface Authorization extends Pick<
   outcome: 'queued' | 'complete';
   /** The number of the authorization. A request the insurer has not decided yet has none. */
   preAuthRef?: string;
+  /** When the insurer issued it. */
+  created?: string;
+  /** Says that nobody knows when, for an insurer that leaves the date blank. */
+  _created?: Element;
   /** The services it is for. */
   addItem?: Pick<ClaimResponseAddItem, 'productOrService' | 'quantity' | 'provider' | 'adjudication'>[];
 }
@@ -127,7 +130,10 @@ export const Authorization: FhirSchema<Authorization> = Type.Object(
       one(string, 'The number of the authorization. A request the insurer has not decided yet has none.')
     ),
     identifier: Type.Optional(many(Identifier, 'Its other numbers, such as the one of the request.')),
-    created: one(dateTime, 'When the insurer issued it.'),
+    created: Type.Optional(
+      one(dateTime, 'When the insurer issued it. When the insurer leaves it blank, `_created` says so.')
+    ),
+    _created: Type.Optional(one(Element, 'Says that nobody knows when the insurer issued it.')),
     preAuthPeriod: Type.Optional(one(Period, 'From when, and until when, it can be used.')),
     disposition: Type.Optional(one(string, "Its status, in the insurer's own words.")),
     patient: one(Reference, 'The person, by their document and name.'),
@@ -263,8 +269,8 @@ export interface AuthorizationFacts {
   patient: InsuredPerson;
   /** The insurer, such as `colombianInsurer({ code: 'EPS010', name: 'EPS SURA' })`. */
   insurer: Reference;
-  /** The day or the moment the insurer issued it. */
-  created: string;
+  /** The day or the moment the insurer issued it; leave it out when the insurer does, and the resource says it is unknown. */
+  created?: string | undefined;
   /** The first and the last day it can be used. */
   preAuthPeriod?: KnownPeriod | undefined;
   /** The services it is for. */
@@ -306,7 +312,7 @@ export const authorization = ({
     type: { text: 'Authorization' },
     status,
     outcome: decision === 'pending' ? 'queued' : 'complete',
-    created,
+    ...(created ? { created } : { _created: UNKNOWN }),
     patient: { type: 'Patient', ...known({ identifier, display: displayName(patient) }) },
     insurer,
     ...known({

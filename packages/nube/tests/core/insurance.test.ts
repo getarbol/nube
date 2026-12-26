@@ -156,6 +156,19 @@ describe('an authorization', () => {
     expect(asked).not.toHaveProperty('preAuthRef');
   });
 
+  it('says that the date is unknown when the insurer leaves it blank, and makes none up', () => {
+    const undated = authorization({ ...least, created: undefined });
+    expect(Value.Errors(Authorization, undated)).toStrictEqual([]);
+    expect(undated).not.toHaveProperty('created');
+    expect(undated).toMatchObject({
+      _created: {
+        extension: [
+          { url: 'http://hl7.org/fhir/StructureDefinition/data-absent-reason', valueCode: 'unknown' },
+        ],
+      },
+    });
+  });
+
   it('names no list for a code of the insurer’s own', () => {
     const { addItem } = authorization({ ...facts, services: [{ code: 'A7', name: 'Terapia' }] });
     expect(addItem?.[0]?.productOrService).toStrictEqual({

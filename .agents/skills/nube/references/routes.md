@@ -9,8 +9,8 @@ Review `http.basePath` before documenting a URL. Quote paths with `$` in a shell
 
 Use `list`, `get`, `create`, `update` and `delete` consistently. An action such as `cancel`
 can deserve a separate route when it changes business state. Include path parameters in
-the input. GET reads remaining values from the query. Writes normally read JSON. Keep
-sensitive lookups in a POST body and explicitly declare `effect: 'read'` when appropriate.
+the input. GET reads remaining values from the query. Writes normally read JSON. A lookup is a
+GET, also by a patient's document: mark that field `secret: true` and never put it in the path.
 Preserve the original operation ID, path, status and effect on a migration.
 Both `$noteId` and `[noteId]` denote `{noteId}`. The note route below maps to
 `GET /api/v1/notes/{noteId}`, operation `getNote`, client method `api.notes.get`

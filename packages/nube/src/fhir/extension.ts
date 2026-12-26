@@ -95,3 +95,8 @@ export const Element: FhirSchema<Element> = fhirObject(
     }),
   }
 );
+
+/** What FHIR writes in the place of a required value that nobody knows. */
+export const UNKNOWN: Element = {
+  extension: [{ url: 'http://hl7.org/fhir/StructureDefinition/data-absent-reason', valueCode: 'unknown' }],
+};

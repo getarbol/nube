@@ -138,8 +138,9 @@ outlasts the wait. A route with no `output` answers `{}`.
   `status=open`, `ownerId=user_…`. Give each a description and its limits.
 - A window of time is `from` and `to`. Instants include `from` and leave out `to`; days include both. A filter on another
   instant is `<event>After`, at it or later, and `<event>Before`: `createdAfter`, `createdBefore`.
-- A lookup by sensitive data, such as an email address, is a POST with `effect: 'read'`: URLs reach
-  logs and caches.
+- A lookup by sensitive data, such as a patient's document, is a GET too, with the field in the query and never in the path:
+  mark it `secret: true`. Nube keeps query strings out of the Worker's logs (`redactQueryString`), so leave that on. It is a POST with
+  `effect: 'read'` only when its input does not fit in a URL, such as nested objects or a long list.
 
 ### Body
 

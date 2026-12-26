@@ -5,7 +5,8 @@
 import type { TSchema } from 'typebox';
 
 import { admitsValue } from '../core/schemas/typebox';
-import type { Element, Extension } from './extension';
+import { UNKNOWN } from './extension';
+import type { Extension } from './extension';
 import { choicesOf } from './fhir-object';
 import type { FhirSchema } from './fhir-object';
 import { integer } from './fields';
@@ -17,11 +18,6 @@ type Facts = Readonly<Record<string, unknown>>;
 
 /** A resource with what its source said: any field may be missing, and a required one then says so in its place. */
 export type ResourceFrom<R extends AnyResource> = Partial<R> & Pick<R, 'resourceType'>;
-
-/** What FHIR writes in the place of a required value that nobody knows. */
-const UNKNOWN: Element = {
-  extension: [{ url: 'http://hl7.org/fhir/StructureDefinition/data-absent-reason', valueCode: 'unknown' }],
-};
 
 const isObject = (value: unknown): value is Facts =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
