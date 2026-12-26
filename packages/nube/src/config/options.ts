@@ -15,7 +15,7 @@ import type { MachineTokenPolicy, TokenDevelopment } from '../core/identity/admi
 import { isKebabCase, isRecord } from '../core/internal/checks';
 import type { ProjectOptions } from '../tooling/prepare';
 import type { QueueConsumer } from '../tooling/prepare/source';
-import { isPreview, PREVIEWS, reachesOwnExport, resolveEnvironment } from './environments';
+import { PREVIEWS, isPreview, reachesOwnExport, readsOwnExport, resolveEnvironment } from './environments';
 import type { Environment } from './environments';
 import { boundQueues, consumedQueue, ownExports, withFileBindings, workerExports } from './file-bindings';
 
@@ -591,7 +591,7 @@ const workerName = (root: string, options: NubeOptions, environment: Environment
 
 /**
  * The bindings as they are deployed: one to the Worker's own exports names the Worker of its environment, and a
- * Worker Preview states none, since it reads its own from `exports`.
+ * Worker Preview states only those it shares with production, since it reads its own from `exports`.
  */
 const deployedBindings = (
   env: Record<string, unknown>,
@@ -599,13 +599,12 @@ const deployedBindings = (
   worker: string,
   environment: Environment
 ): Record<string, unknown> => {
-  const previews = isPreview(environment);
-  const deployed = Object.entries(env).flatMap(([key, binding]): [string, unknown][] => {
-    if (!reachesOwnExport(binding, service)) {
-      return [[key, binding]];
-    }
-    return previews ? [] : [[key, { ...(binding as object), worker }]];
-  });
+  const deployed = Object.entries(env)
+    .filter((entry) => !readsOwnExport(entry, service, environment))
+    .map(([key, binding]) => [
+      key,
+      reachesOwnExport(binding, service) ? { ...(binding as object), worker } : binding,
+    ]);
   return Object.fromEntries(deployed);
 };
 

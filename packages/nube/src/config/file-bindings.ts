@@ -11,7 +11,7 @@ import type { WorkerConfig } from 'cf/config';
 import { isKebabCase, isRecord } from '../core/internal/checks';
 import { exportBinding, exportedClass, projectFiles } from '../tooling/prepare/files';
 import type { OwnExports } from '../workers/runtime';
-import { PREVIEWS, isPreview, reachesOwnExport } from './environments';
+import { PREVIEWS, isPreview, reachesOwnExport, readsOwnExport } from './environments';
 import type { Environment } from './environments';
 import type { NubeOptions, Phase } from './options';
 
@@ -163,8 +163,10 @@ const checkOwnExports = (options: NubeOptions, what: string, why: string): void 
  * The bindings to its own classes a Worker Preview reads from `exports`: a binding by the Worker's name reaches
  * what production deployed, its Durable Objects' data included, even from a Preview of that same Worker.
  */
-const previewExports = (options: NubeOptions, service: string): OwnExports => {
-  const own = Object.entries(options.env ?? {}).filter(([, binding]) => reachesOwnExport(binding, service));
+const previewExports = (options: NubeOptions, service: string, environment: Environment): OwnExports => {
+  const own = Object.entries(options.env ?? {}).filter((entry) =>
+    readsOwnExport(entry, service, environment)
+  );
   if (own.length) {
     const keys = own.map(([key]) => key).join(', ');
     const why = ": a Preview reaches its own classes, not production's, from that date.";
@@ -216,7 +218,7 @@ export const ownExports = (
   }
   if (isPreview(environment)) {
     return {
-      ...previewExports(options, project.service),
+      ...previewExports(options, project.service, environment),
       ...missingFromPreview(project, options, workflows),
     };
   }

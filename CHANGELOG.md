@@ -36,6 +36,11 @@ Breaking, for a service that answers `Conversation` or `Message`: their ids are 
 - `UsDocument` takes a Medicaid number, `MA`, and a permanent resident card, `PRC`. Its error says what the type has.
 - `ListQuery(VisitId, ColombianDocument)` takes an object with a rule of its own, and keeps it.
 
+### Previews
+
+- A Preview that states a binding to one of the Worker's own Durable Objects or entrypoints uses production's, as with any other store it states. It reached the Preview's own before.
+  See [Use production's object](docs/guides/staging.md#use-productions-object).
+
 ### Usage
 
 Each batch of usage is a span, `queue usage` and `send usage`, which says how much of each feature it carried and whether it went. `vp dev` prints it: `send usage lookups 3  ok  12 ms`.

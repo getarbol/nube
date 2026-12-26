@@ -108,7 +108,20 @@ export interface Environment {
   apart: boolean;
   /** Whether an environment apart other than `preview` states an origin of its own, which it is served at. */
   ownOrigin: boolean;
+  /** The bindings the environment states itself, over the shared ones. */
+  ownBindings: ReadonlySet<string>;
 }
+
+/**
+ * Whether a Worker Preview reads a binding from its own `exports`: one to a class of its Worker, unless the environment
+ * states it, which shares production's on purpose as with any other store.
+ */
+export const readsOwnExport = (
+  [key, binding]: readonly [string, unknown],
+  service: string,
+  environment: Environment
+): boolean =>
+  isPreview(environment) && reachesOwnExport(binding, service) && !environment.ownBindings.has(key);
 
 /**
  * The environment a command builds: `development` under `vp dev`, whatever its mode, and otherwise the Vite
@@ -259,7 +272,13 @@ export const resolveEnvironment = (options: NubeOptions, name: string, service: 
   }
   checkCompatibilityDate(own?.compatibilityDate ?? stated.compatibilityDate);
   if (own === undefined) {
-    return { name, options: withStoredSecrets(stated), apart: false, ownOrigin: false };
+    return {
+      name,
+      options: withStoredSecrets(stated),
+      apart: false,
+      ownOrigin: false,
+      ownBindings: new Set(),
+    };
   }
   checkStated(name, own);
   const ownOptions = withStoredSecrets(own);
@@ -275,5 +294,11 @@ export const resolveEnvironment = (options: NubeOptions, name: string, service: 
     env,
     ...environmentTokens(sharedOptions, own, apart),
   };
-  return { name, options: merged, apart, ownOrigin: apart && own.origin !== undefined };
+  return {
+    name,
+    options: merged,
+    apart,
+    ownOrigin: apart && own.origin !== undefined,
+    ownBindings: new Set(Object.keys(own.env ?? {})),
+  };
 };

@@ -39,8 +39,23 @@ Then what the branch writes, sends or deletes is real, for every organization in
 - **Close its address**: a `workers.dev` Preview is public. Its API and MCP refuse a caller without a credential, and
   [Cloudflare Access](https://developers.cloudflare.com/workers/previews/#access-control) also closes the page.
 
-Some things are always the Preview's own: its Durable Objects start empty, and it runs no cron, consumes no queue and has no
-Workflow. To exercise those, declare a named environment such as `staging`, which is a whole Worker.
+### Use production's object
+
+A Preview's Durable Objects are its own and start empty. When only one can exist, such as the session of a payer's portal that
+admits one at a time, state the binding in the Preview and it uses production's:
+
+```ts
+environments: {
+  preview: {
+    env: { PORTAL_SESSION: bindings.durableObject({ worker: 'payer', exportName: 'PortalSession' }) },
+  },
+},
+```
+
+The routes run the branch's code and the object runs production's, so a change to `durable-objects/` is not tried there.
+
+A Preview runs no cron, consumes no queue and has no Workflow. To exercise those, declare a named environment such as
+`staging`, which is a whole Worker.
 
 ## Call it
 

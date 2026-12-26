@@ -141,4 +141,13 @@ describe('the bindings of an environment apart', () => {
       /SCHEDULES, DIRECTORY needs compatibilityDate 2025-11-17 or later/
     );
   });
+
+  it("gives a Worker Preview production's own object when it states the binding on purpose", () => {
+    const schedules = { SCHEDULES: bindings.durableObject({ worker: 'lookups', exportName: 'DaySchedule' }) };
+    const clinic = options(OWN, schedules);
+    expect(deployed(clinic, 'preview')).toEqual(schedules);
+    expect(projectOptions(ROOT, clinic, 'production', 'preview').worker.ownExports).toEqual({
+      DIRECTORY: { exportName: 'Directory', props: { source: 'api' } },
+    });
+  });
 });
