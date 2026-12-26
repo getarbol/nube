@@ -36,7 +36,8 @@ const affiliation: Affiliation = {
   validTo: null,
   patient,
   checkedAt: '2026-12-26T15:00:00Z',
-  details: { contributedWeeks: 412, specialAgreement: null, 'Zona de atención': 'Urbana' },
+  details: { contributedWeeks: 412, specialAgreement: null },
+  otherFields: { 'Zona de atención': 'Urbana' },
 };
 const authorization: Authorization = {
   id: '158203344',
@@ -49,12 +50,25 @@ const authorization: Authorization = {
   issuedOn: '2026-12-20',
   expiresOn: '2027-03-20',
   services: [
-    { serviceCode: '890201', serviceCodeSystem: 'cups', serviceName: 'Consulta', quantity: 1 },
-    { serviceCode: 'A7', serviceCodeSystem: null, serviceName: null, quantity: null },
+    {
+      serviceCode: '890201',
+      serviceCodeSystem: 'cups',
+      payerServiceCode: '8902011',
+      serviceName: 'Consulta',
+      quantity: 1,
+    },
+    {
+      serviceCode: null,
+      serviceCodeSystem: null,
+      payerServiceCode: 'A7',
+      serviceName: null,
+      quantity: null,
+    },
   ],
   patient,
   checkedAt: '2026-12-26T15:00:00Z',
   details: { copayMinor: 450_000, currency: 'COP' },
+  otherFields: {},
 };
 /** Every field that may be null, as null: what a payer that says the least answers. */
 const blank = (answer: Affiliation | Authorization) => ({
@@ -63,6 +77,7 @@ const blank = (answer: Affiliation | Authorization) => ({
   payerName: answer.payerName,
   checkedAt: answer.checkedAt,
   details: {},
+  otherFields: {},
 });
 
 describe('what a payer answers', () => {

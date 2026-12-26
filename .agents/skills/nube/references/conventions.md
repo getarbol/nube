@@ -101,6 +101,7 @@ A fact about a person, their health, their insurer or their care is written in o
 | Who pays                   | `payor`, `insurer`                  | `payerId`, `payerCode`, `payerName`                                           | `eps`, `insurance`                  |
 | Who attends, and where     | `Practitioner`, `Location`          | `practitionerId`, `siteId`                                       | `doctorId`, `branch`                |
 | What an insurer authorized | `ClaimResponse.preAuthRef`          | `authorizationNumber`                                            | `authNumber`                        |
+| Which service it is        | `coding[]`: `system`, `code`        | `serviceCode` and `serviceCodeSystem`; `payerServiceCode`, the payer's own | `cups`, `internalCode`       |
 | When it began and ended    | `period.start`, `period.end`        | `startedAt`, `endedAt`                                           | `finishedAt`                        |
 | Which resource it is       | `resourceType`                      | `resourceType`, a `ResourceType`                                 | `fhirType`, `entity`                |
 

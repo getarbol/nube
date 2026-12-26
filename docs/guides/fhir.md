@@ -261,15 +261,16 @@ the same fields for every payer:
     "…": null
   },
   "checkedAt": "2026-12-26T15:00:00Z",
-  "details": { "contributedWeeks": 412, "specialAgreement": null }
+  "details": { "contributedWeeks": 412, "specialAgreement": null },
+  "otherFields": {}
 }
 ```
 
-| The question                          | Its `output`          | When there is none                                                      |
-| ------------------------------------- | --------------------- | ----------------------------------------------------------------------- |
-| Does this payer cover the person?     | `Affiliation`         | `status: 'not_found'`, which says nothing of another payer              |
-| What did it authorize for the person? | `List(Authorization)` | An empty list, as [every other list](database.md)                       |
-| Anything else a portal answers        | An object of your own | Its own `status`, with `object`, `checkedAt` and `details` as these two |
+| The question                          | Its `output`          | When there is none                                                     |
+| ------------------------------------- | --------------------- | ---------------------------------------------------------------------- |
+| Does this payer cover the person?     | `Affiliation`         | `status: 'not_found'`, which says nothing of another payer             |
+| What did it authorize for the person? | `List(Authorization)` | An empty list, as [every other list](database.md)                      |
+| Anything else a portal answers        | An object of your own | Its own `status`, with `object`, `checkedAt` and the rest as these two |
 
 - `status` is the one field to read. It is `null` when what the payer says does not settle it, and `payerStatus` always has the payer's own word.
 - A field the payer leaves blank is `null`. None is made up.
@@ -294,24 +295,91 @@ export default defineHandler({
 });
 ```
 
-`readAuthorizations` is the one file that knows the portal: it turns `GENERADA` into `approved`. An answer that is not about the person is an error,
+`readAuthorizations` is the one file that knows the portal. An answer that is not about the person is an error,
 never a `status`: `UPSTREAM_UNAVAILABLE` for a portal that did not answer, and an error of your own for one that asks for more, such as which
 site to look in.
 
-### Keep every field the portal shows
+### Say what each status means
 
-A portal shows more than these fields, and each shows other things. All of it goes in `details`, once: what a field already holds is not repeated
-there. Name what you know, and leave what the portal adds one day under the title it has there, so nothing is lost while nobody has named it:
+Each payer has its own words, and two that look alike may say different things. Write them once, each with its `status` and with what it means:
 
 ```ts
-details: { contributedWeeks: page.weeks, ...page.others },
+// lib/statuses.ts
+import { payerStatuses } from '@arbol-ai/nube';
+
+export const statuses = payerStatuses({
+  GENERADA: { status: 'approved', meaning: 'issued for the person, and not delivered yet.' },
+  ENTREGADA: { status: 'approved', meaning: 'delivered. It does not say that the care was given.' },
+  'EN PROCESO DE AUDITORIA': { status: 'pending', meaning: 'still under review.' },
+  ANULADA: { status: 'cancelled', meaning: 'no longer good, often because another took its place.' },
+});
 ```
 
-A service that knows its fields publishes them, and the rest of the object stays the same for everybody:
+`statuses.read('GENERADA')` answers `{ status: 'approved', payerStatus: 'GENERADA' }`, and `statuses.schema` is a `payerStatus` whose description
+has every word with its meaning, for people and agents alike.
+
+| `status` of an `Authorization` | The payer says                                               |
+| ------------------------------ | ------------------------------------------------------------ |
+| `approved`                     | It issued it, and nothing against using it                   |
+| `partial`                      | The same, for less than what was asked for                   |
+| `denied`                       | No                                                           |
+| `pending`                      | It has not decided                                           |
+| `cancelled`                    | It was annulled                                              |
+| `used`                         | The care was given                                           |
+| `expired`                      | Its time is over                                             |
+| `null`                         | A word that does not settle it, or one nobody has mapped yet |
+
+A word that is not in the table is never taken for another: its `status` is `null` and `payerStatus` keeps it. Log it when `statuses.has` says no, so that
+somebody finds out what it means and adds it.
+
+### Keep the payer's own codes apart
+
+A payer may have a code of its own for a service, and it may look like one of the country: `8902011` is not `890201`. So each has its field:
+
+| The payer shows                      | `serviceCode` | `serviceCodeSystem` | `payerServiceCode` |
+| ------------------------------------ | ------------- | ------------------- | ------------------ |
+| The code of the country alone        | `890201`      | `cups`              | `null`             |
+| Its own code, and nobody knows which | `null`        | `null`              | `CE-01`            |
+| Its own code, once somebody confirms | `890201`      | `cups`              | `CE-01`            |
+
+Compare `serviceCode` alone. Never make one by cutting or completing the payer's: whoever books with it would book another service. Keep the pairs that
+somebody confirmed in a table of your service.
+
+### Keep every field the portal shows
+
+A portal shows more than these fields, and each shows other things. Give each one a name, once:
+
+```ts
+// lib/details.ts
+import { payerFields, t } from '@arbol-ai/nube';
+
+export const details = payerFields({
+  contributedWeeks: {
+    title: 'Semanas cotizadas',
+    description: 'Weeks the person has paid for.',
+    schema: t.Integer({ minimum: 0 }),
+    read: Number,
+  },
+  specialAgreement: { title: 'Convenio especial', description: 'The agreement the person is in.' },
+});
+```
+
+`details.read(page, ['Estado', 'Plan'])` answers what the portal showed, by its titles, but for those that already have a field of the answer:
+
+| The portal                       | Goes in                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------- |
+| Shows a field you named          | `details`, by your name and with its type                                       |
+| Leaves it blank                  | `details`, as `null`                                                            |
+| Adds a field nobody has named    | `otherFields`, as text, under the title it has there                            |
+| Writes `N/A` where a number goes | `otherFields`, and `null` in `details`: the text is kept, and no number made up |
+
+So nothing is lost, and nothing without a name is among what has one. When `otherFields` is not empty, log its titles, never its values, and name them.
+
+A service publishes the fields and the statuses it has, and the rest of the object stays the same for everybody:
 
 ```ts
 const FamisanarAffiliation = t.Object(
-  { ...Affiliation.properties, details: t.Object({ contributedWeeks: Nullable(t.Integer()) }) },
+  { ...Affiliation.properties, payerStatus: statuses.schema, details: details.schema },
   { $id: 'Affiliation', additionalProperties: false }
 );
 ```

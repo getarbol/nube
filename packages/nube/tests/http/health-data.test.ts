@@ -21,6 +21,7 @@ const said = {
   payerName: 'EPS SURA',
   patient: null,
   checkedAt: '2026-12-26T10:00:00.000Z',
+  otherFields: {},
 };
 const affiliation: Affiliation = {
   ...said,
@@ -46,7 +47,15 @@ const authorization: Authorization = {
   authorizationNumber: '158203344',
   issuedOn: '2026-12-20',
   expiresOn: null,
-  services: [{ serviceCode: '890201', serviceCodeSystem: 'cups', serviceName: 'Consulta', quantity: 1 }],
+  services: [
+    {
+      serviceCode: '890201',
+      serviceCodeSystem: 'cups',
+      payerServiceCode: null,
+      serviceName: 'Consulta',
+      quantity: 1,
+    },
+  ],
   details: { site: 'Norte' },
 };
 

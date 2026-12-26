@@ -127,6 +127,7 @@ The package root and `/schemas` export the values services publish alike, each w
 | `EmptyInput`                   | The input of an operation that takes none                                         |
 | `Affiliation`, `Authorization` | Whether a payer covers a person, and [what it authorized](fhir.md#ask-a-payer)    |
 | `PatientSummary`               | A person as another system names them, in short                                   |
+| `payerStatuses`, `payerFields` | [What one payer's words and fields mean](fhir.md#say-what-each-status-means)      |
 | `Conversation`, `Message`      | A chat, a thread or a call, and [what is said in it](#conversations-and-messages) |
 | `Attachment`                   | The output of an HTTP operation that answers with a file                          |
 

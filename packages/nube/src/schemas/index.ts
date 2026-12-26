@@ -18,6 +18,8 @@ export { Attachment } from '../core/http/attachment';
 export { defineId } from '../core/schemas/ids';
 export type { IdKind, TypeId } from '../core/schemas/ids';
 export { List, ListQuery, ListLimit, listOf, listRange, sliceList } from '../core/schemas/pagination';
+export { payerFields, payerStatuses } from '../core/schemas/payer-words';
+export type { PayerField, PayerStatusWord } from '../core/schemas/payer-words';
 export { Affiliation, Authorization, AuthorizedService, PatientSummary } from '../core/schemas/payers';
 export {
   Day,

@@ -44,7 +44,8 @@ the same shape. Mark credentials `secret: true` and exclude them from result pro
 Health data is HL7 FHIR: a patient, a condition, an encounter or a diagnosis comes from `@arbol-ai/nube/fhir`, and is stored and answered in that
 shape. Never write a second shape for one of them; for a tool's input, take the few fields it needs with `t.Pick`. An object of your own takes the
 [names](conventions.md#one-name-for-each-thing) that FHIR gives its fields, and those of schema.org where FHIR has none. What a payer's portal says of a person is
-no FHIR: answer `Affiliation` or `List(Authorization)`, from the root, with `status` as the one field to read and in `details` all that has no field.
+no FHIR: answer `Affiliation` or `List(Authorization)`, from the root, with `status` as the one field to read. Map its statuses with `payerStatuses` and its other fields with `payerFields`: a word nobody mapped is
+`status: null` and a field nobody named goes in `otherFields`, never in another one. A code of the payer's own is `payerServiceCode`; never derive `serviceCode` from it.
 
 For Drizzle, take column schemas from `createSelectSchema(notes, { title: (title) => t.String({ ...title, description }) })`
 of `drizzle-orm/typebox` and build `Note` with `t.Object({ id: NoteId.schema, object: NoteId.object, … }, { $id: 'Note' })`.
