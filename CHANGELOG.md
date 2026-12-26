@@ -19,6 +19,12 @@ Every guide speaks of patients, laboratories and payers. Each branch gets a Prev
 Breaking, for a service that answers `Conversation` or `Message`: their ids are those two kinds, and a field with nothing to say is left out where it was `null`. `authorKind` is `person`, `agent` or
 `service`. A database that keeps UUIDs keeps them: answer `MessageId.fromUuid(row.id)`.
 
+### Payers
+
+- `payerMapping` reads the name, the city and the state that a portal writes all in capitals: `ANA DE LA CRUZ` is `Ana de la Cruz`. `readName` does it for a name in `details`. See
+  [Names](docs/guides/payers.md#names).
+- `RADICADA` is `filed`, and no longer `requested`. `NO APROBADA` is `custom`, and no longer `denied`: it may be one that nobody has looked at yet.
+
 ### Usage
 
 Each batch of usage is a span, `queue usage` and `send usage`, which says how much of each feature it carried and whether it went. `vp dev` prints it: `send usage lookups 3  ok  12 ms`.

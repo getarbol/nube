@@ -16,6 +16,7 @@ import {
   payerMapping,
   PostalAddress,
   readDay,
+  readName,
   readTimestamp,
   Sex,
   t,
@@ -99,8 +100,8 @@ describe('the sheet of an EPS', () => {
       patient: {
         documentType: 'CC',
         documentNumber: '1020304050',
-        givenName: 'ANA MARIA',
-        familyName: 'ROJAS DIAZ',
+        givenName: 'Ana Maria',
+        familyName: 'Rojas Diaz',
         birthDate: '1985-03-21',
         sex: 'female',
         address: { line: ['CALLE 1 # 2-3'], city: 'Bogotá' },
@@ -391,6 +392,66 @@ describe('an authorization with its services', () => {
     expect(table.read({ Número: '1' }, { ...own, status: 'not_reported', services: [] }).status).toBe(
       'not_reported'
     );
+  });
+});
+
+describe('a name', () => {
+  it('has the capitals of a name, whoever writes it all in capitals', () => {
+    const names = {
+      'ANA MARIA ROJAS DIAZ': 'Ana Maria Rojas Diaz',
+      'ana maría': 'Ana María',
+      'MUÑOZ_PEÑA  JOSÉ': 'Muñoz Peña José',
+      'ROJAS DE LA CRUZ ANA': 'Rojas de la Cruz Ana',
+      'DE LOS RIOS': 'De los Rios',
+      "O'NEILL PEREZ-GOMEZ": "O'Neill Perez-Gomez",
+      'JUAN B. SMITH II': 'Juan B. Smith II',
+      'DRA. GOMEZ': 'Dra. Gomez',
+      'BOGOTA, D.C.': 'Bogota, D.C.',
+      'BOGOTA DC': 'Bogota DC',
+      'Mary McDonald': 'Mary McDonald',
+      'Ana de la Cruz': 'Ana de la Cruz',
+    };
+    expect(Object.keys(names).map(readName)).toStrictEqual(Object.values(names));
+  });
+
+  it('is read so in the person and the place of an answer, and in nothing else', () => {
+    const table = payerMapping(PatientSummary, {
+      fullName: 'Nombre',
+      address: payerMapping(PostalAddress, {
+        line: { title: 'Dirección', read: (text) => [text] },
+        city: 'Municipio',
+        state: 'Departamento',
+      }),
+      details: { plan: { title: 'Plan', description: 'The plan.' } },
+    });
+    const shown = { Nombre: 'ANA ROJAS', Dirección: 'CL 1 # 2-3', Municipio: 'IBAGUE', Plan: 'ORO' };
+    expect(table.read({ ...shown, Departamento: 'TOLIMA' }, {})).toStrictEqual({
+      fullName: 'Ana Rojas',
+      address: { line: ['CL 1 # 2-3'], city: 'Ibague', state: 'Tolima' },
+      details: { plan: 'ORO' },
+    });
+    expect(table.read({ Departamento: 'TX' }, {}).address).toStrictEqual({ state: 'TX' });
+  });
+});
+
+describe('a status', () => {
+  it.each([
+    ['SOLICITADA', 'requested'],
+    ['RADICADA', 'filed'],
+    ['GENERADA', 'issued'],
+    ['ENTREGADA', 'delivered'],
+    ['PAGADA', 'paid'],
+    ['ANULADA', 'voided'],
+    ['CANCELADA', 'cancelled'],
+    ['NEGADA', 'denied'],
+    // It may be one that nobody has looked at yet.
+    ['NO APROBADA', 'custom'],
+  ])('%s is never taken for another: %s', (payerStatus, status) => {
+    const table = payerMapping(Authorization, { id: 'Número', status: 'Estado' });
+    expect(table.read({ Número: '1', Estado: payerStatus }, { ...own, services: [] })).toMatchObject({
+      status,
+      payerStatus,
+    });
   });
 });
 

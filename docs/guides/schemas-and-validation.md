@@ -122,6 +122,7 @@ The package root and `/schemas` export the values services publish alike, each w
 | `Day`                            | A day, as `YYYY-MM-DD`, with no time and no time zone                             |
 | `dateRange`, `isInDateRange`     | [The `from` and `to` of a list](#dates)                                           |
 | `readDay`, `readTimestamp`       | [A date as another system writes it](payers.md#days-and-phone-numbers)            |
+| `readName`                       | [A name written all in capitals](payers.md#names)                                 |
 | `LanguageTag`                    | A BCP 47 language tag                                                             |
 | `TimeZone`                       | An IANA time zone the runtime knows                                               |
 | `Metadata`                       | The caller's own keys and values, as Stripe's                                     |

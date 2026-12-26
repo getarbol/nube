@@ -46,7 +46,7 @@ shape. Never write a second shape for one of them, nor for a country: `PatientRD
 [names](conventions.md#one-name-for-each-thing) that FHIR gives its fields. What a payer's portal says of a person is
 no FHIR: answer `Affiliation` or `List(Authorization)`, from the root, with the table of `payerMapping`: each field by the title it has in the portal. `status` is a code and
 `payerStatus` the payer's word; two words that say different things never share a code. Nothing is `null`: `blankFields` names what the portal leaves blank. A word nobody mapped is `custom` and a field nobody named
-goes in `customFields`: name them in the table, never in another field. Read days with `readDay`, phone numbers with `readPhone`, results with `readObservedValue`, and codes with `Cups.read`; an amount is `quantity(95, 'mg/dL')`. A code of the payer's own is `payerServiceCode`; never derive `serviceCode` from it.
+goes in `customFields`: name them in the table, never in another field. Read days with `readDay`, names in `details` with `readName`, phone numbers with `readPhone`, results with `readObservedValue`, and codes with `Cups.read`; an amount is `quantity(95, 'mg/dL')`. A code of the payer's own is `payerServiceCode`; never derive `serviceCode` from it.
 
 For Drizzle, take column schemas from `createSelectSchema(notes, { title: (title) => t.String({ ...title, description }) })`
 of `drizzle-orm/typebox` and build `Note` with `t.Object({ id: NoteId.schema, object: NoteId.object, … }, { $id: 'Note' })`.

@@ -19,7 +19,7 @@ Whether a payer covers a person, and what it authorized: one plain object, with 
   "patient": {
     "documentType": "CC",
     "documentNumber": "1020304050",
-    "fullName": "ANA MARIA ROJAS DIAZ",
+    "fullName": "Ana Maria Rojas Diaz",
     "phone": "+573001234567"
   },
   "details": { "contributedWeeks": 412 },
@@ -119,7 +119,8 @@ Two words that say different things have two codes.
 
 | `status` of an `Authorization` | A payer says             | What it means                                                   |
 | ------------------------------ | ------------------------ | --------------------------------------------------------------- |
-| `requested`                    | Solicitada, radicada     | Asked for, and not looked at yet                                |
+| `requested`                    | Solicitada               | Asked for                                                       |
+| `filed`                        | Radicada                 | Received by the payer, with a number of its own                 |
 | `in_review`                    | En proceso de auditoría  | Under review, and not approved                                  |
 | `approved`                     | Aprobada, autorizado     | Approved as asked for                                           |
 | `partially_approved`           | Aprobada parcialmente    | Approved for less                                               |
@@ -184,3 +185,14 @@ Read it with `Cups.read(shown)`, which answers `undefined` for what is not writt
 | `(212) 555-0123`        | `readPhone('US')`                               | `+12125550123`         |
 
 `readPhone` is in `@arbol-ai/nube/phone` and needs `libphonenumber-js`.
+
+## Names
+
+A portal that shouts `ANA DE LA CRUZ` answers `Ana de la Cruz`: the names of a `PatientSummary` and the city and state of its address are read so by themselves.
+For a name in `details`, say it:
+
+```ts
+referrerName: { title: 'Remitente', description: 'Who asked for it.', read: readName },
+```
+
+No accent is added, and a name that already has small letters stays as it is. The names of a clinic, a plan or a service stay as the payer writes them, since `IPS`, `ESE` and `TAC` are no names.

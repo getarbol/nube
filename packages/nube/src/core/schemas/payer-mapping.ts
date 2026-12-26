@@ -3,6 +3,7 @@ import { Type } from 'typebox';
 import type { TObject, TProperties, TSchema, TString, TUnsafe } from 'typebox';
 
 import type { StaticDecode } from './json-schema';
+import { readName, readState } from './names';
 import { folded, sharedWords } from './payer-codes';
 import { admitsValue, inJson } from './typebox';
 
@@ -97,6 +98,11 @@ const isTable = (field: unknown): field is PayerTable =>
   typeof field === 'object' && field !== null && 'answer' in field && 'fields' in field;
 const fieldOf = (field: unknown): PayerField =>
   typeof field === 'string' ? { title: field } : (field as PayerField);
+/** How a name is read when the table does not say it, by the answer that has it. */
+const NAME_READERS: Readonly<Record<string, Readonly<Record<string, (text: string) => string>>>> = {
+  PatientSummary: { givenName: readName, familyName: readName, fullName: readName },
+  PostalAddress: { city: readName, state: readState },
+};
 const detailsOf = (fields: PayerTable['fields']) => Object.entries((fields['details'] ?? {}) as Details);
 /** `payerStatus`, of `status`. */
 const ownName = (name: string): string => `payer${name.charAt(0).toUpperCase()}${name.slice(1)}`;
@@ -166,6 +172,7 @@ const fieldReader = (
 
 const tableReader = ({ answer, fields }: Pick<PayerTable, 'answer' | 'fields'>, path = ''): Reader => {
   const { properties } = answer as { properties: Properties };
+  const nameReaders = NAME_READERS[nameOf(answer) ?? ''] ?? {};
   const own = Object.entries(fields).flatMap(([name, field]): Reader[] => {
     const schema = properties[name];
     if (isTable(field)) {
@@ -174,7 +181,12 @@ const tableReader = ({ answer, fields }: Pick<PayerTable, 'answer' | 'fields'>, 
     }
     return name === 'details' || !schema
       ? []
-      : [fieldReader({ name, path, coded: isCoded(properties, name) }, schema, fieldOf(field))];
+      : [
+          fieldReader({ name, path, coded: isCoded(properties, name) }, schema, {
+            ...(nameReaders[name] ? { read: nameReaders[name] } : {}),
+            ...fieldOf(field),
+          }),
+        ];
   });
   const details = detailsOf(fields).map(([name, detail]) =>
     fieldReader({ name, path: `${path}details.` }, detail.schema ?? Type.String(), detail)

@@ -67,7 +67,8 @@ const AFFILIATION_STATUSES = {
 } as const satisfies Codes;
 
 const AUTHORIZATION_STATUSES = {
-  requested: { means: 'asked for, and not looked at yet.', words: ['SOLICITADO', 'RADICADO', 'REQUESTED'] },
+  requested: { means: 'asked for (solicitada).', words: ['SOLICITADO', 'REQUESTED'] },
+  filed: { means: 'received by the payer, with a number of its own (radicada).', words: ['RADICADO'] },
   in_review: {
     means: 'under review, and not approved.',
     words: ['EN PROCESO DE AUDITORIA', 'EN AUDITORIA', 'EN ESTUDIO', 'EN REVISION', 'PENDED', 'IN REVIEW'],
@@ -86,7 +87,7 @@ const AUTHORIZATION_STATUSES = {
   },
   denied: {
     means: 'the payer said no (negada).',
-    words: ['NEGADO', 'NO APROBADO', 'DENIED', 'NOT CERTIFIED'],
+    words: ['NEGADO', 'DENIED', 'NOT CERTIFIED'],
   },
   not_required: {
     means: 'the service needs no authorization.',
