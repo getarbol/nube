@@ -11,6 +11,10 @@ together at one version. Dates are the dates of the release commits.
   has them with nothing to write. A span never holds the query's text or its values. See [Queries](docs/guides/observability.md#queries).
 - `tracing.enterSpan` runs its work in a project's tests, where it was missing, so code with a span of its own can be tested.
 
+### Contract
+
+- Each error in the OpenAPI document has an example of its answer, for a documentation site to show. One with a `dataSchema` of its own has none.
+
 ### Builds
 
 - A build on a Node.js without `Temporal` stops and names it: `Nube needs Node.js 26.12 or later, and this is v24.22.1`. It stopped before over a `compatibilityDate` that was right.
