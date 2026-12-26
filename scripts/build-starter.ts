@@ -7,7 +7,7 @@ import { strict as assert } from 'node:assert';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { checkApp } from './check-app';
 import { checkGrowth } from './check-growth';
@@ -164,11 +164,12 @@ export default defineMeter({ features: ['greetings'], send: async () => {} });
 export default defineCapture({ send: async () => {} });
 `
   );
-  // A rule names an operation the project has. `verifier.ts` is part of the application, so its names cannot come from it.
+  // A rule names an operation the project has. `auth.ts` is part of the application, so its names cannot come from it.
+  const auth = join(cwd, 'auth.ts');
+  const scopes = readFileSync(auth, 'utf-8');
   writeFileSync(
-    join(cwd, 'verifier.ts'),
-    `import { defineAuth, principalOf } from '@arbol-ai/nube';
-
+    auth,
+    `${scopes.replace('import { defineRoles', 'import { defineAuth, defineRoles').replace('defineScopes }', 'defineScopes, principalOf }')}
 export default defineAuth({
   principal: (claims, { operation }) => {
     const isListed = operation === 'listGreetings';
@@ -177,6 +178,16 @@ export default defineAuth({
     return isListed || isMistaken ? principalOf(claims) : null;
   },
 });
+`
+  );
+  // A page may ask for the scopes: it gets them alone, not the code that decides who enters.
+  writeFileSync(
+    join(cwd, 'app/routes/scopes.tsx'),
+    `import { createFileRoute } from '@tanstack/react-router';
+
+import { Scope } from '#auth';
+
+export const Route = createFileRoute('/scopes')({ component: () => <p>{Scope.GREETINGS_READ}</p> });
 `
   );
   // The published types hand the project's own Env to what an entry makes, though nothing here names it.
@@ -226,6 +237,14 @@ export const logins = workosLogins({
       env,
     });
     checkSignIn('YOUR_CLIENT_ID');
+    const files = readdirSync(built, { recursive: true, encoding: 'utf-8' });
+    const page = files.find((file) => file.endsWith('index.html')) ?? '';
+    const pages = files
+      .filter((file) => file.startsWith(dirname(page)) && file.endsWith('.js'))
+      .map((file) => readFileSync(join(built, file), 'utf-8'))
+      .join('\n');
+    assert.match(pages, /starter:greetings:read|greetings:read/);
+    assert.doesNotMatch(pages, /[`'"]listGreeting[`'"]/);
   }
   const output = JSON.parse(readFileSync(join(built, 'config.json'), 'utf-8'));
   assert.equal(output.buildContext.isPreview, true);

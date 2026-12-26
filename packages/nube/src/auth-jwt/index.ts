@@ -1,4 +1,4 @@
-/** Extra claim requirements for verifier.ts, after issuer, signature, expiry and audience verification. */
+/** Extra claim requirements for auth.ts, after issuer, signature, expiry and audience verification. */
 import { principalOf } from '../core/identity/access-tokens';
 import type { Claims, TokenPrincipal } from '../core/identity/principal';
 import { refuseUnsetNames } from '../core/internal/settings';
@@ -16,12 +16,12 @@ interface AuthJwtOptions {
 }
 
 /**
- * The `principal` of a `verifier.ts` whose tokens name the person, the organization and the scopes by their usual claims:
+ * The `principal` of an `auth.ts` whose tokens name the person, the organization and the scopes by their usual claims:
  * it refuses those of another application, or without an organization.
  *
  * @see [docs/guides/authentication-and-scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#require-an-organization-or-certain-clients)
  * @example
- * // verifier.ts
+ * // auth.ts
  * export default defineAuth({ principal: authJwt({ requireOrganization: true, clients: ['client_web'] }) });
  */
 export const authJwt = (options: AuthJwtOptions = {}) => {

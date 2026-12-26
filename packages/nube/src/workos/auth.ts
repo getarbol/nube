@@ -417,7 +417,7 @@ const checkSettings = (stated: WorkosAuthSettings): void => {
 };
 
 /**
- * What `defineAuth` takes in a `verifier.ts` whose callers sign in with WorkOS. `tokens.issuer` in `nube.config.ts` is
+ * What `defineAuth` takes in an `auth.ts` whose callers sign in with WorkOS. `tokens.issuer` in `nube.config.ts` is
  * the AuthKit domain. In a shared package, name the environment in `defineAuth<E>`.
  *
  * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md)

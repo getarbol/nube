@@ -11,7 +11,7 @@ what the Worker does with a token.
 
 ## Provider notes
 
-Each of these three has an entry of Nube, for `verifier.ts`, and a page: what to create at the provider, what to write, and what to do
+Each of these three has an entry of Nube, for `auth.ts`, and a page: what to create at the provider, what to write, and what to do
 when a caller is refused. The pages have the same headings in the same order.
 
 |                                       | [WorkOS](workos.md)                                                         | [Auth0](auth0.md)                                   | [Clerk](clerk.md)                                                                    |
@@ -50,7 +50,7 @@ Then change the files that know the old one:
 
 | File                         | What changes                                                                            |
 | ---------------------------- | --------------------------------------------------------------------------------------- |
-| `verifier.ts`                | The entry, and whom it admits                                                           |
+| `auth.ts`                    | The entry, and whom it admits                                                           |
 | `nube.config.ts`             | `tokens`, which names the issuer and its endpoints, and the secret that the entry reads |
 | `app/auth.tsx`               | How people sign in to the web app                                                       |
 | `public/_headers`            | The provider's addresses that a page may reach                                          |
@@ -128,7 +128,7 @@ the project serves, exactly as written here:
   token, or with a token for its own user-info endpoint, and the Worker refuses both.
 
 A credential that is not a JWT, such as an API key, never reaches this verification: an
-[`apiKey`](authentication-and-scopes.md#admit-an-api-key) in `verifier.ts` checks it.
+[`apiKey`](authentication-and-scopes.md#admit-an-api-key) in `auth.ts` checks it.
 
 ## Put the caller in the claims
 
@@ -162,13 +162,13 @@ the provider decides which one the token names, usually by asking at sign-in.
 
 ### When the provider uses claims of its own
 
-When the provider names the organization or the scopes in claims of its own, export
-`defineAuth({ principal })` from `verifier.ts` at the project root. The Worker still verifies the
+When the provider names the organization or the scopes in claims of its own, make
+`defineAuth({ principal })` the default export of `auth.ts`. The Worker still verifies the
 signature, `iss`, `aud` and `exp` first; `principal` only reads the claims, and `null` refuses the
 token.
 
 ```ts
-// verifier.ts
+// auth.ts
 import { defineAuth, principalOf } from '@arbol-ai/nube';
 
 export default defineAuth({
@@ -381,7 +381,7 @@ export default defineAuth<IdentityEnv>(
 Each service then has one line, and `tokens: { issuer }` in its `nube.config.ts`:
 
 ```ts
-// verifier.ts
+// auth.ts
 export { default } from '@acme/identity';
 ```
 
@@ -435,7 +435,7 @@ curl -i https://notebook.example.com/api/v1/notes -H "authorization: Bearer $ACC
 To compare a token's claims with this guide, decode its middle part, which is base64url JSON, on
 your own machine. Never paste a real token into a website.
 
-Whom `verifier.ts` admits needs no provider to prove: a test signs any claims with `createTestIssuer`, as
+Whom `auth.ts` admits needs no provider to prove: a test signs any claims with `createTestIssuer`, as
 [Testing](../../.agents/skills/nube/references/testing.md) shows.
 
 - [ ] `tokens.issuer`, the metadata's `issuer` and the tokens' `iss` are one string.

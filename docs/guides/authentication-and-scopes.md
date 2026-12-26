@@ -171,7 +171,7 @@ whose principal names no client, is refused with `FORBIDDEN`. `actorKinds: ['use
 
 OpenAPI, MCP and the generated client carry the same scopes. The OpenAPI document declares the
 credentials the service admits: `oauth2` for the tokens of its issuer, whose flow describes each scope, and `apiKey` when
-`verifier.ts` verifies keys. Each operation lists its scopes under every one that admits it, `security: [{ oauth2: [...] },
+`auth.ts` verifies keys. Each operation lists its scopes under every one that admits it, `security: [{ oauth2: [...] },
 { apiKey: [...] }]`, so an SDK, a gateway or an MCP server built from the document knows who may call it: one for people
 alone, `actorKinds: ['user']`, lists no key, and one that states `credentials` lists the schemes of those. A service with
 neither declares `bearer`. A generated client method exposes `permissions` and `scopeMatch`. These describe admission, which
@@ -223,7 +223,7 @@ A caller of whom nobody says it is refused too, and so is one without a `clientI
 web app or by an application they allowed, the client tells which:
 
 ```ts
-// verifier.ts
+// auth.ts
 import { defineAuth, principalOf } from '@arbol-ai/nube';
 
 export default defineAuth({
@@ -265,11 +265,11 @@ The build refuses a contract that nobody could call:
 ## Map another issuer's claims
 
 When the issuer signs the tokens but names the organization, the scopes or the client in claims of its
-own, export `defineAuth({ principal })` from `verifier.ts` at the project root. The Worker still
+own, make `defineAuth({ principal })` the default export of `auth.ts`, beside [`Scope`](scopes.md#define-them-once). The Worker still
 verifies the signature, issuer, audience and expiry; `principal` only reads the claims.
 
 ```ts
-// verifier.ts
+// auth.ts
 import { defineAuth, principalOf } from '@arbol-ai/nube';
 
 export default defineAuth({
@@ -302,7 +302,7 @@ alone says whether the caller is a person or a service. Anything else, or a func
 `UNAUTHORIZED`. Name the client: without `clientId` the handler receives no `authority`,
 `auth.permissions` is empty and an operation with `conditionalScopes` or `credentials` answers `FORBIDDEN`.
 
-`verifier.ts` holds code only. The issuer, its keys and the audience stay in `nube.config.ts`, and
+`defineAuth` holds code only. The issuer, its keys and the audience stay in `nube.config.ts`, and
 `defineAuth` throws when given any of them.
 
 ### Require an organization or certain clients
@@ -311,7 +311,7 @@ alone says whether the caller is a person or a service. Anything else, or a func
 clients:
 
 ```ts
-// verifier.ts
+// auth.ts
 import { defineAuth } from '@arbol-ai/nube';
 import { authJwt } from '@arbol-ai/nube/auth-jwt';
 
@@ -333,7 +333,7 @@ whose first decodes to a JSON header with an `alg`, goes to the issuer's verific
 `apiKey`, even one the issuer refuses: that token is refused.
 
 ```ts
-// verifier.ts
+// auth.ts
 import { defineAuth } from '@arbol-ai/nube';
 
 import { findApiKey } from '#lib/api-keys';
@@ -383,7 +383,7 @@ refuse one whose audience is not in `expected.audience`.
 looking it up:
 
 ```ts
-// verifier.ts
+// auth.ts
 import { defineAuth } from '@arbol-ai/nube';
 import { apiKey } from '@arbol-ai/nube/api-key';
 
@@ -405,7 +405,7 @@ A service with one caller, such as an integration, needs no table of keys. Keep 
 verify: async (key, env) => ((await matchesSecret(key, env.CLINIC_API_KEY)) ? clinic : null),
 ```
 
-[`examples/payer`](../../examples/payer/verifier.ts) does.
+[`examples/payer`](../../examples/payer/auth.ts) does.
 
 ## Verify a token yourself
 
@@ -416,7 +416,7 @@ refuses the token and a throw answers `UPSTREAM_UNAVAILABLE`. It owns the whole 
 request's token may name:
 
 ```ts
-// verifier.ts
+// auth.ts
 import { defineAuth, principalOf, verifyAccessToken } from '@arbol-ai/nube';
 
 import { isSuspended } from '#lib/members';
@@ -486,7 +486,7 @@ An MCP client asks the issuer for the scopes your service names and for no other
 token needs, such as one that puts the organization in it, name it in `issuerScopes`:
 
 ```ts
-// verifier.ts
+// auth.ts
 import { defineAuth } from '@arbol-ai/nube';
 
 export default defineAuth({ issuerScopes: ['organization'] });

@@ -1,6 +1,6 @@
 /**
  * An authorization server for a project's tests: it signs access tokens and publishes its keys as the issuer of `tokens`
- * does, so the project's own `verifier.ts` decides who is admitted. It knows no identity provider.
+ * does, so the project's own `auth.ts` decides who is admitted. It knows no identity provider.
  */
 import { generateKeyPairSync, sign as signatureOf } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
@@ -48,7 +48,7 @@ export const fetchOf =
   };
 
 /**
- * An issuer, named exactly as `tokens.issuer` or `verifier.ts` names it. `jwksUri` is for a project that states where
+ * An issuer, named exactly as `tokens.issuer` or `auth.ts` names it. `jwksUri` is for a project that states where
  * the keys are, if it is not `<issuer>/.well-known/jwks.json`; otherwise the issuer's metadata says it.
  *
  * @see [docs/guides/authentication-and-scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#verify-a-token-yourself)

@@ -1,6 +1,6 @@
 /**
  * Auth0 for a project's tests: an organization, its callers and what Auth0 FGA decides about them. The project's own
- * `verifier.ts` and `policy.ts` read signed tokens; only what Auth0 holds is invented.
+ * `auth.ts` and `policy.ts` read signed tokens; only what Auth0 holds is invented.
  */
 import type { Auth0AuthSettings } from '../auth0/auth';
 import type { AccessHolder } from '../core/execution/access-check';
@@ -18,7 +18,7 @@ const STORE = 'store_TEST';
 /** The person at the web app, who allowed an application, and a machine of the organization. */
 const PERSON = 'auth0|TEST';
 const MACHINE = 'ROBOT';
-/** The web app they sign in to, for a `verifier.ts` that reads which one of the environment. */
+/** The web app they sign in to, for an `auth.ts` that reads which one of the environment. */
 const WEB_APP = 'APP';
 
 /** What a test says of the project, and of the organization whose callers reach it. */
@@ -36,14 +36,14 @@ export interface TestAuth0Options {
    */
   organizationId?: string;
   /**
-   * Whether tokens name it, in `org_id`. Say `false` for a `verifier.ts` that states the one `organizationId` of its service,
+   * Whether tokens name it, in `org_id`. Say `false` for an `auth.ts` that states the one `organizationId` of its service,
    * and state that one here.
    *
    * @default true
    */
   namesOrganization?: boolean;
   /**
-   * The application the person allowed, for a `verifier.ts` that lists some in `connect.clients`.
+   * The application the person allowed, for an `auth.ts` that lists some in `connect.clients`.
    *
    * @default 'tpc_TEST'
    */
@@ -54,7 +54,7 @@ export interface TestAuth0Options {
    */
   audience?: string;
   /**
-   * The `sessions` of a `verifier.ts` that writes them itself. Left out, those that `env` names, for one that reads them
+   * The `sessions` of an `auth.ts` that writes them itself. Left out, those that `env` names, for one that reads them
    * there. People sign in to the first of `clients`.
    */
   sessions?: NonNullable<Auth0AuthSettings['sessions']>;
@@ -67,7 +67,7 @@ export interface TestAuth0Options {
 }
 
 /**
- * Stands in for Auth0 and Auth0 FGA in a test of a project whose callers sign in there. The project's own `verifier.ts` and
+ * Stands in for Auth0 and Auth0 FGA in a test of a project whose callers sign in there. The project's own `auth.ts` and
  * `policy.ts` decide, as in production, so its `createTestHandler` takes no `verify`.
  *
  * @example
@@ -151,7 +151,7 @@ export const createTestAuth0 = ({
     /** The organization every caller acts in, unless the test says another. */
     organizationId,
     /**
-     * What `verifier.ts` and `policy.ts` read of the environment, by the names of the guide. Add the bindings the operation
+     * What `auth.ts` and `policy.ts` read of the environment, by the names of the guide. Add the bindings the operation
      * reads: `{ ...auth0.env, DB }`.
      */
     env: {

@@ -11,7 +11,7 @@ before adding tests. Report static evidence separately.
 | Does the contract compile? | `vp run typecheck` and `vp exec nube check --json` | Generated application, tool names, effects and resolved grants |
 | Can the app ship? | `vp run verify` on the starter | Static checks plus a Worker and browser build where applicable |
 | Does a pure decision behave correctly? | `vp test run tests/permissions.test.ts` | Allowed and refused inputs, boundary cases, deterministic results |
-| Does `verifier.ts` admit who it should? | `createTestHandler` over `createTestIssuer`, or your provider's own stand-in, without `verify` | The status each kind of caller gets, on tokens really signed |
+| Does `auth.ts` admit who it should? | `createTestHandler` over `createTestIssuer`, or your provider's own stand-in, without `verify` | The status each kind of caller gets, on tokens really signed |
 | Does the Worker behave correctly? | A separately authorized local exercise in [the local workflow](local.md) | A request, response and observed effect with isolated bindings |
 | Who can discover a tool? | Authorized local MCP client with two synthetic callers | `tools/list` and `tools/call` agree with the actual access policy |
 
@@ -50,8 +50,8 @@ To exercise admission in process, serve the API with `createTestHandler` from
 `@arbol-ai/nube/testing` and a stand-in for the issuer's signature check. `verify` answers
 the claims of each synthetic token, as the issuer would sign them, and admission reads them
 exactly as it reads a verified token: the caller from `sub`, `client_id`, `org_id` and
-`scope` (or the project's own `principal` in `verifier.ts`), then the scope checks. A
-token that is not a JWT goes to the project's `apiKey` when `verifier.ts` has one, and to `verify`
+`scope` (or the project's own `principal` in `auth.ts`), then the scope checks. A
+token that is not a JWT goes to the project's `apiKey` when `auth.ts` has one, and to `verify`
 otherwise, so a synthetic token such as `reader-token` needs no signature. The public `createHttpHandler`, and the handler
 `.nube/http.ts` exports, take no `verify`: only a test can replace the issuer.
 
@@ -81,7 +81,7 @@ Call it as `handler(request, env)` with `authorization: Bearer reader-token` and
 fake bindings.
 
 `verify` takes the place of the issuer and of the project's `accessToken`. An operation that states `credentials` then refuses
-a person, since their claims do not say what they presented, unless your `principal` does. To prove whom `verifier.ts` admits,
+a person, since their claims do not say what they presented, unless your `principal` does. To prove whom `auth.ts` admits,
 leave `verify` out and sign the tokens: `createTestIssuer` stands in for the issuer, and publishes its key where Nube looks for
 it. Never use a real token.
 
@@ -126,15 +126,15 @@ it.each([
 ```
 
 These claims do not say what a person presented either. Where an operation states `credentials`, the `principal` of your
-`verifier.ts` says it, or the entry of your provider, which its own stand-in tests.
+`auth.ts` says it, or the entry of your provider, which its own stand-in tests.
 
 `sign` fills `iss`, `iat` and an `exp` an hour away, unless the claims say otherwise. Its second argument does the same to the
 header, such as `{ typ: 'JWT' }`. A project that states `tokens.jwksUri` passes it on: `createTestIssuer(issuer, { jwksUri })`. A
-service that `verifier.ts` asks about a credential answers in the test too: `issuer.fetch(keyService)`.
+service that `auth.ts` asks about a credential answers in the test too: `issuer.fetch(keyService)`.
 
 When callers sign in with WorkOS, `createTestWorkos` of the same entry stands in for it, over signed tokens. It holds an
 organization, a token of every kind of caller `workosAuth` admits, who has which role on what, and the accounts the organization
-connected. Your own `verifier.ts` and `policy.ts`, the choice of an account and its login from the Vault run as they do in
+connected. Your own `auth.ts` and `policy.ts`, the choice of an account and its login from the Vault run as they do in
 production, with no network:
 
 ```ts
@@ -170,16 +170,16 @@ unless you name another `audience`, such as `${origin}/mcp`. `workos.sessionOf('
 `roles`, `workos.register` and `workos.grant` say what each may open, as
 [Check it](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#check-it) shows. `workos.asked` lists what WorkOS was
 asked, who calls included, and `workos.outage.isDown = true` makes it stop answering. Its handler takes no `verify`: a session is
-admitted as one only by your own `verifier.ts`.
+admitted as one only by your own `auth.ts`.
 
 When callers sign in with Auth0, `createTestAuth0` stands in for it and for Auth0 FGA, over signed tokens: a `session`, a `consent`
-and a `machine`, and `auth0.env` with what `verifier.ts` and `policy.ts` read. `auth0.sessionOf('auth0|ANA')` is the session of
+and a `machine`, and `auth0.env` with what `auth.ts` and `policy.ts` read. `auth0.sessionOf('auth0|ANA')` is the session of
 anybody else, and `roles`, `auth0.register` and `auth0.grant` say what each may open. It does not read your authorization model:
 `roles` states what each role lets people do. The whole test is in
 [Auth0](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md#test-it).
 
 When callers sign in with Clerk, `createTestClerk` stands in for it, over signed tokens: a `session`, a `consent` and an
-`organizationKey`, all with the scopes you give it, and `clerk.env` with the secret key `verifier.ts` reads. A session lives a
+`organizationKey`, all with the scopes you give it, and `clerk.env` with the secret key `auth.ts` reads. A session lives a
 minute, so write `clerk.tokens.session` where the test sends it, never once for the whole file. The whole test is in
 [Clerk](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md#test-it).
 

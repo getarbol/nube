@@ -64,7 +64,7 @@ const policy = definePolicy({
   })) as PolicyProvider,
 });
 
-/** The project, with what its `verifier.ts` gives `defineAuth`. */
+/** The project, with what its `auth.ts` gives `defineAuth`. */
 const applicationWith = (verifier: Parameters<typeof defineAuth<Env>>[0]) => {
   const base = nube<Env>({
     name: 'notebook',

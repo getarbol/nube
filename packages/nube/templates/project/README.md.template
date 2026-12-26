@@ -8,7 +8,7 @@ in `.dev.vars` works on localhost in development only.
 Before deploying, set the public `origin` and `tokens: { issuer }` in `nube.config.ts`: the
 OAuth 2.0 or OpenID Connect authorization server that signs your access tokens. Any issuer
 that publishes its keys works; grant the scopes in `auth.ts` there. For an API key or another
-credential that is not a JWT, export `defineAuth({ apiKey })` from `verifier.ts`.
+credential that is not a JWT, make `defineAuth({ apiKey })` the default export of that file.
 
 Use `vp lint` for source diagnostics and `vp exec nube check --json`
 to inspect declared MCP tools and permissions. For optional feedback in Codex and

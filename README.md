@@ -102,7 +102,7 @@ re-exports it, because Vite+ looks for that name. [Every option](docs/reference/
 - **Standard OAuth 2.0, any issuer.** Set `tokens: { issuer }` and the Worker verifies JWT access tokens
   against the keys that issuer publishes, and publishes its own protected-resource metadata (RFC 9728).
   No identity provider is bundled. [WorkOS, Auth0 and Clerk](docs/guides/identity-providers.md) have an entry each, for one line of
-  `verifier.ts`. Nube tells a JWT from an API key itself: an API key or an opaque token goes to an `apiKey` function there.
+  `auth.ts`. Nube tells a JWT from an API key itself: an API key or an opaque token goes to an `apiKey` function there.
 - **Access per resource.** A route states `access: { action: 'edit', resource: 'project', id: 'projectId' }` and
   `policy.ts` says who decides: WorkOS FGA, Auth0 FGA or your own code. HTTP and MCP ask the same question before the
   handler runs, and a handler shares: `access.grant('project', id, { user, role })`. See [Decide access to one

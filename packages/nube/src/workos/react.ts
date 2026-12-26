@@ -23,7 +23,7 @@ export interface WorkosSessionOptions extends Omit<SessionOptions, 'provider'> {
 }
 
 /**
- * Signs people in at WorkOS, for `app/auth.tsx`. Its sessions open the HTTP API that `verifier.ts` gives to `sessions`.
+ * Signs people in at WorkOS, for `app/auth.tsx`. Its sessions open the HTTP API that `auth.ts` gives to `sessions`.
  *
  * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md)
  * @example

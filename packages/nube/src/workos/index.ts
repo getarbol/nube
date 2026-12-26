@@ -1,5 +1,5 @@
 /**
- * `@arbol-ai/nube/workos`: who signs in, for `verifier.ts`, what they reach, for `policy.ts`, and what their
+ * `@arbol-ai/nube/workos`: who signs in, for `auth.ts`, what they reach, for `policy.ts`, and what their
  * organization connected. It uses WorkOS's HTTP API, without an SDK.
  */
 export { workosPolicy } from './policy';

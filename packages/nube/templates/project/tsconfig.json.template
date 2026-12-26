@@ -18,7 +18,6 @@
     "lib",
     "routes",
     "mcp",
-    "verifier.ts",
     "crons",
     "queues",
     "workflows",

@@ -64,7 +64,7 @@ export default defineConfig({
 ## Admit callers
 
 ```ts
-// verifier.ts
+// auth.ts
 import { defineAuth } from '@arbol-ai/nube';
 import { clerkAuth } from '@arbol-ai/nube/clerk';
 
@@ -212,7 +212,7 @@ table of grants, as [Decide with your own code](access.md#decide-with-your-own-c
 
 ## Test it
 
-`createTestClerk` stands in for your instance, so a test proves whom your own `verifier.ts` admits, without a network or an account:
+`createTestClerk` stands in for your instance, so a test proves whom your own `auth.ts` admits, without a network or an account:
 
 ```ts
 // tests/callers.test.ts
@@ -254,7 +254,7 @@ it.each([
 - **A second stand-in** is somebody else, over the same `fetch`: with `organizationId: 'org_OTHER'` a session of another customer, who
   must not read the first one's notes, and with another `origin` a session of another site. Only its own `fetch` knows its application
   and its key, so stub that one to send them.
-- **`clientId`** names the application, for a `verifier.ts` that lists some in `connect.clients`. **`audience`** names what it may call,
+- **`clientId`** names the application, for an `auth.ts` that lists some in `connect.clients`. **`audience`** names what it may call,
   for an API that does not answer below `/api`.
 - **`clerk.asked`** lists what Clerk was asked, and `clerk.outage.isDown = true` makes its API stop answering.
 - **Give `fetch` a function** when your own code asks Clerk or anyone else: `clerk.fetch((request) => …)` answers the rest.
@@ -282,7 +282,7 @@ Clerk's own:
 | `sub`, `sid`, `v`     | It is no session: an ID token, a template's or a machine's token, or a session in the format of version 1 | Send what `getToken()` answers, and [update the instance](https://dashboard.clerk.com/~/updates) |
 | `lifetime`            | The session's token lives for more than five minutes                                                      | Lower its [token lifetime](https://clerk.com/docs/guides/sessions/session-tokens#default-claims) |
 | `act`, `agt`          | Somebody else, or an AI agent, uses the session in the person's place                                     | Nothing: only the person may                                                                     |
-| `sessions`, `connect` | The settings leave out that kind of credential                                                            | State it in `verifier.ts`, if it should be admitted                                              |
+| `sessions`, `connect` | The settings leave out that kind of credential                                                            | State it in `auth.ts`, if it should be admitted                                                  |
 
 A 403 with the reason `scope` is a role without the permission, a consent without the scope or, with Clerk Billing, a plan without
 the feature.

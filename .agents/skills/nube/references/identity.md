@@ -36,7 +36,7 @@ OAuth discovery.
 
 ### Extend verification in code
 
-Code lives in `verifier.ts` at the project root. Its default export is
+Code lives in `auth.ts` at the project root, beside `Scope`. Its default export is
 `defineAuth({ principal?, accessToken?, apiKey?, issuerScopes?, checkScopes?, challenge?, resourceMetadataUrl?, resources? })`.
 The issuer, its keys and the audience stay in `nube.config.ts`: naming one here throws.
 
@@ -76,7 +76,7 @@ has both `defineAuth` examples.
 
 With WorkOS, Auth0 or Clerk, never write that check by hand. Read the provider's page and give `defineAuth` its entry:
 
-| Provider | In `verifier.ts` | Its page |
+| Provider | In `auth.ts` | Its page |
 | --- | --- | --- |
 | WorkOS | `defineAuth(workosAuth((env) => …))`, of `@arbol-ai/nube/workos` | [WorkOS](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md) |
 | Auth0 | `defineAuth(auth0Auth((env) => …))`, of `@arbol-ai/nube/auth0` | [Auth0](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md) |

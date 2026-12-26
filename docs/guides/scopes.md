@@ -42,6 +42,8 @@ export const Scope = defineScopes('notebook', {
 });
 ```
 
+The default export of the same file, when it has one, says [who enters](authentication-and-scopes.md#map-another-issuers-claims).
+
 The name in code is the resource and the action in UPPER_SNAKE_CASE: `care-plans` and `approve`
 make `CARE_PLANS_APPROVE`. Each value is typed as its literal, so `Scope.NOTES_RAED` does not
 compile, and `defineScopes` refuses a malformed or repeated scope when the module loads.
@@ -58,7 +60,7 @@ export default defineHandler({
 
 `nube prepare` registers the `Scope` that `auth.ts` exports, so `permissions` and
 `conditionalScopes` take only those scopes and the ones `externalScopes` lists. A string typed by
-hand, such as `'notebook:care-plan:approve'`, is a type error. A project without `auth.ts` keeps
+hand, such as `'notebook:care-plan:approve'`, is a type error. A project without a `Scope` keeps
 plain strings.
 
 ## Choose the actions

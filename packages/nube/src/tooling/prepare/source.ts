@@ -78,6 +78,15 @@ export const exportsConst = (root: string, file: string, name: string): boolean 
       )
   );
 
+/** Whether a module has a default export, its own or one it passes on, such as the `defineAuth` of `auth.ts`. */
+export const exportsDefault = (root: string, file: string): boolean =>
+  readProjectModule(root, file, 'config').program.body.some(
+    (node) =>
+      node.type === 'ExportDefaultDeclaration' ||
+      (node.type === 'ExportNamedDeclaration' &&
+        node.specifiers.some(({ exported }) => exported.type === 'Identifier' && exported.name === 'default'))
+  );
+
 /** A module's statements, as Oxc parses them. */
 type Statement = ReturnType<typeof parseSync>['program']['body'][number];
 /** What a module may default-export: an expression or declaration, or the initializer of a const it names. */

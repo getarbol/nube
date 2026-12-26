@@ -36,7 +36,7 @@ const whoAmI = defineHandler({
   },
 });
 
-/** The project, with the issuer its `nube.config.ts` names and the settings of its `verifier.ts`. */
+/** The project, with the issuer its `nube.config.ts` names and the settings of its `auth.ts`. */
 const applicationOf = (
   settings: Omit<ClerkAuthSettings, 'secretKey'>,
   issuer = ISSUER,

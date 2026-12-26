@@ -11,7 +11,7 @@ reached (set `requestOrigin: true` for that when composing directly): the MCP au
 the MCP resource to one URL, such as a proxy's that clients reach in its place, and
 `tokens.issuer` to the authorization server that signs the access tokens, exactly as their
 `iss` claim names it. `tokens.jwksUri`, `tokens.principal` and `tokens.apiKey` take the
-place of the project's `nube.config.ts` and `verifier.ts`, as
+place of the project's `nube.config.ts` and `auth.ts`, as
 [authentication and scopes](authentication-and-scopes.md) describes them.
 
 Declare the same `defineHandler` as a file route. Supply the path, method and operation name to

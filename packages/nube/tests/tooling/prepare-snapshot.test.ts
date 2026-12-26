@@ -91,11 +91,10 @@ describe('prepareProject modules', () => {
   it('writes a project that uses every convention', () => {
     const root = project({
       'errors.ts': 'export default {};\n',
-      'verifier.ts': 'export default {};\n',
       'context.ts': 'export default () => ({});\n',
       'capture.ts': 'export default { send: async () => {} };\n',
       'meter.ts': "export default { features: ['lookups'], send: async () => {} };\n",
-      'auth.ts': "export const Scope = { NOTES_READ: 'notes:notes:read' };\n",
+      'auth.ts': "export const Scope = { NOTES_READ: 'notes:notes:read' };\nexport default {};\n",
       'features.ts': 'export const Feature = {};\n',
       'routes/v1/notes/[noteId].get.ts': handler("  mcp: { name: 'get_note' },"),
       'routes/v1/notes/index.post.ts': handler(),
