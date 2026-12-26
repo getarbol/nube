@@ -1,20 +1,18 @@
 /**
- * How Colombia names people, insurers, providers and services in FHIR: the code systems of the Ministry of Health's guide for the
- * summary of care (RDA), which every service with Colombian data writes alike.
+ * How Colombia names people, insurers and providers in FHIR: the names of the Ministry of Health's guide for the summary of care
+ * (RDA), which every service with Colombian data writes alike.
  */
 import { Type } from 'typebox';
 import type { Static } from 'typebox';
 
+import { IDENTIFIER_TYPES } from './code-systems';
 import type { Identifier, Reference } from './r4/index';
+import { organizationReference } from './references';
+import type { KnownOrganization } from './references';
 
 const RDA = 'https://fhir.minsalud.gov.co/rda';
-
-/** The procedures and services of Colombia (CUPS) in a coding's `system`. */
-export const CUPS = `${RDA}/CodeSystem/CUPS`;
-/** The medicines of Colombia (CUM) in a coding's `system`. */
-export const CUMS = `${RDA}/CodeSystem/CUMS`;
 /** The types of an identity document of Colombia in a coding's `system`. */
-export const COLOMBIAN_DOCUMENTS = `${RDA}/CodeSystem/ColombianPersonIdentifier`;
+const DOCUMENTS = `${RDA}/CodeSystem/ColombianPersonIdentifier`;
 
 /** The type of an identity document of Colombia, as the Ministry of Health codes it, named `ColombianDocumentType`. */
 export const ColombianDocumentType = Type.Enum(
@@ -68,33 +66,38 @@ const DOCUMENT_NAMES: Record<ColombianDocumentType, string> = {
   SI: 'Sin identificación',
 };
 
-/** A person's document as FHIR `Identifier`, for a `Patient`, as the Ministry's guide writes it. */
+/** A document of Colombia as the FHIR `Identifier` of a `Patient`, as the Ministry's guide writes it. */
 export const colombianIdentifier = ({ documentType, documentNumber }: ColombianDocument): Identifier => ({
   use: 'official',
   type: {
     coding: [
-      { system: 'http://terminology.hl7.org/CodeSystem/v2-0203', code: 'PN', display: 'Person number' },
-      { system: COLOMBIAN_DOCUMENTS, code: documentType, display: DOCUMENT_NAMES[documentType] },
+      { system: IDENTIFIER_TYPES, code: 'PN', display: 'Person number' },
+      { system: DOCUMENTS, code: documentType, display: DOCUMENT_NAMES[documentType] },
     ],
   },
   system: `${RDA}/NamingSystem/RNEC`,
   value: documentNumber,
 });
 
-/** An organization of Colombia's health system: its name, and its national code when it is known. */
-export interface ColombianOrganization {
-  /** Its name. */
-  name: string;
-  /** Its national code: of an insurer (EAPB), `EPS010`; of a provider, the one it has in REPS. */
-  code?: string | undefined;
-}
-const organization = (registry: 'EAPB' | 'REPS', { name, code }: ColombianOrganization): Reference => ({
-  type: 'Organization',
-  ...(code ? { identifier: { system: `${RDA}/NamingSystem/${registry}`, value: code } } : {}),
-  display: name,
-});
-/** An insurer (EAPB) as a FHIR `Reference`, by its national code, such as `EPS010`, and its name. */
-export const colombianInsurer = (insurer: ColombianOrganization): Reference => organization('EAPB', insurer);
-/** A provider (IPS) as a FHIR `Reference`, by its code in the national registry, REPS, and its name. */
-export const colombianProvider = (provider: ColombianOrganization): Reference =>
-  organization('REPS', provider);
+const isDocumentType = (code: string | undefined): code is ColombianDocumentType =>
+  code !== undefined && Object.hasOwn(DOCUMENT_NAMES, code);
+
+/** The document of Colombia among the identifiers of a `Patient`, or `undefined` when there is none. */
+export const colombianDocumentOf = (
+  identifiers: readonly Identifier[] | undefined
+): ColombianDocument | undefined => {
+  for (const { type, value } of identifiers ?? []) {
+    const code = type?.coding?.find(({ system }) => system === DOCUMENTS)?.code;
+    if (value !== undefined && isDocumentType(code)) {
+      return { documentType: code, documentNumber: value };
+    }
+  }
+  return undefined;
+};
+
+/** An insurer of Colombia (EAPB) as a FHIR `Reference`, by its national code, such as `EPS010`, and its name. */
+export const colombianInsurer = (insurer: KnownOrganization): Reference =>
+  organizationReference(`${RDA}/NamingSystem/EAPB`, insurer);
+/** A provider of Colombia (IPS) as a FHIR `Reference`, by its code in the national registry, REPS, and its name. */
+export const colombianProvider = (provider: KnownOrganization): Reference =>
+  organizationReference(`${RDA}/NamingSystem/REPS`, provider);

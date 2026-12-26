@@ -21,17 +21,20 @@ Breaking, fewer entries, each thing in one place:
 | `/http-paths` and `/names`                                                 | Removed: Nube uses their paths, and nobody else did |
 
 `@arbol-ai/nube/fhir` is HL7 FHIR R4 as schemas: every resource, such as `Patient`, `Condition` and `Encounter`, and every datatype, each a
-schema and a type of the same name, to take in, answer and store in one shape. `Diagnosis` takes a code of ICD-10 (CIE-10), of ICD-11
-(CIE-11) or one of each, written as WHO or as Colombia writes them. It checks how a code is written and carries no list of codes. See
-[Publish health data](docs/guides/fhir.md).
+schema and a type of the same name, to take in, answer and store in one shape. `Diagnosis` takes a code of ICD-10 (CIE-10), of ICD-10-CM, of
+ICD-11 (CIE-11) or one of each, written as WHO, Colombia and the United States write them. It checks how a code is written and carries no
+list of codes. See [Publish health data](docs/guides/fhir.md).
+
+It holds the names of Colombia and of the United States: their identity documents, `ColombianDocument` and `UsDocument`, their insurers and
+providers, and the code systems of each, such as `CUPS` and `CPT`. `personName` writes one family name or two. See
+[Colombia and the United States](docs/guides/fhir.md#colombia-and-the-united-states).
 
 What an insurer answers has one shape for every insurer: `Affiliation`, a FHIR `Coverage`, and `Authorization`, a FHIR `ClaimResponse`, which
 `affiliation()` and `authorization()` write from plain facts. `Lookup(Authorization)` is the answer of any system you ask: whether it was found,
-what it means, and every field and table it showed, in its own words. Colombia's documents, insurers, providers, CUPS and CUMS have their
-official codes. See [Ask an insurer](docs/guides/fhir.md#ask-an-insurer).
+what it means, and every field and table it showed, in its own words. See [Ask an insurer](docs/guides/fhir.md#ask-an-insurer).
 
-`@arbol-ai/nube/schema-org` is the vocabulary of schema.org as schemas, for what is not health data: `Place`, `Hospital`, `Organization`, `Event`,
-`Offer` and more than seven hundred others. See [Publish everything else](docs/guides/schema-org.md).
+[One name for each thing](.agents/skills/nube/references/conventions.md#one-name-for-each-thing) says where a field's name comes from: FHIR first, and
+schema.org for what is not health data. Breaking, for a project that uses `PostalAddress`: `countryCode` is `country`, as in a FHIR `Address`.
 
 `vp build` names the packages of 100 kB or more that a Worker loads each time it starts, so one that few requests use, such as a PDF writer,
 can wait for `await import()`. A Worker or a page that uses one schema no longer carries the others: a page with `Uuid` alone had 40 kB of

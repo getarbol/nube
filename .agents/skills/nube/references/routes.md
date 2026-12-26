@@ -42,8 +42,8 @@ browser shares the module. A public field needs a meaningful description, limits
 nullability. Distinguish a missing property from a supplied null. Reuse a schema name only for
 the same shape. Mark credentials `secret: true` and exclude them from result projections.
 Health data is HL7 FHIR: a patient, a condition, an encounter or a diagnosis comes from `@arbol-ai/nube/fhir`, and is stored and answered in that
-shape. A place, an organization, an event or an offer comes from `@arbol-ai/nube/schema-org`. Never write a second shape for one of them; for a tool's
-input, take the few fields it needs with `t.Pick`. What another system answered, such as an insurer's portal, is `Lookup(Affiliation)` or
+shape. Never write a second shape for one of them; for a tool's input, take the few fields it needs with `t.Pick`. An object of your own takes the
+[names](conventions.md#one-name-for-each-thing) that FHIR gives its fields, and those of schema.org where FHIR has none. What another system answered, such as an insurer's portal, is `Lookup(Affiliation)` or
 `Lookup(Authorization)`: `data` says what it means, and `reportedFields` and `reportedTables` keep everything it showed.
 
 For Drizzle, take column schemas from `createSelectSchema(notes, { title: (title) => t.String({ ...title, description }) })`

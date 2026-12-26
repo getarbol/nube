@@ -39,6 +39,12 @@ more, and none of the other resources.
 FHIR's own list is `Bundle`. Use it to exchange records with a system that asks for one, and `List` everywhere else: it pages the same way as
 every other list of your API.
 
+Where one field says which resource something is, such as an entry of a timeline, it is `resourceType` and holds a `ResourceType`, the list of all of them.
+`referenceTo('Patient', id)` names one resource inside another.
+
+The codes that FHIR closes are in the schema of the field, so take them from there and never write the list again:
+`Encounter.properties.status` is the status of an encounter, for a filter or a column.
+
 A resource's `id` in FHIR admits letters, digits, `-` and `.`, up to 64, and no `_`. An id such as `patient_01kd…` is refused there: write
 `PatientId.toUuid(id)`, which keeps the order of time, and read it back with `PatientId.fromUuid`.
 
@@ -77,7 +83,8 @@ is; a field it does not have is refused.
 
 ## Diagnoses, in ICD-10 and ICD-11
 
-`Diagnosis` is the `code` of a `Condition` with a rule of its own: a code of ICD-10 (CIE-10), of ICD-11 (CIE-11) or one of each.
+`Diagnosis` is the `code` of a `Condition` with a rule of its own: a code of ICD-10 (CIE-10), of ICD-10-CM, the edition of the United States, of
+ICD-11 (CIE-11), or one of each.
 
 ```json
 {
@@ -92,17 +99,20 @@ is; a field it does not have is refused.
 ```
 
 A code that is written wrong answers `INVALID_INPUT`, whose pointer names it: `/diagnosis/coding/0/code`. Two codes of one
-classification answer it too, at `/diagnosis/coding`. `Icd10Coding` and `Icd11Coding` hold a code of one classification, and `Icd10Code` and
-`Icd11Code` the code alone, for a column, a search or a path.
+classification answer it too, at `/diagnosis/coding`. `Icd10Coding`, `Icd10CmCoding` and `Icd11Coding` hold a code of one classification, and
+`Icd10Code`, `Icd10CmCode` and `Icd11Code` the code alone, for a column, a search or a path.
 
-| Classification | Admits                                                                                  | Refuses                                                                                        |
-| -------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| ICD-10         | `A09.0`, with the point that FHIR asks for, and `A090` or `I10X`, as Colombia writes it | National editions with a system of their own, such as the ICD-10-CM of the United States       |
-| ICD-11         | `1A03.0`; `DA63.Z/ME24.90`, two codes for one condition; `1C41&XN6P4`, an extension     | The letters `O` and `I`, which WHO leaves out, and an extension alone, which says no condition |
+| Classification | `system`    | Admits                                                                                  | Refuses                                                                                        |
+| -------------- | ----------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| ICD-10         | `ICD_10`    | `A09.0`, with the point that FHIR asks for, and `A090` or `I10X`, as Colombia writes it | A code of ICD-10-CM that WHO's edition does not write, such as `S52.501A`                      |
+| ICD-10-CM      | `ICD_10_CM` | `E11.9`, `S52.501A`, with the point after the third character                           | `E119`, as a claim (X12) writes it: put the point where it arrives                             |
+| ICD-11         | `ICD_11`    | `1A03.0`; `DA63.Z/ME24.90`, two codes for one condition; `1C41&XN6P4`, an extension     | The letters `O` and `I`, which WHO leaves out, and an extension alone, which says no condition |
 
 Nube never rewrites a code. `A09.0` and `A090` are the same diagnosis in two texts, so store one of them, and turn the other into it
 where it arrives. The rule says that a code is well written, not that it exists: look it up in the catalog of your database, which each
 country publishes on its own dates, and refuse there the one that is not in force.
+
+A problem list in the United States may use SNOMED CT too: a `Condition` takes it in `code`, with the `system` `SNOMED_CT`.
 
 ### Name ICD-11 as WHO does
 
@@ -115,15 +125,73 @@ summary sent to the Ministry of Health, writes `http://hl7.org/fhir/sid/icd-11` 
 that one in the document you send there, and turn it into `ICD_11` in what you receive. The same guide requires the ICD-10 code of every
 diagnosis, and takes the ICD-11 one beside it.
 
-## Colombia's codes
+## Colombia and the United States
 
-| Export                                                                  | Holds                                                                            |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `ColombianDocument`                                                     | `documentType` and `documentNumber`, as an operation takes a person's document   |
-| `ColombianDocumentType`                                                 | `CC`, `TI`, `RC`, `CE`, `PPT` and the other codes of the Ministry of Health      |
-| `colombianIdentifier(document)`                                         | That document as the `Identifier` of a `Patient`                                 |
-| `colombianInsurer({ code, name })`, `colombianProvider({ code, name })` | An insurer by its EAPB code, or a provider by its code in REPS, as a `Reference` |
-| `CUPS`, `CUMS`, `COLOMBIAN_DOCUMENTS`                                   | The `system` of a procedure, of a medicine and of a type of document             |
+A patient is the same resource in both countries. What changes is who gives the identifiers and the codes:
+
+|                         | Colombia                                                              | The United States                             |
+| ----------------------- | --------------------------------------------------------------------- | --------------------------------------------- |
+| The guide it follows    | The [RDA](https://vulcano.ihcecol.gov.co/), of the Ministry of Health | [US Core](https://hl7.org/fhir/us/core/)      |
+| A document, as an input | `ColombianDocument`                                                   | `UsDocument`                                  |
+| As an `Identifier`      | `colombianIdentifier(document)`                                       | `usIdentifier(document)`                      |
+| Read back               | `colombianDocumentOf(patient.identifier)`                             | `usDocumentOf(patient.identifier)`            |
+| An insurer              | `colombianInsurer({ code, name })`, by its EAPB code                  | `usInsurer({ code, name })`, by its NAIC code |
+| A provider              | `colombianProvider({ code, name })`, by its code in REPS              | `usProvider({ code, name })`, by its NPI      |
+| Diagnoses               | `ICD_10` and `ICD_11`                                                 | `ICD_10_CM`                                   |
+| Procedures              | `CUPS`                                                                | `CPT`, and `ICD_10_PCS` in a hospital stay    |
+| Medicines, vaccines     | `CUMS`                                                                | `RXNORM` and `NDC`, and `CVX` for vaccines    |
+
+`LOINC`, for tests, and `SNOMED_CT` are the same everywhere.
+
+```ts
+import { colombianIdentifier, personName, usIdentifier } from '@arbol-ai/nube/fhir';
+import type { Patient } from '@arbol-ai/nube/fhir';
+
+export const ana: Patient = {
+  resourceType: 'Patient',
+  identifier: [colombianIdentifier({ documentType: 'CC', documentNumber: '1020304050' })],
+  name: [personName({ given: ['Ana', 'María'], family: ['Rojas', 'Díaz'] })],
+  gender: 'female',
+  birthDate: '1985-03-21',
+};
+export const mary: Patient = {
+  resourceType: 'Patient',
+  identifier: [usIdentifier({ documentType: 'DL', documentNumber: 'D1234567', issuedBy: 'CA' })],
+  name: [personName({ given: ['Mary'], family: ['Smith'] })],
+  gender: 'female',
+  birthDate: '1985-03-21',
+};
+```
+
+In FHIR `given` is the list of first names, in order, and `family` is one text. `personName` also keeps the father's and the mother's family name
+apart, in HL7's own extensions, so nobody has to guess where one ends. The document sent to Colombia's Ministry names those two
+extensions its own way, `ExtensionFathersFamilyName` and `ExtensionMothersFamilyName`: write them there, where that document is made.
+
+### The documents of each country
+
+| Colombia | What it is                                   | The United States | What it is                                                |
+| -------- | -------------------------------------------- | ----------------- | --------------------------------------------------------- |
+| `CC`     | Cédula de ciudadanía, of an adult citizen    | `SS`              | Social Security number, nine digits                       |
+| `TI`     | Tarjeta de identidad, of a child from seven  | `MC`              | Medicare number (MBI), eleven characters                  |
+| `RC`     | Registro civil, of a younger child           | `DL`              | Driver's license; `issuedBy` is the state, `CA`           |
+| `CN`     | Certificado de nacido vivo, of a newborn     | `PPN`             | Passport of any country; `issuedBy` is the country, `USA` |
+| `CE`     | Cédula de extranjería, of a foreign resident |                   |                                                           |
+| `PPT`    | Permiso por protección temporal              |                   |                                                           |
+| `PT`     | Permiso temporal de permanencia              |                   |                                                           |
+| `PE`     | Permiso especial de permanencia              |                   |                                                           |
+| `PC`     | PEP-TUTOR                                    |                   |                                                           |
+| `SC`     | Salvoconducto de permanencia                 |                   |                                                           |
+| `PA`     | Pasaporte                                    |                   |                                                           |
+| `CD`     | Carné diplomático                            |                   |                                                           |
+| `DE`     | Documento extranjero                         |                   |                                                           |
+| `RUT`    | Registro único tributario                    |                   |                                                           |
+| `AS`     | Adulto sin identificar                       |                   |                                                           |
+| `MS`     | Menor sin identificar                        |                   |                                                           |
+| `SI`     | Sin identificación                           |                   |                                                           |
+
+Colombia's are the codes of the [Ministry's guide](https://vulcano.ihcecol.gov.co/CodeSystem-ColombianPersonIdentifier.html), and those of the United
+States the ones of [HL7's list](https://terminology.hl7.org/CodeSystem-v2-0203.html). An operation for both countries takes either in its body:
+`t.Union([ColombianDocument, UsDocument])`. A member number of an insurer is no document: it is `subscriberId` in an `Affiliation`.
 
 ## Ask an insurer
 
@@ -167,14 +235,14 @@ export default defineHandler({
       result: page.rows.length ? ('found' as const) : ('not_found' as const),
       data: page.rows.map((row) =>
         authorization({
-          number: row.number,
+          preAuthRef: row.number,
           decision: row.status === 'GENERADA' ? 'approved' : undefined,
-          cancelled: row.status === 'ANULADA',
-          statusText: row.status,
+          status: row.status === 'ANULADA' ? 'cancelled' : 'active',
+          disposition: row.status,
           patient,
           insurer,
-          issuedOn: row.issuedOn,
-          validUntil: row.expiresOn,
+          created: row.issuedOn,
+          preAuthPeriod: { end: row.expiresOn },
           services: [{ system: CUPS, code: row.cups, name: row.service, quantity: row.quantity }],
         })
       ),
@@ -188,7 +256,7 @@ export default defineHandler({
 });
 ```
 
-`authorization()` and `affiliation()` put each fact where FHIR has it, and `decisionOf(authorization)` reads back whether it was `approved`,
+`authorization()` and `affiliation()` take plain values by the names FHIR gives them and write the rest, and `decisionOf(authorization)` reads back whether it was `approved`,
 `denied`, `partial` or `pending`. Leave `decision` out when the insurer's word does not say.
 
 What `result` means is the same for every system:
@@ -237,4 +305,5 @@ is written, and the codes of the lists that FHIR closes, but for those of more t
 - **The lists of codes.** Nube carries none. WHO publishes ICD-11 under [CC BY-ND 3.0 IGO](https://icd.who.int/docs/icd-api/license):
   a product may show its codes and titles unchanged, citing WHO, and a translation or a table that turns ICD-10 into ICD-11 needs WHO's
   agreement. Read the terms of the edition you load.
-- **What is not health.** A place, an event or an offer has a standard of its own: see [Publish everything else](schema-org.md).
+- **What is not health data.** Declare it with `t.Object`, and take the names of its fields from the
+  [conventions](../../.agents/skills/nube/references/conventions.md#one-name-for-each-thing).

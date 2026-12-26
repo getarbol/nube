@@ -19,8 +19,6 @@ import {
 } from './r4/index';
 import type { ClaimResponse, ClaimResponseAddItem, Coverage } from './r4/index';
 
-const closed = { additionalProperties: false } as const;
-
 /** A person's affiliation to an insurer: a FHIR `Coverage` with the fields that insurers fill. */
 export interface Affiliation extends Pick<
   Coverage,
@@ -59,7 +57,11 @@ export const Affiliation: FhirSchema<Affiliation> = Type.Object(
     class: Type.Optional(many(CoverageClass, 'Its plan, its category and other groups it is in.')),
     extension: Type.Optional(many(Extension, 'What the insurer says of it that has no field here.')),
   },
-  { ...closed, $id: 'Affiliation', description: "A person's affiliation to an insurer, as FHIR `Coverage`." }
+  {
+    additionalProperties: false,
+    $id: 'Affiliation',
+    description: "A person's affiliation to an insurer, as FHIR `Coverage`.",
+  }
 ) as unknown as FhirSchema<Affiliation>;
 
 /** A sum of money, or a decision, about an authorization or one of its services. */
@@ -68,7 +70,7 @@ const Adjudication = Type.Object(
     category: one(CodeableConcept, 'What it is: the decision, or an amount such as the copay.'),
     amount: Type.Optional(one(Money, 'The amount.')),
   },
-  { ...closed, $id: 'AuthorizationAdjudication' }
+  { additionalProperties: false, $id: 'AuthorizationAdjudication' }
 );
 
 /** One service an insurer authorized. */
@@ -79,7 +81,7 @@ const AuthorizedService = Type.Object(
     provider: Type.Optional(many(Reference, 'Who is authorized to give it.')),
     adjudication: many(Adjudication, 'The decision on it, and its copay when the insurer says it.'),
   },
-  { ...closed, $id: 'AuthorizedService' }
+  { additionalProperties: false, $id: 'AuthorizedService' }
 );
 
 /** What an insurer answered to a request for authorization: a FHIR `ClaimResponse` with the fields that insurers fill. */
@@ -134,7 +136,7 @@ export const Authorization: FhirSchema<Authorization> = Type.Object(
     ),
   },
   {
-    ...closed,
+    additionalProperties: false,
     $id: 'Authorization',
     description: 'What an insurer answered to a request for authorization, as FHIR `ClaimResponse`.',
   }
@@ -146,30 +148,36 @@ export type AuthorizationDecision = 'approved' | 'denied' | 'partial' | 'pending
 /** The person an insurer answers about: a FHIR `Patient`, which these functions name and refer to. */
 export type InsuredPerson = Omit<Patient, 'resourceType'>;
 
-/** What an insurer says of an affiliation, for `affiliation`. */
+/** From when, and until when; either end may be unknown. */
+export interface KnownPeriod {
+  /** The first day. */
+  start?: string | undefined;
+  /** The last day. */
+  end?: string | undefined;
+}
+
+/** What an insurer says of an affiliation, for `affiliation`: each fact has the name of its field in `Affiliation`. */
 export interface AffiliationFacts {
-  /** Whether it is in force. */
-  active: boolean;
+  /** `active` when it is in force and covers the person; `cancelled` when it is not, for any reason. */
+  status: Affiliation['status'];
   /** The person, as the insurer knows them. */
   patient: InsuredPerson;
   /** The insurer, such as `colombianInsurer({ code: 'EPS010', name: 'EPS SURA' })`. */
   insurer: Reference;
-  /** The regime or the kind of plan, in words. */
-  regime?: string | undefined;
+  /** The regime or the kind of plan, in words, such as `Contributivo` or `HMO`. */
+  type?: string | undefined;
   /** What the person is in it, in words, such as `Cotizante`. */
   relationship?: string | undefined;
   /** The number of the contract or of the affiliate. */
-  contractNumber?: string | undefined;
+  subscriberId?: string | undefined;
   /** The name or the code of the plan. */
   plan?: string | undefined;
-  /** The day it starts. */
-  validFrom?: string | undefined;
-  /** The day it ends. */
-  validUntil?: string | undefined;
+  /** From when, and until when, it is in force. */
+  period?: KnownPeriod | undefined;
 }
 
 /** A period with the ends that are known, or none. */
-const periodOf = (start: string | undefined, end: string | undefined): Period | undefined =>
+const periodOf = ({ start, end }: KnownPeriod = {}): Period | undefined =>
   start || end ? { ...(start && { start }), ...(end && { end }) } : undefined;
 
 /** The fields that hold something: FHIR has no `null` and no empty value. */
@@ -189,26 +197,25 @@ const codeOf = (list: string, code: string): CodeableConcept => ({
 
 /** An `Affiliation` from what an insurer says of it. */
 export const affiliation = ({
-  active,
+  status,
   patient,
   insurer,
-  regime,
+  type,
   relationship,
-  contractNumber,
+  subscriberId,
   plan,
-  validFrom,
-  validUntil,
+  period,
 }: AffiliationFacts): Affiliation => ({
   resourceType: 'Coverage',
-  status: active ? 'active' : 'cancelled',
+  status,
   contained: [{ ...patient, resourceType: 'Patient', id: 'patient' }],
   beneficiary: { reference: '#patient', ...known({ display: displayName(patient) }) },
   payor: [insurer],
   ...known({
-    type: regime ? { text: regime } : undefined,
+    type: type ? { text: type } : undefined,
     relationship: relationship ? { text: relationship } : undefined,
-    subscriberId: contractNumber,
-    period: periodOf(validFrom, validUntil),
+    subscriberId,
+    period: periodOf(period),
     class: plan ? [{ type: codeOf('coverage-class', 'plan'), value: plan }] : undefined,
   }),
 });
@@ -224,55 +231,52 @@ export interface AuthorizedServiceFacts {
   name: string;
   /** Its code. */
   code?: string | undefined;
-  /** The list its code is of, such as `CUPS`. A code of the insurer's own list has none. */
+  /** The list its code is of, such as `CUPS` or `CPT`. A code of the insurer's own list has none. */
   system?: string | undefined;
   /** How many. */
   quantity?: number | undefined;
-  /** What the person pays for it, in pesos. */
-  copay?: number | undefined;
+  /** What the person pays for it, such as `{ value: 4500, currency: 'COP' }`. */
+  copay?: Money | undefined;
   /** Who is authorized to give it, such as `colombianProvider({ name })`. */
   provider?: Reference | undefined;
 }
 
-/** What an insurer says of an authorization, for `authorization`. */
+/** What an insurer says of an authorization, for `authorization`: each fact has the name of its field in `Authorization`. */
 export interface AuthorizationFacts {
-  /** Its number. */
-  number: string;
+  /** The number of the authorization. */
+  preAuthRef: string;
   /** What the insurer decided; leave it out when what it says does not tell. */
   decision?: AuthorizationDecision | undefined;
   /**
-   * Whether the insurer annulled it.
+   * `cancelled` when the insurer annulled it.
    *
-   * @default false
+   * @default 'active'
    */
-  cancelled?: boolean | undefined;
+  status?: Authorization['status'] | undefined;
   /** Its status, in the insurer's own words. */
-  statusText?: string | undefined;
+  disposition?: string | undefined;
   /** The person, by a document and a name at least. */
   patient: InsuredPerson;
   /** The insurer, such as `colombianInsurer({ code: 'EPS010', name: 'EPS SURA' })`. */
   insurer: Reference;
   /** The day or the moment the insurer issued it. */
-  issuedOn: string;
-  /** The first day it can be used. */
-  validFrom?: string | undefined;
-  /** The last day it can be used. */
-  validUntil?: string | undefined;
+  created: string;
+  /** The first and the last day it can be used. */
+  preAuthPeriod?: KnownPeriod | undefined;
   /** The services it is for. */
   services?: readonly AuthorizedServiceFacts[] | undefined;
 }
 
 /** An `Authorization` from what an insurer says of it. */
 export const authorization = ({
-  number,
+  preAuthRef,
   decision,
-  cancelled = false,
-  statusText,
+  status = 'active',
+  disposition,
   patient,
   insurer,
-  issuedOn,
-  validFrom,
-  validUntil,
+  created,
+  preAuthPeriod,
   services = [],
 }: AuthorizationFacts): Authorization => {
   const decided = decision && { coding: [{ system: DECISIONS, code: decision }] };
@@ -287,9 +291,7 @@ export const authorization = ({
     }),
     adjudication: [
       { category: decided ?? { text: 'Listed by the insurer' } },
-      ...(copay === undefined
-        ? []
-        : [{ category: codeOf('adjudication', 'copay'), amount: { value: copay, currency: 'COP' } }]),
+      ...(copay === undefined ? [] : [{ category: codeOf('adjudication', 'copay'), amount: copay }]),
     ],
   });
   const [identifier] = patient.identifier ?? [];
@@ -297,15 +299,15 @@ export const authorization = ({
     resourceType: 'ClaimResponse',
     use: 'preauthorization',
     type: { text: 'Authorization' },
-    status: cancelled ? 'cancelled' : 'active',
+    status,
     outcome: decision === 'pending' ? 'queued' : 'complete',
-    preAuthRef: number,
-    created: issuedOn,
+    preAuthRef,
+    created,
     patient: { type: 'Patient', ...known({ identifier, display: displayName(patient) }) },
     insurer,
     ...known({
-      preAuthPeriod: periodOf(validFrom, validUntil),
-      disposition: statusText,
+      preAuthPeriod: periodOf(preAuthPeriod),
+      disposition,
       addItem: services.length ? services.map(serviceOf) : undefined,
       extension: decided && [{ url: DECISION, valueCodeableConcept: decided }],
     }),

@@ -118,7 +118,7 @@ The package root and `/schemas` export the values services publish alike, each w
 | `OrganizationId`                 | An organization id as identity providers issue them                                   |
 | `SignedUrl`                      | A link that grants access by itself, and when it expires                              |
 | `NamedReference`                 | Another resource, by its id and name                                                  |
-| `PostalAddress`                  | A postal address, shaped as FHIR `Address`                                            |
+| `PostalAddress`                  | A postal address, with the fields of a FHIR `Address`                                 |
 | `Timestamp`                      | An instant in RFC 3339 format, in UTC                                                 |
 | `LanguageTag`                    | A BCP 47 language tag                                                                 |
 | `TimeZone`                       | An IANA time zone the runtime knows                                                   |
@@ -128,8 +128,8 @@ The package root and `/schemas` export the values services publish alike, each w
 | `Attachment`                     | The output of an HTTP operation that answers with a file                              |
 
 A resource's own id is an id kind from `defineId`, never `Uuid`: see [Prefixed ids](ids.md). A patient, a diagnosis and
-everything else of a chart come from `/fhir`: see [Publish health data](fhir.md). A place, an event or an offer comes from
-`/schema-org`: see [Publish everything else](schema-org.md).
+everything else of a chart come from `/fhir`: see [Publish health data](fhir.md). What has no schema here is yours to declare, with the
+[names](../../.agents/skills/nube/references/conventions.md#one-name-for-each-thing) that the standards already gave its fields.
 
 `Nullable(schema)` also admits `null`, for a field that is always answered and may hold nothing. The schema's description is
 the field's.

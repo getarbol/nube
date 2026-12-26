@@ -38,6 +38,14 @@ export interface DomainResource extends BaseResource {
   modifierExtension?: Extension[];
 }
 
+/** Which resource of FHIR R4 something is, such as `Patient`, as `resourceType` says it, named `ResourceType`. */
+export const ResourceType = Type.Enum([...RESOURCE_TYPES], {
+  $id: 'ResourceType',
+  description: 'Which resource of FHIR R4 it is.',
+});
+/** Which resource of FHIR R4 something is, as `resourceType` says it. */
+export type ResourceType = AnyResource['resourceType'];
+
 /**
  * Any resource of FHIR R4, by its `resourceType`. It says which type it is and leaves the rest of its fields unread: a resource
  * inside another, or in a `Bundle`, is checked with the schema of its own type.

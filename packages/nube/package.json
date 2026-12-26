@@ -150,10 +150,6 @@
       "types": "./dist/fhir/index.d.ts",
       "import": "./dist/fhir/index.js"
     },
-    "./schema-org": {
-      "types": "./dist/schema-org/index.d.ts",
-      "import": "./dist/schema-org/index.js"
-    },
     "./files": {
       "types": "./dist/files/index.d.ts",
       "import": "./dist/files/index.js"

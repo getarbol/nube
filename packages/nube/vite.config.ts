@@ -7,7 +7,7 @@ import type { Plugin } from 'vite-plus';
 
 /** What makes a schema, a kind of id or a catalog, and does nothing else. */
 const PURE =
-  /^(?:Type\.\w+|define(?:Id|Errors)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|entity|members|one|many|itself)$/u;
+  /^(?:Type\.\w+|define(?:Id|Errors)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|codingOf|one|many|itself)$/u;
 
 /** The part of a syntax tree this file reads. */
 interface Node {
@@ -74,7 +74,6 @@ const entries = {
   'encryption/index': 'src/encryption/index.ts',
   'fetch/index': 'src/fetch/index.ts',
   'fhir/index': 'src/fhir/index.ts',
-  'schema-org/index': 'src/schema-org/index.ts',
   'files/index': 'src/files/index.ts',
   'portal/index': 'src/portal/index.ts',
   'react/index': 'src/react/index.tsx',

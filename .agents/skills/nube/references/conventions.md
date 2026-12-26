@@ -71,8 +71,33 @@ The end of the name says what the value is, so nobody opens the schema to find o
 - `startsAt` and `endsAt` are planned; `startedAt` and `endedAt` happened.
 - An ID that another system gave is `externalId`, beside the `source` that gave it.
 - What is not known is `null`, never an empty string or a 0.
-- A name that a standard or a provider fixes stays in the file that reads it, which translates it once.
+- A name that a provider fixes stays in the file that reads it, which translates it once.
 - A published field never changes its name in place: a new version of the route answers the new one.
+
+### One name for each thing
+
+Take the name from the first of these that has one, and never add a second name for the same fact:
+
+1. **HL7 FHIR R4**, for anything about a person, their health, their insurer or their care. A record is the whole resource, from
+   `@arbol-ai/nube/fhir`. An object of your own that needs one of those facts uses FHIR's word for it.
+2. **This page**, for ids, dates, amounts, lists, errors and states.
+3. **[schema.org](https://schema.org/docs/full.html)**, for what is neither, such as a place's `openingHours` or `latitude`. It is where to look for a
+   word, not a shape to copy: no `@type`, and the ending still says what the value is.
+
+| The fact                   | In a FHIR resource                  | In an object of your own         | Never                          |
+| -------------------------- | ----------------------------------- | -------------------------------- | ------------------------------ |
+| First name, and the others | `name[].given`, a list              | `givenName`                      | `firstName`, `names`           |
+| Family name, one or two    | `name[].family`, one text           | `familyName`                     | `lastName`, `surname`          |
+| The whole name             | `name[].text`                       | `name`                           | `fullName`, `displayName`      |
+| Date of birth              | `birthDate`                         | `birthDate`                      | `dateOfBirth`, `dob`, `bornOn` |
+| Male, female, other        | `gender`                            | `gender`, with FHIR's four codes | `sex`                          |
+| Phone, email               | `telecom[]`, by its `system`        | `phone`, `email`                 | `cellphone`, `mail`            |
+| Address                    | `address[]`                         | `address`, a `PostalAddress`     | `location`, `countryCode`      |
+| Identity document          | `identifier[]`                      | `documentType`, `documentNumber` | `idType`, `nationalId`         |
+| A code and its list        | `code.coding[]`: `system`, `code`   | `Diagnosis`, or a `Coding`       | `icd10`, `codeSystem`, `cie10` |
+| What a code says in words  | `text`, `display`                   | the same, beside the code        | `label`, `codeName`            |
+| When something happened    | the field of the resource, `period` | `startedAt`, `endedAt`           | `start`, `finishedAt`          |
+| Which resource it is       | `resourceType`                      | `resourceType`, a `ResourceType` | `kind`, `type`, `entity`       |
 
 ## Method, input and status
 

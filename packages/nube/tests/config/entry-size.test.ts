@@ -29,10 +29,11 @@ const sizeOf = async (entry: string, name: string): Promise<number> => {
 };
 
 it.each([
-  ['fhir', 'CUPS', 5000],
+  ['fhir', 'CUPS', 3000],
+  ['fhir', 'ColombianDocument', 6000],
+  ['fhir', 'UsDocument', 8000],
   ['fhir', 'Diagnosis', 10_000],
   ['fhir', 'Patient', 30_000],
-  ['schema-org', 'Hospital', 22_000],
   ['schemas', 'Uuid', 5000],
 ])('%s: a bundle that uses %s alone has at most %i characters', async (entry, name, most) => {
   const size = await sizeOf(entry, name);

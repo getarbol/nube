@@ -18,6 +18,9 @@ import {
   CUPS,
   decisionOf,
   Patient,
+  personName,
+  usIdentifier,
+  usInsurer,
 } from '../../src/fhir/index';
 import type { AuthorizationFacts } from '../../src/fhir/index';
 import { Lookup, t } from '../../src/index';
@@ -29,45 +32,70 @@ const patient = {
   birthDate: '1985-03-21',
 };
 const facts: AuthorizationFacts = {
-  number: '158203344',
+  preAuthRef: '158203344',
   decision: 'approved',
-  statusText: 'GENERADA',
+  disposition: 'GENERADA',
   patient,
   insurer,
-  issuedOn: '2026-12-20',
-  validFrom: '2026-12-20',
-  validUntil: '2027-03-20',
+  created: '2026-12-20',
+  preAuthPeriod: { start: '2026-12-20', end: '2027-03-20' },
   services: [
     {
       system: CUPS,
       code: '890201',
       name: 'Consulta de primera vez por medicina general',
       quantity: 1,
-      copay: 4500,
+      copay: { value: 4500, currency: 'COP' },
       provider: colombianProvider({ name: 'Clínica del Norte' }),
     },
   ],
 };
-const least: AuthorizationFacts = { number: '1', patient: {}, insurer, issuedOn: '2026-12-20T10:00:00Z' };
+const least: AuthorizationFacts = {
+  preAuthRef: '1',
+  patient: {},
+  insurer,
+  created: '2026-12-20T10:00:00Z',
+};
 
 describe('an affiliation', () => {
   const full = affiliation({
-    active: true,
+    status: 'active',
     patient,
     insurer,
-    regime: 'Contributivo',
+    type: 'Contributivo',
     relationship: 'Cotizante',
-    contractNumber: '77',
+    subscriberId: '77',
     plan: 'PBS',
-    validFrom: '2020-01-01',
+    period: { start: '2020-01-01' },
   });
 
   it('is a FHIR Coverage with the person inside, whatever the insurer says', () => {
-    for (const written of [full, affiliation({ active: false, patient: {}, insurer })]) {
+    for (const written of [full, affiliation({ status: 'cancelled', patient: {}, insurer })]) {
       expect(Value.Errors(Affiliation, written)).toStrictEqual([]);
       expect(Value.Errors(Coverage, written)).toStrictEqual([]);
       expect(Value.Errors(Patient, written.contained[0])).toStrictEqual([]);
     }
+  });
+
+  it('holds a plan of the United States in the same fields', () => {
+    const written = affiliation({
+      status: 'active',
+      patient: {
+        identifier: [usIdentifier({ documentType: 'MC', documentNumber: '1EG4TE5MK73' })],
+        name: [personName({ given: ['Mary'], family: ['Smith'] })],
+      },
+      insurer: usInsurer({ code: '60054', name: 'Aetna' }),
+      type: 'PPO',
+      relationship: 'Subscriber',
+      subscriberId: 'W123456789',
+    });
+    expect(Value.Errors(Affiliation, written)).toStrictEqual([]);
+    expect(written).toMatchObject({
+      beneficiary: { display: 'Mary Smith' },
+      payor: [{ identifier: { system: 'urn:oid:2.16.840.1.113883.6.300', value: '60054' } }],
+      type: { text: 'PPO' },
+      subscriberId: 'W123456789',
+    });
   });
 
   it('says whether it is in force, and of whom it is', () => {
@@ -78,7 +106,6 @@ describe('an affiliation', () => {
       type: { text: 'Contributivo' },
       period: { start: '2020-01-01' },
     });
-    expect(affiliation({ active: false, patient, insurer }).status).toBe('cancelled');
   });
 });
 
@@ -97,7 +124,7 @@ describe('an authorization', () => {
   });
 
   it('keeps the number, the service, its copay and the words of the insurer', () => {
-    expect(authorization({ ...facts, cancelled: true })).toMatchObject({
+    expect(authorization({ ...facts, status: 'cancelled' })).toMatchObject({
       status: 'cancelled',
       preAuthRef: '158203344',
       disposition: 'GENERADA',

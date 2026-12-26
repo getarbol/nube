@@ -10,8 +10,8 @@ export default defineConfig({
     ignorePatterns: preset.ignorePatterns,
     overrides: [
       {
-        // HL7 and schema.org name these: a resource called ValueSet, a "todo" in a definition, one entry with all of them.
-        files: ['packages/nube/src/{fhir/index.ts,fhir/r4/**,schema-org/index.ts,schema-org/vocabulary/**}'],
+        // HL7 names these: a resource called ValueSet, a "todo" in a definition, one entry with all of them.
+        files: ['packages/nube/src/{fhir/index.ts,fhir/r4/**}'],
         rules: { 'nube/no-generic-name': 'off', 'no-warning-comments': 'off', 'oxc/no-barrel-file': 'off' },
       },
       {

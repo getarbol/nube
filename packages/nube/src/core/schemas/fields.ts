@@ -213,13 +213,19 @@ export const NamedReference = Type.Object(
 export type NamedReference = Static<typeof NamedReference>;
 
 /**
- * A postal address, shaped as FHIR `Address` (its lines, city, state, postal code, ISO 3166-1 alpha-2 country
- * code and use), every field optional, named `PostalAddress`.
+ * A postal address, every field optional, named `PostalAddress`: the fields of a FHIR `Address` that an address on its own needs, by
+ * the same names, so it is one as it is.
  */
 export const PostalAddress = Type.Object(
   {
     city: Type.Optional(Type.String({ maxLength: 120, description: 'The city, town or village.' })),
-    countryCode: Type.Optional(Type.String({ description: 'ISO 3166-1 alpha-2.', pattern: '^[A-Z]{2}$' })),
+    country: Type.Optional(
+      Type.String({
+        description: 'The country, as two letters of ISO 3166-1.',
+        pattern: '^[A-Z]{2}$',
+        examples: ['CO'],
+      })
+    ),
     line: Type.Optional(
       Type.Array(Type.String({ maxLength: 200 }), {
         maxItems: 4,

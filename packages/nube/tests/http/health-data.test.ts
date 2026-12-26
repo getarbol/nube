@@ -2,7 +2,7 @@
 import { validate } from '@scalar/openapi-parser';
 import { expect, it } from 'vite-plus/test';
 
-import { createOpenApi, defineErrors, defineHandler, List, ListQuery, Lookup, nube, t } from '../../src';
+import { createOpenApi, defineErrors, defineHandler, List, ListQuery, Lookup, nube } from '../../src';
 import { bindRoute } from '../../src/bind';
 import {
   Authorization,
@@ -14,7 +14,6 @@ import {
   Diagnosis,
   Patient,
 } from '../../src/fhir';
-import { Hospital } from '../../src/schema-org';
 import { defineId } from '../../src/schemas';
 import { createTestHandler } from '../../src/testing';
 
@@ -88,12 +87,12 @@ const application = base
           result: 'found' as const,
           data: [
             authorization({
-              number: '158203344',
+              preAuthRef: '158203344',
               decision: 'approved',
-              statusText: 'GENERADA',
+              disposition: 'GENERADA',
               patient: { identifier: [colombianIdentifier(input)] },
               insurer: colombianInsurer({ code: 'EPS010', name: 'EPS SURA' }),
-              issuedOn: '2026-12-20',
+              created: '2026-12-20',
             }),
           ],
           hasMore: false,
@@ -104,17 +103,6 @@ const application = base
         }),
       }),
       { method: 'GET', path: '/v1/authorizations/lookup', name: 'lookupAuthorizations' }
-    ),
-    bindRoute(
-      base,
-      defineHandler({
-        ...open,
-        description: 'Get the site.',
-        input: t.Object({}, { additionalProperties: false }),
-        output: Hospital,
-        handler: () => ({ '@type': 'Hospital' as const, name: 'Clínica del Norte' }),
-      }),
-      { method: 'GET', path: '/v1/site', name: 'getSite' }
     )
   )
   .build();
@@ -133,14 +121,15 @@ const answerOf = async (path: string, diagnosis?: unknown): Promise<[number, unk
   return [response.status, await response.json()];
 };
 
-it('answers a resource, a list of them and a site, each saying what it is', async () => {
+it('answers a resource and a list of them, each saying what it is', async () => {
   expect(await answerOf(`patients/${PatientId.fromUuid(id)}`)).toStrictEqual([200, ana]);
   expect(await answerOf('patients')).toStrictEqual([200, { object: 'list', data: [ana], hasMore: false }]);
-  expect(await answerOf('site')).toStrictEqual([200, { '@type': 'Hospital', name: 'Clínica del Norte' }]);
 });
 
 it('takes a diagnosis and points at the code that is written wrong', async () => {
-  const coded = (code: string) => ({ coding: [{ system: 'http://hl7.org/fhir/sid/icd-10', code }] });
+  const coded = (code: string) => ({
+    coding: [{ system: 'http://hl7.org/fhir/sid/icd-10', code }],
+  });
   expect(await answerOf('conditions', coded('K26.0'))).toMatchObject([200, { code: coded('K26.0') }]);
   const [status, problem] = await answerOf('conditions', coded('26K'));
   expect(status).toBe(400);
@@ -163,12 +152,6 @@ it('publishes them as OpenAPI 3.1 defines it', async () => {
   const { valid, errors } = await validate(structuredClone(document));
   expect({ valid, errors }).toEqual({ valid: true, errors: [] });
   expect(Object.keys((document.components as { schemas: object }).schemas)).toEqual(
-    expect.arrayContaining([
-      'Patient',
-      'PatientList',
-      'Diagnosis',
-      'AuthorizationLookup',
-      'SchemaOrgHospital',
-    ])
+    expect.arrayContaining(['Patient', 'PatientList', 'Diagnosis', 'AuthorizationLookup'])
   );
 });

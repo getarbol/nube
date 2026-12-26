@@ -12,7 +12,10 @@ import {
   Coding,
   Diagnosis,
   ICD_10,
+  ICD_10_CM,
   ICD_11,
+  Icd10CmCode,
+  Icd10CmCoding,
   Icd10Code,
   Icd10Coding,
   Icd11Code,
@@ -21,6 +24,7 @@ import {
 import { checkSchema } from '../../src/schemas';
 
 const GASTROENTERITIS = { system: ICD_10, code: 'A09.0', display: 'Gastroenteritis' } as const;
+const DIABETES = { system: ICD_10_CM, code: 'E11.9' } as const;
 const COLI_ENTERITIS = { system: ICD_11, code: '1A03.0' } as const;
 
 describe('an ICD-10 code', () => {
@@ -30,6 +34,16 @@ describe('an ICD-10 code', () => {
 
   it.each(['', 'a09', 'A9', 'A09.', '1A03.0', 'A09.000', 'I10.X', ' A09', 'A09\n'])('refuses %j', (code) => {
     expect(Value.Check(Icd10Code, code)).toBe(false);
+  });
+});
+
+describe('an ICD-10-CM code', () => {
+  it.each(['P09', 'E11.9', 'S52.501A', 'C4A.0', 'W00.1XXA', 'U07.1'])('admits %s', (code) => {
+    expect(Value.Check(Icd10CmCode, code)).toBe(true);
+  });
+
+  it.each(['', 'e11.9', 'E119', 'E11.', 'EE1.9', 'S52.501AB', '1A03.0', 'E11.9\n'])('refuses %j', (code) => {
+    expect(Value.Check(Icd10CmCode, code)).toBe(false);
   });
 });
 
@@ -71,7 +85,9 @@ describe('a diagnosis', () => {
   it.each([
     ['ICD-10 alone', [GASTROENTERITIS]],
     ['ICD-11 alone', [COLI_ENTERITIS]],
+    ['ICD-10-CM alone', [DIABETES]],
     ['both', [GASTROENTERITIS, COLI_ENTERITIS]],
+    ['one of each', [DIABETES, GASTROENTERITIS, COLI_ENTERITIS]],
     ['both, in the other order', [COLI_ENTERITIS, GASTROENTERITIS]],
     ['Colombia’s edition of ICD-10', [{ system: ICD_10, version: 'CO', code: 'A090', userSelected: true }]],
   ])('takes %s', (_, coding) => {
@@ -93,6 +109,11 @@ describe('a diagnosis', () => {
       '/coding must have one code of each classification at most',
     ],
     [
+      'two of ICD-10-CM',
+      [DIABETES, { system: ICD_10_CM, code: 'I10' }],
+      '/coding must have one code of each classification at most',
+    ],
+    [
       'two of ICD-11',
       [COLI_ENTERITIS, { system: ICD_11, code: 'DA63.Z' }],
       '/coding must have one code of each classification at most',
@@ -105,13 +126,19 @@ describe('a diagnosis', () => {
     expect(issuesOf({ coding: [{ system: ICD_10, code: '1A03.0' }] })).toStrictEqual([
       expect.stringMatching(/^\/coding\/0\/code must match pattern/u),
     ]);
+    expect(issuesOf({ coding: [{ system: ICD_10_CM, code: 'E119' }] })).toStrictEqual([
+      expect.stringMatching(/^\/coding\/0\/code must match pattern/u),
+    ]);
     expect(issuesOf({ coding: [GASTROENTERITIS, { system: ICD_11, code: 'A09.0' }] })).toStrictEqual([
       expect.stringMatching(/^\/coding\/1\/code must match pattern/u),
     ]);
   });
 
   it('is a CodeableConcept, and each of its codes a Coding', () => {
-    const diagnosis: Diagnosis = { coding: [GASTROENTERITIS, COLI_ENTERITIS], text: 'Diarrea aguda' };
+    const diagnosis: Diagnosis = {
+      coding: [GASTROENTERITIS, COLI_ENTERITIS],
+      text: 'Diarrea aguda',
+    };
     const concept: CodeableConcept = diagnosis;
     expect(Value.Check(CodeableConcept, concept)).toBe(true);
     expect(diagnosis.coding.every((coding) => Value.Check(Coding, coding))).toBe(true);
@@ -120,7 +147,7 @@ describe('a diagnosis', () => {
 
 describe('an operation that publishes a diagnosis', () => {
   it('has nothing left to describe', () => {
-    for (const schema of [Diagnosis, Icd10Coding, Icd11Coding]) {
+    for (const schema of [Diagnosis, Icd10Coding, Icd10CmCoding, Icd11Coding]) {
       const fields: { description?: string }[] = [schema, ...Object.values(schema.properties)];
       expect(fields.filter(({ description }) => !description)).toStrictEqual([]);
     }
@@ -153,13 +180,16 @@ describe('an operation that publishes a diagnosis', () => {
       },
       async () => ok({ diagnosis: { coding: [GASTROENTERITIS] }, reason: { text: 'Fiebre' } })
     ).build();
-    const { components } = createOpenApi(app) as { components: { schemas: Record<string, unknown> } };
+    const { components } = createOpenApi(app) as {
+      components: { schemas: Record<string, unknown> };
+    };
     expect(Object.keys(components.schemas)).toEqual(
       expect.arrayContaining([
         'CodeableConcept',
         'Coding',
         'ChartCondition',
         'Diagnosis',
+        'Icd10CmCoding',
         'Icd10Coding',
         'Icd11Coding',
       ])
