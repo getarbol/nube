@@ -6,19 +6,31 @@
 import { strict as assert } from 'node:assert';
 import { setTimeout as delay } from 'node:timers/promises';
 
-/** Asks until the answer has this status: Cloudflare takes seconds to serve a new address everywhere, each path by itself. */
-const reach = async (address: string, status = 200): Promise<Response> => {
-  let answered: number | undefined;
-  for (let tries = 0; tries < 30; tries += 1) {
-    const response = await fetch(address).catch(() => undefined);
-    if (response?.status === status) {
-      return response;
+/**
+ * Tries again until `attempt` passes, for a minute. Cloudflare takes seconds to serve a new address or a new version everywhere,
+ * and a Durable Object of a new Preview answers `internal error` until its storage is ready.
+ */
+export const eventually = async <T>(attempt: () => Promise<T>): Promise<T> => {
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    try {
+      return await attempt();
+    } catch (error) {
+      if (Date.now() > deadline) {
+        throw error;
+      }
     }
-    answered = response?.status;
     await delay(2000);
   }
-  throw new Error(`${address} answered ${answered ?? 'nothing'} for a minute, and not ${status}.`);
 };
+
+/** The answer of an address, once it has this status. */
+const reach = async (address: string, status = 200): Promise<Response> =>
+  await eventually(async () => {
+    const response = await fetch(address);
+    assert.equal(response.status, status, address);
+    return response;
+  });
 
 /** Checks the API and the MCP server at `url`, an origin: they refuse who has no token, and say where to sign in. */
 export const checkService = async (url: string, path: string): Promise<void> => {

@@ -10,7 +10,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
-import { callTool, checkApp, checkService } from './check-app';
+import { callTool, checkApp, checkService, eventually } from './check-app';
 
 /** Outside this repository, whose workspace a project of its own cannot be in. */
 const DIRECTORY = join(tmpdir(), 'nube-cloud');
@@ -154,7 +154,7 @@ const exampleProject = (example: string, { path, key, tool, input, answer }: Age
     check: async (url) => {
       await checkService(url, path);
       const secret = (JSON.parse(readFileSync(SECRETS, 'utf-8')) as Record<string, string>)[key] ?? '';
-      assert.match(await callTool(url, secret, tool, input), answer);
+      await eventually(async () => assert.match(await callTool(url, secret, tool, input), answer));
       console.info(`${url} answered ${tool} to an agent with an API key.`);
     },
   };
