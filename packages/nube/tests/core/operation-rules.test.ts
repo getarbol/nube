@@ -11,6 +11,7 @@ import { defineErrors } from '../../src/core/errors/errors';
 import { defineFeatures } from '../../src/core/execution/features';
 import { definePolicy } from '../../src/core/execution/policy';
 import type { HttpMethod } from '../../src/core/http/names';
+import { Resource } from '../../src/fhir';
 
 type Fields = Record<string, unknown>;
 
@@ -205,6 +206,11 @@ describe('the scopes of an operation', () => {
 });
 
 describe('the schemas of an operation', () => {
+  it('answers any resource of FHIR, which names the type that declares its fields', () => {
+    expect(() => buildRoute({ output: Resource })).not.toThrow();
+    expect(() => buildRoute({ input: Resource })).toThrow('its input');
+  });
+
   it.each<[Fields, string]>([
     [
       { output: t.Array(Note) },

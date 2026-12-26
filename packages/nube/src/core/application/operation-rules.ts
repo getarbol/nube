@@ -200,7 +200,9 @@ const rootFault = (node: SchemaKeywords, place: 'input' | 'output' | 'events'): 
   // A TypeBox Cyclic is the definition its reference names.
   const schema = (node.$ref === undefined ? undefined : node.$defs?.[node.$ref]) ?? node;
   if (schema.type === 'object') {
-    return schema.additionalProperties === false
+    // Any resource of FHIR says in `resourceType` which type declares the rest of its fields.
+    const isResource = place === 'output' && schema.required?.includes('resourceType');
+    return schema.additionalProperties === false || isResource
       ? undefined
       : 'admits fields it does not declare. Give them one of their own, such as { labels: t.Record(t.String(), t.String()) }';
   }

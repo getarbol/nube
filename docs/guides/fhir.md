@@ -39,6 +39,9 @@ more, and none of the other resources.
 FHIR's own list is `Bundle`. Use it to exchange records with a system that asks for one, and `List` everywhere else: it pages the same way as
 every other list of your API.
 
+An operation that answers resources of several types, or whose document already has a `Patient` or a `Coding` of its own, answers `Resource`: it
+names the type in `resourceType` and leaves the fields to FHIR. Give it a name with `t.With(Resource, { $id: 'PatientResource' })`.
+
 Where one field says which resource something is, such as an entry of a timeline, it is `resourceType` and holds a `ResourceType`, the list of all of them.
 `referenceTo('Patient', id)` names one resource inside another.
 
@@ -178,7 +181,7 @@ A patient is the same resource in both countries. What changes is who gives the 
 | Procedures              | `CUPS`                                                                | `CPT`, and `ICD_10_PCS` in a hospital stay    |
 | Medicines, vaccines     | `CUMS`                                                                | `RXNORM` and `NDC`, and `CVX` for vaccines    |
 
-`LOINC`, for tests, and `SNOMED_CT` are the same everywhere.
+`LOINC`, for tests, `UCUM`, for the units of a `Quantity`, and `SNOMED_CT` are the same everywhere.
 
 ```ts
 import { colombianIdentifier, personName, usIdentifier } from '@arbol-ai/nube/fhir';

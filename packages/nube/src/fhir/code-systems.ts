@@ -13,6 +13,8 @@ export const ICD_11 = 'http://id.who.int/icd/release/11/mms';
 export const SNOMED_CT = 'http://snomed.info/sct';
 /** LOINC: laboratory tests, measurements and kinds of document. */
 export const LOINC = 'http://loinc.org';
+/** UCUM: the units of a `Quantity`, such as `mg/dL` or `mm[Hg]`. */
+export const UCUM = 'http://unitsofmeasure.org';
 
 /** CUPS: the procedures and services of Colombia. */
 export const CUPS = 'https://fhir.minsalud.gov.co/rda/CodeSystem/CUPS';
