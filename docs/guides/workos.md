@@ -96,6 +96,7 @@ lists. Run it once for each environment, with that one's key.
   one organization do not change. Two services that name the same role each keep their own part of it.
 - **Nothing is deleted.** A permission of this service that `auth.ts` no longer names is listed, for you to delete in the Dashboard.
 - The key needs to read and write roles and permissions. The key of your Worker needs neither.
+- `nube roles` does not read the `scopeGroups` of `workosAuth`: it says that a role with `integrations:*` alone may call nothing.
 
 ## Admit callers
 
