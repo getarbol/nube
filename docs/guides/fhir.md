@@ -48,18 +48,25 @@ Keep a resource whole in a JSON column, beside the few columns you search by:
 
 ```ts
 import type { Patient } from '@arbol-ai/nube/fhir';
-import { index, jsonb, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, jsonb, primaryKey, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
 
 export const patients = snakeCase.table(
   'patients',
   {
-    id: uuid().primaryKey(),
     organizationId: varchar({ length: 255 }).notNull(),
+    id: uuid().notNull(),
     documentType: varchar({ length: 3 }).notNull(),
     documentNumber: varchar({ length: 20 }).notNull(),
     resource: jsonb().$type<Patient>().notNull(),
   },
-  (table) => [index().on(table.organizationId, table.documentType, table.documentNumber)]
+  (table) => [
+    primaryKey({ columns: [table.organizationId, table.id] }),
+    index('patients_document_type_document_number_idx').on(
+      table.organizationId,
+      table.documentType,
+      table.documentNumber
+    ),
+  ]
 );
 ```
 
