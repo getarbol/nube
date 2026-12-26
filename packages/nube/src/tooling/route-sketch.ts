@@ -33,7 +33,13 @@ interface Resource {
   /** The path parameter that names one of them, `listId`; none when the path is the whole collection's. */
   id: string | undefined;
   /** The path's other parameters. */
-  parents: readonly string[];
+  parents: readonly Parent[];
+}
+/** A path parameter that names what the resource is under: `projectId`, of `projects/$projectId/notes`. */
+interface Parent {
+  key: string;
+  /** The module of `lib/` that has its ids, and their name there. None when the project says nothing about them. */
+  kind?: { module: string; name: string };
 }
 
 /** The lines of a route between its description and its end, and the names it imports. */
@@ -42,8 +48,10 @@ export interface RouteSketch {
   uses: string[];
   /** The contract and the handler. */
   lines: string[];
-  /** The resource's module and the names the route takes from it, with its text when the project has none yet. */
-  library?: { module: string; names: string[]; text?: string };
+  /** What the route takes from the modules of `lib/`: the names of each. */
+  imports?: { module: string; names: string[] }[];
+  /** The resource's module, when the project has none yet. */
+  library?: { module: string; text: string };
 }
 
 /** Words in PascalCase: `task` and `list` are `TaskList`. */
@@ -60,19 +68,42 @@ export const isUnderMember = (segments: readonly string[]): boolean => {
   return !parameterOf(segments.at(-1)) && Boolean(parameterOf(segments.at(-2))) && singular(last) === last;
 };
 
-/** The resource of a path that ends in a collection or in one of its members; undefined for any other path. */
-const resourceOf = (segments: readonly string[]): Resource | undefined => {
-  const id = parameterOf(segments.at(-1));
-  const collection = segments.at(id ? -2 : -1) ?? '';
+/** Whether the project imports its `lib/` as `#lib/`, as a new project does. */
+const importsLibrary = (root: string): boolean => {
+  const manifest = join(root, 'package.json');
+  return existsSync(manifest) && readFileSync(manifest, 'utf-8').includes('"#lib/*"');
+};
+
+/** What a collection holds, by its segment: `task-lists` holds a `TaskList`. Undefined for a segment that is no collection. */
+const kindOf = (collection: string): Pick<Resource, 'module' | 'prefix' | 'schema'> | undefined => {
   const words = segmentWords(collection);
   const last = words.at(-1) ?? '';
   const one = [...words.slice(0, -1), singular(last)];
   const prefix = one.join('_');
-  if (collection.startsWith('$') || singular(last) === last || !/^[a-z]+(?:_[a-z]+)*$/.test(prefix)) {
-    return undefined;
-  }
-  const parents = segments.slice(0, id ? -1 : undefined).flatMap((segment) => parameterOf(segment) ?? []);
-  return { module: words.join('-'), prefix, schema: pascalCase(one), id, parents };
+  return collection.startsWith('$') || singular(last) === last || !/^[a-z]+(?:_[a-z]+)*$/.test(prefix)
+    ? undefined
+    : { module: words.join('-'), prefix, schema: pascalCase(one) };
+};
+
+/** The parameters of some segments, each with the kind of its ids when a module of `lib/` has it. */
+const parentsOf = (root: string, segments: readonly string[]): Parent[] =>
+  segments.flatMap((segment, at) => {
+    const key = parameterOf(segment);
+    const kind = kindOf(segments[at - 1] ?? '');
+    if (!key || !kind) {
+      return key ? [{ key }] : [];
+    }
+    const file = join(root, 'lib', `${kind.module}.ts`);
+    const name = `${kind.schema}Id`;
+    const isDeclared = importsLibrary(root) && existsSync(file) && exportsConst(root, file, name);
+    return [isDeclared ? { key, kind: { module: kind.module, name } } : { key }];
+  });
+
+/** The resource of a path that ends in a collection or in one of its members; undefined for any other path. */
+const resourceOf = (root: string, segments: readonly string[]): Resource | undefined => {
+  const id = parameterOf(segments.at(-1));
+  const kind = kindOf(segments.at(id ? -2 : -1) ?? '');
+  return kind && { ...kind, id, parents: parentsOf(root, segments.slice(0, id ? -1 : undefined)) };
 };
 
 /** The schema of a resource, named by its `$id`, as the formatter writes it. */
@@ -104,8 +135,22 @@ const resourceModule = ({ prefix, schema }: Resource): string =>
     '',
   ].join('\n');
 
-/** The input field of a path parameter the project says nothing about. */
-const identifier = (key: string): string => `${key}: t.String({ description: 'Resource identifier.' })`;
+/** The input field of a path parameter: an id of its kind, or a text when the project says nothing about it. */
+const identifier = ({ key, kind }: Parent): string =>
+  kind ? `${key}: ${kind.name}.schema` : `${key}: t.String({ description: 'Resource identifier.' })`;
+/** What the fields of some parameters are written with. */
+const usesOf = (parents: readonly Parent[]): string[] => (parents.some(({ kind }) => !kind) ? ['t'] : []);
+/** What the fields of some parameters import, each module once. */
+const importsOf = (parents: readonly Parent[]) =>
+  [
+    ...Map.groupBy(
+      parents.flatMap(({ kind }) => kind ?? []),
+      ({ module }) => module
+    ),
+  ].map(([module, kinds]) => ({
+    module,
+    names: [...new Set(kinds.map(({ name }) => name))],
+  }));
 
 /** `input: { … }`, or nothing when the route takes none. */
 const inputOf = (fields: readonly string[]): string[] =>
@@ -156,19 +201,18 @@ const resourceSketch = (resource: Resource, method: string): RouteSketch | undef
 };
 
 /** Any other route: its path parameters answered back, or nothing when it has none. */
-const plainSketch = (segments: readonly string[]): RouteSketch => {
-  const fields = segments.flatMap((segment) => parameterOf(segment) ?? []).map(identifier);
+const plainSketch = (root: string, segments: readonly string[]): RouteSketch => {
+  const parameters = parentsOf(root, segments);
+  const fields = parameters.map(identifier);
   if (!fields.length) {
     return { uses: [], lines: ['  handler() {},'] };
   }
   const contract = [...inputOf(fields), ...braces('  ', 'output: ', fields, ',')];
-  return { uses: ['t'], lines: [...contract, '  handler: ({ input }) => input,'] };
-};
-
-/** Whether the project imports its `lib/` as `#lib/`, as a new project does. */
-const importsLibrary = (root: string): boolean => {
-  const manifest = join(root, 'package.json');
-  return existsSync(manifest) && readFileSync(manifest, 'utf-8').includes('"#lib/*"');
+  return {
+    uses: usesOf(parameters),
+    imports: importsOf(parameters),
+    lines: [...contract, '  handler: ({ input }) => input,'],
+  };
 };
 
 /**
@@ -178,21 +222,25 @@ const importsLibrary = (root: string): boolean => {
 export const sketchRoute = (root: string, segments: readonly string[], method: string): RouteSketch => {
   // `POST /v1/notes/{noteId}/archive` changes the note and answers it.
   const isAction = method === 'post' && isUnderMember(segments);
-  const resource = importsLibrary(root) ? resourceOf(isAction ? segments.slice(0, -1) : segments) : undefined;
+  const resource = importsLibrary(root)
+    ? resourceOf(root, isAction ? segments.slice(0, -1) : segments)
+    : undefined;
   const sketch = resource && resourceSketch(resource, isAction ? 'patch' : method);
   if (!sketch) {
-    return plainSketch(segments);
+    return plainSketch(root, segments);
   }
   const { module, schema, parents } = resource;
   const names = [schema, `${schema}Id`].filter((name) =>
     sketch.lines.some((line) => new RegExp(`\\b${name}\\b`).test(line))
   );
-  const uses = parents.length ? [...sketch.uses, 't'] : sketch.uses;
+  const route: RouteSketch = {
+    ...sketch,
+    uses: [...sketch.uses, ...usesOf(parents)],
+    imports: [...importsOf(parents), { module, names }],
+  };
   const file = join(root, 'lib', `${module}.ts`);
   if (!existsSync(file)) {
-    return { ...sketch, uses, library: { module, names, text: resourceModule(resource) } };
+    return { ...route, library: { module, text: resourceModule(resource) } };
   }
-  return names.every((name) => exportsConst(root, file, name))
-    ? { ...sketch, uses, library: { module, names } }
-    : plainSketch(segments);
+  return names.every((name) => exportsConst(root, file, name)) ? route : plainSketch(root, segments);
 };

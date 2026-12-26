@@ -150,7 +150,7 @@ const { origin, tokens } = application;
 const handler = createTestHandler(app, worker.http);
 let workos: ReturnType<typeof createTestWorkos>;
 beforeEach(() => {
-  workos = createTestWorkos({ issuer: tokens.issuer, origin, permissions: ['acme:orders:read'] });
+  workos = createTestWorkos({ issuer: tokens.issuer, origin, permissions: ['acme:claims:read'] });
   // WorkOS answers its own requests, and the invented portal every other.
   vi.stubGlobal('fetch', workos.fetch(acmePortal));
 });
@@ -160,7 +160,7 @@ it('asks which account when the organization connected two', async () => {
   await workos.connect(logins, { username: 'ana', password: 'invented' });
   await workos.connect(logins, { username: 'eva', password: 'invented' });
   const headers = { authorization: `Bearer ${workos.tokens.session}` };
-  const request = new Request(`${origin}/api/v1/orders`, { headers });
+  const request = new Request(`${origin}/api/v1/claims`, { headers });
   expect((await handler(request, workos.env)).status).toBe(409);
 });
 ```

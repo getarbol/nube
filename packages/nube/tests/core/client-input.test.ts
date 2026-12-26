@@ -8,6 +8,7 @@ import { clientOf } from '../../src/client';
 import type { ClientRoute } from '../../src/client';
 import { defineId } from '../../src/schemas';
 import { createTestHandler } from '../../src/testing';
+import { known } from '../ids';
 
 const NoteId = defineId('note');
 const base = nube({
@@ -79,13 +80,13 @@ it('takes a route parameter as the address gives it, and other ids as their sche
       return Response.json({ moved: true });
     },
   });
-  const params: { noteId: string } = { noteId: 'note_1' };
-  await api.notes.move({ ...params, after: 'note_2' });
-  expect(sent).toEqual([['/api/v1/notes/note_1/move', { after: 'note_2' }]]);
+  const params: { noteId: string } = { noteId: known.note(1) };
+  await api.notes.move({ ...params, after: known.note(2) });
+  expect(sent).toEqual([[`/api/v1/notes/${known.note(1)}/move`, { after: known.note(2) }]]);
   // @ts-expect-error -- another resource's id is no note's: only the path field is any text.
   await api.notes.move({ ...params, after: 'user_2' });
   // @ts-expect-error -- the path field is still required.
-  await expect(api.notes.move({ after: 'note_2' })).rejects.toThrow('noteId: a path value is');
+  await expect(api.notes.move({ after: known.note(2) })).rejects.toThrow('noteId: a path value is');
 });
 
 it('gives a query that waits, from skipToken, the key its reads share', () => {
@@ -93,20 +94,20 @@ it('gives a query that waits, from skipToken, the key its reads share', () => {
     origin: 'https://notes.example.test',
     getAccessToken: () => Promise.resolve('token'),
   });
-  const note = api.notes.get.queryOptions({ noteId: 'note_1' });
+  const note = api.notes.get.queryOptions({ noteId: known.note(1) });
   const waiting = api.notes.get.queryOptions(skipToken);
   expect(waiting.queryFn).toBe(skipToken);
   expect(waiting.queryKey).toEqual(['notes', 'getNote']);
-  expect(note.queryKey).toEqual([...waiting.queryKey, { noteId: 'note_1' }]);
+  expect(note.queryKey).toEqual([...waiting.queryKey, { noteId: known.note(1) }]);
 });
 
 it('types an input by the name of its operation as its method takes it', () => {
   type Sent = ClientRoute<typeof move, Notes['move']>['input'];
-  const params: { noteId: string } = { noteId: 'note_1' };
-  const sent: Sent = { ...params, after: 'note_2' };
+  const params: { noteId: string } = { noteId: known.note(1) };
+  const sent: Sent = { ...params, after: known.note(2) };
   // @ts-expect-error -- only the path field is any text.
   const refused: Sent = { ...params, after: 'user_2' };
-  expect([sent.after, refused.after]).toEqual(['note_2', 'user_2']);
+  expect([sent.after, refused.after]).toEqual([known.note(2), 'user_2']);
 });
 
 it('sends each field as text the service reads back as the same value, and names one that has none', async () => {

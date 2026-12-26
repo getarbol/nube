@@ -169,6 +169,11 @@ describe.skipIf(!built)('an open project', { timeout: 30_000 }, () => {
     expect(await sharesConfiguration({ builder: { sharedConfigBuild: false } })).toBe(false);
   });
 
+  it('answers in development at the address of the project, where a Service Binding calls it', async () => {
+    const { server } = await resolveConfig(await configured(notesProject().root), 'serve');
+    expect(server.allowedHosts).toContain('notes.example.com');
+  });
+
   it('gives the client what a schema of lib/ says, and what a new file says that corrects a contract', async () => {
     const { root, write, client } = notesProject();
     const { told } = await serve(root);

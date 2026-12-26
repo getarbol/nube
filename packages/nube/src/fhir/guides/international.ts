@@ -23,35 +23,30 @@ import type {
   PractitionerRole,
   Procedure,
   Specimen,
-} from '../r4/index';
+} from 'fhir/r4';
+
 import { defineDocument } from './document';
 import type { DocumentGuide } from './document';
 import { defineExtension } from './extension';
 import type { ExtensionProfile } from './extension';
 import { defineProfile, VitalSigns } from './profile';
 import type { Profile } from './profile';
-import type { Codes } from './rules';
+import type { Codes, ElementRule } from './rules';
 
 /** The extension `note`: http://hl7.org/fhir/StructureDefinition/note. */
-export const ExtensionNote: ExtensionProfile = defineExtension({
-  parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/note' } },
-});
+export const ExtensionNote: ExtensionProfile = defineExtension({ parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/note' } } });
 /** The extension `individual-genderIdentity`: http://hl7.org/fhir/StructureDefinition/individual-genderIdentity. */
 export const ExtensionIndividualGenderIdentity: ExtensionProfile = defineExtension({
   parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/individual-genderIdentity' } },
 });
 /** The extension `individual-pronouns`: http://hl7.org/fhir/StructureDefinition/individual-pronouns. */
-export const ExtensionIndividualPronouns: ExtensionProfile = defineExtension({
-  parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/individual-pronouns' } },
-});
+export const ExtensionIndividualPronouns: ExtensionProfile = defineExtension({ parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/individual-pronouns' } } });
 /** The extension `allergyintolerance-abatement`: http://hl7.org/fhir/StructureDefinition/allergyintolerance-abatement. */
 export const ExtensionAllergyintoleranceAbatement: ExtensionProfile = defineExtension({
   parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/allergyintolerance-abatement' } },
 });
 /** The extension `flag-priority`: http://hl7.org/fhir/StructureDefinition/flag-priority. */
-export const ExtensionFlagPriority: ExtensionProfile = defineExtension({
-  parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/flag-priority' } },
-});
+export const ExtensionFlagPriority: ExtensionProfile = defineExtension({ parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/flag-priority' } } });
 const codesEddMethodUvIps: Codes = [
   ['11778-8', 'Delivery date Estimated'],
   ['11779-6', 'Delivery date Estimated from last menstrual period'],
@@ -68,6 +63,9 @@ const codesPregnanciesSummaryUvIps: Codes = [
   ['11614-5', '[#] Abortions.spontaneous'],
   ['33065-4', '[#] Ectopic pregnancy'],
 ];
+const subjectRule: ElementRule = { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } };
+const extensionRule: ElementRule = { list: true, slices: { 'section-note': { from: ExtensionNote } } };
+const authorRule: ElementRule = { list: true, targets: ['Practitioner', 'PractitionerRole', 'Device', 'Patient', 'RelatedPerson', 'Organization'] };
 /** `Composition` as `Composition-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Composition-uv-ips. */
 export const CompositionIPS: Profile<Composition> = defineProfile({
   name: 'CompositionIPS',
@@ -76,189 +74,95 @@ export const CompositionIPS: Profile<Composition> = defineProfile({
   parts: {
     status: { min: 1, modifies: true },
     type: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '60591-5' }] } },
-    subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     date: { min: 1 },
     author: { list: true, min: 1 },
     title: { min: 1 },
     attester: { list: true, parts: { mode: { min: 1 } } },
-    relatesTo: {
-      list: true,
-      parts: { code: { min: 1 }, 'target[x]': { min: 1, targets: ['CompositionIPS'] } },
-    },
+    relatesTo: { list: true, parts: { code: { min: 1 }, 'target[x]': { min: 1, targets: ['CompositionIPS'] } } },
     event: {
       list: true,
       slices: {
         careProvisioningEvent: {
           max: 1,
-          parts: {
-            code: {
-              list: true,
-              min: 1,
-              max: 1,
-              only: {
-                coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v3-ActClass', code: 'PCPR' }],
-              },
-            },
-          },
+          parts: { code: { list: true, min: 1, max: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v3-ActClass', code: 'PCPR' }] } } },
         },
       },
     },
     section: {
       list: true,
       min: 3,
-      parts: {
-        extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
-        title: { min: 1 },
-        code: { min: 1 },
-        author: {
-          list: true,
-          targets: ['Practitioner', 'PractitionerRole', 'Device', 'Patient', 'RelatedPerson', 'Organization'],
-        },
-        text: { min: 1 },
-        section: { list: true, max: 0 },
-      },
+      parts: { extension: extensionRule, title: { min: 1 }, code: { min: 1 }, author: authorRule, text: { min: 1 }, section: { list: true, max: 0 } },
       slices: {
         sectionProblems: {
           min: 1,
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '11450-4' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
-            entry: {
-              list: true,
-              targets: ['Condition', 'DocumentReference'],
-              slices: { problem: { targets: ['ConditionIPS'] } },
-            },
+            entry: { list: true, targets: ['Condition', 'DocumentReference'], slices: { problem: { targets: ['ConditionIPS'] } } },
           },
         },
         sectionAllergies: {
           min: 1,
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '48765-2' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
-            entry: {
-              list: true,
-              targets: ['AllergyIntolerance', 'DocumentReference'],
-              slices: { allergyOrIntolerance: { targets: ['AllergyIntoleranceIPS'] } },
-            },
+            entry: { list: true, targets: ['AllergyIntolerance', 'DocumentReference'], slices: { allergyOrIntolerance: { targets: ['AllergyIntoleranceIPS'] } } },
           },
         },
         sectionMedications: {
           min: 1,
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '10160-0' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
             entry: {
               list: true,
-              targets: [
-                'MedicationStatement',
-                'MedicationRequest',
-                'MedicationAdministration',
-                'MedicationDispense',
-                'DocumentReference',
-              ],
-              slices: {
-                medicationStatementOrRequest: { targets: ['MedicationStatementIPS', 'MedicationRequestIPS'] },
-              },
+              targets: ['MedicationStatement', 'MedicationRequest', 'MedicationAdministration', 'MedicationDispense', 'DocumentReference'],
+              slices: { medicationStatementOrRequest: { targets: ['MedicationStatementIPS', 'MedicationRequestIPS'] } },
             },
           },
         },
         sectionImmunizations: {
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '11369-6' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
-            entry: {
-              list: true,
-              targets: ['Immunization', 'DocumentReference'],
-              slices: { immunization: { targets: ['ImmunizationIPS'] } },
-            },
+            entry: { list: true, targets: ['Immunization', 'DocumentReference'], slices: { immunization: { targets: ['ImmunizationIPS'] } } },
           },
         },
         sectionResults: {
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '30954-2' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
             entry: {
               list: true,
               targets: ['Observation', 'DiagnosticReport', 'DocumentReference'],
               slices: {
-                'results-observation-laboratory-pathology': {
-                  targets: ['ObservationResultsLaboratoryPathologyIPS'],
-                },
+                'results-observation-laboratory-pathology': { targets: ['ObservationResultsLaboratoryPathologyIPS'] },
                 'results-observation-radiology': { targets: ['ObservationResultsRadiologyIPS'] },
                 'results-diagnosticReport': { targets: ['DiagnosticReportIPS'] },
               },
@@ -268,208 +172,102 @@ export const CompositionIPS: Profile<Composition> = defineProfile({
         sectionProceduresHx: {
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '47519-4' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
-            entry: {
-              list: true,
-              targets: ['Procedure', 'DocumentReference'],
-              slices: { procedure: { targets: ['ProcedureIPS'] } },
-            },
+            entry: { list: true, targets: ['Procedure', 'DocumentReference'], slices: { procedure: { targets: ['ProcedureIPS'] } } },
           },
         },
         sectionMedicalDevices: {
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '46264-8' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
-            entry: {
-              list: true,
-              targets: ['DeviceUseStatement', 'DocumentReference'],
-              slices: { deviceStatement: { targets: ['DeviceUseStatementIPS'] } },
-            },
+            entry: { list: true, targets: ['DeviceUseStatement', 'DocumentReference'], slices: { deviceStatement: { targets: ['DeviceUseStatementIPS'] } } },
           },
         },
         sectionAdvanceDirectives: {
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '42348-3' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
-            entry: {
-              list: true,
-              targets: ['Consent', 'DocumentReference'],
-              slices: { advanceDirectivesConsent: { targets: ['Consent'] } },
-            },
+            entry: { list: true, targets: ['Consent', 'DocumentReference'], slices: { advanceDirectivesConsent: { targets: ['Consent'] } } },
           },
         },
         sectionAlerts: {
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '104605-1' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
-            entry: {
-              list: true,
-              targets: ['Flag', 'DocumentReference'],
-              slices: { alertsFlag: { targets: ['FlagAlertIPS'] } },
-            },
+            entry: { list: true, targets: ['Flag', 'DocumentReference'], slices: { alertsFlag: { targets: ['FlagAlertIPS'] } } },
           },
         },
         sectionFunctionalStatus: {
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '47420-5' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
             entry: {
               list: true,
               targets: ['Condition', 'ClinicalImpression', 'DocumentReference'],
-              slices: {
-                disability: { targets: ['ConditionIPS'] },
-                functionalAssessment: { targets: ['ClinicalImpression'] },
-              },
+              slices: { disability: { targets: ['ConditionIPS'] }, functionalAssessment: { targets: ['ClinicalImpression'] } },
             },
           },
         },
         sectionPastProblems: {
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '11348-0' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
-            entry: {
-              list: true,
-              targets: ['Condition', 'DocumentReference'],
-              slices: { pastProblem: { targets: ['ConditionIPS'] } },
-            },
+            entry: { list: true, targets: ['Condition', 'DocumentReference'], slices: { pastProblem: { targets: ['ConditionIPS'] } } },
           },
         },
         sectionPregnancyHx: {
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '10162-6' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
             entry: {
               list: true,
               targets: ['Observation', 'DocumentReference'],
-              slices: {
-                pregnancyStatus: { targets: ['ObservationPregnancyStatusIPS'] },
-                pregnancyOutcome: { targets: ['ObservationPregnancyOutcomeIPS'] },
-              },
+              slices: { pregnancyStatus: { targets: ['ObservationPregnancyStatusIPS'] }, pregnancyOutcome: { targets: ['ObservationPregnancyOutcomeIPS'] } },
             },
           },
         },
         sectionPatientStory: {
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '81338-6' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
           },
@@ -477,85 +275,45 @@ export const CompositionIPS: Profile<Composition> = defineProfile({
         sectionPlanOfCare: {
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '18776-5' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
             entry: {
               list: true,
               targets: ['CarePlan', 'ImmunizationRecommendation', 'DocumentReference'],
-              slices: {
-                carePlan: { targets: ['CarePlan'] },
-                immunizationRecommendation: { targets: ['ImmunizationRecommendation'] },
-              },
+              slices: { carePlan: { targets: ['CarePlan'] }, immunizationRecommendation: { targets: ['ImmunizationRecommendation'] } },
             },
           },
         },
         sectionSocialHistory: {
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '29762-2' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
             entry: {
               list: true,
               targets: ['Observation', 'DocumentReference'],
-              slices: {
-                smokingTobaccoUse: { max: 1, targets: ['ObservationTobaccoUseIPS'] },
-                alcoholUse: { max: 1, targets: ['ObservationAlcoholUseIPS'] },
-              },
+              slices: { smokingTobaccoUse: { max: 1, targets: ['ObservationTobaccoUseIPS'] }, alcoholUse: { max: 1, targets: ['ObservationAlcoholUseIPS'] } },
             },
           },
         },
         sectionVitalSigns: {
           max: 1,
           parts: {
-            extension: { list: true, slices: { 'section-note': { from: ExtensionNote } } },
+            extension: extensionRule,
             title: { min: 1 },
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '8716-3' }] } },
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule,
             text: { min: 1 },
             section: { list: true, max: 0 },
-            entry: {
-              list: true,
-              targets: ['Observation', 'DocumentReference'],
-              slices: { vitalSign: { targets: ['VitalSigns'] } },
-            },
+            entry: { list: true, targets: ['Observation', 'DocumentReference'], slices: { vitalSign: { targets: ['VitalSigns'] } } },
           },
         },
       },
@@ -568,13 +326,7 @@ export const PatientIPS: Profile<Patient> = defineProfile({
   resourceType: 'Patient',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Patient-uv-ips',
   parts: {
-    extension: {
-      list: true,
-      slices: {
-        genderIdentity: { from: ExtensionIndividualGenderIdentity },
-        personalPronouns: { from: ExtensionIndividualPronouns },
-      },
-    },
+    extension: { list: true, slices: { genderIdentity: { from: ExtensionIndividualGenderIdentity }, personalPronouns: { from: ExtensionIndividualPronouns } } },
     name: { list: true, min: 1 },
     birthDate: { min: 1 },
     communication: { list: true, parts: { language: { min: 1 } } },
@@ -589,7 +341,7 @@ export const AllergyIntoleranceIPS: Profile<AllergyIntolerance> = defineProfile(
   parts: {
     extension: { list: true, slices: { abatement: { from: ExtensionAllergyintoleranceAbatement, max: 1 } } },
     code: { min: 1 },
-    patient: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
+    patient: subjectRule,
     reaction: { list: true, parts: { manifestation: { list: true, min: 1 } } },
   },
 });
@@ -598,19 +350,14 @@ export const ConditionIPS: Profile<Condition> = defineProfile({
   name: 'ConditionIPS',
   resourceType: 'Condition',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Condition-uv-ips',
-  parts: { code: { min: 1 }, subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } } },
+  parts: { code: { min: 1 }, subject: subjectRule },
 });
 /** `DeviceUseStatement` as `DeviceUseStatement-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/DeviceUseStatement-uv-ips. */
 export const DeviceUseStatementIPS: Profile<DeviceUseStatement> = defineProfile({
   name: 'DeviceUseStatementIPS',
   resourceType: 'DeviceUseStatement',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/DeviceUseStatement-uv-ips',
-  parts: {
-    status: { min: 1, modifies: true },
-    subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
-    'timing[x]': { min: 1, types: ['Period', 'DateTime'] },
-    device: { min: 1, targets: ['DeviceIPS'] },
-  },
+  parts: { status: { min: 1, modifies: true }, subject: subjectRule, 'timing[x]': { min: 1, types: ['Period', 'DateTime'] }, device: { min: 1, targets: ['DeviceIPS'] } },
 });
 /** `DiagnosticReport` as `DiagnosticReport-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/DiagnosticReport-uv-ips. */
 export const DiagnosticReportIPS: Profile<DiagnosticReport> = defineProfile({
@@ -620,18 +367,11 @@ export const DiagnosticReportIPS: Profile<DiagnosticReport> = defineProfile({
   parts: {
     status: { min: 1, modifies: true },
     code: { min: 1 },
-    subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     'effective[x]': { min: 1 },
     performer: { list: true, targets: ['PractitionerIPS', 'PractitionerRoleIPS', 'OrganizationIPS'] },
     specimen: { list: true, targets: ['SpecimenIPS'] },
-    result: {
-      list: true,
-      slices: {
-        'observation-results': {
-          targets: ['ObservationResultsLaboratoryPathologyIPS', 'ObservationResultsRadiologyIPS'],
-        },
-      },
-    },
+    result: { list: true, slices: { 'observation-results': { targets: ['ObservationResultsLaboratoryPathologyIPS', 'ObservationResultsRadiologyIPS'] } } },
     media: { list: true, parts: { link: { min: 1 } } },
   },
 });
@@ -654,7 +394,7 @@ export const ImagingStudyIPS: Profile<ImagingStudy> = defineProfile({
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/ImagingStudy-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
-    subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     series: {
       list: true,
       parts: {
@@ -674,7 +414,7 @@ export const ImmunizationIPS: Profile<Immunization> = defineProfile({
   parts: {
     status: { min: 1, modifies: true },
     vaccineCode: { min: 1 },
-    patient: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
+    patient: subjectRule,
     'occurrence[x]': { min: 1 },
     performer: { list: true, parts: { actor: { min: 1 } } },
     protocolApplied: { list: true, parts: { 'doseNumber[x]': { min: 1 } } },
@@ -697,7 +437,7 @@ export const MedicationRequestIPS: Profile<MedicationRequest> = defineProfile({
     intent: { min: 1, modifies: true },
     doNotPerform: { only: false, modifies: true },
     'medication[x]': { min: 1, targets: ['MedicationIPS'] },
-    subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     substitution: { parts: { 'allowed[x]': { min: 1 } } },
   },
 });
@@ -706,12 +446,7 @@ export const MedicationStatementIPS: Profile<MedicationStatement> = defineProfil
   name: 'MedicationStatementIPS',
   resourceType: 'MedicationStatement',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/MedicationStatement-uv-ips',
-  parts: {
-    status: { min: 1, modifies: true },
-    'medication[x]': { min: 1, targets: ['MedicationIPS'] },
-    subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
-    'effective[x]': { min: 1 },
-  },
+  parts: { status: { min: 1, modifies: true }, 'medication[x]': { min: 1, targets: ['MedicationIPS'] }, subject: subjectRule, 'effective[x]': { min: 1 } },
 });
 /** `Practitioner` as `Practitioner-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Practitioner-uv-ips. */
 export const PractitionerIPS: Profile<Practitioner> = defineProfile({
@@ -725,11 +460,7 @@ export const PractitionerRoleIPS: Profile<PractitionerRole> = defineProfile({
   name: 'PractitionerRoleIPS',
   resourceType: 'PractitionerRole',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/PractitionerRole-uv-ips',
-  parts: {
-    practitioner: { targets: ['PractitionerIPS'] },
-    organization: { targets: ['OrganizationIPS'] },
-    notAvailable: { list: true, parts: { description: { min: 1 } } },
-  },
+  parts: { practitioner: { targets: ['PractitionerIPS'] }, organization: { targets: ['OrganizationIPS'] }, notAvailable: { list: true, parts: { description: { min: 1 } } } },
 });
 /** `Procedure` as `Procedure-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Procedure-uv-ips. */
 export const ProcedureIPS: Profile<Procedure> = defineProfile({
@@ -739,21 +470,12 @@ export const ProcedureIPS: Profile<Procedure> = defineProfile({
   parts: {
     status: { min: 1, modifies: true },
     code: { min: 1 },
-    subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     'performed[x]': { min: 1 },
     performer: {
       list: true,
       parts: {
-        actor: {
-          min: 1,
-          targets: [
-            'PatientIPS',
-            'DeviceObserverIPS',
-            'PractitionerIPS',
-            'PractitionerRoleIPS',
-            'OrganizationIPS',
-          ],
-        },
+        actor: { min: 1, targets: ['PatientIPS', 'DeviceObserverIPS', 'PractitionerIPS', 'PractitionerRoleIPS', 'OrganizationIPS'] },
         onBehalfOf: { targets: ['OrganizationIPS'] },
       },
     },
@@ -768,7 +490,7 @@ export const ObservationPregnancyEddIPS: Profile<Observation> = defineProfile({
   parts: {
     status: { min: 1, modifies: true },
     code: { min: 1, codes: codesEddMethodUvIps },
-    subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     'effective[x]': { min: 1, types: ['DateTime'] },
     bodySite: { max: 0 },
     method: { max: 0 },
@@ -786,7 +508,7 @@ export const ObservationPregnancyOutcomeIPS: Profile<Observation> = defineProfil
   parts: {
     status: { min: 1, modifies: true },
     code: { min: 1, codes: codesPregnanciesSummaryUvIps },
-    subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     'effective[x]': { min: 1, types: ['DateTime'] },
     bodySite: { max: 0 },
     specimen: { max: 0 },
@@ -803,7 +525,7 @@ export const ObservationPregnancyStatusIPS: Profile<Observation> = defineProfile
   parts: {
     status: { min: 1, modifies: true },
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '82810-3' }] } },
-    subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     'effective[x]': { min: 1, types: ['DateTime'] },
     bodySite: { max: 0 },
     specimen: { max: 0 },
@@ -821,7 +543,7 @@ export const ObservationAlcoholUseIPS: Profile<Observation> = defineProfile({
   parts: {
     status: { min: 1, modifies: true },
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '74013-4' }] } },
-    subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     'effective[x]': { min: 1, types: ['DateTime'] },
     component: { list: true, max: 0, parts: { code: { min: 1 } } },
   },
@@ -834,11 +556,12 @@ export const ObservationTobaccoUseIPS: Profile<Observation> = defineProfile({
   parts: {
     status: { min: 1, modifies: true },
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '72166-2' }] } },
-    subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     'effective[x]': { min: 1, types: ['DateTime'] },
     component: { list: true, max: 0, parts: { code: { min: 1 } } },
   },
 });
+const performerRule: ElementRule = { list: true, min: 1, targets: ['PractitionerIPS', 'PractitionerRoleIPS', 'OrganizationIPS', 'PatientIPS'] };
 /** `Observation` as `Observation-results-laboratory-pathology-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-results-laboratory-pathology-uv-ips. */
 export const ObservationResultsLaboratoryPathologyIPS: Profile<Observation> = defineProfile({
   name: 'ObservationResultsLaboratoryPathologyIPS',
@@ -849,26 +572,12 @@ export const ObservationResultsLaboratoryPathologyIPS: Profile<Observation> = de
     category: {
       list: true,
       min: 1,
-      slices: {
-        laboratory: {
-          min: 1,
-          max: 1,
-          only: {
-            coding: [
-              { system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'laboratory' },
-            ],
-          },
-        },
-      },
+      slices: { laboratory: { min: 1, max: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'laboratory' }] } } },
     },
     code: { min: 1 },
-    subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      min: 1,
-      targets: ['PractitionerIPS', 'PractitionerRoleIPS', 'OrganizationIPS', 'PatientIPS'],
-    },
+    performer: performerRule,
     specimen: { targets: ['SpecimenIPS'] },
     hasMember: { list: true, targets: ['ObservationResultsLaboratoryPathologyIPS'] },
     component: { list: true, parts: { code: { min: 1 } } },
@@ -885,26 +594,12 @@ export const ObservationResultsRadiologyIPS: Profile<Observation> = defineProfil
     category: {
       list: true,
       min: 1,
-      slices: {
-        radiology: {
-          min: 1,
-          max: 1,
-          only: {
-            coding: [
-              { system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'imaging' },
-            ],
-          },
-        },
-      },
+      slices: { radiology: { min: 1, max: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'imaging' }] } } },
     },
     code: { min: 1 },
-    subject: { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      min: 1,
-      targets: ['PractitionerIPS', 'PractitionerRoleIPS', 'OrganizationIPS', 'PatientIPS'],
-    },
+    performer: performerRule,
     device: { targets: ['DeviceObserverIPS'] },
     hasMember: { list: true, targets: ['ObservationResultsRadiologyIPS'] },
     component: { list: true, parts: { code: { min: 1 } } },

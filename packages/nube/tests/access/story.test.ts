@@ -9,6 +9,7 @@ import { definePolicy, defineHandler, nube, standardErrors, t } from '../../src'
 import { bindRoute } from '../../src/bind';
 import { createTestHandler, createTestWorkos } from '../../src/testing';
 import { workosPolicy, workosAuth } from '../../src/workos';
+import { known, ProjectId, WorkspaceId } from '../ids';
 
 const ORIGIN = 'https://projects.example.test';
 const ISSUER = 'https://auth.example.test';
@@ -58,10 +59,10 @@ const createProject = defineHandler({
   permissions: false,
   access: { action: 'create-project', resource: 'workspace', id: 'workspaceId' },
   actorKinds: ['user'],
-  input: { workspaceId: t.String(), name: t.String() },
-  output: { id: t.String() },
+  input: { workspaceId: WorkspaceId.schema, name: t.String() },
+  output: { id: ProjectId.schema },
   async handler({ input: { workspaceId, name }, principal, access: asked }) {
-    const id = `project_${crypto.randomUUID()}`;
+    const id = ProjectId.create();
     await asked.register('project', id, { parent: { type: 'workspace', id: workspaceId }, name });
     await asked.grant('project', id, { user: principal.actorId, role: 'project-owner' });
     written(() => rows.set(id, { organizationId: principal.organizationId, workspaceId, name }));
@@ -71,7 +72,7 @@ const createProject = defineHandler({
 const listProjects = defineHandler({
   description: 'List the projects of a workspace the caller can read.',
   permissions: false,
-  input: { workspaceId: t.String() },
+  input: { workspaceId: WorkspaceId.schema },
   output: { names: t.Array(t.String()) },
   async handler({ input: { workspaceId }, principal, access: asked }) {
     const ids = await asked.list('read', 'project', { type: 'workspace', id: workspaceId });
@@ -85,7 +86,7 @@ const getProject = defineHandler({
   description: 'Read a project, what the caller may do to it and who else can read it.',
   permissions: false,
   access: { action: 'read', resource: 'project', id: 'projectId' },
-  input: { projectId: t.String() },
+  input: { projectId: ProjectId.schema },
   output: { workspaceId: t.String(), actions: t.Array(t.String()), people: t.Array(t.String()) },
   async handler({ input: { projectId }, access: asked }) {
     const people = await asked.listPeople('project', projectId, 'read');
@@ -102,7 +103,7 @@ const shareProject = defineHandler({
   description: 'Give a colleague or a group a role on a project, or take it back.',
   permissions: false,
   access: { action: 'share', resource: 'project', id: 'projectId' },
-  input: { projectId: t.String(), holderId: t.String(), role: t.Optional(Role) },
+  input: { projectId: ProjectId.schema, holderId: t.String(), role: t.Optional(Role) },
   async handler({ input: { projectId, holderId, role }, access: asked }) {
     const holder = holderId.startsWith('group_') ? { group: holderId } : { user: holderId };
     await (role
@@ -114,7 +115,7 @@ const moveProject = defineHandler({
   description: 'Move a project to another workspace.',
   permissions: false,
   access: { action: 'edit', resource: 'project', id: 'projectId' },
-  input: { projectId: t.String(), workspaceId: t.String() },
+  input: { projectId: ProjectId.schema, workspaceId: WorkspaceId.schema },
   async handler({ input: { projectId, workspaceId }, access: asked, errors }) {
     if (!(await asked.check('create-project', 'workspace', workspaceId))) {
       throw errors.FORBIDDEN();
@@ -128,7 +129,7 @@ const deleteProject = defineHandler({
   description: 'Delete a project.',
   permissions: false,
   access: { action: 'delete', resource: 'project', id: 'projectId' },
-  input: { projectId: t.String() },
+  input: { projectId: ProjectId.schema },
   async handler({ input: { projectId }, access: asked }) {
     written(() => rows.delete(projectId));
     await asked.unregister('project', projectId);
@@ -182,9 +183,9 @@ const call = async (person: string, method: string, path: string, body?: object)
   return response.ok ? answer : `${response.status} ${String(answer.code)}`;
 };
 const [ANA, LUIS, EVA] = ['user_ANA', 'user_LUIS', 'user_EVA'];
-const create = async (name: string, workspaceId = 'w1') =>
+const create = async (name: string, workspaceId = known.workspace(1)) =>
   await call(ANA, 'POST', `/v1/workspaces/${workspaceId}/projects`, { name });
-const listed = async (person: string, workspaceId = 'w1') =>
+const listed = async (person: string, workspaceId = known.workspace(1)) =>
   await call(person, 'GET', `/v1/workspaces/${workspaceId}/projects`);
 const open = async (person: string, id: string) => await call(person, 'GET', `/v1/projects/${id}`);
 const share = async (person: string, id: string, holderId: string, role?: string) =>
@@ -200,11 +201,11 @@ beforeEach(() => {
   isTableDown = false;
   failing = undefined;
   workos = createTestWorkos({ issuer: ISSUER, origin: ORIGIN, permissions: [], roles });
-  for (const id of ['w1', 'w2']) {
+  for (const id of [known.workspace(1), known.workspace(2)]) {
     workos.register('workspace', id);
     workos.grant('workspace', id, { user: ANA, role: 'workspace-admin' });
   }
-  workos.grant('workspace', 'w2', { user: EVA, role: 'workspace-admin' });
+  workos.grant('workspace', known.workspace(2), { user: EVA, role: 'workspace-admin' });
   workos.sessionOf(LUIS);
   const answering = workos.fetch();
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -225,14 +226,16 @@ describe('a project that people share', () => {
   it('is of whoever creates it, and nobody else sees it until they are given a role', async () => {
     const id = await project();
     expect(await open(ANA, id)).toEqual({
-      workspaceId: 'w1',
+      workspaceId: known.workspace(1),
       actions: ['read', 'edit', 'share', 'delete'],
       people: ['user_ANA project-owner'],
     });
     expect(await open(LUIS, id)).toBe('403 FORBIDDEN');
     expect(await listed(ANA)).toEqual({ names: ['Atlas'] });
     expect(await listed(LUIS)).toEqual({ names: [] });
-    expect(await call(LUIS, 'POST', '/v1/workspaces/w1/projects', { name: 'Mine' })).toBe('403 FORBIDDEN');
+    expect(await call(LUIS, 'POST', `/v1/workspaces/${known.workspace(1)}/projects`, { name: 'Mine' })).toBe(
+      '403 FORBIDDEN'
+    );
 
     expect(await share(ANA, id, LUIS, 'project-editor')).toEqual({});
     expect(await open(LUIS, id)).toMatchObject({ actions: ['read', 'edit'] });
@@ -300,17 +303,17 @@ describe('a project that people share', () => {
     await share(ANA, id, LUIS, 'project-editor');
     expect(await open(EVA, id)).toBe('403 FORBIDDEN');
     // Luis may edit it, and may put nothing in the other workspace.
-    expect(await move(LUIS, id, 'w2')).toBe('403 FORBIDDEN');
-    expect(await move(ANA, id, 'w2')).toEqual({});
+    expect(await move(LUIS, id, known.workspace(2))).toBe('403 FORBIDDEN');
+    expect(await move(ANA, id, known.workspace(2))).toEqual({});
     expect(await open(EVA, id)).toMatchObject({
-      workspaceId: 'w2',
+      workspaceId: known.workspace(2),
       people: ['user_ANA project-owner', 'user_EVA by another', 'user_LUIS project-editor'],
     });
-    expect([await listed(EVA, 'w2'), await listed(LUIS, 'w2'), await listed(ANA)]).toEqual([
-      { names: ['Atlas'] },
-      { names: ['Atlas'] },
-      { names: [] },
-    ]);
+    expect([
+      await listed(EVA, known.workspace(2)),
+      await listed(LUIS, known.workspace(2)),
+      await listed(ANA),
+    ]).toEqual([{ names: ['Atlas'] }, { names: ['Atlas'] }, { names: [] }]);
   });
 
   it('is gone for everybody once it is deleted', async () => {
@@ -356,12 +359,12 @@ describe('a call that fails half way', () => {
   it('lets whoever was moving a project finish, with its row in the new place and its access in the old', async () => {
     const id = await project();
     failing = /^PATCH \/authorization\/organizations\//;
-    expect(await move(ANA, id, 'w2')).toBe('503 UPSTREAM_UNAVAILABLE');
+    expect(await move(ANA, id, known.workspace(2))).toBe('503 UPSTREAM_UNAVAILABLE');
     failing = undefined;
-    expect(await open(ANA, id)).toMatchObject({ workspaceId: 'w2' });
+    expect(await open(ANA, id)).toMatchObject({ workspaceId: known.workspace(2) });
     expect(await open(EVA, id)).toBe('403 FORBIDDEN');
-    expect(await move(ANA, id, 'w2')).toEqual({});
-    expect(await open(EVA, id)).toMatchObject({ workspaceId: 'w2' });
+    expect(await move(ANA, id, known.workspace(2))).toEqual({});
+    expect(await open(EVA, id)).toMatchObject({ workspaceId: known.workspace(2) });
   });
 
   it.each([

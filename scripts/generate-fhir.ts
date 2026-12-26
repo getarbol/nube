@@ -1,7 +1,8 @@
 /**
  * Writes `packages/nube/src/fhir/r4/` from the definitions HL7 publishes of FHIR R4 (4.0.1), which are in the public domain
- * (CC0): each datatype and each resource as a TypeScript type and as its schema. Run `bun scripts/generate-fhir.ts` after
- * changing it, and commit what it writes. The definitions are read from the folder of the first argument, or downloaded.
+ * (CC0): the schema of each datatype and of each resource. Their TypeScript types are those of `@types/fhir`, which the same definitions
+ * make. Run `bun scripts/generate-fhir.ts` after changing it, and commit what it writes, which no formatter breaks into more lines. The
+ * definitions are read from the folder of the first argument, or downloaded.
  */
 /* oxlint-disable max-classes-per-file -- A module being written, and one type of it. */
 import { spawnSync } from 'node:child_process';
@@ -167,18 +168,6 @@ const describe = ({ short = '', definition = '', type = [] }: Element): string =
 };
 const comment = (text: string, indent = ''): string => `${indent}/** ${text.replaceAll('*/', '* /')} */\n`;
 
-/** What one field holds, in TypeScript and in the schema. */
-interface Held {
-  type: string;
-  schema: string;
-}
-const PRIMITIVE_TYPES: Record<string, string> = {
-  boolean: 'boolean',
-  decimal: 'number',
-  integer: 'number',
-  unsignedInt: 'number',
-  positiveInt: 'number',
-};
 const literal = (codes: string[]) => codes.map(quoted);
 
 /** One module being written: the names it takes from others, and the parts it declares. */
@@ -188,11 +177,11 @@ class Module {
   readonly datatypes = new Set<string>();
   readonly parts: string[] = [];
 
-  /** What a type of an element is. */
-  held({ code }: ElementType, { binding, path }: Element): Held {
+  /** The schema of a type of an element. */
+  held({ code }: ElementType, { binding, path }: Element): string {
     if (path.endsWith('.id') || code.startsWith('http://hl7.org/fhirpath/')) {
       this.fields.add('string');
-      return { type: 'string', schema: 'string' };
+      return 'string';
     }
     const codes = binding?.strength === 'required' ? codesOf(binding.valueSet) : undefined;
     const count = [...(codes?.values() ?? [])].flat().length;
@@ -201,22 +190,19 @@ class Module {
       if (code === 'code' && isListed) {
         const list = [...new Set([...codes.values()].flat())];
         this.fields.add('oneOf');
-        return { type: literal(list).join(' | '), schema: `oneOf(${literal(list).join(', ')})` };
+        return `oneOf(${literal(list).join(', ')})`;
       }
       this.fields.add(code);
-      return { type: PRIMITIVE_TYPES[code] ?? 'string', schema: code };
+      return code;
     }
     const name = quantities.has(code) ? 'Quantity' : code;
     this.datatypes.add(name);
-    if (code === 'Resource') {
-      return { type: 'AnyResource', schema: 'Resource' };
-    }
     if (isListed && (code === 'CodeableConcept' || code === 'Coding')) {
       this.fields.add('bound');
       const lists = [...codes].map(([system, list]) => `${quoted(system)}: [${literal(list).join(', ')}]`);
-      return { type: name, schema: `bound(${name}, { ${lists.join(', ')} })` };
+      return `bound(${name}, { ${lists.join(', ')} })`;
     }
-    return { type: name, schema: name };
+    return name;
   }
 }
 
@@ -228,13 +214,6 @@ const taken = new Map<string, string>();
 
 const INHERITED = ['id', 'extension', 'modifierExtension'];
 const OF_RESOURCE = [...INHERITED, 'meta', 'implicitRules', 'language', 'text', 'contained'];
-/** What a type is built on, by the function that builds its schema. */
-const BASES: Record<string, string> = {
-  element: 'BaseElement',
-  backbone: 'BackboneElement',
-  domainResource: 'DomainResource',
-  baseResource: 'BaseResource',
-};
 
 /** One type being written, and what a module says of it. */
 interface Declared {
@@ -243,12 +222,11 @@ interface Declared {
   builder: string;
 }
 
-/** One type: each of its fields, in TypeScript and in the schema, and the rules that no field says alone. */
+/** One type: each of its fields, and the rules that no field says alone. */
 class Declaration {
   readonly #module: Module;
   readonly #elements: Element[];
   readonly #type: Declared;
-  readonly #members: string[] = [];
   readonly #fields: string[] = [];
   readonly #required: string[] = [];
   readonly #choices = new Map<string, string[]>();
@@ -276,22 +254,13 @@ class Declaration {
   }
 
   /** One field, named `as`. */
-  #add(element: Element, as: string, { type, schema }: Held, isPrimitive: boolean): void {
-    const text = describe(element);
+  #add(element: Element, as: string, schema: string): void {
     const isList = element.max !== '1';
     const isRequired = element.min > 0 && !element.path.endsWith('[x]');
-    const listed = type.includes(' | ') ? `(${type})[]` : `${type}[]`;
-    this.#members.push(`${comment(text, '  ')}  ${as}${isRequired ? '' : '?'}: ${isList ? listed : type};`);
-    if (isPrimitive) {
-      this.#module.datatypes.add('Element');
-      this.#members.push(
-        `${comment(`The id and the extensions of ${as}.`, '  ')}  _${as}?: ${isList ? '(Element | null)[]' : 'Element'};`
-      );
-    }
     const listHolder = COLLECTIONS.has(element.path) ? 'collection' : 'many';
     const holder = isList ? listHolder : 'one';
     this.#module.fields.add(holder);
-    this.#fields.push(`  ${as}: ${holder}(${schema}, ${quoted(text)}),`);
+    this.#fields.push(`  ${as}: ${holder}(${schema}, ${quoted(describe(element))}),`);
     if (isRequired) {
       this.#required.push(as);
     }
@@ -301,7 +270,7 @@ class Declaration {
   #addChoice(element: Element, choice: string): void {
     const names = (element.type ?? []).map((type) => {
       const as = `${choice.slice(0, -3)}${upperFirst(type.code)}`;
-      this.#add(element, as, this.#module.held(type, element), primitives.has(type.code));
+      this.#add(element, as, this.#module.held(type, element));
       return as;
     });
     (element.min > 0 ? this.#requiredChoices : this.#choices).set(choice, names);
@@ -326,7 +295,7 @@ class Declaration {
       this.#module.fields.add('itself');
     }
     const name = nameOf(target);
-    this.#add(element, field, { type: name, schema: isInside ? `itself(${quoted(name)})` : name }, false);
+    this.#add(element, field, isInside ? `itself(${quoted(name)})` : name);
   }
 
   /** Whether a part names a type that is around this one, or around one that this one is inside of. */
@@ -350,8 +319,7 @@ class Declaration {
     } else if (referred !== undefined || type?.code === 'BackboneElement' || type?.code === 'Element') {
       this.#addPart(element, field, referred);
     } else if (type) {
-      const isPrimitive = primitives.has(type.code) && type.code !== 'xhtml';
-      this.#add(element, field, this.#module.held(type, element), isPrimitive);
+      this.#add(element, field, this.#module.held(type, element));
     } else {
       throw new Error(`${element.path} has no type.`);
     }
@@ -377,16 +345,14 @@ class Declaration {
     const name = nameOf(path);
     const isDependent = dependent.has(path);
     this.#module.builders.add(builder);
+    const type = `R4.${name}${OF_ANY_RESOURCE.has(name) ? '<R4.FhirResource>' : ''}`;
+    const schema = `const ${name}: FhirSchema<${isDependent ? type : name}> = ${builder}(${quoted(name)}, ${quoted(description)}, () => ({`;
+    // One comment says what both are: an editor shows it for the name.
     this.#module.parts.push(
       [
-        `${comment(description)}export interface ${name} extends ${BASES[builder]} {`,
-        ...(this.#isResource
-          ? [`${comment('Which resource it is.', '  ')}  resourceType: ${quoted(name)};`]
-          : []),
-        ...this.#members,
-        '}',
-        ...(isDependent ? [] : [comment(description).trimEnd()]),
-        `${isDependent ? '' : 'export '}const ${name}: FhirSchema<${name}> = ${builder}(${quoted(name)}, ${quoted(description)}, () => ({`,
+        ...(isDependent
+          ? [schema]
+          : [`${comment(description)}export type ${name} = ${type};`, `export ${schema}`]),
         ...this.#fields,
         `})${this.#rules()});`,
         '',
@@ -405,6 +371,10 @@ const declare = (module: Module, elements: Element[], type: Declared): void => {
   new Declaration(module, elements, type).write();
 };
 
+/** The types that hold any resource, which `@types/fhir` has take the types it may be of. */
+const OF_ANY_RESOURCE = new Set(['Bundle', 'BundleEntry']);
+/** The types of FHIR R4, which `@types/fhir` declares for everybody. */
+const TYPES = "import type * as R4 from 'fhir/r4';";
 const importing = (names: Iterable<string>, from: string, isType = false): string[] => {
   const list = [...names].toSorted();
   return list.length > 0 ? [`import ${isType ? 'type ' : ''}{ ${list.join(', ')} } from '${from}';`] : [];
@@ -422,68 +392,25 @@ const write = (file: string, lines: string[]) => {
   writeFileSync(join(OUTPUT, file), [HEADER, ...lines, ''].join('\n'));
 };
 
-// Extension and Element, which every other type has.
+// The values an extension may have, which are of every type.
 const extension = types.find(({ id }) => id === 'Extension');
 const extensionValues =
-  extension?.snapshot.element.find(({ path }) => path === 'Extension.value[x]')?.type ?? [];
-const valueType = (code: string) => {
-  if (primitives.has(code)) {
-    return PRIMITIVE_TYPES[code] ?? 'string';
-  }
-  return quantities.has(code) ? 'Quantity' : code;
-};
-const usedValues = new Set(
-  extensionValues.filter(({ code }) => !primitives.has(code)).map(({ code }) => valueType(code))
-);
-write('extension.ts', [
+  extension?.snapshot.element
+    .find(({ path }) => path === 'Extension.value[x]')
+    ?.type?.map(({ code }) => code) ?? [];
+const primitiveValues = extensionValues.filter((code) => primitives.has(code));
+const complexValues = extensionValues.filter((code) => !primitives.has(code));
+write('extension-values.ts', [
   "import type { TSchema } from 'typebox';",
   '',
-  "import type { Element } from '../extension';",
-  ...importing(
-    extensionValues.filter(({ code }) => primitives.has(code)).map(({ code }) => code),
-    '../fields'
-  ),
-  ...importing(usedValues, './datatypes', true),
+  ...importing(primitiveValues, '../fields'),
   '',
-  comment('What every element may say of itself.').trimEnd(),
-  'export interface BaseElement {',
-  '  /** Its id inside the resource. */',
-  '  id?: string;',
-  '  /** What an extension adds to it. */',
-  '  extension?: Extension[];',
-  '}',
-  comment('What every part of a resource may say of itself.').trimEnd(),
-  'export interface BackboneElement extends BaseElement {',
-  '  /** What an extension adds that changes what it means. Whoever does not know one must not use it. */',
-  '  modifierExtension?: Extension[];',
-  '}',
-  comment(
-    'Something FHIR has no field for: the URL that says what it is, and either its value or extensions of its own.'
-  ).trimEnd(),
-  'export interface Extension extends BaseElement {',
-  '  /** The URL of its definition, which says what it means and of which type its value is. */',
-  '  url: string;',
-  ...extensionValues.flatMap(({ code }) => [
-    `  /** Its value, of type ${code}. */`,
-    `  value${upperFirst(code)}?: ${valueType(code)};`,
-    ...(primitives.has(code)
-      ? [
-          `  /** The id and the extensions of value${upperFirst(code)}. */`,
-          `  _value${upperFirst(code)}?: Element;`,
-        ]
-      : []),
-  ]),
-  '}',
   comment('The fields of a value of a primitive type, each with the schema of that type.').trimEnd(),
   'export const PRIMITIVE_VALUES: Readonly<Record<string, TSchema>> = {',
-  ...extensionValues
-    .filter(({ code }) => primitives.has(code))
-    .map(({ code }) => `  value${upperFirst(code)}: ${code},`),
+  `  ${primitiveValues.map((code) => `value${upperFirst(code)}: ${code}`).join(', ')},`,
   '};',
   comment('The fields of a value of any other type.').trimEnd(),
-  `export const VALUES: ReadonlySet<string> = new Set([${literal(
-    extensionValues.filter(({ code }) => !primitives.has(code)).map(({ code }) => `value${upperFirst(code)}`)
-  ).join(', ')}]);`,
+  `export const VALUES: ReadonlySet<string> = new Set([${literal(complexValues.map((code) => `value${upperFirst(code)}`)).join(', ')}]);`,
 ]);
 
 // The datatypes, each after those it holds.
@@ -532,16 +459,12 @@ const datatypeText = datatypesModule.parts
     (_, before: string) => `${before}assigner,`
   );
 write('datatypes.ts', [
-  ...importing(datatypesModule.builders, '../element'),
-  ...importing(datatypesModule.fields, '../fields'),
+  TYPES,
+  '',
   "import { assigner } from '../assigner';",
+  ...importing(datatypesModule.builders, '../element'),
   "import type { FhirSchema } from '../fhir-object';",
-  "import type { Element } from '../extension';",
-  ...importing(
-    ['BaseElement', ...(datatypesModule.builders.has('backbone') ? ['BackboneElement'] : [])],
-    './extension',
-    true
-  ),
+  ...importing(datatypesModule.fields, '../fields'),
   '',
   datatypeText,
 ]);
@@ -562,19 +485,15 @@ for (const definition of resources) {
   const isUsed = (name: string) => new RegExp(`\\b${name}\\b`).test(text);
   const parts = [...module.builders].filter((builder) => !builder.endsWith('Resource'));
   const whole = [...module.builders].filter((builder) => builder.endsWith('Resource'));
-  const held = [...module.datatypes].filter(
-    (name) => name !== 'Element' && name !== 'Resource' && isUsed(name)
-  );
+  const held = [...module.datatypes].filter((name) => name !== 'Resource' && isUsed(name));
   write(`${fileOf(id)}.ts`, [
+    TYPES,
+    '',
     ...importing(parts, '../element'),
-    ...importing(module.fields, '../fields'),
     "import type { FhirSchema } from '../fhir-object';",
+    ...importing(module.fields, '../fields'),
     ...importing([...whole, ...(module.datatypes.has('Resource') ? ['Resource'] : [])], '../resource'),
-    ...importing([isDomain ? 'DomainResource' : 'BaseResource'], '../resource', true),
-    ...(module.datatypes.has('Resource') ? ["import type { Resource as AnyResource } from './index';"] : []),
     ...importing(held, './datatypes'),
-    ...importing(['Element'].filter(isUsed), '../extension', true),
-    ...importing(['BackboneElement', 'BaseElement'].filter(isUsed), './extension', true),
     '',
     text,
   ]);
@@ -584,15 +503,9 @@ write('resource-types.ts', [
   `export const RESOURCE_TYPES = [${literal(names).join(', ')}] as const;`,
 ]);
 write('index.ts', [
-  ...names.flatMap((name) => importing([name], `./${fileOf(name)}`, true)),
-  '',
   "export * from './datatypes';",
   ...names.map((name) => `export * from './${fileOf(name)}';`),
-  '',
-  comment('Any resource of FHIR R4: its `resourceType` says which.').trimEnd(),
-  `export type Resource = ${names.join(' | ')};`,
 ]);
 if (process.argv[2] === undefined) {
   rmSync(folder, { recursive: true });
 }
-spawnSync('bun', ['x', 'oxfmt', OUTPUT], { stdio: 'inherit' });

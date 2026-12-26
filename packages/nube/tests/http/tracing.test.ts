@@ -21,6 +21,9 @@ import { mcp } from '../../src/mcp';
 import { createTestHandler } from '../../src/testing';
 import type { TestHandlerOptions } from '../../src/testing';
 import { nativeTraceId, workersRuntime } from '../../src/workers/tracing';
+import { known, NoteId } from '../ids';
+
+const [NOTE, DOWN] = [known.note(1), known.note(2)];
 
 vi.mock('cloudflare:workers', () => import('../../src/config/cloudflare-workers'));
 
@@ -70,7 +73,7 @@ const recordSpans = () => {
   return { invocation };
 };
 
-/** A notes service whose one operation is a route and a tool, and fails upstream for the note `down`. */
+/** A notes service whose one operation is a route and a tool, and fails upstream for the note `DOWN`. */
 const notes = () =>
   registerOperation(
     nube<Record<string, string>>({
@@ -88,13 +91,13 @@ const notes = () =>
       title: 'Get a note',
       description: 'Read one note.',
       effect: 'read',
-      input: t.Object({ noteId: t.String({ maxLength: 8 }) }, { additionalProperties: false }),
-      output: t.Object({ noteId: t.String() }, { additionalProperties: false }),
+      input: t.Object({ noteId: NoteId.schema }, { additionalProperties: false }),
+      output: t.Object({ noteId: NoteId.schema }, { additionalProperties: false }),
       http: { method: 'GET', path: '/v1/notes/{noteId}' },
       mcp: { name: 'get_note', idempotent: true },
     },
     async (_context, { noteId }) =>
-      noteId === 'down' ? err(standardErrors.upstreamUnavailable.create()) : ok({ noteId })
+      noteId === DOWN ? err(standardErrors.upstreamUnavailable.create()) : ok({ noteId })
   ).build();
 
 /** The service's handler, below `/api` beside a webhook and a page of its own. */
@@ -104,7 +107,7 @@ const handlerOf = (options: TestHandlerOptions<Record<string, string>> = {}) =>
     transports: [mcp()],
     cors: { origin: ['https://app.example.test'] },
     routes: {
-      '/webhooks/payments': async () => new Response(null, { status: 401 }),
+      '/webhooks/lab-results': async () => new Response(null, { status: 401 }),
       '/files/{fileId}': async () => new Response('a file'),
       '/broken': async () => {
         throw new RangeError('no table for ana@example.test');
@@ -166,7 +169,7 @@ describe("an invocation's span", () => {
   });
 
   it('says which operation answered, for whom and how it ended, around the span of each step', async () => {
-    const { span, response } = await traced(requestTo('/api/v1/notes/n_1'));
+    const { span, response } = await traced(requestTo(`/api/v1/notes/${NOTE}`));
     expect(response.status).toBe(200);
     expect(span).toEqual({
       name: 'GET /api/v1/notes/{noteId}',
@@ -185,21 +188,21 @@ describe("an invocation's span", () => {
   it.each([
     {
       refused: 'without a token',
-      request: () => requestTo('/api/v1/notes/n_1', { headers: { authorization: '' } }),
+      request: () => requestTo(`/api/v1/notes/${NOTE}`, { headers: { authorization: '' } }),
       name: 'GET /api/v1/notes/{noteId}',
       code: 'UNAUTHORIZED',
       reason: 'missing',
     },
     {
       refused: 'for its input',
-      request: () => requestTo('/api/v1/notes/n_1?noteId=n_2'),
+      request: () => requestTo(`/api/v1/notes/${NOTE}?noteId=${DOWN}`),
       name: 'GET /api/v1/notes/{noteId}',
       code: 'INVALID_INPUT',
       reason: undefined,
     },
     {
       refused: 'for its method',
-      request: () => requestTo('/api/v1/notes/n_1', { method: 'DELETE' }),
+      request: () => requestTo(`/api/v1/notes/${NOTE}`, { method: 'DELETE' }),
       name: 'DELETE',
       code: 'HTTP_METHOD_NOT_ALLOWED',
       reason: undefined,
@@ -221,7 +224,7 @@ describe("an invocation's span", () => {
   });
 
   it('is an error when the server failed', async () => {
-    const { span } = await traced(requestTo('/api/v1/notes/down'));
+    const { span } = await traced(requestTo(`/api/v1/notes/${DOWN}`));
     expect(span.attributes).toMatchObject({
       'nube.outcome': 'failure',
       'error.type': 'UPSTREAM_UNAVAILABLE',
@@ -230,7 +233,7 @@ describe("an invocation's span", () => {
   });
 
   it.each([
-    { path: '/webhooks/payments', name: 'POST /webhooks/payments', outcome: 'failure', type: '401' },
+    { path: '/webhooks/lab-results', name: 'POST /webhooks/lab-results', outcome: 'failure', type: '401' },
     { path: '/files/ana@example.test', name: 'POST /files/{fileId}', outcome: 'success', type: undefined },
     { path: '/broken', name: 'POST /broken', outcome: 'failure', type: 'INTERNAL_ERROR' },
   ])('names a plain route by the path it was declared at: $name', async ({ path, name, outcome, type }) => {
@@ -246,7 +249,7 @@ describe("an invocation's span", () => {
     expect(health.span.name).toBe('GET /api/health');
     expect(health.span.attributes['nube.outcome']).toBe('success');
     const preflight = await traced(
-      requestTo('/api/v1/notes/n_1', {
+      requestTo(`/api/v1/notes/${NOTE}`, {
         method: 'OPTIONS',
         headers: { origin: 'https://app.example.test', 'access-control-request-method': 'GET' },
       })
@@ -257,7 +260,7 @@ describe("an invocation's span", () => {
   });
 
   it('is named after the tool an MCP request calls, whose own span says how the call ended', async () => {
-    const { span, response } = await traced(mcpRequest(toolCall('down')));
+    const { span, response } = await traced(mcpRequest(toolCall(DOWN)));
     expect(span.name).toBe('tools/call get_note');
     const call = {
       'operation.name': 'getNote',
@@ -274,7 +277,7 @@ describe("an invocation's span", () => {
   });
 
   it('is a failure when any call of a batch failed, whichever ended last', async () => {
-    const { span } = await traced(mcpRequest([toolCall('down'), toolCall('n_1')]));
+    const { span } = await traced(mcpRequest([toolCall(DOWN), toolCall(NOTE)]));
     expect(span.attributes).toMatchObject({
       'nube.outcome': 'failure',
       'error.type': 'UPSTREAM_UNAVAILABLE',
@@ -289,7 +292,7 @@ describe("an invocation's span", () => {
     const listed = await traced(mcpRequest({ jsonrpc: '2.0', id: 1, method: 'tools/list' }));
     expect(listed.span.name).toBe('POST /mcp');
     expect(listed.span.attributes).toMatchObject({ 'nube.surface': 'mcp', 'nube.outcome': 'success' });
-    const unknown = await traced(mcpRequest(toolCall('n_1', 'read_ana@example.test')));
+    const unknown = await traced(mcpRequest(toolCall(NOTE, 'read_ana@example.test')));
     expect(unknown.span.name).toBe('POST /mcp');
     expect(unknown.span.attributes).toMatchObject({ 'nube.outcome': 'failure', 'error.type': 'NOT_FOUND' });
     expect(JSON.stringify(unknown.span)).not.toContain('ana@');
@@ -300,7 +303,7 @@ describe("an invocation's span", () => {
       throw new Error('tracing unavailable');
     };
     observeThrough(workersRuntime(false));
-    const response = await handlerOf()(requestTo('/api/v1/notes/n_1'), {});
+    const response = await handlerOf()(requestTo(`/api/v1/notes/${NOTE}`), {});
     expect(response.status).toBe(200);
     expect(nativeTraceId()).toBeNull();
   });
@@ -325,7 +328,7 @@ describe('annotate', () => {
 
   it('names the call by its route template before it runs, then reports its outcome', async () => {
     const { calls, get } = annotated();
-    const response = await get('n_1');
+    const response = await get(NOTE);
     expect(response.status).toBe(200);
     const call = {
       operation: 'getNote',
@@ -339,7 +342,7 @@ describe('annotate', () => {
 
   it("reports a failure's code and status", async () => {
     const { calls, get } = annotated();
-    expect((await get('down')).status).toBe(503);
+    expect((await get(DOWN)).status).toBe(503);
     expect(calls.at(-1)?.outcome).toEqual({ ok: false, code: 'UPSTREAM_UNAVAILABLE', status: 503 });
   });
 });

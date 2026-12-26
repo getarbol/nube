@@ -1,42 +1,71 @@
 # Examples
 
-Two Workers that use each piece of Cloudflare's platform once, in files short enough to read whole. They run on your
-machine with no account:
+Two services of a clinic, in files short enough to read whole:
+
+| Example            | What it is                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| [`payer`](payer)   | **An integration.** It asks a payer's portal who is covered and what is authorized. The smallest service there is: it stores nothing. |
+| [`clinic`](clinic) | **A health record** in [FHIR](../docs/guides/fhir.md). It keeps patients and their tests, and uses each piece of Cloudflare once.     |
+
+They run on your machine with no account, and everything in them is invented:
 
 ```sh
 bun install
 bun run build
-cd examples/shipping && bun run dev   # in one terminal
-cd examples/orders && bun run dev     # in another
+bun run examples   # builds both, writes their local keys to .dev.vars, and follows one lab request
+
+cd examples/payer && bun run dev    # in one terminal
+cd examples/clinic && bun run dev   # in another
 ```
 
-`vp dev` writes a development token to `.dev.vars` the first time, prints one line for everything that runs, and
-serves Cloudflare's Local Explorer, with traces, logs, crons, Workflows and stored data, at the address it shows.
+`vp dev` prints one line for everything that runs, and serves Cloudflare's Local Explorer, with traces, logs, crons, Workflows and
+stored data, at the address it shows.
 
-`bun run examples` builds both and follows one order through all of it: CI runs it on every pull request. Each one also runs on
-Cloudflare, as [CONTRIBUTING.md](../CONTRIBUTING.md#check-your-change) says.
+## Follow one lab request
 
-## I want to see
+1. An agent, or a person's system, registers a patient and asks for a test: `register_patient`, then `request_lab_test`.
+2. The clinic starts a Workflow, which asks the payer's API whether the person is covered.
+3. The laboratory sends the result in a signed webhook, and the Workflow goes on.
+4. The result is kept as an `Observation`, the report goes to R2, and a queue tells the team.
+5. The use of the service is counted: `GET /api/v1/usage` says how much.
 
-| A                                                       | In                                                                                                                                                                              | Made with                                           |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Route that is also an MCP tool                          | [`routes/v1/orders/index.post.ts`](orders/routes/v1/orders/index.post.ts)                                                                                                       | `nube gen route POST /v1/orders --tool place_order` |
-| List with pages                                         | [`routes/v1/orders/index.get.ts`](orders/routes/v1/orders/index.get.ts)                                                                                                         | `nube gen route GET /v1/orders`                     |
-| Error of my own                                         | [`errors.ts`](orders/errors.ts), thrown in [`$orderId/index.get.ts`](orders/routes/v1/orders/$orderId/index.get.ts)                                                             |                                                     |
-| Workflow: wait for an event, retry, never repeat a step | [`workflows/fulfil-order.ts`](orders/workflows/fulfil-order.ts)                                                                                                                 | `nube gen workflow fulfil-order`                    |
-| Cron                                                    | [`crons/nightly-summary.ts`](orders/crons/nightly-summary.ts)                                                                                                                   | `nube gen cron nightly-summary '0 7 * * *'`         |
-| Queue: send and consume                                 | [`workflows/fulfil-order.ts`](orders/workflows/fulfil-order.ts) sends, [`queues/notifications.ts`](orders/queues/notifications.ts) consumes                                     | `nube gen queue notifications`                      |
-| Durable Object with SQLite                              | [`durable-objects/order-book.ts`](orders/durable-objects/order-book.ts)                                                                                                         | `nube gen durable-object order-book`                |
-| Email received                                          | [`email/orders@example.com.ts`](orders/email/orders@example.com.ts)                                                                                                             | `nube gen email orders@example.com`                 |
-| Email sent                                              | [`queues/notifications.ts`](orders/queues/notifications.ts)                                                                                                                     |                                                     |
-| Signed webhook                                          | [`routes/hooks/payments.post.ts`](orders/routes/hooks/payments.post.ts)                                                                                                         |                                                     |
-| Tool only agents call, with Workers AI                  | [`mcp/tools/describe-order.ts`](orders/mcp/tools/describe-order.ts)                                                                                                             | `nube gen tool describe-order`                      |
-| File from R2                                            | [`$orderId/receipt.get.ts`](orders/routes/v1/orders/$orderId/receipt.get.ts)                                                                                                    |                                                     |
-| Skill for agents, in the code and in R2                 | [`mcp/skills/place-order.md`](orders/mcp/skills/place-order.md), and the bucket of `mcp.skillsBucket` in [`orders/nube.config.ts`](orders/nube.config.ts)                       |                                                     |
-| KV                                                      | [`routes/v1/summary/index.get.ts`](orders/routes/v1/summary/index.get.ts)                                                                                                       |                                                     |
-| Analytics Engine                                        | [`routes/v1/orders/index.post.ts`](orders/routes/v1/orders/index.post.ts)                                                                                                       |                                                     |
-| Call to another Worker, typed                           | [`shipping/entrypoints/quotes.ts`](shipping/entrypoints/quotes.ts), bound in [`orders/nube.config.ts`](orders/nube.config.ts) and typed in [`orders/env.d.ts`](orders/env.d.ts) |                                                     |
-| Test                                                    | [`orders/tests/orders.test.ts`](orders/tests/orders.test.ts)                                                                                                                    |                                                     |
+CI does this on every pull request. A branch also gets a [Preview](../docs/guides/staging.md) of each on Cloudflare, as
+[CONTRIBUTING.md](../CONTRIBUTING.md#check-your-change) says.
+
+## An integration
+
+| I want to see                                   | In                                                                                                    |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| A lookup that is also an MCP tool               | [`affiliations/lookup.get.ts`](payer/routes/v1/affiliations/lookup.get.ts)                            |
+| A list of what a payer authorized               | [`authorizations/index.get.ts`](payer/routes/v1/authorizations/index.get.ts)                          |
+| A payer's words in the names every payer shares | [`lib/answers.ts`](payer/lib/answers.ts), with [`payerMapping`](../docs/guides/payers.md#map-a-payer) |
+| An API key, on the API and on MCP               | [`verifier.ts`](payer/verifier.ts)                                                                    |
+| A Preview that takes everything as production   | [`nube.config.ts`](payer/nube.config.ts)                                                              |
+
+## A health record
+
+| I want to see                                           | In                                                                                                                                             | Made with                                                  |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Route that is also an MCP tool                          | [`patients/index.post.ts`](clinic/routes/v1/patients/index.post.ts)                                                                            | `nube gen route POST /v1/patients --tool register_patient` |
+| List with pages                                         | [`patients/index.get.ts`](clinic/routes/v1/patients/index.get.ts)                                                                              | `nube gen route GET /v1/patients`                          |
+| Only some fields of a FHIR resource                     | [`lib/records.ts`](clinic/lib/records.ts)                                                                                                      |                                                            |
+| Ids with their kind                                     | [`lib/records.ts`](clinic/lib/records.ts), with [`defineResourceId`](../docs/guides/ids.md#a-fhir-resource)                                    |                                                            |
+| Error of my own                                         | [`errors.ts`](clinic/errors.ts), thrown in [`$patientId/index.get.ts`](clinic/routes/v1/patients/$patientId/index.get.ts)                      |                                                            |
+| Workflow: wait for an event, retry, never repeat a step | [`workflows/process-lab-request.ts`](clinic/workflows/process-lab-request.ts)                                                                  | `nube gen workflow process-lab-request`                    |
+| Call to another service, by its HTTP API                | [`lib/payer.ts`](clinic/lib/payer.ts)                                                                                                          |                                                            |
+| Signed webhook                                          | [`routes/hooks/lab-results.post.ts`](clinic/routes/hooks/lab-results.post.ts)                                                                  |                                                            |
+| Durable Object with SQLite                              | [`durable-objects/health-records.ts`](clinic/durable-objects/health-records.ts)                                                                | `nube gen durable-object health-records`                   |
+| Queue: send and consume                                 | The Workflow sends, [`queues/notifications.ts`](clinic/queues/notifications.ts) consumes                                                       | `nube gen queue notifications`                             |
+| Cron                                                    | [`crons/nightly-summary.ts`](clinic/crons/nightly-summary.ts)                                                                                  | `nube gen cron nightly-summary '0 7 * * *'`                |
+| Usage, counted and checked                              | [`meter.ts`](clinic/meter.ts), read in [`usage/index.get.ts`](clinic/routes/v1/usage/index.get.ts)                                             |                                                            |
+| Email received                                          | [`email/records@example.com.ts`](clinic/email/records@example.com.ts)                                                                          | `nube gen email records@example.com`                       |
+| Email sent                                              | [`queues/notifications.ts`](clinic/queues/notifications.ts)                                                                                    |                                                            |
+| Tool only agents call, with Workers AI                  | [`mcp/tools/explain-lab-request.ts`](clinic/mcp/tools/explain-lab-request.ts)                                                                  | `nube gen tool explain-lab-request`                        |
+| Skill for agents, in the code and in R2                 | [`mcp/skills/request-lab-test.md`](clinic/mcp/skills/request-lab-test.md), and `mcp.skillsBucket` in [`nube.config.ts`](clinic/nube.config.ts) |                                                            |
+| File from R2                                            | [`$serviceRequestId/report.get.ts`](clinic/routes/v1/service-requests/$serviceRequestId/report.get.ts)                                         |                                                            |
+| KV                                                      | [`routes/v1/summary/index.get.ts`](clinic/routes/v1/summary/index.get.ts)                                                                      |                                                            |
+| Analytics Engine                                        | [`service-requests/index.post.ts`](clinic/routes/v1/service-requests/index.post.ts)                                                            |                                                            |
+| Test                                                    | [`tests/clinic.test.ts`](clinic/tests/clinic.test.ts)                                                                                          |                                                            |
 
 The Durable Object, the Workflow, the queue, the schedule and the address are declared nowhere else: the file is the
 declaration. For a database, see [Postgres with Hyperdrive](../docs/guides/database.md); for a web app, run

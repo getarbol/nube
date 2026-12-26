@@ -6,8 +6,13 @@ import { Type } from 'typebox';
 import type { Static, StaticDecode } from 'typebox';
 
 import { Timestamp } from './dates';
-import { Nullable } from './fields';
+import { defineId } from './ids';
 import { named } from './named';
+
+/** The ids of conversations: `conversation_01jfw8c3zqe5s9t0hbg2mz8x4k`. */
+export const ConversationId = defineId('conversation');
+/** The ids of messages: `message_01jfw8c3zqe5s9t0hbg2mz8x4k`. */
+export const MessageId = defineId('message');
 
 /** A text in a message, named `TextPart`. */
 export const TextPart = Type.Object(
@@ -53,18 +58,14 @@ export type MessageRole = Static<typeof MessageRole>;
 export const Message = named(
   Type.Object(
     {
-      id: Type.String({ description: 'The id of the message.' }),
-      object: Type.Literal('message', { description: 'Always "message".' }),
-      conversationId: Type.String({ description: 'The id of the conversation it is in.' }),
+      id: MessageId.schema,
+      object: MessageId.object,
+      conversationId: Type.With(ConversationId.schema, { description: 'The conversation it is in.' }),
       role: MessageRole,
-      authorId: Nullable(
-        Type.String({ description: 'The id of who wrote it; null when that is not known.' })
-      ),
-      authorKind: Nullable(
-        Type.Enum(['person', 'agent'], {
-          description: 'Whether a person or an agent wrote it; null for the service itself.',
-        })
-      ),
+      authorKind: Type.Enum(['person', 'agent', 'service'], {
+        description: 'What wrote it: a person, an agent, or the service itself.',
+      }),
+      authorId: Type.Optional(Type.String({ description: 'Who wrote it, when that is known.' })),
       parts: Type.Array(MessagePart, { maxItems: 100, description: 'What it is made of, in order.' }),
       sentAt: Type.With(Timestamp, { description: 'When it was sent.' }),
     },
@@ -78,14 +79,14 @@ export type Message = StaticDecode<typeof Message>;
 export const Conversation = named(
   Type.Object(
     {
-      id: Type.String({ description: 'The id of the conversation.' }),
-      object: Type.Literal('conversation', { description: 'Always "conversation".' }),
+      id: ConversationId.schema,
+      object: ConversationId.object,
       status: Type.Enum(['open', 'closed'], { description: 'Whether it goes on.' }),
-      title: Nullable(
-        Type.String({ maxLength: 200, description: 'What it is about; null while it has no title.' })
+      title: Type.Optional(
+        Type.String({ maxLength: 200, description: 'What it is about, once it has a title.' })
       ),
       startedAt: Type.With(Timestamp, { description: 'When it began.' }),
-      endedAt: Nullable(Type.With(Timestamp, { description: 'When it ended; null while it is open.' })),
+      endedAt: Type.Optional(Type.With(Timestamp, { description: 'When it ended, once it is closed.' })),
     },
     { $id: 'Conversation', additionalProperties: false }
   )

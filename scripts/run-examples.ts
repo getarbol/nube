@@ -1,7 +1,7 @@
 /**
- * Runs the examples as `vp dev` does, in Cloudflare's own runtime, and follows one order through every piece: the
- * API, the Durable Object, the Workflow, the other Worker, R2, the queue, the cron, a skill and the traces. No account
- * needed.
+ * Runs the examples as `vp dev` does, in Cloudflare's own runtime, and follows one patient's test through every piece:
+ * the API, the Durable Object, the Workflow, the payer's API, R2, the queue, the usage, the cron, a skill and the
+ * traces. No account needed.
  */
 import { strict as assert } from 'node:assert';
 import { execFileSync, spawn } from 'node:child_process';
@@ -11,14 +11,15 @@ import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { signStandardWebhook } from '../packages/nube/dist/webhook/index.js';
+import { callTool } from './check-app';
 
-const ORDERS = { directory: resolve('examples/orders'), port: 5311 };
-const SHIPPING = { directory: resolve('examples/shipping'), port: 5312 };
-const EXPLORER = `http://localhost:${ORDERS.port}/cdn-cgi/local`;
+const CLINIC = { directory: resolve('examples/clinic'), port: 5311 };
+const PAYER = { directory: resolve('examples/payer'), port: 5312 };
+const EXPLORER = `http://localhost:${CLINIC.port}/cdn-cgi/local`;
 
-/** The local value of a secret, written first when the example has none. */
-const secretOf = (name: string, fallback: string): string => {
-  const file = join(ORDERS.directory, '.dev.vars');
+/** The local value of an example's secret, written first when it has none. */
+const secretOf = ({ directory }: typeof CLINIC, name: string, fallback: string): string => {
+  const file = join(directory, '.dev.vars');
   const text = existsSync(file) ? readFileSync(file, 'utf-8') : '';
   const stated = new RegExp(`^${name}=(.+)$`, 'm').exec(text)?.[1];
   if (!stated) {
@@ -39,7 +40,7 @@ const eventually = async <T>(what: string, attempt: () => Promise<T | undefined>
   throw new Error(`Gave up waiting for ${what}.`);
 };
 
-const serve = ({ directory, port }: typeof ORDERS) => {
+const serve = ({ directory, port }: typeof CLINIC) => {
   const server = spawn('vp', ['dev', '--port', String(port), '--strictPort'], {
     cwd: directory,
     detached: true,
@@ -51,96 +52,115 @@ const serve = ({ directory, port }: typeof ORDERS) => {
   return { server, output };
 };
 
-const paymentsSecret = secretOf('PAYMENTS_SECRET', `whsec_${btoa('a local secret of 32 characters!')}`);
-const servers = [serve(SHIPPING), serve(ORDERS)];
+const labSecret = secretOf(CLINIC, 'LAB_RESULTS_SECRET', `whsec_${btoa('a local secret of 32 characters!')}`);
+const clinicKey = secretOf(CLINIC, 'CLINIC_API_KEY', 'clinic_a-key-for-this-machine');
+// Both sides of one key: the clinic sends what the payer expects.
+secretOf(CLINIC, 'PAYER_API_KEY', secretOf(PAYER, 'PAYER_API_KEY', 'payer_a-key-for-this-machine'));
+const servers = [serve(PAYER), serve(CLINIC)];
 try {
-  for (const { port } of [SHIPPING, ORDERS]) {
+  for (const { port } of [PAYER, CLINIC]) {
     await eventually(
       `port ${port}`,
       async () => (await fetch(`http://localhost:${port}/health`)).ok || undefined
     );
   }
-  const authorization = `Bearer ${secretOf('DEVELOPMENT_TOKEN', '')}`;
   const call = async (path: string, init: RequestInit = {}) =>
-    await fetch(`http://localhost:${ORDERS.port}${path}`, {
+    await fetch(`http://localhost:${CLINIC.port}${path}`, {
       ...init,
-      headers: { authorization, 'content-type': 'application/json', ...init.headers },
+      headers: { authorization: `Bearer ${clinicKey}`, 'content-type': 'application/json', ...init.headers },
     });
+  const create = async (path: string, body: object): Promise<string> => {
+    const created = await call(path, { method: 'POST', body: JSON.stringify(body) });
+    const { id } = (await created.json()) as { id: string };
+    assert.equal(created.status, 201);
+    return id;
+  };
+  const statusOf = async (id: string) =>
+    ((await (await call(`/api/v1/service-requests/${id}`)).json()) as { status: string }).status;
 
-  const placed = await call('/api/v1/orders', {
-    method: 'POST',
-    body: JSON.stringify({ sku: 'coffee-250g', quantity: 3 }),
+  const requestFor = async (documentNumber: string) => {
+    const patientId = await create('/api/v1/patients', {
+      document: { documentType: 'CC', documentNumber },
+      given: ['Ana', 'María'],
+      family: ['Rojas', 'Díaz'],
+      birthDate: '1990-04-02',
+    });
+    return await create('/api/v1/service-requests', { patientId, code: '2339-0', name: 'Glucose' });
+  };
+  const id = await requestFor('1020304050');
+  // It prepares the project for production beside the server, which goes on as it was.
+  execFileSync('bun', ['x', 'nube', 'check'], { cwd: CLINIC.directory, stdio: 'pipe' });
+  assert.equal((await call(`/api/v1/service-requests/${id}/report`)).status, 409);
+
+  // Somebody the payer does not know: it said so over HTTP, and the request ends there.
+  const uncovered = await requestFor('99999999');
+  await eventually('the payer to refuse', async () => (await statusOf(uncovered)) === 'revoked' || undefined);
+
+  const payload = JSON.stringify({ serviceRequestId: id, value: '95', unit: 'mg/dL' });
+  const signature = await signStandardWebhook({ id: 'msg_1', payload, secret: labSecret });
+  const sendResult = async (headers?: Record<string, string>) =>
+    (await call('/hooks/lab-results', { method: 'POST', body: payload, ...(headers ? { headers } : {}) }))
+      .status;
+  assert.equal(await sendResult(), 401);
+  assert.equal(await sendResult(signature), 204);
+  await eventually('the request to complete', async () => (await statusOf(id)) === 'completed' || undefined);
+  const report = await eventually('the report', async () => {
+    const answer = await call(`/api/v1/service-requests/${id}/report`);
+    return answer.ok ? await answer.text() : undefined;
   });
-  assert.equal(placed.status, 201);
-  const { id } = (await placed.json()) as { id: string };
-  // It prepares the project for production beside the server, which goes on admitting the development token.
-  execFileSync('bun', ['x', 'nube', 'check'], { cwd: ORDERS.directory, stdio: 'pipe' });
-  assert.equal((await call(`/api/v1/orders/${id}/receipt`)).status, 409);
+  assert.match(report, /Result 95 mg\/dL\nCovered by EPS Ejemplo/);
 
-  const payload = JSON.stringify({ orderId: id, reference: 'pay_1' });
-  const signature = await signStandardWebhook({ id: 'msg_1', payload, secret: paymentsSecret });
-  assert.equal((await call('/hooks/payments', { method: 'POST', body: payload })).status, 401);
-  assert.equal(
-    (await call('/hooks/payments', { method: 'POST', body: payload, headers: signature })).status,
-    204
+  // Both requests were metered: the queue took them to meter.ts, and meter.ts to the clinic's own ledger.
+  await eventually('the usage', async () => {
+    const { labRequests } = (await (await call('/api/v1/usage')).json()) as { labRequests: number };
+    return labRequests >= 2 || undefined;
+  });
+  // The terminal says it too, as `vp dev` does for whoever checks a meter by hand.
+  await eventually(
+    'the lines of the usage',
+    async () => /send usage +lab_requests \d/.test(servers[1]?.output.join('') ?? '') || undefined
   );
 
-  await eventually('the order to ship', async () => {
-    const order = (await (await call(`/api/v1/orders/${id}`)).json()) as { status: string };
-    return order.status === 'shipped' || undefined;
-  });
-  // The courier's price comes from the shipping Worker, over its entrypoint.
-  assert.match(await (await call(`/api/v1/orders/${id}/receipt`)).text(), /Shipping 800 cents\nPaid pay_1/);
-
-  const scheduled = await fetch(`${EXPLORER}/explorer/api/local/scheduled?worker=orders`, {
+  const scheduled = await fetch(`${EXPLORER}/explorer/api/local/scheduled?worker=clinic`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ cron: '0 7 * * *' }),
   });
   assert.equal(((await scheduled.json()) as { result: { outcome: string } }).result.outcome, 'ok');
-  const summary = (await (await call('/api/v1/summary')).json()) as { shipped: number };
-  assert.ok(summary.shipped >= 1);
+  const summary = (await (await call('/api/v1/summary')).json()) as { completed: number };
+  assert.ok(summary.completed >= 1);
 
-  const callTool = async (name: string, input: Record<string, string>): Promise<string> => {
-    const answer = await call('/mcp', {
-      method: 'POST',
-      headers: { accept: 'application/json, text/event-stream' },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: { name, arguments: input },
-      }),
-    });
-    return await answer.text();
-  };
-  assert.match(await callTool('get_order', { orderId: id }), /shipped/);
+  const askAgent = async (name: string, input: Record<string, string>) =>
+    await callTool(`http://localhost:${CLINIC.port}`, clinicKey, name, input);
+  assert.match(await askAgent('get_lab_request', { serviceRequestId: id }), /completed/);
 
   // A skill put in the bucket while the Worker runs is served beside the one of the code.
   const folder = mkdtempSync(join(tmpdir(), 'nube-skill-'));
   const skill = join(folder, 'SKILL.md');
-  writeFileSync(skill, '---\nname: refund-order\ndescription: Refund an order.\n---\n\nAsk why first.\n');
-  const bucket = ['--bucket-name', 'orders-skills', '--local', '--persist-to', '.cloudflare/state'];
+  writeFileSync(
+    skill,
+    '---\nname: cancel-lab-test\ndescription: Cancel a test.\n---\n\nAsk who asked for it.\n'
+  );
+  const bucket = ['--bucket-name', 'clinic-skills', '--local', '--persist-to', '.cloudflare/state'];
   execFileSync(
     'bun',
-    ['x', 'cf', 'r2', 'objects', 'put', 'refund-order/SKILL.md', ...bucket, '--file', skill],
-    {
-      cwd: ORDERS.directory,
-      stdio: 'pipe',
-    }
+    ['x', 'cf', 'r2', 'objects', 'put', 'cancel-lab-test/SKILL.md', ...bucket, '--file', skill],
+    { cwd: CLINIC.directory, stdio: 'pipe' }
   );
   rmSync(folder, { recursive: true });
-  assert.match(await callTool('read_skill', { name: 'refund-order' }), /Ask why first/);
-  assert.match(await callTool('read_skill', { name: 'place-order' }), /reserves stock/);
+  assert.match(await askAgent('read_skill', { name: 'cancel-lab-test' }), /Ask who asked for it/);
+  assert.match(await askAgent('read_skill', { name: 'request-lab-test' }), /the payer is told of it/);
 
   // Every piece shows up in the traces under its own name.
   const expected = [
-    'POST /api/v1/orders',
-    'workflow fulfil-order',
-    'step book the carrier',
-    'queue orders-notifications',
+    'POST /api/v1/service-requests',
+    'workflow process-lab-request',
+    'step ask the payer',
+    'queue clinic-notifications',
     'cron nightly-summary',
-    'tools/call get_order',
+    'queue usage',
+    'send usage',
+    'tools/call get_lab_request',
   ];
   await eventually(`the spans ${expected.join(', ')}`, async () => {
     const traces = await fetch(`${EXPLORER}/explorer/api/local/observability/query`, {
@@ -151,7 +171,7 @@ try {
     const text = await traces.text();
     return expected.every((name) => text.includes(name)) || undefined;
   });
-  console.info(`Followed ${id} through every piece of examples/orders and examples/shipping.`);
+  console.info(`Followed ${id} through every piece of examples/clinic and examples/payer.`);
 } catch (error) {
   console.error(servers.map(({ output }) => output.join('')).join('\n---\n'));
   throw error;

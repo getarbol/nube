@@ -144,23 +144,23 @@ it('evaluates a project as one module, with its packages: of either kind, and of
   const warn = vi.spyOn(console, 'warn');
   const lines = `import { title } from 'titles';
 import { longest } from 'limits';
-import { order } from 'shipping/contract';
+import { sample } from 'laboratory/contract';
 import limit from '../../../lib/limit.json';
 import '../../../lib/terms.md?raw';`;
   const prepared = project({
-    ...notes(lines, '\n  title: title(order.name).slice(limit.first, longest),'),
+    ...notes(lines, '\n  title: title(sample.name).slice(limit.first, longest),'),
     'lib/terms.md': '# Terms\n',
     'lib/limit.json': '\uFEFF{ "first": 0 }',
     'node_modules/titles/package.json': '{"type":"module","exports":"./index.js"}',
     'node_modules/titles/index.js': 'export const title = (text) => text.trim();\n',
     'node_modules/limits/package.json': '{"main":"index.cjs"}',
     'node_modules/limits/index.cjs': 'exports.longest = 5;\n',
-    'packages/shipping/package.json': '{"type":"module","exports":{"./contract":"./contract.ts"}}',
-    'packages/shipping/contract.ts': "export const order: { name: string } = { name: ' Orders ' };\n",
+    'packages/laboratory/package.json': '{"type":"module","exports":{"./contract":"./contract.ts"}}',
+    'packages/laboratory/contract.ts': "export const sample: { name: string } = { name: ' Bloods ' };\n",
   });
-  symlinkSync('../packages/shipping', join(prepared.directory, 'node_modules/shipping'), 'dir');
+  symlinkSync('../packages/laboratory', join(prepared.directory, 'node_modules/laboratory'), 'dir');
   const { app, files } = await loadProject(prepared);
-  expect(app.operations.getNote?.title).toBe('Order');
+  expect(app.operations.getNote?.title).toBe('Blood');
   expect(files).toEqual(
     expect.arrayContaining([ROUTE, 'lib/terms.md'].map((file) => join(prepared.directory, file)))
   );
@@ -170,7 +170,7 @@ import '../../../lib/terms.md?raw';`;
 it('gives each module the package it finds from its own file, as Node does', async () => {
   const warn = vi.spyOn(console, 'warn');
   const lines = `import { size } from 'sizes';
-import { same, size as other, kind, own } from 'shipping';`;
+import { same, size as other, kind, own } from 'laboratory';`;
   const prepared = project({
     ...notes(lines, "\n  title: [size, other, kind, own, same(size)].join(' '),"),
     'node_modules/sizes/package.json': '{"type":"module","exports":"./index.js"}',
@@ -178,20 +178,20 @@ import { same, size as other, kind, own } from 'shipping';`;
     'node_modules/kinds/package.json': '{"type":"module","exports":"./index.js"}',
     'node_modules/kinds/index.js':
       "export const kind = Symbol.for('kind').description;\nexport const seen = new Set();\n",
-    'packages/shipping/package.json': '{"type":"module","exports":"./index.ts"}',
-    'packages/shipping/index.ts': `import { basename } from 'path';
+    'packages/laboratory/package.json': '{"type":"module","exports":"./index.ts"}',
+    'packages/laboratory/index.ts': `import { basename } from 'path';
 import { size } from 'sizes';
 export { size };
 export { kind } from 'kinds';
 export { own } from 'crates';
 export const same = (theirs: string) => String(basename(theirs) === size);
 `,
-    'packages/shipping/node_modules/sizes/package.json': '{"type":"module","exports":"./index.js"}',
-    'packages/shipping/node_modules/sizes/index.js': "export const size = 'large';\n",
-    'packages/shipping/node_modules/crates/package.json': '{"main":"index.cjs"}',
-    'packages/shipping/node_modules/crates/index.cjs': "exports.own = 'crate';\n",
+    'packages/laboratory/node_modules/sizes/package.json': '{"type":"module","exports":"./index.js"}',
+    'packages/laboratory/node_modules/sizes/index.js': "export const size = 'large';\n",
+    'packages/laboratory/node_modules/crates/package.json': '{"main":"index.cjs"}',
+    'packages/laboratory/node_modules/crates/index.cjs': "exports.own = 'crate';\n",
   });
-  symlinkSync('../packages/shipping', join(prepared.directory, 'node_modules/shipping'), 'dir');
+  symlinkSync('../packages/laboratory', join(prepared.directory, 'node_modules/laboratory'), 'dir');
   const { app } = await loadProject(prepared);
   expect(app.operations.getNote?.title).toBe('small large kind crate false');
   expect(warn).not.toHaveBeenCalled();

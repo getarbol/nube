@@ -8,6 +8,7 @@ import type { PolicyConfig, AccessPerson, PolicyProvider } from '../../src';
 import { definePolicy } from '../../src';
 import type { AccessCheckOf } from '../../src/core/execution/access-check';
 import { accessOf } from '../../src/core/execution/access-check';
+import { known } from '../ids';
 
 type Provider = Required<PolicyProvider<unknown>>;
 const evaluate = vi.fn<Provider['evaluate']>();
@@ -34,12 +35,12 @@ const askedOf = (provider: PolicyProvider<unknown>) =>
   });
 
 const subject = { type: 'user', id: 'user_ana', properties: { organization_id: 'org_acme' } };
-const project = { type: 'project', id: 'project_1' };
+const project = { type: 'project', id: known.project(1) };
 
 it('lists what the caller may do in one question, in the order of policy.ts', async () => {
   // A provider may answer whatever else it knows of the caller, which policy.ts has no name for.
   searchActions.mockResolvedValue(['share', 'archive', 'read']);
-  expect(await askedOf({ evaluate, searchActions }).listActions('project', 'project_1')).toEqual([
+  expect(await askedOf({ evaluate, searchActions }).listActions('project', known.project(1))).toEqual([
     'read',
     'share',
   ]);
@@ -52,8 +53,8 @@ it('lists what the caller may do in one question, in the order of policy.ts', as
 it('asks about each action a provider that answers one at a time, and none of them twice', async () => {
   evaluate.mockImplementation(({ action }) => action.name !== 'edit');
   const asked = askedOf({ evaluate });
-  expect(await asked.check('read', 'project', 'project_1')).toBe(true);
-  expect(await asked.listActions('project', 'project_1')).toEqual(['read', 'share']);
+  expect(await asked.check('read', 'project', known.project(1))).toBe(true);
+  expect(await asked.listActions('project', known.project(1))).toEqual(['read', 'share']);
   expect(evaluate.mock.calls.map(([{ action }]) => action.name)).toEqual(['read', 'edit', 'share']);
 });
 
@@ -65,7 +66,7 @@ it('lists who may do something, with the roles policy.ts declares and no other',
     { id: 'user_eva', role: 'project-auditor', group: sales, name: 'Eva Sol' },
     { id: 'user_ivan' },
   ]);
-  expect(await askedOf({ evaluate, searchPeople }).listPeople('project', 'project_1', 'read')).toEqual([
+  expect(await askedOf({ evaluate, searchPeople }).listPeople('project', known.project(1), 'read')).toEqual([
     { id: 'user_ana', role: 'project-editor', name: 'Ana Ruiz', email: 'ana@acme.example' },
     { id: 'user_luis', role: 'project-viewer', group: sales },
     { id: 'user_eva', name: 'Eva Sol' },
@@ -93,14 +94,14 @@ it('takes nothing else for an answer, in a log that names nobody', async () => {
   for (const unread of [undefined, 'read', [{ name: 'read' }]]) {
     searchActions.mockResolvedValueOnce(unread as never);
     // oxlint-disable-next-line no-await-in-loop -- each answer belongs to one question.
-    await expect(asked.listActions('project', 'project_1')).rejects.toMatchObject({
+    await expect(asked.listActions('project', known.project(1))).rejects.toMatchObject({
       failure: { code: 'UPSTREAM_UNAVAILABLE' },
     });
   }
   for (const unread of [undefined, ['user_luis'], [{ email: 'luis@acme.example' }]]) {
     searchPeople.mockResolvedValueOnce(unread as never);
     // oxlint-disable-next-line no-await-in-loop -- each answer belongs to one question.
-    await expect(asked.listPeople('project', 'project_1', 'read')).rejects.toMatchObject({
+    await expect(asked.listPeople('project', known.project(1), 'read')).rejects.toMatchObject({
       failure: { code: 'UPSTREAM_UNAVAILABLE' },
     });
   }
@@ -117,12 +118,12 @@ it('refuses a type, an action or a provider that cannot answer', async () => {
   evaluate.mockResolvedValue(false);
   const only = definePolicy({ resources, provider: { evaluate } });
   const asked: AccessCheckOf<(typeof only)['provider']> = askedOf(only.provider) as never;
-  expect(await asked.listActions('note', 'note_1')).toEqual([]);
+  expect(await asked.listActions('note', known.note(1))).toEqual([]);
   // @ts-expect-error -- the provider of policy.ts has no searchPeople.
-  const people = async () => await asked.listPeople('project', 'project_1', 'read');
+  const people = async () => await asked.listPeople('project', known.project(1), 'read');
   await expect(people()).rejects.toThrow('has no searchPeople, which access.listPeople needs');
-  await expect(asked.listActions('invoice', 'invoice_1')).rejects.toThrow('policy.ts declares no invoice.');
-  await expect(askedOf({ evaluate, searchPeople }).listPeople('note', 'note_1', 'edit')).rejects.toThrow(
+  await expect(asked.listActions('visit', known.visit(1))).rejects.toThrow('policy.ts declares no visit.');
+  await expect(askedOf({ evaluate, searchPeople }).listPeople('note', known.note(1), 'edit')).rejects.toThrow(
     'policy.ts declares no action edit of note.'
   );
 });

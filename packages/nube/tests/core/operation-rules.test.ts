@@ -12,11 +12,12 @@ import { defineFeatures } from '../../src/core/execution/features';
 import { definePolicy } from '../../src/core/execution/policy';
 import type { HttpMethod } from '../../src/core/http/names';
 import { Resource } from '../../src/fhir';
+import { NoteId } from '../ids';
 
 type Fields = Record<string, unknown>;
 
 const ORIGIN = 'https://notes.example.test';
-const Note = t.Object({ noteId: t.String() }, { $id: 'Note' });
+const Note = t.Object({ noteId: NoteId.schema }, { $id: 'Note' });
 const features = defineFeatures({ features: { SYNC: 'sync', EXPORT: 'export' }, resolve: () => ['sync'] });
 const meter = { send: async () => {}, features: ['notes.read'], check: async () => true };
 const policy = definePolicy({
@@ -239,7 +240,7 @@ describe('the schemas of an operation', () => {
     ],
     [{ events: t.Array(Note) }, 'its events is a list. Give it a field, such as { notes: t.Array(Note) }.'],
     [
-      { output: t.Object({ noteId: t.String() }, { $id: 'note' }) },
+      { output: t.Object({ noteId: NoteId.schema }, { $id: 'note' }) },
       'the schema name "note" is not PascalCase. A $id names the schema\'s type in OpenAPI and every SDK: name it as a type, such as { $id: "Note" }, "NoteList" or "CreateNote".',
     ],
   ])('refuses %j', (patch, sentence) => {
@@ -247,7 +248,7 @@ describe('the schemas of an operation', () => {
   });
 
   it('refuses a union as the input a query string carries, and takes it in a JSON body', () => {
-    const input = t.Union([t.Object({ noteId: t.String() }), t.Object({ title: t.String() })]);
+    const input = t.Union([t.Object({ noteId: NoteId.schema }), t.Object({ title: t.String() })]);
     expect(() => buildRoute({ input })).toThrow(
       refusal(
         'its input is a union, and a query string carries the fields of one object. Write one, with t.Optional around the fields that vary.'

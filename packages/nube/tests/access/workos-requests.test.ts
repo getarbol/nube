@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
 import type { AccessContext, AccessGrant } from '../../src';
 import { workosPolicy } from '../../src/workos';
+import { known } from '../ids';
 
 /**
  * What WorkOS answers, by method and path: a JSON object, a list, or the status alone, which may depend on what it was sent.
@@ -48,12 +49,15 @@ const context = (): AccessContext<{ KEY: string }> => ({
 });
 
 const RESOURCES = '/authorization/resources';
-const PROJECT = '/authorization/organizations/org_acme/resources/project/project_1';
-const project = { type: 'project', id: 'project_1' };
-const workspace = { type: 'workspace', id: 'workspace_1' };
+const PROJECT = `/authorization/organizations/org_acme/resources/project/${known.project(1)}`;
+const project = { type: 'project', id: known.project(1) };
+const workspace = { type: 'workspace', id: known.workspace(1) };
 /** What the core says of each type of `policy.ts`. */
 const parents = { workspace: ['organization'], project: ['workspace'] };
-const inWorkspace = { parent_resource_type_slug: 'workspace', parent_resource_external_id: 'workspace_1' };
+const inWorkspace = {
+  parent_resource_type_slug: 'workspace',
+  parent_resource_external_id: known.workspace(1),
+};
 
 it('registers a resource where it is, by the project’s own id', async () => {
   answers = { [`POST ${RESOURCES}`]: {} };
@@ -67,11 +71,11 @@ it('registers a resource where it is, by the project’s own id', async () => {
   expect(asked.map(({ request, body }) => [request, body])).toEqual([
     [
       `POST ${RESOURCES}`,
-      { ...own, resource_type_slug: 'project', external_id: 'project_1', name: 'Atlas', ...inWorkspace },
+      { ...own, resource_type_slug: 'project', external_id: known.project(1), name: 'Atlas', ...inWorkspace },
     ],
     [
       `POST ${RESOURCES}`,
-      { ...own, resource_type_slug: 'workspace', external_id: 'workspace_1', name: 'workspace_1' },
+      { ...own, resource_type_slug: 'workspace', external_id: known.workspace(1), name: known.workspace(1) },
     ],
   ]);
 });
@@ -137,7 +141,7 @@ const assignment = (role: string, source = 'direct', resource: object = project)
 const entry = (role: string) => ({
   role_slug: role,
   resource_type_slug: 'project',
-  resource_external_id: 'project_1',
+  resource_external_id: known.project(1),
 });
 const toPerson = (id: string, role = 'project-editor'): AccessGrant => ({
   subject: { type: 'user', id },
@@ -176,12 +180,15 @@ it('leaves with a group the role that a person has through it alone, for which W
       assignment('project-viewer'),
       // Not a role policy.ts declares, nor of this project, whatever the question asked for.
       assignment('project-support', 'group'),
-      assignment('project-viewer', 'group', { id: 'project_2' }),
+      assignment('project-viewer', 'group', { id: known.project(2) }),
     ],
   };
   expect(await provider.grant(toPerson('user_ana'), context())).toBe(true);
   expect(asked.map(({ request }) => request)).toEqual([`PATCH ${path}`, `GET ${path}`, `PATCH ${path}`]);
-  expect(asked[1]?.query).toMatchObject({ resource_type_slug: 'project', resource_external_id: 'project_1' });
+  expect(asked[1]?.query).toMatchObject({
+    resource_type_slug: 'project',
+    resource_external_id: known.project(1),
+  });
   expect(asked[2]?.body).toEqual({ add: [entry('project-editor')], remove: [entry('project-viewer')] });
 
   // Somebody with nothing else to lose is left as they are.
@@ -275,7 +282,7 @@ const itself = { type: 'organization', id: 'org_acme' };
 
 it('asks once for all that the caller may do to a resource', async () => {
   answers = {
-    [`GET ${PERMISSIONS}/project/project_1/permissions`]: [
+    [`GET ${PERMISSIONS}/project/${known.project(1)}/permissions`]: [
       { slug: 'project:read' },
       { slug: 'project:edit' },
       // What a role further up allows of another type.
@@ -293,7 +300,7 @@ it('asks once for all that the caller may do to a resource', async () => {
   // The organization itself is asked about by the id WorkOS gave it.
   expect(await mayDo(itself, ['invite', 'close'])).toEqual(['invite']);
   // Whoever may do nothing to it, or asks about one that WorkOS does not hold, is told the same.
-  expect(await mayDo({ type: 'project', id: 'project_404' })).toEqual([]);
+  expect(await mayDo({ type: 'project', id: known.project(404) })).toEqual([]);
 });
 
 /** A member as WorkOS answers whoever may do something, with the parts of a person that nobody asked for. */
@@ -354,7 +361,7 @@ it('answers who may do something, by whichever role, and what each one is on tha
 it('asks each person which role they have when so many have one there that the list cannot be read whole', async () => {
   const endless = { data: [givenTo('zoe', 'project-viewer')], list_metadata: { after: 'the-next' } };
   const sharing = [member('ana', null), member('luis', null), member('gone', null, { status: 'inactive' })];
-  const own = { resource: { resource_type_slug: 'project', external_id: 'project_1' } };
+  const own = { resource: { resource_type_slug: 'project', external_id: known.project(1) } };
   answers = {
     [`GET ${PROJECT}/organization_memberships`]: sharing,
     [`GET ${PROJECT}/role_assignments`]: endless,
@@ -367,8 +374,8 @@ it('asks each person which role they have when so many have one there that the l
     { id: 'user_luis' },
   ]);
   expect(asked.filter(({ request }) => request.includes('/om_')).map(({ query }) => query)).toEqual([
-    expect.objectContaining({ resource_type_slug: 'project', resource_external_id: 'project_1' }),
-    expect.objectContaining({ resource_type_slug: 'project', resource_external_id: 'project_1' }),
+    expect.objectContaining({ resource_type_slug: 'project', resource_external_id: known.project(1) }),
+    expect.objectContaining({ resource_type_slug: 'project', resource_external_id: known.project(1) }),
   ]);
 
   // The organization itself is named by the id WorkOS gave it.

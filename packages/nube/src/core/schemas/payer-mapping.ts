@@ -1,6 +1,6 @@
 /** Turns what one payer shows into the answer every payer shares: one table, each field by its title in the portal. */
 import { Type } from 'typebox';
-import type { TIntersect, TObject, TProperties, TSchema, TString, TUnsafe } from 'typebox';
+import type { TObject, TProperties, TSchema, TString, TUnsafe } from 'typebox';
 
 import type { StaticDecode } from './json-schema';
 import { folded, sharedWords } from './payer-codes';
@@ -186,7 +186,7 @@ const tableReader = ({ answer, fields }: Pick<PayerTable, 'answer' | 'fields'>, 
     ]);
 };
 
-/** The answer as one payer gives it: the shared one, untouched, and beside it what is only this payer's. */
+/** The answer as one payer gives it: one object, with the fields every payer shares and what is only this payer's. */
 const schemaOf = (answer: TObject, fields: PayerTable['fields']): TSchema => {
   const { properties } = answer as { properties: Properties };
   const changed = Object.entries(fields).flatMap(([name, field]): [string, TSchema][] => {
@@ -210,13 +210,26 @@ const schemaOf = (answer: TObject, fields: PayerTable['fields']): TSchema => {
       ? [
           [
             'details',
-            Type.Optional(Type.Object(Object.fromEntries(details), { additionalProperties: false })),
+            Type.Optional(
+              Type.Object(Object.fromEntries(details), {
+                additionalProperties: false,
+                description: 'What only this payer says.',
+              })
+            ),
           ],
         ]
       : []),
   ]) as TProperties;
+  // Without the shared name: with fields of its own it is no longer the schema every payer has.
+  const { additionalProperties, description } = answer as {
+    additionalProperties?: boolean;
+    description?: string;
+  };
   return Object.keys(own).length > 0
-    ? (Type.Intersect([answer, Type.Object(own, { additionalProperties: true })]) as TIntersect)
+    ? Type.Object(
+        { ...answer.properties, ...own },
+        { additionalProperties: additionalProperties ?? false, description: description ?? '' }
+      )
     : answer;
 };
 

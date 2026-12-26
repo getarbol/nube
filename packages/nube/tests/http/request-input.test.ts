@@ -8,6 +8,7 @@ import { nube, ok, t } from '../../src';
 import { registerOperation } from '../../src/core/application/builder';
 import { defineErrors } from '../../src/core/errors/errors';
 import { createTestHandler } from '../../src/testing';
+import { known, NoteId } from '../ids';
 
 const ORIGIN = 'https://notes.example.test';
 const strict = { additionalProperties: false } as const;
@@ -33,7 +34,7 @@ const withUpdateNote = registerOperation(
     ...writes,
     title: 'Update a note',
     description: 'Change a note.',
-    input: t.Object({ noteId: t.String(), text: t.Optional(t.String()) }, strict),
+    input: t.Object({ noteId: NoteId.schema, text: t.Optional(t.String()) }, strict),
     http: { method: 'PATCH', path: '/v1/notes/{noteId}' },
   },
   async (_context, input) => ok({ read: input })
@@ -59,7 +60,7 @@ const withPutFile = registerOperation(
     description: 'Keep the bytes of a file.',
     input: t.Object(
       {
-        noteId: t.String(),
+        noteId: NoteId.schema,
         name: t.Optional(t.String()),
         pages: t.Optional(t.Integer()),
         tags: t.Optional(t.Array(t.String())),
@@ -104,19 +105,19 @@ const refused = (pointer: string, detail: string) => ({
 
 describe('a JSON operation', () => {
   it('reads its path and its body, whatever else the query says', async () => {
-    expect(await send('PATCH', '/v1/notes/note_1?utm_source=mail', '{"text":"Hi"}', json)).toEqual({
-      noteId: 'note_1',
+    expect(await send('PATCH', `/v1/notes/${known.note(1)}?utm_source=mail`, '{"text":"Hi"}', json)).toEqual({
+      noteId: known.note(1),
       text: 'Hi',
     });
   });
 
   it.each([
-    ['/v1/notes/note_1?text=Hi', '{}', '/text', 'must be sent in the body'],
-    ['/v1/notes/note_1?noteId=note_2', '{}', '/noteId', 'must be sent in the path'],
-    ['/v1/notes/note_1', '{"noteId":"note_2"}', '/noteId', 'must be sent in the path'],
-    ['/v1/notes/note_1', '{"text":', '', 'must be valid JSON'],
-    ['/v1/notes/note_1', '["Hi"]', '', 'must be object'],
-    ['/v1/notes/note_1', new Uint8Array([0xff]), '', 'must be UTF-8 text'],
+    [`/v1/notes/${known.note(1)}?text=Hi`, '{}', '/text', 'must be sent in the body'],
+    [`/v1/notes/${known.note(1)}?noteId=${known.note(2)}`, '{}', '/noteId', 'must be sent in the path'],
+    [`/v1/notes/${known.note(1)}`, `{"noteId":"${known.note(2)}"}`, '/noteId', 'must be sent in the path'],
+    [`/v1/notes/${known.note(1)}`, '{"text":', '', 'must be valid JSON'],
+    [`/v1/notes/${known.note(1)}`, '["Hi"]', '', 'must be object'],
+    [`/v1/notes/${known.note(1)}`, new Uint8Array([0xff]), '', 'must be UTF-8 text'],
   ])('refuses %s with the body %s', async (path, body, pointer, detail) => {
     expect(await send('PATCH', path, body, json)).toEqual(refused(pointer, detail));
   });
@@ -133,8 +134,8 @@ describe('a byte body', () => {
 
   it('reads its other fields from the query and the headers, each as its kind', async () => {
     const headers = { 'x-file-name': 'Report, final.pdf', 'x-pages': '12', 'x-tags': 'a, b' };
-    expect(await send('PUT', '/v1/notes/note_1/file?public=true', bytes, headers)).toEqual({
-      noteId: 'note_1',
+    expect(await send('PUT', `/v1/notes/${known.note(1)}/file?public=true`, bytes, headers)).toEqual({
+      noteId: known.note(1),
       name: 'Report, final.pdf',
       pages: 12,
       tags: ['a', 'b'],
@@ -144,20 +145,22 @@ describe('a byte body', () => {
 
   it('reads a list whose values hold a long run of spaces in the time of any other', async () => {
     const padded = `a${' '.repeat(64 * 1024)}b`;
-    expect(await send('PUT', '/v1/notes/note_1/file', bytes, { 'x-tags': `${padded} , c` })).toEqual({
-      noteId: 'note_1',
+    expect(
+      await send('PUT', `/v1/notes/${known.note(1)}/file`, bytes, { 'x-tags': `${padded} , c` })
+    ).toEqual({
+      noteId: known.note(1),
       tags: [padded, 'c'],
     });
   }, 1000);
 
   it('names the field a header does not read as, and where a field goes', async () => {
-    expect(await send('PUT', '/v1/notes/note_1/file', bytes, { 'x-pages': 'many' })).toEqual(
+    expect(await send('PUT', `/v1/notes/${known.note(1)}/file`, bytes, { 'x-pages': 'many' })).toEqual(
       refused('/pages', 'must be integer')
     );
-    expect(await send('PUT', '/v1/notes/note_1/file?name=a.pdf', bytes)).toEqual(
+    expect(await send('PUT', `/v1/notes/${known.note(1)}/file?name=a.pdf`, bytes)).toEqual(
       refused('/name', 'must be sent in the x-file-name header')
     );
-    expect(await send('PUT', '/v1/notes/note_1/file?noteId=note_2', bytes)).toEqual(
+    expect(await send('PUT', `/v1/notes/${known.note(1)}/file?noteId=${known.note(2)}`, bytes)).toEqual(
       refused('/noteId', 'must be sent in the path')
     );
   });

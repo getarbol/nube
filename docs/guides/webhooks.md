@@ -14,10 +14,11 @@ import { t } from '@arbol-ai/nube';
 import { webhook } from '@arbol-ai/nube/webhook';
 
 import { acceptDelivery } from '#lib/deliveries';
+import { NoteId } from '#lib/notes';
 
 export default webhook({
   secret: (env) => env.NOTES_WEBHOOK_SECRET,
-  event: t.Object({ type: t.String(), noteId: t.String() }),
+  event: t.Object({ type: t.String(), noteId: NoteId.schema }),
   async handle({ event, id }, env) {
     await acceptDelivery(env, id, event);
     return new Response(null, { status: 204 });

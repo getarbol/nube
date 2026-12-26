@@ -8,7 +8,7 @@ bun run dev
 ```
 
 You get a Bun and Vite+ workspace with one app in `apps/acme`: a protected list, its MCP tool and a TanStack Router app.
-Inside a workspace, `bun create nube apps/billing` adds an app to it.
+Inside a workspace, `bun create nube apps/laboratory` adds an app to it.
 
 `--no-web` and `--no-mcp` leave those out, and `--no-monorepo` creates one project on its own. In a terminal it asks
 what to include; `--yes` takes the defaults. `pnpm create nube acme` and `npm create nube@latest acme` create the same

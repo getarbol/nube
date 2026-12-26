@@ -14,7 +14,7 @@ Without a global Vite Plus CLI, run the scripts through the package manager, suc
 ## Add another app
 
 ```sh
-__CREATE__ apps/billing
+__CREATE__ apps/laboratory
 ```
 
 It joins this workspace: the tools, the lint, the hooks and CI stay here, once. An app calls another over a Service
@@ -26,7 +26,7 @@ Binding, and shares types through a package of `packages/`.
 cd apps/__PROJECT_NAME__
 vp exec nube gen route POST /v1/notes --tool create_note
 vp exec nube gen cron nightly-report '0 7 * * *'
-vp exec nube gen workflow fulfil-order
+vp exec nube gen workflow process-lab-request
 ```
 
 `vp exec nube --help` lists the others. [`apps/__PROJECT_NAME__/README.md`](apps/__PROJECT_NAME__/README.md) says how

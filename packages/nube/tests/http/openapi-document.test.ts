@@ -14,6 +14,7 @@ import { operationDocs } from '../../src/core/documents/operation-docs';
 import { defineErrors } from '../../src/core/errors/errors';
 import { ok } from '../../src/core/errors/result';
 import { defineFeatures } from '../../src/core/execution/features';
+import { known, NoteId } from '../ids';
 
 const ORIGIN = 'https://notes.example.test';
 const strict = { additionalProperties: false } as const;
@@ -73,7 +74,7 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       output: Note,
       http: { method: 'PATCH', path: '/v1/notes/{noteId}' },
     },
-    async () => ok({ id: 'note_1', text: '' })
+    async () => ok({ id: known.note(1), text: '' })
   );
   const withDeleteNote = registerOperation(
     withUpdateNote,
@@ -86,7 +87,7 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       openapi: true,
       credentials: ['session', 'consent'],
       errors: [],
-      input: t.Object({ noteId: t.String() }, strict),
+      input: t.Object({ noteId: NoteId.schema }, strict),
       output: t.Object({}, strict),
       http: { method: 'DELETE', path: '/v1/notes/{noteId}' },
     },

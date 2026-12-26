@@ -3,13 +3,14 @@ import { defineHandler, List, ListQuery, sliceList, t } from '@arbol-ai/nube';
 import { Scope } from '#auth';
 import { Greeting, GreetingId } from '#lib/greetings';
 
-// Sample data, until a store of your own answers. Its ids are fixed, so its pages are always the same.
+// Sample data, until a store of your own answers and GreetingId.create() makes the ids. These are fixed, so its pages are always the
+// same.
 const greetings = Array.from({ length: 100 }, (_, index): Greeting => {
-  const number = String(index + 1);
+  const number = String(index + 1).padStart(3, '0');
   return {
-    id: `greeting_${number.padStart(26, '0')}`,
+    id: GreetingId.fromUuid(`01890a5d-ac96-774b-bcce-000000000${number}`),
     object: 'greeting',
-    message: `Hello ${number.padStart(3, '0')}`,
+    message: `Hello ${number}`,
   };
 });
 
@@ -17,7 +18,7 @@ export default defineHandler({
   description: 'List greetings whose message matches the search, newest first.',
   permissions: [Scope.GREETINGS_READ],
   openapi: true,
-__MCP_TOOL__  input: ListQuery(GreetingId.schema, {
+__MCP_TOOL__  input: ListQuery(GreetingId, {
     q: t.Optional(t.String({ description: 'Text to find in a greeting.', maxLength: 80 })),
   }),
   output: List(Greeting),

@@ -1,4 +1,4 @@
-# Nube 2
+# Nube
 
 Build a Cloudflare Worker that serves your API, its MCP tools and a single-page web app.
 [Create a project](getting-started.md) and follow one request through the
@@ -44,7 +44,6 @@ New here? [Build a feature API first](guides/api-first.md) takes one route from 
 - [Ask a payer](guides/payers.md): whether it covers a person, and what it authorized, in one shape for every payer
 - [Exchange records with other systems](guides/interoperability.md): one record, written as each country asks for it
 - [Files](guides/files.md) a route takes and answers, and links to the private ones of an R2 bucket
-- [Move a service from Maximus](guides/from-maximus.md), one at a time
 - [Coding agents](guides/coding-agents.md): `AGENTS.md`, skills and where each rule belongs
 
 ## Reference

@@ -69,7 +69,7 @@ observers and no switch of Nube's own: the Worker's `observability` settings in 
   Refusals before execution are `nube.admission.rejected` with their `errorCode` and, for a credential, the `reason`. A
   webhook refused is `nube.webhook.rejected` with its `reason`.
 - Report an error you catch with `reportUnexpected(error, surface, requestId)`, so it opens an issue without its message.
-- Name a step worth timing with `tracing.enterSpan('compare carriers', …)` from `cloudflare:workers`: a constant name,
+- Name a step worth timing with `tracing.enterSpan('ask the payers', …)` from `cloudflare:workers`: a constant name,
   ids and counts as attributes. Never add an OpenTelemetry SDK, and never invent a trace id.
 - Count and chart from Workers Logs, or export with `observability.logs.destinations` and
   `traces.destinations` (OTLP) in `nube.config.ts`.

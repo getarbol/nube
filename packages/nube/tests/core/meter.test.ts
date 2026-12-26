@@ -4,7 +4,7 @@
  * batch inside `waitUntil`. With a queue, the consumer retries with the same event ids.
  * The meter's `check` runs before a call that asks it and refuses with `USAGE_LIMIT_REACHED`.
  */
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';
@@ -13,7 +13,8 @@ import { defineErrors, standardErrors } from '../../src/core/errors/errors';
 import { err, ok } from '../../src/core/errors/result';
 import type { MeterConfig, OperationMeterInput, UsageEvent } from '../../src/core/execution/metering';
 import { delay } from '../../src/core/internal/wait';
-import type { BackgroundContext } from '../../src/core/observability/telemetry';
+import { observeThrough } from '../../src/core/observability/telemetry';
+import type { BackgroundContext, SpanAttributes } from '../../src/core/observability/telemetry';
 import { mcp } from '../../src/mcp';
 import { defineMeter, deliverUsage } from '../../src/meter';
 import type { UsageMessage } from '../../src/meter';
@@ -465,6 +466,88 @@ const queued = (id: string, subject = 'org_1'): UsageEvent<string> => ({
   time: '2026-12-21T10:00:00.000Z',
   datacontenttype: 'application/json',
   data: { value: 2, operation: 'lookupRecords', requestId: 'req_1' },
+});
+
+describe('how usage is checked', () => {
+  /** Observes as a Worker does: each span with what it says, and the lines `vp dev` prints. */
+  const observed = () => {
+    const spans: { name: string; said: SpanAttributes }[] = [];
+    const lines = vi.spyOn(console, 'info').mockImplementation(() => {});
+    observeThrough({
+      development: true,
+      enterSpan: (name, work, attributes) => {
+        spans.push({ name, said: { ...attributes } });
+        return work();
+      },
+      annotateSpan: ({ attributes }) => {
+        const [usage] = spans.filter(({ name }) => name.endsWith(' usage')).slice(-1);
+        Object.assign(usage?.said ?? {}, attributes);
+      },
+      recordException: () => {},
+    });
+    return {
+      usage: () => spans.filter(({ name }) => name.endsWith(' usage')),
+      printed: () => lines.mock.calls.flat().map((line) => String(line).replace(/\d+ ms$/, 'N ms')),
+    };
+  };
+
+  // What an earlier test left in the background ends unobserved.
+  beforeEach(async () => await delay(5));
+  afterEach(() => {
+    observeThrough(undefined);
+    vi.restoreAllMocks();
+  });
+
+  it('shows what a call sent in a span and a line, by feature', async () => {
+    const { usage, printed } = observed();
+    const { background, settled } = backgroundWork();
+    await metered({ send: async () => {} })(lookup(['model']), {}, background);
+    await settled();
+    expect(usage()).toEqual([
+      {
+        name: 'send usage',
+        said: {
+          'usage.events': 2,
+          'usage.lookups': 1,
+          'usage.ai_tokens': 1520,
+          'usage.sent': 2,
+          'nube.outcome': 'success',
+        },
+      },
+    ]);
+    expect(printed()).toContain('send usage lookups 1, ai_tokens 1520  ok  N ms');
+  });
+
+  it('shows the hand-over to the queue and the send of its consumer', async () => {
+    const { usage, printed } = observed();
+    const { sent, queue } = memoryQueue();
+    const { background, settled } = backgroundWork();
+    await metered({ queue: QUEUE })(lookup(['a', 'b']), { NUBE_USAGE: queue }, background);
+    await settled();
+    const messages = sent.map((event) => message(event).entry);
+    await deliverUsage({ queue: QUEUE.name, messages }, {}, { send: async () => {}, onEvent: () => null });
+    expect(usage().map(({ name, said }) => [name, said['usage.lookups'], said['usage.sent']])).toEqual([
+      ['queue usage', 2, 1],
+      ['send usage', 2, 0],
+    ]);
+    expect(printed().filter((line) => line.includes('usage'))).toEqual([
+      'queue usage lookups 2  ok  N ms',
+      'send usage lookups 2  ok  N ms',
+    ]);
+  });
+
+  it('marks what the provider refused as failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { usage, printed } = observed();
+    const refused = message(queued('a'));
+    const send = async () => {
+      throw new Error('provider down');
+    };
+    await deliverUsage({ queue: QUEUE.name, messages: [refused.entry] }, {}, { send });
+    expect(usage()[0]?.said).toMatchObject({ 'usage.sent': 0, 'nube.outcome': 'failure' });
+    expect(printed()).toEqual(['send usage lookups 2  failed  N ms']);
+    expect(refused.settled).toEqual(['retry']);
+  });
 });
 
 describe('usage consumer', () => {

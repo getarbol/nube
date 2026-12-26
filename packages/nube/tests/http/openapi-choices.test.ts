@@ -7,7 +7,16 @@ import { describe, expect, it } from 'vite-plus/test';
 import { createOpenApi, defineErrors, defineHandler, nube, Nullable, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { toolOutputSchema } from '../../src/core/tools/output';
-import { Conversation, Day, FilePart, Message, MessagePart, TextPart } from '../../src/schemas';
+import {
+  Conversation,
+  ConversationId,
+  Day,
+  FilePart,
+  Message,
+  MessageId,
+  MessagePart,
+  TextPart,
+} from '../../src/schemas';
 
 /** The document of a service with one route, which answers `output`. */
 const documentOf = (output: TSchema) => {
@@ -101,18 +110,18 @@ describe('one object of several', () => {
 
 describe('a conversation', () => {
   const message = {
-    id: 'message_1',
+    id: MessageId.create(),
     object: 'message',
-    conversationId: 'conversation_1',
+    conversationId: ConversationId.create(),
     role: 'assistant',
     authorId: 'user_ana',
     authorKind: 'person',
     parts: [
-      { type: 'text', text: 'Here is your order.' },
+      { type: 'text', text: 'Here is your lab request.' },
       {
         type: 'file',
         mediaType: 'application/pdf',
-        filename: 'order.pdf',
+        filename: 'lab-request.pdf',
         url: 'https://files.example.test/1',
       },
     ],
@@ -120,8 +129,12 @@ describe('a conversation', () => {
   };
 
   it('has messages made of texts and files, by who came or who answers', () => {
+    const { authorId, ...unsigned } = message;
+    expect(authorId).toBe('user_ana');
     expect(Value.Errors(Message, message)).toStrictEqual([]);
-    expect(Value.Check(Message, { ...message, authorId: null, authorKind: null })).toBe(true);
+    expect(Value.Check(Message, { ...unsigned, authorKind: 'service' })).toBe(true);
+    expect(Value.Check(Message, { ...message, authorId: null })).toBe(false);
+    expect(Value.Check(Message, { ...message, conversationId: 'conversation_1' })).toBe(false);
     expect(Value.Check(Message, { ...message, role: 'operator' })).toBe(false);
     expect(Value.Check(Message, { ...message, parts: [{ type: 'image', url: 'https://a.test' }] })).toBe(
       false
@@ -130,12 +143,10 @@ describe('a conversation', () => {
 
   it('is open with no end, or closed', () => {
     const open = {
-      id: 'conversation_1',
+      id: ConversationId.create(),
       object: 'conversation',
       status: 'open',
-      title: null,
       startedAt: '2026-01-31T15:04:05.000Z',
-      endedAt: null,
     };
     expect(Value.Errors(Conversation, open)).toStrictEqual([]);
     expect(Value.Check(Conversation, { ...open, status: 'archived' })).toBe(false);

@@ -280,7 +280,7 @@ describe('a deployed Worker that a Service Binding calls', () => {
 });
 
 describe("a Service Binding call that forwards the caller's token", () => {
-  const CALLER_API = 'https://quotes.example.test/api';
+  const CALLER_API = 'https://payer.example.test/api';
   /** The called Worker, deployed at ORIGIN, that lists the calling Worker's API among its audiences. */
   const called = () =>
     createHttpHandler(application({}, false), {
@@ -294,7 +294,7 @@ describe("a Service Binding call that forwards the caller's token", () => {
     const path = '/api/v1/notes/count';
     const granted = await accessToken(audiences);
     expect((await target(requestTo(ORIGIN, path, granted), {})).status).toBe(200);
-    const missing = await accessToken(audiences, 'quotes:quotes:read');
+    const missing = await accessToken(audiences, 'payer:affiliations:read');
     expect((await target(requestTo(ORIGIN, path, missing), {})).status).toBe(403);
     const wrong = await accessToken([CALLER_API, `${ORIGIN}/mcp`]);
     expect((await target(requestTo(ORIGIN, path, wrong), {})).status).toBe(401);
@@ -302,7 +302,7 @@ describe("a Service Binding call that forwards the caller's token", () => {
 
   it("admits a token for the caller's API that the called Worker lists, whatever host the URL names", async () => {
     const token = await accessToken(CALLER_API);
-    for (const host of [ORIGIN, 'https://quotes.example.test', PREVIEW_A]) {
+    for (const host of [ORIGIN, 'https://payer.example.test', PREVIEW_A]) {
       expect((await called()(requestTo(host, '/api/v1/notes/count', token), {})).status).toBe(200);
     }
   });
@@ -312,7 +312,7 @@ describe("a Service Binding call that forwards the caller's token", () => {
     expect(
       (await dispatch(requestTo(ORIGIN, '/api/v1/notes/count', await accessToken(CALLER_API)), {})).status
     ).toBe(401);
-    const preview = await accessToken('https://feature-a-quotes.acme.workers.dev/api');
+    const preview = await accessToken('https://feature-a-payer.acme.workers.dev/api');
     expect((await called()(requestTo(ORIGIN, '/api/v1/notes/count', preview), {})).status).toBe(401);
   });
 });

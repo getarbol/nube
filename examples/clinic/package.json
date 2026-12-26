@@ -1,0 +1,19 @@
+{
+  "name": "clinic",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#nube/*": "./.nube/*.ts",
+    "#auth": "./auth.ts",
+    "#lib/*": "./lib/*.ts"
+  },
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "verify": "nube check && tsc && vp build",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@arbol-ai/nube": "workspace:*"
+  }
+}

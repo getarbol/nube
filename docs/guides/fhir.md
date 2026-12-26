@@ -3,6 +3,9 @@
 `@arbol-ai/nube/fhir` is [HL7 FHIR R4](https://hl7.org/fhir/R4/): every resource and datatype, each a schema and a TypeScript type of the same name.
 Take it in, store it and answer it in the same shape.
 
+R4 is the release of FHIR that health systems speak: Colombia's summary of care (RDA), US Core and the International Patient Summary are all written on it. The types are
+those of [`@types/fhir`](https://www.npmjs.com/package/@types/fhir), so a resource goes to and from any other library that uses them.
+
 ```ts
 // routes/v1/patients/$patientId/conditions.post.ts
 import { defineHandler } from '@arbol-ai/nube';
@@ -30,6 +33,33 @@ Three verbs do everything:
 | `define…` | Declares one of your own              | `defineCodeSystem({ $id: 'LabTest', … })`           |
 
 What a source wrote and Nube does not understand is `undefined`, or stays in its own words. It is never guessed.
+
+## Take only what you use
+
+A service that asks a payer whether somebody is covered needs no clinical record. Import the piece it uses, and the Worker carries that piece alone:
+
+| Your service                                   | Import                                              | It adds to the Worker |
+| ---------------------------------------------- | --------------------------------------------------- | --------------------: |
+| Receives a person's document                   | `ColombianDocument`, or `IdentityDocument` for both |            1 KB, 3 KB |
+| Names a service or a diagnosis                 | `Cups`, `Diagnosis`                                 |                  2 KB |
+| Answers a payer's coverage and authorizations  | `Affiliation`, `Authorization`, `payerMapping`      |                 17 KB |
+| Keeps patients                                 | `Patient`                                           |                 17 KB |
+| Keeps patients, conditions, visits and results | The four resources                                  |                 32 KB |
+| Sends Colombia's summary of care               | `AmbulatoryRDA`                                     |                 68 KB |
+
+The whole of FHIR is 590 KB, which no Worker carries unless it uses all of it.
+
+**A few fields of a resource** keep their names, types and descriptions:
+
+```ts
+import { Type } from 'typebox';
+
+const PatientName = Type.Pick(Patient, ['id', 'name', 'birthDate']); // an object with those three
+const { birthDate, gender } = Patient.properties; //                    one field, to place in a schema of yours
+```
+
+**An integration that answers something FHIR has no resource for**, such as a payer's coverage, answers a plain object: [ask a payer](payers.md). It does not have to
+speak FHIR.
 
 ## One, a list, a payer's answer
 
@@ -202,13 +232,13 @@ Keep the resource whole in a JSON column, beside the few columns you search by:
 
 ```ts
 import type { Patient } from '@arbol-ai/nube/fhir';
-import { index, jsonb, primaryKey, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, jsonb, primaryKey, snakeCase, varchar } from 'drizzle-orm/pg-core';
 
 export const patients = snakeCase.table(
   'patients',
   {
     organizationId: varchar({ length: 255 }).notNull(),
-    id: uuid().notNull(),
+    id: varchar({ length: 64 }).notNull(),
     documentType: varchar({ length: 3 }).notNull(),
     documentNumber: varchar({ length: 20 }).notNull(),
     resource: jsonb().$type<Patient>().notNull(),
@@ -224,13 +254,13 @@ export const patients = snakeCase.table(
 );
 ```
 
-A FHIR `id` takes letters, digits, `-` and `.`: write `PatientId.toUuid(id)`. Check what an older version wrote with `readSchema(Patient, row.resource)`.
+The id of the row is the `id` of the resource, [`PatientId.create()`](ids.md#a-fhir-resource). Check what an older version wrote with `readSchema(Patient, row.resource)`.
 
 A date inside a resource is text, because FHIR lets it be a year alone: `1985`. Everywhere else it is [`Temporal`](schemas-and-validation.md#dates).
 
 ## Give one to an agent
 
-`Patient` whole takes about 10,000 tokens. Take the fields you need:
+`Patient` whole takes about 10,000 tokens. Take the fields the agent fills:
 
 ```ts
 input: Type.Pick(Patient, ['name', 'birthDate', 'gender', 'telecom'], { additionalProperties: false }),

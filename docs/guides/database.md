@@ -19,8 +19,8 @@ Hyperdrive and does not support Drizzle with Postgres.js there.
 ## Bind Hyperdrive, one configuration per environment
 
 Each environment has its own Hyperdrive configuration, and each configuration reaches its own Neon branch:
-production's reaches the main branch, the preview's a `preview` branch. A Preview never holds production's
-data.
+production's reaches the main branch, the preview's a `preview` branch. A Preview that must show production's data
+[says so](staging.md#choose-its-data).
 
 ```ts
 // nube.config.ts
@@ -48,7 +48,7 @@ export default defineConfig({
 `Env` types `DATABASE` as `Hyperdrive`. A Hyperdrive id is not a secret: the database's credentials stay in
 the Hyperdrive configuration. If `environments.preview` leaves `DATABASE` out, the build refuses it rather
 than let a Preview reach production: `environments.preview: DATABASE is the shared hyperdrive store, which
-holds production's data. Declare the environment's own DATABASE in environments.preview.env.`
+holds production's data. Declare the environment's own DATABASE in environments.preview.env, …`
 
 ## Declare the schema
 

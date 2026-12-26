@@ -43,7 +43,7 @@ nullability. Distinguish a missing property from a supplied null. Reuse a schema
 the same shape. Mark credentials `secret: true` and exclude them from result projections.
 Health data is HL7 FHIR: a patient, a condition, an encounter or a diagnosis comes from `@arbol-ai/nube/fhir`, and is stored and answered in that
 shape. Never write a second shape for one of them, nor for a country: `PatientRDA.write(patient)` and `AmbulatoryRDA.write(visit)`, of `@arbol-ai/nube/fhir/colombia`, and those of `/fhir/united-states` and `/fhir/international`, say what each asks for from the same record, and `missing` says what to ask the clinic for; for a tool's input, take the few fields it needs with `t.Pick`. An object of your own takes the
-[names](conventions.md#one-name-for-each-thing) that FHIR gives its fields, and those of schema.org where FHIR has none. What a payer's portal says of a person is
+[names](conventions.md#one-name-for-each-thing) that FHIR gives its fields. What a payer's portal says of a person is
 no FHIR: answer `Affiliation` or `List(Authorization)`, from the root, with the table of `payerMapping`: each field by the title it has in the portal. `status` is a code and
 `payerStatus` the payer's word; two words that say different things never share a code. Nothing is `null`: `blankFields` names what the portal leaves blank. A word nobody mapped is `custom` and a field nobody named
 goes in `customFields`: name them in the table, never in another field. Read days with `readDay`, phone numbers with `readPhone`, results with `readObservedValue`, and codes with `Cups.read`; an amount is `quantity(95, 'mg/dL')`. A code of the payer's own is `payerServiceCode`; never derive `serviceCode` from it.
@@ -183,9 +183,9 @@ copy the contract. Delete the file when nobody calls it.
 
 Everything HTTP lives in `routes/`, and the version says which kind a file is:
 
-| | `routes/v1/orders/index.post.ts` | `routes/hooks/payments.post.ts` |
+| | `routes/v1/visits/index.post.ts` | `routes/hooks/lab-results.post.ts` |
 | --- | --- | --- |
-| Address | `POST /api/v1/orders` | `POST /hooks/payments`; `$name` segments below the first are in `context.params` |
+| Address | `POST /api/v1/visits` | `POST /hooks/lab-results`; `$name` segments below the first are in `context.params` |
 | Default export | `defineHandler({ … })` | A function `(request, env, context)` that answers a `Response` |
 | Caller | Verified by Nube before the handler | **Anyone.** Verify it yourself, before anything else |
 | Input and output | Checked against the contract | Whatever the function reads and answers |
@@ -194,7 +194,7 @@ Everything HTTP lives in `routes/`, and the version says which kind a file is:
 Write one outside the version only for a caller that cannot send a token of yours: a provider's webhook, a sign-in
 callback, a landing page. Never put business data there. `defineHandler` outside a version, and a plain function inside
 one, stop the build. The folder is the address, below `/api` too: a webhook a provider already calls at
-`/api/webhooks/payments` stays there as `routes/api/webhooks/payments.post.ts`.
+`/api/webhooks/lab-results` stays there as `routes/api/webhooks/lab-results.post.ts`.
 
 For a webhook, export `webhook({ secret, event, handle })` from `@arbol-ai/nube/webhook`: it verifies the Standard Webhooks
 signature and checks the body against `event` before `handle` runs. For a sender with a signature of its own, give `verify`

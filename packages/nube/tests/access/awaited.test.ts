@@ -5,6 +5,7 @@ import type { AccessCheck, PolicyConfig, PolicyProvider } from '../../src';
 import { definePolicy, defineHandler, nube, standardErrors } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { createTestHandler } from '../../src/testing';
+import { known } from '../ids';
 
 const origin = 'https://projects.example.test';
 type Provider = Required<PolicyProvider<unknown>>;
@@ -57,7 +58,7 @@ it('fails a call that never awaited a decision, and names it in the log without 
   evaluate.mockResolvedValue(false);
   const status = await statusOf((access) => {
     // oxlint-disable-next-line nube/await-access -- the mistake this is about.
-    if (!access.check('edit', 'project', 'project_7')) {
+    if (!access.check('edit', 'project', known.project(7))) {
       throw new Error('Never thrown: a promise is true.');
     }
     move();
@@ -69,28 +70,28 @@ it('fails a call that never awaited a decision, and names it in the log without 
     "access.check('edit', 'project', …) was never awaited, so its answer decided nothing. Write await before it."
   );
   expect(log.join('\n')).toContain('awaited.test.ts');
-  expect(log.join('\n')).not.toContain('project_7');
+  expect(log.join('\n')).not.toContain(known.project(7));
 });
 
 it.each<[string, (access: AccessCheck) => unknown]>([
   [
     'a decision kept and read as it is',
     async (access) => {
-      const canEdit = access.check('edit', 'project', 'project_7');
-      return (await access.check('read', 'project', 'project_7')) && !canEdit;
+      const canEdit = access.check('edit', 'project', known.project(7));
+      return (await access.check('read', 'project', known.project(7))) && !canEdit;
     },
   ],
   [
     'a list filtered by decisions',
     (access) => {
-      ['project_7'].filter((id) => access.check('read', 'project', id));
+      [known.project(7)].filter((id) => access.check('read', 'project', id));
     },
   ],
   [
     'a write',
     (access) => {
       // oxlint-disable-next-line nube/await-access -- the mistake this is about.
-      access.register('project', 'project_7');
+      access.register('project', known.project(7));
     },
   ],
 ])('fails a call that never awaited %s', async (_name, useAccess) => {
@@ -101,21 +102,27 @@ it.each<[string, (access: AccessCheck) => unknown]>([
   [
     'awaited later',
     async (access) => {
-      const canEdit = access.check('edit', 'project', 'project_7');
-      await access.check('read', 'project', 'project_7');
+      const canEdit = access.check('edit', 'project', known.project(7));
+      await access.check('read', 'project', known.project(7));
       return await canEdit;
     },
   ],
-  ['returned', (access) => access.check('edit', 'project', 'project_7')],
+  ['returned', (access) => access.check('edit', 'project', known.project(7))],
   [
     'awaited together',
     async (access) => {
-      await Promise.all([access.register('project', 'project_7'), access.register('project', 'project_8')]);
+      await Promise.all([
+        access.register('project', known.project(7)),
+        access.register('project', known.project(8)),
+      ]);
     },
   ],
-  ['followed', (access) => access.register('project', 'project_7').catch(() => {})],
-  ['followed to its end', (access) => access.register('project', 'project_7').finally(() => {})],
-  ['left to end after the answer', (access) => background.waitUntil(access.register('project', 'project_7'))],
+  ['followed', (access) => access.register('project', known.project(7)).catch(() => {})],
+  ['followed to its end', (access) => access.register('project', known.project(7)).finally(() => {})],
+  [
+    'left to end after the answer',
+    (access) => background.waitUntil(access.register('project', known.project(7))),
+  ],
 ])('takes an answer %s', async (_name, useAccess) => {
   expect(await statusOf(useAccess)).toBe(200);
   expect(logged).not.toHaveBeenCalled();
@@ -123,7 +130,7 @@ it.each<[string, (access: AccessCheck) => unknown]>([
 
 it('answers the failure of a handler that stopped before it needed the decision', async () => {
   const status = await statusOf((access, stop) => {
-    const canEdit = access.check('edit', 'project', 'project_7');
+    const canEdit = access.check('edit', 'project', known.project(7));
     stop();
     return canEdit;
   });

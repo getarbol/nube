@@ -113,7 +113,7 @@ const jsonOf = (body: Uint8Array): unknown => {
  * // routes/hooks/notes.post.ts
  * export default webhook({
  *   secret: (env) => env.NOTES_WEBHOOK_SECRET,
- *   event: t.Object({ type: t.String(), noteId: t.String() }),
+ *   event: t.Object({ type: t.String(), noteId: NoteId.schema }),
  *   async handle({ event, id }, env) {
  *     await acceptDelivery(env, id, event);
  *     return new Response(null, { status: 204 });

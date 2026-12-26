@@ -22,22 +22,24 @@ import type {
   Procedure,
   RiskAssessment,
   ServiceRequest,
-} from '../r4/index';
+} from 'fhir/r4';
+
 import { defineDocument } from './document';
 import type { DocumentGuide } from './document';
 import { defineExtension } from './extension';
 import type { ExtensionProfile } from './extension';
 import { defineProfile } from './profile';
 import type { Profile } from './profile';
-import type { Codes } from './rules';
+import type { Codes, ElementRule } from './rules';
 
 /** What the guide names in another way than HL7 and WHO do. */
 const renames = {
   'http://id.who.int/icd/release/11/mms': 'http://hl7.org/fhir/sid/icd-11',
-  'http://hl7.org/fhir/StructureDefinition/humanname-fathers-family':
-    'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionFathersFamilyName',
-  'http://hl7.org/fhir/StructureDefinition/humanname-mothers-family':
-    'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMothersFamilyName',
+  'http://hl7.org/fhir/StructureDefinition/humanname-fathers-family': 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionFathersFamilyName',
+  'http://hl7.org/fhir/StructureDefinition/humanname-mothers-family': 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMothersFamilyName',
+};
+const valueCodingRule: ElementRule = {
+  parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ISO31661' }, version: { max: 0 }, code: { min: 1 }, userSelected: { max: 0 } },
 };
 /** The extension `ExtensionPatientNationality`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientNationality. */
 export const ExtensionPatientNationality: ExtensionProfile = defineExtension({
@@ -45,14 +47,7 @@ export const ExtensionPatientNationality: ExtensionProfile = defineExtension({
     extension: { list: true, max: 0 },
     url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientNationality' },
     'value[x]': { min: 1 },
-    valueCoding: {
-      parts: {
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ISO31661' },
-        version: { max: 0 },
-        code: { min: 1 },
-        userSelected: { max: 0 },
-      },
-    },
+    valueCoding: valueCodingRule,
   },
 });
 /** The extension `ExtensionBirthPlace`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionBirthPlace. */
@@ -108,10 +103,7 @@ export const ExtensionPatientEthnicity: ExtensionProfile = defineExtension({
 export const ExtensionPatientEthnicCommunity: ExtensionProfile = defineExtension({
   parts: {
     extension: { list: true, max: 0 },
-    url: {
-      min: 1,
-      only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientEthnicCommunity',
-    },
+    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientEthnicCommunity' },
     'value[x]': { min: 1 },
   },
 });
@@ -134,10 +126,7 @@ export const ExtensionPatientDisability: ExtensionProfile = defineExtension({
     valueCoding: {
       codes: codesColombianDisabilityClassificationCodes,
       parts: {
-        system: {
-          min: 1,
-          only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDisabilityClassification',
-        },
+        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDisabilityClassification' },
         version: { max: 0 },
         code: { min: 1 },
         display: { min: 1 },
@@ -157,10 +146,7 @@ const codesColombianGenderIdentityCodes: Codes = [
 export const ExtensionPatientGenderIdentity: ExtensionProfile = defineExtension({
   parts: {
     extension: { list: true, max: 0 },
-    url: {
-      min: 1,
-      only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientGenderIdentity',
-    },
+    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientGenderIdentity' },
     'value[x]': { min: 1 },
     valueCoding: {
       codes: codesColombianGenderIdentityCodes,
@@ -195,11 +181,7 @@ const codesColombianPersonIdentifierCodes: Codes = [
 ];
 /** The extension `ExtensionFathersFamilyName`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionFathersFamilyName. */
 export const ExtensionFathersFamilyName: ExtensionProfile = defineExtension({
-  parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionFathersFamilyName' },
-    'value[x]': { min: 1 },
-  },
+  parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionFathersFamilyName' }, 'value[x]': { min: 1 } },
 });
 /** The extension `ExtensionMothersFamilyName`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMothersFamilyName. */
 export const ExtensionMothersFamilyName: ExtensionProfile = defineExtension({
@@ -235,11 +217,7 @@ export const ExtensionBiologicalGender: ExtensionProfile = defineExtension({
 });
 /** The extension `ExtensionBirthTime`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionBirthTime. */
 export const ExtensionBirthTime: ExtensionProfile = defineExtension({
-  parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionBirthTime' },
-    'value[x]': { min: 1 },
-  },
+  parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionBirthTime' }, 'value[x]': { min: 1 } },
 });
 const codesColombianResidenceZoneCodes: Codes = [
   ['01', 'Urbana'],
@@ -264,23 +242,14 @@ export const ExtensionResidenceZone: ExtensionProfile = defineExtension({
     },
   },
 });
+const systemRule: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/DIVIPOLA' };
 /** The extension `ExtensionDivipolaMunicipality`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDivipolaMunicipality. */
 export const ExtensionDivipolaMunicipality: ExtensionProfile = defineExtension({
   parts: {
     extension: { list: true, max: 0 },
-    url: {
-      min: 1,
-      only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDivipolaMunicipality',
-    },
+    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDivipolaMunicipality' },
     'value[x]': { min: 1 },
-    valueCoding: {
-      parts: {
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/DIVIPOLA' },
-        version: { max: 0 },
-        code: { min: 1 },
-        userSelected: { max: 0 },
-      },
-    },
+    valueCoding: { parts: { system: systemRule, version: { max: 0 }, code: { min: 1 }, userSelected: { max: 0 } } },
   },
 });
 /** The extension `ExtensionCountryCode`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionCountryCode. */
@@ -289,14 +258,7 @@ export const ExtensionCountryCode: ExtensionProfile = defineExtension({
     extension: { list: true, max: 0 },
     url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionCountryCode' },
     'value[x]': { min: 1 },
-    valueCoding: {
-      parts: {
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ISO31661' },
-        version: { max: 0 },
-        code: { min: 1 },
-        userSelected: { max: 0 },
-      },
-    },
+    valueCoding: valueCodingRule,
   },
 });
 const codesColombianOrganizationIdentifierCodes: Codes = [
@@ -364,15 +326,7 @@ export const ExtensionDivipolaDepartment: ExtensionProfile = defineExtension({
     extension: { list: true, max: 0 },
     url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDivipolaDepartment' },
     'value[x]': { min: 1 },
-    valueCoding: {
-      codes: codesDIVIPOLAdepartments,
-      parts: {
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/DIVIPOLA' },
-        version: { max: 0 },
-        code: { min: 1 },
-        userSelected: { max: 0 },
-      },
-    },
+    valueCoding: { codes: codesDIVIPOLAdepartments, parts: { system: systemRule, version: { max: 0 }, code: { min: 1 }, userSelected: { max: 0 } } },
   },
 });
 const codesTipoAlergiaCodigos: Codes = [
@@ -389,6 +343,9 @@ const codesColombianHealthTechnologyMedicationCodes: Codes = [
   ['04', 'Preparación magistral'],
   ['05', 'Medicamento UNIRS'],
 ];
+const cityRule: ElementRule = { parts: { extension: { list: true, slices: { ExtensionDivipolaMunicipality: { from: ExtensionDivipolaMunicipality, max: 1 } } } } };
+const stateRule: ElementRule = { parts: { extension: { list: true, slices: { ExtensionDivipolaDepartment: { from: ExtensionDivipolaDepartment, max: 1 } } } } };
+const countryRule: ElementRule = { parts: { extension: { list: true, min: 1, slices: { ExtensionCountryCode: { from: ExtensionCountryCode, min: 1, max: 1 } } } } };
 /** The extension `ExtensionAddress`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionAddress. */
 export const ExtensionAddress: ExtensionProfile = defineExtension({
   parts: {
@@ -400,33 +357,11 @@ export const ExtensionAddress: ExtensionProfile = defineExtension({
         use: { max: 0 },
         type: { max: 0 },
         line: { list: true, max: 0 },
-        _city: {
-          parts: {
-            extension: {
-              list: true,
-              slices: { ExtensionDivipolaMunicipality: { from: ExtensionDivipolaMunicipality, max: 1 } },
-            },
-          },
-        },
+        _city: cityRule,
         district: { max: 0 },
-        _state: {
-          parts: {
-            extension: {
-              list: true,
-              slices: { ExtensionDivipolaDepartment: { from: ExtensionDivipolaDepartment, max: 1 } },
-            },
-          },
-        },
+        _state: stateRule,
         postalCode: { max: 0 },
-        _country: {
-          parts: {
-            extension: {
-              list: true,
-              min: 1,
-              slices: { ExtensionCountryCode: { from: ExtensionCountryCode, min: 1, max: 1 } },
-            },
-          },
-        },
+        _country: countryRule,
         period: { max: 0 },
       },
     },
@@ -438,9 +373,7 @@ export const ExtensionTelecomPhone: ExtensionProfile = defineExtension({
     extension: { list: true, max: 0 },
     url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionTelecomPhone' },
     'value[x]': { min: 1 },
-    valueContactPoint: {
-      parts: { system: { min: 1, only: 'phone' }, value: { min: 1 }, rank: { max: 0 }, period: { max: 0 } },
-    },
+    valueContactPoint: { parts: { system: { min: 1, only: 'phone' }, value: { min: 1 }, rank: { max: 0 }, period: { max: 0 } } },
   },
 });
 const codesRIPSFinalidadConsultaVersion2Codigos: Codes = [
@@ -545,10 +478,7 @@ const codesMipresDoseFormCodes: Codes = [
 export const ExtensionMedicationDispenseQuantity: ExtensionProfile = defineExtension({
   parts: {
     extension: { list: true, max: 0 },
-    url: {
-      min: 1,
-      only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMedicationDispenseQuantity',
-    },
+    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMedicationDispenseQuantity' },
     'value[x]': { min: 1 },
     valueQuantity: {
       parts: {
@@ -639,100 +569,20 @@ export const ExtensionContentSignatureRDA: ExtensionProfile = defineExtension({
             },
           },
         },
-        GlobalValidationSuccess: {
-          max: 1,
-          parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'GlobalValidationSuccess' },
-            'value[x]': { min: 1 },
-          },
-        },
-        DigitalRecordItemUuid: {
-          max: 1,
-          parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'DigitalRecordItemUuid' },
-            'value[x]': { min: 1 },
-          },
-        },
-        RegistrationDate: {
-          max: 1,
-          parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'RegistrationDate' },
-            'value[x]': { min: 1 },
-          },
-        },
-        ValidationSuccess: {
-          max: 1,
-          parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'ValidationSuccess' },
-            'value[x]': { min: 1 },
-          },
-        },
-        IntegrityValidation: {
-          max: 1,
-          parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'IntegrityValidation' },
-            'value[x]': { min: 1 },
-          },
-        },
-        ExpirationDateValidation: {
-          max: 1,
-          parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'ExpirationDateValidation' },
-            'value[x]': { min: 1 },
-          },
-        },
-        TrustValidation: {
-          max: 1,
-          parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'TrustValidation' },
-            'value[x]': { min: 1 },
-          },
-        },
-        CRLRevocationValidation: {
-          max: 1,
-          parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'CRLRevocationValidation' },
-            'value[x]': { min: 1 },
-          },
-        },
-        ResponsePropertiesListName: {
-          max: 1,
-          parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'ResponsePropertiesListName' },
-            'value[x]': { min: 1 },
-          },
-        },
-        ResponsePropertiesListValue: {
-          max: 1,
-          parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'ResponsePropertiesListValue' },
-            'value[x]': { min: 1 },
-          },
-        },
-        ErrorMessage: {
-          max: 1,
-          parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'ErrorMessage' },
-            'value[x]': { min: 1 },
-          },
-        },
+        GlobalValidationSuccess: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'GlobalValidationSuccess' }, 'value[x]': { min: 1 } } },
+        DigitalRecordItemUuid: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'DigitalRecordItemUuid' }, 'value[x]': { min: 1 } } },
+        RegistrationDate: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'RegistrationDate' }, 'value[x]': { min: 1 } } },
+        ValidationSuccess: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'ValidationSuccess' }, 'value[x]': { min: 1 } } },
+        IntegrityValidation: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'IntegrityValidation' }, 'value[x]': { min: 1 } } },
+        ExpirationDateValidation: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'ExpirationDateValidation' }, 'value[x]': { min: 1 } } },
+        TrustValidation: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'TrustValidation' }, 'value[x]': { min: 1 } } },
+        CRLRevocationValidation: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'CRLRevocationValidation' }, 'value[x]': { min: 1 } } },
+        ResponsePropertiesListName: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'ResponsePropertiesListName' }, 'value[x]': { min: 1 } } },
+        ResponsePropertiesListValue: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'ResponsePropertiesListValue' }, 'value[x]': { min: 1 } } },
+        ErrorMessage: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'ErrorMessage' }, 'value[x]': { min: 1 } } },
       },
     },
-    url: {
-      min: 1,
-      only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionContentSignatureRDA',
-    },
+    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionContentSignatureRDA' },
     'value[x]': { max: 0 },
   },
 });
@@ -746,6 +596,7 @@ const codesCondicionyDestinoUsuarioEgresoCodigos: Codes = [
   ['07', 'DERIVADO A SERVICIO SOCIAL'],
   ['08', 'PACIENTE CONTINUA EN EL SERVICIO (CORTE FACTURACION)'],
 ];
+const systemRule2: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CondicionyDestinoUsuarioEgreso' };
 /** The extension `ExtensionDischargeDisposition`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDischargeDisposition. */
 export const ExtensionDischargeDisposition: ExtensionProfile = defineExtension({
   parts: {
@@ -762,16 +613,7 @@ export const ExtensionDischargeDisposition: ExtensionProfile = defineExtension({
             'value[x]': { min: 1 },
             valueCoding: {
               codes: codesCondicionyDestinoUsuarioEgresoCodigos,
-              parts: {
-                system: {
-                  min: 1,
-                  only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CondicionyDestinoUsuarioEgreso',
-                },
-                version: { max: 0 },
-                code: { min: 1 },
-                display: { min: 1 },
-                userSelected: { max: 0 },
-              },
+              parts: { system: systemRule2, version: { max: 0 }, code: { min: 1 }, display: { min: 1 }, userSelected: { max: 0 } },
             },
           },
         },
@@ -781,18 +623,12 @@ export const ExtensionDischargeDisposition: ExtensionProfile = defineExtension({
             extension: { list: true, max: 0 },
             url: { min: 1, only: 'ReferenceOrganization' },
             'value[x]': { min: 1 },
-            valueReference: {
-              targets: ['CareDeliveryOrganizationRDA', 'CareDeliveryLocationRDA'],
-              parts: { identifier: { max: 0 }, display: { max: 0 } },
-            },
+            valueReference: { targets: ['CareDeliveryOrganizationRDA', 'CareDeliveryLocationRDA'], parts: { identifier: { max: 0 }, display: { max: 0 } } },
           },
         },
       },
     },
-    url: {
-      min: 1,
-      only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDischargeDisposition',
-    },
+    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDischargeDisposition' },
     'value[x]': { max: 0 },
   },
 });
@@ -841,10 +677,7 @@ const codesRIPSCausaExternaVersion2Codigos: Codes = [
   ['33', 'SOSPECHA DE NEGLIGENCIA Y ABANDONO'],
   ['34', 'IVE RELACIONADO CON PELIGRO A LA SALUD O VIDA DE LA MUJER'],
   ['35', 'IVE POR MALFORMACION CONGENITA INCOMPATIBLE CON LA VIDA'],
-  [
-    '36',
-    'IVE POR VIOLENCIA SEXUAL, INCESTO O POR INSEMINACION ARTIFICIAL O TRANSFERENCIA DE OVULO FECUNDADO NO CONSENTIDA',
-  ],
+  ['36', 'IVE POR VIOLENCIA SEXUAL, INCESTO O POR INSEMINACION ARTIFICIAL O TRANSFERENCIA DE OVULO FECUNDADO NO CONSENTIDA'],
   ['37', 'EVENTO ADVERSO EN SALUD'],
   ['38', 'ENFERMEDAD GENERAL'],
   ['39', 'ENFERMEDAD LABORAL'],
@@ -857,10 +690,7 @@ const codesRIPSCausaExternaVersion2Codigos: Codes = [
   ['46', 'ACCIDENTE DE ARTEFACTO EXPLOSIVO IMPROVISADO - AEI'],
   ['47', 'ACCIDENTE DE MUNICION SIN EXPLOTAR - MUSE'],
   ['48', 'OTRA VICTIMA DE CONFLICTO ARMADO COLOMBIANO'],
-  [
-    '49',
-    'IVE POR DECISION O MANIFESTACION DE VOLUNTAD DE LA PERSONA GESTANTE HASTA LA SEMANA 24 DE GESTACION',
-  ],
+  ['49', 'IVE POR DECISION O MANIFESTACION DE VOLUNTAD DE LA PERSONA GESTANTE HASTA LA SEMANA 24 DE GESTACION'],
 ];
 const codesRIPSTipoDiagnosticoPrincipalVersion2Codigos: Codes = [
   ['01', 'Impresión Diagnóstica'],
@@ -877,10 +707,7 @@ export const ExtensionDiagnosisType: ExtensionProfile = defineExtension({
     valueCoding: {
       codes: codesRIPSTipoDiagnosticoPrincipalVersion2Codigos,
       parts: {
-        system: {
-          min: 1,
-          only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSTipoDiagnosticoPrincipalVersion2',
-        },
+        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSTipoDiagnosticoPrincipalVersion2' },
         version: { max: 0 },
         code: { min: 1 },
         display: { min: 1 },
@@ -904,21 +731,14 @@ const codesClaseTriageCodigos: Codes = [
   ['04', 'Triage IV'],
   ['05', 'Triage V'],
 ];
+const systemRule3: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/UMM' };
 /** The extension `ExtensionMedicationQuantity`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMedicationQuantity. */
 export const ExtensionMedicationQuantity: ExtensionProfile = defineExtension({
   parts: {
     extension: { list: true, max: 0 },
     url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMedicationQuantity' },
     'value[x]': { min: 1 },
-    valueQuantity: {
-      parts: {
-        value: { min: 1 },
-        comparator: { max: 0 },
-        unit: { min: 1 },
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/UMM' },
-        code: { min: 1 },
-      },
-    },
+    valueQuantity: { parts: { value: { min: 1 }, comparator: { max: 0 }, unit: { min: 1 }, system: systemRule3, code: { min: 1 } } },
   },
 });
 /** The extension `ExtensionDoseQuantity`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDoseQuantity. */
@@ -988,18 +808,12 @@ const codesColombianDischargeDeceasedStatusCodes: Codes = [
 export const ExtensionDischargeDeceasedStatus: ExtensionProfile = defineExtension({
   parts: {
     extension: { list: true, max: 0 },
-    url: {
-      min: 1,
-      only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDischargeDeceasedStatus',
-    },
+    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDischargeDeceasedStatus' },
     'value[x]': { min: 1 },
     valueCoding: {
       codes: codesColombianDischargeDeceasedStatusCodes,
       parts: {
-        system: {
-          min: 1,
-          only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDischargeDeceasedStatus',
-        },
+        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDischargeDeceasedStatus' },
         version: { max: 0 },
         code: { min: 1 },
         display: { min: 1 },
@@ -1064,6 +878,105 @@ const codesParentescoAntecedenteCodigos: Codes = [
   ['03', 'Tíos'],
   ['04', 'Abuelos'],
 ];
+const subjectRule: ElementRule = { min: 1, targets: ['PatientRDA'], parts: { reference: { min: 1 } } };
+const authorRule: ElementRule = { list: true, min: 1, max: 1, targets: ['CareDeliveryOrganizationRDA', 'PractitionerRDA'] };
+const attesterRule: ElementRule = { list: true, max: 1, parts: { mode: { min: 1, only: 'legal' }, party: { targets: ['CareDeliveryOrganizationRDA', 'PractitionerRDA'] } } };
+const relatesToRule: ElementRule = {
+  list: true,
+  max: 1,
+  parts: { code: { min: 1, only: 'appends' }, 'target[x]': { min: 1, types: ['Reference'] }, targetReference: { targets: ['CompositionPatientStatementRDA'] } },
+};
+const authorRule2: ElementRule = { list: true, targets: ['Practitioner', 'PractitionerRole', 'Device', 'Patient', 'RelatedPerson', 'Organization'] };
+const codeRule: ElementRule = { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '48768-6', display: 'Payment sources Document' }] } };
+const emptyReasonRule: ElementRule = {
+  parts: {
+    coding: {
+      list: true,
+      parts: { system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' }, code: { min: 1, only: 'nilknown' }, display: { min: 1, only: 'Nil Known' } },
+    },
+  },
+};
+const sectionHistoryOfOccupationRule: ElementRule = {
+  min: 1,
+  max: 1,
+  parts: {
+    author: authorRule2,
+    title: { only: 'Otros datos demográficos' },
+    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '74208-0', display: 'Demographic information + History of occupation Document' }] } },
+    entry: { list: true, max: 1, targets: ['PatientOccupationAtEncounterRDA'] },
+    emptyReason: emptyReasonRule,
+  },
+};
+const titleRule: ElementRule = { min: 1, only: 'Datos incapacidad (SIPE – Sistema de Incapacidades y Prestaciones Economicas)' };
+const sectionAttendanceAllowanceRule: ElementRule = {
+  min: 1,
+  max: 1,
+  parts: {
+    author: authorRule2,
+    title: titleRule,
+    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '105583-9', display: 'Worker Sick leave form' }] } },
+    entry: { list: true, max: 1, targets: ['AttendanceAllowanceRDA'] },
+    emptyReason: emptyReasonRule,
+  },
+};
+const codeRule2: ElementRule = { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '10160-0', display: 'History of Medication use Narrative' }] } };
+const titleRule2: ElementRule = { min: 1, only: 'Historial de alergias, intolerancias y reacciones adversas' };
+const codeRule3: ElementRule = { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '48765-2', display: 'Allergies and adverse reactions Document' }] } };
+const sectionAllergiesRule: ElementRule = {
+  min: 1,
+  max: 1,
+  parts: { author: authorRule2, title: titleRule2, code: codeRule3, entry: { list: true, targets: ['AllergyIntoleranceRDA'] }, emptyReason: emptyReasonRule },
+};
+const titleRule3: ElementRule = { min: 1, only: 'Historial de diagnósticos de problemas de salud' };
+const codeRule4: ElementRule = { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '11450-4', display: 'Problem list - Reported' }] } };
+const sectionProblemsRule: ElementRule = {
+  min: 1,
+  max: 1,
+  parts: { author: authorRule2, title: titleRule3, code: codeRule4, entry: { list: true, min: 1, targets: ['ConditionRDA'] }, emptyReason: emptyReasonRule },
+};
+const sectionRiskFactorsRule: ElementRule = {
+  min: 1,
+  max: 1,
+  parts: {
+    author: authorRule2,
+    title: { min: 1, only: 'Factores de riesgo' },
+    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '75492-9', display: 'Risk assessment and screening note' }] } },
+    entry: { list: true, targets: ['RiskFactorRDA'] },
+    emptyReason: emptyReasonRule,
+  },
+};
+const sectionServiceRequestsRule: ElementRule = {
+  min: 1,
+  max: 1,
+  parts: {
+    author: authorRule2,
+    title: { min: 1, only: 'Órdenes, prescripciones o solicitudes de servicio' },
+    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '61146-1', display: 'Orders for services Document' }] } },
+    entry: { list: true, slices: { serviceRequest: { targets: ['ServiceRequestRDA'] }, OtherTechnologyServiceRequest: { targets: ['OtherTechnologyServiceRequestRDA'] } } },
+    emptyReason: emptyReasonRule,
+  },
+};
+const sectionClarificationNotesRule: ElementRule = {
+  max: 1,
+  parts: {
+    author: authorRule2,
+    title: { min: 1, only: 'Notas aclaratorias' },
+    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '34109-9', display: 'Note' }] } },
+    entry: { list: true, min: 1, targets: ['ObservationClarificationNoteRDA'] },
+  },
+};
+const codeRule5: ElementRule = { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '55107-7', display: 'Addendum Document' }] } };
+const sectionAddendumDocumentsRule: ElementRule = {
+  min: 1,
+  max: 1,
+  parts: {
+    author: authorRule2,
+    title: { min: 1, only: 'Documentos de soporte' },
+    code: codeRule5,
+    entry: { list: true, min: 1, max: 1, targets: ['DocumentReferenceEPIRDA'] },
+    emptyReason: { max: 0 },
+  },
+};
 /** `Composition` as `CompositionAmbulatoryRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/CompositionAmbulatoryRDA. */
 export const CompositionAmbulatoryRDA: Profile<Composition> = defineProfile({
   name: 'CompositionAmbulatoryRDA',
@@ -1075,447 +988,67 @@ export const CompositionAmbulatoryRDA: Profile<Composition> = defineProfile({
     status: { min: 1, modifies: true },
     type: {
       min: 1,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { min: 1, only: 'http://loinc.org' },
-            code: { min: 1, only: '51845-6' },
-            display: { only: 'Outpatient Consult note' },
-          },
-        },
-      },
+      parts: { coding: { list: true, parts: { system: { min: 1, only: 'http://loinc.org' }, code: { min: 1, only: '51845-6' }, display: { only: 'Outpatient Consult note' } } } },
     },
-    subject: { min: 1, targets: ['PatientRDA'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     encounter: { min: 1, targets: ['EncounterAmbulatoryRDA'], parts: { reference: { min: 1 } } },
     date: { min: 1 },
-    author: { list: true, min: 1, max: 1, targets: ['CareDeliveryOrganizationRDA', 'PractitionerRDA'] },
+    author: authorRule,
     title: { min: 1 },
     confidentiality: { only: 'N' },
-    attester: {
-      list: true,
-      max: 1,
-      parts: {
-        mode: { min: 1, only: 'legal' },
-        party: { targets: ['CareDeliveryOrganizationRDA', 'PractitionerRDA'] },
-      },
-    },
+    attester: attesterRule,
     custodian: { min: 1, targets: ['CareDeliveryOrganizationRDA'] },
-    relatesTo: {
-      list: true,
-      max: 1,
-      parts: {
-        code: { min: 1, only: 'appends' },
-        'target[x]': { min: 1, types: ['Reference'] },
-        targetReference: { targets: ['CompositionPatientStatementRDA'] },
-      },
-    },
+    relatesTo: relatesToRule,
     section: {
       list: true,
       min: 9,
       max: 10,
       closed: true,
-      parts: {
-        author: {
-          list: true,
-          targets: ['Practitioner', 'PractitionerRole', 'Device', 'Patient', 'RelatedPerson', 'Organization'],
-        },
-      },
+      parts: { author: authorRule2 },
       slices: {
         sectionPayers: {
           min: 1,
           max: 1,
           parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: {
-              min: 1,
-              only: 'Entidad(es) responsable(s) por el plan de beneficios en salud (consulta)',
-            },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  { system: 'http://loinc.org', code: '48768-6', display: 'Payment sources Document' },
-                ],
-              },
-            },
-            entry: {
-              list: true,
-              slices: {
-                EAPBPayer: { targets: ['HealthBenefitPlanAdminOrganizationRDA'] },
-                privatePayer: { max: 1, targets: ['PatientRDA'] },
-              },
-            },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
+            author: authorRule2,
+            title: { min: 1, only: 'Entidad(es) responsable(s) por el plan de beneficios en salud (consulta)' },
+            code: codeRule,
+            entry: { list: true, slices: { EAPBPayer: { targets: ['HealthBenefitPlanAdminOrganizationRDA'] }, privatePayer: { max: 1, targets: ['PatientRDA'] } } },
+            emptyReason: emptyReasonRule,
           },
         },
-        sectionHistoryOfOccupation: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { only: 'Otros datos demográficos' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '74208-0',
-                    display: 'Demographic information + History of occupation Document',
-                  },
-                ],
-              },
-            },
-            entry: { list: true, max: 1, targets: ['PatientOccupationAtEncounterRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionAttendanceAllowance: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: {
-              min: 1,
-              only: 'Datos incapacidad (SIPE – Sistema de Incapacidades y Prestaciones Economicas)',
-            },
-            code: {
-              min: 1,
-              only: {
-                coding: [{ system: 'http://loinc.org', code: '105583-9', display: 'Worker Sick leave form' }],
-              },
-            },
-            entry: { list: true, max: 1, targets: ['AttendanceAllowanceRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
+        sectionHistoryOfOccupation: sectionHistoryOfOccupationRule,
+        sectionAttendanceAllowance: sectionAttendanceAllowanceRule,
         sectionMedications: {
           min: 1,
           max: 1,
           parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule2,
             title: { min: 1, only: 'Historial de medicamentos' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '10160-0',
-                    display: 'History of Medication use Narrative',
-                  },
-                ],
-              },
-            },
+            code: codeRule2,
             entry: { list: true, slices: { medicationRequest: { targets: ['MedicationRequestRDA'] } } },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
+            emptyReason: emptyReasonRule,
           },
         },
-        sectionAllergies: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Historial de alergias, intolerancias y reacciones adversas' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '48765-2',
-                    display: 'Allergies and adverse reactions Document',
-                  },
-                ],
-              },
-            },
-            entry: { list: true, targets: ['AllergyIntoleranceRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionProblems: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Historial de diagnósticos de problemas de salud' },
-            code: {
-              min: 1,
-              only: {
-                coding: [{ system: 'http://loinc.org', code: '11450-4', display: 'Problem list - Reported' }],
-              },
-            },
-            entry: { list: true, min: 1, targets: ['ConditionRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionRiskFactors: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Factores de riesgo' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '75492-9',
-                    display: 'Risk assessment and screening note',
-                  },
-                ],
-              },
-            },
-            entry: { list: true, targets: ['RiskFactorRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionServiceRequests: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Órdenes, prescripciones o solicitudes de servicio' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  { system: 'http://loinc.org', code: '61146-1', display: 'Orders for services Document' },
-                ],
-              },
-            },
-            entry: {
-              list: true,
-              slices: {
-                serviceRequest: { targets: ['ServiceRequestRDA'] },
-                OtherTechnologyServiceRequest: { targets: ['OtherTechnologyServiceRequestRDA'] },
-              },
-            },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionClarificationNotes: {
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Notas aclaratorias' },
-            code: {
-              min: 1,
-              only: { coding: [{ system: 'http://loinc.org', code: '34109-9', display: 'Note' }] },
-            },
-            entry: { list: true, min: 1, targets: ['ObservationClarificationNoteRDA'] },
-          },
-        },
-        sectionAddendumDocuments: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Documentos de soporte' },
-            code: {
-              min: 1,
-              only: {
-                coding: [{ system: 'http://loinc.org', code: '55107-7', display: 'Addendum Document' }],
-              },
-            },
-            entry: { list: true, min: 1, max: 1, targets: ['DocumentReferenceEPIRDA'] },
-            emptyReason: { max: 0 },
-          },
-        },
+        sectionAllergies: sectionAllergiesRule,
+        sectionProblems: sectionProblemsRule,
+        sectionRiskFactors: sectionRiskFactorsRule,
+        sectionServiceRequests: sectionServiceRequestsRule,
+        sectionClarificationNotes: sectionClarificationNotesRule,
+        sectionAddendumDocuments: sectionAddendumDocumentsRule,
       },
     },
   },
 });
+const systemRule4: ElementRule = { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v2-0203' };
+const InternationalCodeRule: ElementRule = { min: 1, max: 1, parts: { system: systemRule4, code: { min: 1, only: 'PN' }, display: { min: 1, only: 'Person number' } } };
+const ColombianCodeRule: ElementRule = {
+  min: 1,
+  max: 1,
+  codes: codesColombianPersonIdentifierCodes,
+  parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianPersonIdentifier' }, code: { min: 1 }, display: { min: 1 } },
+};
+const systemRule5: ElementRule = { only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/RNEC' };
 /** `Patient` as `PatientRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/PatientRDA. */
 export const PatientRDA: Profile<Patient> = defineProfile({
   name: 'PatientRDA',
@@ -1547,40 +1080,9 @@ export const PatientRDA: Profile<Patient> = defineProfile({
             use: { min: 1, only: 'official' },
             type: {
               min: 1,
-              parts: {
-                coding: {
-                  list: true,
-                  min: 2,
-                  max: 2,
-                  closed: true,
-                  slices: {
-                    InternationalCode: {
-                      min: 1,
-                      max: 1,
-                      parts: {
-                        system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v2-0203' },
-                        code: { min: 1, only: 'PN' },
-                        display: { min: 1, only: 'Person number' },
-                      },
-                    },
-                    ColombianCode: {
-                      min: 1,
-                      max: 1,
-                      codes: codesColombianPersonIdentifierCodes,
-                      parts: {
-                        system: {
-                          min: 1,
-                          only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianPersonIdentifier',
-                        },
-                        code: { min: 1 },
-                        display: { min: 1 },
-                      },
-                    },
-                  },
-                },
-              },
+              parts: { coding: { list: true, min: 2, max: 2, closed: true, slices: { InternationalCode: InternationalCodeRule, ColombianCode: ColombianCodeRule } } },
             },
-            system: { only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/RNEC' },
+            system: systemRule5,
             value: { min: 1 },
           },
         },
@@ -1603,10 +1105,7 @@ export const PatientRDA: Profile<Patient> = defineProfile({
               parts: {
                 extension: {
                   list: true,
-                  slices: {
-                    FathersFamilyName: { from: ExtensionFathersFamilyName, max: 1 },
-                    MothersFamilyName: { from: ExtensionMothersFamilyName, max: 1 },
-                  },
+                  slices: { FathersFamilyName: { from: ExtensionFathersFamilyName, max: 1 }, MothersFamilyName: { from: ExtensionMothersFamilyName, max: 1 } },
                 },
               },
             },
@@ -1629,21 +1128,9 @@ export const PatientRDA: Profile<Patient> = defineProfile({
       },
     },
     telecom: { list: true, max: 0 },
-    _gender: {
-      parts: {
-        extension: {
-          list: true,
-          min: 1,
-          slices: { ExtensionBiologicalGender: { from: ExtensionBiologicalGender, min: 1, max: 1 } },
-        },
-      },
-    },
+    _gender: { parts: { extension: { list: true, min: 1, slices: { ExtensionBiologicalGender: { from: ExtensionBiologicalGender, min: 1, max: 1 } } } } },
     birthDate: { min: 1 },
-    _birthDate: {
-      parts: {
-        extension: { list: true, slices: { ExtensionBirthTime: { from: ExtensionBirthTime, max: 1 } } },
-      },
-    },
+    _birthDate: { parts: { extension: { list: true, slices: { ExtensionBirthTime: { from: ExtensionBirthTime, max: 1 } } } } },
     address: {
       list: true,
       min: 1,
@@ -1654,37 +1141,18 @@ export const PatientRDA: Profile<Patient> = defineProfile({
           max: 1,
           parts: {
             id: { min: 1, only: 'HomeAddress-0' },
-            extension: {
-              list: true,
-              min: 1,
-              slices: { ExtensionResidenceZone: { from: ExtensionResidenceZone, min: 1, max: 1 } },
-            },
+            extension: { list: true, min: 1, slices: { ExtensionResidenceZone: { from: ExtensionResidenceZone, min: 1, max: 1 } } },
             use: { min: 1, only: 'home' },
             type: { min: 1, only: 'physical' },
             text: { max: 0 },
             line: { list: true, max: 0 },
             city: { min: 1 },
-            _city: {
-              parts: {
-                extension: {
-                  list: true,
-                  slices: { ExtensionDivipolaMunicipality: { from: ExtensionDivipolaMunicipality, max: 1 } },
-                },
-              },
-            },
+            _city: cityRule,
             district: { max: 0 },
             state: { max: 0 },
             postalCode: { max: 0 },
             country: { min: 1 },
-            _country: {
-              parts: {
-                extension: {
-                  list: true,
-                  min: 1,
-                  slices: { ExtensionCountryCode: { from: ExtensionCountryCode, min: 1, max: 1 } },
-                },
-              },
-            },
+            _country: countryRule,
           },
         },
       },
@@ -1698,13 +1166,10 @@ export const PatientRDA: Profile<Patient> = defineProfile({
     communication: { list: true, max: 0, parts: { language: { min: 1 } } },
     generalPractitioner: { list: true, max: 0 },
     managingOrganization: { targets: ['HealthBenefitPlanAdminOrganizationRDA'] },
-    link: {
-      list: true,
-      modifies: true,
-      parts: { other: { min: 1, targets: ['PatientRDA'] }, type: { min: 1 } },
-    },
+    link: { list: true, modifies: true, parts: { other: { min: 1, targets: ['PatientRDA'] }, type: { min: 1 } } },
   },
 });
+const systemRule6: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianOrganizationIdentifiers' };
 /** `Organization` as `CareDeliveryOrganizationRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/CareDeliveryOrganizationRDA. */
 export const CareDeliveryOrganizationRDA: Profile<Organization> = defineProfile({
   name: 'CareDeliveryOrganizationRDA',
@@ -1731,27 +1196,12 @@ export const CareDeliveryOrganizationRDA: Profile<Organization> = defineProfile(
                   min: 2,
                   max: 2,
                   slices: {
-                    InternationalCode: {
-                      min: 1,
-                      max: 1,
-                      parts: {
-                        system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v2-0203' },
-                        code: { min: 1, only: 'TAX' },
-                        display: { min: 1, only: 'Tax ID number' },
-                      },
-                    },
+                    InternationalCode: { min: 1, max: 1, parts: { system: systemRule4, code: { min: 1, only: 'TAX' }, display: { min: 1, only: 'Tax ID number' } } },
                     ColombianCode: {
                       min: 1,
                       max: 1,
                       codes: codesColombianOrganizationIdentifierCodes,
-                      parts: {
-                        system: {
-                          min: 1,
-                          only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianOrganizationIdentifiers',
-                        },
-                        code: { min: 1, only: 'NIT' },
-                        display: { min: 1, only: 'Número de Identificación Tributaria' },
-                      },
+                      parts: { system: systemRule6, code: { min: 1, only: 'NIT' }, display: { min: 1, only: 'Número de Identificación Tributaria' } },
                     },
                   },
                 },
@@ -1777,29 +1227,15 @@ export const CareDeliveryOrganizationRDA: Profile<Organization> = defineProfile(
                   min: 2,
                   max: 2,
                   slices: {
-                    InternationalCode: {
-                      min: 1,
-                      max: 1,
-                      parts: {
-                        system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v2-0203' },
-                        code: { min: 1, only: 'PRN' },
-                        display: { min: 1, only: 'Provider number' },
-                      },
-                    },
+                    InternationalCode: { min: 1, max: 1, parts: { system: systemRule4, code: { min: 1, only: 'PRN' }, display: { min: 1, only: 'Provider number' } } },
                     ColombianCode: {
                       min: 1,
                       max: 1,
                       codes: codesColombianOrganizationIdentifierCodes,
                       parts: {
-                        system: {
-                          min: 1,
-                          only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianOrganizationIdentifiers',
-                        },
+                        system: systemRule6,
                         code: { min: 1, only: 'CodigoPrestador' },
-                        display: {
-                          min: 1,
-                          only: 'Código de habilitación de prestador de servicios de salud',
-                        },
+                        display: { min: 1, only: 'Código de habilitación de prestador de servicios de salud' },
                       },
                     },
                   },
@@ -1828,14 +1264,7 @@ export const CareDeliveryOrganizationRDA: Profile<Organization> = defineProfile(
               list: true,
               min: 1,
               max: 1,
-              parts: {
-                system: {
-                  min: 1,
-                  only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianProviderClass',
-                },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
+              parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianProviderClass' }, code: { min: 1 }, display: { min: 1 } },
             },
           },
         },
@@ -1847,14 +1276,7 @@ export const CareDeliveryOrganizationRDA: Profile<Organization> = defineProfile(
               list: true,
               min: 1,
               max: 1,
-              parts: {
-                system: {
-                  min: 1,
-                  only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLegalNatureType',
-                },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
+              parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLegalNatureType' }, code: { min: 1 }, display: { min: 1 } },
             },
           },
         },
@@ -1866,14 +1288,7 @@ export const CareDeliveryOrganizationRDA: Profile<Organization> = defineProfile(
               list: true,
               min: 1,
               max: 1,
-              parts: {
-                system: {
-                  min: 1,
-                  only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthcareLevel',
-                },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
+              parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthcareLevel' }, code: { min: 1 }, display: { min: 1 } },
             },
           },
         },
@@ -1884,31 +1299,10 @@ export const CareDeliveryOrganizationRDA: Profile<Organization> = defineProfile(
     telecom: {
       list: true,
       slices: {
-        TelecomPhone: {
-          parts: {
-            id: { min: 1, only: 'TelecomPhone-0' },
-            system: { min: 1, only: 'phone' },
-            value: { min: 1 },
-          },
-        },
-        TelecomMobile: {
-          parts: {
-            id: { min: 1, only: 'TelecomMobile-0' },
-            system: { min: 1, only: 'phone' },
-            value: { min: 1 },
-            use: { min: 1, only: 'mobile' },
-          },
-        },
-        TelecomEmail: {
-          parts: {
-            id: { min: 1, only: 'TelecomEmail-0' },
-            system: { min: 1, only: 'email' },
-            value: { min: 1 },
-          },
-        },
-        TelecomURL: {
-          parts: { id: { min: 1, only: 'TelecomURL-0' }, system: { min: 1, only: 'url' }, value: { min: 1 } },
-        },
+        TelecomPhone: { parts: { id: { min: 1, only: 'TelecomPhone-0' }, system: { min: 1, only: 'phone' }, value: { min: 1 } } },
+        TelecomMobile: { parts: { id: { min: 1, only: 'TelecomMobile-0' }, system: { min: 1, only: 'phone' }, value: { min: 1 }, use: { min: 1, only: 'mobile' } } },
+        TelecomEmail: { parts: { id: { min: 1, only: 'TelecomEmail-0' }, system: { min: 1, only: 'email' }, value: { min: 1 } } },
+        TelecomURL: { parts: { id: { min: 1, only: 'TelecomURL-0' }, system: { min: 1, only: 'url' }, value: { min: 1 } } },
       },
     },
     address: {
@@ -1919,28 +1313,25 @@ export const CareDeliveryOrganizationRDA: Profile<Organization> = defineProfile(
         type: { min: 1, only: 'physical' },
         text: { min: 1 },
         city: { min: 1 },
-        _city: {
-          parts: {
-            extension: {
-              list: true,
-              slices: { ExtensionDivipolaMunicipality: { from: ExtensionDivipolaMunicipality, max: 1 } },
-            },
-          },
-        },
+        _city: cityRule,
         state: { min: 1 },
-        _state: {
-          parts: {
-            extension: {
-              list: true,
-              slices: { ExtensionDivipolaDepartment: { from: ExtensionDivipolaDepartment, max: 1 } },
-            },
-          },
-        },
+        _state: stateRule,
         country: { min: 1, only: 'CO' },
       },
     },
   },
 });
+const codeRule6: ElementRule = {
+  min: 1,
+  parts: {
+    coding: {
+      list: true,
+      min: 1,
+      max: 1,
+      parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RETHUSqualification' }, code: { min: 1 }, display: { min: 1 } },
+    },
+  },
+};
 /** `Practitioner` as `PractitionerRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/PractitionerRDA. */
 export const PractitionerRDA: Profile<Practitioner> = defineProfile({
   name: 'PractitionerRDA',
@@ -1958,41 +1349,8 @@ export const PractitionerRDA: Profile<Practitioner> = defineProfile({
           parts: {
             id: { min: 1, only: 'NationalPersonIdentifier-0' },
             use: { min: 1, only: 'official' },
-            type: {
-              min: 1,
-              parts: {
-                coding: {
-                  list: true,
-                  min: 2,
-                  max: 2,
-                  slices: {
-                    InternationalCode: {
-                      min: 1,
-                      max: 1,
-                      parts: {
-                        system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v2-0203' },
-                        code: { min: 1, only: 'PN' },
-                        display: { min: 1, only: 'Person number' },
-                      },
-                    },
-                    ColombianCode: {
-                      min: 1,
-                      max: 1,
-                      codes: codesColombianPersonIdentifierCodes,
-                      parts: {
-                        system: {
-                          min: 1,
-                          only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianPersonIdentifier',
-                        },
-                        code: { min: 1 },
-                        display: { min: 1 },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-            system: { only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/RNEC' },
+            type: { min: 1, parts: { coding: { list: true, min: 2, max: 2, slices: { InternationalCode: InternationalCodeRule, ColombianCode: ColombianCodeRule } } } },
+            system: systemRule5,
             value: { min: 1 },
             period: { max: 0 },
             assigner: { max: 0 },
@@ -2013,10 +1371,7 @@ export const PractitionerRDA: Profile<Practitioner> = defineProfile({
             extension: {
               list: true,
               min: 1,
-              slices: {
-                FathersFamilyName: { from: ExtensionFathersFamilyName, min: 1, max: 1 },
-                MothersFamilyName: { from: ExtensionMothersFamilyName, max: 1 },
-              },
+              slices: { FathersFamilyName: { from: ExtensionFathersFamilyName, min: 1, max: 1 }, MothersFamilyName: { from: ExtensionMothersFamilyName, max: 1 } },
             },
           },
         },
@@ -2033,23 +1388,9 @@ export const PractitionerRDA: Profile<Practitioner> = defineProfile({
         use: { min: 1, only: 'work' },
         type: { min: 1, only: 'physical' },
         city: { min: 1 },
-        _city: {
-          parts: {
-            extension: {
-              list: true,
-              slices: { ExtensionDivipolaMunicipality: { from: ExtensionDivipolaMunicipality, max: 1 } },
-            },
-          },
-        },
+        _city: cityRule,
         state: { min: 1 },
-        _state: {
-          parts: {
-            extension: {
-              list: true,
-              slices: { ExtensionDivipolaDepartment: { from: ExtensionDivipolaDepartment, max: 1 } },
-            },
-          },
-        },
+        _state: stateRule,
         country: { min: 1, only: 'CO' },
       },
     },
@@ -2060,42 +1401,13 @@ export const PractitionerRDA: Profile<Practitioner> = defineProfile({
       slices: {
         Rethus: {
           parts: {
-            code: {
-              min: 1,
-              parts: {
-                coding: {
-                  list: true,
-                  min: 1,
-                  max: 1,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RETHUSqualification',
-                    },
-                    code: { min: 1 },
-                    display: { min: 1 },
-                  },
-                },
-              },
-            },
+            code: codeRule6,
             identifier: {
               list: true,
               min: 1,
               parts: {
                 use: { min: 1, only: 'official' },
-                type: {
-                  min: 1,
-                  parts: {
-                    coding: {
-                      list: true,
-                      parts: {
-                        system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v2-0203' },
-                        code: { min: 1, only: 'LN' },
-                        display: { min: 1, only: 'License number' },
-                      },
-                    },
-                  },
-                },
+                type: { min: 1, parts: { coding: { list: true, parts: { system: systemRule4, code: { min: 1, only: 'LN' }, display: { min: 1, only: 'License number' } } } } },
                 system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/RETHUS' },
                 value: { min: 1 },
                 assigner: { parts: { type: { only: 'Organization' } } },
@@ -2106,24 +1418,7 @@ export const PractitionerRDA: Profile<Practitioner> = defineProfile({
         Sso: {
           max: 1,
           parts: {
-            code: {
-              min: 1,
-              parts: {
-                coding: {
-                  list: true,
-                  min: 1,
-                  max: 1,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RETHUSqualification',
-                    },
-                    code: { min: 1 },
-                    display: { min: 1 },
-                  },
-                },
-              },
-            },
+            code: codeRule6,
             identifier: {
               list: true,
               min: 1,
@@ -2131,16 +1426,7 @@ export const PractitionerRDA: Profile<Practitioner> = defineProfile({
                 use: { min: 1, only: 'official' },
                 type: {
                   min: 1,
-                  parts: {
-                    coding: {
-                      list: true,
-                      parts: {
-                        system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v2-0203' },
-                        code: { min: 1, only: 'TRL' },
-                        display: { min: 1, only: 'Training License Number' },
-                      },
-                    },
-                  },
+                  parts: { coding: { list: true, parts: { system: systemRule4, code: { min: 1, only: 'TRL' }, display: { min: 1, only: 'Training License Number' } } } },
                 },
                 system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/SSO' },
                 value: { min: 1 },
@@ -2181,24 +1467,13 @@ export const HealthBenefitPlanAdminOrganizationRDA: Profile<Organization> = defi
                     InternationalCode: {
                       min: 1,
                       max: 1,
-                      parts: {
-                        system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v2-0203' },
-                        code: { min: 1, only: 'NIIP' },
-                        display: { min: 1, only: 'National Insurance Payor Identifier' },
-                      },
+                      parts: { system: systemRule4, code: { min: 1, only: 'NIIP' }, display: { min: 1, only: 'National Insurance Payor Identifier' } },
                     },
                     ColombianCode: {
                       min: 1,
                       max: 1,
                       codes: codesColombianOrganizationIdentifierCodes,
-                      parts: {
-                        system: {
-                          min: 1,
-                          only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianOrganizationIdentifiers',
-                        },
-                        code: { min: 1, only: 'EAPB' },
-                        display: { min: 1, only: 'Entidad Administradora de Planes de Beneficios' },
-                      },
+                      parts: { system: systemRule6, code: { min: 1, only: 'EAPB' }, display: { min: 1, only: 'Entidad Administradora de Planes de Beneficios' } },
                     },
                   },
                 },
@@ -2214,6 +1489,17 @@ export const HealthBenefitPlanAdminOrganizationRDA: Profile<Organization> = defi
     name: { min: 1 },
   },
 });
+const clinicalStatusRule: ElementRule = {
+  modifies: true,
+  parts: {
+    coding: {
+      list: true,
+      parts: { system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/condition-clinical' }, code: { min: 1, only: 'active' }, display: { min: 1, only: 'Active' } },
+    },
+  },
+};
+const systemRule7: ElementRule = { only: 'http://terminology.hl7.org/CodeSystem/condition-ver-status' };
+const ICD11Rule: ElementRule = { max: 1, parts: { system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-11' }, code: { min: 1 }, display: { min: 1 } } };
 /** `Condition` as `ConditionRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/ConditionRDA. */
 export const ConditionRDA: Profile<Condition> = defineProfile({
   name: 'ConditionRDA',
@@ -2221,31 +1507,10 @@ export const ConditionRDA: Profile<Condition> = defineProfile({
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ConditionRDA',
   renames,
   parts: {
-    clinicalStatus: {
-      modifies: true,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/condition-clinical' },
-            code: { min: 1, only: 'active' },
-            display: { min: 1, only: 'Active' },
-          },
-        },
-      },
-    },
+    clinicalStatus: clinicalStatusRule,
     verificationStatus: {
       modifies: true,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { only: 'http://terminology.hl7.org/CodeSystem/condition-ver-status' },
-            code: { min: 1, only: 'confirmed' },
-            display: { min: 1, only: 'Confirmed' },
-          },
-        },
-      },
+      parts: { coding: { list: true, parts: { system: systemRule7, code: { min: 1, only: 'confirmed' }, display: { min: 1, only: 'Confirmed' } } } },
     },
     severity: { max: 0 },
     code: {
@@ -2256,31 +1521,9 @@ export const ConditionRDA: Profile<Condition> = defineProfile({
           min: 1,
           closed: true,
           slices: {
-            ICD10: {
-              min: 1,
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-10' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-            ICD11: {
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-11' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-            EHuerfana: {
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresOrphanDiseases' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
+            ICD10: { min: 1, max: 1, parts: { system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-10' }, code: { min: 1 }, display: { min: 1 } } },
+            ICD11: ICD11Rule,
+            EHuerfana: { max: 1, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresOrphanDiseases' }, code: { min: 1 }, display: { min: 1 } } },
           },
         },
       },
@@ -2296,6 +1539,21 @@ export const ConditionRDA: Profile<Condition> = defineProfile({
     note: { list: true, max: 0 },
   },
 });
+const clinicalStatusRule2: ElementRule = {
+  modifies: true,
+  parts: { coding: { list: true, parts: { system: { only: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical' }, code: { min: 1 } } } },
+};
+const systemRule8: ElementRule = { only: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-verification' };
+const codeRule7: ElementRule = {
+  min: 1,
+  codes: codesTipoAlergiaCodigos,
+  parts: {
+    coding: { list: true, max: 1, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/TipoAlergia' }, code: { min: 1 }, display: { min: 1 } } },
+    text: { min: 1 },
+  },
+};
+const encounterRule: ElementRule = { targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'] };
+const reactionRule: ElementRule = { list: true, max: 0, parts: { manifestation: { list: true, min: 1 } } };
 /** `AllergyIntolerance` as `AllergyIntoleranceRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/AllergyIntoleranceRDA. */
 export const AllergyIntoleranceRDA: Profile<AllergyIntolerance> = defineProfile({
   name: 'AllergyIntoleranceRDA',
@@ -2304,62 +1562,51 @@ export const AllergyIntoleranceRDA: Profile<AllergyIntolerance> = defineProfile(
   renames,
   parts: {
     identifier: { list: true, max: 0 },
-    clinicalStatus: {
-      modifies: true,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { only: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical' },
-            code: { min: 1 },
-          },
-        },
-      },
-    },
+    clinicalStatus: clinicalStatusRule2,
     verificationStatus: {
       modifies: true,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { only: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-verification' },
-            code: { min: 1, only: 'confirmed' },
-            display: { min: 1, only: 'Confirmed' },
-          },
-        },
-      },
+      parts: { coding: { list: true, parts: { system: systemRule8, code: { min: 1, only: 'confirmed' }, display: { min: 1, only: 'Confirmed' } } } },
     },
     type: { max: 0 },
     category: { list: true, max: 0 },
     criticality: { max: 0 },
-    code: {
-      min: 1,
-      codes: codesTipoAlergiaCodigos,
-      parts: {
-        coding: {
-          list: true,
-          max: 1,
-          parts: {
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/TipoAlergia' },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-        text: { min: 1 },
-      },
-    },
+    code: codeRule7,
     patient: { min: 1, targets: ['PatientRDA'] },
-    encounter: {
-      targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'],
-    },
+    encounter: encounterRule,
     recordedDate: { max: 0 },
     recorder: { max: 0 },
     asserter: { max: 0 },
     lastOccurrence: { max: 0 },
     note: { list: true, max: 0 },
-    reaction: { list: true, max: 0, parts: { manifestation: { list: true, min: 1 } } },
+    reaction: reactionRule,
   },
 });
+const systemRule9: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthTechnologyCategory' };
+const codingRule: ElementRule = {
+  list: true,
+  closed: true,
+  slices: { R866: { max: 1, codes: codesColombianHealthTechnologyMedicationCodes, parts: { system: systemRule9, code: { min: 1 }, display: { min: 1 } } } },
+};
+const categoryRule: ElementRule = { list: true, min: 1, max: 1, parts: { coding: codingRule } };
+const systemRule10: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresINN' };
+const reasonCodeRule: ElementRule = {
+  list: true,
+  min: 1,
+  max: 1,
+  codes: codesRIPSFinalidadConsultaVersion2Codigos,
+  parts: {
+    coding: { list: true, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSFinalidadConsultaVersion2' }, code: { min: 1 }, display: { min: 1 } } },
+  },
+};
+const systemRule11: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MedicationTime' };
+const codeRule8: ElementRule = {
+  min: 1,
+  parts: { coding: { list: true, codes: codesMedicationTimeCodes, parts: { system: systemRule11, code: { min: 1 }, display: { min: 1 } } } },
+};
+const routeRule: ElementRule = {
+  min: 1,
+  parts: { coding: { list: true, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/VAD' }, code: { min: 1 }, display: { min: 1 } } } },
+};
 /** `MedicationRequest` as `MedicationRequestRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/MedicationRequestRDA. */
 export const MedicationRequestRDA: Profile<MedicationRequest> = defineProfile({
   name: 'MedicationRequestRDA',
@@ -2372,47 +1619,13 @@ export const MedicationRequestRDA: Profile<MedicationRequest> = defineProfile({
       list: true,
       max: 2,
       slices: {
-        PrescriptionNumber: {
-          max: 1,
-          parts: { id: { min: 1, only: 'PrescriptionNumber' }, system: { min: 1 }, value: { min: 1 } },
-        },
-        MipresID: {
-          max: 1,
-          parts: {
-            id: { min: 1, only: 'MipresID' },
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/MIPRES' },
-            value: { min: 1 },
-          },
-        },
+        PrescriptionNumber: { max: 1, parts: { id: { min: 1, only: 'PrescriptionNumber' }, system: { min: 1 }, value: { min: 1 } } },
+        MipresID: { max: 1, parts: { id: { min: 1, only: 'MipresID' }, system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/MIPRES' }, value: { min: 1 } } },
       },
     },
     status: { min: 1, only: 'active', modifies: true },
     intent: { min: 1, only: 'order', modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      max: 1,
-      parts: {
-        coding: {
-          list: true,
-          closed: true,
-          slices: {
-            R866: {
-              max: 1,
-              codes: codesColombianHealthTechnologyMedicationCodes,
-              parts: {
-                system: {
-                  min: 1,
-                  only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthTechnologyCategory',
-                },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     priority: { max: 0 },
     doNotPerform: { max: 0, modifies: true },
     'reported[x]': { min: 1, types: ['Boolean'] },
@@ -2424,19 +1637,8 @@ export const MedicationRequestRDA: Profile<MedicationRequest> = defineProfile({
           min: 1,
           closed: true,
           slices: {
-            DCI: {
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresINN' },
-                code: { min: 1 },
-              },
-            },
-            IUMPrimerNivel: {
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/IUMPrimerNivel' },
-                code: { min: 1 },
-              },
-            },
+            DCI: { parts: { system: systemRule10, code: { min: 1 } } },
+            IUMPrimerNivel: { max: 1, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/IUMPrimerNivel' }, code: { min: 1 } } },
           },
         },
       },
@@ -2444,55 +1646,21 @@ export const MedicationRequestRDA: Profile<MedicationRequest> = defineProfile({
     subject: {
       min: 1,
       targets: ['PatientRDA'],
-      parts: {
-        extension: {
-          list: true,
-          slices: {
-            ExtensionPatientAddress: { from: ExtensionAddress, max: 1 },
-            ExtensionPatientPhone: { from: ExtensionTelecomPhone, max: 1 },
-          },
-        },
-      },
+      parts: { extension: { list: true, slices: { ExtensionPatientAddress: { from: ExtensionAddress, max: 1 }, ExtensionPatientPhone: { from: ExtensionTelecomPhone, max: 1 } } } },
     },
-    encounter: {
-      targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'],
-    },
+    encounter: encounterRule,
     supportingInformation: { list: true, max: 0 },
     authoredOn: { min: 1 },
     requester: {
       targets: ['PractitionerRDA'],
       parts: {
-        extension: {
-          list: true,
-          slices: {
-            ExtensionPrescriberAddress: { from: ExtensionAddress, max: 1 },
-            ExtensionPrescriberPhone: { from: ExtensionTelecomPhone, max: 1 },
-          },
-        },
+        extension: { list: true, slices: { ExtensionPrescriberAddress: { from: ExtensionAddress, max: 1 }, ExtensionPrescriberPhone: { from: ExtensionTelecomPhone, max: 1 } } },
       },
     },
     performer: { max: 0 },
     performerType: { max: 0 },
     recorder: { max: 0 },
-    reasonCode: {
-      list: true,
-      min: 1,
-      max: 1,
-      codes: codesRIPSFinalidadConsultaVersion2Codigos,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: {
-              min: 1,
-              only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSFinalidadConsultaVersion2',
-            },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-      },
-    },
+    reasonCode: reasonCodeRule,
     reasonReference: { list: true, targets: ['ConditionRDA'] },
     instantiatesCanonical: { list: true, max: 0 },
     instantiatesUri: { list: true, max: 0 },
@@ -2513,14 +1681,7 @@ export const MedicationRequestRDA: Profile<MedicationRequest> = defineProfile({
             coding: {
               list: true,
               codes: codesMipresSpecialInstructionCodes,
-              parts: {
-                system: {
-                  min: 1,
-                  only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresSpecialInstruction',
-                },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
+              parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresSpecialInstruction' }, code: { min: 1 }, display: { min: 1 } },
             },
           },
         },
@@ -2528,44 +1689,11 @@ export const MedicationRequestRDA: Profile<MedicationRequest> = defineProfile({
           min: 1,
           parts: {
             event: { list: true, max: 0 },
-            repeat: {
-              min: 1,
-              parts: {
-                duration: { min: 1 },
-                durationMax: { max: 0 },
-                durationUnit: { min: 1 },
-                frequencyMax: { max: 0 },
-              },
-            },
-            code: {
-              min: 1,
-              parts: {
-                coding: {
-                  list: true,
-                  codes: codesMedicationTimeCodes,
-                  parts: {
-                    system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MedicationTime' },
-                    code: { min: 1 },
-                    display: { min: 1 },
-                  },
-                },
-              },
-            },
+            repeat: { min: 1, parts: { duration: { min: 1 }, durationMax: { max: 0 }, durationUnit: { min: 1 }, frequencyMax: { max: 0 } } },
+            code: codeRule8,
           },
         },
-        route: {
-          min: 1,
-          parts: {
-            coding: {
-              list: true,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/VAD' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
+        route: routeRule,
         doseAndRate: {
           list: true,
           min: 1,
@@ -2575,23 +1703,9 @@ export const MedicationRequestRDA: Profile<MedicationRequest> = defineProfile({
               max: 1,
               parts: {
                 'dose[x]': { min: 1, types: ['Quantity'] },
-                doseQuantity: {
-                  parts: {
-                    value: { min: 1 },
-                    comparator: { max: 0 },
-                    system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/UMM' },
-                    code: { min: 1 },
-                  },
-                },
+                doseQuantity: { parts: { value: { min: 1 }, comparator: { max: 0 }, system: systemRule3, code: { min: 1 } } },
                 'rate[x]': { min: 1, types: ['Quantity'] },
-                rateQuantity: {
-                  parts: {
-                    value: { min: 1 },
-                    comparator: { max: 0 },
-                    system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MedicationTime' },
-                    code: { min: 1, codes: codesMedicationTimeCodes },
-                  },
-                },
+                rateQuantity: { parts: { value: { min: 1 }, comparator: { max: 0 }, system: systemRule11, code: { min: 1, codes: codesMedicationTimeCodes } } },
               },
             },
             MipresDoseForm: {
@@ -2612,20 +1726,21 @@ export const MedicationRequestRDA: Profile<MedicationRequest> = defineProfile({
         },
       },
     },
-    dispenseRequest: {
-      parts: {
-        extension: {
-          list: true,
-          max: 1,
-          slices: {
-            ExtensionMedicationDispenseQuantity: { from: ExtensionMedicationDispenseQuantity, max: 1 },
-          },
-        },
-      },
-    },
+    dispenseRequest: { parts: { extension: { list: true, max: 1, slices: { ExtensionMedicationDispenseQuantity: { from: ExtensionMedicationDispenseQuantity, max: 1 } } } } },
     substitution: { parts: { 'allowed[x]': { min: 1 } } },
   },
 });
+const codingRule2: ElementRule = {
+  list: true,
+  min: 1,
+  max: 1,
+  parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '410670007' }, display: { min: 1, only: 'tiempo' } },
+};
+const valueQuantityRule: ElementRule = {
+  min: 1,
+  parts: { value: { min: 1 }, unit: { min: 1, only: 'días' }, system: { min: 1, only: 'http://unitsofmeasure.org' }, code: { min: 1, only: 'd' } },
+};
+const valuePeriodRule: ElementRule = { min: 1, parts: { start: { min: 1 }, end: { min: 1 } } };
 /** `Observation` as `AttendanceAllowanceRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/AttendanceAllowanceRDA. */
 export const AttendanceAllowanceRDA: Profile<Observation> = defineProfile({
   name: 'AttendanceAllowanceRDA',
@@ -2647,23 +1762,14 @@ export const AttendanceAllowanceRDA: Profile<Observation> = defineProfile({
           list: true,
           min: 1,
           max: 1,
-          parts: {
-            system: { min: 1, only: 'http://snomed.info/sct' },
-            code: { min: 1, only: '160983005' },
-            display: { min: 1, only: 'permiso de concurrencia' },
-          },
+          parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '160983005' }, display: { min: 1, only: 'permiso de concurrencia' } },
         },
-        text: {
-          min: 1,
-          only: 'Datos incapacidad (SIPE – Sistema de Incapacidades y Prestaciones Economicas)',
-        },
+        text: titleRule,
       },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
     focus: { list: true, max: 0 },
-    encounter: {
-      targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'],
-    },
+    encounter: encounterRule,
     'effective[x]': { max: 0 },
     issued: { max: 0 },
     performer: { list: true, max: 0 },
@@ -2705,11 +1811,7 @@ export const AttendanceAllowanceRDA: Profile<Observation> = defineProfile({
                   list: true,
                   min: 1,
                   max: 1,
-                  parts: {
-                    system: { min: 1, only: 'http://snomed.info/sct' },
-                    code: { min: 1, only: '255590007' },
-                    display: { min: 1, only: 'alcance' },
-                  },
+                  parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '255590007' }, display: { min: 1, only: 'alcance' } },
                 },
                 text: { min: 1, only: 'Incapacidad - Alcance de la incapacidad' },
               },
@@ -2727,14 +1829,7 @@ export const AttendanceAllowanceRDA: Profile<Observation> = defineProfile({
                   min: 1,
                   max: 1,
                   codes: codesColombianLicenseScopeCodes,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLicenseScope',
-                    },
-                    code: { min: 1 },
-                    display: { min: 1 },
-                  },
+                  parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLicenseScope' }, code: { min: 1 }, display: { min: 1 } },
                 },
               },
             },
@@ -2745,36 +1840,13 @@ export const AttendanceAllowanceRDA: Profile<Observation> = defineProfile({
           parts: {
             extension: { list: true, max: 0 },
             modifierExtension: { list: true, max: 0 },
-            code: {
-              min: 1,
-              parts: {
-                coding: {
-                  list: true,
-                  min: 1,
-                  max: 1,
-                  parts: {
-                    system: { min: 1, only: 'http://snomed.info/sct' },
-                    code: { min: 1, only: '410670007' },
-                    display: { min: 1, only: 'tiempo' },
-                  },
-                },
-                text: { min: 1, only: 'Días de incapacidad' },
-              },
-            },
+            code: { min: 1, parts: { coding: codingRule2, text: { min: 1, only: 'Días de incapacidad' } } },
             dataAbsentReason: { max: 0 },
             interpretation: { list: true, max: 0 },
             referenceRange: { list: true, max: 0 },
             id: { min: 1, only: 'LicenseTime' },
             'value[x]': { min: 1, types: ['Quantity'] },
-            valueQuantity: {
-              min: 1,
-              parts: {
-                value: { min: 1 },
-                unit: { min: 1, only: 'días' },
-                system: { min: 1, only: 'http://unitsofmeasure.org' },
-                code: { min: 1, only: 'd' },
-              },
-            },
+            valueQuantity: valueQuantityRule,
           },
         },
         LicensePeriod: {
@@ -2789,11 +1861,7 @@ export const AttendanceAllowanceRDA: Profile<Observation> = defineProfile({
                   list: true,
                   min: 1,
                   max: 1,
-                  parts: {
-                    system: { min: 1, only: 'http://snomed.info/sct' },
-                    code: { min: 1, only: '259037005' },
-                    display: { min: 1, only: 'por período' },
-                  },
+                  parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '259037005' }, display: { min: 1, only: 'por período' } },
                 },
                 text: { min: 1, only: 'Período de incapacidad' },
               },
@@ -2803,7 +1871,7 @@ export const AttendanceAllowanceRDA: Profile<Observation> = defineProfile({
             referenceRange: { list: true, max: 0 },
             id: { min: 1, only: 'LicensePeriod' },
             'value[x]': { min: 1, types: ['Period'] },
-            valuePeriod: { min: 1, parts: { start: { min: 1 }, end: { min: 1 } } },
+            valuePeriod: valuePeriodRule,
           },
         },
         Prospective: {
@@ -2818,11 +1886,7 @@ export const AttendanceAllowanceRDA: Profile<Observation> = defineProfile({
                   list: true,
                   min: 1,
                   max: 1,
-                  parts: {
-                    system: { min: 1, only: 'http://snomed.info/sct' },
-                    code: { min: 1, only: '255234002' },
-                    display: { min: 1, only: 'después' },
-                  },
+                  parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '255234002' }, display: { min: 1, only: 'después' } },
                 },
                 text: { min: 1, only: 'Incapacidad - Prospectiva' },
               },
@@ -2847,11 +1911,7 @@ export const AttendanceAllowanceRDA: Profile<Observation> = defineProfile({
                   list: true,
                   min: 1,
                   max: 1,
-                  parts: {
-                    system: { min: 1, only: 'http://snomed.info/sct' },
-                    code: { min: 1, only: '288556008' },
-                    display: { min: 1, only: 'antes' },
-                  },
+                  parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '288556008' }, display: { min: 1, only: 'antes' } },
                 },
                 text: { min: 1, only: 'Incapacidad - Retroactiva' },
               },
@@ -2876,11 +1936,7 @@ export const AttendanceAllowanceRDA: Profile<Observation> = defineProfile({
                   list: true,
                   min: 1,
                   max: 1,
-                  parts: {
-                    system: { min: 1, only: 'http://snomed.info/sct' },
-                    code: { min: 1, only: '410666004' },
-                    display: { min: 1, only: 'motivo de' },
-                  },
+                  parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '410666004' }, display: { min: 1, only: 'motivo de' } },
                 },
                 text: { min: 1, only: 'Incapacidad - Motivo de la retroactividad' },
               },
@@ -2898,14 +1954,7 @@ export const AttendanceAllowanceRDA: Profile<Observation> = defineProfile({
                   min: 1,
                   max: 1,
                   codes: codesColombianRetroactiveReasonCodes,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianRetroactiveReason',
-                    },
-                    code: { min: 1 },
-                    display: { min: 1 },
-                  },
+                  parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianRetroactiveReason' }, code: { min: 1 }, display: { min: 1 } },
                 },
               },
             },
@@ -2929,10 +1978,7 @@ export const AttendanceAllowanceRDA: Profile<Observation> = defineProfile({
                     display: { min: 1, only: 'hallazgo en el área de la memoria' },
                   },
                 },
-                text: {
-                  min: 1,
-                  only: 'Incapacidad - Motivo de la retroactividad - hallazgo en el área de la memoria',
-                },
+                text: { min: 1, only: 'Incapacidad - Motivo de la retroactividad - hallazgo en el área de la memoria' },
               },
             },
             dataAbsentReason: { max: 0 },
@@ -2948,14 +1994,7 @@ export const AttendanceAllowanceRDA: Profile<Observation> = defineProfile({
                   min: 1,
                   max: 1,
                   codes: codesColombianMemoryDisorderCodes,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianMemoryDisorder',
-                    },
-                    code: { min: 1 },
-                    display: { min: 1 },
-                  },
+                  parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianMemoryDisorder' }, code: { min: 1 }, display: { min: 1 } },
                 },
               },
             },
@@ -2966,36 +2005,13 @@ export const AttendanceAllowanceRDA: Profile<Observation> = defineProfile({
           parts: {
             extension: { list: true, max: 0 },
             modifierExtension: { list: true, max: 0 },
-            code: {
-              min: 1,
-              parts: {
-                coding: {
-                  list: true,
-                  min: 1,
-                  max: 1,
-                  parts: {
-                    system: { min: 1, only: 'http://snomed.info/sct' },
-                    code: { min: 1, only: '410670007' },
-                    display: { min: 1, only: 'tiempo' },
-                  },
-                },
-                text: { min: 1, only: 'Días de licencia de maternidad' },
-              },
-            },
+            code: { min: 1, parts: { coding: codingRule2, text: { min: 1, only: 'Días de licencia de maternidad' } } },
             dataAbsentReason: { max: 0 },
             interpretation: { list: true, max: 0 },
             referenceRange: { list: true, max: 0 },
             id: { min: 1, only: 'MaternityLicenseTime' },
             'value[x]': { min: 1, types: ['Quantity'] },
-            valueQuantity: {
-              min: 1,
-              parts: {
-                value: { min: 1 },
-                unit: { min: 1, only: 'días' },
-                system: { min: 1, only: 'http://unitsofmeasure.org' },
-                code: { min: 1, only: 'd' },
-              },
-            },
+            valueQuantity: valueQuantityRule,
           },
         },
       },
@@ -3023,36 +2039,21 @@ export const PatientOccupationAtEncounterRDA: Profile<Observation> = defineProfi
           list: true,
           min: 1,
           max: 1,
-          parts: {
-            system: { min: 1, only: 'http://snomed.info/sct' },
-            code: { min: 1, only: '184104002' },
-            display: { min: 1, only: 'ocupación del paciente' },
-          },
+          parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '184104002' }, display: { min: 1, only: 'ocupación del paciente' } },
         },
         text: { min: 1, only: 'Ocupación del paciente en el momento de la atención' },
       },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
     focus: { list: true, max: 0 },
-    encounter: {
-      targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'],
-    },
+    encounter: encounterRule,
     'effective[x]': { max: 0 },
     issued: { max: 0 },
     performer: { list: true, max: 0 },
     'value[x]': { min: 1, types: ['CodeableConcept'] },
     valueCodeableConcept: {
       parts: {
-        coding: {
-          list: true,
-          min: 1,
-          max: 1,
-          parts: {
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CIUO88AC' },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
+        coding: { list: true, min: 1, max: 1, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CIUO88AC' }, code: { min: 1 }, display: { min: 1 } } },
         text: { max: 0 },
       },
     },
@@ -3089,20 +2090,13 @@ export const RiskFactorRDA: Profile<RiskAssessment> = defineProfile({
           min: 1,
           max: 1,
           codes: codesFactorRiesgoCodigos,
-          parts: {
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/FactorRiesgo' },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
+          parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/FactorRiesgo' }, code: { min: 1 }, display: { min: 1 } },
         },
         text: { min: 1 },
       },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
-    encounter: {
-      min: 1,
-      targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'],
-    },
+    encounter: { min: 1, targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'] },
     'occurrence[x]': { max: 0 },
     condition: { max: 0 },
     performer: { max: 0 },
@@ -3114,6 +2108,10 @@ export const RiskFactorRDA: Profile<RiskAssessment> = defineProfile({
     note: { list: true, max: 0 },
   },
 });
+const codeRule9: ElementRule = {
+  min: 1,
+  parts: { coding: { list: true, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CUPS' }, code: { min: 1 }, display: { min: 1 } } } },
+};
 /** `ServiceRequest` as `ServiceRequestRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/ServiceRequestRDA. */
 export const ServiceRequestRDA: Profile<ServiceRequest> = defineProfile({
   name: 'ServiceRequestRDA',
@@ -3141,14 +2139,7 @@ export const ServiceRequestRDA: Profile<ServiceRequest> = defineProfile({
             R866: {
               max: 1,
               codes: codesColombianHealthTechnologyCodes,
-              parts: {
-                system: {
-                  min: 1,
-                  only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthTechnologyCategory',
-                },
-                code: { min: 1, only: '01' },
-                display: { min: 1, only: 'Procedimiento en salud' },
-              },
+              parts: { system: systemRule9, code: { min: 1, only: '01' }, display: { min: 1, only: 'Procedimiento en salud' } },
             },
           },
         },
@@ -3156,25 +2147,11 @@ export const ServiceRequestRDA: Profile<ServiceRequest> = defineProfile({
     },
     priority: { max: 0 },
     doNotPerform: { max: 0, modifies: true },
-    code: {
-      min: 1,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CUPS' },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-      },
-    },
+    code: codeRule9,
     orderDetail: { list: true, max: 0 },
     'quantity[x]': { max: 0 },
     subject: { min: 1, targets: ['PatientRDA'] },
-    encounter: {
-      targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'],
-    },
+    encounter: encounterRule,
     'occurrence[x]': { max: 0 },
     'asNeeded[x]': { max: 0 },
     authoredOn: { min: 1 },
@@ -3183,25 +2160,7 @@ export const ServiceRequestRDA: Profile<ServiceRequest> = defineProfile({
     performer: { list: true, max: 0 },
     locationCode: { list: true, max: 0 },
     locationReference: { list: true, max: 0 },
-    reasonCode: {
-      list: true,
-      min: 1,
-      max: 1,
-      codes: codesRIPSFinalidadConsultaVersion2Codigos,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: {
-              min: 1,
-              only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSFinalidadConsultaVersion2',
-            },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-      },
-    },
+    reasonCode: reasonCodeRule,
     reasonReference: { list: true, max: 0 },
     insurance: { list: true, max: 0 },
     supportingInfo: { list: true, max: 0 },
@@ -3235,42 +2194,17 @@ export const OtherTechnologyServiceRequestRDA: Profile<ServiceRequest> = defineP
         coding: {
           list: true,
           closed: true,
-          slices: {
-            R866: {
-              max: 1,
-              codes: codesColombianOtherHealthTechnologyCategoryCodes,
-              parts: {
-                system: {
-                  min: 1,
-                  only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthTechnologyCategory',
-                },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
+          slices: { R866: { max: 1, codes: codesColombianOtherHealthTechnologyCategoryCodes, parts: { system: systemRule9, code: { min: 1 }, display: { min: 1 } } } },
         },
       },
     },
     priority: { max: 0 },
     doNotPerform: { max: 0, modifies: true },
-    code: {
-      min: 1,
-      parts: {
-        coding: {
-          list: true,
-          max: 1,
-          parts: { system: { only: 'http://snomed.info/sct' }, code: { min: 1 } },
-        },
-        text: { min: 1 },
-      },
-    },
+    code: { min: 1, parts: { coding: { list: true, max: 1, parts: { system: { only: 'http://snomed.info/sct' }, code: { min: 1 } } }, text: { min: 1 } } },
     orderDetail: { list: true, max: 0 },
     'quantity[x]': { max: 0 },
     subject: { min: 1, targets: ['PatientRDA'] },
-    encounter: {
-      targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'],
-    },
+    encounter: encounterRule,
     'occurrence[x]': { max: 0 },
     'asNeeded[x]': { max: 0 },
     authoredOn: { min: 1 },
@@ -3279,25 +2213,7 @@ export const OtherTechnologyServiceRequestRDA: Profile<ServiceRequest> = defineP
     performer: { list: true, max: 0 },
     locationCode: { list: true, max: 0 },
     locationReference: { list: true, max: 0 },
-    reasonCode: {
-      list: true,
-      min: 1,
-      max: 1,
-      codes: codesRIPSFinalidadConsultaVersion2Codigos,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: {
-              min: 1,
-              only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSFinalidadConsultaVersion2',
-            },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-      },
-    },
+    reasonCode: reasonCodeRule,
     reasonReference: { list: true, max: 0 },
     insurance: { list: true, max: 0 },
     supportingInfo: { list: true, max: 0 },
@@ -3315,10 +2231,7 @@ export const DocumentReferenceEPIRDA: Profile<DocumentReference> = defineProfile
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/DocumentReferenceEPIRDA',
   renames,
   parts: {
-    extension: {
-      list: true,
-      slices: { ExtensionContentSignatureRDA: { from: ExtensionContentSignatureRDA, max: 1 } },
-    },
+    extension: { list: true, slices: { ExtensionContentSignatureRDA: { from: ExtensionContentSignatureRDA, max: 1 } } },
     masterIdentifier: {
       parts: {
         use: { max: 0 },
@@ -3340,23 +2253,12 @@ export const DocumentReferenceEPIRDA: Profile<DocumentReference> = defineProfile
           min: 2,
           closed: true,
           slices: {
-            LOINC: {
-              min: 1,
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'http://loinc.org' },
-                code: { min: 1, only: '18842-5' },
-                display: { min: 1, only: 'Discharge summary' },
-              },
-            },
+            LOINC: { min: 1, max: 1, parts: { system: { min: 1, only: 'http://loinc.org' }, code: { min: 1, only: '18842-5' }, display: { min: 1, only: 'Discharge summary' } } },
             R2284: {
               min: 1,
               max: 1,
               parts: {
-                system: {
-                  min: 1,
-                  only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDocumentTypes',
-                },
+                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDocumentTypes' },
                 code: { min: 1, only: 'EPI' },
                 display: { min: 1, only: 'Epicrisis' },
               },
@@ -3369,20 +2271,11 @@ export const DocumentReferenceEPIRDA: Profile<DocumentReference> = defineProfile
       list: true,
       min: 1,
       max: 1,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { only: 'http://loinc.org' },
-            code: { min: 1, only: '55108-5' },
-            display: { only: 'Clinical presentation Document' },
-          },
-        },
-      },
+      parts: { coding: { list: true, parts: { system: { only: 'http://loinc.org' }, code: { min: 1, only: '55108-5' }, display: { only: 'Clinical presentation Document' } } } },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
     date: { min: 1 },
-    author: { list: true, min: 1, max: 1, targets: ['CareDeliveryOrganizationRDA', 'PractitionerRDA'] },
+    author: authorRule,
     custodian: { min: 1, parts: { reference: { only: 'Organization/MinSalud' } } },
     relatesTo: { list: true, max: 0, parts: { code: { min: 1 }, target: { min: 1 } } },
     description: { min: 1, only: 'Epicrisis del encuentro de atención en salud - RDA' },
@@ -3393,11 +2286,7 @@ export const DocumentReferenceEPIRDA: Profile<DocumentReference> = defineProfile
       parts: {
         coding: {
           list: true,
-          parts: {
-            system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v3-Confidentiality' },
-            code: { min: 1, only: 'R' },
-            display: { min: 1, only: 'restricted' },
-          },
+          parts: { system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v3-Confidentiality' }, code: { min: 1, only: 'R' }, display: { min: 1, only: 'restricted' } },
         },
       },
     },
@@ -3407,23 +2296,12 @@ export const DocumentReferenceEPIRDA: Profile<DocumentReference> = defineProfile
       max: 1,
       parts: {
         attachment: { min: 1, parts: { contentType: { max: 0 } } },
-        format: {
-          parts: {
-            system: { min: 1, only: 'urn:ietf:bcp:13' },
-            code: { min: 1, only: 'application/pdf' },
-            display: { only: 'PDF' },
-          },
-        },
+        format: { parts: { system: { min: 1, only: 'urn:ietf:bcp:13' }, code: { min: 1, only: 'application/pdf' }, display: { only: 'PDF' } } },
       },
     },
     context: {
       parts: {
-        encounter: {
-          list: true,
-          min: 1,
-          max: 1,
-          targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'],
-        },
+        encounter: { list: true, min: 1, max: 1, targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'] },
         event: { list: true, max: 0 },
         period: { max: 0 },
         facilityType: { max: 0 },
@@ -3434,6 +2312,64 @@ export const DocumentReferenceEPIRDA: Profile<DocumentReference> = defineProfile
     },
   },
 });
+const identifierRule: ElementRule = {
+  list: true,
+  max: 1,
+  closed: true,
+  slices: {
+    EncounterIdentifier: {
+      max: 1,
+      parts: {
+        id: { min: 1, only: 'EncounterIdentifier' },
+        use: { min: 1, only: 'usual' },
+        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/Encounters' },
+        value: { min: 1 },
+      },
+    },
+  },
+};
+const statusHistoryRule: ElementRule = { list: true, parts: { status: { min: 1 }, period: { min: 1 } } };
+const systemRule12: ElementRule = { only: 'http://terminology.hl7.org/CodeSystem/v3-ActCode' };
+const classHistoryRule: ElementRule = { list: true, parts: { class: { min: 1 }, period: { min: 1 } } };
+const systemRule13: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianTechModality' };
+const encounterModalityRule: ElementRule = {
+  min: 1,
+  max: 1,
+  codes: codesColombianTechModalityCodes,
+  parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule13, code: { min: 1 }, display: { min: 1 } } } },
+};
+const systemRule14: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/GrupoServicios' };
+const systemRule15: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/EntornoAtencion' };
+const encounterEnvironmentRule: ElementRule = {
+  min: 1,
+  max: 1,
+  codes: codesEntornoAtencionCodigos,
+  parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule15, code: { min: 1 }, display: { min: 1 } } } },
+};
+const codingRule3: ElementRule = {
+  list: true,
+  min: 1,
+  max: 1,
+  parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresAmbitosAtencion' }, code: { min: 1 }, display: { min: 1 } },
+};
+const systemRule16: ElementRule = { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v3-ParticipationType' };
+const reasonCodeRule2: ElementRule = {
+  list: true,
+  min: 1,
+  max: 1,
+  codes: codesRIPSCausaExternaVersion2Codigos,
+  parts: {
+    coding: { list: true, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSCausaExternaVersion2' }, code: { min: 1 }, display: { min: 1 } } },
+  },
+};
+const extensionRule: ElementRule = { list: true, min: 1, slices: { ExtensionDiagnosisType: { from: ExtensionDiagnosisType, min: 1, max: 1 } } };
+const systemRule17: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole' };
+const useRule: ElementRule = {
+  min: 1,
+  codes: codesColombianDiagnosisRoleCodes,
+  parts: { coding: { list: true, parts: { system: systemRule17, code: { min: 1, only: '398192003' }, display: { min: 1, only: 'comorbilidades' } } } },
+};
+const locationRule: ElementRule = { list: true, parts: { location: { min: 1, targets: ['CareDeliveryLocationRDA'] } } };
 /** `Encounter` as `EncounterAmbulatoryRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/EncounterAmbulatoryRDA. */
 export const EncounterAmbulatoryRDA: Profile<Encounter> = defineProfile({
   name: 'EncounterAmbulatoryRDA',
@@ -3441,76 +2377,24 @@ export const EncounterAmbulatoryRDA: Profile<Encounter> = defineProfile({
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/EncounterAmbulatoryRDA',
   renames,
   parts: {
-    extension: {
-      list: true,
-      slices: { ExtensionDischargeDisposition: { from: ExtensionDischargeDisposition, max: 1 } },
-    },
-    identifier: {
-      list: true,
-      max: 1,
-      closed: true,
-      slices: {
-        EncounterIdentifier: {
-          max: 1,
-          parts: {
-            id: { min: 1, only: 'EncounterIdentifier' },
-            use: { min: 1, only: 'usual' },
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/Encounters' },
-            value: { min: 1 },
-          },
-        },
-      },
-    },
+    extension: { list: true, slices: { ExtensionDischargeDisposition: { from: ExtensionDischargeDisposition, max: 1 } } },
+    identifier: identifierRule,
     status: { min: 1, only: 'finished', modifies: true },
-    statusHistory: { list: true, parts: { status: { min: 1 }, period: { min: 1 } } },
-    class: {
-      min: 1,
-      parts: {
-        system: { only: 'http://terminology.hl7.org/CodeSystem/v3-ActCode' },
-        code: { min: 1, only: 'AMB' },
-        display: { min: 1, only: 'ambulatory' },
-      },
-    },
-    classHistory: { list: true, parts: { class: { min: 1 }, period: { min: 1 } } },
+    statusHistory: statusHistoryRule,
+    class: { min: 1, parts: { system: systemRule12, code: { min: 1, only: 'AMB' }, display: { min: 1, only: 'ambulatory' } } },
+    classHistory: classHistoryRule,
     type: {
       list: true,
       min: 3,
       max: 5,
       closed: true,
       slices: {
-        encounterModality: {
-          min: 1,
-          max: 1,
-          codes: codesColombianTechModalityCodes,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianTechModality' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
+        encounterModality: encounterModalityRule,
         encounterServiceGroup: {
           min: 1,
           max: 1,
           codes: codesGrupoServiciosCodigos,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/GrupoServicios' },
-                code: { min: 1, only: '01' },
-                display: { min: 1, only: 'Consulta externa' },
-              },
-            },
-          },
+          parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule14, code: { min: 1, only: '01' }, display: { min: 1, only: 'Consulta externa' } } } },
         },
         encounterService: {
           max: 1,
@@ -3519,65 +2403,15 @@ export const EncounterAmbulatoryRDA: Profile<Encounter> = defineProfile({
               list: true,
               min: 1,
               max: 1,
-              parts: {
-                system: {
-                  min: 1,
-                  only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/REPShealthcareServices',
-                },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
+              parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/REPShealthcareServices' }, code: { min: 1 }, display: { min: 1 } },
             },
           },
         },
-        encounterEnvironment: {
-          min: 1,
-          max: 1,
-          codes: codesEntornoAtencionCodigos,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/EntornoAtencion' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
-        encounterAmbitosAtencionMipres: {
-          max: 1,
-          codes: codesMipresAmbitosAtencionAmbulatorio,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresAmbitosAtencion' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
+        encounterEnvironment: encounterEnvironmentRule,
+        encounterAmbitosAtencionMipres: { max: 1, codes: codesMipresAmbitosAtencionAmbulatorio, parts: { coding: codingRule3 } },
       },
     },
-    serviceType: {
-      min: 1,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CUPS' },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-      },
-    },
+    serviceType: codeRule9,
     subject: { min: 1, targets: ['PatientRDA'] },
     participant: {
       list: true,
@@ -3594,18 +2428,7 @@ export const EncounterAmbulatoryRDA: Profile<Encounter> = defineProfile({
               list: true,
               min: 1,
               max: 1,
-              parts: {
-                coding: {
-                  list: true,
-                  min: 1,
-                  max: 1,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v3-ParticipationType' },
-                    code: { min: 1, only: 'ATND' },
-                    display: { min: 1, only: 'attender' },
-                  },
-                },
-              },
+              parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule16, code: { min: 1, only: 'ATND' }, display: { min: 1, only: 'attender' } } } },
             },
             period: { max: 0 },
             individual: { min: 1, targets: ['PractitionerRDA'] },
@@ -3613,23 +2436,8 @@ export const EncounterAmbulatoryRDA: Profile<Encounter> = defineProfile({
         },
       },
     },
-    period: { min: 1, parts: { start: { min: 1 }, end: { min: 1 } } },
-    reasonCode: {
-      list: true,
-      min: 1,
-      max: 1,
-      codes: codesRIPSCausaExternaVersion2Codigos,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSCausaExternaVersion2' },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-      },
-    },
+    period: valuePeriodRule,
+    reasonCode: reasonCodeRule2,
     diagnosis: {
       list: true,
       min: 1,
@@ -3643,112 +2451,25 @@ export const EncounterAmbulatoryRDA: Profile<Encounter> = defineProfile({
           parts: {
             condition: { min: 1, targets: ['ConditionRDA'] },
             id: { min: 1, only: 'MainDiagnosis' },
-            extension: {
-              list: true,
-              min: 1,
-              slices: { ExtensionDiagnosisType: { from: ExtensionDiagnosisType, min: 1, max: 1 } },
-            },
+            extension: extensionRule,
             use: {
               min: 1,
               codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '8319008' },
-                    display: { min: 1, only: 'diagnóstico primario' },
-                  },
-                },
-              },
+              parts: { coding: { list: true, parts: { system: systemRule17, code: { min: 1, only: '8319008' }, display: { min: 1, only: 'diagnóstico primario' } } } },
             },
             rank: { min: 1, only: 1 },
           },
         },
-        'Comorbidity-1': {
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'Comorbidity-1' },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '398192003' },
-                    display: { min: 1, only: 'comorbilidades' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 2 },
-          },
-        },
-        'Comorbidity-2': {
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'Comorbidity-2' },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '398192003' },
-                    display: { min: 1, only: 'comorbilidades' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 3 },
-          },
-        },
-        'Comorbidity-3': {
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'Comorbidity-3' },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '398192003' },
-                    display: { min: 1, only: 'comorbilidades' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 4 },
-          },
-        },
+        'Comorbidity-1': { max: 1, parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: { min: 1, only: 'Comorbidity-1' }, use: useRule, rank: { min: 1, only: 2 } } },
+        'Comorbidity-2': { max: 1, parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: { min: 1, only: 'Comorbidity-2' }, use: useRule, rank: { min: 1, only: 3 } } },
+        'Comorbidity-3': { max: 1, parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: { min: 1, only: 'Comorbidity-3' }, use: useRule, rank: { min: 1, only: 4 } } },
       },
     },
-    location: { list: true, parts: { location: { min: 1, targets: ['CareDeliveryLocationRDA'] } } },
+    location: locationRule,
     serviceProvider: { targets: ['CareDeliveryOrganizationRDA'] },
   },
 });
+const performerRule: ElementRule = { list: true, min: 1, max: 1, targets: ['PractitionerRDA'] };
 /** `Observation` as `ObservationClarificationNoteRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/ObservationClarificationNoteRDA. */
 export const ObservationClarificationNoteRDA: Profile<Observation> = defineProfile({
   name: 'ObservationClarificationNoteRDA',
@@ -3770,11 +2491,7 @@ export const ObservationClarificationNoteRDA: Profile<Observation> = defineProfi
           list: true,
           min: 1,
           max: 1,
-          parts: {
-            system: { min: 1, only: 'http://snomed.info/sct' },
-            code: { min: 1, only: '445664008' },
-            display: { min: 1, only: 'informe enmendado' },
-          },
+          parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '445664008' }, display: { min: 1, only: 'informe enmendado' } },
         },
         text: { min: 1, only: 'Nota aclaratoria' },
       },
@@ -3812,12 +2529,10 @@ export const ObservationClarificationNoteRDA: Profile<Observation> = defineProfi
         },
       },
     },
-    encounter: {
-      targets: ['EncounterEmergencyRDA', 'EncounterHospitalizationRDA', 'EncounterAmbulatoryRDA'],
-    },
+    encounter: { targets: ['EncounterEmergencyRDA', 'EncounterHospitalizationRDA', 'EncounterAmbulatoryRDA'] },
     'effective[x]': { min: 1, types: ['DateTime'] },
     issued: { max: 0 },
-    performer: { list: true, min: 1, max: 1, targets: ['PractitionerRDA'] },
+    performer: performerRule,
     'value[x]': { min: 1, types: ['String'] },
     dataAbsentReason: { max: 0 },
     interpretation: { list: true, max: 0 },
@@ -3844,22 +2559,8 @@ export const CareDeliveryLocationRDA: Profile<Location> = defineProfile({
       min: 1,
       max: 1,
       slices: {
-        REPS: {
-          max: 1,
-          parts: {
-            use: { only: 'official' },
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/REPS' },
-            value: { min: 1 },
-          },
-        },
-        NoREPS: {
-          max: 1,
-          parts: {
-            use: { only: 'official' },
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/NoREPS' },
-            value: { min: 1 },
-          },
-        },
+        REPS: { max: 1, parts: { use: { only: 'official' }, system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/REPS' }, value: { min: 1 } } },
+        NoREPS: { max: 1, parts: { use: { only: 'official' }, system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/NoREPS' }, value: { min: 1 } } },
       },
     },
     status: { min: 1, modifies: true },
@@ -3874,23 +2575,9 @@ export const CareDeliveryLocationRDA: Profile<Location> = defineProfile({
         use: { min: 1, only: 'work' },
         type: { min: 1, only: 'physical' },
         city: { min: 1 },
-        _city: {
-          parts: {
-            extension: {
-              list: true,
-              slices: { ExtensionDivipolaMunicipality: { from: ExtensionDivipolaMunicipality, max: 1 } },
-            },
-          },
-        },
+        _city: cityRule,
         state: { min: 1 },
-        _state: {
-          parts: {
-            extension: {
-              list: true,
-              slices: { ExtensionDivipolaDepartment: { from: ExtensionDivipolaDepartment, max: 1 } },
-            },
-          },
-        },
+        _state: stateRule,
         country: { min: 1, only: 'CO' },
       },
     },
@@ -3926,6 +2613,51 @@ export const AmbulatoryRDA: DocumentGuide = defineDocument({
   closed: true,
   identifierSystem: 'https://fhir.minsalud.gov.co/rda/NamingSystem/identifier-RDA',
 });
+const entryRule: ElementRule = {
+  list: true,
+  min: 1,
+  slices: { EAPBPayer: { targets: ['HealthBenefitPlanAdminOrganizationRDA'] }, privatePayer: { max: 1, targets: ['PatientRDA'] } },
+};
+const sectionMedicationsRule: ElementRule = {
+  min: 1,
+  max: 1,
+  parts: {
+    author: authorRule2,
+    title: { min: 1, only: 'Historial de medicamentos' },
+    code: codeRule2,
+    entry: {
+      list: true,
+      slices: {
+        medicationAdminRequest: { targets: ['MedicationAdminRequestRDA'] },
+        medicationAdministration: { targets: ['MedicationAdministrationRDA'] },
+        medicationRequest: { targets: ['MedicationRequestRDA'] },
+      },
+    },
+    emptyReason: emptyReasonRule,
+  },
+};
+const sectionProceduresHxRule: ElementRule = {
+  min: 1,
+  max: 1,
+  parts: {
+    author: authorRule2,
+    title: { min: 1, only: 'Historial de procedimientos' },
+    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '47519-4', display: 'History of Procedures Document' }] } },
+    entry: { list: true, targets: ['ProcedureRDA'] },
+    emptyReason: emptyReasonRule,
+  },
+};
+const sectionResultsRule: ElementRule = {
+  min: 1,
+  max: 1,
+  parts: {
+    author: authorRule2,
+    title: { min: 1, only: 'Resultados del uso de las tecnologías en salud' },
+    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '30954-2', display: 'Relevant diagnostic tests/laboratory data note' }] } },
+    entry: { list: true, targets: ['ProcedureResultRDA'] },
+    emptyReason: emptyReasonRule,
+  },
+};
 /** `Composition` as `CompositionEmergencyRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/CompositionEmergencyRDA. */
 export const CompositionEmergencyRDA: Profile<Composition> = defineProfile({
   name: 'CompositionEmergencyRDA',
@@ -3939,550 +2671,53 @@ export const CompositionEmergencyRDA: Profile<Composition> = defineProfile({
       parts: {
         coding: {
           list: true,
-          parts: {
-            system: { min: 1, only: 'http://loinc.org' },
-            code: { min: 1, only: '59258-4' },
-            display: { only: 'Emergency department Discharge summary' },
-          },
+          parts: { system: { min: 1, only: 'http://loinc.org' }, code: { min: 1, only: '59258-4' }, display: { only: 'Emergency department Discharge summary' } },
         },
       },
     },
-    subject: { min: 1, targets: ['PatientRDA'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     encounter: { min: 1, targets: ['EncounterEmergencyRDA'], parts: { reference: { min: 1 } } },
     date: { min: 1 },
-    author: { list: true, min: 1, max: 1, targets: ['CareDeliveryOrganizationRDA', 'PractitionerRDA'] },
+    author: authorRule,
     title: { min: 1 },
     confidentiality: { only: 'N' },
-    attester: {
-      list: true,
-      max: 1,
-      parts: {
-        mode: { min: 1, only: 'legal' },
-        party: { targets: ['CareDeliveryOrganizationRDA', 'PractitionerRDA'] },
-      },
-    },
+    attester: attesterRule,
     custodian: { min: 1, targets: ['CareDeliveryOrganizationRDA'] },
-    relatesTo: {
-      list: true,
-      max: 1,
-      parts: {
-        code: { min: 1, only: 'appends' },
-        'target[x]': { min: 1, types: ['Reference'] },
-        targetReference: { targets: ['CompositionPatientStatementRDA'] },
-      },
-    },
+    relatesTo: relatesToRule,
     section: {
       list: true,
       min: 12,
       max: 13,
       closed: true,
-      parts: {
-        author: {
-          list: true,
-          targets: ['Practitioner', 'PractitionerRole', 'Device', 'Patient', 'RelatedPerson', 'Organization'],
-        },
-      },
+      parts: { author: authorRule2 },
       slices: {
         sectionPayers: {
           min: 1,
           max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: {
-              min: 1,
-              only: 'Entidad(es) responsable(s) por el plan de beneficios en salud (urgencias)',
-            },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  { system: 'http://loinc.org', code: '48768-6', display: 'Payment sources Document' },
-                ],
-              },
-            },
-            entry: {
-              list: true,
-              min: 1,
-              slices: {
-                EAPBPayer: { targets: ['HealthBenefitPlanAdminOrganizationRDA'] },
-                privatePayer: { max: 1, targets: ['PatientRDA'] },
-              },
-            },
-          },
+          parts: { author: authorRule2, title: { min: 1, only: 'Entidad(es) responsable(s) por el plan de beneficios en salud (urgencias)' }, code: codeRule, entry: entryRule },
         },
-        sectionHistoryOfOccupation: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { only: 'Otros datos demográficos' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '74208-0',
-                    display: 'Demographic information + History of occupation Document',
-                  },
-                ],
-              },
-            },
-            entry: { list: true, max: 1, targets: ['PatientOccupationAtEncounterRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionAttendanceAllowance: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: {
-              min: 1,
-              only: 'Datos incapacidad (SIPE – Sistema de Incapacidades y Prestaciones Economicas)',
-            },
-            code: {
-              min: 1,
-              only: {
-                coding: [{ system: 'http://loinc.org', code: '105583-9', display: 'Worker Sick leave form' }],
-              },
-            },
-            entry: { list: true, max: 1, targets: ['AttendanceAllowanceRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionMedications: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Historial de medicamentos' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '10160-0',
-                    display: 'History of Medication use Narrative',
-                  },
-                ],
-              },
-            },
-            entry: {
-              list: true,
-              slices: {
-                medicationAdminRequest: { targets: ['MedicationAdminRequestRDA'] },
-                medicationAdministration: { targets: ['MedicationAdministrationRDA'] },
-                medicationRequest: { targets: ['MedicationRequestRDA'] },
-              },
-            },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionAllergies: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Historial de alergias, intolerancias y reacciones adversas' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '48765-2',
-                    display: 'Allergies and adverse reactions Document',
-                  },
-                ],
-              },
-            },
-            entry: { list: true, targets: ['AllergyIntoleranceRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionProblems: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Historial de diagnósticos de problemas de salud' },
-            code: {
-              min: 1,
-              only: {
-                coding: [{ system: 'http://loinc.org', code: '11450-4', display: 'Problem list - Reported' }],
-              },
-            },
-            entry: { list: true, min: 1, targets: ['ConditionRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
+        sectionHistoryOfOccupation: sectionHistoryOfOccupationRule,
+        sectionAttendanceAllowance: sectionAttendanceAllowanceRule,
+        sectionMedications: sectionMedicationsRule,
+        sectionAllergies: sectionAllergiesRule,
+        sectionProblems: sectionProblemsRule,
         sectionTriage: {
           min: 1,
           max: 1,
           parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule2,
             title: { min: 1, only: 'Clasificación de triaje' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '54094-8',
-                    display: 'Emergency department Triage note',
-                  },
-                ],
-              },
-            },
+            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '54094-8', display: 'Emergency department Triage note' }] } },
             entry: { list: true, min: 1, max: 1, targets: ['ObservationTriageRDA'] },
             emptyReason: { max: 0 },
           },
         },
-        sectionRiskFactors: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Factores de riesgo' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '75492-9',
-                    display: 'Risk assessment and screening note',
-                  },
-                ],
-              },
-            },
-            entry: { list: true, targets: ['RiskFactorRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionProceduresHx: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Historial de procedimientos' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  { system: 'http://loinc.org', code: '47519-4', display: 'History of Procedures Document' },
-                ],
-              },
-            },
-            entry: { list: true, targets: ['ProcedureRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionResults: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Resultados del uso de las tecnologías en salud' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '30954-2',
-                    display: 'Relevant diagnostic tests/laboratory data note',
-                  },
-                ],
-              },
-            },
-            entry: { list: true, targets: ['ProcedureResultRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionServiceRequests: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Órdenes, prescripciones o solicitudes de servicio' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  { system: 'http://loinc.org', code: '61146-1', display: 'Orders for services Document' },
-                ],
-              },
-            },
-            entry: {
-              list: true,
-              slices: {
-                serviceRequest: { targets: ['ServiceRequestRDA'] },
-                OtherTechnologyServiceRequest: { targets: ['OtherTechnologyServiceRequestRDA'] },
-              },
-            },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionClarificationNotes: {
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Notas aclaratorias' },
-            code: {
-              min: 1,
-              only: { coding: [{ system: 'http://loinc.org', code: '34109-9', display: 'Note' }] },
-            },
-            entry: { list: true, min: 1, targets: ['ObservationClarificationNoteRDA'] },
-          },
-        },
-        sectionAddendumDocuments: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Documentos de soporte' },
-            code: {
-              min: 1,
-              only: {
-                coding: [{ system: 'http://loinc.org', code: '55107-7', display: 'Addendum Document' }],
-              },
-            },
-            entry: { list: true, min: 1, max: 1, targets: ['DocumentReferenceEPIRDA'] },
-            emptyReason: { max: 0 },
-          },
-        },
+        sectionRiskFactors: sectionRiskFactorsRule,
+        sectionProceduresHx: sectionProceduresHxRule,
+        sectionResults: sectionResultsRule,
+        sectionServiceRequests: sectionServiceRequestsRule,
+        sectionClarificationNotes: sectionClarificationNotesRule,
+        sectionAddendumDocuments: sectionAddendumDocumentsRule,
       },
     },
   },
@@ -4508,11 +2743,7 @@ export const ObservationTriageRDA: Profile<Observation> = defineProfile({
           list: true,
           min: 1,
           max: 1,
-          parts: {
-            system: { min: 1, only: 'http://snomed.info/sct' },
-            code: { min: 1, only: '225390008' },
-            display: { min: 1, only: 'triaje' },
-          },
+          parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '225390008' }, display: { min: 1, only: 'triaje' } },
         },
         text: { min: 1, only: 'Triage' },
       },
@@ -4531,11 +2762,7 @@ export const ObservationTriageRDA: Profile<Observation> = defineProfile({
           min: 1,
           max: 1,
           codes: codesClaseTriageCodigos,
-          parts: {
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ClaseTriage' },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
+          parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ClaseTriage' }, code: { min: 1 }, display: { min: 1 } },
         },
         text: { max: 0 },
       },
@@ -4553,6 +2780,20 @@ export const ObservationTriageRDA: Profile<Observation> = defineProfile({
     component: { list: true, max: 0, parts: { code: { min: 1 } } },
   },
 });
+const medicationCodeableConceptRule: ElementRule = {
+  parts: {
+    coding: {
+      list: true,
+      min: 1,
+      max: 3,
+      closed: true,
+      slices: {
+        IUM: { max: 1, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/IUM' }, code: { min: 1 } } },
+        CUMS: { max: 1, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CUMS' }, code: { min: 1 } } },
+      },
+    },
+  },
+};
 /** `MedicationAdministration` as `MedicationAdministrationRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/MedicationAdministrationRDA. */
 export const MedicationAdministrationRDA: Profile<MedicationAdministration> = defineProfile({
   name: 'MedicationAdministrationRDA',
@@ -4562,74 +2803,20 @@ export const MedicationAdministrationRDA: Profile<MedicationAdministration> = de
   parts: {
     extension: {
       list: true,
-      slices: {
-        ExtensionMedicationQuantity: { from: ExtensionMedicationQuantity, max: 1 },
-        ExtensionDoseQuantity: { from: ExtensionDoseQuantity, max: 1 },
-      },
+      slices: { ExtensionMedicationQuantity: { from: ExtensionMedicationQuantity, max: 1 }, ExtensionDoseQuantity: { from: ExtensionDoseQuantity, max: 1 } },
     },
     identifier: { list: true, max: 0 },
     status: { min: 1, only: 'completed', modifies: true },
-    category: {
-      min: 1,
-      parts: {
-        coding: {
-          list: true,
-          closed: true,
-          slices: {
-            R866: {
-              max: 1,
-              codes: codesColombianHealthTechnologyMedicationCodes,
-              parts: {
-                system: {
-                  min: 1,
-                  only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthTechnologyCategory',
-                },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: { min: 1, parts: { coding: codingRule } },
     'medication[x]': { min: 1, types: ['CodeableConcept'] },
-    medicationCodeableConcept: {
-      parts: {
-        coding: {
-          list: true,
-          min: 1,
-          max: 3,
-          closed: true,
-          slices: {
-            IUM: {
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/IUM' },
-                code: { min: 1 },
-              },
-            },
-            CUMS: {
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CUMS' },
-                code: { min: 1 },
-              },
-            },
-          },
-        },
-      },
-    },
+    medicationCodeableConcept: medicationCodeableConceptRule,
     subject: { min: 1, targets: ['PatientRDA'] },
-    context: { targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'] },
+    context: encounterRule,
     supportingInformation: {
       list: true,
       closed: true,
       slices: {
-        CareDeliveryOrganization: {
-          max: 1,
-          targets: ['CareDeliveryOrganizationRDA'],
-          parts: { id: { min: 1, only: 'CareDeliveryOrganization' }, reference: { min: 1 } },
-        },
+        CareDeliveryOrganization: { max: 1, targets: ['CareDeliveryOrganizationRDA'], parts: { id: { min: 1, only: 'CareDeliveryOrganization' }, reference: { min: 1 } } },
       },
     },
     'effective[x]': { min: 1, types: ['DateTime'] },
@@ -4639,39 +2826,10 @@ export const MedicationAdministrationRDA: Profile<MedicationAdministration> = de
       min: 1,
       parts: {
         text: { max: 0 },
-        route: {
-          min: 1,
-          parts: {
-            coding: {
-              list: true,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/VAD' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
-        dose: {
-          min: 1,
-          parts: {
-            value: { min: 1 },
-            comparator: { max: 0 },
-            unit: { min: 1 },
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/UMM' },
-            code: { min: 1 },
-          },
-        },
+        route: routeRule,
+        dose: { min: 1, parts: { value: { min: 1 }, comparator: { max: 0 }, unit: { min: 1 }, system: systemRule3, code: { min: 1 } } },
         'rate[x]': { min: 1, types: ['Quantity'] },
-        rateQuantity: {
-          codes: codesMedicationTimeCodes,
-          parts: {
-            value: { min: 1 },
-            comparator: { max: 0 },
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MedicationTime' },
-            code: { min: 1 },
-          },
-        },
+        rateQuantity: { codes: codesMedicationTimeCodes, parts: { value: { min: 1 }, comparator: { max: 0 }, system: systemRule11, code: { min: 1 } } },
       },
     },
   },
@@ -4688,90 +2846,21 @@ export const MedicationAdminRequestRDA: Profile<MedicationRequest> = defineProfi
     status: { min: 1, only: 'completed', modifies: true },
     statusReason: { max: 0 },
     intent: { min: 1, only: 'order', modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      max: 1,
-      parts: {
-        coding: {
-          list: true,
-          closed: true,
-          slices: {
-            R866: {
-              max: 1,
-              codes: codesColombianHealthTechnologyMedicationCodes,
-              parts: {
-                system: {
-                  min: 1,
-                  only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthTechnologyCategory',
-                },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     priority: { max: 0 },
     doNotPerform: { max: 0, modifies: true },
     'reported[x]': { min: 1, types: ['Boolean'] },
     'medication[x]': { min: 1, types: ['CodeableConcept'] },
-    medicationCodeableConcept: {
-      parts: {
-        coding: {
-          list: true,
-          min: 1,
-          max: 3,
-          closed: true,
-          slices: {
-            IUM: {
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/IUM' },
-                code: { min: 1 },
-              },
-            },
-            CUMS: {
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CUMS' },
-                code: { min: 1 },
-              },
-            },
-          },
-        },
-      },
-    },
+    medicationCodeableConcept: medicationCodeableConceptRule,
     subject: { min: 1, targets: ['PatientRDA'] },
-    encounter: {
-      targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'],
-    },
+    encounter: encounterRule,
     supportingInformation: { list: true, max: 0 },
     authoredOn: { min: 1 },
     requester: { targets: ['PractitionerRDA'] },
     performer: { targets: ['CareDeliveryOrganizationRDA'] },
     performerType: { max: 0 },
     recorder: { max: 0 },
-    reasonCode: {
-      list: true,
-      min: 1,
-      max: 1,
-      codes: codesRIPSFinalidadConsultaVersion2Codigos,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: {
-              min: 1,
-              only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSFinalidadConsultaVersion2',
-            },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-      },
-    },
+    reasonCode: reasonCodeRule,
     reasonReference: { list: true, max: 0 },
     instantiatesCanonical: { list: true, max: 0 },
     instantiatesUri: { list: true, max: 0 },
@@ -4806,20 +2895,7 @@ export const MedicationAdminRequestRDA: Profile<MedicationRequest> = defineProfi
                 periodUnit: { max: 0 },
               },
             },
-            code: {
-              min: 1,
-              parts: {
-                coding: {
-                  list: true,
-                  codes: codesMedicationTimeCodes,
-                  parts: {
-                    system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MedicationTime' },
-                    code: { min: 1 },
-                    display: { min: 1 },
-                  },
-                },
-              },
-            },
+            code: codeRule8,
           },
         },
         'asNeeded[x]': { max: 0 },
@@ -4852,94 +2928,24 @@ export const ProcedureRDA: Profile<Procedure> = defineProfile({
     status: { min: 1, modifies: true },
     category: {
       codes: codesColombianHealthTechnologyCategoryCodes,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: {
-              min: 1,
-              only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthTechnologyCategory',
-            },
-            code: { min: 1, only: '01' },
-            display: { min: 1, only: 'Procedimiento en salud' },
-          },
-        },
-      },
+      parts: { coding: { list: true, parts: { system: systemRule9, code: { min: 1, only: '01' }, display: { min: 1, only: 'Procedimiento en salud' } } } },
     },
-    code: {
-      min: 1,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CUPS' },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-      },
-    },
+    code: codeRule9,
     subject: { min: 1, targets: ['PatientRDA'] },
-    encounter: {
-      targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'],
-    },
+    encounter: encounterRule,
     'performed[x]': { min: 1, types: ['DateTime'] },
-    performer: {
-      list: true,
-      min: 1,
-      parts: { function: { max: 0 }, actor: { min: 1, targets: ['PractitionerRDA'] } },
-    },
-    reasonCode: {
-      list: true,
-      min: 1,
-      max: 1,
-      codes: codesRIPSFinalidadConsultaVersion2Codigos,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: {
-              min: 1,
-              only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSFinalidadConsultaVersion2',
-            },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-      },
-    },
+    performer: { list: true, min: 1, parts: { function: { max: 0 }, actor: { min: 1, targets: ['PractitionerRDA'] } } },
+    reasonCode: reasonCodeRule,
     reasonReference: {
       list: true,
       min: 2,
       closed: true,
       slices: {
-        MainDiagnosis: {
-          min: 1,
-          max: 1,
-          targets: ['ConditionRDA'],
-          parts: { id: { min: 1, only: 'MainDiagnosis' } },
-        },
-        Comobility: {
-          min: 1,
-          max: 1,
-          targets: ['ConditionRDA'],
-          parts: { id: { min: 1, only: 'Comobility-1' } },
-        },
+        MainDiagnosis: { min: 1, max: 1, targets: ['ConditionRDA'], parts: { id: { min: 1, only: 'MainDiagnosis' } } },
+        Comobility: { min: 1, max: 1, targets: ['ConditionRDA'], parts: { id: { min: 1, only: 'Comobility-1' } } },
       },
     },
-    complication: {
-      list: true,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-10' },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-      },
-    },
+    complication: { list: true, parts: { coding: { list: true, parts: { system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-10' }, code: { min: 1 }, display: { min: 1 } } } } },
     focalDevice: { list: true, parts: { manipulated: { min: 1 } } },
   },
 });
@@ -4954,28 +2960,14 @@ export const ProcedureResultRDA: Profile<Observation> = defineProfile({
     basedOn: { list: true, max: 0 },
     partOf: { list: true, min: 1, max: 1, targets: ['ProcedureRDA'] },
     status: { min: 1, only: 'final', modifies: true },
-    code: {
-      min: 1,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CUPS' },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-      },
-    },
+    code: codeRule9,
     subject: { min: 1, targets: ['PatientRDA'] },
     focus: { list: true, max: 0 },
-    encounter: {
-      targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'],
-    },
+    encounter: encounterRule,
     'effective[x]': { min: 1 },
     effectiveDateTime: { min: 1 },
     issued: { max: 0 },
-    performer: { list: true, min: 1, max: 1, targets: ['PractitionerRDA'] },
+    performer: performerRule,
     'value[x]': { max: 0 },
     dataAbsentReason: { max: 0 },
     interpretation: { list: true, max: 0 },
@@ -5000,6 +2992,111 @@ export const ProcedureResultRDA: Profile<Observation> = defineProfile({
     },
   },
 });
+const participantRule: ElementRule = {
+  list: true,
+  min: 1,
+  max: 1,
+  closed: true,
+  slices: {
+    DischargePhysician: {
+      min: 1,
+      max: 1,
+      parts: {
+        id: { min: 1, only: 'DischargePhysician' },
+        type: {
+          list: true,
+          min: 1,
+          max: 1,
+          parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule16, code: { min: 1, only: 'DIS' }, display: { min: 1, only: 'discharger' } } } },
+        },
+        period: { max: 0 },
+        individual: { min: 1, targets: ['PractitionerRDA'] },
+      },
+    },
+  },
+};
+const AdmissionDiagnosisRule: ElementRule = {
+  min: 1,
+  max: 1,
+  parts: {
+    condition: { min: 1, targets: ['ConditionRDA'] },
+    id: { min: 1, only: 'AdmissionDiagnosis' },
+    extension: extensionRule,
+    use: {
+      min: 1,
+      codes: codesColombianDiagnosisRoleCodes,
+      parts: { coding: { list: true, parts: { system: systemRule17, code: { min: 1, only: '52870002' }, display: { min: 1, only: 'diagnóstico de ingreso' } } } },
+    },
+    rank: { min: 1, only: 1 },
+  },
+};
+const DischargeDiagnosisRule: ElementRule = {
+  min: 1,
+  max: 1,
+  parts: {
+    condition: { min: 1, targets: ['ConditionRDA'] },
+    id: { min: 1, only: 'DischargeDiagnosis' },
+    extension: extensionRule,
+    use: {
+      min: 1,
+      codes: codesColombianDiagnosisRoleCodes,
+      parts: { coding: { list: true, parts: { system: systemRule17, code: { min: 1, only: '89100005' }, display: { min: 1, only: 'diagnóstico final (alta)' } } } },
+    },
+    rank: { min: 1, only: 2 },
+  },
+};
+const DischargeComorbidity1Rule: ElementRule = {
+  max: 1,
+  parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: { min: 1, only: 'DischargeComorbidity-1' }, use: useRule, rank: { min: 1, only: 3 } },
+};
+const DischargeComorbidity2Rule: ElementRule = {
+  max: 1,
+  parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: { min: 1, only: 'DischargeComorbidity-2' }, use: useRule, rank: { min: 1, only: 4 } },
+};
+const DischargeComorbidity3Rule: ElementRule = {
+  max: 1,
+  parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: { min: 1, only: 'DischargeComorbidity-3' }, use: useRule, rank: { min: 1, only: 5 } },
+};
+const ComplicationDiagnosisRule: ElementRule = {
+  max: 1,
+  parts: {
+    condition: { min: 1, targets: ['ConditionRDA'] },
+    id: { min: 1, only: 'ComplicationDiagnosis' },
+    use: {
+      min: 1,
+      codes: codesColombianDiagnosisRoleCodes,
+      parts: { coding: { list: true, parts: { system: systemRule17, code: { min: 1, only: '263718001' }, display: { min: 1, only: 'complicación' } } } },
+    },
+    rank: { min: 1, only: 7 },
+  },
+};
+const CauseOfDeathRule: ElementRule = {
+  max: 1,
+  parts: {
+    condition: { min: 1, targets: ['ConditionRDA'] },
+    id: { min: 1, only: 'CauseOfDeath' },
+    use: {
+      min: 1,
+      codes: codesColombianDiagnosisRoleCodes,
+      parts: { coding: { list: true, parts: { system: systemRule17, code: { min: 1, only: '16100001' }, display: { min: 1, only: 'diagnóstico de la causa de muerte' } } } },
+    },
+    rank: { min: 1, only: 6 },
+  },
+};
+const hospitalizationRule: ElementRule = {
+  parts: {
+    extension: { list: true, slices: { ExtensionDischargeDeceasedStatus: { from: ExtensionDischargeDeceasedStatus, max: 1 } } },
+    admitSource: {
+      codes: codesViaIngresoCodigos,
+      parts: { coding: { list: true, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ViaIngreso' }, code: { min: 1 }, display: { min: 1 } } } },
+    },
+    destination: { targets: ['CareDeliveryOrganizationRDA'] },
+    dischargeDisposition: {
+      codes: codesCondicionyDestinoUsuarioEgresoCodigos,
+      parts: { coding: { list: true, parts: { system: systemRule2, code: { min: 1 }, display: { min: 1 } } } },
+    },
+  },
+};
 /** `Encounter` as `EncounterEmergencyRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/EncounterEmergencyRDA. */
 export const EncounterEmergencyRDA: Profile<Encounter> = defineProfile({
   name: 'EncounterEmergencyRDA',
@@ -5007,160 +3104,37 @@ export const EncounterEmergencyRDA: Profile<Encounter> = defineProfile({
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/EncounterEmergencyRDA',
   renames,
   parts: {
-    identifier: {
-      list: true,
-      max: 1,
-      closed: true,
-      slices: {
-        EncounterIdentifier: {
-          max: 1,
-          parts: {
-            id: { min: 1, only: 'EncounterIdentifier' },
-            use: { min: 1, only: 'usual' },
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/Encounters' },
-            value: { min: 1 },
-          },
-        },
-      },
-    },
+    identifier: identifierRule,
     status: { min: 1, only: 'finished', modifies: true },
-    statusHistory: { list: true, parts: { status: { min: 1 }, period: { min: 1 } } },
-    class: {
-      min: 1,
-      parts: {
-        system: { only: 'http://terminology.hl7.org/CodeSystem/v3-ActCode' },
-        code: { min: 1, only: 'EMER' },
-        display: { min: 1, only: 'emergency' },
-      },
-    },
-    classHistory: { list: true, parts: { class: { min: 1 }, period: { min: 1 } } },
+    statusHistory: statusHistoryRule,
+    class: { min: 1, parts: { system: systemRule12, code: { min: 1, only: 'EMER' }, display: { min: 1, only: 'emergency' } } },
+    classHistory: classHistoryRule,
     type: {
       list: true,
       min: 3,
       max: 4,
       closed: true,
       slices: {
-        encounterModality: {
-          min: 1,
-          max: 1,
-          codes: codesColombianTechModalityCodes,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianTechModality' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
+        encounterModality: encounterModalityRule,
         encounterServiceGroup: {
           min: 1,
           max: 1,
           codes: codesGrupoServiciosCodigos,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/GrupoServicios' },
-                code: { min: 1, only: '05' },
-                display: { min: 1, only: 'Atención inmediata' },
-              },
-            },
-          },
+          parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule14, code: { min: 1, only: '05' }, display: { min: 1, only: 'Atención inmediata' } } } },
         },
         encounterEnvironment: {
           min: 1,
           max: 1,
           codes: codesEntornoAtencionCodigos,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/EntornoAtencion' },
-                code: { min: 1, only: '05' },
-                display: { min: 1, only: 'Institucional' },
-              },
-            },
-          },
+          parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule15, code: { min: 1, only: '05' }, display: { min: 1, only: 'Institucional' } } } },
         },
-        encounterAmbitosAtencionMipres: {
-          max: 1,
-          codes: codesMipresAmbitosAtencionUrgencias,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresAmbitosAtencion' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
+        encounterAmbitosAtencionMipres: { max: 1, codes: codesMipresAmbitosAtencionUrgencias, parts: { coding: codingRule3 } },
       },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
-    participant: {
-      list: true,
-      min: 1,
-      max: 1,
-      closed: true,
-      slices: {
-        DischargePhysician: {
-          min: 1,
-          max: 1,
-          parts: {
-            id: { min: 1, only: 'DischargePhysician' },
-            type: {
-              list: true,
-              min: 1,
-              max: 1,
-              parts: {
-                coding: {
-                  list: true,
-                  min: 1,
-                  max: 1,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v3-ParticipationType' },
-                    code: { min: 1, only: 'DIS' },
-                    display: { min: 1, only: 'discharger' },
-                  },
-                },
-              },
-            },
-            period: { max: 0 },
-            individual: { min: 1, targets: ['PractitionerRDA'] },
-          },
-        },
-      },
-    },
-    period: { min: 1, parts: { start: { min: 1 }, end: { min: 1 } } },
-    reasonCode: {
-      list: true,
-      min: 1,
-      max: 1,
-      codes: codesRIPSCausaExternaVersion2Codigos,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSCausaExternaVersion2' },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-      },
-    },
+    participant: participantRule,
+    period: valuePeriodRule,
+    reasonCode: reasonCodeRule2,
     diagnosis: {
       list: true,
       min: 2,
@@ -5168,234 +3142,17 @@ export const EncounterEmergencyRDA: Profile<Encounter> = defineProfile({
       closed: true,
       parts: { condition: { min: 1 } },
       slices: {
-        AdmissionDiagnosis: {
-          min: 1,
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'AdmissionDiagnosis' },
-            extension: {
-              list: true,
-              min: 1,
-              slices: { ExtensionDiagnosisType: { from: ExtensionDiagnosisType, min: 1, max: 1 } },
-            },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '52870002' },
-                    display: { min: 1, only: 'diagnóstico de ingreso' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 1 },
-          },
-        },
-        DischargeDiagnosis: {
-          min: 1,
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'DischargeDiagnosis' },
-            extension: {
-              list: true,
-              min: 1,
-              slices: { ExtensionDiagnosisType: { from: ExtensionDiagnosisType, min: 1, max: 1 } },
-            },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '89100005' },
-                    display: { min: 1, only: 'diagnóstico final (alta)' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 2 },
-          },
-        },
-        'DischargeComorbidity-1': {
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'DischargeComorbidity-1' },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '398192003' },
-                    display: { min: 1, only: 'comorbilidades' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 3 },
-          },
-        },
-        'DischargeComorbidity-2': {
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'DischargeComorbidity-2' },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '398192003' },
-                    display: { min: 1, only: 'comorbilidades' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 4 },
-          },
-        },
-        'DischargeComorbidity-3': {
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'DischargeComorbidity-3' },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '398192003' },
-                    display: { min: 1, only: 'comorbilidades' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 5 },
-          },
-        },
-        ComplicationDiagnosis: {
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'ComplicationDiagnosis' },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '263718001' },
-                    display: { min: 1, only: 'complicación' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 7 },
-          },
-        },
-        CauseOfDeath: {
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'CauseOfDeath' },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '16100001' },
-                    display: { min: 1, only: 'diagnóstico de la causa de muerte' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 6 },
-          },
-        },
+        AdmissionDiagnosis: AdmissionDiagnosisRule,
+        DischargeDiagnosis: DischargeDiagnosisRule,
+        'DischargeComorbidity-1': DischargeComorbidity1Rule,
+        'DischargeComorbidity-2': DischargeComorbidity2Rule,
+        'DischargeComorbidity-3': DischargeComorbidity3Rule,
+        ComplicationDiagnosis: ComplicationDiagnosisRule,
+        CauseOfDeath: CauseOfDeathRule,
       },
     },
-    hospitalization: {
-      parts: {
-        extension: {
-          list: true,
-          slices: { ExtensionDischargeDeceasedStatus: { from: ExtensionDischargeDeceasedStatus, max: 1 } },
-        },
-        admitSource: {
-          codes: codesViaIngresoCodigos,
-          parts: {
-            coding: {
-              list: true,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ViaIngreso' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
-        destination: { targets: ['CareDeliveryOrganizationRDA'] },
-        dischargeDisposition: {
-          codes: codesCondicionyDestinoUsuarioEgresoCodigos,
-          parts: {
-            coding: {
-              list: true,
-              parts: {
-                system: {
-                  min: 1,
-                  only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CondicionyDestinoUsuarioEgreso',
-                },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
-      },
-    },
-    location: { list: true, parts: { location: { min: 1, targets: ['CareDeliveryLocationRDA'] } } },
+    hospitalization: hospitalizationRule,
+    location: locationRule,
     serviceProvider: { targets: ['CareDeliveryOrganizationRDA'] },
   },
 });
@@ -5441,529 +3198,58 @@ export const CompositionHospitalizationRDA: Profile<Composition> = defineProfile
     type: {
       min: 1,
       parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { min: 1, only: 'http://loinc.org' },
-            code: { min: 1, only: '34105-7' },
-            display: { only: 'Hospital Discharge summary' },
-          },
-        },
+        coding: { list: true, parts: { system: { min: 1, only: 'http://loinc.org' }, code: { min: 1, only: '34105-7' }, display: { only: 'Hospital Discharge summary' } } },
       },
     },
-    subject: { min: 1, targets: ['PatientRDA'], parts: { reference: { min: 1 } } },
+    subject: subjectRule,
     encounter: { min: 1, targets: ['EncounterHospitalizationRDA'], parts: { reference: { min: 1 } } },
     date: { min: 1 },
     author: { list: true, min: 1, max: 1, targets: ['CareDeliveryOrganizationRDA'] },
     title: { min: 1 },
     confidentiality: { only: 'N' },
-    attester: {
-      list: true,
-      max: 1,
-      parts: {
-        mode: { min: 1, only: 'legal' },
-        party: { targets: ['CareDeliveryOrganizationRDA', 'PractitionerRDA'] },
-      },
-    },
+    attester: attesterRule,
     custodian: { min: 1, targets: ['CareDeliveryOrganizationRDA'] },
-    relatesTo: {
-      list: true,
-      max: 1,
-      parts: {
-        code: { min: 1, only: 'appends' },
-        'target[x]': { min: 1, types: ['Reference'] },
-        targetReference: { targets: ['CompositionPatientStatementRDA'] },
-      },
-    },
+    relatesTo: relatesToRule,
     section: {
       list: true,
       min: 11,
       max: 12,
       closed: true,
-      parts: {
-        author: {
-          list: true,
-          targets: ['Practitioner', 'PractitionerRole', 'Device', 'Patient', 'RelatedPerson', 'Organization'],
-        },
-      },
+      parts: { author: authorRule2 },
       slices: {
         sectionPayers: {
           min: 1,
           max: 1,
           parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: {
-              min: 1,
-              only: 'Entidad(es) responsable(s) por el plan de beneficios en salud (Hospitalización / Internación)',
-            },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  { system: 'http://loinc.org', code: '48768-6', display: 'Payment sources Document' },
-                ],
-              },
-            },
-            entry: {
-              list: true,
-              min: 1,
-              slices: {
-                EAPBPayer: { targets: ['HealthBenefitPlanAdminOrganizationRDA'] },
-                privatePayer: { max: 1, targets: ['PatientRDA'] },
-              },
-            },
+            author: authorRule2,
+            title: { min: 1, only: 'Entidad(es) responsable(s) por el plan de beneficios en salud (Hospitalización / Internación)' },
+            code: codeRule,
+            entry: entryRule,
           },
         },
-        sectionHistoryOfOccupation: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { only: 'Otros datos demográficos' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '74208-0',
-                    display: 'Demographic information + History of occupation Document',
-                  },
-                ],
-              },
-            },
-            entry: { list: true, max: 1, targets: ['PatientOccupationAtEncounterRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionAttendanceAllowance: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: {
-              min: 1,
-              only: 'Datos incapacidad (SIPE – Sistema de Incapacidades y Prestaciones Economicas)',
-            },
-            code: {
-              min: 1,
-              only: {
-                coding: [{ system: 'http://loinc.org', code: '105583-9', display: 'Worker Sick leave form' }],
-              },
-            },
-            entry: { list: true, max: 1, targets: ['AttendanceAllowanceRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionMedications: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Historial de medicamentos' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '10160-0',
-                    display: 'History of Medication use Narrative',
-                  },
-                ],
-              },
-            },
-            entry: {
-              list: true,
-              slices: {
-                medicationAdminRequest: { targets: ['MedicationAdminRequestRDA'] },
-                medicationAdministration: { targets: ['MedicationAdministrationRDA'] },
-                medicationRequest: { targets: ['MedicationRequestRDA'] },
-              },
-            },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionAllergies: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Historial de alergias, intolerancias y reacciones adversas' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '48765-2',
-                    display: 'Allergies and adverse reactions Document',
-                  },
-                ],
-              },
-            },
-            entry: { list: true, targets: ['AllergyIntoleranceRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
+        sectionHistoryOfOccupation: sectionHistoryOfOccupationRule,
+        sectionAttendanceAllowance: sectionAttendanceAllowanceRule,
+        sectionMedications: sectionMedicationsRule,
+        sectionAllergies: sectionAllergiesRule,
         sectionProblems: {
           min: 1,
           max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Historial de diagnósticos de problemas de salud' },
-            code: {
-              min: 1,
-              only: {
-                coding: [{ system: 'http://loinc.org', code: '11450-4', display: 'Problem list - Reported' }],
-              },
-            },
-            entry: { list: true, targets: ['ConditionRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
+          parts: { author: authorRule2, title: titleRule3, code: codeRule4, entry: { list: true, targets: ['ConditionRDA'] }, emptyReason: emptyReasonRule },
         },
-        sectionRiskFactors: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Factores de riesgo' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '75492-9',
-                    display: 'Risk assessment and screening note',
-                  },
-                ],
-              },
-            },
-            entry: { list: true, targets: ['RiskFactorRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionProceduresHx: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Historial de procedimientos' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  { system: 'http://loinc.org', code: '47519-4', display: 'History of Procedures Document' },
-                ],
-              },
-            },
-            entry: { list: true, targets: ['ProcedureRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionResults: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Resultados del uso de las tecnologías en salud' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '30954-2',
-                    display: 'Relevant diagnostic tests/laboratory data note',
-                  },
-                ],
-              },
-            },
-            entry: { list: true, targets: ['ProcedureResultRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionServiceRequests: {
-          min: 1,
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Órdenes, prescripciones o solicitudes de servicio' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  { system: 'http://loinc.org', code: '61146-1', display: 'Orders for services Document' },
-                ],
-              },
-            },
-            entry: {
-              list: true,
-              slices: {
-                serviceRequest: { targets: ['ServiceRequestRDA'] },
-                OtherTechnologyServiceRequest: { targets: ['OtherTechnologyServiceRequestRDA'] },
-              },
-            },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
-        },
-        sectionClarificationNotes: {
-          max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Notas aclaratorias' },
-            code: {
-              min: 1,
-              only: { coding: [{ system: 'http://loinc.org', code: '34109-9', display: 'Note' }] },
-            },
-            entry: { list: true, min: 1, targets: ['ObservationClarificationNoteRDA'] },
-          },
-        },
+        sectionRiskFactors: sectionRiskFactorsRule,
+        sectionProceduresHx: sectionProceduresHxRule,
+        sectionResults: sectionResultsRule,
+        sectionServiceRequests: sectionServiceRequestsRule,
+        sectionClarificationNotes: sectionClarificationNotesRule,
         sectionAddendumDocuments: {
           min: 1,
           max: 1,
           parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule2,
             title: { min: 1, only: 'Documentos de soporte' },
-            code: {
-              min: 1,
-              only: {
-                coding: [{ system: 'http://loinc.org', code: '55107-7', display: 'Addendum Document' }],
-              },
-            },
+            code: codeRule5,
             entry: { list: true, max: 1, targets: ['DocumentReferenceEPIRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
+            emptyReason: emptyReasonRule,
           },
         },
       },
@@ -5977,160 +3263,32 @@ export const EncounterHospitalizationRDA: Profile<Encounter> = defineProfile({
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/EncounterHospitalizationRDA',
   renames,
   parts: {
-    identifier: {
-      list: true,
-      max: 1,
-      closed: true,
-      slices: {
-        EncounterIdentifier: {
-          max: 1,
-          parts: {
-            id: { min: 1, only: 'EncounterIdentifier' },
-            use: { min: 1, only: 'usual' },
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/Encounters' },
-            value: { min: 1 },
-          },
-        },
-      },
-    },
+    identifier: identifierRule,
     status: { min: 1, only: 'finished', modifies: true },
-    statusHistory: { list: true, parts: { status: { min: 1 }, period: { min: 1 } } },
-    class: {
-      min: 1,
-      parts: {
-        system: { only: 'http://terminology.hl7.org/CodeSystem/v3-ActCode' },
-        code: { min: 1, only: 'IMP' },
-        display: { min: 1, only: 'inpatient encounter' },
-      },
-    },
-    classHistory: { list: true, parts: { class: { min: 1 }, period: { min: 1 } } },
+    statusHistory: statusHistoryRule,
+    class: { min: 1, parts: { system: systemRule12, code: { min: 1, only: 'IMP' }, display: { min: 1, only: 'inpatient encounter' } } },
+    classHistory: classHistoryRule,
     type: {
       list: true,
       min: 3,
       max: 4,
       closed: true,
       slices: {
-        encounterModality: {
-          min: 1,
-          max: 1,
-          codes: codesColombianTechModalityCodes,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianTechModality' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
+        encounterModality: encounterModalityRule,
         encounterServiceGroup: {
           min: 1,
           max: 1,
           codes: codesGrupoServiciosCodigos,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/GrupoServicios' },
-                code: { min: 1, only: '03' },
-                display: { min: 1, only: 'Internación' },
-              },
-            },
-          },
+          parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule14, code: { min: 1, only: '03' }, display: { min: 1, only: 'Internación' } } } },
         },
-        encounterEnvironment: {
-          min: 1,
-          max: 1,
-          codes: codesEntornoAtencionCodigos,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/EntornoAtencion' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
-        encounterAmbitosAtencionMipres: {
-          max: 1,
-          codes: codesMipresAmbitosAtencionHospitalario,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresAmbitosAtencion' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
+        encounterEnvironment: encounterEnvironmentRule,
+        encounterAmbitosAtencionMipres: { max: 1, codes: codesMipresAmbitosAtencionHospitalario, parts: { coding: codingRule3 } },
       },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
-    participant: {
-      list: true,
-      min: 1,
-      max: 1,
-      closed: true,
-      slices: {
-        DischargePhysician: {
-          min: 1,
-          max: 1,
-          parts: {
-            id: { min: 1, only: 'DischargePhysician' },
-            type: {
-              list: true,
-              min: 1,
-              max: 1,
-              parts: {
-                coding: {
-                  list: true,
-                  min: 1,
-                  max: 1,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v3-ParticipationType' },
-                    code: { min: 1, only: 'DIS' },
-                    display: { min: 1, only: 'discharger' },
-                  },
-                },
-              },
-            },
-            period: { max: 0 },
-            individual: { min: 1, targets: ['PractitionerRDA'] },
-          },
-        },
-      },
-    },
-    period: { min: 1, parts: { start: { min: 1 }, end: { min: 1 } } },
-    reasonCode: {
-      list: true,
-      min: 1,
-      max: 1,
-      codes: codesRIPSCausaExternaVersion2Codigos,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSCausaExternaVersion2' },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-      },
-    },
+    participant: participantRule,
+    period: valuePeriodRule,
+    reasonCode: reasonCodeRule2,
     diagnosis: {
       list: true,
       min: 2,
@@ -6138,234 +3296,17 @@ export const EncounterHospitalizationRDA: Profile<Encounter> = defineProfile({
       closed: true,
       parts: { condition: { min: 1 } },
       slices: {
-        AdmissionDiagnosis: {
-          min: 1,
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'AdmissionDiagnosis' },
-            extension: {
-              list: true,
-              min: 1,
-              slices: { ExtensionDiagnosisType: { from: ExtensionDiagnosisType, min: 1, max: 1 } },
-            },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '52870002' },
-                    display: { min: 1, only: 'diagnóstico de ingreso' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 1 },
-          },
-        },
-        DischargeDiagnosis: {
-          min: 1,
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'DischargeDiagnosis' },
-            extension: {
-              list: true,
-              min: 1,
-              slices: { ExtensionDiagnosisType: { from: ExtensionDiagnosisType, min: 1, max: 1 } },
-            },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '89100005' },
-                    display: { min: 1, only: 'diagnóstico final (alta)' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 2 },
-          },
-        },
-        'DischargeComorbidity-1': {
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'DischargeComorbidity-1' },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '398192003' },
-                    display: { min: 1, only: 'comorbilidades' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 3 },
-          },
-        },
-        'DischargeComorbidity-2': {
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'DischargeComorbidity-2' },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '398192003' },
-                    display: { min: 1, only: 'comorbilidades' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 4 },
-          },
-        },
-        'DischargeComorbidity-3': {
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'DischargeComorbidity-3' },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '398192003' },
-                    display: { min: 1, only: 'comorbilidades' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 5 },
-          },
-        },
-        CauseOfDeath: {
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'CauseOfDeath' },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '16100001' },
-                    display: { min: 1, only: 'diagnóstico de la causa de muerte' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 6 },
-          },
-        },
-        ComplicationDiagnosis: {
-          max: 1,
-          parts: {
-            condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'ComplicationDiagnosis' },
-            use: {
-              min: 1,
-              codes: codesColombianDiagnosisRoleCodes,
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
-                    },
-                    code: { min: 1, only: '263718001' },
-                    display: { min: 1, only: 'complicación' },
-                  },
-                },
-              },
-            },
-            rank: { min: 1, only: 7 },
-          },
-        },
+        AdmissionDiagnosis: AdmissionDiagnosisRule,
+        DischargeDiagnosis: DischargeDiagnosisRule,
+        'DischargeComorbidity-1': DischargeComorbidity1Rule,
+        'DischargeComorbidity-2': DischargeComorbidity2Rule,
+        'DischargeComorbidity-3': DischargeComorbidity3Rule,
+        CauseOfDeath: CauseOfDeathRule,
+        ComplicationDiagnosis: ComplicationDiagnosisRule,
       },
     },
-    hospitalization: {
-      parts: {
-        extension: {
-          list: true,
-          slices: { ExtensionDischargeDeceasedStatus: { from: ExtensionDischargeDeceasedStatus, max: 1 } },
-        },
-        admitSource: {
-          codes: codesViaIngresoCodigos,
-          parts: {
-            coding: {
-              list: true,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ViaIngreso' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
-        destination: { targets: ['CareDeliveryOrganizationRDA'] },
-        dischargeDisposition: {
-          codes: codesCondicionyDestinoUsuarioEgresoCodigos,
-          parts: {
-            coding: {
-              list: true,
-              parts: {
-                system: {
-                  min: 1,
-                  only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CondicionyDestinoUsuarioEgreso',
-                },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
-      },
-    },
-    location: { list: true, parts: { location: { min: 1, targets: ['CareDeliveryLocationRDA'] } } },
+    hospitalization: hospitalizationRule,
+    location: locationRule,
     serviceProvider: { targets: ['CareDeliveryOrganizationRDA'] },
   },
 });
@@ -6406,12 +3347,7 @@ export const CompositionPatientStatementRDA: Profile<Composition> = defineProfil
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/CompositionPatientStatementRDA',
   renames,
   parts: {
-    identifier: {
-      parts: {
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/identifier-RDA' },
-        value: { min: 1 },
-      },
-    },
+    identifier: { parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/identifier-RDA' }, value: { min: 1 } } },
     status: { min: 1, only: 'final', modifies: true },
     type: {
       min: 1,
@@ -6419,28 +3355,17 @@ export const CompositionPatientStatementRDA: Profile<Composition> = defineProfil
       parts: {
         coding: {
           list: true,
-          parts: {
-            system: { min: 1, only: 'http://loinc.org' },
-            code: { min: 1, only: '102089-0' },
-            display: { only: 'FHIR resource patient medical record' },
-          },
+          parts: { system: { min: 1, only: 'http://loinc.org' }, code: { min: 1, only: '102089-0' }, display: { only: 'FHIR resource patient medical record' } },
         },
       },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
     encounter: { max: 0 },
     date: { min: 1 },
-    author: { list: true, min: 1, max: 1, targets: ['PractitionerRDA'] },
+    author: performerRule,
     title: { min: 1 },
     confidentiality: { only: 'N' },
-    attester: {
-      list: true,
-      max: 1,
-      parts: {
-        mode: { min: 1, only: 'legal' },
-        party: { targets: ['PatientRDA'], parts: { reference: { min: 1 } } },
-      },
-    },
+    attester: { list: true, max: 1, parts: { mode: { min: 1, only: 'legal' }, party: { targets: ['PatientRDA'], parts: { reference: { min: 1 } } } } },
     custodian: { min: 1, targets: ['CareDeliveryOrganizationRDA'] },
     relatesTo: { list: true, max: 0, parts: { code: { min: 1 }, 'target[x]': { min: 1 } } },
     event: {
@@ -6458,20 +3383,7 @@ export const CompositionPatientStatementRDA: Profile<Composition> = defineProfil
               min: 1,
               max: 1,
               parts: {
-                coding: {
-                  list: true,
-                  min: 1,
-                  max: 1,
-                  codes: codesColombianTechModalityCodes,
-                  parts: {
-                    system: {
-                      min: 1,
-                      only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianTechModality',
-                    },
-                    code: { min: 1 },
-                    display: { min: 1 },
-                  },
-                },
+                coding: { list: true, min: 1, max: 1, codes: codesColombianTechModalityCodes, parts: { system: systemRule13, code: { min: 1 }, display: { min: 1 } } },
                 text: { max: 0 },
               },
             },
@@ -6479,23 +3391,13 @@ export const CompositionPatientStatementRDA: Profile<Composition> = defineProfil
               min: 1,
               max: 1,
               parts: {
-                coding: {
-                  list: true,
-                  min: 1,
-                  max: 1,
-                  codes: codesGrupoServiciosCodigos,
-                  parts: {
-                    system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/GrupoServicios' },
-                    code: { min: 1 },
-                    display: { min: 1 },
-                  },
-                },
+                coding: { list: true, min: 1, max: 1, codes: codesGrupoServiciosCodigos, parts: { system: systemRule14, code: { min: 1 }, display: { min: 1 } } },
                 text: { max: 0 },
               },
             },
           },
         },
-        period: { min: 1, parts: { start: { min: 1 }, end: { min: 1 } } },
+        period: valuePeriodRule,
         detail: { list: true, max: 1, targets: ['CareDeliveryLocationRDA'] },
       },
     },
@@ -6504,183 +3406,45 @@ export const CompositionPatientStatementRDA: Profile<Composition> = defineProfil
       min: 4,
       max: 4,
       closed: true,
-      parts: {
-        author: {
-          list: true,
-          targets: ['Practitioner', 'PractitionerRole', 'Device', 'Patient', 'RelatedPerson', 'Organization'],
-        },
-      },
+      parts: { author: authorRule2 },
       slices: {
         sectionMedications: {
           min: 1,
           max: 1,
           parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule2,
             title: { min: 1, only: 'Historial de medicamentos' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '10160-0',
-                    display: 'History of Medication use Narrative',
-                  },
-                ],
-              },
-            },
+            code: codeRule2,
             entry: { list: true, targets: ['MedicationStatementRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
+            emptyReason: emptyReasonRule,
           },
         },
         sectionAllergies: {
           min: 1,
           max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Historial de alergias, intolerancias y reacciones adversas' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '48765-2',
-                    display: 'Allergies and adverse reactions Document',
-                  },
-                ],
-              },
-            },
-            entry: { list: true, targets: ['AllergyIntoleranceStatementRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
+          parts: { author: authorRule2, title: titleRule2, code: codeRule3, entry: { list: true, targets: ['AllergyIntoleranceStatementRDA'] }, emptyReason: emptyReasonRule },
         },
         sectionProblems: {
           min: 1,
           max: 1,
-          parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
-            title: { min: 1, only: 'Historial de diagnósticos de problemas de salud' },
-            code: {
-              min: 1,
-              only: {
-                coding: [{ system: 'http://loinc.org', code: '11450-4', display: 'Problem list - Reported' }],
-              },
-            },
-            entry: { list: true, targets: ['ConditionStatementRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
-          },
+          parts: { author: authorRule2, title: titleRule3, code: codeRule4, entry: { list: true, targets: ['ConditionStatementRDA'] }, emptyReason: emptyReasonRule },
         },
         sectionFamilyMemberHistory: {
           min: 1,
           max: 1,
           parts: {
-            author: {
-              list: true,
-              targets: [
-                'Practitioner',
-                'PractitionerRole',
-                'Device',
-                'Patient',
-                'RelatedPerson',
-                'Organization',
-              ],
-            },
+            author: authorRule2,
             title: { min: 1, only: 'Historial de antecedentes familiares' },
-            code: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://loinc.org',
-                    code: '10157-6',
-                    display: 'History of family member diseases Narrative',
-                  },
-                ],
-              },
-            },
+            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '10157-6', display: 'History of family member diseases Narrative' }] } },
             entry: { list: true, targets: ['FamilyMemberHistoryRDA'] },
-            emptyReason: {
-              parts: {
-                coding: {
-                  list: true,
-                  parts: {
-                    system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' },
-                    code: { min: 1, only: 'nilknown' },
-                    display: { min: 1, only: 'Nil Known' },
-                  },
-                },
-              },
-            },
+            emptyReason: emptyReasonRule,
           },
         },
       },
     },
   },
 });
+const ICD10Rule: ElementRule = { max: 1, parts: { system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-10' }, code: { min: 1 }, display: { min: 1 } } };
 /** `Condition` as `ConditionStatementRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/ConditionStatementRDA. */
 export const ConditionStatementRDA: Profile<Condition> = defineProfile({
   name: 'ConditionStatementRDA',
@@ -6688,60 +3452,13 @@ export const ConditionStatementRDA: Profile<Condition> = defineProfile({
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ConditionStatementRDA',
   renames,
   parts: {
-    clinicalStatus: {
-      modifies: true,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/condition-clinical' },
-            code: { min: 1, only: 'active' },
-            display: { min: 1, only: 'Active' },
-          },
-        },
-      },
-    },
+    clinicalStatus: clinicalStatusRule,
     verificationStatus: {
       modifies: true,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { only: 'http://terminology.hl7.org/CodeSystem/condition-ver-status' },
-            code: { min: 1, only: 'unconfirmed' },
-            display: { min: 1, only: 'Unconfirmed' },
-          },
-        },
-      },
+      parts: { coding: { list: true, parts: { system: systemRule7, code: { min: 1, only: 'unconfirmed' }, display: { min: 1, only: 'Unconfirmed' } } } },
     },
     severity: { max: 0 },
-    code: {
-      min: 1,
-      parts: {
-        coding: {
-          list: true,
-          closed: true,
-          slices: {
-            ICD10: {
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-10' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-            ICD11: {
-              max: 1,
-              parts: {
-                system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-11' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
-      },
-    },
+    code: { min: 1, parts: { coding: { list: true, closed: true, slices: { ICD10: ICD10Rule, ICD11: ICD11Rule } } } },
     bodySite: { list: true, max: 0 },
     subject: { min: 1, targets: ['PatientRDA'] },
     encounter: { max: 0 },
@@ -6760,49 +3477,14 @@ export const AllergyIntoleranceStatementRDA: Profile<AllergyIntolerance> = defin
   renames,
   parts: {
     identifier: { list: true, max: 0 },
-    clinicalStatus: {
-      modifies: true,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { only: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical' },
-            code: { min: 1 },
-          },
-        },
-      },
-    },
+    clinicalStatus: clinicalStatusRule2,
     verificationStatus: {
       modifies: true,
-      parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { only: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-verification' },
-            code: { min: 1, only: 'unconfirmed' },
-            display: { min: 1, only: 'Unconfirmed' },
-          },
-        },
-      },
+      parts: { coding: { list: true, parts: { system: systemRule8, code: { min: 1, only: 'unconfirmed' }, display: { min: 1, only: 'Unconfirmed' } } } },
     },
     category: { list: true, max: 0 },
     criticality: { max: 0 },
-    code: {
-      min: 1,
-      codes: codesTipoAlergiaCodigos,
-      parts: {
-        coding: {
-          list: true,
-          max: 1,
-          parts: {
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/TipoAlergia' },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
-        text: { min: 1 },
-      },
-    },
+    code: codeRule7,
     patient: { min: 1, targets: ['PatientRDA'] },
     encounter: { max: 0 },
     recordedDate: { max: 0 },
@@ -6810,7 +3492,7 @@ export const AllergyIntoleranceStatementRDA: Profile<AllergyIntolerance> = defin
     asserter: { max: 0 },
     lastOccurrence: { max: 0 },
     note: { list: true, max: 0 },
-    reaction: { list: true, max: 0, parts: { manifestation: { list: true, min: 1 } } },
+    reaction: reactionRule,
   },
 });
 /** `MedicationStatement` as `MedicationStatementRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/MedicationStatementRDA. */
@@ -6827,23 +3509,7 @@ export const MedicationStatementRDA: Profile<MedicationStatement> = defineProfil
     statusReason: { list: true, max: 0 },
     category: { max: 0 },
     'medication[x]': { min: 1, types: ['CodeableConcept'] },
-    medicationCodeableConcept: {
-      parts: {
-        coding: {
-          list: true,
-          closed: true,
-          slices: {
-            DCI: {
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresINN' },
-                code: { min: 1 },
-                display: { min: 1 },
-              },
-            },
-          },
-        },
-      },
-    },
+    medicationCodeableConcept: { parts: { coding: { list: true, closed: true, slices: { DCI: { parts: { system: systemRule10, code: { min: 1 }, display: { min: 1 } } } } } } },
     subject: { min: 1, targets: ['PatientRDA'] },
     context: { max: 0 },
     'effective[x]': { max: 0 },
@@ -6890,14 +3556,7 @@ export const FamilyMemberHistoryRDA: Profile<FamilyMemberHistory> = defineProfil
       min: 1,
       codes: codesParentescoAntecedenteCodigos,
       parts: {
-        coding: {
-          list: true,
-          parts: {
-            system: { only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ParentescoAntecedente' },
-            code: { min: 1 },
-            display: { min: 1 },
-          },
-        },
+        coding: { list: true, parts: { system: { only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ParentescoAntecedente' }, code: { min: 1 }, display: { min: 1 } } },
         text: { max: 0 },
       },
     },
@@ -6917,23 +3576,7 @@ export const FamilyMemberHistoryRDA: Profile<FamilyMemberHistory> = defineProfil
             coding: {
               list: true,
               closed: true,
-              slices: {
-                ICD10: {
-                  max: 1,
-                  parts: {
-                    system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-10' },
-                    code: { min: 1 },
-                    display: { min: 1 },
-                  },
-                },
-                ICD11: {
-                  parts: {
-                    system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-11' },
-                    code: { min: 1 },
-                    display: { min: 1 },
-                  },
-                },
-              },
+              slices: { ICD10: ICD10Rule, ICD11: { parts: { system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-11' }, code: { min: 1 }, display: { min: 1 } } } },
             },
           },
         },

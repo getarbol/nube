@@ -10,12 +10,13 @@ import type { OperationErrors } from '../../src/core/application/handler';
 import type { StandardCode } from '../../src/core/errors/standard';
 import { defineHandler, defineTool, List, Nullable, t } from '../../src/index';
 import type { EventSink, Invocation } from '../../src/index';
+import { known, NoteId } from '../ids';
 
 const Note = t.Object(
   { id: t.String(), object: t.Literal('note'), title: t.String(), pinned: t.Optional(t.Boolean()) },
   { $id: 'Note', additionalProperties: false }
 );
-const contract = { description: 'Read a note.', input: { noteId: t.String() } };
+const contract = { description: 'Read a note.', input: { noteId: NoteId.schema } };
 
 it('types what a handler answers with its output, so a literal needs no `as const`', () => {
   const one = defineHandler({
@@ -227,7 +228,7 @@ it('lets a project write its own helper around a contract, generic in its fields
     });
   const saved = saves({ title: t.String() });
   const title: Parameters<typeof saved.handler>[0]['input']['title'] = 'Milk';
-  expect([saved.input, reads(t.Object({ noteId: t.String() })).input, title]).toHaveLength(3);
+  expect([saved.input, reads(t.Object({ noteId: NoteId.schema })).input, title]).toHaveLength(3);
 });
 
 it('refuses a field of a contract that holds no schema, and says what to write', () => {
@@ -431,10 +432,10 @@ it('hands every handler the standard errors an operation may answer, each with t
   const route = defineHandler({
     ...contract,
     handler: ({ input, errors }) => {
-      if (input.noteId === 'locked') {
+      if (input.noteId === known.note(1)) {
         throw errors.FEATURE_NOT_ENABLED({ features: ['locks'] });
       }
-      if (input.noteId === 'unlocked') {
+      if (input.noteId === known.note(2)) {
         // @ts-expect-error -- it says which features are missing.
         throw errors.FEATURE_NOT_ENABLED();
       }

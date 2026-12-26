@@ -41,7 +41,7 @@ const moduleNames = (
 const MAX_QUEUE_NAME = 63;
 
 /**
- * The queue of a module of `queues/`, `orders-reminders`: an account's queues share their names, so each carries its
+ * The queue of a module of `queues/`, `clinic-reminders`: an account's queues share their names, so each carries its
  * Worker's, and an environment apart, which is a Worker of its own, has its own.
  */
 export const queueName = (
@@ -115,7 +115,7 @@ const durableObjectNamespaces = (project: BuiltProject, stated: NubeOptions): Re
 
 /**
  * The options with the bindings the project's files give. An environment apart sends to queues of its own,
- * `orders-staging-reminders`, which its Worker consumes; a Worker Preview, which consumes none, is given none.
+ * `clinic-staging-reminders`, which its Worker consumes; a Worker Preview, which consumes none, is given none.
  */
 export const withFileBindings = (
   project: BuiltProject,

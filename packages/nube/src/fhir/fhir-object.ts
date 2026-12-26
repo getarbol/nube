@@ -10,7 +10,7 @@ import { named } from '../core/schemas/named';
 /** The schema of a FHIR type `T`: a TypeBox object, for `Type.Pick`, `Type.Omit` and `.properties`. */
 export type FhirSchema<T> = Type.TObject<{
   [Field in keyof T]-?: object extends Pick<T, Field>
-    ? Type.TOptional<Type.TUnsafe<Exclude<T[Field], undefined>>>
+    ? Type.TOptional<Type.TUnsafe<T[Field]>>
     : Type.TUnsafe<T[Field]>;
 }>;
 

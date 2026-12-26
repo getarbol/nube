@@ -4,7 +4,17 @@ import fmt from './packages/nube/config/oxfmt.js';
 import preset from './packages/nube/config/oxlint.js';
 
 export default defineConfig({
-  fmt,
+  fmt: {
+    ...fmt,
+    // Of what the scripts write out of HL7's definitions, a schema has each field in one line, and a guide wider ones.
+    ignorePatterns: [...(fmt.ignorePatterns ?? []), 'packages/nube/src/fhir/r4/**'],
+    overrides: [
+      {
+        files: ['packages/nube/src/fhir/guides/{colombia,international,united-states}.ts'],
+        options: { printWidth: 180 },
+      },
+    ],
+  },
   lint: {
     extends: [preset],
     ignorePatterns: preset.ignorePatterns,

@@ -44,7 +44,7 @@ describe('the bindings of an environment apart', () => {
     ['a private network', bindings.vpcNetwork({ tunnelId: 'site' }), /the shared vpc-network binding/],
     [
       "a secret of the account's store",
-      bindings.secretsStoreSecret({ storeId: 'store', secretName: 'PAYMENTS_KEY' }),
+      bindings.secretsStoreSecret({ storeId: 'store', secretName: 'LABORATORY_KEY' }),
       /a shared secret of the account's Secrets Store, with the value production reads/,
     ],
     [
@@ -69,14 +69,14 @@ describe('the bindings of an environment apart', () => {
     ],
     [
       "another Worker's entrypoint",
-      bindings.worker({ worker: 'billing', exportName: 'Ledger' }),
-      /the shared entrypoint Ledger, which no token guards/,
+      bindings.worker({ worker: 'laboratory', exportName: 'Results' }),
+      /the shared entrypoint Results, which no token guards/,
     ],
   ])('refuses to inherit %s until the environment states its own', (_, binding, message) => {
     for (const environment of ['preview', 'staging']) {
       expect(() => deployed(options({ SHARED: binding }), environment)).toThrow(message);
       expect(() => deployed(options({ SHARED: binding }), environment)).toThrow(
-        `Declare the environment's own SHARED in environments.${environment}.env, or SHARED: false to leave it out.`
+        `Declare the environment's own SHARED in environments.${environment}.env, this same binding to share production's on purpose, or SHARED: false to leave it out.`
       );
       expect(deployed(options({ SHARED: binding }, { SHARED: false }), environment)).toEqual({});
       expect(deployed(options({ SHARED: binding }, { SHARED: bindings.kv() }), environment)).toEqual({
@@ -96,6 +96,14 @@ describe('the bindings of an environment apart', () => {
     );
   });
 
+  it("shares production's data with a Preview that names the same binding on purpose", () => {
+    const production: Env = {
+      DATABASE: bindings.hyperdrive({ id: 'hd' }),
+      FILES: bindings.r2({ name: 'lookups-files' }),
+    };
+    expect(deployed(options(production, production), 'preview')).toEqual(production);
+  });
+
   it('inherits what names nothing of production, and the stores a deployment creates', () => {
     const env: Env = {
       AI: bindings.ai(),
@@ -103,7 +111,7 @@ describe('the bindings of an environment apart', () => {
       SESSION_KEY: bindings.secret(),
       IDENTITY: bindings.oidcToken({ audience: 'https://records.example.test' }),
       CACHE: bindings.kv(),
-      PRICING: bindings.worker({ worker: 'pricing' }),
+      PAYER: bindings.worker({ worker: 'payer' }),
       FILES: bindings.r2({ name: 'lookups-files' }),
     };
     expect(deployed(options(env), 'staging')).toEqual({

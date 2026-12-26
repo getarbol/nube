@@ -13,6 +13,7 @@ import { mcp } from '../../src/mcp';
 import { createTestAuth0, createTestHandler, createTestWorkos } from '../../src/testing';
 import type { TestAuth0Options } from '../../src/testing';
 import { workosAuth } from '../../src/workos';
+import { known, ProjectId } from '../ids';
 
 type Env = ReturnType<typeof createTestAuth0>['env'];
 const ORIGIN = 'https://notebook.example.test';
@@ -39,7 +40,7 @@ const shareProject = defineHandler({
   description: 'Give a colleague a role on a project, and say who can read it.',
   permissions: false,
   access: { action: 'share', resource: 'project', id: 'projectId' },
-  input: { projectId: t.String(), userId: t.String() },
+  input: { projectId: ProjectId.schema, userId: t.String() },
   output: { actions: t.Array(t.String()), people: t.Array(t.String()), projects: t.Array(t.String()) },
   async handler({ input: { projectId, userId }, access }) {
     await access.grant('project', projectId, { user: userId, role: 'project-viewer' });
@@ -213,23 +214,23 @@ describe('what they reach', () => {
     auth0: ReturnType<typeof createTestAuth0>,
     token: string,
     userId = 'auth0|LUIS',
-    id = 'project_1'
+    id = known.project(1)
   ) => await call(auth0, token, { path: `/v1/projects/${id}/people`, body: { userId } });
 
   it('answers the project as Auth0 FGA does, and counts what its handlers write', async () => {
     const auth0 = auth0Of({ roles });
-    auth0.register('project', 'project_1');
-    auth0.grant('project', 'project_1', { user: 'auth0|ANA', role: 'project-owner' });
+    auth0.register('project', known.project(1));
+    auth0.grant('project', known.project(1), { user: 'auth0|ANA', role: 'project-owner' });
     const [ana, luis] = [auth0.sessionOf('auth0|ANA'), auth0.sessionOf('auth0|LUIS')];
     expect(await share(auth0, luis)).toBe('403 FORBIDDEN');
     expect(await share(auth0, ana)).toEqual({
       actions: ['read', 'share'],
       people: ['auth0|ANA project-owner', 'auth0|LUIS project-viewer'],
-      projects: ['project_1'],
+      projects: [known.project(1)],
     });
     expect(await share(auth0, luis)).toBe('403 FORBIDDEN');
     expect(await share(auth0, ana, 'auth0|STRANGER')).toBe('400 INVALID_INPUT');
-    expect(await share(auth0, ana, 'auth0|LUIS', 'project_2')).toBe('403 FORBIDDEN');
+    expect(await share(auth0, ana, 'auth0|LUIS', known.project(2))).toBe('403 FORBIDDEN');
     expect(await share(auth0, auth0.sessionOf('auth0|ANA', { organizationId: 'org_OTHER' }))).toBe(
       '403 FORBIDDEN'
     );
@@ -237,9 +238,9 @@ describe('what they reach', () => {
 
   it('makes a group, and stops answering when the test says so', async () => {
     const auth0 = auth0Of({ roles });
-    auth0.register('project', 'project_1');
+    auth0.register('project', known.project(1));
     const group = auth0.group('owners', ['auth0|ANA']);
-    auth0.grant('project', 'project_1', { group, role: 'project-owner' });
+    auth0.grant('project', known.project(1), { group, role: 'project-owner' });
     const [ana] = [auth0.sessionOf('auth0|ANA'), auth0.sessionOf('auth0|LUIS')];
     expect(await share(auth0, ana)).toMatchObject({ actions: ['read', 'share'] });
     auth0.outage.isDown = true;
@@ -257,11 +258,11 @@ describe('what they reach', () => {
         sessions: { issuer: workos.env.WORKOS_SESSION_ISSUER, clients: [workos.env.WORKOS_CLIENT_ID] },
       }))
     );
-    auth0.register('project', 'project_1');
+    auth0.register('project', known.project(1));
     auth0.group('owners', ['user_ANA']);
-    auth0.grant('project', 'project_1', { group: 'owners', role: 'project-owner' });
-    auth0.grant('project', 'project_1', { user: 'user_LUIS', role: 'project-viewer' });
-    const path = '/v1/projects/project_1/people';
+    auth0.grant('project', known.project(1), { group: 'owners', role: 'project-owner' });
+    auth0.grant('project', known.project(1), { user: 'user_LUIS', role: 'project-viewer' });
+    const path = `/v1/projects/${known.project(1)}/people`;
     const answered = await call(auth0, workos.sessionOf('user_ANA'), {
       app,
       path,
@@ -276,20 +277,26 @@ describe('what they reach', () => {
   it('says what a test forgot, before anything is asked', () => {
     const auth0 = auth0Of({ roles });
     const role = 'project-owner';
-    expect(() => auth0.grant('project', 'project_1', { user: 'auth0|ANA', role })).toThrow(
+    expect(() => auth0.grant('project', known.project(1), { user: 'auth0|ANA', role })).toThrow(
       'register it before'
     );
-    auth0.register('project', 'project_1');
-    expect(() => auth0.grant('project', 'project_1', { user: 'auth0|ANA', role: 'boss' })).toThrow(
+    auth0.register('project', known.project(1));
+    expect(() => auth0.grant('project', known.project(1), { user: 'auth0|ANA', role: 'boss' })).toThrow(
       'state in roles what it lets people do'
     );
-    expect(() => auth0.grant('project', 'project_1', { group: 'owners', role })).toThrow('group() makes one');
-    const parent = { type: 'workspace', id: 'workspace_1' };
-    expect(() => auth0.register('project', 'project_1', { parent })).toThrow('register what holds it first');
+    expect(() => auth0.grant('project', known.project(1), { group: 'owners', role })).toThrow(
+      'group() makes one'
+    );
+    const parent = { type: 'workspace', id: known.workspace(1) };
+    expect(() => auth0.register('project', known.project(1), { parent })).toThrow(
+      'register what holds it first'
+    );
     const long = 'x'.repeat(249);
     expect(() => auth0.register('project', long)).toThrow('at most 256 characters with its type');
     expect(() => auth0.group('the owners', [])).toThrow('has no space');
-    expect(() => auth0.grant('project', 'project_1', { user: '*', role })).toThrow('a store holds no user:*');
+    expect(() => auth0.grant('project', known.project(1), { user: '*', role })).toThrow(
+      'a store holds no user:*'
+    );
   });
 
   it('refuses a request about an id longer than a store takes', async () => {

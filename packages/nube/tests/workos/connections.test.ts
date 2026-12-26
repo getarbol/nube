@@ -100,7 +100,7 @@ describe('workosConnections', () => {
   it('lists what the organization has at this provider, page by page, and nothing else', async () => {
     resources = [
       connected('resource_1', 'acme'),
-      connected('resource_3', 'acme-billing'),
+      connected('resource_3', 'acme-records'),
       connected('resource_4', 'acme', { organization_id: 'org_OTHER' }),
       connected('resource_5', 'acme', { resource_type_slug: 'project' }),
       connected('resource_6', 'other'),

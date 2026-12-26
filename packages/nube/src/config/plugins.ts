@@ -87,7 +87,11 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) =>
       });
       // The browser and the Worker are built with this configuration. Vite would resolve it again for each, and prepare the
       // project again with it: three times in all. A plugin that cannot serve both asks for that with `false`.
-      return { builder: { sharedConfigBuild: config.builder?.sharedConfigBuild ?? true } };
+      return {
+        builder: { sharedConfigBuild: config.builder?.sharedConfigBuild ?? true },
+        // Another Worker of this machine calls this one at its own address, over a Service Binding.
+        server: { allowedHosts: [new URL(options.origin).hostname] },
+      };
     },
     /** Points a person at Cloudflare's Local Explorer, whose own hint only a coding agent is shown. */
     configureServer(server) {

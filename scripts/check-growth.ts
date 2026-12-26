@@ -17,16 +17,17 @@ const EVALUATIONS = 'NUBE_TEST_EVALUATIONS';
 /** The files of a page and of what it calls: a schema, a route that lists it, one that changes it and the page. */
 const pageFiles = (index: number): Record<string, string> => {
   const id = String(index).padStart(3, '0');
-  const schema = `import { Crate${id} } from '#lib/crates/crate-${id}';`;
+  const schema = `import { Crate${id}, CrateId } from '#lib/crates/crate-${id}';`;
   const note = `if (process.env.${EVALUATIONS}) {
   process.getBuiltinModule('node:fs').appendFileSync(process.env.${EVALUATIONS}, 'x');
 }
 `;
   return {
-    [`lib/crates/crate-${id}.ts`]: `import { t } from '@arbol-ai/nube';
+    [`lib/crates/crate-${id}.ts`]: `import { defineId, t } from '@arbol-ai/nube';
 
+export const CrateId = defineId('crate');
 export const Crate${id} = t.Object({
-  crateId: t.String({ description: 'Its id.' }),
+  crateId: CrateId.schema,
   label: t.String({ description: 'What it says.', maxLength: 120 }),
   status: t.Union([t.Literal('open'), t.Literal('sealed')], { description: 'Whether it is closed.' }),
   bottles: t.Integer({ description: 'How many it holds.' }),
@@ -41,7 +42,7 @@ ${index === 0 ? note : ''}export default defineHandler({
   input: { label: t.Optional(t.String({ description: 'What they say.' })) },
   output: { crates: t.Array(Crate${id}, { description: 'The crates.', maxItems: 10 }) },
   handler: ({ input }) => ({
-    crates: [{ crateId: 'crate_1', label: input.label ?? 'Milk', status: 'open' as const, bottles: 6 }],
+    crates: [{ crateId: CrateId.fromUuid('01890a5d-ac96-774b-bcce-000000000001'), label: input.label ?? 'Milk', status: 'open' as const, bottles: 6 }],
   }),
 });
 `,
@@ -51,7 +52,7 @@ ${schema}
 
 export default defineHandler({
   description: 'Change what a crate says.',
-  input: { crateId: t.String({ description: 'The crate.' }), label: t.String({ description: 'What it says.' }) },
+  input: { crateId: CrateId.schema, label: t.String({ description: 'What it says.' }) },
   output: Crate${id},
   handler: ({ input }) => ({ ...input, status: 'open' as const, bottles: 6 }),
 });

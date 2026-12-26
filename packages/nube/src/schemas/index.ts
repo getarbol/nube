@@ -59,8 +59,10 @@ export {
 export type { TDeleted } from '../core/schemas/fields';
 export {
   Conversation,
+  ConversationId,
   FilePart,
   Message,
+  MessageId,
   MessagePart,
   MessageRole,
   TextPart,

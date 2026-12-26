@@ -10,9 +10,10 @@ import { schemaOf } from '../../src/core/schemas/contract';
 import { Value } from '../../src/core/schemas/typebox';
 import { defineErrors, defineHandler, List, nube, Nullable, t } from '../../src/index';
 import { createTestHandler } from '../../src/testing/index';
+import { known } from '../ids';
 
 const Note = t.Object({ id: t.String(), title: t.String() }, { $id: 'Note' });
-const note = { id: 'note_1', title: 'Milk' };
+const note = { id: known.note(1), title: 'Milk' };
 const row = { ...note, ownerEmail: 'ana@example.test' };
 
 const notes = () =>
@@ -130,14 +131,14 @@ describe('an object of a contract', () => {
     [
       'an intersection with a map, under any text',
       t.Intersect([t.Object({ id: t.String() }), t.Record(t.String(), t.String())]),
-      { id: 'note_1', 'two\nlines': '' },
-      { id: 'note_1', 'two\nlines': 2 },
+      { id: known.note(1), 'two\nlines': '' },
+      { id: known.note(1), 'two\nlines': 2 },
     ],
     [
       'an intersection with a map of some keys',
       t.Intersect([t.Object({ id: t.String() }), t.Record(t.String({ pattern: '^x-' }), Note)]),
-      { id: 'note_1', 'x-draft': note },
-      { id: 'note_1', 'x-draft': row },
+      { id: known.note(1), 'x-draft': note },
+      { id: known.note(1), 'x-draft': row },
     ],
     [
       'fields beside a choice of others',

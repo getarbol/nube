@@ -20,6 +20,7 @@ import { Refused, TokenPrincipal, isRefused, takesCredential } from './principal
 import type { Admitted, Claims, Credential, Principal } from './principal';
 import { matchesScopes, sharedGrants } from './scopes';
 import type { ScopeMatch } from './scopes';
+import { matchesSecret } from './secrets';
 
 export type { Principal, TokenPrincipal } from './principal';
 /** What a project's `principal` and `apiKey` see beside the credential: the request it came with. */
@@ -248,9 +249,6 @@ export const checkTokenPolicy = (policy: TokenPolicy<never>): void => {
   );
 };
 
-/** Encodes a token as UTF-8 for its digest. */
-const encoder = new TextEncoder();
-
 /** Whether a token is the development token, presented to a local host. */
 const isDevelopmentToken = async (
   development: TokenDevelopment,
@@ -266,25 +264,7 @@ const isDevelopmentToken = async (
   ) {
     return false;
   }
-  // Both values hashed to one length, then compared in constant time, as Cloudflare recommends
-  // (developers.cloudflare.com/workers/best-practices/): the token's length leaks nothing either.
-  const [tokenDigest, expectedDigest] = await Promise.all([
-    crypto.subtle.digest('SHA-256', encoder.encode(token)),
-    crypto.subtle.digest('SHA-256', encoder.encode(expected)),
-  ]);
-  // Workers' non-standard extension of Web Crypto (developers.cloudflare.com/workers/runtime-apis/web-crypto/).
-  const subtle = crypto.subtle as SubtleCrypto & {
-    timingSafeEqual?: (a: ArrayBuffer, b: ArrayBuffer) => boolean;
-  };
-  if (subtle.timingSafeEqual) {
-    return subtle.timingSafeEqual(tokenDigest, expectedDigest);
-  }
-  // Node, where a project's tests run, has no timingSafeEqual on Web Crypto; two digests compared there
-  // reveal nothing about the token.
-  const matches = new Uint8Array(tokenDigest).every(
-    (byte, index) => byte === new Uint8Array(expectedDigest)[index]
-  );
-  return matches;
+  return await matchesSecret(token, expected);
 };
 /** The longest token admission reads; a longer one is refused unread. */
 const MAX_TOKEN_LENGTH = 16_384;

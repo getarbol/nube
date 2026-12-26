@@ -150,7 +150,7 @@ type Bindings = import('cf/config').InferEnv<
 >;
 type OwnClasses = {
   "SESSIONS": DurableObjectNamespace<import("../durable-objects/session-store").default>;
-  FULFIL_ORDER: Workflow<Parameters<InstanceType<typeof import("../workflows/fulfil-order").default>['run']>[0]['payload']>;
+  PROCESS_LAB_REQUEST: Workflow<Parameters<InstanceType<typeof import("../workflows/process-lab-request").default>['run']>[0]['payload']>;
   REMINDERS: Queue<Parameters<typeof import("../queues/reminders").default>[0]['messages'][number]['body']>;
 };
 
@@ -214,7 +214,7 @@ import plain_route_0 from "../routes/status.get";
 import cron_0, { cron as schedule_0 } from "../crons/daily";
 import queue_0 from "../queues/reminders";
 import email_0 from "../email/help@example.test";
-import workflow_0 from "../workflows/fulfil-order";
+import workflow_0 from "../workflows/process-lab-request";
 import durable_object_0 from "../durable-objects/session-store";
 import entrypoint_0 from "../entrypoints/lookup-directory";
 
@@ -235,7 +235,7 @@ const worker: WorkerRuntime<Env> = createProjectWorker(
 );
 
 export default worker.handler;
-export const FulfilOrder = worker.workflow("fulfil-order", workflow_0);
+export const ProcessLabRequest = worker.workflow("process-lab-request", workflow_0);
 export const SessionStore = durable_object_0;
 export const LookupDirectory = entrypoint_0;
 export const NubeTasks = worker.tasks;
@@ -312,8 +312,8 @@ exports[`prepareProject modules > writes a project that uses every convention 2`
   "workflows": [
     {
       "cron": "0 8 * * *",
-      "file": "<root>/workflows/fulfil-order.ts",
-      "name": "fulfil-order",
+      "file": "<root>/workflows/process-lab-request.ts",
+      "name": "process-lab-request",
     },
   ],
 }

@@ -147,7 +147,7 @@ describe('ListQuery and List', () => {
     const query = ListQuery(NoteId);
     expect(Value.Check(query, { limit: 2, startingAfter: NoteId.create() })).toBe(true);
     expect(Value.Check(query, { limit: 2, startingAfter: 'note_bad' })).toBe(false);
-    expect(Value.Check(query, { limit: 2, endingBefore: 'invoice_01jfw8c3zqe5s9t0hbg2mz8x4k' })).toBe(false);
+    expect(Value.Check(query, { limit: 2, endingBefore: 'visit_01jfw8c3zqe5s9t0hbg2mz8x4k' })).toBe(false);
     const fixed = ListQuery(Type.String({ pattern: '^greeting_[0-9]{3}$' }));
     expect(Value.Check(fixed, { limit: 2, startingAfter: 'greeting_007' })).toBe(true);
     expect(Value.Check(fixed, { limit: 2, startingAfter: 'greeting_7' })).toBe(false);
@@ -180,7 +180,7 @@ describe('ListQuery and List', () => {
     expect(
       Value.Check(NoteList, {
         object: 'list',
-        data: [{ id: NoteId.create(), object: 'invoice' }],
+        data: [{ id: NoteId.create(), object: 'visit' }],
         hasMore: false,
       })
     ).toBe(false);

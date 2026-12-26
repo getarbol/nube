@@ -5,7 +5,7 @@ Use `defineHandler({ ...contract, handler })`. A route's method and path come fr
 | Field                            | Meaning                                                                                                                            |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `description`                    | Required sentence describing the action                                                                                            |
-| `input`, `output`                | The fields, `{ noteId: t.String() }`, or a TypeBox object                                                                          |
+| `input`, `output`                | The fields, `{ noteId: NoteId.schema }`, or a TypeBox object                                                                       |
 | `permissions`                    | Scopes the token must grant, or `false` for any authenticated caller                                                               |
 | `scopeMatch`                     | `'any'` when one of several scopes is enough; every scope is required by default                                                   |
 | `conditionalScopes`              | Scopes the handler checks itself for particular resources or fields                                                                |

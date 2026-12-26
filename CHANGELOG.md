@@ -3,6 +3,44 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## Unreleased
+
+### Examples
+
+[`examples/`](examples/README.md) is two services of a clinic: `payer`, an integration that stores nothing, and `clinic`, a health record in FHIR with each piece of Cloudflare once.
+Every guide speaks of patients, laboratories and payers. Each branch gets a Preview of both, which an agent enters with an API key.
+
+### Ids
+
+- `defineResourceId('Patient')`, of `/fhir`, makes the ids of your own FHIR resources: `patient-01jfw8…`, since FHIR takes no `_` in an `id`.
+- `ConversationId` and `MessageId` are the ids of the shared `Conversation` and `Message`.
+- `nube gen route` writes `projectId: ProjectId.schema` when a module of `lib/` has that id.
+
+Breaking, for a service that answers `Conversation` or `Message`: their ids are those two kinds, and a field with nothing to say is left out where it was `null`. `authorKind` is `person`, `agent` or
+`service`. A database that keeps UUIDs keeps them: answer `MessageId.fromUuid(row.id)`.
+
+### Usage
+
+Each batch of usage is a span, `queue usage` and `send usage`, which says how much of each feature it carried and whether it went. `vp dev` prints it: `send usage lookups 3  ok  12 ms`.
+See [Check that usage was sent](docs/guides/metering.md#check-that-usage-was-sent).
+
+### Previews
+
+- A Preview that shares a binding of production says so: `environments.preview.env` names the same binding. The error that asks for it says how.
+- [Try a branch with production's data](docs/guides/staging.md): enter by an API key or as a machine, which need no address registered with whoever signs people in.
+
+### Integrations
+
+- `matchesSecret`, of `/api-key`, compares a key with the one a service holds, in constant time.
+- `createFetch({ fetcher: env.PAYER })` calls another Worker's HTTP API through its Service Binding, and `vp dev` lets it in.
+- `payerMapping` with fields of a payer's own answers one object, which an operation takes as its `output`.
+- `readDocuments(patient.identifier, 'CO')` reads the documents of one country, and `personName` takes any number of surnames.
+
+### FHIR
+
+The types are those of `@types/fhir`, the most used ones, and the schemas are the same. [Take only what you use](docs/guides/fhir.md#take-only-what-you-use) says what each import weighs.
+Breaking, for code that names them: `BaseElement`, `BackboneElement`, `BaseResource` and `DomainResource` are gone from `/fhir`. Import `Element`, `BackboneElement`, `Resource` and `DomainResource` from `fhir/r4`.
+
 ## 3.1.0 - 2026-12-26
 
 ### Health data
@@ -299,7 +337,7 @@ secret, a service's answer or a webhook's event that its schema does not describ
 Added, an error's `dataSchema` takes its fields alone, as `input` and `output` do: `dataSchema: { issues: FieldIssues }`.
 
 Added, `problemTypes` in `nube.config.ts`: what the `type` of a problem starts with, such as the page that documents your errors.
-A service that moves from Maximus keeps the addresses its installed clients know its failures by. See
+A service whose installed clients already know its failures by other addresses keeps them. See
 [The address of a problem](docs/reference/wire-formats.md#the-address-of-a-problem).
 
 Added, a handler says what exists and who has a role on it, to WorkOS or to whoever decides in `access.ts`: `access.register`,
@@ -696,8 +734,8 @@ a client certificate: they have one value, so a Preview that read production's a
 one until `environments.<name>.env` declares the environment's own, or `false` to leave it out, as with a database. One error
 now names every binding to declare. See [Bindings per environment](docs/guides/bindings.md#bindings-per-environment).
 
-Breaking, a queue carries its Worker's name, as a Workflow does: `queues/reminders.ts` of a service named `orders` consumes
-`orders-reminders`, and `orders-staging-reminders` in an environment named `staging`. Two services of an account no longer
+Breaking, a queue carries its Worker's name, as a Workflow does: `queues/reminders.ts` of a service named `clinic` consumes
+`clinic-reminders`, and `clinic-staging-reminders` in an environment named `staging`. Two services of an account no longer
 share a queue because their files have the same name. A queue that exists already keeps its name when `env` binds it:
 `REMINDERS: bindings.queue({ name: 'reminders' })`.
 
@@ -788,15 +826,13 @@ ask, such as in a closed dialog.
 Changed, `#nube/client` holds each input's rules without its descriptions, examples and titles, which no form reads: the
 browser of a service of 117 operations downloads 24 kB of contract, compressed, where it downloaded 73.
 
-Changed, a route outside a version may live below the API's base path: `routes/api/webhooks/payments.post.ts` answers
-`POST /api/webhooks/payments`, so a webhook keeps the address its provider already calls. `/api` itself, its versions
+Changed, a route outside a version may live below the API's base path: `routes/api/webhooks/lab-results.post.ts` answers
+`POST /api/webhooks/lab-results`, so a webhook keeps the address its provider already calls. `/api` itself, its versions
 and its documents stay the API's. See [Receive and send webhooks](docs/guides/webhooks.md).
 
 ## 1.0.0 - 2026-12-23
 
-Nube, Spanish for "cloud", is what new services start with. It grew out of Maximus 10.3.0: `@arbol-ai/nube` and
-`create-nube` start at 1.0.0. `@arbol-ai/maximus` keeps being maintained, and a service moves when it suits its owner:
-[Move a service from Maximus](docs/guides/from-maximus.md) has the steps, and the breaking changes below every detail.
+Nube, Spanish for "cloud", is what a service starts with: `@arbol-ai/nube` and `create-nube`, both at 1.0.0.
 
 Added, wildcard grants: `notebook:*` covers every scope of a namespace and `notebook:notes:*` every scope of a
 resource, wherever a caller's scopes are checked. `scopeGroups` in `workosAuth` lets one permission, such as
@@ -832,7 +868,7 @@ CORS and key caching are off by default.
 Breaking, one configuration file:
 
 - `nube.config.ts` configures the whole project: `export default defineConfig({ … })`, with `defineConfig` from
-  `@arbol-ai/nube/config`. It takes the options of the Vite plugin `maximus()`, and anything the project adds to Vite+ under `vite`.
+  `@arbol-ai/nube/config`. It takes the options of the Vite plugin, and anything the project adds to Vite+ under `vite`.
   `vite.config.ts` keeps one line, `export { default } from './nube.config';`, because Vite+ looks for its
   configuration under that name. The plugin and the `/vite` entry are removed: move the options over,
   and drop `cloudflare()`, `react()`, `fmt`, `lint` and `staged`, which `defineConfig` brings. `storeSecret` and
@@ -867,8 +903,8 @@ Breaking, one configuration file:
 - The optional peers are `vite-plus` ^1.11, `@cloudflare/vite-plugin` ^2.2.2 and `cf` ^1.3; their betas are no
   longer supported. `@vitejs/plugin-react` is a dependency of the framework.
 
-- `pages/` is gone: everything HTTP lives in `routes/`. Move `pages/hooks/payments.post.ts` to
-  `routes/hooks/payments.post.ts`, and a file without a method, such as `pages/status.ts`, to `routes/status.get.ts`.
+- `pages/` is gone: everything HTTP lives in `routes/`. Move `pages/hooks/lab-results.post.ts` to
+  `routes/hooks/lab-results.post.ts`, and a file without a method, such as `pages/status.ts`, to `routes/status.get.ts`.
   The addresses stay the same. A file below `routes/v1/` is the API, and one outside a version is a function of the
   request with no token, as pages were. `defineHandler` outside a version stops the build, so an API route is never
   left open by its folder. In code composed by hand, `ProjectPage` and `PageMethod` are `PlainRoute` and
@@ -887,9 +923,9 @@ Breaking, one configuration file:
 
 Added, one file for each piece of Cloudflare:
 
-- `workflows/fulfil-order.ts` is a Cloudflare Workflow: Nube exports its class, binds it as `env.FULFIL_ORDER`, typed by
-  its `run`, and starts it on the schedule it exports as `cron`. `durable-objects/order-book.ts` is exported over SQLite
-  and bound as `env.ORDER_BOOK`, and `queues/reminders.ts` is sent to with `env.REMINDERS`, with nothing in
+- `workflows/process-lab-request.ts` is a Cloudflare Workflow: Nube exports its class, binds it as `env.PROCESS_LAB_REQUEST`, typed by
+  its `run`, and starts it on the schedule it exports as `cron`. `durable-objects/health-records.ts` is exported over SQLite
+  and bound as `env.HEALTH_RECORDS`, and `queues/reminders.ts` is sent to with `env.REMINDERS`, with nothing in
   `nube.config.ts`. What a project already states keeps working and wins.
 - An environment apart consumes queues of its own, `reminders-staging`, instead of none. A Worker Preview has no Workflow
   and consumes no queue, so using either binding there throws an error that says so.
@@ -899,7 +935,7 @@ Added, one file for each piece of Cloudflare:
 - `nube gen` writes a `cron`, a `queue`, a `workflow`, a `durable-object` and an `email` handler that run as they are, and
   says how to use each one.
 - A Durable Object, a Workflow and an entrypoint class read every binding of the Worker from `this.env`, in a Preview too.
-- `examples/` has two Workers that use each piece once, and [CI follows one order through them](examples/README.md).
+- `examples/` has two Workers that use each piece once, and [CI runs them](examples/README.md).
 
 Added, telemetry you read without setting anything up:
 
@@ -946,7 +982,7 @@ Added, less to do before the first request:
 
 - The first `vp dev` of a clone writes its development token. `remoteBindings: false` starts it without a Cloudflare
   account when a binding only runs there, such as Workers AI.
-- `bun create nube apps/billing` adds an app to the workspace it runs in. See
+- `bun create nube apps/laboratory` adds an app to the workspace it runs in. See
   [Keep every app in one repository](docs/guides/monorepo.md).
 
 Added, access to one resource:
@@ -995,30 +1031,6 @@ Security:
 - A task's result, over HTTP and MCP, is answered only while the caller's token still grants the task's own
   operation. The task routes accepted any scope of any task operation.
 - The web starter's `Strict-Transport-Security` no longer covers the subdomains of the project's domain.
-
-Renamed, migrate as follows:
-
-- Replace the dependency `@arbol-ai/maximus` with `@arbol-ai/nube` and every import of `@arbol-ai/maximus` or
-  `@arbol-ai/maximus/<entry>` with `@arbol-ai/nube` or `@arbol-ai/nube/<entry>`. New projects start with
-  `bun create nube`.
-- The CLI is `nube` (`nube prepare`, `nube check`, `nube init`, …). Exported names that said `Maximus` say `Nube`, such as `NubeRegister`.
-- The generated folder is `.nube/`: delete `.maximus/` and replace it with `.nube/` in `.gitignore`. The
-  environment variables are `NUBE_DEBUG` and `NUBE_SKIP_SKILLS`.
-- The oxlint plugin and its rules are `nube` and `nube/...` (`nube/return-failure`, `nube/tenant-filter`, …), and
-  its settings are `settings: { nube: { tenantTables } }`; rename any rule override or disable comment.
-- Log lines are `nube.*` and span attributes `nube.surface` and `nube.outcome`: update log queries, dashboards
-  and alerts. A standard failure's problem `type` is `urn:nube:problem:nube:<code>` and a project's is
-  `urn:nube:problem:<owner>:<code>`, instead of `urn:maximus:problem:...`.
-- The task store is the Durable Object class `NubeTasks` behind the binding `NUBE_TASKS`. A deployed Worker that
-  bound `MAXIMUS_TASKS` to `MaximusTasks` keeps its namespace by declaring the rename in `exports`.
-  [Drain old tasks first](docs/guides/durable-objects.md#upgrade-a-task-store). Records with legacy
-  ownership conditions stay private and cannot be read or cancelled through the new contract. Use
-  `NubeTasks: exports.durableObject({ storage: 'sqlite' })` and
-  `MaximusTasks: exports.durableObject({ state: 'renamed', renamedTo: 'NubeTasks' })`, with
-  `NUBE_TASKS: bindings.durableObject({ worker: NAME, exportName: 'NubeTasks' })` in `env`. The meter's Queue
-  binding is `NUBE_USAGE`; the queues keep their names, `<name>-usage` and `<name>-usage-dlq`.
-- The skills are `.agents/skills/nube/` and `nube-contributing`: `npx skills add getarbol/nube --skill nube`,
-  and remove the old `maximus` skill links from `.agents/skills`, `.claude/skills` and `.codex/skills`.
 
 Nube no longer bundles an identity provider, a web framework or a database layer. A Worker verifies standard OAuth 2.0
 access tokens from the issuer the project names, and a web app is a plain Vite single-page app that
@@ -1504,7 +1516,3 @@ Changed:
   `vp install`, which follows the committed lockfile.
 - `@arbol-ai/nube` takes caret ranges of its dependencies instead of exact versions. Its `postinstall` still links the skill when the package manager
   runs it; npm 12, pnpm and Bun run it once the project allows it.
-
-## Earlier releases
-
-Releases up to 10.3.0 are those of Maximus, in its own repository. This changelog starts with Nube.

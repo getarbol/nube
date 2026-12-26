@@ -11,7 +11,7 @@ export interface NameParts {
   /** The first name and the others, in order: `['Ana', 'María']`. Empty for a person with a family name alone. */
   given: readonly string[];
   /** The family name, or the father's and the mother's: `['Smith']` or `['Rojas', 'Díaz']`. */
-  family: readonly [string] | readonly [string, string];
+  family: readonly string[];
 }
 
 /** A person's name as FHIR writes it. Two family names are one text, and each apart in HL7's own extensions. */

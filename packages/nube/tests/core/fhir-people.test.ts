@@ -89,6 +89,13 @@ describe('a document of Colombia', () => {
     expect(readDocuments(documents.map(documentIdentifier))).toStrictEqual(documents);
     expect(readDocuments(undefined)).toStrictEqual([]);
   });
+
+  it('is read alone when only its country is asked for', () => {
+    const ofColombia = { documentType: 'CC', documentNumber: '1020304050' } as const;
+    const identifiers = [PASSPORT, ofColombia].map(documentIdentifier);
+    expect(readDocuments(identifiers, 'US')).toStrictEqual([PASSPORT]);
+    expect(readDocuments(identifiers, 'CO')).toStrictEqual([ofColombia]);
+  });
 });
 
 describe('a document of either country', () => {

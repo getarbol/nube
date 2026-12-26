@@ -37,7 +37,7 @@ notebook/
       _middleware.ts           tenant-scoped parent shared by children
       index.get.ts             get
       index.patch.ts           update
-  routes/hooks/payments.post.ts  a signed webhook, at /hooks/payments and outside the API
+  routes/hooks/lab-results.post.ts  a signed webhook, at /hooks/lab-results and outside the API
   mcp/
     instructions.md            server rules for agents
     guides/find-notes.md       public workflow guidance
@@ -61,7 +61,7 @@ notebook/
 
 Create the parts that have work to do. Keep private imports and migrations out of public discovery.
 Everything HTTP is in `routes/`: the API below `v1/`, and outside it what answers a caller without a token of yours, such
-as `routes/hooks/payments.post.ts` for a signed webhook. Use `entrypoints/` for a named
+as `routes/hooks/lab-results.post.ts` for a signed webhook. Use `entrypoints/` for a named
 Worker binding with a real caller, `mcp/` for intentional discovery and `email/` for inbound mail.
 Remove an unused starter landing page after checking its consumers and health path.
 Do not add a dashboard, a login page or an HTTP admin endpoint to demonstrate a backend.

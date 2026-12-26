@@ -3,8 +3,24 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import { defineId } from '../../src';
 import { timeOrderedUuid } from '../../src/core/schemas/ids';
+import { defineResourceId } from '../../src/fhir';
 
 const NoteId = defineId('note');
+
+describe('defineResourceId', () => {
+  const RequestId = defineResourceId('ServiceRequest');
+
+  it('names the resource, in the characters FHIR takes', () => {
+    const id = RequestId.create();
+    expect(id).toMatch(/^service-request-[0-7][0-9a-hjkmnp-tv-z]{25}$/);
+    expect(id).toMatch(/^[A-Za-z0-9\-.]{1,64}$/);
+    expect(RequestId.fromUuid(RequestId.toUuid(id))).toBe(id);
+  });
+
+  it('refuses the id of another resource', () => {
+    expect(RequestId.is(defineResourceId('Patient').create())).toBe(false);
+  });
+});
 
 describe('defineId', () => {
   it('makes ids of its kind in the canonical form', () => {
@@ -57,7 +73,7 @@ describe('defineId', () => {
   });
 
   it('admits a prefix with inner underscores, up to 63 characters', () => {
-    expect(defineId('invoice_line').create()).toMatch(/^invoice_line_/);
+    expect(defineId('lab_request').create()).toMatch(/^lab_request_/);
     expect(defineId('a'.repeat(63)).prefix).toHaveLength(63);
   });
 });

@@ -184,7 +184,7 @@ describe('an output its schema refuses', () => {
     const file = {
       body: new Uint8Array(3),
       contentType: 'text/plain',
-      filename: 'receipt.txt',
+      filename: 'report.txt',
       byteLength: 3,
     };
     expect(attachmentProblem(file, 10)).toBeUndefined();

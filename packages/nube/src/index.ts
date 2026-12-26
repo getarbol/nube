@@ -72,7 +72,16 @@ export {
   TimeZone,
 } from './core/schemas/fields';
 export type { TDeleted } from './core/schemas/fields';
-export { Conversation, FilePart, Message, MessagePart, MessageRole, TextPart } from './core/schemas/messages';
+export {
+  Conversation,
+  ConversationId,
+  FilePart,
+  Message,
+  MessageId,
+  MessagePart,
+  MessageRole,
+  TextPart,
+} from './core/schemas/messages';
 export { List, ListQuery, ListLimit, listOf, listRange, sliceList } from './core/schemas/pagination';
 export type {
   ListIdSchema,

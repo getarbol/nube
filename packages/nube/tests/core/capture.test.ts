@@ -20,6 +20,7 @@ import type { BackgroundContext } from '../../src/core/observability/telemetry';
 import { Value } from '../../src/core/schemas/typebox';
 import { mcp } from '../../src/mcp';
 import { createTestHandler } from '../../src/testing';
+import { known, NoteId } from '../ids';
 
 const ORIGIN = 'https://notes.example.test';
 const NOTES_READ = 'notes:notes:read';
@@ -62,8 +63,8 @@ const application = (capture: CaptureConfig<Record<string, string>>) => {
       title: 'Read a note',
       description: 'Read one note of the organization.',
       effect: 'read',
-      input: t.Object({ noteId: t.String({ maxLength: 40 }) }, { additionalProperties: false }),
-      output: t.Object({ noteId: t.String(), title: t.String() }, { additionalProperties: false }),
+      input: t.Object({ noteId: NoteId.schema }, { additionalProperties: false }),
+      output: t.Object({ noteId: NoteId.schema, title: t.String() }, { additionalProperties: false }),
       http: { method: 'GET', path: '/v1/notes/{noteId}' },
       mcp: { name: 'get_note', idempotent: true },
     },
@@ -78,11 +79,11 @@ const application = (capture: CaptureConfig<Record<string, string>>) => {
       description: 'Lock a note with a passphrase.',
       effect: 'write',
       input: t.Object(
-        { noteId: t.String(), passphrase: t.String({ secret: true, minLength: 8 }) },
+        { noteId: NoteId.schema, passphrase: t.String({ secret: true, minLength: 8 }) },
         { additionalProperties: false }
       ),
       output: t.Object(
-        { noteId: t.String(), recoveryCode: t.String({ secret: true }) },
+        { noteId: NoteId.schema, recoveryCode: t.String({ secret: true }) },
         { additionalProperties: false }
       ),
       http: { method: 'POST', path: '/v1/notes/{noteId}/lock' },
@@ -131,7 +132,7 @@ describe('capture', () => {
   it('records a successful call once, by its route template and its verified caller', async () => {
     const { handle, records } = captured();
     const { background, settled } = backgroundWork();
-    const response = await handle(request('/v1/notes/note_42'), {}, background);
+    const response = await handle(request(`/v1/notes/${known.note(42)}`), {}, background);
     expect(response.status).toBe(200);
     await settled();
     expect(records).toHaveLength(1);
@@ -167,7 +168,7 @@ describe('capture', () => {
   it('carries a digest of the token, never the token', async () => {
     const { handle, records } = captured({ payloads: 'all' });
     const { background, settled } = backgroundWork();
-    await handle(request('/v1/notes/note_42'), {}, background);
+    await handle(request(`/v1/notes/${known.note(42)}`), {}, background);
     await settled();
     const [record] = records;
     expect(record?.tokenSha256).toBe(createHash('sha256').update(TOKEN).digest('hex'));
@@ -178,7 +179,7 @@ describe('capture', () => {
     const { handle, records } = captured({ payloads: 'all' });
     const { background, settled } = backgroundWork();
     const response = await handle(
-      request('/v1/notes/note_42/lock', {
+      request(`/v1/notes/${known.note(42)}/lock`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ passphrase: SECRET }),
@@ -192,8 +193,8 @@ describe('capture', () => {
     await settled();
     const [record] = records;
     expect(valid(record)).toBe(true);
-    expect(record?.input).toStrictEqual({ noteId: 'note_42' });
-    expect(record?.output).toStrictEqual({ noteId: 'note_42' });
+    expect(record?.input).toStrictEqual({ noteId: known.note(42) });
+    expect(record?.output).toStrictEqual({ noteId: known.note(42) });
     expect(record?.httpPath).toBe('/v1/notes/{noteId}/lock');
     expect(JSON.stringify(record)).not.toContain(SECRET);
   });
@@ -202,7 +203,7 @@ describe('capture', () => {
     const { handle, records } = captured({ payloads: 'all' });
     const { background, settled } = backgroundWork();
     const response = await handle(
-      request('/v1/notes/note_42/lock', {
+      request(`/v1/notes/${known.note(42)}/lock`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ passphrase: 'short' }),
@@ -227,7 +228,7 @@ describe('capture', () => {
   it('records a refusal before authentication at the admission stage, with no caller', async () => {
     const { handle, records } = captured({ payloads: 'all' });
     const { background, settled } = backgroundWork();
-    const response = await handle(request('/v1/notes/note_42', {}, null), {}, background);
+    const response = await handle(request(`/v1/notes/${known.note(42)}`, {}, null), {}, background);
     expect(response.status).toBe(401);
     await settled();
     expect(records).toHaveLength(1);
@@ -252,7 +253,7 @@ describe('capture', () => {
   it('never states a token admission refused', async () => {
     const { handle, records } = captured();
     const { background, settled } = backgroundWork();
-    const response = await handle(request('/v1/notes/note_42', {}, 'forged-token'), {}, background);
+    const response = await handle(request(`/v1/notes/${known.note(42)}`, {}, 'forged-token'), {}, background);
     expect(response.status).toBe(401);
     await settled();
     const [record] = records;
@@ -289,7 +290,7 @@ describe('capture', () => {
           jsonrpc: '2.0',
           id: 1,
           method: 'tools/call',
-          params: { name: 'get_note', arguments: { noteId: 'note_42' } },
+          params: { name: 'get_note', arguments: { noteId: known.note(42) } },
         }),
       }),
       {},
@@ -320,9 +321,9 @@ describe('capture', () => {
       }),
     });
     const { background, settled } = backgroundWork();
-    await handle(request('/v1/notes/note_42'), {}, background);
+    await handle(request(`/v1/notes/${known.note(42)}`), {}, background);
     await settled();
-    expect(records[0]?.dimensions).toStrictEqual({ noteId: 'note_42', organization: 'org_1' });
+    expect(records[0]?.dimensions).toStrictEqual({ noteId: known.note(42), organization: 'org_1' });
   });
 
   it('says to dimensions what the caller presented, when who verified it said so', async () => {
@@ -332,7 +333,7 @@ describe('capture', () => {
     const stated = async (changes: Record<string, unknown>) => {
       const { handle, records } = captured({ dimensions }, changes);
       const { background, settled } = backgroundWork();
-      await handle(request('/v1/notes/note_42'), {}, background);
+      await handle(request(`/v1/notes/${known.note(42)}`), {}, background);
       await settled();
       return records[0]?.dimensions?.credential;
     };
@@ -342,12 +343,12 @@ describe('capture', () => {
 
   it('records nothing without background work, or while off', async () => {
     const inline = captured();
-    expect((await inline.handle(request('/v1/notes/note_42'), {})).status).toBe(200);
+    expect((await inline.handle(request(`/v1/notes/${known.note(42)}`), {})).status).toBe(200);
     expect(inline.records).toHaveLength(0);
     for (const config of [{ enabled: false }, { enabled: () => false }]) {
       const off = captured(config);
       const { background, settled } = backgroundWork();
-      expect((await off.handle(request('/v1/notes/note_42'), {}, background)).status).toBe(200);
+      expect((await off.handle(request(`/v1/notes/${known.note(42)}`), {}, background)).status).toBe(200);
       await settled();
       expect(off.records).toHaveLength(0);
     }
@@ -363,7 +364,7 @@ describe('capture', () => {
         },
       });
       const { background, settled } = backgroundWork();
-      const response = await failing.handle(request('/v1/notes/note_42'), {}, background);
+      const response = await failing.handle(request(`/v1/notes/${known.note(42)}`), {}, background);
       expect(response.status).toBe(200);
       await settled();
       expect(quiet).toHaveBeenCalledWith(expect.stringContaining('nube.capture.delivery_failed'));
@@ -400,8 +401,8 @@ describe('capture usage', () => {
         title: 'Read a note',
         description: 'Read one note of the organization.',
         effect: 'read',
-        input: t.Object({ noteId: t.String() }, { additionalProperties: false }),
-        output: t.Object({ noteId: t.String() }, { additionalProperties: false }),
+        input: t.Object({ noteId: NoteId.schema }, { additionalProperties: false }),
+        output: t.Object({ noteId: NoteId.schema }, { additionalProperties: false }),
         http: { method: 'GET', path: '/v1/notes/{noteId}' },
         meter: 'note_reads',
       },
@@ -417,7 +418,7 @@ describe('capture usage', () => {
           : null,
     });
     const { background, settled } = backgroundWork();
-    expect((await dispatch(request('/v1/notes/note_42'), {}, background)).status).toBe(200);
+    expect((await dispatch(request(`/v1/notes/${known.note(42)}`), {}, background)).status).toBe(200);
     // The meter builds its events on a timer after the answer.
     await delay(5);
     await settled();
@@ -432,7 +433,7 @@ describe('capture usage', () => {
   it('is empty without a meter', async () => {
     const { handle, records } = captured();
     const { background, settled } = backgroundWork();
-    await handle(request('/v1/notes/note_42'), {}, background);
+    await handle(request(`/v1/notes/${known.note(42)}`), {}, background);
     await settled();
     expect(records[0]?.usage).toEqual([]);
   });

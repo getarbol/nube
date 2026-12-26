@@ -11,13 +11,13 @@ import { signStandardWebhook, webhook } from '../../src/webhook';
 
 vi.mock('cloudflare:workers', () => import('../../src/config/cloudflare-workers'));
 
-const ORIGIN = 'https://orders.example.test';
-const SECRET = `whsec_${btoa('a secret of the payment provider')}`;
+const ORIGIN = 'https://clinic.example.test';
+const SECRET = `whsec_${btoa('a secret of the laboratory')}`;
 
 const app = nube({
-  name: 'orders',
-  namespace: 'orders',
-  title: 'Orders',
+  name: 'clinic',
+  namespace: 'clinic',
+  title: 'Clinic',
   version: '1',
   origin: ORIGIN,
   tokens: { audience: `${ORIGIN}/mcp` },
@@ -54,19 +54,19 @@ describe('a route outside a version', () => {
       secret: () => SECRET,
       handle: () => new Response(null, { status: 204 }),
     });
-    const routes = { '/hooks/payments': { POST: receive } };
+    const routes = { '/hooks/lab-results': { POST: receive } };
     const body = '{"orderId":"ord_1"}';
     const headers = await signStandardWebhook({ id: 'msg_1', payload: body, secret: SECRET });
-    expect((await request(routes, '/hooks/payments', { method: 'POST', body, headers })).status).toBe(204);
-    expect((await request(routes, '/hooks/payments', { method: 'POST', body })).status).toBe(401);
+    expect((await request(routes, '/hooks/lab-results', { method: 'POST', body, headers })).status).toBe(204);
+    expect((await request(routes, '/hooks/lab-results', { method: 'POST', body })).status).toBe(401);
   });
 
   it("answers below the API's base path too, where the operations still ask for a token", async () => {
-    const routes = { '/api/webhooks/payments': { POST: home } };
-    const received = await request(routes, '/api/webhooks/payments', { method: 'POST' });
+    const routes = { '/api/webhooks/lab-results': { POST: home } };
+    const received = await request(routes, '/api/webhooks/lab-results', { method: 'POST' });
     expect([received.status, await received.text()]).toEqual([200, 'Hello']);
-    expect((await request(routes, '/api/webhooks/payments')).status).toBe(405);
-    expect((await request(routes, '/api/webhooks/refunds', { method: 'POST' })).status).toBe(404);
+    expect((await request(routes, '/api/webhooks/lab-results')).status).toBe(405);
+    expect((await request(routes, '/api/webhooks/samples', { method: 'POST' })).status).toBe(404);
   });
 
   it('hands the values of its parameters, decoded, to the function that answers it', async () => {

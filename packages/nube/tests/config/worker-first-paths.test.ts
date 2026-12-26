@@ -21,7 +21,7 @@ it('names the API, OAuth discovery and the liveness path, the first two with wha
 it('names no path below the API, which Cloudflare refuses beside /api/*', () => {
   const paths = workerFirstPaths(
     { basePath: '/api', healthPath: '/api/health' },
-    { mcp: false, plainRoutes: ['/api/webhooks/payments', '/apiary'] }
+    { mcp: false, plainRoutes: ['/api/webhooks/lab-results', '/apiary'] }
   );
   expect(paths).toStrictEqual(['/api', '/api/*', '/.well-known', '/.well-known/*', '/apiary']);
 });

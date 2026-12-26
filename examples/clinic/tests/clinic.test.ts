@@ -1,0 +1,40 @@
+import { operationScopes } from '@arbol-ai/nube/testing';
+import { expect, it } from 'vite-plus/test';
+
+import { countByStatus, newLabRequest, newLabResult, newPatient, PatientId } from '#lib/records';
+
+import { app } from '../.nube/app';
+import { Scope } from '../auth';
+
+const ana = newPatient({
+  document: { documentType: 'CC', documentNumber: '1020304050' },
+  name: { given: ['Ana'], family: ['Rojas', 'Díaz'] },
+  birthDate: Temporal.PlainDate.from('1990-04-02'),
+});
+const glucose = newLabRequest(ana.id, { code: '2339-0', name: 'Glucose' });
+
+it('asks for a test an agent can ask for too, with one scope for both', () => {
+  const { createServiceRequest } = app.operations;
+  expect(createServiceRequest.http).toMatchObject({ method: 'POST', path: '/v1/service-requests' });
+  expect(createServiceRequest.mcp?.name).toBe('request_lab_test');
+  expect(operationScopes(createServiceRequest)).toEqual([Scope.SERVICE_REQUESTS_WRITE]);
+});
+
+it('names a patient by an id that a FHIR resource takes', () => {
+  expect(PatientId.is(ana.id)).toBe(true);
+  expect(glucose.subject.reference).toBe(`Patient/${ana.id}`);
+});
+
+it('keeps an amount with its unit, and words as words', () => {
+  expect(newLabResult(glucose, { value: '95', unit: 'mg/dL' })).toMatchObject({
+    valueQuantity: { value: 95, code: 'mg/dL' },
+  });
+  expect(newLabResult(glucose, { value: 'Negative' })).toMatchObject({ valueString: 'Negative' });
+});
+
+it('counts requests by status', () => {
+  expect(countByStatus([glucose, glucose, { ...glucose, status: 'completed' }])).toEqual({
+    active: 2,
+    completed: 1,
+  });
+});

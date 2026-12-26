@@ -4,23 +4,27 @@
 call says its path and what it expects back:
 
 ```ts
-// lib/acme.ts
+// lib/laboratory.ts
 import { t } from '@arbol-ai/nube';
 import { createFetch } from '@arbol-ai/nube/fetch';
 
-const Claim = t.Object({ number: t.String(), state: t.Enum(['OPEN', 'PAID']) });
+const LabSample = t.Object({ number: t.String(), state: t.Enum(['RECEIVED', 'ANALYZED']) });
 
-export const connectAcme = (env: Env) => {
-  const acme = createFetch({
-    origin: 'https://api.acme.example/v2',
-    headers: async () => ({ 'x-api-key': await env.ACME_API_KEY.get() }),
+export const connectLaboratory = (env: Env) => {
+  const laboratory = createFetch({
+    origin: 'https://api.laboratory.example/v2',
+    headers: async () => ({ 'x-api-key': await env.LABORATORY_API_KEY.get() }),
   });
   return {
-    claim: (number: string) => acme(`/claims/${encodeURIComponent(number)}`, { answer: Claim }),
-    pay: (number: string, amount: number) =>
-      acme('/payments', { method: 'POST', json: { number, amount }, answer: t.Object({ id: t.String() }) }),
-    receipt: (id: string) => acme(`/receipts/${encodeURIComponent(id)}`, { answer: 'bytes' }),
-    cancel: (id: string) => acme(`/payments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    sample: (number: string) => laboratory(`/samples/${encodeURIComponent(number)}`, { answer: LabSample }),
+    request: (number: string, test: string) =>
+      laboratory('/requests', {
+        method: 'POST',
+        json: { number, test },
+        answer: t.Object({ id: t.String() }),
+      }),
+    report: (id: string) => laboratory(`/reports/${encodeURIComponent(id)}`, { answer: 'bytes' }),
+    cancel: (id: string) => laboratory(`/requests/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   };
 };
 ```
@@ -31,6 +35,9 @@ export const connectAcme = (env: Env) => {
 | `'bytes'`    | `{ bytes, type }`, a file                                     |
 | `'response'` | The `Response` of a success, its body unread, to stream it on |
 | Left out     | Nothing: the body is discarded                                |
+
+Give `createFetch` a `fetcher`, the [Service Binding](bindings.md#other-workers) of another Worker of your account, and its calls never leave Cloudflare:
+`createFetch({ origin, headers, fetcher: env.PAYER })`.
 
 A call also takes `query`, `body` for a form or a file, `headers`, the request's `signal`, and `timeoutMs` and `maxBytes`
 when 15 seconds or 4 MiB do not fit it.
@@ -45,10 +52,10 @@ nothing of the service. Catch it when you know more:
 import { UpstreamError } from '@arbol-ai/nube/fetch';
 
 try {
-  return await acme.claim(number);
+  return await laboratory.sample(number);
 } catch (error) {
   if (error instanceof UpstreamError && error.status === 404) {
-    throw errors.CLAIM_NOT_FOUND();
+    throw errors.SAMPLE_NOT_FOUND();
   }
   throw error;
 }

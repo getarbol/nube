@@ -82,8 +82,8 @@ The end of the name says what the value is, so nobody opens the schema to find o
 | `Url`, `Sha256`          | An absolute URL; a hash, with its algorithm            | `sourceUrl`, `contentSha256`            |
 
 - A plural is an array: `notes` holds notes, and `noteCount` says how many there are.
-- A boolean is an adjective, without `is` or `has`: `active`, `pinned`. When the moment matters too, it is an instant that
-  may be null: `archivedAt`, not `archived`. `hasMore`, in lists, is the exception.
+- A boolean is an adjective, without `is` or `has`: `active`, `pinned`. When the moment matters too, it is an optional
+  instant: `archivedAt`, not `archived`. `hasMore`, in lists, is the exception.
 - `status` is where something is in its life, and `kind` which sort of thing it is. Their values are lowercase, in
   snake_case.
 - A value out of a few is `t.Enum([…], { $id: 'NoteStatus' })`, declared once and named, so every field, filter and client shares it. A choice
@@ -92,7 +92,8 @@ The end of the name says what the value is, so nobody opens the schema to find o
 - A chat, a thread or a call is a `Conversation`, and what is said in it a list of `Message`, both from `@arbol-ai/nube/schemas`.
 - `startsAt` and `endsAt` are planned; `startedAt` and `endedAt` happened.
 - An ID that another system gave is `externalId`, beside the `source` that gave it.
-- What is not known is `null`, never an empty string or a 0.
+- What is not there yet is left out, `t.Optional`, and what somebody has to know is missing has a code: `not_reported`. Never `null`,
+  an empty string or a 0.
 - A name that a provider fixes stays in the file that reads it, which translates it once.
 - A published field never changes its name in place: a new version of the route answers the new one.
 
@@ -126,9 +127,9 @@ A fact about a person, their health, their insurer or their care is written in o
 | Which resource it is       | `resourceType`                      | `resourceType`, a `ResourceType`                                 | `fhirType`, `entity`                |
 
 One file turns a record into fields, or the reverse, and it is the only one that knows both columns. What another system writes its own way
-becomes a record with `readResource`, which keeps in an extension what FHIR has no field for. For what is no health data and is not on this
-page, such as a place's `openingHours`, look for the word in [schema.org](https://schema.org/docs/full.html). It is a dictionary, not a shape to copy: no
-`@type`, and the ending still says what the value is.
+becomes a record with `readResource`, which keeps in an extension what FHIR has no field for. What is not on this page takes the word FHIR
+has for it, such as a `Location`'s `hoursOfOperation`: search its [resources](https://hl7.org/fhir/R4/resourcelist.html) first, and name it in plain English
+only when FHIR has none. The ending still says what the value is.
 
 ## Method, input and status
 
@@ -248,11 +249,11 @@ export default defineHandler({
 
 | Stripe                                      | Nube                                                       |
 | ------------------------------------------- | ------------------------------------------------------------- |
-| `GET /v1/customers/{id}`                    | `GET /api/v1/customers/{customerId}`, operation `getCustomer` |
-| `POST /v1/payment_intents/{id}/cancel`      | `POST /api/v1/payment-intents/{paymentIntentId}/cancel`       |
+| `GET /v1/customers/{id}`                    | `GET /api/v1/patients/{patientId}`, operation `getPatient`    |
+| `POST /v1/setup_intents/{id}/cancel`        | `POST /api/v1/service-requests/{serviceRequestId}/cancel`     |
 | `POST /v1/customers/{id}` to update         | `PATCH`, the HTTP method for a partial update                 |
-| `cus_NffrFeUfNV2Hib`                        | `customer_01jfw8c3zqe5s9t0hbg2mz8x4k`: a TypeID, sorts by time |
-| `"object": "customer"`                      | `object: 'customer'`                                          |
+| `cus_NffrFeUfNV2Hib`                        | `visit_01jfw8c3zqe5s9t0hbg2mz8x4k`: a TypeID, sorts by time   |
+| `"object": "customer"`                      | `object: 'visit'`                                             |
 | `limit`, `starting_after`, `ending_before`  | `limit`, `startingAfter`, `endingBefore`                      |
 | `{ object: 'list', data, has_more }`        | `{ object: 'list', data, hasMore }`                           |
 | `{ id, object, deleted: true }`             | The same, `Deleted(NoteId)`                                   |

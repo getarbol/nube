@@ -163,7 +163,7 @@ export const logUnexpected = (error: unknown, call: LogFields & { surface: strin
 export const reportUnexpected = (
   /** What was caught. Its message is withheld, since it may quote data. */
   error: unknown,
-  /** Where it happened, a constant name such as `billing-sync`. */
+  /** Where it happened, a constant name such as `laboratory-sync`. */
   surface = 'application',
   /** The call it belongs to, `principal.requestId` in a handler. */
   requestId?: string

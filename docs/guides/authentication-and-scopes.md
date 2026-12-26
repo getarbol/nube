@@ -398,6 +398,15 @@ export default defineAuth({
 the key's digest and at most 256 per environment, so a revoked key can work for that long. `cacheTtlMs` says how long, up
 to 300,000 milliseconds: state zero when each request needs a fresh decision.
 
+A service with one caller, such as an integration, needs no table of keys. Keep the key as a secret and compare it with
+`matchesSecret`, in constant time:
+
+```ts
+verify: async (key, env) => ((await matchesSecret(key, env.CLINIC_API_KEY)) ? clinic : null),
+```
+
+[`examples/payer`](../../examples/payer/verifier.ts) does.
+
 ## Verify a token yourself
 
 A provider whose tokens come from several issuers, or that must be asked about each one, needs a check of its own.

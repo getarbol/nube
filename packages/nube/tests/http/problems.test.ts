@@ -9,6 +9,7 @@ import { bindRoute } from '../../src/bind';
 import { createOpenApi } from '../../src/core/documents/openapi';
 import { problem, problemType } from '../../src/core/http/problems';
 import { createTestHandler } from '../../src/testing';
+import { known } from '../ids';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -23,7 +24,7 @@ describe('problemType', () => {
 
   it('names a standard error under nube, whichever service answers it', () => {
     expect(problemType(notebook, 'INVALID_INPUT')).toBe('urn:nube:problem:nube:invalid-input');
-    expect(problemType({ namespace: 'billing' }, 'RATE_LIMITED')).toBe('urn:nube:problem:nube:rate-limited');
+    expect(problemType({ namespace: 'clinic' }, 'RATE_LIMITED')).toBe('urn:nube:problem:nube:rate-limited');
   });
 
   it('is a URI, as the problem schema requires', () => {
@@ -135,7 +136,7 @@ describe('problem', () => {
         code: 'NOTE_NOT_FOUND',
         message: 'The note was not found.',
         retryable: false,
-        data: { noteId: 'note_1', internal: 'never sent' },
+        data: { noteId: known.note(1), internal: 'never sent' },
       },
       REQUEST
     );

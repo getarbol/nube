@@ -45,7 +45,7 @@ mechanism. Every line we write is ours to maintain.
 - An operation is declared once and exposed over HTTP, MCP or both, explicitly. Its path is
   versioned (`/v1/...`), and it is published in OpenAPI only when it says `openapi: true`. Everything HTTP lives in
   `routes/`: a file outside a version is a function of the request at its own path, for a caller without a token, such
-  as `routes/hooks/payments.post.ts`. A build refuses `defineHandler` there and a plain function inside a version.
+  as `routes/hooks/lab-results.post.ts`. A build refuses `defineHandler` there and a plain function inside a version.
 - Authentication, input checks, middleware, execution and output checks each have one owner.
   `executeOperation` checks input and output once for every surface; the MCP SDK owns only MCP
   envelopes. Never replace a check with a cast or a trust flag.

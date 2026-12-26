@@ -1,28 +1,30 @@
 /**
  * Checks that a deployed starter answers as a person, a browser and an agent use it: the page and the caching of its
- * files, the health check, the OpenAPI document, and a refusal that says where to sign in. No token is needed.
+ * files, the health check, the OpenAPI document, and a refusal that says where to sign in. No token is needed. An example
+ * is also called with its API key, over its MCP server.
  */
 import { strict as assert } from 'node:assert';
 import { setTimeout as delay } from 'node:timers/promises';
 
-/** Waits until a new address answers: Cloudflare takes seconds to serve one everywhere. */
-const reach = async (url: string): Promise<void> => {
+/** Asks until the answer has this status: Cloudflare takes seconds to serve a new address everywhere, each path by itself. */
+const reach = async (address: string, status = 200): Promise<Response> => {
+  let answered: number | undefined;
   for (let tries = 0; tries < 30; tries += 1) {
-    const response = await fetch(`${url}/health`).catch(() => undefined);
-    if (response?.ok) {
-      return;
+    const response = await fetch(address).catch(() => undefined);
+    if (response?.status === status) {
+      return response;
     }
+    answered = response?.status;
     await delay(2000);
   }
-  throw new Error(`${url}/health did not answer within a minute.`);
+  throw new Error(`${address} answered ${answered ?? 'nothing'} for a minute, and not ${status}.`);
 };
 
 /** Checks the API and the MCP server at `url`, an origin: they refuse who has no token, and say where to sign in. */
 export const checkService = async (url: string, path: string): Promise<void> => {
-  await reach(url);
+  await reach(`${url}/health`);
   for (const refusing of [`/api${path}`, '/mcp']) {
-    const refused = await fetch(`${url}${refusing}`);
-    assert.equal(refused.status, 401, refusing);
+    const refused = await reach(`${url}${refusing}`, 401);
     assert.equal(refused.headers.get('content-type'), 'application/problem+json');
     const metadata = /resource_metadata="([^"]+)"/.exec(refused.headers.get('www-authenticate') ?? '')?.[1];
     assert.ok(metadata, `${refusing} does not say where to sign in`);
@@ -33,11 +35,36 @@ export const checkService = async (url: string, path: string): Promise<void> => 
   console.info(`${url} serves the API and the MCP server.`);
 };
 
+/** Calls a tool of the MCP server at `url` with an API key, as an agent does, and answers what it said, as text. */
+export const callTool = async (
+  url: string,
+  key: string,
+  name: string,
+  input: Readonly<Record<string, unknown>>
+): Promise<string> => {
+  const answer = await fetch(`${url}/mcp`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${key}`,
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name, arguments: input },
+    }),
+  });
+  const text = await answer.text();
+  assert.equal(answer.status, 200, text);
+  return text;
+};
+
 /** Checks the starter served at `url`, an origin. */
 export const checkApp = async (url: string): Promise<void> => {
-  await reach(url);
-  const page = await fetch(url);
-  assert.equal(page.status, 200);
+  await reach(`${url}/health`);
+  const page = await reach(url);
   assert.equal(page.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
   assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'self'/);
   const [script] = /\/assets\/[\w.-]+\.js/.exec(await page.text()) ?? [];

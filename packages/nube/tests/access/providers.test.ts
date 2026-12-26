@@ -7,6 +7,7 @@ import type { AccessContext } from '../../src';
 import { reportableError } from '../../src/core/observability/diagnostics';
 import { pageOf } from '../../src/testing/workos';
 import { workosPolicy } from '../../src/workos';
+import { known } from '../ids';
 
 const service = vi.fn<typeof fetch>();
 beforeEach(() => {
@@ -33,7 +34,7 @@ const contextOf = (claims: Record<string, unknown> = {}): AccessContext<{ KEY: s
 /** The provider, asked with the service's key. */
 const workos = () => workosPolicy(({ KEY }: { KEY: string }) => ({ apiKey: KEY }));
 const subject = { type: 'user', id: 'user_ana', properties: { organization_id: 'org_acme' } };
-const edit = { subject, action: { name: 'edit' }, resource: { type: 'project', id: 'project_7' } };
+const edit = { subject, action: { name: 'edit' }, resource: { type: 'project', id: known.project(7) } };
 /** The URL and the JSON body of one request the service received. */
 const received = (index: number) => {
   const [url, init] = service.mock.calls[index] ?? [];
@@ -143,7 +144,7 @@ it('asks WorkOS about the membership the token names, by the project’s own id'
     body: {
       permission_slug: 'project:edit',
       resource_type_slug: 'project',
-      resource_external_id: 'project_7',
+      resource_external_id: known.project(7),
     },
   });
   // A resource WorkOS does not know is denied, so the answer never says which ids exist.
@@ -230,10 +231,13 @@ const resourceOf = (id: string, stated: Record<string, unknown> = {}) => ({
   external_id: id,
   resource_type_slug: 'project',
   organization_id: 'org_acme',
-  parent_resource_id: 'resource_workspace_1',
+  parent_resource_id: `resource_${known.workspace(1)}`,
   ...stated,
 });
-const workspace = resourceOf('workspace_1', { resource_type_slug: 'workspace', parent_resource_id: null });
+const workspace = resourceOf(known.workspace(1), {
+  resource_type_slug: 'workspace',
+  parent_resource_id: null,
+});
 /** WorkOS with that workspace, which says whether the caller may do it there, what it holds and what it lists for a member. */
 const workosWith = ({ mayOnAll = false, held = [workspace], listed = [workspace] }) =>
   service.mockImplementation(async (input) => {
@@ -241,18 +245,18 @@ const workosWith = ({ mayOnAll = false, held = [workspace], listed = [workspace]
     if (pathname.endsWith('/check')) {
       return Response.json({ authorized: mayOnAll });
     }
-    const known = searchParams.has('resource_external_id') ? [workspace] : held;
-    return Response.json(pageOf(pathname === '/authorization/resources' ? known : listed, searchParams));
+    const asked = searchParams.has('resource_external_id') ? [workspace] : held;
+    return Response.json(pageOf(pathname === '/authorization/resources' ? asked : listed, searchParams));
   });
 const inWorkspace = {
   subject,
   action: { name: 'read' },
-  resource: { type: 'project', parent: { type: 'workspace', id: 'workspace_1' } },
+  resource: { type: 'project', parent: { type: 'workspace', id: known.workspace(1) } },
 };
 
 it('lists all that is in a parent for whoever may do it there, which WorkOS would not list by a role further up', async () => {
   const provider = workos();
-  const projects = Array.from({ length: 230 }, (_, index) => `project_${index}`);
+  const projects = Array.from({ length: 230 }, (_, index) => known.project(index));
   workosWith({ mayOnAll: true, held: projects.map((id) => resourceOf(id)), listed: [] });
   expect(await provider.search(inWorkspace, contextOf())).toEqual(projects);
   // The parent, whether the caller may do it there, and three pages.
@@ -262,16 +266,16 @@ it('lists all that is in a parent for whoever may do it there, which WorkOS woul
     {
       permission_slug: 'project:read',
       resource_type_slug: 'workspace',
-      resource_external_id: 'workspace_1',
+      resource_external_id: known.workspace(1),
     },
   ]);
   expect(Object.fromEntries(new URL(questions[3]?.url ?? '').searchParams)).toEqual({
     organization_id: 'org_acme',
     resource_type_slug: 'project',
-    parent_resource_id: 'resource_workspace_1',
+    parent_resource_id: `resource_${known.workspace(1)}`,
     order: 'desc',
     limit: '100',
-    after: 'resource_project_99',
+    after: `resource_${known.project(99)}`,
   });
 });
 
@@ -283,7 +287,7 @@ it('asks WorkOS about the organization itself by its own resource, which may hav
   const held = [
     // One names no parent and another the organization. Neither what is in a workspace nor another's is one of them.
     workspace,
-    workspaceOf('workspace_2', {}),
+    workspaceOf(known.workspace(2), {}),
     workspaceOf('workspace_inside', { parent_resource_id: workspace.id }),
     workspaceOf('workspace_elsewhere', { parent_resource_id: null, organization_id: 'org_other' }),
   ];
@@ -307,13 +311,13 @@ it('asks WorkOS about the organization itself by its own resource, which may hav
   expect(received(1).body).toEqual({ permission_slug: 'organization:invite', resource_id: own.id });
   // What is directly in it is told apart here, since it may name no parent. The resource is asked for once in a request.
   const search = { ...inWorkspace, resource: { type: 'workspace', parent: itself } };
-  expect(await provider.search(search, context)).toEqual(['workspace_1', 'workspace_2']);
+  expect(await provider.search(search, context)).toEqual([known.workspace(1), known.workspace(2)]);
   expect(service).toHaveBeenCalledTimes(4);
   expect(received(2).body).toEqual({ permission_slug: 'workspace:read', resource_id: own.id });
   expect(new URL(received(3).url).searchParams.has('parent_resource_id')).toBe(false);
   // For whoever may do it on some of them, WorkOS wants the parent named.
   mayOnAll = false;
-  expect(await provider.search(search, context)).toEqual(['workspace_1', 'workspace_2']);
+  expect(await provider.search(search, context)).toEqual([known.workspace(1), known.workspace(2)]);
   expect(new URL(received(5).url).pathname).toContain(`/organization_memberships/${MEMBERSHIP}/resources`);
   expect(new URL(received(5).url).searchParams.get('parent_resource_id')).toBe(own.id);
   // Another organization's id is never answered with the caller's own.
@@ -329,29 +333,29 @@ it('asks WorkOS about the organization itself by its own resource, which may hav
 
 it('lists for anyone else what WorkOS says was shared with them', async () => {
   const provider = workos();
-  const projects = [resourceOf('project_2'), resourceOf('project_5')];
-  workosWith({ held: [resourceOf('project_1'), ...projects], listed: projects });
-  expect(await provider.search(inWorkspace, contextOf())).toEqual(['project_2', 'project_5']);
+  const projects = [resourceOf(known.project(2)), resourceOf(known.project(5))];
+  workosWith({ held: [resourceOf(known.project(1)), ...projects], listed: projects });
+  expect(await provider.search(inWorkspace, contextOf())).toEqual([known.project(2), known.project(5)]);
   expect(service).toHaveBeenCalledTimes(3);
   const { pathname, searchParams } = new URL(received(2).url);
   expect(pathname).toBe(`/authorization/organization_memberships/${MEMBERSHIP}/resources`);
   expect(Object.fromEntries(searchParams)).toMatchObject({
     permission_slug: 'project:read',
-    parent_resource_id: 'resource_workspace_1',
+    parent_resource_id: `resource_${known.workspace(1)}`,
   });
 });
 
 it('answers nothing but the resources asked about, whatever WorkOS lists with them', async () => {
   const provider = workos();
   const answered = [
-    resourceOf('project_1'),
-    resourceOf('folder_1', { resource_type_slug: 'folder' }),
+    resourceOf(known.project(1)),
+    resourceOf(known.folder(1), { resource_type_slug: 'folder' }),
     resourceOf('project_elsewhere', { parent_resource_id: 'resource_workspace_2' }),
   ];
   workosWith({ mayOnAll: true, held: answered });
-  expect(await provider.search(inWorkspace, contextOf())).toEqual(['project_1']);
+  expect(await provider.search(inWorkspace, contextOf())).toEqual([known.project(1)]);
   workosWith({ listed: answered });
-  expect(await provider.search(inWorkspace, contextOf())).toEqual(['project_1']);
+  expect(await provider.search(inWorkspace, contextOf())).toEqual([known.project(1)]);
   // The workspace of these tests under another name, of another type or of another organization is not the parent.
   for (const stated of [{ external_id: 'x' }, { resource_type_slug: 'x' }, { organization_id: 'x' }]) {
     service.mockImplementation(async () =>
@@ -378,10 +382,10 @@ it('answers no part of a list', async () => {
     );
     return provider.search(inWorkspace, contextOf());
   };
-  const first = Response.json({ data: [resourceOf('project_1')], list_metadata: { after: 'r_1' } });
+  const first = Response.json({ data: [resourceOf(known.project(1))], list_metadata: { after: 'r_1' } });
   await expect(lists([first, new Response(null, { status: 404 })])).rejects.toThrow('lost the list');
   await expect(
-    lists([Response.json({ data: [resourceOf('project_1', { external_id: null })] })])
+    lists([Response.json({ data: [resourceOf(known.project(1), { external_id: null })] })])
   ).rejects.toThrow('without an external id');
   // One that is gone since the parent was found has nothing left to list.
   expect(await lists([new Response(null, { status: 404 })])).toEqual([]);

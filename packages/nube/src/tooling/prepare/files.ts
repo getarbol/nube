@@ -230,6 +230,6 @@ export const exportedClass = (name: string): string =>
 
 /**
  * The binding `env` holds for a class the Worker exports: `durable-objects/day-schedule.ts` is `DAY_SCHEDULE` and
- * `workflows/fulfil-order.ts` is `FULFIL_ORDER`.
+ * `workflows/process-lab-request.ts` is `PROCESS_LAB_REQUEST`.
  */
 export const exportBinding = (name: string): string => name.replaceAll('-', '_').toUpperCase();

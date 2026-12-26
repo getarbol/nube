@@ -14,8 +14,9 @@ import {
   verifyTimestampedSignature,
   webhook,
 } from '../../src/webhook';
+import { known } from '../ids';
 
-const BODY = '{"event":"note.created","id":"note_1"}';
+const BODY = `{"event":"note.created","id":"${known.note(1)}"}`;
 const NOW = 1_800_000_000_000;
 const now = () => NOW;
 

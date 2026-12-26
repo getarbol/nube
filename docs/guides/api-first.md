@@ -131,7 +131,7 @@ Forge reads the `date` and `date-time` formats as `Temporal` values, as Nube doe
 `openapi.json` changes, not on every deploy.
 
 A gateway that publishes several services as one API joins their documents: it prefixes each `operationId` with the
-service, `billing.getInvoice`, which a generator reads as `client.billing.getInvoice()`, and keeps one `oauth2` and one
+service, `laboratory.getResult`, which a generator reads as `client.laboratory.getResult()`, and keeps one `oauth2` and one
 `apiKey` scheme with every service's scopes. Every Nube service writes them the same way, so the join needs no rule for
 one of them.
 
@@ -141,8 +141,8 @@ one of them.
   route shows in the review.
 - Add a field as optional. Rename or remove one in a new version of the path, `/v2/notes`.
 - Leave a route that changes its method or its path [answering where it was](#move-a-route).
-- A caller that cannot send your token, such as a payment provider, gets a file outside the version:
-  [`routes/hooks/payments.post.ts`](webhooks.md).
+- A caller that cannot send your token, such as a laboratory's webhook, gets a file outside the version:
+  [`routes/hooks/lab-results.post.ts`](webhooks.md).
 - Put a rule every caller must meet in the contract or in `lib/`, never in a page or a tool alone.
 
 ### Move a route

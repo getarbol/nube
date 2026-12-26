@@ -4,15 +4,15 @@ Besides answering calls, a Worker runs code on a schedule, for each batch of a q
 repeat, for each email it receives, and after a response it has sent. Each is one file, and the file is the
 declaration: Nube gives the Worker its trigger, its export and its binding.
 
-| You want                                        | Write                                                        | Or run                                     |
-| ----------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------ |
-| Something every night                           | `crons/nightly-report.ts`                                    | `nube gen cron nightly-report '0 7 * * *'` |
-| Work off the request, one message at a time     | `queues/reminders.ts`, sent with `env.REMINDERS`             | `nube gen queue reminders`                 |
-| Steps that wait, retry and survive a deployment | `workflows/fulfil-order.ts`, started with `env.FULFIL_ORDER` | `nube gen workflow fulfil-order`           |
-| Mail to an address                              | `email/help@example.com.ts`                                  | `nube gen email help@example.com`          |
-| A little work after the answer                  | `background.waitUntil(…)` in the handler                     |                                            |
+| You want                                        | Write                                                                      | Or run                                     |
+| ----------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------ |
+| Something every night                           | `crons/nightly-report.ts`                                                  | `nube gen cron nightly-report '0 7 * * *'` |
+| Work off the request, one message at a time     | `queues/reminders.ts`, sent with `env.REMINDERS`                           | `nube gen queue reminders`                 |
+| Steps that wait, retry and survive a deployment | `workflows/process-lab-request.ts`, started with `env.PROCESS_LAB_REQUEST` | `nube gen workflow process-lab-request`    |
+| Mail to an address                              | `email/help@example.com.ts`                                                | `nube gen email help@example.com`          |
+| A little work after the answer                  | `background.waitUntil(…)` in the handler                                   |                                            |
 
-[`examples/orders`](../../examples/README.md) has one of each, working together.
+[`examples/clinic`](../../examples/README.md) has one of each, working together.
 
 ## Run code on a schedule
 
@@ -62,7 +62,7 @@ Worker's triggers follow the files.
 
 A module of `queues/` consumes one queue, and the Worker sends to it through the binding of the same name:
 `queues/reminders.ts` is `env.REMINDERS`, typed by the messages the module takes. The first deployment creates the queue.
-An account's queues share their names, so each carries its Worker's: in a service named `orders` it is `orders-reminders`.
+An account's queues share their names, so each carries its Worker's: in a service named `clinic` it is `clinic-reminders`.
 
 ```ts
 await env.REMINDERS.send({ organizationId, reminderId });
@@ -133,7 +133,7 @@ After `maxRetries` retries, a message moves to the dead letter queue, which keep
 dropped when the consumer names none. A batch from a queue no module consumes fails, so the queue retries it rather than
 lose it.
 
-An environment apart, such as `staging`, is a Worker of its own, with a queue of its own: `orders-staging-reminders`. A
+An environment apart, such as `staging`, is a Worker of its own, with a queue of its own: `clinic-staging-reminders`. A
 Worker Preview consumes none, so `env.REMINDERS.send` there throws an error that says so.
 
 ## Run a process that takes days

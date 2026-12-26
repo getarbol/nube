@@ -100,10 +100,10 @@ describe('origins', () => {
   it('runs no plain route, fallback or native document for another host', async () => {
     const route = vi.fn(async () => new Response('hook'));
     const fallback = vi.fn(async () => new Response('page'));
-    const { handle } = pinned([ORIGIN], { routes: { '/hooks/billing': route }, fallback });
+    const { handle } = pinned([ORIGIN], { routes: { '/hooks/laboratory': route }, fallback });
     const other = 'https://other.example.test';
     for (const path of [
-      '/hooks/billing',
+      '/hooks/laboratory',
       '/pricing',
       '/health',
       '/openapi.json',
@@ -114,7 +114,7 @@ describe('origins', () => {
     expect(route).not.toHaveBeenCalled();
     expect(fallback).not.toHaveBeenCalled();
     // The same requests to the pinned origin reach them.
-    expect((await handle(requestTo(`${ORIGIN}/hooks/billing`, null), {})).status).toBe(200);
+    expect((await handle(requestTo(`${ORIGIN}/hooks/laboratory`, null), {})).status).toBe(200);
     expect((await handle(requestTo(`${ORIGIN}/health`, null), {})).status).toBe(200);
     expect((await handle(requestTo(`${ORIGIN}/pricing`, null), {})).status).toBe(200);
     expect(route).toHaveBeenCalledOnce();

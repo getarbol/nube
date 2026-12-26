@@ -17,12 +17,40 @@ export const NoteId = defineId('note');
 
 const id = NoteId.create(); // 'note_01jfw8c3zqe5s9t0hbg2mz8x4k'
 NoteId.is(id); // true
-NoteId.is('invoice_01jfw8c3zqe5s9t0hbg2mz8x4k'); // false
+NoteId.is('visit_01jfw8c3zqe5s9t0hbg2mz8x4k'); // false
 ```
 
 A prefix is lowercase letters, with `_` only between them, up to 63 characters: `note`,
-`invoice_line`. Anything else throws when the module loads. `create()` returns the type
-`` `note_${string}` ``, so an invoice id cannot be passed where a note id is expected.
+`care_plan`. Anything else throws when the module loads. `create()` returns the type
+`` `note_${string}` ``, so a visit's id cannot be passed where a note's is expected.
+
+Every id a service makes comes from its kind: no template string, no `crypto.randomUUID()` with a prefix before it. An id that
+somebody else made, such as a person's in the identity provider or an authorization's at an insurer, stays as they gave it.
+
+### A FHIR resource
+
+FHIR takes letters, digits, `-` and `.` in an `id`, and no `_`. `defineResourceId` makes the same ids with a `-`, from the name of the
+resource, so what a resource says in `id` is what a route takes:
+
+```ts
+import { defineResourceId, Patient } from '@arbol-ai/nube/fhir';
+import { t } from '@arbol-ai/nube/schemas';
+
+export const PatientId = defineResourceId('Patient');
+
+export const ClinicPatient = t.Object(
+  { ...t.Pick(Patient, ['resourceType', 'name', 'birthDate']).properties, id: PatientId.schema },
+  { $id: 'ClinicPatient' }
+);
+const id = PatientId.create(); // 'patient-01jfw8c3zqe5s9t0hbg2mz8x4k'
+```
+
+It has all that `defineId` gives except `object`, since `resourceType` says what a resource is.
+
+### Ids that stay the same
+
+Sample data and tests need the same ids each time, and a Worker makes no random value while it starts. Give the kind a UUID:
+`NoteId.fromUuid('01890a5d-ac96-774b-bcce-000000000001')`.
 
 ## Use it in an operation
 

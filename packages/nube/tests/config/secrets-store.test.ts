@@ -5,18 +5,18 @@ import { describe, expect, it } from 'vite-plus/test';
 import { workerConfig } from '../../src/config/options';
 import type { NubeOptions } from '../../src/config/options';
 
-const ROOT = '/nonexistent/orders';
+const ROOT = '/nonexistent/clinic';
 const WORKER = { crons: [], queues: [], mcp: false, plainRoutes: [] };
 
-/** The bindings of an orders service that reads two secrets of the account. */
+/** The bindings of a clinic that reads two secrets of the account. */
 const deployed = (own: Partial<NubeOptions> = {}, environment = 'production') =>
   workerConfig(
     ROOT,
     {
-      name: 'orders',
+      name: 'clinic',
       compatibilityDate: '2026-12-21',
-      origin: 'https://orders.example.test',
-      secretsStore: { id: 'store', secrets: ['PAYMENTS_KEY', 'EMAIL_KEY'] },
+      origin: 'https://clinic.example.test',
+      secretsStore: { id: 'store', secrets: ['LABORATORY_KEY', 'EMAIL_KEY'] },
       ...own,
     },
     WORKER,
@@ -30,20 +30,20 @@ describe('secretsStore', () => {
     const AI = bindings.ai();
     expect(deployed({ env: { AI } })).toEqual({
       AI,
-      PAYMENTS_KEY: stored('store', 'PAYMENTS_KEY'),
+      LABORATORY_KEY: stored('store', 'LABORATORY_KEY'),
       EMAIL_KEY: stored('store', 'EMAIL_KEY'),
     });
   });
 
   it('stays with production: an environment apart declares its own under each name, or leaves it out', () => {
     const refusal = (name: string) =>
-      `environments.preview: ${name} is a shared secret of the account's Secrets Store, with the value production reads. Declare the environment's own ${name} in environments.preview.env, or ${name}: false to leave it out.`;
+      `environments.preview: ${name} is a shared secret of the account's Secrets Store, with the value production reads. Declare the environment's own ${name} in environments.preview.env, this same binding to share production's on purpose, or ${name}: false to leave it out.`;
     expect(() => deployed({ environments: { preview: {} } }, 'preview')).toThrow(
-      `${refusal('PAYMENTS_KEY')}\n${refusal('EMAIL_KEY')}`
+      `${refusal('LABORATORY_KEY')}\n${refusal('EMAIL_KEY')}`
     );
-    const env = { PAYMENTS_KEY: stored('store', 'PAYMENTS_KEY_PREVIEW'), EMAIL_KEY: false } as const;
+    const env = { LABORATORY_KEY: stored('store', 'LABORATORY_KEY_PREVIEW'), EMAIL_KEY: false } as const;
     expect(deployed({ environments: { preview: { env } } }, 'preview')).toEqual({
-      PAYMENTS_KEY: stored('store', 'PAYMENTS_KEY_PREVIEW'),
+      LABORATORY_KEY: stored('store', 'LABORATORY_KEY_PREVIEW'),
     });
   });
 
@@ -58,7 +58,7 @@ describe('secretsStore', () => {
   it('gives way to a binding of the same name that an environment declares', () => {
     const EMAIL_KEY = bindings.secret();
     expect(deployed({ environments: { production: { env: { EMAIL_KEY } } } })).toEqual({
-      PAYMENTS_KEY: stored('store', 'PAYMENTS_KEY'),
+      LABORATORY_KEY: stored('store', 'LABORATORY_KEY'),
       EMAIL_KEY,
     });
   });

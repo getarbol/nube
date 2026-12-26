@@ -7,15 +7,15 @@ specified, commands work in the current directory. Pass `--json` for machine-rea
 | Command                                            | Result                                                                                                  |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `bun create nube acme`                             | Create a workspace with its first app in `apps/acme`, asking what it serves; `--yes` takes the defaults |
-| `bun create nube apps/billing`                     | Inside a workspace, add an app to it                                                                    |
+| `bun create nube apps/laboratory`                  | Inside a workspace, add an app to it                                                                    |
 | `bun create nube acme --no-monorepo`               | Create one project on its own; `--no-web` and `--no-mcp` leave those out                                |
 | `nube init <dir> [--package-manager pnpm]`         | The same with the installed version, for `bun` unless you say `pnpm` or `npm`                           |
 | `nube gen route get '/v1/notes/$noteId'`           | Write a route and, the first time, `lib/notes.ts`; `--tool get_note` makes it an MCP tool too           |
 | `nube gen tool find-notes`                         | Write a tool only agents call                                                                           |
 | `nube gen cron nightly-report '0 7 * * *'`         | Write a cron, on its schedule in UTC                                                                    |
 | `nube gen queue reminders`                         | Write a queue's consumer, sent to with `env.REMINDERS`                                                  |
-| `nube gen workflow fulfil-order`                   | Write a Workflow, started with `env.FULFIL_ORDER`                                                       |
-| `nube gen durable-object order-book`               | Write a Durable Object, reached with `env.ORDER_BOOK`                                                   |
+| `nube gen workflow process-lab-request`            | Write a Workflow, started with `env.PROCESS_LAB_REQUEST`                                                |
+| `nube gen durable-object health-records`           | Write a Durable Object, reached with `env.HEALTH_RECORDS`                                               |
 | `nube gen email help@example.com`                  | Write what mail to an address does                                                                      |
 | `nube skills`                                      | Link the installed skill into `.agents/skills` and `.claude/skills`                                     |
 | `nube prepare [--mode <environment>]`              | Generate types, manifests, routes, client and documentation                                             |

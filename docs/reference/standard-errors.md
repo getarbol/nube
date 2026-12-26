@@ -77,17 +77,17 @@ answered as `errors`, declared in the OpenAPI document and read by `ClientError.
 import { defineErrors, FieldIssues } from '@arbol-ai/nube';
 
 export default defineErrors({
-  INVOICE_INCOMPLETE: {
+  REFERRAL_INCOMPLETE: {
     status: 422,
-    message: 'The invoice is not complete.',
+    message: 'The referral is not complete.',
     dataSchema: { issues: FieldIssues },
   },
 });
 ```
 
 ```ts
-throw errors.INVOICE_INCOMPLETE({
-  issues: [{ path: '/customer/taxId', message: 'A tax id is required.', code: 'REQUIRED' }],
+throw errors.REFERRAL_INCOMPLETE({
+  issues: [{ path: '/patient/documentNumber', message: 'A document is required.', code: 'REQUIRED' }],
 });
 ```
 

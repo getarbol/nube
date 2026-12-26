@@ -177,7 +177,7 @@ export default defineHandler({
 ```
 
 The agent reads `hasMore` and asks for the next page with the last item's id as `startingAfter`, as a
-client does. Each item carries `object`, so the agent tells a note from an invoice without knowing which
+client does. Each item carries `object`, so the agent tells a note from a patient without knowing which
 tool answered. The result is `structuredContent`, checked against `outputSchema`, and the same JSON as
 text for clients that read only text. A failure is a tool error (`isError: true`) whose text is
 its `code`, `message`, `retryable` and `data` as JSON, such as the `issues` to correct of an `INVALID_INPUT`. It is the
@@ -203,7 +203,8 @@ An array below the root, such as a note's `tags`, is part of one item and is not
 ## Connect an OAuth client
 
 Configure the [issuer](authentication-and-scopes.md#configure-the-issuer) in Vite and register `<origin>/mcp`
-as an audience at your identity provider, for production and for each Preview URL whose MCP clients sign in.
+as an audience at your identity provider, for production and for each Preview URL whose MCP clients sign in. An agent with an API key
+or a machine's token needs neither: it calls [a Preview](staging.md#call-it) as it calls production.
 The Worker holds no client secret: it verifies each token against the issuer's published keys, and a caller
 sees only the tools its scopes, actor kind and credential admit. A missing or refused token receives a Bearer challenge
 that names `/.well-known/oauth-protected-resource`, where the client finds the authorization server and the
@@ -232,8 +233,6 @@ and bind it in `nube.config.ts`, with `bindings` and `exports` of `cf/config`:
 exports: { NubeTasks: exports.durableObject({ storage: 'sqlite' }) },
 env: { NUBE_TASKS: bindings.durableObject({ worker: NAME, exportName: 'NubeTasks' }) },
 ```
-
-A deployment that already keeps tasks of Maximus [upgrades its store](durable-objects.md#upgrade-a-task-store) first.
 
 A client that declares the Tasks extension reads the task with `tasks/get`, or follows up to 32 of them with
 `subscriptions/listen` and their `taskIds`. A task is read only by the organization and the actor that started it. The

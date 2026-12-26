@@ -3,6 +3,7 @@ import { expectTypeOf } from 'vite-plus/test';
 
 import { defineHandler, t } from '../../src';
 import type { ClientRoute } from '../../src/client';
+import { NoteId } from '../ids';
 
 const createShelf = defineHandler({
   description: 'Create a shelf.',
@@ -97,8 +98,8 @@ const filed = defineHandler({
   description: 'File a note.',
   permissions: false,
   input: t.Union([
-    t.Object({ noteId: t.String(), by: t.Literal('date'), days: t.Integer({ default: 7 }) }),
-    t.Object({ noteId: t.String(), by: t.Literal('name') }),
+    t.Object({ noteId: NoteId.schema, by: t.Literal('date'), days: t.Integer({ default: 7 }) }),
+    t.Object({ noteId: NoteId.schema, by: t.Literal('name') }),
   ]),
   output: {},
   handler: () => ({}),

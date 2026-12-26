@@ -201,7 +201,7 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   secretsStore?: {
     /** The store's id, as the Cloudflare dashboard shows it. It is no secret. */
     id: string;
-    /** The names of the secrets. Each is a binding of that name, whose value `await env.PAYMENTS_KEY.get()` reads. */
+    /** The names of the secrets. Each is a binding of that name, whose value `await env.LABORATORY_KEY.get()` reads. */
     secrets: readonly string[];
   };
   /**

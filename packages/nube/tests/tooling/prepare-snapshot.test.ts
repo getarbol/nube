@@ -109,7 +109,7 @@ describe('prepareProject modules', () => {
       'queues/reminders.ts':
         "export const consumer = { maxRetries: 5, deadLetterQueue: 'reminders-dead' };\nexport default async () => {};\n",
       'email/help@example.test.ts': 'export default async () => {};\n',
-      'workflows/fulfil-order.ts': "export const cron = '0 8 * * *';\nexport default class {}\n",
+      'workflows/process-lab-request.ts': "export const cron = '0 8 * * *';\nexport default class {}\n",
       'durable-objects/session-store.ts': 'export default class {}\n',
       'entrypoints/lookup-directory.ts': 'export default class {}\n',
     });

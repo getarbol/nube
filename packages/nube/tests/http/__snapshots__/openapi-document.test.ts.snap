@@ -1163,11 +1163,16 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
         "operationId": "deleteNote",
         "parameters": [
           {
-            "description": "The note id.",
+            "description": "A note id: "note_" and 26 characters.",
             "in": "path",
             "name": "noteId",
             "required": true,
             "schema": {
+              "description": "A note id: "note_" and 26 characters.",
+              "examples": [
+                "note_01h455vb4pex5vsknk084sn02q",
+              ],
+              "pattern": "^note_[0-7][0-9a-hjkmnp-tv-z]{25}$",
               "type": "string",
             },
           },

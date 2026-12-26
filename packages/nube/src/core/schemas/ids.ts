@@ -12,24 +12,24 @@ import { UUID_PATTERN as UUID } from '../internal/identifiers';
 export type TypeId<Prefix extends string> = `${Prefix}_${string}`;
 
 /** One kind of id, such as notes: how to make one, check one, describe one and convert one. */
-export interface IdKind<Prefix extends string> {
-  /** The prefix every id of this kind starts with, before `_`. */
+export interface IdKind<Prefix extends string, Id extends string = TypeId<Prefix>> {
+  /** The prefix every id of this kind starts with, before `_`, or `-` in a FHIR resource. */
   readonly prefix: Prefix;
   /** The schema of an id of this kind, for an operation's input or output, its OpenAPI and its MCP tool. */
-  readonly schema: TUnsafe<TypeId<Prefix>>;
+  readonly schema: TUnsafe<Id>;
   /**
    * The schema of the `object` field of the resource this id names: the prefix as a literal, so `note_…` ids
    * belong to `object: 'note'`. A resource declares `id: NoteId.schema, object: NoteId.object` first.
    */
   readonly object: TLiteral<Prefix>;
   /** A new id. Ids made later sort after it, also within one millisecond in one isolate. */
-  readonly create: () => TypeId<Prefix>;
+  readonly create: () => Id;
   /** Whether a value is an id of this kind, in the canonical lowercase form. */
-  readonly is: (value: unknown) => value is TypeId<Prefix>;
+  readonly is: (value: unknown) => value is Id;
   /** The lowercase UUID an id of this kind encodes, for a `uuid` column. Throws for anything else. */
   readonly toUuid: (id: string) => string;
   /** The id of this kind that encodes a UUID of any version. Throws for anything but a UUID. */
-  readonly fromUuid: (uuid: string) => TypeId<Prefix>;
+  readonly fromUuid: (uuid: string) => Id;
 }
 
 /** The base32 alphabet of TypeID: Crockford's, in lowercase. */
@@ -136,9 +136,47 @@ const uuidToSuffix = (uuid: string): string => {
  */
 export const timeOrderedUuid = (): string => suffixToUuid(newSuffix());
 
+/** The kind of the ids that begin with `start`: the prefix and what separates it from the 26 characters. */
+export const idKind = <Prefix extends string, Id extends string>(
+  prefix: Prefix,
+  start: string
+): IdKind<Prefix, Id> => {
+  const noun = prefix.replaceAll(/[_-]/gu, ' ');
+  const is = (value: unknown): value is Id =>
+    typeof value === 'string' &&
+    value.length === start.length + 26 &&
+    value.startsWith(start) &&
+    SUFFIX.test(value.slice(start.length));
+  return {
+    prefix,
+    schema: Type.Unsafe<Id>(
+      Type.String({
+        pattern: `^${start}[0-7][0-9a-hjkmnp-tv-z]{25}$`,
+        description: `A ${noun} id: "${start}" and 26 characters.`,
+        examples: [`${start}${uuidToSuffix('01890a5d-ac96-774b-bcce-b302099a8057')}`],
+      })
+    ),
+    object: Type.Literal(prefix, { description: `Always "${prefix}".` }),
+    create: () => `${start}${newSuffix()}` as Id,
+    is,
+    toUuid: (id) => {
+      if (!is(id)) {
+        throw new TypeError(`toUuid: the value is no ${noun} id.`);
+      }
+      return suffixToUuid(id.slice(start.length));
+    },
+    fromUuid: (uuid) => {
+      if (!UUID.test(uuid)) {
+        throw new TypeError('fromUuid: the value is no UUID.');
+      }
+      return `${start}${uuidToSuffix(uuid)}` as Id;
+    },
+  };
+};
+
 /**
  * One kind of id, named by its prefix: lowercase letters and inner underscores, at most 63 characters, such as
- * `note` or `invoice_line`. Define each kind once, beside the resource it names.
+ * `note` or `lab_request`. Define each kind once, beside the resource it names.
  *
  * @see [docs/guides/ids.md](https://github.com/getarbol/nube/blob/main/docs/guides/ids.md)
  * @example
@@ -153,37 +191,5 @@ export const defineId = <const Prefix extends string>(prefix: Prefix): IdKind<Pr
       `defineId: "${prefix}" is no TypeID prefix. Use lowercase letters, with underscores only between them, up to 63 characters.`
     );
   }
-  const start = `${prefix}_`;
-  const is = (value: unknown): value is TypeId<Prefix> =>
-    typeof value === 'string' &&
-    value.length === start.length + 26 &&
-    value.startsWith(start) &&
-    SUFFIX.test(value.slice(start.length));
-  const schema = Type.Unsafe<TypeId<Prefix>>(
-    Type.String({
-      pattern: `^${start}[0-7][0-9a-hjkmnp-tv-z]{25}$`,
-      description: `A ${prefix.replaceAll('_', ' ')} id: "${start}" and 26 characters.`,
-      examples: [`${start}${uuidToSuffix('01890a5d-ac96-774b-bcce-b302099a8057')}`],
-    })
-  );
-  const prefixSchema = Type.Literal(prefix, { description: `Always "${prefix}".` });
-  return {
-    prefix,
-    schema,
-    object: prefixSchema,
-    create: () => `${start}${newSuffix()}` as TypeId<Prefix>,
-    is,
-    toUuid: (id) => {
-      if (!is(id)) {
-        throw new TypeError(`toUuid: the value is no ${prefix} id.`);
-      }
-      return suffixToUuid(id.slice(start.length));
-    },
-    fromUuid: (uuid) => {
-      if (!UUID.test(uuid)) {
-        throw new TypeError('fromUuid: the value is no UUID.');
-      }
-      return `${start}${uuidToSuffix(uuid)}` as TypeId<Prefix>;
-    },
-  };
+  return idKind(prefix, `${prefix}_`);
 };

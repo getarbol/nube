@@ -10,7 +10,7 @@ token is verified and how a route requires a scope.
 ```text
 <namespace>:<resource>:<action>[:<constraint>]
  notebook  : notes    : read
- workspace : invoices : refund
+ workspace : lab-results : release
  workspace : tasks    : read   : own
 ```
 
@@ -75,7 +75,7 @@ an action that some role must be able to do without the others, or one whose ris
 | `approve`, `publish`, `cancel` | A state change with its own effect               | `POST /v1/care-plans/{carePlanId}/approve`   |
 | `export`, `download`           | Taking data out of the service in bulk           | `POST /v1/reports/{reportId}/export`         |
 | `invite`, `assign`, `revoke`   | Changing who can do what                         | `POST /v1/members/invitations`               |
-| `manage`                       | Everything about a settings-like resource        | `PUT /v1/billing/plan`                       |
+| `manage`                       | Everything about a settings-like resource        | `PUT /v1/clinic-hours`                       |
 
 - Name the action after the business verb of the route, the same verb as its operation ID:
   `approveCarePlan` requires `care-plans:approve`.
@@ -117,11 +117,11 @@ export const Scope = defineScopes('workspace', {
   'time-entries': ['read', 'create', 'update', 'approve'],
   calendars: ['read', 'write'],
 
-  // Billing
-  billing: ['read', 'manage'],
-  invoices: ['read', 'pay', 'refund'],
-  subscriptions: ['read', 'update', 'cancel'],
-  'payment-methods': ['read', 'update'],
+  // Care
+  patients: ['read', 'write'],
+  'lab-results': ['read', 'write', 'release'],
+  prescriptions: ['read', 'write', 'cancel'],
+  'discharge-letters': ['read', 'sign'],
   usage: ['read'],
 
   // Integrations and automation
@@ -148,7 +148,7 @@ export const Scope = defineScopes('workspace', {
 ```
 
 The package's tests define this exact set and check that all 113 entries keep their literal
-types. Routes then read like their permission: `permissions: [Scope.INVOICES_REFUND]`.
+types. Routes then read like their permission: `permissions: [Scope.LAB_RESULTS_RELEASE]`.
 
 ## Give people roles
 
@@ -204,27 +204,27 @@ the permission slugs you create there. In Clerk, whose permissions name no servi
   a deploy; `if (role === 'admin')` breaks all three. Code asks `auth.hasPermission(Scope.X)`.
 - **One issuer, many services.** Each service's scopes start with its namespace, so services that
   share an issuer never collide. WorkOS keeps permissions per environment, shared by every
-  application in it: `notebook:notes:read` and `billing:invoices:read` sit side by side, and
+  application in it: `notebook:notes:read` and `laboratory:results:read` sit side by side, and
   `defineScopes('notebook', …)` is all a service needs to keep its own apart.
 - **A role for one service** holds only that service's scopes and says so in its name:
   `notebook-editor`. WorkOS role slugs take lowercase letters, digits, `-` and `_`, no colons.
 - **A role across services** holds scopes of several namespaces, such as `workspace-admin` with the
-  notebook's and the billing service's. A route that needs another service's scope lists it in
+  notebook's and the laboratory's. A route that needs another service's scope lists it in
   `externalScopes` (below); it never asks for the other service's role.
 - **Several roles** grant the union of their scopes, where the provider allows a person several
   roles (WorkOS's "Multiple roles" setting, off by default).
 
 | Role in the provider | Holds                                                                                 |
 | -------------------- | ------------------------------------------------------------------------------------- |
-| `viewer`             | The read scopes, without audit logs, billing and API keys                             |
+| `viewer`             | The read scopes, without audit logs, patients and API keys                            |
 | `member`             | The viewer's, plus creating and changing tasks, comments, documents and files         |
-| `billing`            | Every billing, invoice, subscription and payment-method scope                         |
+| `clinician`          | Every patient, lab-result, prescription and discharge-letter scope                    |
 | `admin`              | All 113                                                                               |
 | An agent's client    | Only what its tools need, such as `workspace:tasks:read` and `workspace:tasks:create` |
 
 ### Mind the token size
 
-The 113 scopes above make a claim of 2,928 characters. Measure the actual grant a client receives.
+The 113 scopes above make a claim of 2,942 characters. Measure the actual grant a client receives.
 WorkOS limits [rendered JWT templates](https://workos.com/docs/authkit/jwt-templates) to 3,072 bytes.
 [Connect grants](https://workos.com/docs/authkit/connect/token-claims) and AuthKit sessions carry
 different claims. Avoid copying a whole permission catalog into custom claims.
@@ -233,12 +233,12 @@ different claims. Avoid copying a whole permission catalog into custom claims.
 - Start with read and write for each resource; split an action out when a customer needs it.
 - Keep products that share no users on separate issuers (separate WorkOS environments).
 - Let an agent's client ask for the scopes of the tools it uses with the OAuth `scope` parameter.
-- WorkOS's API caps a permission slug at 48 characters; `workspace:payment-methods:delete` is 32.
+- WorkOS's API caps a permission slug at 48 characters; `workspace:discharge-letters:sign` is 32.
 
 ### Wildcards
 
-A route never lists a wildcard: `defineScopes` refuses an action with `*`. A person may be granted one. `billing:*`
-admits them to every scope of the namespace, and `billing:invoices:*` to every scope of invoices, those that you add
+A route never lists a wildcard: `defineScopes` refuses an action with `*`. A person may be granted one. `laboratory:*`
+admits them to every scope of the namespace, and `laboratory:results:*` to every scope of results, those that you add
 later included. `*` alone grants nothing.
 
 Give one to a role that should reach whatever the product does next, such as `admin`. Give every other role its scopes one
@@ -274,7 +274,7 @@ export const DirectoryScope = { MEMBERS_READ: 'directory:members:read' } as cons
 
 | Product         | Example                                          | Shape                                  |
 | --------------- | ------------------------------------------------ | -------------------------------------- |
-| Nube            | `workspace:invoices:refund`                      | namespace, resource, action            |
+| Nube            | `workspace:lab-results:release`                  | namespace, resource, action            |
 | Slack           | `channels:read`, `chat:write`                    | resource, action                       |
 | GitHub          | `read:org`, `repo`                               | action, resource; some coarse scopes   |
 | Auth0 examples  | `read:messages`, `create:users`                  | action, resource                       |
