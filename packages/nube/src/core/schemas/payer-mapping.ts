@@ -3,6 +3,7 @@ import { Type } from 'typebox';
 import type { TObject, TProperties, TSchema, TString, TUnsafe } from 'typebox';
 
 import type { StaticDecode } from './json-schema';
+import { readName, readState } from './names';
 import { folded, sharedWords } from './payer-codes';
 import { admitsValue, inJson } from './typebox';
 
@@ -97,6 +98,11 @@ const isTable = (field: unknown): field is PayerTable =>
   typeof field === 'object' && field !== null && 'answer' in field && 'fields' in field;
 const fieldOf = (field: unknown): PayerField =>
   typeof field === 'string' ? { title: field } : (field as PayerField);
+/** How a name is read when the table does not say it, by the answer that has it. */
+const NAME_READERS: Readonly<Record<string, Readonly<Record<string, (text: string) => string>>>> = {
+  PatientSummary: { givenName: readName, familyName: readName, fullName: readName },
+  PostalAddress: { city: readName, state: readState },
+};
 const detailsOf = (fields: PayerTable['fields']) => Object.entries((fields['details'] ?? {}) as Details);
 /** `payerStatus`, of `status`. */
 const ownName = (name: string): string => `payer${name.charAt(0).toUpperCase()}${name.slice(1)}`;
@@ -104,6 +110,9 @@ const nameOf = (schema: TSchema): string | undefined => (schema as { $id?: strin
 /** Whether a field has a code of Nube with the payer's own word beside it, as `status` and `payerStatus`. */
 const isCoded = (properties: Properties, name: string): boolean =>
   ownName(name) in properties && 'enum' in (properties[name] ?? {});
+
+/** The codes that say all that the payer's word says, which goes beside them only when they are `custom`. */
+const PLAIN_CODES = new Set(['documentType', 'sex']);
 
 /** What a payer wrote, as text, or `undefined` for a blank: a `-` or a row of asterisks says nothing. */
 const textOf = (held: unknown): string | undefined => {
@@ -157,7 +166,9 @@ const fieldReader = (
     const fact = readShownValue(text);
     const admitted = fact !== undefined && admitsValue(schema, inJson(schema, fact));
     if (coded) {
-      const facts = { [name]: admitted ? fact : 'custom', [ownName(name)]: text };
+      const code = admitted ? fact : 'custom';
+      const isSaid = PLAIN_CODES.has(name) && code !== 'custom';
+      const facts = { [name]: code, ...(isSaid ? {} : { [ownName(name)]: text }) };
       return { facts, taken: entries, blank: [] };
     }
     return { facts: admitted ? { [name]: fact } : {}, taken: admitted ? entries : [], blank: [] };
@@ -166,6 +177,7 @@ const fieldReader = (
 
 const tableReader = ({ answer, fields }: Pick<PayerTable, 'answer' | 'fields'>, path = ''): Reader => {
   const { properties } = answer as { properties: Properties };
+  const nameReaders = NAME_READERS[nameOf(answer) ?? ''] ?? {};
   const own = Object.entries(fields).flatMap(([name, field]): Reader[] => {
     const schema = properties[name];
     if (isTable(field)) {
@@ -174,7 +186,12 @@ const tableReader = ({ answer, fields }: Pick<PayerTable, 'answer' | 'fields'>, 
     }
     return name === 'details' || !schema
       ? []
-      : [fieldReader({ name, path, coded: isCoded(properties, name) }, schema, fieldOf(field))];
+      : [
+          fieldReader({ name, path, coded: isCoded(properties, name) }, schema, {
+            ...(nameReaders[name] ? { read: nameReaders[name] } : {}),
+            ...fieldOf(field),
+          }),
+        ];
   });
   const details = detailsOf(fields).map(([name, detail]) =>
     fieldReader({ name, path: `${path}details.` }, detail.schema ?? Type.String(), detail)

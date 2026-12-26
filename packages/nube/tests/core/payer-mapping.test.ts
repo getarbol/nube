@@ -16,6 +16,7 @@ import {
   payerMapping,
   PostalAddress,
   readDay,
+  readName,
   readTimestamp,
   Sex,
   t,
@@ -76,7 +77,13 @@ const sheet = {
   'Semanas cotizadas': '412',
   'Convenio especial': ' ',
 };
-const own = { payerCode: 'EPS017', payerName: 'EPS Norte', checkedAt: Temporal.Instant.from(checkedAt) };
+const timeZone = 'America/Bogota';
+const own = {
+  payerCode: 'EPS017',
+  payerName: 'EPS Norte',
+  timeZone,
+  checkedAt: Temporal.Instant.from(checkedAt),
+};
 /** An answer as the caller reads it. */
 const sent = <Answer>(answer: Answer): unknown => JSON.parse(JSON.stringify(answer));
 
@@ -99,14 +106,15 @@ describe('the sheet of an EPS', () => {
       patient: {
         documentType: 'CC',
         documentNumber: '1020304050',
-        givenName: 'ANA MARIA',
-        familyName: 'ROJAS DIAZ',
+        givenName: 'Ana Maria',
+        familyName: 'Rojas Diaz',
         birthDate: '1985-03-21',
         sex: 'female',
         address: { line: ['CALLE 1 # 2-3'], city: 'Bogotá' },
       },
       details: { contributedWeeks: 412 },
       blankFields: ['patient.email', 'details.specialAgreement'],
+      timeZone,
       checkedAt,
     });
     expect(Object.keys(answer).slice(0, 4)).toStrictEqual(['object', 'status', 'payerStatus', 'payerCode']);
@@ -128,6 +136,7 @@ describe('the sheet of an EPS', () => {
         'Semanas cotizadas': 'N/A',
         'Fecha de nacimiento': '**/**/1985',
         'Tipo de documento': 'ME',
+        Sexo: 'X',
       },
       own
     );
@@ -136,7 +145,12 @@ describe('the sheet of an EPS', () => {
       Topes: '{"year":2}',
       'Semanas cotizadas': 'N/A',
       'Fecha de nacimiento': '**/**/1985',
-      'Tipo de documento': 'ME',
+    });
+    expect(answer.patient).toMatchObject({
+      documentType: 'custom',
+      payerDocumentType: 'ME',
+      sex: 'custom',
+      payerSex: 'X',
     });
     expect(answer.blankFields).toStrictEqual(['patient.email', 'details.specialAgreement', 'Red']);
     expect(answer.patient?.birthDate).toBeUndefined();
@@ -178,6 +192,7 @@ describe('the sheet of an EPS', () => {
       payerName: 'EPS Norte',
       affiliateType: 'custom',
       payerAffiliateType: 'UPC ADICIONAL ESPECIAL',
+      timeZone,
       checkedAt,
     });
     expect(eps.read({ Estado: ' ' }, own)).toMatchObject({ status: 'not_reported', blankFields: ['status'] });
@@ -186,6 +201,7 @@ describe('the sheet of an EPS', () => {
       status: 'not_found',
       payerCode: 'EPS017',
       payerName: 'EPS Norte',
+      timeZone,
       checkedAt,
     });
   });
@@ -209,7 +225,7 @@ describe('the sheet of an EPS', () => {
     expect(published).toContain('Only active and job_protected say that it covers them today.');
     expect(published).not.toContain('"null"');
     // @ts-expect-error The name of the payer is for the service to say.
-    expect(Value.Check(eps.schema, eps.read(sheet, { checkedAt }))).toBe(false);
+    expect(Value.Check(eps.schema, eps.read(sheet, { timeZone, checkedAt }))).toBe(false);
     // @ts-expect-error A code that Nube does not have.
     payerMapping(Affiliation, { status: { title: 'Estado', words: { X: 'approved' } } });
     // @ts-expect-error A field the answer does not have goes in `details`.
@@ -308,14 +324,28 @@ describe('the words of payers', () => {
 
   it('names a document as the Ministry does, also the permit that the register calls PT', () => {
     const table = payerMapping(PatientSummary, { documentType: 'Tipo', documentNumber: 'Número' });
-    const types = ['CC', 'Cédula de ciudadanía', 'PT', 'PASAPORTE', 'MC'];
-    expect(types.map((Tipo) => table.read({ Tipo }, {}).documentType)).toStrictEqual([
-      'CC',
-      'CC',
-      'PPT',
-      'PA',
-      'MC',
-    ]);
+    const types = {
+      CC: 'CC',
+      'C.C.': 'CC',
+      'Cédula de ciudadanía': 'CC',
+      'Registro civil de nacimiento': 'RC',
+      'NACIDO VIVO': 'CN',
+      'Menor sin identificación': 'MS',
+      'ADULTO SIN IDENTIFICAR': 'AS',
+      PT: 'PPT',
+      PASAPORTE: 'PA',
+      NIT: 'RUT',
+      MC: 'MC',
+      'Medicaid number': 'MA',
+    };
+    const documentOf = (Tipo: string) => sent(table.read({ Tipo }, {}));
+    expect(Object.keys(types).map(documentOf)).toStrictEqual(
+      Object.values(types).map((documentType) => ({ documentType }))
+    );
+    expect(documentOf('PASAPORTE DIPLOMÁTICO')).toStrictEqual({
+      documentType: 'custom',
+      payerDocumentType: 'PASAPORTE DIPLOMÁTICO',
+    });
     expect(table.read({ Número: '1eg4-te5-mk73' }, {}).documentNumber).toBe('1EG4TE5MK73');
     expect(table.read({ Número: '10****50' }, {})).toStrictEqual({ customFields: { Número: '10****50' } });
   });
@@ -378,6 +408,7 @@ describe('an authorization with its services', () => {
         },
       ],
       details: { copayMinor: 450_000 },
+      timeZone,
       checkedAt,
     });
     expect(Value.Errors(Authorization, sent(answer))).toStrictEqual([]);
@@ -391,6 +422,66 @@ describe('an authorization with its services', () => {
     expect(table.read({ Número: '1' }, { ...own, status: 'not_reported', services: [] }).status).toBe(
       'not_reported'
     );
+  });
+});
+
+describe('a name', () => {
+  it('has the capitals of a name, whoever writes it all in capitals', () => {
+    const names = {
+      'ANA MARIA ROJAS DIAZ': 'Ana Maria Rojas Diaz',
+      'ana maría': 'Ana María',
+      'MUÑOZ_PEÑA  JOSÉ': 'Muñoz Peña José',
+      'ROJAS DE LA CRUZ ANA': 'Rojas de la Cruz Ana',
+      'DE LOS RIOS': 'De los Rios',
+      "O'NEILL PEREZ-GOMEZ": "O'Neill Perez-Gomez",
+      'JUAN B. SMITH II': 'Juan B. Smith II',
+      'DRA. GOMEZ': 'Dra. Gomez',
+      'BOGOTA, D.C.': 'Bogota, D.C.',
+      'BOGOTA DC': 'Bogota DC',
+      'Mary McDonald': 'Mary McDonald',
+      'Ana de la Cruz': 'Ana de la Cruz',
+    };
+    expect(Object.keys(names).map(readName)).toStrictEqual(Object.values(names));
+  });
+
+  it('is read so in the person and the place of an answer, and in nothing else', () => {
+    const table = payerMapping(PatientSummary, {
+      fullName: 'Nombre',
+      address: payerMapping(PostalAddress, {
+        line: { title: 'Dirección', read: (text) => [text] },
+        city: 'Municipio',
+        state: 'Departamento',
+      }),
+      details: { plan: { title: 'Plan', description: 'The plan.' } },
+    });
+    const shown = { Nombre: 'ANA ROJAS', Dirección: 'CL 1 # 2-3', Municipio: 'IBAGUE', Plan: 'ORO' };
+    expect(table.read({ ...shown, Departamento: 'TOLIMA' }, {})).toStrictEqual({
+      fullName: 'Ana Rojas',
+      address: { line: ['CL 1 # 2-3'], city: 'Ibague', state: 'Tolima' },
+      details: { plan: 'ORO' },
+    });
+    expect(table.read({ Departamento: 'TX' }, {}).address).toStrictEqual({ state: 'TX' });
+  });
+});
+
+describe('a status', () => {
+  it.each([
+    ['SOLICITADA', 'requested'],
+    ['RADICADA', 'filed'],
+    ['GENERADA', 'issued'],
+    ['ENTREGADA', 'delivered'],
+    ['PAGADA', 'paid'],
+    ['ANULADA', 'voided'],
+    ['CANCELADA', 'cancelled'],
+    ['NEGADA', 'denied'],
+    // It may be one that nobody has looked at yet.
+    ['NO APROBADA', 'custom'],
+  ])('%s is never taken for another: %s', (payerStatus, status) => {
+    const table = payerMapping(Authorization, { id: 'Número', status: 'Estado' });
+    expect(table.read({ Número: '1', Estado: payerStatus }, { ...own, services: [] })).toMatchObject({
+      status,
+      payerStatus,
+    });
   });
 });
 

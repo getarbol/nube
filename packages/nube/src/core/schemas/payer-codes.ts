@@ -5,6 +5,7 @@
 import { Type } from 'typebox';
 import type { Static, TEnum } from 'typebox';
 
+import { DocumentType } from './documents';
 import { named } from './named';
 
 /** One code of a list. */
@@ -67,7 +68,8 @@ const AFFILIATION_STATUSES = {
 } as const satisfies Codes;
 
 const AUTHORIZATION_STATUSES = {
-  requested: { means: 'asked for, and not looked at yet.', words: ['SOLICITADO', 'RADICADO', 'REQUESTED'] },
+  requested: { means: 'asked for (solicitada).', words: ['SOLICITADO', 'REQUESTED'] },
+  filed: { means: 'received by the payer, with a number of its own (radicada).', words: ['RADICADO'] },
   in_review: {
     means: 'under review, and not approved.',
     words: ['EN PROCESO DE AUDITORIA', 'EN AUDITORIA', 'EN ESTUDIO', 'EN REVISION', 'PENDED', 'IN REVIEW'],
@@ -86,7 +88,7 @@ const AUTHORIZATION_STATUSES = {
   },
   denied: {
     means: 'the payer said no (negada).',
-    words: ['NEGADO', 'NO APROBADO', 'DENIED', 'NOT CERTIFIED'],
+    words: ['NEGADO', 'DENIED', 'NOT CERTIFIED'],
   },
   not_required: {
     means: 'the service needs no authorization.',
@@ -175,24 +177,46 @@ const SEXES = {
     means: 'indeterminado o intersexual.',
     words: ['INTERSEXUAL', 'INDETERMINADO O INTERSEXUAL', 'INTERSEX'],
   },
+  custom: { means: 'another word of the payer: read payerSex.', words: [] },
 } as const satisfies Codes;
 
 /**
- * The names of the types of a document, where a payer writes them whole. `PT` is what Colombia's register calls the permit for temporary
- * protection, and the Ministry's FHIR guide calls it `PPT`.
+ * What payers call each type of document, besides its code. `PT` is what Colombia's register calls the permit for temporary protection,
+ * and the Ministry's FHIR guide calls it `PPT`. The number of a NIT is the one of its `RUT`.
  */
-const DOCUMENT_TYPES: Readonly<Record<string, string>> = {
-  PT: 'PPT',
-  'CEDULA DE CIUDADANIA': 'CC',
-  'TARJETA DE IDENTIDAD': 'TI',
-  'REGISTRO CIVIL': 'RC',
-  'CERTIFICADO DE NACIDO VIVO': 'CN',
-  'CEDULA DE EXTRANJERIA': 'CE',
-  PASAPORTE: 'PA',
-  'PERMISO POR PROTECCION TEMPORAL': 'PPT',
-  'PERMISO ESPECIAL DE PERMANENCIA': 'PE',
-  SALVOCONDUCTO: 'SC',
-  'CARNE DIPLOMATICO': 'CD',
+const DOCUMENT_WORDS: Readonly<Record<string, readonly string[]>> = {
+  CC: ['CEDULA CIUDADANIA', 'CEDULA DE CIUDADANIA'],
+  TI: ['TARJETA IDENTIDAD', 'TARJETA DE IDENTIDAD'],
+  RC: ['REGISTRO CIVIL', 'REGISTRO CIVIL DE NACIMIENTO'],
+  CN: ['NACIDO VIVO', 'CERTIFICADO DE NACIDO VIVO', 'CERTIFICADO NACIDO VIVO'],
+  CE: ['CEDULA EXTRANJERIA', 'CEDULA DE EXTRANJERIA'],
+  PA: ['PASAPORTE'],
+  PPT: ['PT', 'PERMISO PROTECCION TEMPORAL', 'PERMISO POR PROTECCION TEMPORAL'],
+  PE: ['PEP', 'PERMANENCIA ESPECIAL', 'PERMISO ESPECIAL DE PERMANENCIA'],
+  PC: ['PEP TUTOR'],
+  SC: ['SALVOCONDUCTO', 'SALVOCONDUCTO DE PERMANENCIA'],
+  CD: ['CARNE DIPLOMATICO', 'CARNET DIPLOMATICO'],
+  DE: ['DOCUMENTO EXTRANJERO'],
+  RUT: ['NIT', 'NI', 'REGISTRO UNICO TRIBUTARIO', 'NUMERO DE IDENTIFICACION TRIBUTARIA'],
+  AS: ['ADULTO SIN IDENTIFICAR', 'ADULTO SIN IDENTIFICACION'],
+  MS: ['MENOR SIN IDENTIFICAR', 'MENOR SIN IDENTIFICACION'],
+  SI: ['SIN IDENTIFICACION'],
+  SS: ['SSN', 'SOCIAL SECURITY NUMBER'],
+  MC: ['MBI', 'MEDICARE', 'MEDICARE NUMBER'],
+  MA: ['MEDICAID', 'MEDICAID NUMBER'],
+  DL: ["DRIVER'S LICENSE"],
+  PRC: ['PERMANENT RESIDENT CARD', 'GREEN CARD'],
+  PPN: ['PASSPORT'],
+};
+/** Each code and each word of a document with its code. A short one may have a point after each letter: `C.C.` */
+const documentWords = (): [string, string][] => {
+  const codes = DocumentType.enum.filter((code) => code !== 'custom' && code !== 'PT');
+  const words = codes.flatMap((code) =>
+    [code, ...(DOCUMENT_WORDS[code] ?? [])].map((word): [string, string] => [word, code])
+  );
+  return words.flatMap(([word, code]) =>
+    word.length <= 3 ? [[word, code] as const, [[...word].join(' '), code] as const] : [[word, code] as const]
+  ) as [string, string][];
 };
 
 /** The schema of a list of codes, with what each means. */
@@ -281,7 +305,7 @@ export const sharedWords = (name: string | undefined): readonly (readonly [word:
       return wordsIn(SEXES);
     }
     case 'DocumentType': {
-      return Object.entries(DOCUMENT_TYPES);
+      return documentWords();
     }
     default: {
       return [];

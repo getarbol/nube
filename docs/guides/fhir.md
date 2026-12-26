@@ -173,27 +173,51 @@ The type of the document says the country, so each function serves both:
 | An insurer                   | `payerReference({ country: 'CO', code: 'EPS010', name })`         |
 | A provider                   | `providerReference({ country: 'US', code: '1234567893', name })`  |
 
-| Colombia | What it is                                   | The United States | What it is                                                |
-| -------- | -------------------------------------------- | ----------------- | --------------------------------------------------------- |
-| `CC`     | Cédula de ciudadanía, of an adult citizen    | `SS`              | Social Security number, nine digits                       |
-| `TI`     | Tarjeta de identidad, of a child from seven  | `MC`              | Medicare number (MBI), eleven characters                  |
-| `RC`     | Registro civil, of a younger child           | `DL`              | Driver's license; `issuedBy` is the state, `CA`           |
-| `CN`     | Certificado de nacido vivo, of a newborn     | `PPN`             | Passport of any country; `issuedBy` is the country, `USA` |
-| `CE`     | Cédula de extranjería, of a foreign resident |                   |                                                           |
-| `PPT`    | Permiso por protección temporal              |                   |                                                           |
-| `PT`     | Permiso temporal de permanencia              |                   |                                                           |
-| `PE`     | Permiso especial de permanencia              |                   |                                                           |
-| `PC`     | PEP-TUTOR                                    |                   |                                                           |
-| `SC`     | Salvoconducto de permanencia                 |                   |                                                           |
-| `PA`     | Pasaporte                                    |                   |                                                           |
-| `CD`     | Carné diplomático                            |                   |                                                           |
-| `DE`     | Documento extranjero                         |                   |                                                           |
-| `RUT`    | Registro único tributario                    |                   |                                                           |
-| `AS`     | Adulto sin identificar                       |                   |                                                           |
-| `MS`     | Menor sin identificar                        |                   |                                                           |
-| `SI`     | Sin identificación                           |                   |                                                           |
+| Colombia | What it is                                   | Its number                                    |
+| -------- | -------------------------------------------- | --------------------------------------------- |
+| `CC`     | Cédula de ciudadanía, of an adult citizen    | 3 to 10 digits                                |
+| `TI`     | Tarjeta de identidad, of a child from seven  | 3 to 14 digits, or 8 to 10 letters and digits |
+| `RC`     | Registro civil, of a younger child           | The same: one of 2000 to 2003 has letters     |
+| `CN`     | Certificado de nacido vivo, of a newborn     | 3 to 20 letters and digits                    |
+| `CE`     | Cédula de extranjería, of a foreign resident | 3 to 20 letters and digits                    |
+| `PPT`    | Permiso por protección temporal              | 3 to 20 letters and digits                    |
+| `PT`     | Permiso temporal de permanencia              | 3 to 20 letters and digits                    |
+| `PE`     | Permiso especial de permanencia              | 3 to 20 letters and digits                    |
+| `PC`     | PEP-TUTOR                                    | 3 to 20 letters and digits                    |
+| `SC`     | Salvoconducto de permanencia                 | 3 to 20 letters and digits                    |
+| `PA`     | Pasaporte                                    | 3 to 20 letters and digits                    |
+| `CD`     | Carné diplomático                            | 3 to 20 letters and digits                    |
+| `DE`     | Documento extranjero                         | 3 to 20 letters and digits                    |
+| `RUT`    | Registro único tributario, the NIT           | 3 to 11 digits                                |
+| `AS`     | Adulto sin identificar                       | 3 to 20 letters and digits                    |
+| `MS`     | Menor sin identificar                        | 3 to 20 letters and digits                    |
+| `SI`     | Sin identificación                           | 10 digits, which the clinic gives             |
 
-From the [Ministry's guide](https://vulcano.ihcecol.gov.co/CodeSystem-ColombianPersonIdentifier.html) and [HL7's list](https://terminology.hl7.org/CodeSystem-v2-0203.html).
+| The United States | What it is               | Its number                                        | `issuedBy`         |
+| ----------------- | ------------------------ | ------------------------------------------------- | ------------------ |
+| `SS`              | Social Security number   | 9 digits                                          |                    |
+| `MC`              | Medicare number (MBI)    | 11 letters and digits, never S, L, O, I, B nor Z  |                    |
+| `MA`              | Medicaid number          | Up to 20 letters and digits: each state has a way | The state, `CA`    |
+| `DL`              | Driver's license         | Up to 20 letters and digits                       | The state, `CA`    |
+| `PRC`             | Permanent resident card  | 5 to 20 letters and digits                        |                    |
+| `PPN`             | Passport, of any country | 5 to 20 letters and digits                        | The country, `USA` |
+
+From the [Ministry's guide](https://vulcano.ihcecol.gov.co/CodeSystem-ColombianPersonIdentifier.html) and [HL7's list](https://hl7.org/fhir/R4/v2/0203/index.html).
+A number has no points, spaces nor dashes, and its letters are capitals. Nube refuses one that its type cannot have, before anybody asks a payer: `A CC has 3 to 10 digits.` What a payer answers
+is never refused for it.
+
+### A person with no document
+
+| Who                                          | Colombia                                                                                                          |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| A newborn                                    | `CN`, which the doctor gives at birth, until there is an `RC`. The Ministry leaves none without one               |
+| A child whom nobody can identify             | `MS`, with the number that the health authority gives                                                             |
+| An adult whom nobody can identify            | `AS`, the same way                                                                                                |
+| A Colombian or a migrant who has no document | `SI`: the first 5 characters of the clinic's REPS code, and 5 digits that the clinic counts, such as `0500100017` |
+| Somebody who is not born yet                 | No document. A payer that has a code for it answers `custom`                                                      |
+
+By [the Ministry's rules for RIPS](https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/doc-tec1-tecnicas-datos-validacion-rips-fev-salud.pdf). In the United States a newborn may have no
+number for weeks: leave the document out, and give the `Patient` the clinic's own number, an `Identifier` of type `MR`.
 
 ## Read what a source says
 

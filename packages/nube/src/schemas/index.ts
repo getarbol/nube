@@ -29,6 +29,7 @@ export {
   Sex,
 } from '../core/schemas/payer-codes';
 export { dateRange, Day, isInDateRange, readDay, readTimestamp, Timestamp } from '../core/schemas/dates';
+export { readName } from '../core/schemas/names';
 export type { DateRange, DayOrder } from '../core/schemas/dates';
 export { payerMapping } from '../core/schemas/payer-mapping';
 export type {

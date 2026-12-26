@@ -19,6 +19,7 @@ const ana: Patient = {
 const said = {
   payerCode: 'EPS010',
   payerName: 'EPS SURA',
+  timeZone: 'America/Bogota',
   checkedAt: Temporal.Instant.from('2026-12-26T10:00:00Z'),
 };
 const affiliation: Affiliation = {
@@ -114,7 +115,7 @@ const application = base
       defineHandler({
         ...open,
         description: 'List what the payer authorized for a person.',
-        input: ListQuery(Authorization.properties.id, ColombianDocument.properties),
+        input: ListQuery(Authorization.properties.id, ColombianDocument),
         output: List(Authorization),
         handler: ({ input }) => sliceList([authorization], input),
       }),
@@ -163,6 +164,15 @@ it('answers what a payer said: one object of one person, and a list of what it a
     { object: 'list', data: [sent(authorization)], hasMore: false },
   ]);
   expect(await answerOf('authorizations?documentType=XX&documentNumber=1')).toMatchObject([400, {}]);
+});
+
+it('refuses a number that its type of document cannot have, alone and in a list', async () => {
+  const passport = 'documentType=CC&documentNumber=AB123456';
+  for (const path of ['affiliations/lookup', 'authorizations']) {
+    const [status, problem] = await answerOf(`${path}?${passport}`);
+    expect(status).toBe(400);
+    expect(JSON.stringify(problem)).toContain('A CC has 3 to 10 digits.');
+  }
 });
 
 it('publishes them as OpenAPI 3.1 defines it', async () => {

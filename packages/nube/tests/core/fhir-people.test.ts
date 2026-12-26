@@ -24,6 +24,8 @@ import { checkSchema } from '../../src/schemas';
 const SSN = { documentType: 'SS', documentNumber: '078051120' } as const;
 const MEDICARE = { documentType: 'MC', documentNumber: '1EG4TE5MK73' } as const;
 const LICENSE = { documentType: 'DL', documentNumber: 'D1234567', issuedBy: 'CA' } as const;
+const MEDICAID = { documentType: 'MA', documentNumber: '91234567A', issuedBy: 'CA' } as const;
+const RESIDENT_CARD = { documentType: 'PRC', documentNumber: 'SRC0000000123' } as const;
 const PASSPORT = { documentType: 'PPN', documentNumber: 'AT123456', issuedBy: 'COL' } as const;
 
 describe('a document of the United States', () => {
@@ -33,15 +35,17 @@ describe('a document of the United States', () => {
     [LICENSE, 'urn:oid:2.16.840.1.113883.4.3.6'],
     [{ ...LICENSE, issuedBy: 'WY' }, 'urn:oid:2.16.840.1.113883.4.3.56'],
     [PASSPORT, 'http://hl7.org/fhir/sid/passport-COL'],
+    [MEDICAID, undefined],
+    [RESIDENT_CARD, undefined],
   ])('%o is an Identifier of %s, and is read back', (document, system) => {
     expect(Value.Errors(UsDocument, document)).toStrictEqual([]);
     const identifier = documentIdentifier(document);
     expect(Value.Errors(Identifier, identifier)).toStrictEqual([]);
     expect(identifier).toMatchObject({
       type: { coding: [{ code: document.documentType }] },
-      system,
       value: document.documentNumber,
     });
+    expect(identifier.system).toBe(system);
     const ofTheClinic = { system: 'https://clinic.example.test/mrn', value: '7' };
     expect(readDocuments([ofTheClinic, identifier])).toStrictEqual([document]);
   });
@@ -50,6 +54,7 @@ describe('a document of the United States', () => {
     ['a number with dashes', { ...SSN, documentNumber: '078-05-1120' }],
     ['a Social Security number of eight digits', { ...SSN, documentNumber: '07805112' }],
     ['a Medicare number with an S, which reads as 5', { ...MEDICARE, documentNumber: '1SG4TE5MK73' }],
+    ['a Medicaid number of no state', { documentType: 'MA', documentNumber: '91234567A' }],
     ['a license of no state', { documentType: 'DL', documentNumber: 'D1234567' }],
     ['a license of a state that is none', { ...LICENSE, issuedBy: 'ZZ' }],
     ['a passport of a country in two letters', { ...PASSPORT, issuedBy: 'CO' }],
@@ -62,7 +67,7 @@ describe('a document of the United States', () => {
   it('says what it lacks', () => {
     const checked = checkSchema(UsDocument, { documentType: 'DL', documentNumber: 'D1234567' });
     expect(checked.success ? [] : checked.error.issues.map(({ message }) => message)).toStrictEqual([
-      expect.stringContaining('the state of a DL'),
+      'A DL has its state in issuedBy, such as CA.',
     ]);
   });
 
@@ -70,7 +75,7 @@ describe('a document of the United States', () => {
     expect(toolInputSchema(UsDocument)).toMatchObject({
       type: 'object',
       required: ['documentType', 'documentNumber'],
-      properties: { documentType: { enum: ['SS', 'MC', 'DL', 'PPN'] } },
+      properties: { documentType: { enum: ['SS', 'MC', 'MA', 'DL', 'PRC', 'PPN'] } },
     });
   });
 });
@@ -82,6 +87,35 @@ describe('a document of Colombia', () => {
     const identifier = documentIdentifier(document);
     expect(Value.Errors(Identifier, identifier)).toStrictEqual([]);
     expect(readDocuments([identifier])).toStrictEqual([document]);
+  });
+
+  it.each([
+    ['a cédula with a letter', 'CC', 'AB123456', 'A CC has 3 to 10 digits.'],
+    ['a cédula of eleven digits', 'CC', '10203040501', 'A CC has 3 to 10 digits.'],
+    ['a registry of six letters', 'RC', 'ABCDEF', 'A RC has 3 to 14 digits, or 8 to 10 letters and digits.'],
+    ['a NIT with its check digit after a letter', 'RUT', '900123456K', 'A RUT has 3 to 11 digits.'],
+    [
+      'a person with no document, with no number of the clinic',
+      'SI',
+      '12345',
+      'A SI has 10 digits: the first 5 of the clinic’s REPS code and 5 that the clinic counts.',
+    ],
+  ])('refuses %s, and says what it has', (_, documentType, documentNumber, message) => {
+    const checked = checkSchema(ColombianDocument, { documentType, documentNumber });
+    expect(checked.success ? [] : checked.error.issues.map((issue) => issue.message)).toStrictEqual([
+      message,
+    ]);
+  });
+
+  it('takes a registry with letters, and a number with no rule of its own as it is', () => {
+    const documents = [
+      { documentType: 'RC', documentNumber: 'A1B2C3D4E5' },
+      { documentType: 'TI', documentNumber: '85032112345' },
+      { documentType: 'CN', documentNumber: '261200045' },
+      { documentType: 'MS', documentNumber: '05001A0001' },
+      { documentType: 'PA', documentNumber: 'AT123456' },
+    ];
+    expect(documents.filter((document) => !Value.Check(ColombianDocument, document))).toStrictEqual([]);
   });
 
   it('is told apart from one of the United States', () => {
