@@ -143,6 +143,19 @@ describe('an authorization', () => {
     });
   });
 
+  it('has the number of the request while the insurer has decided nothing', () => {
+    const request = { type: { text: 'Request' }, value: '8841' };
+    const asked = authorization({
+      ...least,
+      preAuthRef: undefined,
+      identifier: [request],
+      decision: 'pending',
+    });
+    expect(Value.Errors(Authorization, asked)).toStrictEqual([]);
+    expect(asked).toMatchObject({ outcome: 'queued', identifier: [request] });
+    expect(asked).not.toHaveProperty('preAuthRef');
+  });
+
   it('names no list for a code of the insurer’s own', () => {
     const { addItem } = authorization({ ...facts, services: [{ code: 'A7', name: 'Terapia' }] });
     expect(addItem?.[0]?.productOrService).toStrictEqual({

@@ -297,7 +297,8 @@ export default defineHandler({
 ```
 
 `authorization()` and `affiliation()` take plain values by the names FHIR gives them and write the rest, and `decisionOf(authorization)` reads back whether it was `approved`,
-`denied`, `partial` or `pending`. Leave `decision` out when the insurer's word does not say.
+`denied`, `partial` or `pending`. Leave `decision` out when the insurer's word does not say. A request that is not decided yet has no
+`preAuthRef`: write its own number in `identifier`.
 
 What `result` means is the same for every system:
 

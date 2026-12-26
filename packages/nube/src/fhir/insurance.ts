@@ -103,8 +103,8 @@ export interface Authorization extends Pick<
   status: 'active' | 'cancelled';
   /** `queued` when the insurer has not decided yet, and `complete` when it has. */
   outcome: 'queued' | 'complete';
-  /** The number of the authorization. */
-  preAuthRef: string;
+  /** The number of the authorization. A request the insurer has not decided yet has none. */
+  preAuthRef?: string;
   /** The services it is for. */
   addItem?: Pick<ClaimResponseAddItem, 'productOrService' | 'quantity' | 'provider' | 'adjudication'>[];
 }
@@ -123,7 +123,9 @@ export const Authorization: FhirSchema<Authorization> = Type.Object(
     outcome: Type.Enum(['queued', 'complete'], {
       description: 'queued: the insurer has not decided yet. complete: it has.',
     }),
-    preAuthRef: one(string, 'The number of the authorization.'),
+    preAuthRef: Type.Optional(
+      one(string, 'The number of the authorization. A request the insurer has not decided yet has none.')
+    ),
     identifier: Type.Optional(many(Identifier, 'Its other numbers, such as the one of the request.')),
     created: one(dateTime, 'When the insurer issued it.'),
     preAuthPeriod: Type.Optional(one(Period, 'From when, and until when, it can be used.')),
@@ -243,8 +245,10 @@ export interface AuthorizedServiceFacts {
 
 /** What an insurer says of an authorization, for `authorization`: each fact has the name of its field in `Authorization`. */
 export interface AuthorizationFacts {
-  /** The number of the authorization. */
-  preAuthRef: string;
+  /** The number of the authorization; leave it out while the insurer has given none. */
+  preAuthRef?: string | undefined;
+  /** The number of the request, or any other the insurer gives it: `[{ type: { text: 'Request' }, value: '8841' }]`. */
+  identifier?: readonly Identifier[] | undefined;
   /** What the insurer decided; leave it out when what it says does not tell. */
   decision?: AuthorizationDecision | undefined;
   /**
@@ -270,6 +274,7 @@ export interface AuthorizationFacts {
 /** An `Authorization` from what an insurer says of it. */
 export const authorization = ({
   preAuthRef,
+  identifier: numbers = [],
   decision,
   status = 'active',
   disposition,
@@ -301,11 +306,12 @@ export const authorization = ({
     type: { text: 'Authorization' },
     status,
     outcome: decision === 'pending' ? 'queued' : 'complete',
-    preAuthRef,
     created,
     patient: { type: 'Patient', ...known({ identifier, display: displayName(patient) }) },
     insurer,
     ...known({
+      preAuthRef,
+      identifier: numbers.length > 0 ? [...numbers] : undefined,
       preAuthPeriod: periodOf(preAuthPeriod),
       disposition,
       addItem: services.length ? services.map(serviceOf) : undefined,
