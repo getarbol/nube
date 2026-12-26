@@ -28,7 +28,7 @@ import type { IdKind } from './ids';
 import { withDefault } from './input';
 
 /** A public schema name: an SDK type in every language generated from the document. */
-const SCHEMA_NAME = /^[A-Z][A-Za-z0-9]{0,127}$/;
+const LIST_ID = /^[A-Z][A-Za-z0-9]{0,127}$/;
 
 /** `desc` lists the greatest id, the newest item, first; `asc` the oldest first. */
 export type ListOrder = 'asc' | 'desc';
@@ -182,19 +182,6 @@ export interface List<Item> {
   hasMore: boolean;
 }
 
-/** The name of a schema that holds others: the `$id` of what it holds and how, `NoteList`, or the one given. */
-export const namedAfter = (held: TSchema, kind: 'List' | 'Lookup', options: SchemaName): string => {
-  const itemId = (held as { $id?: unknown }).$id;
-  const name = options.$id ?? (typeof itemId === 'string' ? `${itemId}${kind}` : '');
-  refuse(
-    !SCHEMA_NAME.test(name),
-    name
-      ? `${kind} "${name}" needs a PascalCase schema name, such as Note${kind}.`
-      : `${kind}: name the item with a $id, such as t.Object({ … }, { $id: "Note" }), or pass { $id: "Note${kind}" }.`
-  );
-  return name;
-};
-
 /**
  * The output of a list of `item`, named `<Item>List` after the item's `$id` (`Note` gives `NoteList`), or by
  * `$id` when given. The name is a PascalCase schema name of up to 128 characters; an item without a `$id`
@@ -210,7 +197,14 @@ export const List = <Item extends TSchema>(
   item: Item,
   options: SchemaName = {}
 ): TList<Item> => {
-  const name = namedAfter(item, 'List', options);
+  const itemId = (item as { $id?: unknown }).$id;
+  const name = options.$id ?? (typeof itemId === 'string' ? `${itemId}List` : '');
+  refuse(
+    !LIST_ID.test(name),
+    name
+      ? `List "${name}" needs a PascalCase schema name, such as NoteList.`
+      : 'List: name the item with a $id, such as t.Object({ … }, { $id: "Note" }), or pass { $id: "NoteList" }.'
+  );
   const list = Type.Object(
     {
       object: Type.Literal('list', { description: 'Always "list".' }),

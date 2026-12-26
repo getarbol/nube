@@ -86,8 +86,7 @@ export type {
   TList,
   TListQuery,
 } from './core/schemas/pagination';
-export { Lookup, ReportedField, ReportedTable } from './core/schemas/lookup';
-export type { TLookup } from './core/schemas/lookup';
+export { Affiliation, Authorization, AuthorizedService, PatientSummary } from './core/schemas/payers';
 export { Attachment } from './core/http/attachment';
 export type { BinaryBody, BodyFailure } from './core/http/binary';
 

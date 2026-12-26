@@ -29,9 +29,9 @@ It holds the names of Colombia and of the United States: their identity document
 providers, and the code systems of each, such as `CUPS` and `CPT`. `personName` writes one family name or two. See
 [Colombia and the United States](docs/guides/fhir.md#colombia-and-the-united-states).
 
-What an insurer answers has one shape for every insurer: `Affiliation`, a FHIR `Coverage`, and `Authorization`, a FHIR `ClaimResponse`, which
-`affiliation()` and `authorization()` write from plain facts. `Lookup(Authorization)` is the answer of any system you ask: whether it was found,
-what it means, and every field and table it showed, in its own words. See [Ask an insurer](docs/guides/fhir.md#ask-an-insurer).
+What a payer says of a person has one plain shape for every payer: `Affiliation`, whether it covers them, and `Authorization`, what it
+authorized. Both are of the package root and of `/schemas`. What only one payer says goes in `details`, by its name. See
+[Ask a payer](docs/guides/fhir.md#ask-a-payer).
 
 OpenAPI and tools publish a value out of a few as one `enum` with its type, however it was declared. A choice of named objects, and the failures of
 one status, are `oneOf` with the `discriminator` that tells them apart. See [Choices](docs/guides/schemas-and-validation.md#choices).

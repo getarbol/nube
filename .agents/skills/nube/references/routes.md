@@ -43,8 +43,8 @@ nullability. Distinguish a missing property from a supplied null. Reuse a schema
 the same shape. Mark credentials `secret: true` and exclude them from result projections.
 Health data is HL7 FHIR: a patient, a condition, an encounter or a diagnosis comes from `@arbol-ai/nube/fhir`, and is stored and answered in that
 shape. Never write a second shape for one of them; for a tool's input, take the few fields it needs with `t.Pick`. An object of your own takes the
-[names](conventions.md#one-name-for-each-thing) that FHIR gives its fields, and those of schema.org where FHIR has none. What another system answered, such as an insurer's portal, is `Lookup(Affiliation)` or
-`Lookup(Authorization)`: `data` says what it means, and `reportedFields` and `reportedTables` keep everything it showed.
+[names](conventions.md#one-name-for-each-thing) that FHIR gives its fields, and those of schema.org where FHIR has none. What a payer's portal says of a person is
+no FHIR: answer `Affiliation` or `List(Authorization)`, from the root, with `status` as the one field to read and in `details` all that has no field.
 
 For Drizzle, take column schemas from `createSelectSchema(notes, { title: (title) => t.String({ ...title, description }) })`
 of `drizzle-orm/typebox` and build `Note` with `t.Object({ id: NoteId.schema, object: NoteId.object, … }, { $id: 'Note' })`.

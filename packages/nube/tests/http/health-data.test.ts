@@ -1,20 +1,11 @@
-/** A service with health data, as an application meets it: one resource, a list, a diagnosis it takes and what an insurer answered. */
+/** A service with health data, as an application meets it: one resource, a list, a diagnosis it takes and what a payer answered. */
 import { validate } from '@scalar/openapi-parser';
 import { expect, it } from 'vite-plus/test';
 
-import { createOpenApi, defineErrors, defineHandler, List, ListQuery, Lookup, nube } from '../../src';
+import { createOpenApi, defineErrors, defineHandler, List, ListQuery, nube, sliceList } from '../../src';
 import { bindRoute } from '../../src/bind';
-import {
-  Authorization,
-  authorization,
-  ColombianDocument,
-  colombianIdentifier,
-  colombianInsurer,
-  Condition,
-  Diagnosis,
-  Patient,
-} from '../../src/fhir';
-import { defineId } from '../../src/schemas';
+import { ColombianDocument, colombianIdentifier, Condition, Diagnosis, Patient } from '../../src/fhir';
+import { Affiliation, Authorization, defineId } from '../../src/schemas';
 import { createTestHandler } from '../../src/testing';
 
 const PatientId = defineId('patient');
@@ -24,6 +15,39 @@ const ana: Patient = {
   id,
   identifier: [colombianIdentifier({ documentType: 'CC', documentNumber: '1020304050' })],
   name: [{ given: ['Ana'], family: 'Rojas' }],
+};
+const said = {
+  payerCode: 'EPS010',
+  payerName: 'EPS SURA',
+  patient: null,
+  checkedAt: '2026-12-26T10:00:00.000Z',
+};
+const affiliation: Affiliation = {
+  ...said,
+  object: 'affiliation',
+  status: 'active',
+  payerStatus: null,
+  regime: null,
+  affiliateType: null,
+  category: null,
+  plan: null,
+  contractNumber: null,
+  primaryProviderName: null,
+  validFrom: null,
+  validTo: null,
+  details: {},
+};
+const authorization: Authorization = {
+  ...said,
+  id: '158203344',
+  object: 'authorization',
+  status: 'approved',
+  payerStatus: 'GENERADA',
+  authorizationNumber: '158203344',
+  issuedOn: '2026-12-20',
+  expiresOn: null,
+  services: [{ serviceCode: '890201', serviceCodeSystem: 'cups', serviceName: 'Consulta', quantity: 1 }],
+  details: { site: 'Norte' },
 };
 
 const base = nube({
@@ -79,30 +103,23 @@ const application = base
       base,
       defineHandler({
         ...open,
-        description: 'Look up what the insurer authorized.',
+        description: 'Look up whether the payer covers a person.',
         input: ColombianDocument,
-        output: Lookup(Authorization),
-        handler: ({ input }) => ({
-          object: 'lookup' as const,
-          result: 'found' as const,
-          data: [
-            authorization({
-              preAuthRef: '158203344',
-              decision: 'approved',
-              disposition: 'GENERADA',
-              patient: { identifier: [colombianIdentifier(input)] },
-              insurer: colombianInsurer({ code: 'EPS010', name: 'EPS SURA' }),
-              created: '2026-12-20',
-            }),
-          ],
-          hasMore: false,
-          checkedAt: '2026-12-26T10:00:00.000Z',
-          notices: [],
-          reportedFields: [{ section: null, label: 'Sede', value: 'Norte' }],
-          reportedTables: [],
-        }),
+        output: Affiliation,
+        handler: () => ({ ...affiliation, status: 'not_found' as const }),
       }),
-      { method: 'GET', path: '/v1/authorizations/lookup', name: 'lookupAuthorizations' }
+      { method: 'GET', path: '/v1/affiliations/lookup', name: 'lookupAffiliation' }
+    ),
+    bindRoute(
+      base,
+      defineHandler({
+        ...open,
+        description: 'List what the payer authorized for a person.',
+        input: ListQuery(Authorization.properties.id, ColombianDocument.properties),
+        output: List(Authorization),
+        handler: ({ input }) => sliceList([authorization], input),
+      }),
+      { method: 'GET', path: '/v1/authorizations', name: 'listAuthorizations' }
     )
   )
   .build();
@@ -136,15 +153,17 @@ it('takes a diagnosis and points at the code that is written wrong', async () =>
   expect(JSON.stringify(problem)).toContain('/diagnosis/coding/0/code');
 });
 
-it('answers what an insurer said, with the fields it has no name for', async () => {
-  const [status, found] = await answerOf('authorizations/lookup?documentType=CC&documentNumber=1020304050');
-  expect(status).toBe(200);
-  expect(found).toMatchObject({
-    result: 'found',
-    data: [{ resourceType: 'ClaimResponse', preAuthRef: '158203344', disposition: 'GENERADA' }],
-    reportedFields: [{ section: null, label: 'Sede', value: 'Norte' }],
-  });
-  expect(await answerOf('authorizations/lookup?documentType=XX&documentNumber=1')).toMatchObject([400, {}]);
+it('answers what a payer said: one object of one person, and a list of what it authorized', async () => {
+  const person = 'documentType=CC&documentNumber=1020304050';
+  expect(await answerOf(`affiliations/lookup?${person}`)).toStrictEqual([
+    200,
+    { ...affiliation, status: 'not_found' },
+  ]);
+  expect(await answerOf(`authorizations?${person}`)).toStrictEqual([
+    200,
+    { object: 'list', data: [authorization], hasMore: false },
+  ]);
+  expect(await answerOf('authorizations?documentType=XX&documentNumber=1')).toMatchObject([400, {}]);
 });
 
 it('publishes them as OpenAPI 3.1 defines it', async () => {
@@ -152,6 +171,6 @@ it('publishes them as OpenAPI 3.1 defines it', async () => {
   const { valid, errors } = await validate(structuredClone(document));
   expect({ valid, errors }).toEqual({ valid: true, errors: [] });
   expect(Object.keys((document.components as { schemas: object }).schemas)).toEqual(
-    expect.arrayContaining(['Patient', 'PatientList', 'Diagnosis', 'AuthorizationLookup'])
+    expect.arrayContaining(['Patient', 'PatientList', 'Diagnosis', 'Affiliation', 'AuthorizationList'])
   );
 });

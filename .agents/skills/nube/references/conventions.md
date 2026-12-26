@@ -98,7 +98,7 @@ A fact about a person, their health, their insurer or their care is written in o
 | Country                    | `address[].country`                 | `countryCode`                                                    | `country`                           |
 | Identity document          | `identifier[]`                      | `documentType`, `documentNumber`                                 | `idType`, `nationalId`              |
 | A code and its list        | `coding[]`: `system`, `code`        | `diagnosis`, a `Diagnosis`; `diagnosisCode` in a filter          | `icd10`, `cie10`                    |
-| Who pays                   | `payor`, `insurer`                  | `payerId`, `payerName`                                           | `eps`, `insurance`                  |
+| Who pays                   | `payor`, `insurer`                  | `payerId`, `payerCode`, `payerName`                                           | `eps`, `insurance`                  |
 | Who attends, and where     | `Practitioner`, `Location`          | `practitionerId`, `siteId`                                       | `doctorId`, `branch`                |
 | What an insurer authorized | `ClaimResponse.preAuthRef`          | `authorizationNumber`                                            | `authNumber`                        |
 | When it began and ended    | `period.start`, `period.end`        | `startedAt`, `endedAt`                                           | `finishedAt`                        |

@@ -9,7 +9,6 @@
 export * from './code-systems';
 export * from './colombia';
 export * from './diagnosis';
-export * from './insurance';
 export * from './person-name';
 export { resourceFrom } from './resource-from';
 export type { ResourceFrom } from './resource-from';

@@ -29,12 +29,12 @@ more, and none of the other resources.
 
 ## Answer one, a list, and say which it is
 
-| What you answer                                             | Its `output`            | How a reader tells it apart                                                            |
-| ----------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------- |
-| One resource                                                | `Patient`               | `resourceType: 'Patient'`, which every FHIR resource has                               |
-| A list                                                      | `List(Patient)`         | `object: 'list'`, with `data` and `hasMore`: [Nube's lists](database.md), of resources |
-| What an insurer answered                                    | `Lookup(Authorization)` | `object: 'lookup'`, with `result` and `data`: [see below](#ask-an-insurer)             |
-| Records for a system that speaks FHIR, such as a ministry's | `Bundle`                | `resourceType: 'Bundle'`, with each resource in `entry`                                |
+| What you answer                                             | Its `output`                         | How a reader tells it apart                                                            |
+| ----------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------- |
+| One resource                                                | `Patient`                            | `resourceType: 'Patient'`, which every FHIR resource has                               |
+| A list                                                      | `List(Patient)`                      | `object: 'list'`, with `data` and `hasMore`: [Nube's lists](database.md), of resources |
+| What a payer said of a person                               | `Affiliation`, `List(Authorization)` | `object: 'affiliation'`, one plain object and no FHIR: [see below](#ask-a-payer)       |
+| Records for a system that speaks FHIR, such as a ministry's | `Bundle`                             | `resourceType: 'Bundle'`, with each resource in `entry`                                |
 
 FHIR's own list is `Bundle`. Use it to exchange records with a system that asks for one, and `List` everywhere else: it pages the same way as
 every other list of your API.
@@ -119,7 +119,7 @@ resourceFrom(
 - A field FHIR requires and the source did not say has HL7's
   [`data-absent-reason`](https://hl7.org/fhir/R4/extension-data-absent-reason.html) in its place. Nube never makes up a value.
 
-For what the page of an insurer shows, use [`Lookup`](#ask-an-insurer), which keeps the words of its labels.
+What the portal of a payer says of a person is no record of their care: answer it as [one plain object](#ask-a-payer).
 
 ## Diagnoses, in ICD-10 and ICD-11
 
@@ -231,93 +231,92 @@ extensions its own way, `ExtensionFathersFamilyName` and `ExtensionMothersFamily
 
 Colombia's are the codes of the [Ministry's guide](https://vulcano.ihcecol.gov.co/CodeSystem-ColombianPersonIdentifier.html), and those of the United
 States the ones of [HL7's list](https://terminology.hl7.org/CodeSystem-v2-0203.html). An operation for both countries takes either in its body:
-`t.Union([ColombianDocument, UsDocument])`. A member number of an insurer is no document: it is `subscriberId` in an `Affiliation`.
+`t.Union([ColombianDocument, UsDocument])`. A member number of a payer is no document: it is the `contractNumber` of an `Affiliation`.
 
-## Ask an insurer
+## Ask a payer
 
-Each insurer's portal says the same two things in its own words: whether a person is affiliated, and what it authorized. Answer both in one
-shape, so whoever asks need not know which insurer it is:
+Not every answer is a FHIR resource. A record of someone's care is one: it is stored, joined to others and sent to other systems. What a payer's
+portal says when you ask it, whether it covers a person and what it authorized, is read once by whoever asked. Answer it as one plain object, with
+the same fields for every payer:
 
-- `Affiliation` is a FHIR `Coverage`: `status` says whether it is in force, `payor` who the insurer is, and `contained` holds the `Patient`.
-- `Authorization` is a FHIR `ClaimResponse`: `preAuthRef` is its number, `preAuthPeriod` when it can be used, `addItem` its services, and
-  `disposition` its status in the insurer's own words.
-- `Lookup(…)` is the answer around them: whether it was found, and everything the portal showed.
+```json
+{
+  "object": "affiliation",
+  "status": "active",
+  "payerCode": "EPS017",
+  "payerName": "EPS Famisanar",
+  "payerStatus": "ACTIVO",
+  "regime": "Contributivo",
+  "affiliateType": "Cotizante",
+  "category": "A",
+  "plan": null,
+  "contractNumber": null,
+  "primaryProviderName": "IPS Norte",
+  "validFrom": "2020-01-01",
+  "validTo": null,
+  "patient": {
+    "documentType": "CC",
+    "documentNumber": "1020304050",
+    "fullName": "ANA MARIA ROJAS DIAZ",
+    "…": null
+  },
+  "checkedAt": "2026-12-26T15:00:00Z",
+  "details": { "contributedWeeks": 412, "specialAgreement": null }
+}
+```
+
+| The question                          | Its `output`          | When there is none                                                      |
+| ------------------------------------- | --------------------- | ----------------------------------------------------------------------- |
+| Does this payer cover the person?     | `Affiliation`         | `status: 'not_found'`, which says nothing of another payer              |
+| What did it authorize for the person? | `List(Authorization)` | An empty list, as [every other list](database.md)                       |
+| Anything else a portal answers        | An object of your own | Its own `status`, with `object`, `checkedAt` and `details` as these two |
+
+- `status` is the one field to read. It is `null` when what the payer says does not settle it, and `payerStatus` always has the payer's own word.
+- A field the payer leaves blank is `null`. None is made up.
+- A person with several contracts has the one in force in the fields, and the others in `details`.
 
 ```ts
-// routes/v1/authorizations/lookup.get.ts
-import { defineHandler, Lookup } from '@arbol-ai/nube';
-import {
-  Authorization,
-  authorization,
-  ColombianDocument,
-  colombianIdentifier,
-  colombianInsurer,
-  CUPS,
-} from '@arbol-ai/nube/fhir';
+// routes/v1/authorizations/index.get.ts
+import { Authorization, defineHandler, List, ListQuery, sliceList } from '@arbol-ai/nube';
+import { ColombianDocument } from '@arbol-ai/nube/fhir';
 
 import { Scope } from '#auth';
 import { readAuthorizations } from '#lib/portal';
 
-const insurer = colombianInsurer({ code: 'EPS010', name: 'EPS SURA' });
-
 export default defineHandler({
-  description: 'Look up what the insurer has authorized for a person.',
+  description: 'List what the payer has authorized for a person.',
   permissions: [Scope.AUTHORIZATIONS_READ],
-  mcp: 'authorizations_lookup',
+  mcp: 'authorizations_list',
   openapi: true,
-  input: ColombianDocument,
-  output: Lookup(Authorization),
-  async handler({ input }) {
-    const page = await readAuthorizations(input);
-    const patient = { identifier: [colombianIdentifier(input)], name: [{ text: page.fullName }] };
-    return {
-      object: 'lookup' as const,
-      result: page.rows.length ? ('found' as const) : ('not_found' as const),
-      data: page.rows.map((row) =>
-        authorization({
-          preAuthRef: row.number,
-          decision: row.status === 'GENERADA' ? 'approved' : undefined,
-          status: row.status === 'ANULADA' ? 'cancelled' : 'active',
-          disposition: row.status,
-          patient,
-          insurer,
-          created: row.issuedOn,
-          preAuthPeriod: { end: row.expiresOn },
-          services: [{ system: CUPS, code: row.cups, name: row.service, quantity: row.quantity }],
-        })
-      ),
-      hasMore: false,
-      checkedAt: page.readAt,
-      notices: page.notices,
-      reportedFields: page.fields,
-      reportedTables: page.tables,
-    };
-  },
+  input: ListQuery(Authorization.properties.id, ColombianDocument.properties),
+  output: List(Authorization),
+  handler: async ({ input }) => sliceList(await readAuthorizations(input), input),
 });
 ```
 
-`authorization()` and `affiliation()` take plain values by the names FHIR gives them and write the rest, and `decisionOf(authorization)` reads back whether it was `approved`,
-`denied`, `partial` or `pending`. Leave `decision` out when the insurer's word does not say. A request that is not decided yet has no
-`preAuthRef`: write its own number in `identifier`. When the portal leaves the date blank, leave `created` out: `_created` then says that it is unknown,
-as FHIR does.
-
-What `result` means is the same for every system:
-
-| `result`    | The other system                                                                                                         |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `found`     | Has it, and `data` says what it is                                                                                       |
-| `not_found` | Says it has none. That says nothing of another insurer, and some portals answer it for a document that was written wrong |
-| `unclear`   | Answered something that does not settle it, such as several people for one document                                      |
-
-A portal that did not answer is none of these: throw `UPSTREAM_UNAVAILABLE`.
+`readAuthorizations` is the one file that knows the portal: it turns `GENERADA` into `approved`. An answer that is not about the person is an error,
+never a `status`: `UPSTREAM_UNAVAILABLE` for a portal that did not answer, and an error of your own for one that asks for more, such as which
+site to look in.
 
 ### Keep every field the portal shows
 
-Portals show more than any standard has room for. Put each in `reportedFields`, with the label the portal gives it, and each table in
-`reportedTables`, also those that `data` holds: a `value` is `null` when the portal leaves it blank. So nothing is lost when a portal adds a
-field, and whoever compares insurers reads `data`. A fact that must travel with one resource, to be stored with it, goes in its `extension`.
+A portal shows more than these fields, and each shows other things. All of it goes in `details`, once: what a field already holds is not repeated
+there. Name what you know, and leave what the portal adds one day under the title it has there, so nothing is lost while nobody has named it:
 
-`Lookup` is for any system you ask, not for health alone: `Lookup(Vehicle)` is `VehicleLookup`.
+```ts
+details: { contributedWeeks: page.weeks, ...page.others },
+```
+
+A service that knows its fields publishes them, and the rest of the object stays the same for everybody:
+
+```ts
+const FamisanarAffiliation = t.Object(
+  { ...Affiliation.properties, details: t.Object({ contributedWeeks: Nullable(t.Integer()) }) },
+  { $id: 'Affiliation', additionalProperties: false }
+);
+```
+
+A fact moves from `details` to a field of its own when three payers give it. So the common part stays small, whatever each portal shows.
 
 ## Give one to an agent
 
