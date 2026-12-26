@@ -39,7 +39,7 @@ export interface DomainResource extends BaseResource {
 }
 
 /** Which resource of FHIR R4 something is, such as `Patient`, as `resourceType` says it, named `ResourceType`. */
-export const ResourceType = Type.Enum([...RESOURCE_TYPES], {
+export const ResourceType = Type.Enum(RESOURCE_TYPES, {
   $id: 'ResourceType',
   description: 'Which resource of FHIR R4 it is.',
 });
