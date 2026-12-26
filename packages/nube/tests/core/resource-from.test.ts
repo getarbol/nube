@@ -2,7 +2,15 @@
 import { Value } from 'typebox/value';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { Coverage, Encounter, Observation, Patient, resourceFrom, ServiceRequest } from '../../src/fhir';
+import {
+  Appointment,
+  Coverage,
+  Encounter,
+  Observation,
+  Patient,
+  resourceFrom,
+  ServiceRequest,
+} from '../../src/fhir';
 
 const FROM = { extensionUrl: 'https://acme.example/fhir/' };
 const ABSENT = {
@@ -133,6 +141,31 @@ describe('the facts of a source as a resource', () => {
       payor: [ABSENT],
     });
     expect(Value.Check(Coverage, { ...coverage, status: 'active' })).toBe(true);
+  });
+
+  it('says it in a part of the resource too, and keeps a part that says nothing FHIR knows', () => {
+    const appointment = resourceFrom(
+      Appointment,
+      { status: 'booked', participant: [{ actor: subject }, { actor: 'Dr. Ruiz', status: 'accepted' }] },
+      FROM
+    );
+    expect(appointment).toStrictEqual({
+      resourceType: 'Appointment',
+      status: 'booked',
+      participant: [
+        { actor: subject, _status: ABSENT },
+        { actor: { display: 'Dr. Ruiz' }, status: 'accepted' },
+      ],
+    });
+    expect(resourceFrom(Appointment, { status: 'booked', participant: [{ room: 3 }] }, FROM)).toMatchObject({
+      extension: [
+        {
+          url: 'https://acme.example/fhir/participant',
+          extension: [{ url: 'room', valueInteger: 3 }],
+        },
+      ],
+      participant: [ABSENT],
+    });
   });
 
   it('writes no blank, at any depth, and adds to the extensions that came', () => {

@@ -193,15 +193,53 @@ const inFields = (
   return added.length > 0 ? { ...fields, extension: [...extension, ...added] } : fields;
 };
 
+/** What a required field says when its source said nothing FHIR takes. */
+const absent = (name: string, schema: TSchema): readonly [string, unknown] => {
+  const { items: kept, properties } = shapeOf(schema);
+  if (kept) {
+    return [name, [UNKNOWN]];
+  }
+  return properties ? [name, UNKNOWN] : [`_${name}`, UNKNOWN];
+};
+
+/** The marks of the required fields that a source did not say, by name. */
+const absentFrom = (schema: TSchema, fields: Facts): Facts => {
+  const { properties = {}, required = [] } = shapeOf(schema);
+  return Object.fromEntries(
+    required.flatMap((name) => {
+      const held = properties[name];
+      return held && !(name in fields) ? [absent(name, held)] : [];
+    })
+  );
+};
+
 /** What fits a fact in a field, with the extensions of its source. */
 const fitting = (extensionUrl: string): Fit => {
+  /** The objects with a mark inside. Their fields were fitted one by one, and a schema would ask for the value. */
+  const marked = new WeakSet<object>();
+  const isMarked = (fact: unknown): boolean => [fact].flat().some((one) => isObject(one) && marked.has(one));
+
+  const fitObject: Fit = (schema, fact) => {
+    const fields = inFields(schema, fact as Facts, { extensionUrl, fit });
+    if (Object.keys(fields).every((name) => name === 'extension')) {
+      return undefined;
+    }
+    const marks = absentFrom(schema, fields);
+    if (Object.keys(marks).length > 0 || Object.values(fields).some(isMarked)) {
+      const whole = { ...fields, ...marks };
+      marked.add(whole);
+      return whole;
+    }
+    return admitsValue(schema, fields) ? fields : undefined;
+  };
   const fitOne: Fit = (schema, fact) => {
     const { $id = '', additionalProperties, properties, type } = shapeOf(schema);
     const written = type === 'string' && typeof fact === 'number' ? String(fact) : inShapeOf($id, fact);
     // An open type, such as `Extension`, takes what it is given.
-    const isClosed = properties !== undefined && additionalProperties !== true;
-    const fitted = isClosed && isObject(written) ? inFields(schema, written, { extensionUrl, fit }) : written;
-    return admitsValue(schema, fitted) ? fitted : undefined;
+    if (properties && additionalProperties !== true && isObject(written)) {
+      return fitObject(schema, written);
+    }
+    return admitsValue(schema, written) ? written : undefined;
   };
   const fit: Fit = (schema, fact) => {
     const { $ref, items: kept } = shapeOf(schema);
@@ -216,15 +254,6 @@ const fitting = (extensionUrl: string): Fit => {
     return facts.length === 1 ? fitOne(schema, facts[0]) : undefined;
   };
   return fit;
-};
-
-/** What a required field says when its source said nothing FHIR takes. */
-const absent = (name: string, schema: TSchema): readonly [string, unknown] => {
-  const { items: kept, properties } = shapeOf(schema);
-  if (kept) {
-    return [name, [UNKNOWN]];
-  }
-  return properties ? [name, UNKNOWN] : [`_${name}`, UNKNOWN];
 };
 
 /**
@@ -249,13 +278,9 @@ export const resourceFrom = <R extends AnyResource>(
     extensionUrl: string;
   }
 ): ResourceFrom<R> => {
-  const { properties = {}, required = [] } = shapeOf(schema);
+  const { properties = {} } = shapeOf(schema);
   const { const: resourceType } = properties['resourceType'] as unknown as { const: string };
   const said = withoutBlanks({ ...facts, resourceType }) as Facts;
   const fields = inFields(schema, said, { ...options, fit: fitting(options.extensionUrl) });
-  const missing = required.flatMap((name) => {
-    const held = properties[name];
-    return held && !(name in fields) ? [absent(name, held)] : [];
-  });
-  return { ...fields, ...Object.fromEntries(missing) } as ResourceFrom<R>;
+  return { ...fields, ...absentFrom(schema, fields) } as ResourceFrom<R>;
 };
