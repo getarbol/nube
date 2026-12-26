@@ -118,7 +118,7 @@ The package root and `/schemas` export the values services publish alike, each w
 | `OrganizationId`                 | An organization id as identity providers issue them                                   |
 | `SignedUrl`                      | A link that grants access by itself, and when it expires                              |
 | `NamedReference`                 | Another resource, by its id and name                                                  |
-| `PostalAddress`                  | A postal address, with the fields of a FHIR `Address`                                 |
+| `PostalAddress`                  | A postal address, shaped as FHIR `Address`                                            |
 | `Timestamp`                      | An instant in RFC 3339 format, in UTC                                                 |
 | `LanguageTag`                    | A BCP 47 language tag                                                                 |
 | `TimeZone`                       | An IANA time zone the runtime knows                                                   |

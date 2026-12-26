@@ -76,28 +76,33 @@ The end of the name says what the value is, so nobody opens the schema to find o
 
 ### One name for each thing
 
-Take the name from the first of these that has one, and never add a second name for the same fact:
+A fact about a person, their health, their insurer or their care is written in one of two ways, and never in a third:
 
-1. **HL7 FHIR R4**, for anything about a person, their health, their insurer or their care. A record is the whole resource, from
-   `@arbol-ai/nube/fhir`. An object of your own that needs one of those facts uses FHIR's word for it.
-2. **This page**, for ids, dates, amounts, lists, errors and states.
-3. **[schema.org](https://schema.org/docs/full.html)**, for what is neither, such as a place's `openingHours` or `latitude`. It is where to look for a
-   word, not a shape to copy: no `@type`, and the ending still says what the value is.
+- **A record is the whole FHIR resource**, from `@arbol-ai/nube/fhir`: a patient, a condition, an encounter. It is stored, taken in and
+  answered as it is.
+- **A field on its own**, in a filter, a tool's input or an object of yours, has the name in the third column.
 
-| The fact                   | In a FHIR resource                  | In an object of your own         | Never                          |
-| -------------------------- | ----------------------------------- | -------------------------------- | ------------------------------ |
-| First name, and the others | `name[].given`, a list              | `givenName`                      | `firstName`, `names`           |
-| Family name, one or two    | `name[].family`, one text           | `familyName`                     | `lastName`, `surname`          |
-| The whole name             | `name[].text`                       | `name`                           | `fullName`, `displayName`      |
-| Date of birth              | `birthDate`                         | `birthDate`                      | `dateOfBirth`, `dob`, `bornOn` |
-| Male, female, other        | `gender`                            | `gender`, with FHIR's four codes | `sex`                          |
-| Phone, email               | `telecom[]`, by its `system`        | `phone`, `email`                 | `cellphone`, `mail`            |
-| Address                    | `address[]`                         | `address`, a `PostalAddress`     | `location`, `countryCode`      |
-| Identity document          | `identifier[]`                      | `documentType`, `documentNumber` | `idType`, `nationalId`         |
-| A code and its list        | `code.coding[]`: `system`, `code`   | `Diagnosis`, or a `Coding`       | `icd10`, `codeSystem`, `cie10` |
-| What a code says in words  | `text`, `display`                   | the same, beside the code        | `label`, `codeName`            |
-| When something happened    | the field of the resource, `period` | `startedAt`, `endedAt`           | `start`, `finishedAt`          |
-| Which resource it is       | `resourceType`                      | `resourceType`, a `ResourceType` | `kind`, `type`, `entity`       |
+| The fact                   | In a FHIR resource                  | On its own                                                       | Never                               |
+| -------------------------- | ----------------------------------- | ---------------------------------------------------------------- | ----------------------------------- |
+| First name, and the others | `name[].given`, a list              | `givenName`, one text                                            | `firstName`, `givenNames`           |
+| Family name, one or two    | `name[].family`, one text           | `familyName`, one text                                           | `lastName`, `familyNames`           |
+| The name in one piece      | `name[].text`                       | `fullName`, only when its source does not split it               | `displayName`                       |
+| Date of birth              | `birthDate`                         | `birthDate`                                                      | `dateOfBirth`, `dob`, `bornOn`      |
+| Sex                        | `gender`, the administrative one    | `sex`, of the clinical record: `female`, `male`, `intersex`      | One of the two in place of the other |
+| Phone, email               | `telecom[]`, by its `system`        | `phone`, `email`                                                 | `mobilePhone`, `mail`               |
+| Address                    | `address[]`                         | `address`, a `PostalAddress`                                     | `location`                          |
+| Country                    | `address[].country`                 | `countryCode`                                                    | `country`                           |
+| Identity document          | `identifier[]`                      | `documentType`, `documentNumber`                                 | `idType`, `nationalId`              |
+| A code and its list        | `coding[]`: `system`, `code`        | `diagnosis`, a `Diagnosis`; `diagnosisCode` in a filter          | `icd10`, `cie10`                    |
+| Who pays                   | `payor`, `insurer`                  | `payerId`, `payerName`                                           | `eps`, `insurance`                  |
+| Who attends, and where     | `Practitioner`, `Location`          | `practitionerId`, `siteId`                                       | `doctorId`, `branch`                |
+| What an insurer authorized | `ClaimResponse.preAuthRef`          | `authorizationNumber`                                            | `authNumber`                        |
+| When it began and ended    | `period.start`, `period.end`        | `startedAt`, `endedAt`                                           | `finishedAt`                        |
+| Which resource it is       | `resourceType`                      | `resourceType`, a `ResourceType`                                 | `fhirType`, `entity`                |
+
+One file turns a record into fields, or the reverse, and it is the only one that knows both columns. For what is no health data and is not on this
+page, such as a place's `openingHours`, look for the word in [schema.org](https://schema.org/docs/full.html). It is a dictionary, not a shape to copy: no
+`@type`, and the ending still says what the value is.
 
 ## Method, input and status
 
