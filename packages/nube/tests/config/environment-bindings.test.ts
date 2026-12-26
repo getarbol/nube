@@ -44,7 +44,7 @@ describe('the bindings of an environment apart', () => {
     ['a private network', bindings.vpcNetwork({ tunnelId: 'site' }), /the shared vpc-network binding/],
     [
       "a secret of the account's store",
-      bindings.secretsStoreSecret({ storeId: 'store', secretName: 'PAYMENTS_KEY' }),
+      bindings.secretsStoreSecret({ storeId: 'store', secretName: 'LABORATORY_KEY' }),
       /a shared secret of the account's Secrets Store, with the value production reads/,
     ],
     [

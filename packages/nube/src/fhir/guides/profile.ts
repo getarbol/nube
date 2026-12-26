@@ -1,5 +1,6 @@
 /** Writes a resource as a guide asks for it. Nothing is made up: what nobody said is in `missing`. */
-import type { Observation, Resource as AnyResource } from '../r4/index';
+import type { Observation, FhirResource } from 'fhir/r4';
+
 import { agreement, DISAGREES, sliceFor } from './agreement';
 import { fixedList, fixedValue, withFixed, withNames } from './fixed';
 import { anyKindOf, isObject, partsOf, requiredRule, slicesOf, WORDING } from './rules';
@@ -8,7 +9,7 @@ import { pathsOf, when } from './step';
 import type { Step } from './step';
 
 /** A resource, or a whole document, as `write` gives it. */
-export interface Written<R extends AnyResource> {
+export interface Written<R extends FhirResource> {
   /** The resource as the guide asks for it, but for what is missing. A document is a `Bundle`: send it when `missing` is empty. */
   resource: R;
   /**
@@ -21,7 +22,7 @@ export interface Written<R extends AnyResource> {
 }
 
 /** A resource as a guide asks for it, such as `PatientRDA`. Each guide has its own entry: `@arbol-ai/nube/fhir/colombia`. */
-export interface Profile<R extends AnyResource = AnyResource> extends ProfileRules<R> {
+export interface Profile<R extends FhirResource = FhirResource> extends ProfileRules<R> {
   /** The resource as the guide asks for it: `PatientRDA.write(patient)`. The one given is not changed. */
   readonly write: (resource: R) => Written<R>;
 }
@@ -239,7 +240,11 @@ const writeList = (rule: ElementRule, said: readonly unknown[], path: string): S
 };
 
 /** Says a resource in the names of a guide, without the extensions that only its own service knows. */
-export const inWordsOf = ({ renames = {}, url }: ProfileRules, resource: AnyResource, path: string): Step => {
+export const inWordsOf = (
+  { renames = {}, url }: ProfileRules,
+  resource: FhirResource,
+  path: string
+): Step => {
   const guide = url.slice(0, url.lastIndexOf('/') + 1);
   const nameOf = (address: string): string => renames[address] ?? address;
   /** Whether a receiver knows an extension: HL7's, the guide's, and those inside another. */
@@ -284,7 +289,7 @@ export const inWordsOf = ({ renames = {}, url }: ProfileRules, resource: AnyReso
 };
 
 /** A resource by the rules of a profile, with the notes of all that did not go as it was said. */
-export const writeWith = <R extends AnyResource>(profile: ProfileRules<R>, resource: R): Step<R> => {
+export const writeWith = <R extends FhirResource>(profile: ProfileRules<R>, resource: R): Step<R> => {
   const { resourceType, url } = profile;
   const words = inWordsOf(profile, resource, resourceType);
   const { said, notes } = writeFields(profile, words.said as Fields, resourceType);
@@ -305,7 +310,7 @@ export const writeWith = <R extends AnyResource>(profile: ProfileRules<R>, resou
  *
  * @see [docs/guides/interoperability.md](https://github.com/getarbol/nube/blob/main/docs/guides/interoperability.md)
  */
-export const defineProfile = <R extends AnyResource>(
+export const defineProfile = <R extends FhirResource>(
   /** What the guide asks for. */
   rules: ProfileRules<R>
 ): Profile<R> => ({

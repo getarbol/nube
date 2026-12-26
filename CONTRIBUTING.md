@@ -21,7 +21,7 @@ bun run build
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/nube/`                    | `@arbol-ai/nube`: the core at the root of `src/`, one folder per entry (`workers/`, `mcp/`, `project/`, `config/`, `tooling/`, …) and the starter `templates/`.                   |
 | `packages/create-nube/`             | `create-nube`: `bun create nube`, `pnpm create nube` or `npm create nube`, which runs `nube init` of its own release for that package manager.                                    |
-| `examples/`                         | Two Workers that use each piece of Cloudflare once. `bun run examples` runs them.                                                                                                 |
+| `examples/`                         | Two services of a clinic, which use each piece of Cloudflare once. `bun run examples` runs them.                                                                                  |
 | `docs/`                             | The documentation.                                                                                                                                                                |
 | `.agents/skills/nube/`              | The canonical Agent Skill. `.claude/skills` links to it; `bun run build` copies it into `packages/nube/skills/` and the LICENSE beside it; both copies are generated and ignored. |
 | `.agents/skills/nube-contributing/` | The skill for changing the framework itself, for you and your agent. It stays in the repository; `npx skills add getarbol/nube` offers it beside `nube`.                          |
@@ -55,7 +55,7 @@ core and the core on none of them, which lint checks.
 | ------------------ | ------------------------------------------------------------------------------------------------ |
 | `bun run verify`   | Build packages, check types, lint and format, run the examples and build the generated starters. |
 | `bun run test`     | Run the package's tests, in `packages/nube/tests/`.                                              |
-| `bun run examples` | Build `examples/` and follow one order through all of it, under `vp dev`.                        |
+| `bun run examples` | Build `examples/` and follow one lab request through all of it, under `vp dev`.                  |
 | `bun run fix`      | Apply the configured formatting and automatic lint fixes.                                        |
 
 Run `bun run verify` and `bun run test` before pushing. CI runs both on every pull request and
@@ -65,18 +65,18 @@ deploys. Record what you checked and any gaps in the pull request.
 [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) puts three Workers on Cloudflare with the package of each
 commit: `main` deploys them, and every other branch gets a Preview of each, whose address is in the pull request's checks.
 
-| Worker          | What it is                             | `<project>` |
-| --------------- | -------------------------------------- | ----------- |
-| `nube-starter`  | The project that `create-nube` creates | `starter`   |
-| `nube-orders`   | [`examples/clinic`](examples/clinic)   | `orders`    |
-| `nube-shipping` | [`examples/payer`](examples/payer)     | `shipping`  |
+| Worker         | What it is                             | `<project>` |
+| -------------- | -------------------------------------- | ----------- |
+| `nube-starter` | The project that `create-nube` creates | `starter`   |
+| `nube-clinic`  | [`examples/clinic`](examples/clinic)   | `clinic`    |
+| `nube-payer`   | [`examples/payer`](examples/payer)     | `payer`     |
 
 Its build command is `bun run cloud:build <project>`, its deploy command `bun run cloud:deploy <project>` and its Preview command
 `bun run cloud:preview <project>`. A build fails unless the API and the MCP server answer there, and the page and its files too for the
-starter. Nobody can sign in to them, and none holds anything real. In a new
-account, first deploy each once, `shipping` before `orders`, and create the buckets `nube-orders-receipts-preview` and
-`nube-orders-skills-preview`. A Preview has no queue, no Workflow and no call to another
-Worker, so `bun run examples` is what follows an order from start to end.
+starter; an example also has to answer a tool to an agent with an API key, which each build makes anew. Nobody can sign in to them,
+and none holds anything real. In a new account, first deploy each once, `payer` before `clinic`, and create the buckets
+`nube-clinic-reports-preview` and `nube-clinic-skills-preview`. A Preview has no queue, no Workflow and no key of another
+Worker, so `bun run examples` is what follows a lab request from start to end.
 
 When a change touches behavior, add a test beside the ones for the module you changed:
 `tests/core/` covers the pure modules, `tests/http/` the handler, `tests/mcp/` the MCP transport,
@@ -90,6 +90,12 @@ when the package manager runs it. A generated project installs and builds with B
 npm alike: try a change to the starter with each, its `@arbol-ai/nube` pointed at the tarball.
 Nothing in the package changes a coding agent's project settings; the
 [agent hooks](.agents/skills/nube/references/agent-hooks.md) are a block a person copies.
+
+### The FHIR schemas
+
+`packages/nube/src/fhir/r4/` is written by `bun scripts/generate-fhir.ts` from HL7's definitions, and the three guides beside it,
+`colombia.ts`, `international.ts` and `united-states.ts` of `fhir/guides/`, by `bun scripts/generate-guides.ts` from what each
+publisher says. Edit the script and commit what it writes. The types are those of `@types/fhir`.
 
 ## Rules the framework keeps
 

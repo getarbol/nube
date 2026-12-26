@@ -1,4 +1,5 @@
 /** `Extension`, how FHIR says what it has no field for, and `Element`, where a primitive value has its own. */
+import type * as R4 from 'fhir/r4';
 import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
 
@@ -6,8 +7,7 @@ import { named } from '../core/schemas/named';
 import { fhirObject } from './fhir-object';
 import type { FhirSchema } from './fhir-object';
 import { itself, many, one, string, uri } from './fields';
-import { PRIMITIVE_VALUES, VALUES } from './r4/extension';
-import type { BaseElement, Extension as ExtensionType } from './r4/extension';
+import { PRIMITIVE_VALUES, VALUES } from './r4/extension-values';
 
 /** Whether a value is of a primitive type of FHIR. */
 const isOf = (schema: TSchema, value: unknown): boolean => {
@@ -56,7 +56,7 @@ const hasOneValue = (extension: object): boolean => {
 };
 
 /** Something FHIR has no field for: the URL that says what it is, and either its value or extensions of its own. */
-export type Extension = ExtensionType;
+export type Extension = R4.Extension;
 /** What FHIR has no field for: its `url`, and either a value in the field of its type or extensions of its own. */
 export const Extension: FhirSchema<Extension> = named(
   Type.Refine(
@@ -79,7 +79,7 @@ export const Extension: FhirSchema<Extension> = named(
 ) as unknown as FhirSchema<Extension>;
 
 /** The id and the extensions of a primitive value, in the field of its name with `_` before it. */
-export type Element = BaseElement;
+export type Element = R4.Element;
 /** The id and the extensions of a primitive value, in the field of its name with `_` before it. */
 export const Element: FhirSchema<Element> = fhirObject(
   'Element',

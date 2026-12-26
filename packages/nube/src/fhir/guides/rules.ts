@@ -1,5 +1,6 @@
 /** What a guide asks for, as data that scripts/generate-guides.ts writes out of the guide. */
-import type { Composition, Resource as AnyResource } from '../r4/index';
+import type { Composition, FhirResource } from 'fhir/r4';
+
 import type { ResourceType } from '../resource';
 
 /** The codes a guide closes an element to, each with the name it gives it. */
@@ -34,7 +35,7 @@ export interface ElementRule {
 }
 
 /** What a guide asks of one type of resource. */
-export interface ProfileRules<R extends AnyResource = AnyResource> {
+export interface ProfileRules<R extends FhirResource = FhirResource> {
   /** The name the guide gives it. */
   readonly name: string;
   /** The type of resource it is about. */

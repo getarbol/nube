@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { signStandardWebhook } from '../packages/nube/dist/webhook/index.js';
-import { callTool } from './check-app.ts';
+import { callTool } from './check-app';
 
 const CLINIC = { directory: resolve('examples/clinic'), port: 5311 };
 const PAYER = { directory: resolve('examples/payer'), port: 5312 };

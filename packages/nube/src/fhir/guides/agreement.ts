@@ -1,5 +1,6 @@
 /** How well what was said agrees with what a guide asks for: which of its rules a value is of. */
-import type { Resource as AnyResource } from '../r4/index';
+import type { FhirResource } from 'fhir/r4';
+
 import { isObject, kindsOf, partsOf, WORDING } from './rules';
 import type { Codes, ElementRule, Fields, Named, ProfileRules } from './rules';
 
@@ -57,7 +58,7 @@ const listAgreement = (rule: ElementRule, said: unknown): number => {
   return Math.max(...agreed, takesOthers ? 0 : DISAGREES);
 };
 /** How much of what a profile fixes a resource says too, or -1 when it says another thing. */
-export const agreementWith = (profile: ProfileRules, resource: AnyResource): number =>
+export const agreementWith = (profile: ProfileRules, resource: FhirResource): number =>
   agreement(profile, resource);
 
 /** Those a value says most of, and none that it contradicts. */

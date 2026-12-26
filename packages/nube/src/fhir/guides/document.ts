@@ -1,5 +1,7 @@
 /** Writes the resources of one patient as a document that a guide asks for: Colombia's RDA, or the International Patient Summary. */
-import type { Bundle, Composition, Reference, Resource as AnyResource } from '../r4/index';
+import type { Composition, FhirResource, Reference } from 'fhir/r4';
+
+import type { Bundle } from '../r4/bundle';
 import type { ResourceType } from '../resource';
 import { agreementWith, bestOf } from './agreement';
 import { addressOf, referencesIn } from './page';
@@ -21,7 +23,7 @@ export interface DocumentParts {
   /** What the document says of itself: its `status`, `date`, `title` and `author`. A section goes here only to choose what it has. */
   composition: Partial<Omit<Composition, 'resourceType' | 'id'>>;
   /** Everything it has, as you keep it: the patient, the encounter, who attended, and the record. */
-  resources: readonly AnyResource[];
+  resources: readonly FhirResource[];
   /** Why each section with nothing has nothing, by the name the guide gives it: `{ sectionAllergies: 'nilknown' }`. */
   empty?: Readonly<Record<string, EmptyReason>>;
   /** When it was put together. By default, now. */
@@ -41,7 +43,7 @@ export interface DocumentGuide extends DocumentRules {
 /** The profiles by which a guide may write a resource: the one it names in `meta.profile`, or those it says most of. */
 const profilesFor = (
   { profiles, closed }: DocumentRules,
-  resource: AnyResource
+  resource: FhirResource
 ): (ProfileRules | ResourceType)[] => {
   const { resourceType, meta } = resource;
   const candidates = profiles.filter(
@@ -64,7 +66,7 @@ interface PageStep {
   readonly notes: readonly Note[];
 }
 /** A resource as the guide writes it. One that would mean another thing without what the guide does not take is left out whole. */
-const writePage = (guide: DocumentRules, resource: AnyResource): PageStep => {
+const writePage = (guide: DocumentRules, resource: FhirResource): PageStep => {
   const address = addressOf(resource);
   const [profile, ...others] = profilesFor(guide, resource);
   if (others.length > 0) {
@@ -76,7 +78,7 @@ const writePage = (guide: DocumentRules, resource: AnyResource): PageStep => {
   }
   if (typeof profile === 'string') {
     const { said, notes } = inWordsOf(guide.composition, resource, address);
-    return { page: { address, profile, resource: said as AnyResource }, notes };
+    return { page: { address, profile, resource: said as FhirResource }, notes };
   }
   const { said, notes } = writeWith(profile, resource);
   const placed = notes.map(([what, path]): Note => [what, path.replace(resource.resourceType, address)]);

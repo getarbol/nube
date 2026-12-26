@@ -696,7 +696,7 @@ a client certificate: they have one value, so a Preview that read production's a
 one until `environments.<name>.env` declares the environment's own, or `false` to leave it out, as with a database. One error
 now names every binding to declare. See [Bindings per environment](docs/guides/bindings.md#bindings-per-environment).
 
-Breaking, a queue carries its Worker's name, as a Workflow does: `queues/reminders.ts` of a service named `orders` consumes
+Breaking, a queue carries its Worker's name, as a Workflow does: `queues/reminders.ts` of a service named `clinic` consumes
 `clinic-reminders`, and `clinic-staging-reminders` in an environment named `staging`. Two services of an account no longer
 share a queue because their files have the same name. A queue that exists already keeps its name when `env` binds it:
 `REMINDERS: bindings.queue({ name: 'reminders' })`.
@@ -897,7 +897,7 @@ Added, one file for each piece of Cloudflare:
 - `nube gen` writes a `cron`, a `queue`, a `workflow`, a `durable-object` and an `email` handler that run as they are, and
   says how to use each one.
 - A Durable Object, a Workflow and an entrypoint class read every binding of the Worker from `this.env`, in a Preview too.
-- `examples/` has two Workers that use each piece once, and [CI follows one order through them](examples/README.md).
+- `examples/` has two Workers that use each piece once, and [CI runs them](examples/README.md).
 
 Added, telemetry you read without setting anything up:
 

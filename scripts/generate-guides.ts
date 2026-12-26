@@ -5,6 +5,7 @@
  * them is copied. Run `bun scripts/generate-guides.ts` after changing it, and commit what it writes. It downloads each guide from its
  * publisher, and stops when one has a new version.
  */
+/* oxlint-disable max-classes-per-file -- The tree of a profile, and the text of a module. */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -349,20 +350,81 @@ const entriesOf = (elements: Element[]): { code: string; profile: string[]; isAs
       return type.map(({ code, profile = [] }) => ({ code, profile, isAsked: min > 0 }));
     });
 
-/** A rule as the text of a literal. */
-const written = (held: unknown): string => {
-  if (Array.isArray(held)) {
-    return `[${held.map(written).join(', ')}]`;
+/** The place of a rule in the text of what holds it, by its number: `«12»`. */
+const PLACE = /«(\d+)»/gu;
+/** The length from which a rule that several elements share is a constant. A shorter one says itself better than a name. */
+const SHAREABLE = 60;
+
+/** The rules of a module, each kept once: one that several elements share is a constant they all name. */
+class RuleTexts {
+  readonly #texts: string[] = [];
+  readonly #numbers = new Map<string, number>();
+  /** The field each rule was first seen in, which its constant is named after. */
+  readonly #fields: string[] = [];
+  /** The constants written so far, each after those it names. */
+  readonly written: string[] = [];
+
+  /** The place of a rule: the same one for two that say the same. */
+  put(rule: Rule, field: string): string {
+    const text = this.textOf(rule);
+    const number = this.#numbers.get(text) ?? this.#texts.push(text) - 1;
+    this.#numbers.set(text, number);
+    this.#fields[number] ??= field.replaceAll(/\[x\]|\W|^_/gu, '');
+    return `«${number}»`;
   }
-  if (typeof held === 'object' && held !== null) {
-    if (CONSTANT in held) {
-      return String(held[CONSTANT]);
-    }
-    const fields = Object.entries(held).map(([key, inner]) => `${JSON.stringify(key)}: ${written(inner)}`);
+
+  /** What an element holds, as the text of a literal, with a place for each rule inside it. */
+  textOf(held: object): string {
+    const fields = Object.entries(held).map(([key, inner]: [string, unknown]) => {
+      if (key === 'parts' || key === 'slices') {
+        return `${key}: ${this.fieldsOf(inner as Record<string, Rule>)}`;
+      }
+      const isName = typeof inner === 'object' && inner !== null && CONSTANT in inner;
+      return `${key}: ${isName ? String(inner[CONSTANT]) : JSON.stringify(inner)}`;
+    });
     return `{ ${fields.join(', ')} }`;
   }
-  return JSON.stringify(held);
-};
+
+  /** Rules by the name of their field, as the text of a literal. */
+  fieldsOf(rules: Record<string, Rule>): string {
+    const fields = Object.entries(rules).map(
+      ([name, rule]) => `${JSON.stringify(name)}: ${this.put(rule, name)}`
+    );
+    return `{ ${fields.join(', ')} }`;
+  }
+
+  /** Writes the declarations of a module: with each rule in its place, or its name there and its constant before. */
+  write(declarations: string[]): void {
+    const uses = new Map<string, number>();
+    for (const [place] of [...declarations, ...this.#texts].join('').matchAll(PLACE)) {
+      uses.set(place, (uses.get(place) ?? 0) + 1);
+    }
+    const names = new Map<string, string>();
+    const taken = new Map<string, number>();
+    const filled = (text: string): string =>
+      text.replaceAll(PLACE, (place, digits: string) => {
+        const rule = filled(this.#texts[Number(digits)] ?? '');
+        if ((uses.get(place) ?? 0) < 2 || rule.length < SHAREABLE) {
+          return rule;
+        }
+        const known = names.get(place);
+        if (known) {
+          return known;
+        }
+        const field = this.#fields[Number(digits)] ?? '';
+        const count = (taken.get(field) ?? 0) + 1;
+        const name = `${field}Rule${count === 1 ? '' : count}`;
+        taken.set(field, count);
+        names.set(place, name);
+        this.written.push(`const ${name}: ElementRule = ${rule};`);
+        return name;
+      });
+    for (const declaration of declarations) {
+      const text = filled(declaration);
+      this.written.push(text);
+    }
+  }
+}
 
 const everyConcept = (concepts: Concept[]): Concept[] =>
   concepts.flatMap((concept) => [concept, ...everyConcept(concept.concept ?? [])]);
@@ -382,6 +444,7 @@ const moduleOf = (guide: Guide, resources: Resource[]): string => {
   ];
   const definitionOf = (address: string): Definition | undefined =>
     definitions.get(address.split('|')[0] ?? '');
+  const rules = new RuleTexts();
   /** The constants of the module that its profiles name, each after those it names itself. */
   const constants = new Map<string, string>();
 
@@ -460,7 +523,7 @@ const moduleOf = (guide: Guide, resources: Resource[]): string => {
       constants.set(
         name,
         `/** The extension \`${lastOf(url)}\`: ${url}. */
-export const ${name}: ExtensionProfile = defineExtension(${written({ ...rule, parts })});`
+export const ${name}: ExtensionProfile = defineExtension(${rules.textOf({ ...rule, parts })});`
       );
     }
     return { [CONSTANT]: name };
@@ -488,7 +551,7 @@ export const ${name}: ExtensionProfile = defineExtension(${written({ ...rule, pa
       const { parts = {} } = ruleOf(definition);
       exported.push(
         `/** \`${type}\` as \`${id}\` asks for it: ${url}. */
-export const ${name}: Profile<${type}> = defineProfile({ name: '${name}', resourceType: '${type}', url: '${url}'${guide.renames ? ', renames' : ''}, parts: ${written(parts)} });`
+export const ${name}: Profile<${type}> = defineProfile({ name: '${name}', resourceType: '${type}', url: '${url}'${guide.renames ? ', renames' : ''}, parts: ${rules.fieldsOf(parts)} });`
       );
     }
     return name;
@@ -546,7 +609,8 @@ export const ${name}: DocumentGuide = defineDocument({ name: '${name}', composit
       writeProfile(definition);
     }
   }
-  const all = [...constants.values(), ...exported];
+  rules.write([...constants.values(), ...exported]);
+  const all = rules.written;
   const isNamed = (name: string): boolean => all.some((text) => text.includes(name));
   const renames = `/** What the guide names in another way than HL7 and WHO do. */
 const renames = ${JSON.stringify(guide.renames)};`;
@@ -558,12 +622,14 @@ const renames = ${JSON.stringify(guide.renames)};`;
  * Written by scripts/generate-guides.ts from version ${guide.version} (${guide.license}): its rules, codes and addresses, and none
  * of its texts. Edit the script, not this file.
  */
-import type { ${[...types].toSorted().join(', ')} } from '../r4/index';
+import type { ${[...types].toSorted().join(', ')} } from 'fhir/r4';
+
 ${documents ? `import { defineDocument } from './document';\nimport type { DocumentGuide } from './document';\n` : ''}import { defineExtension } from './extension';
 import type { ExtensionProfile } from './extension';
 import { ${makers.join(', ')} } from './profile';
 import type { Profile } from './profile';
-${isNamed(': Codes') ? `import type { Codes } from './rules';\n` : ''}
+import type { ${isNamed(': Codes') ? 'Codes, ' : ''}ElementRule } from './rules';
+
 ${[...(guide.renames ? [renames] : []), ...all].join('\n')}
 `;
 };

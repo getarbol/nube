@@ -689,13 +689,13 @@ describe('the development token', () => {
 
   it('is made once for a clone that has none, and shared with its web app', () => {
     const root = temporaryDirectory();
-    write(root, '.dev.vars', 'PAYMENTS_SECRET=whsec_local');
+    write(root, '.dev.vars', 'LAB_RESULTS_SECRET=whsec_local');
     expect(ensureDevelopmentToken(root, 'DEVELOPMENT_TOKEN', true)).toEqual([
       '.dev.vars',
       '.env.development.local',
     ]);
     const [, token] =
-      /^PAYMENTS_SECRET=whsec_local\nDEVELOPMENT_TOKEN=([0-9a-f]{64})\n$/.exec(
+      /^LAB_RESULTS_SECRET=whsec_local\nDEVELOPMENT_TOKEN=([0-9a-f]{64})\n$/.exec(
         savedText(root, '.dev.vars')
       ) ?? [];
     expect(token).toBeDefined();
@@ -705,7 +705,7 @@ describe('the development token', () => {
 
   it('never hides the secrets a project keeps in .env', () => {
     const root = temporaryDirectory();
-    write(root, '.env', 'PAYMENTS_SECRET=whsec_local\n');
+    write(root, '.env', 'LAB_RESULTS_SECRET=whsec_local\n');
     expect(ensureDevelopmentToken(root, 'DEVELOPMENT_TOKEN', false)).toEqual([]);
     expect(existsSync(join(root, '.dev.vars'))).toBe(false);
   });

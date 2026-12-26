@@ -70,6 +70,7 @@ declare global {
     METER_URL: string;
     METER_KEY: string;
     FILES_SECRET: string;
+    CLINIC_API_KEY: string;
     ORIGIN: string;
     DATABASE: Hyperdrive;
     ATTACHMENTS: R2Bucket;

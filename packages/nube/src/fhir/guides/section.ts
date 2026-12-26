@@ -5,8 +5,9 @@ import type {
   CompositionSection,
   Narrative,
   Reference,
-  Resource as AnyResource,
-} from '../r4/index';
+  FhirResource,
+} from 'fhir/r4';
+
 import { sliceFor } from './agreement';
 import { addressOf, referencesIn } from './page';
 import type { Page } from './page';
@@ -34,7 +35,7 @@ const emptyReasonOf = (reason: EmptyReason): CodeableConcept => ({
 });
 
 /** What people call a resource: the text of its code, or its first coding's name. */
-const labelOf = (resource: AnyResource): string => {
+const labelOf = (resource: FhirResource): string => {
   const fields = resource as unknown as Record<string, CodeableConcept | undefined>;
   const code = fields['code'] ?? fields['medicationCodeableConcept'] ?? fields['vaccineCode'];
   const [coding] = code?.coding ?? [];
@@ -59,7 +60,7 @@ const takenBy = (section: ElementRule): readonly string[] => {
 
 /** The states of a condition that is over. */
 const OVER = new Set(['inactive', 'remission', 'resolved']);
-const isOver = (resource: AnyResource): boolean =>
+const isOver = (resource: FhirResource): boolean =>
   resource.resourceType === 'Condition' &&
   resource.clinicalStatus?.coding?.some(({ code = '' }) => OVER.has(code)) === true;
 

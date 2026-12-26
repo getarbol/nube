@@ -57,7 +57,7 @@ describe('defineId', () => {
   });
 
   it('admits a prefix with inner underscores, up to 63 characters', () => {
-    expect(defineId('invoice_line').create()).toMatch(/^invoice_line_/);
+    expect(defineId('lab_request').create()).toMatch(/^lab_request_/);
     expect(defineId('a'.repeat(63)).prefix).toHaveLength(63);
   });
 });

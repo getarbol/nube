@@ -148,7 +148,7 @@ export const Scope = defineScopes('workspace', {
 ```
 
 The package's tests define this exact set and check that all 113 entries keep their literal
-types. Routes then read like their permission: `permissions: [Scope.INVOICES_REFUND]`.
+types. Routes then read like their permission: `permissions: [Scope.LAB_RESULTS_RELEASE]`.
 
 ## Give people roles
 
@@ -224,7 +224,7 @@ the permission slugs you create there. In Clerk, whose permissions name no servi
 
 ### Mind the token size
 
-The 113 scopes above make a claim of 2,928 characters. Measure the actual grant a client receives.
+The 113 scopes above make a claim of 2,942 characters. Measure the actual grant a client receives.
 WorkOS limits [rendered JWT templates](https://workos.com/docs/authkit/jwt-templates) to 3,072 bytes.
 [Connect grants](https://workos.com/docs/authkit/connect/token-claims) and AuthKit sessions carry
 different claims. Avoid copying a whole permission catalog into custom claims.

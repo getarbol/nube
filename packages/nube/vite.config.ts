@@ -160,6 +160,8 @@ export default defineConfig({
         '@tanstack/router-generator',
         'cf',
         'jose',
+        // The types of FHIR, from `@types/fhir`.
+        'fhir',
         // The lint and format presets, which the config entry loads by the package's own name.
         '@arbol-ai/nube',
         /^node:/,

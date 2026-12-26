@@ -38,6 +38,4 @@ export type { Unit } from './units';
 export type { FhirSchema } from './fhir-object';
 export * from './r4/index';
 export { Element, Extension } from './extension';
-export type { BackboneElement, BaseElement } from './r4/extension';
 export { Resource, ResourceType } from './resource';
-export type { BaseResource, DomainResource } from './resource';

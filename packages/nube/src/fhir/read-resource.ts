@@ -1,3 +1,4 @@
+import type { FhirResource } from 'fhir/r4';
 /** A FHIR resource out of what a source says its own way: each fact in its field, and what FHIR has no field for kept beside it. */
 import type { TSchema } from 'typebox';
 
@@ -8,7 +9,6 @@ import { choicesOf } from './fhir-object';
 import type { FhirSchema } from './fhir-object';
 import { integer } from './fields';
 import { CodeableConcept, Coding, Quantity, Reference } from './r4/datatypes';
-import type { Resource as AnyResource } from './r4/index';
 
 /** An object as a source writes it. */
 type Facts = Readonly<Record<string, unknown>>;
@@ -23,7 +23,7 @@ interface Shape {
   readonly additionalProperties?: boolean;
 }
 /** A resource with what its source said: any field may be missing, and a required one then says so in its place. */
-export type KnownResource<R extends AnyResource> = Partial<R> & Pick<R, 'resourceType'>;
+export type KnownResource<R extends FhirResource> = Partial<R> & Pick<R, 'resourceType'>;
 
 const shapeOf = (schema: TSchema | undefined): Shape => (schema ?? {}) as Shape;
 const isObject = (fact: unknown): fact is Facts =>
@@ -226,7 +226,7 @@ const readerWith = (extensionUrl: string) => {
  * @example
  * readResource(Encounter, { status: 'finished', class: { code: 'AMB' }, room: '12' }, { extensionUrl: 'https://acme.example/fhir/' });
  */
-export const readResource = <R extends AnyResource>(
+export const readResource = <R extends FhirResource>(
   /** The resource, such as `Encounter`. */
   schema: FhirSchema<R>,
   /** What the source says. A date may be one of `Temporal`. */

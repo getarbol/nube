@@ -10,7 +10,7 @@ acme/
   .github/  .vite-hooks/  AGENTS.md
   apps/
     acme/               a Worker: nube.config.ts, routes/, crons/, app/ …
-    billing/            another one
+    payer/              another one
   packages/
     contracts/          types and pure functions that apps share
 ```
@@ -50,10 +50,10 @@ Bind the other Worker and call it. Under `vp dev` the two servers find each othe
 
 ```ts
 // apps/clinic/nube.config.ts
-env: { SHIPPING: bindings.worker({ worker: 'shipping', exportName: 'Quotes' }) },
+env: { PAYER: bindings.worker({ worker: 'payer' }), PAYER_API_KEY: bindings.secret() },
 ```
 
-`Quotes` is a class of `apps/shipping/entrypoints/quotes.ts`. Its methods are typed by an interface the two apps share,
+Call its HTTP API through the binding, with `createFetch({ origin, headers, fetcher: env.PAYER })`,
 [as the examples do](../../examples/README.md); see [other Workers](bindings.md#other-workers). An app never imports
 another app: it would bundle its code, and its bindings are not there.
 

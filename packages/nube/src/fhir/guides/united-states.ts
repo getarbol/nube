@@ -32,18 +32,17 @@ import type {
   RelatedPerson,
   ServiceRequest,
   Specimen,
-} from '../r4/index';
+} from 'fhir/r4';
+
 import { defineExtension } from './extension';
 import type { ExtensionProfile } from './extension';
 import { defineProfile } from './profile';
 import type { Profile } from './profile';
-import type { Codes } from './rules';
+import type { Codes, ElementRule } from './rules';
 
 /** The extension `extension-DocumentReference.attester`: http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.attester. */
 export const ExtensionDocumentReferenceAttester: ExtensionProfile = defineExtension({
-  parts: {
-    url: { min: 1, only: 'http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.attester' },
-  },
+  parts: { url: { min: 1, only: 'http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.attester' } },
 });
 const codesUsCoreNarrativeStatus: Codes = [
   ['additional', 'additional'],
@@ -61,24 +60,15 @@ const codesUsCoreDiagnosticreportCategory: Codes = [
 const codesUsCoreDocumentreferenceCategory: Codes = [['clinical-note', 'Clinical Note']];
 /** The extension `us-core-interpreter-needed`: http://hl7.org/fhir/us/core/StructureDefinition/us-core-interpreter-needed. */
 export const ExtensionUsCoreInterpreterNeeded: ExtensionProfile = defineExtension({
-  parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-interpreter-needed' },
-    'value[x]': { min: 1 },
-  },
+  parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-interpreter-needed' }, 'value[x]': { min: 1 } },
 });
 /** The extension `us-core-familymemberhistory-recorder`: http://hl7.org/fhir/us/core/StructureDefinition/us-core-familymemberhistory-recorder. */
 export const ExtensionUsCoreFamilymemberhistoryRecorder: ExtensionProfile = defineExtension({
   parts: {
     extension: { list: true, max: 0 },
-    url: {
-      min: 1,
-      only: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-familymemberhistory-recorder',
-    },
+    url: { min: 1, only: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-familymemberhistory-recorder' },
     'value[x]': { min: 1 },
-    valueReference: {
-      targets: ['UsCorePractitioner', 'UsCorePractitionerRole', 'UsCorePatient', 'UsCoreRelatedPerson'],
-    },
+    valueReference: { targets: ['UsCorePractitioner', 'UsCorePractitionerRole', 'UsCorePatient', 'UsCoreRelatedPerson'] },
   },
 });
 /** The extension `us-core-medication-adherence`: http://hl7.org/fhir/us/core/StructureDefinition/us-core-medication-adherence. */
@@ -88,16 +78,8 @@ export const ExtensionUsCoreMedicationAdherence: ExtensionProfile = defineExtens
       list: true,
       min: 2,
       slices: {
-        medicationAdherence: {
-          min: 1,
-          max: 1,
-          parts: { url: { min: 1, only: 'medicationAdherence' }, 'value[x]': { min: 1 } },
-        },
-        dateAsserted: {
-          min: 1,
-          max: 1,
-          parts: { url: { min: 1, only: 'dateAsserted' }, 'value[x]': { min: 1 } },
-        },
+        medicationAdherence: { min: 1, max: 1, parts: { url: { min: 1, only: 'medicationAdherence' }, 'value[x]': { min: 1 } } },
+        dateAsserted: { min: 1, max: 1, parts: { url: { min: 1, only: 'dateAsserted' }, 'value[x]': { min: 1 } } },
         informationSource: { parts: { url: { min: 1, only: 'informationSource' }, 'value[x]': { min: 1 } } },
       },
     },
@@ -105,10 +87,9 @@ export const ExtensionUsCoreMedicationAdherence: ExtensionProfile = defineExtens
     'value[x]': { max: 0 },
   },
 });
+const urlRule: ElementRule = { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/workflow-supportingInfo' };
 /** The extension `workflow-supportingInfo`: http://hl7.org/fhir/StructureDefinition/workflow-supportingInfo. */
-export const ExtensionWorkflowSupportingInfo: ExtensionProfile = defineExtension({
-  parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/workflow-supportingInfo' } },
-});
+export const ExtensionWorkflowSupportingInfo: ExtensionProfile = defineExtension({ parts: { url: urlRule } });
 const codesUsCoreClinicalResultObservationCategory: Codes = [
   ['laboratory', 'Laboratory'],
   ['exam', 'Exam'],
@@ -118,17 +99,15 @@ const codesUsCoreClinicalResultObservationCategory: Codes = [
   ['vital-signs', 'Vital Signs'],
   ['activity', 'Activity'],
 ];
+const detailedRule: ElementRule = { parts: { url: { min: 1, only: 'detailed' }, 'value[x]': { min: 1 } } };
+const textRule: ElementRule = { min: 1, max: 1, parts: { url: { min: 1, only: 'text' }, 'value[x]': { min: 1 } } };
 /** The extension `us-core-race`: http://hl7.org/fhir/us/core/StructureDefinition/us-core-race. */
 export const ExtensionUsCoreRace: ExtensionProfile = defineExtension({
   parts: {
     extension: {
       list: true,
       min: 1,
-      slices: {
-        ombCategory: { max: 6, parts: { url: { min: 1, only: 'ombCategory' }, 'value[x]': { min: 1 } } },
-        detailed: { parts: { url: { min: 1, only: 'detailed' }, 'value[x]': { min: 1 } } },
-        text: { min: 1, max: 1, parts: { url: { min: 1, only: 'text' }, 'value[x]': { min: 1 } } },
-      },
+      slices: { ombCategory: { max: 6, parts: { url: { min: 1, only: 'ombCategory' }, 'value[x]': { min: 1 } } }, detailed: detailedRule, text: textRule },
     },
     url: { min: 1, only: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-race' },
     'value[x]': { max: 0 },
@@ -140,11 +119,7 @@ export const ExtensionUsCoreEthnicity: ExtensionProfile = defineExtension({
     extension: {
       list: true,
       min: 1,
-      slices: {
-        ombCategory: { max: 1, parts: { url: { min: 1, only: 'ombCategory' }, 'value[x]': { min: 1 } } },
-        detailed: { parts: { url: { min: 1, only: 'detailed' }, 'value[x]': { min: 1 } } },
-        text: { min: 1, max: 1, parts: { url: { min: 1, only: 'text' }, 'value[x]': { min: 1 } } },
-      },
+      slices: { ombCategory: { max: 1, parts: { url: { min: 1, only: 'ombCategory' }, 'value[x]': { min: 1 } } }, detailed: detailedRule, text: textRule },
     },
     url: { min: 1, only: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-ethnicity' },
     'value[x]': { max: 0 },
@@ -157,11 +132,7 @@ export const ExtensionUsCoreTribalAffiliation: ExtensionProfile = defineExtensio
       list: true,
       min: 1,
       slices: {
-        tribalAffiliation: {
-          min: 1,
-          max: 1,
-          parts: { url: { min: 1, only: 'tribalAffiliation' }, 'value[x]': { min: 1 } },
-        },
+        tribalAffiliation: { min: 1, max: 1, parts: { url: { min: 1, only: 'tribalAffiliation' }, 'value[x]': { min: 1 } } },
         isEnrolled: { max: 1, parts: { url: { min: 1, only: 'isEnrolled' }, 'value[x]': { min: 1 } } },
       },
     },
@@ -171,62 +142,56 @@ export const ExtensionUsCoreTribalAffiliation: ExtensionProfile = defineExtensio
 });
 /** The extension `us-core-individual-sex`: http://hl7.org/fhir/us/core/StructureDefinition/us-core-individual-sex. */
 export const ExtensionUsCoreIndividualSex: ExtensionProfile = defineExtension({
-  parts: {
-    url: { min: 1, only: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-individual-sex' },
-    'value[x]': { min: 1 },
-  },
+  parts: { url: { min: 1, only: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-individual-sex' }, 'value[x]': { min: 1 } },
 });
+const urlRule2: ElementRule = { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/workflow-adheresTo' };
 /** The extension `workflow-adheresTo`: http://hl7.org/fhir/StructureDefinition/workflow-adheresTo. */
-export const ExtensionWorkflowAdheresTo: ExtensionProfile = defineExtension({
-  parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/workflow-adheresTo' } },
-});
+export const ExtensionWorkflowAdheresTo: ExtensionProfile = defineExtension({ parts: { url: urlRule2 } });
+const urlRule3: ElementRule = { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/workflow-triggeredBy' };
 /** The extension `workflow-triggeredBy`: http://hl7.org/fhir/StructureDefinition/workflow-triggeredBy. */
-export const ExtensionWorkflowTriggeredBy: ExtensionProfile = defineExtension({
-  parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/workflow-triggeredBy' } },
-});
+export const ExtensionWorkflowTriggeredBy: ExtensionProfile = defineExtension({ parts: { url: urlRule3 } });
 /** The extension `questionnaireresponse-signature`: http://hl7.org/fhir/StructureDefinition/questionnaireresponse-signature. */
 export const ExtensionQuestionnaireresponseSignature: ExtensionProfile = defineExtension({
   parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/questionnaireresponse-signature' } },
 });
 /** The extension `questionnaireresponse-completionMode`: http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode. */
 export const ExtensionQuestionnaireresponseCompletionMode: ExtensionProfile = defineExtension({
-  parts: {
-    url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode' },
-  },
+  parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode' } },
 });
 /** The extension `display`: http://hl7.org/fhir/StructureDefinition/display. */
-export const ExtensionDisplay: ExtensionProfile = defineExtension({
-  parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/display' } },
-});
+export const ExtensionDisplay: ExtensionProfile = defineExtension({ parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/display' } } });
 /** The extension `us-core-extension-questionnaire-uri`: http://hl7.org/fhir/us/core/StructureDefinition/us-core-extension-questionnaire-uri. */
 export const ExtensionUsCoreExtensionQuestionnaireUri: ExtensionProfile = defineExtension({
-  parts: {
-    url: {
-      min: 1,
-      only: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-extension-questionnaire-uri',
-    },
-  },
+  parts: { url: { min: 1, only: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-extension-questionnaire-uri' } },
 });
+const urlRule4: ElementRule = { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/alternate-reference' };
 /** The extension `alternate-reference`: http://hl7.org/fhir/StructureDefinition/alternate-reference. */
-export const ExtensionAlternateReference: ExtensionProfile = defineExtension({
-  parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/alternate-reference' } },
-});
+export const ExtensionAlternateReference: ExtensionProfile = defineExtension({ parts: { url: urlRule4 } });
 /** The extension `sdc-questionnaire-itemMedia`: http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemMedia. */
 export const ExtensionSdcQuestionnaireItemMedia: ExtensionProfile = defineExtension({
-  parts: {
-    url: { min: 1, only: 'http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemMedia' },
-  },
+  parts: { url: { min: 1, only: 'http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemMedia' } },
 });
 /** The extension `sdc-questionnaire-itemAnswerMedia`: http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemAnswerMedia. */
 export const ExtensionSdcQuestionnaireItemAnswerMedia: ExtensionProfile = defineExtension({
-  parts: {
-    url: { min: 1, only: 'http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemAnswerMedia' },
-  },
+  parts: { url: { min: 1, only: 'http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemAnswerMedia' } },
 });
 /** The extension `itemWeight`: http://hl7.org/fhir/StructureDefinition/itemWeight. */
-export const ExtensionItemWeight: ExtensionProfile = defineExtension({
-  parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/itemWeight' } },
-});
+export const ExtensionItemWeight: ExtensionProfile = defineExtension({ parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/itemWeight' } } });
+const categoryRule: ElementRule = {
+  list: true,
+  min: 1,
+  slices: {
+    VSCat: {
+      min: 1,
+      max: 1,
+      parts: {
+        coding: { list: true, min: 1, parts: { system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' }, code: { min: 1, only: 'vital-signs' } } },
+      },
+    },
+  },
+};
+const performerRule: ElementRule = { list: true, targets: ['UsCorePractitioner', 'UsCoreOrganization', 'UsCorePatient', 'UsCoreCareTeam', 'UsCoreRelatedPerson'] };
+const valueQuantityRule: ElementRule = { parts: { value: { min: 1 }, unit: { min: 1 }, system: { min: 1, only: 'http://unitsofmeasure.org' }, code: { min: 1, only: '%' } } };
 /** `Observation` as `head-occipital-frontal-circumference-percentile` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/head-occipital-frontal-circumference-percentile. */
 export const UsCoreHeadOccipitalFrontalCircumferencePercentile: Profile<Observation> = defineProfile({
   name: 'UsCoreHeadOccipitalFrontalCircumferencePercentile',
@@ -234,47 +199,12 @@ export const UsCoreHeadOccipitalFrontalCircumferencePercentile: Profile<Observat
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/head-occipital-frontal-circumference-percentile',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          max: 1,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              parts: {
-                system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' },
-                code: { min: 1, only: 'vital-signs' },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '8289-1' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
-    valueQuantity: {
-      parts: {
-        value: { min: 1 },
-        unit: { min: 1 },
-        system: { min: 1, only: 'http://unitsofmeasure.org' },
-        code: { min: 1, only: '%' },
-      },
-    },
+    performer: performerRule,
+    valueQuantity: valueQuantityRule,
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
@@ -285,47 +215,12 @@ export const UsCorePediatricBMIforAge: Profile<Observation> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/pediatric-bmi-for-age',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          max: 1,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              parts: {
-                system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' },
-                code: { min: 1, only: 'vital-signs' },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '59576-9' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
-    valueQuantity: {
-      parts: {
-        value: { min: 1 },
-        unit: { min: 1 },
-        system: { min: 1, only: 'http://unitsofmeasure.org' },
-        code: { min: 1, only: '%' },
-      },
-    },
+    performer: performerRule,
+    valueQuantity: valueQuantityRule,
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
@@ -336,50 +231,20 @@ export const UsCorePediatricWeightForHeight: Profile<Observation> = defineProfil
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/pediatric-weight-for-height',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          max: 1,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              parts: {
-                system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' },
-                code: { min: 1, only: 'vital-signs' },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '77606-2' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
-    valueQuantity: {
-      parts: {
-        value: { min: 1 },
-        unit: { min: 1 },
-        system: { min: 1, only: 'http://unitsofmeasure.org' },
-        code: { min: 1, only: '%' },
-      },
-    },
+    performer: performerRule,
+    valueQuantity: valueQuantityRule,
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
+const authorRule: ElementRule = {
+  list: true,
+  targets: ['UsCorePractitioner', 'UsCoreOrganization', 'UsCorePatient', 'UsCorePractitionerRole', 'UsCoreRelatedPerson', 'UsCoreDevice'],
+};
+const relatesToRule: ElementRule = { list: true, parts: { code: { min: 1 }, target: { min: 1 } } };
 /** `DocumentReference` as `us-core-adi-documentreference` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-adi-documentreference. */
 export const UsCoreADIDocumentReference: Profile<DocumentReference> = defineProfile({
   name: 'UsCoreADIDocumentReference',
@@ -391,33 +256,20 @@ export const UsCoreADIDocumentReference: Profile<DocumentReference> = defineProf
     type: { min: 1 },
     category: { list: true, min: 1, slices: { adi: {} } },
     subject: { min: 1, targets: ['UsCorePatient'] },
-    author: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCorePractitionerRole',
-        'UsCoreRelatedPerson',
-        'UsCoreDevice',
-      ],
-    },
-    relatesTo: { list: true, parts: { code: { min: 1 }, target: { min: 1 } } },
+    author: authorRule,
+    relatesTo: relatesToRule,
     content: { list: true, min: 1, parts: { attachment: { min: 1 } } },
   },
 });
+const recorderRule: ElementRule = { targets: ['UsCorePractitioner', 'UsCorePatient', 'UsCoreRelatedPerson'] };
 /** `AllergyIntolerance` as `us-core-allergyintolerance` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-allergyintolerance. */
 export const UsCoreAllergyIntolerance: Profile<AllergyIntolerance> = defineProfile({
   name: 'UsCoreAllergyIntolerance',
   resourceType: 'AllergyIntolerance',
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-allergyintolerance',
-  parts: {
-    code: { min: 1 },
-    patient: { min: 1, targets: ['UsCorePatient'] },
-    recorder: { targets: ['UsCorePractitioner', 'UsCorePatient', 'UsCoreRelatedPerson'] },
-    reaction: { list: true, parts: { manifestation: { list: true, min: 1 } } },
-  },
+  parts: { code: { min: 1 }, patient: { min: 1, targets: ['UsCorePatient'] }, recorder: recorderRule, reaction: { list: true, parts: { manifestation: { list: true, min: 1 } } } },
 });
+const valueQuantityRule2: ElementRule = { parts: { value: { min: 1 }, unit: { min: 1 }, system: { min: 1, only: 'http://unitsofmeasure.org' }, code: { min: 1, only: 'mm[Hg]' } } };
 /** `Observation` as `us-core-average-blood-pressure` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-average-blood-pressure. */
 export const UsCoreAverageBloodPressure: Profile<Observation> = defineProfile({
   name: 'UsCoreAverageBloodPressure',
@@ -425,39 +277,11 @@ export const UsCoreAverageBloodPressure: Profile<Observation> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-average-blood-pressure',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          max: 1,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              parts: {
-                system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' },
-                code: { min: 1, only: 'vital-signs' },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '96607-7' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    performer: performerRule,
     'value[x]': { max: 0 },
     component: {
       list: true,
@@ -467,34 +291,12 @@ export const UsCoreAverageBloodPressure: Profile<Observation> = defineProfile({
         systolic: {
           min: 1,
           max: 1,
-          parts: {
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '96608-5' }] } },
-            'value[x]': { types: ['Quantity'] },
-            valueQuantity: {
-              parts: {
-                value: { min: 1 },
-                unit: { min: 1 },
-                system: { min: 1, only: 'http://unitsofmeasure.org' },
-                code: { min: 1, only: 'mm[Hg]' },
-              },
-            },
-          },
+          parts: { code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '96608-5' }] } }, 'value[x]': { types: ['Quantity'] }, valueQuantity: valueQuantityRule2 },
         },
         diastolic: {
           min: 1,
           max: 1,
-          parts: {
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '96609-3' }] } },
-            'value[x]': { types: ['Quantity'] },
-            valueQuantity: {
-              parts: {
-                value: { min: 1 },
-                unit: { min: 1 },
-                system: { min: 1, only: 'http://unitsofmeasure.org' },
-                code: { min: 1, only: 'mm[Hg]' },
-              },
-            },
-          },
+          parts: { code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '96609-3' }] } }, 'value[x]': { types: ['Quantity'] }, valueQuantity: valueQuantityRule2 },
         },
       },
     },
@@ -507,39 +309,11 @@ export const UsCoreBloodPressure: Profile<Observation> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-blood-pressure',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          max: 1,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              parts: {
-                system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' },
-                code: { min: 1, only: 'vital-signs' },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '85354-9' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    performer: performerRule,
     component: {
       list: true,
       min: 2,
@@ -548,34 +322,12 @@ export const UsCoreBloodPressure: Profile<Observation> = defineProfile({
         systolic: {
           min: 1,
           max: 1,
-          parts: {
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '8480-6' }] } },
-            'value[x]': { types: ['Quantity'] },
-            valueQuantity: {
-              parts: {
-                value: { min: 1 },
-                unit: { min: 1 },
-                system: { min: 1, only: 'http://unitsofmeasure.org' },
-                code: { min: 1, only: 'mm[Hg]' },
-              },
-            },
-          },
+          parts: { code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '8480-6' }] } }, 'value[x]': { types: ['Quantity'] }, valueQuantity: valueQuantityRule2 },
         },
         diastolic: {
           min: 1,
           max: 1,
-          parts: {
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '8462-4' }] } },
-            'value[x]': { types: ['Quantity'] },
-            valueQuantity: {
-              parts: {
-                value: { min: 1 },
-                unit: { min: 1 },
-                system: { min: 1, only: 'http://unitsofmeasure.org' },
-                code: { min: 1, only: 'mm[Hg]' },
-              },
-            },
-          },
+          parts: { code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '8462-4' }] } }, 'value[x]': { types: ['Quantity'] }, valueQuantity: valueQuantityRule2 },
         },
       },
     },
@@ -588,50 +340,16 @@ export const UsCoreBMI: Profile<Observation> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-bmi',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          max: 1,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              parts: {
-                system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' },
-                code: { min: 1, only: 'vital-signs' },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '39156-5' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
-    valueQuantity: {
-      parts: {
-        value: { min: 1 },
-        unit: { min: 1 },
-        system: { min: 1, only: 'http://unitsofmeasure.org' },
-        code: { min: 1, only: 'kg/m2' },
-      },
-    },
+    performer: performerRule,
+    valueQuantity: { parts: { value: { min: 1 }, unit: { min: 1 }, system: { min: 1, only: 'http://unitsofmeasure.org' }, code: { min: 1, only: 'kg/m2' } } },
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
+const valueQuantityRule3: ElementRule = { parts: { value: { min: 1 }, unit: { min: 1 }, system: { min: 1, only: 'http://unitsofmeasure.org' }, code: { min: 1 } } };
 /** `Observation` as `us-core-body-height` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-body-height. */
 export const UsCoreBodyHeight: Profile<Observation> = defineProfile({
   name: 'UsCoreBodyHeight',
@@ -639,47 +357,12 @@ export const UsCoreBodyHeight: Profile<Observation> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-body-height',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          max: 1,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              parts: {
-                system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' },
-                code: { min: 1, only: 'vital-signs' },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '8302-2' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
-    valueQuantity: {
-      parts: {
-        value: { min: 1 },
-        unit: { min: 1 },
-        system: { min: 1, only: 'http://unitsofmeasure.org' },
-        code: { min: 1 },
-      },
-    },
+    performer: performerRule,
+    valueQuantity: valueQuantityRule3,
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
@@ -690,47 +373,12 @@ export const UsCoreBodyTemperature: Profile<Observation> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-body-temperature',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          max: 1,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              parts: {
-                system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' },
-                code: { min: 1, only: 'vital-signs' },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '8310-5' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
-    valueQuantity: {
-      parts: {
-        value: { min: 1 },
-        unit: { min: 1 },
-        system: { min: 1, only: 'http://unitsofmeasure.org' },
-        code: { min: 1 },
-      },
-    },
+    performer: performerRule,
+    valueQuantity: valueQuantityRule3,
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
@@ -741,47 +389,12 @@ export const UsCoreBodyWeight: Profile<Observation> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-body-weight',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          max: 1,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              parts: {
-                system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' },
-                code: { min: 1, only: 'vital-signs' },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '29463-7' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
-    valueQuantity: {
-      parts: {
-        value: { min: 1 },
-        unit: { min: 1 },
-        system: { min: 1, only: 'http://unitsofmeasure.org' },
-        code: { min: 1 },
-      },
-    },
+    performer: performerRule,
+    valueQuantity: valueQuantityRule3,
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
@@ -794,32 +407,11 @@ export const UsCoreCareExperiencePreference: Profile<Observation> = defineProfil
     status: { min: 1, modifies: true },
     category: {
       list: true,
-      slices: {
-        'us-core': {
-          max: 1,
-          only: {
-            coding: [
-              {
-                system: 'http://hl7.org/fhir/us/core/CodeSystem/us-core-category',
-                code: 'care-experience-preference',
-              },
-            ],
-          },
-        },
-      },
+      slices: { 'us-core': { max: 1, only: { coding: [{ system: 'http://hl7.org/fhir/us/core/CodeSystem/us-core-category', code: 'care-experience-preference' }] } } },
     },
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '95541-9' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    performer: performerRule,
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
@@ -833,17 +425,7 @@ export const UsCoreCarePlan: Profile<CarePlan> = defineProfile({
     status: { min: 1, modifies: true },
     intent: { min: 1, modifies: true },
     subject: { min: 1, targets: ['UsCorePatient'] },
-    contributor: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-        'UsCoreDevice',
-      ],
-    },
+    contributor: { list: true, targets: ['UsCorePractitioner', 'UsCoreOrganization', 'UsCorePatient', 'UsCoreCareTeam', 'UsCoreRelatedPerson', 'UsCoreDevice'] },
     addresses: { list: true, targets: ['UsCoreConditionProblemsHealthConcerns'] },
     activity: { list: true, parts: { detail: { parts: { status: { min: 1 } } } } },
   },
@@ -860,17 +442,7 @@ export const UsCoreCareTeam: Profile<CareTeam> = defineProfile({
       min: 1,
       parts: {
         role: { list: true, min: 1, max: 1 },
-        member: {
-          min: 1,
-          targets: [
-            'UsCorePractitioner',
-            'UsCoreOrganization',
-            'UsCorePatient',
-            'UsCorePractitionerRole',
-            'UsCoreCareTeam',
-            'UsCoreRelatedPerson',
-          ],
-        },
+        member: { min: 1, targets: ['UsCorePractitioner', 'UsCoreOrganization', 'UsCorePatient', 'UsCorePractitionerRole', 'UsCoreCareTeam', 'UsCoreRelatedPerson'] },
       },
     },
   },
@@ -884,25 +456,12 @@ export const UsCoreConditionEncounterDiagnosis: Profile<Condition> = defineProfi
     category: {
       list: true,
       min: 1,
-      slices: {
-        'us-core': {
-          min: 1,
-          max: 1,
-          only: {
-            coding: [
-              {
-                system: 'http://terminology.hl7.org/CodeSystem/condition-category',
-                code: 'encounter-diagnosis',
-              },
-            ],
-          },
-        },
-      },
+      slices: { 'us-core': { min: 1, max: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/condition-category', code: 'encounter-diagnosis' }] } } },
     },
     code: { min: 1 },
     subject: { min: 1, targets: ['UsCorePatient'] },
     encounter: { targets: ['UsCoreEncounter'] },
-    recorder: { targets: ['UsCorePractitioner', 'UsCorePatient', 'UsCoreRelatedPerson'] },
+    recorder: recorderRule,
   },
 });
 /** `Condition` as `us-core-condition-problems-health-concerns` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-condition-problems-health-concerns. */
@@ -915,7 +474,7 @@ export const UsCoreConditionProblemsHealthConcerns: Profile<Condition> = defineP
     category: { list: true, min: 1, slices: { 'us-core': { min: 1 }, 'screening-assessment': {} } },
     code: { min: 1 },
     subject: { min: 1, targets: ['UsCorePatient'] },
-    recorder: { targets: ['UsCorePractitioner', 'UsCorePatient', 'UsCoreRelatedPerson'] },
+    recorder: recorderRule,
   },
 });
 /** `Coverage` as `us-core-coverage` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-coverage. */
@@ -926,61 +485,21 @@ export const UsCoreCoverage: Profile<Coverage> = defineProfile({
   parts: {
     identifier: {
       list: true,
-      slices: {
-        memberid: {
-          max: 1,
-          parts: {
-            type: {
-              min: 1,
-              only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v2-0203', code: 'MB' }] },
-            },
-          },
-        },
-      },
+      slices: { memberid: { max: 1, parts: { type: { min: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v2-0203', code: 'MB' }] } } } } },
     },
     status: { min: 1, modifies: true },
     beneficiary: { min: 1, targets: ['UsCorePatient'] },
     relationship: { min: 1 },
-    payor: {
-      list: true,
-      min: 1,
-      max: 1,
-      targets: ['UsCoreOrganization', 'UsCorePatient', 'UsCoreRelatedPerson'],
-    },
+    payor: { list: true, min: 1, max: 1, targets: ['UsCoreOrganization', 'UsCorePatient', 'UsCoreRelatedPerson'] },
     class: {
       list: true,
       parts: { type: { min: 1 }, value: { min: 1 } },
       slices: {
-        group: {
-          max: 1,
-          parts: {
-            type: {
-              min: 1,
-              only: {
-                coding: [{ system: 'http://terminology.hl7.org/CodeSystem/coverage-class', code: 'group' }],
-              },
-            },
-            value: { min: 1 },
-          },
-        },
-        plan: {
-          max: 1,
-          parts: {
-            type: {
-              min: 1,
-              only: {
-                coding: [{ system: 'http://terminology.hl7.org/CodeSystem/coverage-class', code: 'plan' }],
-              },
-            },
-            value: { min: 1 },
-          },
-        },
+        group: { max: 1, parts: { type: { min: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/coverage-class', code: 'group' }] } }, value: { min: 1 } } },
+        plan: { max: 1, parts: { type: { min: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/coverage-class', code: 'plan' }] } }, value: { min: 1 } } },
       },
     },
-    costToBeneficiary: {
-      list: true,
-      parts: { 'value[x]': { min: 1 }, exception: { list: true, parts: { type: { min: 1 } } } },
-    },
+    costToBeneficiary: { list: true, parts: { 'value[x]': { min: 1 }, exception: { list: true, parts: { type: { min: 1 } } } } },
   },
 });
 /** `Device` as `us-core-device` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-device. */
@@ -998,6 +517,8 @@ export const UsCoreDevice: Profile<Device> = defineProfile({
     patient: { targets: ['UsCorePatient'] },
   },
 });
+const subjectRule: ElementRule = { min: 1, targets: ['UsCorePatient', 'UsCoreDevice', 'UsCoreLocation'] };
+const resultsInterpreterRule: ElementRule = { list: true, targets: ['UsCorePractitioner', 'UsCoreOrganization', 'UsCoreCareTeam'] };
 /** `DiagnosticReport` as `us-core-diagnosticreport-lab` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-diagnosticreport-lab. */
 export const UsCoreDiagnosticReportLab: Profile<DiagnosticReport> = defineProfile({
   name: 'UsCoreDiagnosticReportLab',
@@ -1005,28 +526,12 @@ export const UsCoreDiagnosticReportLab: Profile<DiagnosticReport> = defineProfil
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-diagnosticreport-lab',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        LaboratorySlice: {
-          min: 1,
-          max: 1,
-          only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v2-0074', code: 'LAB' }] },
-        },
-      },
-    },
+    category: { list: true, min: 1, slices: { LaboratorySlice: { min: 1, max: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v2-0074', code: 'LAB' }] } } } },
     code: { min: 1 },
-    subject: { min: 1, targets: ['UsCorePatient', 'UsCoreDevice', 'UsCoreLocation'] },
+    subject: subjectRule,
     encounter: { targets: ['UsCoreEncounter'] },
-    performer: {
-      list: true,
-      targets: ['UsCorePractitioner', 'UsCoreOrganization', 'UsCoreCareTeam', 'UsCorePractitionerRole'],
-    },
-    resultsInterpreter: {
-      list: true,
-      targets: ['UsCorePractitioner', 'UsCoreOrganization', 'UsCoreCareTeam'],
-    },
+    performer: { list: true, targets: ['UsCorePractitioner', 'UsCoreOrganization', 'UsCoreCareTeam', 'UsCorePractitionerRole'] },
+    resultsInterpreter: resultsInterpreterRule,
     result: { list: true, targets: ['UsCoreObservationLab'] },
     media: { list: true, parts: { link: { min: 1 } } },
   },
@@ -1040,16 +545,10 @@ export const UsCoreDiagnosticReportNote: Profile<DiagnosticReport> = defineProfi
     status: { min: 1, modifies: true },
     category: { list: true, min: 1, slices: { 'us-core': { codes: codesUsCoreDiagnosticreportCategory } } },
     code: { min: 1 },
-    subject: { min: 1, targets: ['UsCorePatient', 'UsCoreDevice', 'UsCoreLocation'] },
+    subject: subjectRule,
     encounter: { targets: ['UsCoreEncounter'] },
-    performer: {
-      list: true,
-      targets: ['UsCorePractitioner', 'UsCoreOrganization', 'UsCorePractitionerRole', 'UsCoreCareTeam'],
-    },
-    resultsInterpreter: {
-      list: true,
-      targets: ['UsCorePractitioner', 'UsCoreOrganization', 'UsCoreCareTeam'],
-    },
+    performer: { list: true, targets: ['UsCorePractitioner', 'UsCoreOrganization', 'UsCorePractitionerRole', 'UsCoreCareTeam'] },
+    resultsInterpreter: resultsInterpreterRule,
     result: { list: true, targets: ['UsCoreObservationClinicalResult', 'UsCoreObservationLab'] },
     media: { list: true, parts: { link: { min: 1 } } },
   },
@@ -1064,53 +563,29 @@ export const UsCoreDocumentReference: Profile<DocumentReference> = defineProfile
     type: { min: 1 },
     category: { list: true, min: 1, slices: { uscore: { codes: codesUsCoreDocumentreferenceCategory } } },
     subject: { min: 1, targets: ['UsCorePatient', 'UsCoreDevice'] },
-    author: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCorePractitionerRole',
-        'UsCoreRelatedPerson',
-        'UsCoreDevice',
-      ],
-    },
-    relatesTo: { list: true, parts: { code: { min: 1 }, target: { min: 1 } } },
+    author: authorRule,
+    relatesTo: relatesToRule,
     content: { list: true, min: 1, parts: { attachment: { min: 1 } } },
     context: { parts: { encounter: { list: true, max: 1, targets: ['UsCoreEncounter'] } } },
   },
 });
+const identifierRule: ElementRule = { list: true, parts: { system: { min: 1 }, value: { min: 1 } } };
 /** `Encounter` as `us-core-encounter` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-encounter. */
 export const UsCoreEncounter: Profile<Encounter> = defineProfile({
   name: 'UsCoreEncounter',
   resourceType: 'Encounter',
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-encounter',
   parts: {
-    extension: {
-      list: true,
-      slices: { interpreterRequired: { from: ExtensionUsCoreInterpreterNeeded, max: 1 } },
-    },
-    identifier: { list: true, parts: { system: { min: 1 }, value: { min: 1 } } },
+    extension: { list: true, slices: { interpreterRequired: { from: ExtensionUsCoreInterpreterNeeded, max: 1 } } },
+    identifier: identifierRule,
     status: { min: 1, modifies: true },
     statusHistory: { list: true, parts: { status: { min: 1 }, period: { min: 1 } } },
     class: { min: 1 },
     classHistory: { list: true, parts: { class: { min: 1 }, period: { min: 1 } } },
     type: { list: true, min: 1 },
     subject: { min: 1, targets: ['UsCorePatient'] },
-    participant: {
-      list: true,
-      parts: {
-        individual: { targets: ['UsCorePractitioner', 'UsCorePractitionerRole', 'UsCoreRelatedPerson'] },
-      },
-    },
-    reasonReference: {
-      list: true,
-      targets: [
-        'UsCoreConditionProblemsHealthConcerns',
-        'UsCoreConditionEncounterDiagnosis',
-        'UsCoreProcedure',
-      ],
-    },
+    participant: { list: true, parts: { individual: { targets: ['UsCorePractitioner', 'UsCorePractitionerRole', 'UsCoreRelatedPerson'] } } },
+    reasonReference: { list: true, targets: ['UsCoreConditionProblemsHealthConcerns', 'UsCoreConditionEncounterDiagnosis', 'UsCoreProcedure'] },
     diagnosis: { list: true, parts: { condition: { min: 1 } } },
     location: { list: true, parts: { location: { min: 1, targets: ['UsCoreLocation'] } } },
     serviceProvider: { targets: ['UsCoreOrganization'] },
@@ -1122,10 +597,7 @@ export const UsCoreFamilyMemberHistory: Profile<FamilyMemberHistory> = definePro
   resourceType: 'FamilyMemberHistory',
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-familymemberhistory',
   parts: {
-    extension: {
-      list: true,
-      slices: { recorder: { from: ExtensionUsCoreFamilymemberhistoryRecorder, max: 1 } },
-    },
+    extension: { list: true, slices: { recorder: { from: ExtensionUsCoreFamilymemberhistoryRecorder, max: 1 } } },
     status: { min: 1, modifies: true },
     patient: { min: 1, targets: ['UsCorePatient'] },
     relationship: { min: 1 },
@@ -1137,12 +609,7 @@ export const UsCoreGoal: Profile<Goal> = defineProfile({
   name: 'UsCoreGoal',
   resourceType: 'Goal',
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-goal',
-  parts: {
-    lifecycleStatus: { min: 1, modifies: true },
-    description: { min: 1 },
-    subject: { min: 1, targets: ['UsCorePatient'] },
-    expressedBy: { targets: ['UsCorePractitioner', 'UsCorePatient', 'UsCoreRelatedPerson'] },
-  },
+  parts: { lifecycleStatus: { min: 1, modifies: true }, description: { min: 1 }, subject: { min: 1, targets: ['UsCorePatient'] }, expressedBy: recorderRule },
 });
 /** `Observation` as `us-core-head-circumference` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-head-circumference. */
 export const UsCoreHeadCircumference: Profile<Observation> = defineProfile({
@@ -1151,50 +618,16 @@ export const UsCoreHeadCircumference: Profile<Observation> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-head-circumference',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          max: 1,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              parts: {
-                system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' },
-                code: { min: 1, only: 'vital-signs' },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '9843-4' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
-    valueQuantity: {
-      parts: {
-        value: { min: 1 },
-        unit: { min: 1 },
-        system: { min: 1, only: 'http://unitsofmeasure.org' },
-        code: { min: 1 },
-      },
-    },
+    performer: performerRule,
+    valueQuantity: valueQuantityRule3,
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
+const valueQuantityRule4: ElementRule = { parts: { value: { min: 1 }, unit: { min: 1 }, system: { min: 1, only: 'http://unitsofmeasure.org' }, code: { min: 1, only: '/min' } } };
 /** `Observation` as `us-core-heart-rate` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-heart-rate. */
 export const UsCoreHeartRate: Profile<Observation> = defineProfile({
   name: 'UsCoreHeartRate',
@@ -1202,47 +635,12 @@ export const UsCoreHeartRate: Profile<Observation> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-heart-rate',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          max: 1,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              parts: {
-                system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' },
-                code: { min: 1, only: 'vital-signs' },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '8867-4' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
-    valueQuantity: {
-      parts: {
-        value: { min: 1 },
-        unit: { min: 1 },
-        system: { min: 1, only: 'http://unitsofmeasure.org' },
-        code: { min: 1, only: '/min' },
-      },
-    },
+    performer: performerRule,
+    valueQuantity: valueQuantityRule4,
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
@@ -1258,12 +656,7 @@ export const UsCoreImmunization: Profile<Immunization> = defineProfile({
     encounter: { targets: ['UsCoreEncounter'] },
     'occurrence[x]': { min: 1 },
     location: { targets: ['UsCoreLocation'] },
-    performer: {
-      list: true,
-      parts: {
-        actor: { min: 1, targets: ['UsCorePractitioner', 'UsCorePractitionerRole', 'UsCoreOrganization'] },
-      },
-    },
+    performer: { list: true, parts: { actor: { min: 1, targets: ['UsCorePractitioner', 'UsCorePractitionerRole', 'UsCoreOrganization'] } } },
     protocolApplied: { list: true, parts: { 'doseNumber[x]': { min: 1 } } },
   },
 });
@@ -1274,10 +667,7 @@ export const UsCoreLocation: Profile<Location> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-location',
   parts: {
     name: { min: 1 },
-    type: {
-      list: true,
-      parts: { coding: { list: true, min: 1, parts: { system: { min: 1 }, code: { min: 1 } } } },
-    },
+    type: { list: true, parts: { coding: { list: true, min: 1, parts: { system: { min: 1 }, code: { min: 1 } } } } },
     position: { parts: { longitude: { min: 1 }, latitude: { min: 1 } } },
     managingOrganization: { targets: ['UsCoreOrganization'] },
   },
@@ -1289,6 +679,7 @@ export const UsCoreMedication: Profile<Medication> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-medication',
   parts: { code: { min: 1 }, ingredient: { list: true, parts: { 'item[x]': { min: 1 } } } },
 });
+const actorRule: ElementRule = { min: 1, targets: ['UsCoreOrganization', 'UsCorePractitioner', 'UsCorePatient', 'UsCorePractitionerRole', 'UsCoreRelatedPerson', 'UsCoreDevice'] };
 /** `MedicationDispense` as `us-core-medicationdispense` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationdispense. */
 export const UsCoreMedicationDispense: Profile<MedicationDispense> = defineProfile({
   name: 'UsCoreMedicationDispense',
@@ -1299,22 +690,7 @@ export const UsCoreMedicationDispense: Profile<MedicationDispense> = defineProfi
     'medication[x]': { min: 1, targets: ['UsCoreMedication'] },
     subject: { min: 1, targets: ['UsCorePatient'] },
     context: { targets: ['UsCoreEncounter'] },
-    performer: {
-      list: true,
-      parts: {
-        actor: {
-          min: 1,
-          targets: [
-            'UsCoreOrganization',
-            'UsCorePractitioner',
-            'UsCorePatient',
-            'UsCorePractitionerRole',
-            'UsCoreRelatedPerson',
-            'UsCoreDevice',
-          ],
-        },
-      },
-    },
+    performer: { list: true, parts: { actor: actorRule } },
     authorizingPrescription: { list: true, targets: ['UsCoreMedicationRequest'] },
     substitution: { parts: { wasSubstituted: { min: 1 } } },
   },
@@ -1329,28 +705,11 @@ export const UsCoreMedicationRequest: Profile<MedicationRequest> = defineProfile
     status: { min: 1, modifies: true },
     intent: { min: 1, modifies: true },
     category: { list: true, slices: { 'us-core': {} } },
-    'reported[x]': {
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCorePractitionerRole',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    'reported[x]': { targets: ['UsCorePractitioner', 'UsCoreOrganization', 'UsCorePatient', 'UsCorePractitionerRole', 'UsCoreRelatedPerson'] },
     'medication[x]': { min: 1, targets: ['UsCoreMedication'] },
     subject: { min: 1, targets: ['UsCorePatient'] },
     encounter: { targets: ['UsCoreEncounter'] },
-    requester: {
-      targets: [
-        'UsCorePractitioner',
-        'UsCorePatient',
-        'UsCoreOrganization',
-        'UsCorePractitionerRole',
-        'UsCoreRelatedPerson',
-        'UsCoreDevice',
-      ],
-    },
+    requester: { targets: ['UsCorePractitioner', 'UsCorePatient', 'UsCoreOrganization', 'UsCorePractitionerRole', 'UsCoreRelatedPerson', 'UsCoreDevice'] },
     substitution: { parts: { 'allowed[x]': { min: 1 } } },
   },
 });
@@ -1365,44 +724,18 @@ export const UsCoreObservationADIDocumentation: Profile<Observation> = definePro
       slices: {
         'supporting-info': {
           from: ExtensionWorkflowSupportingInfo,
-          parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/workflow-supportingInfo' },
-            'value[x]': { min: 1 },
-            valueReference: { targets: ['UsCoreADIDocumentReference'] },
-          },
+          parts: { extension: { list: true, max: 0 }, url: urlRule, 'value[x]': { min: 1 }, valueReference: { targets: ['UsCoreADIDocumentReference'] } },
         },
       },
     },
     status: { min: 1, modifies: true },
     category: {
       list: true,
-      slices: {
-        'us-core': {
-          max: 1,
-          only: {
-            coding: [
-              {
-                system: 'http://hl7.org/fhir/us/core/CodeSystem/us-core-category',
-                code: 'observation-adi-documentation',
-              },
-            ],
-          },
-        },
-      },
+      slices: { 'us-core': { max: 1, only: { coding: [{ system: 'http://hl7.org/fhir/us/core/CodeSystem/us-core-category', code: 'observation-adi-documentation' }] } } },
     },
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '45473-6' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    performer: performerRule,
     'value[x]': { types: ['CodeableConcept'] },
     component: { list: true, parts: { code: { min: 1 } } },
   },
@@ -1414,24 +747,11 @@ export const UsCoreObservationClinicalResult: Profile<Observation> = defineProfi
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-observation-clinical-result',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: { 'us-core': { codes: codesUsCoreClinicalResultObservationCategory } },
-    },
+    category: { list: true, min: 1, slices: { 'us-core': { codes: codesUsCoreClinicalResultObservationCategory } } },
     code: { min: 1 },
-    subject: { min: 1, targets: ['UsCorePatient', 'UsCoreDevice', 'UsCoreLocation'] },
+    subject: subjectRule,
     encounter: { targets: ['UsCoreEncounter'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    performer: performerRule,
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
@@ -1449,32 +769,20 @@ export const UsCoreObservationLab: Profile<Observation> = defineProfile({
         'us-core': {
           min: 1,
           max: 1,
-          only: {
-            coding: [
-              { system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'laboratory' },
-            ],
-          },
+          only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'laboratory' }] },
           codes: codesUsCoreClinicalResultObservationCategory,
         },
       },
     },
     code: { min: 1 },
-    subject: { min: 1, targets: ['UsCorePatient', 'UsCoreDevice', 'UsCoreLocation'] },
+    subject: subjectRule,
     encounter: { targets: ['UsCoreEncounter'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    performer: performerRule,
     specimen: { targets: ['UsCoreSpecimen'] },
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
+const socialhistoryRule: ElementRule = { max: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'social-history' }] } };
 /** `Observation` as `us-core-observation-occupation` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-observation-occupation. */
 export const UsCoreObservationOccupation: Profile<Observation> = defineProfile({
   name: 'UsCoreObservationOccupation',
@@ -1482,51 +790,22 @@ export const UsCoreObservationOccupation: Profile<Observation> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-observation-occupation',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      slices: {
-        socialhistory: {
-          max: 1,
-          only: {
-            coding: [
-              {
-                system: 'http://terminology.hl7.org/CodeSystem/observation-category',
-                code: 'social-history',
-              },
-            ],
-          },
-        },
-      },
-    },
+    category: { list: true, slices: { socialhistory: socialhistoryRule } },
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '11341-5' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    performer: performerRule,
     'value[x]': { min: 1, types: ['CodeableConcept'] },
     valueCodeableConcept: { min: 1 },
     component: {
       list: true,
       parts: { code: { min: 1 } },
       slices: {
-        industry: {
-          max: 1,
-          parts: {
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '86188-0' }] } },
-            'value[x]': { min: 1, types: ['CodeableConcept'] },
-          },
-        },
+        industry: { max: 1, parts: { code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '86188-0' }] } }, 'value[x]': { min: 1, types: ['CodeableConcept'] } } },
       },
     },
   },
 });
+const categoryRule2: ElementRule = { list: true, slices: { SocialHistory: socialhistoryRule } };
 /** `Observation` as `us-core-observation-pregnancyintent` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-observation-pregnancyintent. */
 export const UsCoreObservationPregnancyIntent: Profile<Observation> = defineProfile({
   name: 'UsCoreObservationPregnancyIntent',
@@ -1534,36 +813,12 @@ export const UsCoreObservationPregnancyIntent: Profile<Observation> = defineProf
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-observation-pregnancyintent',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      slices: {
-        SocialHistory: {
-          max: 1,
-          only: {
-            coding: [
-              {
-                system: 'http://terminology.hl7.org/CodeSystem/observation-category',
-                code: 'social-history',
-              },
-            ],
-          },
-        },
-      },
-    },
+    category: categoryRule2,
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '86645-9' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime'] },
     effectiveDateTime: { min: 1 },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    performer: performerRule,
     'value[x]': { min: 1, types: ['CodeableConcept'] },
     valueCodeableConcept: { min: 1 },
     component: { list: true, parts: { code: { min: 1 } } },
@@ -1576,41 +831,18 @@ export const UsCoreObservationPregnancyStatus: Profile<Observation> = defineProf
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-observation-pregnancystatus',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      slices: {
-        SocialHistory: {
-          max: 1,
-          only: {
-            coding: [
-              {
-                system: 'http://terminology.hl7.org/CodeSystem/observation-category',
-                code: 'social-history',
-              },
-            ],
-          },
-        },
-      },
-    },
+    category: categoryRule2,
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '82810-3' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime'] },
     effectiveDateTime: { min: 1 },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    performer: performerRule,
     'value[x]': { min: 1, types: ['CodeableConcept'] },
     valueCodeableConcept: { min: 1 },
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
+const performerRule2: ElementRule = { list: true, targets: ['UsCorePractitioner', 'UsCorePatient', 'UsCoreOrganization', 'UsCoreCareTeam', 'UsCoreRelatedPerson'] };
 /** `Observation` as `us-core-observation-screening-assessment` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-observation-screening-assessment. */
 export const UsCoreObservationScreeningAssessment: Profile<Observation> = defineProfile({
   name: 'UsCoreObservationScreeningAssessment',
@@ -1622,39 +854,15 @@ export const UsCoreObservationScreeningAssessment: Profile<Observation> = define
       list: true,
       min: 1,
       slices: {
-        survey: {
-          min: 1,
-          max: 1,
-          only: {
-            coding: [
-              { system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'survey' },
-            ],
-          },
-        },
+        survey: { min: 1, max: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'survey' }] } },
         'screening-assessment': {},
       },
     },
     code: { min: 1 },
-    subject: { min: 1, targets: ['UsCorePatient', 'UsCoreDevice', 'UsCoreLocation'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCorePatient',
-        'UsCoreOrganization',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    subject: subjectRule,
+    performer: performerRule2,
     hasMember: { list: true, targets: ['UsCoreObservationScreeningAssessment'] },
-    derivedFrom: {
-      list: true,
-      targets: [
-        'UsCoreObservationScreeningAssessment',
-        'UsCoreQuestionnaireResponse',
-        'UsCoreDocumentReference',
-      ],
-    },
+    derivedFrom: { list: true, targets: ['UsCoreObservationScreeningAssessment', 'UsCoreQuestionnaireResponse', 'UsCoreDocumentReference'] },
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
@@ -1707,7 +915,7 @@ export const UsCorePatient: Profile<Patient> = defineProfile({
     },
     identifier: { list: true, min: 1, parts: { system: { min: 1 }, value: { min: 1 } } },
     name: { list: true, min: 1 },
-    telecom: { list: true, parts: { system: { min: 1 }, value: { min: 1 } } },
+    telecom: identifierRule,
     communication: { list: true, parts: { language: { min: 1 } } },
     link: { list: true, modifies: true, parts: { other: { min: 1 }, type: { min: 1 } } },
   },
@@ -1723,14 +931,8 @@ export const UsCorePractitioner: Profile<Practitioner> = defineProfile({
       min: 1,
       parts: { system: { min: 1 }, value: { min: 1 } },
       slices: {
-        NPI: {
-          only: { system: 'http://hl7.org/fhir/sid/us-npi' },
-          parts: { system: { min: 1 }, value: { min: 1 } },
-        },
-        NCSBNID: {
-          only: { system: 'http://terminology.hl7.org/NamingSystem/NCSBNID' },
-          parts: { system: { min: 1 }, value: { min: 1 } },
-        },
+        NPI: { only: { system: 'http://hl7.org/fhir/sid/us-npi' }, parts: { system: { min: 1 }, value: { min: 1 } } },
+        NCSBNID: { only: { system: 'http://terminology.hl7.org/NamingSystem/NCSBNID' }, parts: { system: { min: 1 }, value: { min: 1 } } },
       },
     },
     name: { list: true, min: 1, parts: { family: { min: 1 } } },
@@ -1747,7 +949,7 @@ export const UsCorePractitionerRole: Profile<PractitionerRole> = defineProfile({
     practitioner: { targets: ['UsCorePractitioner'] },
     organization: { targets: ['UsCoreOrganization'] },
     location: { list: true, targets: ['UsCoreLocation'] },
-    telecom: { list: true, parts: { system: { min: 1 }, value: { min: 1 } } },
+    telecom: identifierRule,
     notAvailable: { list: true, parts: { description: { min: 1 } } },
   },
 });
@@ -1764,19 +966,7 @@ export const UsCoreProcedure: Profile<Procedure> = defineProfile({
     encounter: { targets: ['UsCoreEncounter'] },
     performer: {
       list: true,
-      parts: {
-        actor: {
-          min: 1,
-          targets: [
-            'UsCorePractitioner',
-            'UsCorePractitionerRole',
-            'UsCoreOrganization',
-            'UsCorePatient',
-            'UsCoreRelatedPerson',
-            'UsCoreDevice',
-          ],
-        },
-      },
+      parts: { actor: { min: 1, targets: ['UsCorePractitioner', 'UsCorePractitionerRole', 'UsCoreOrganization', 'UsCorePatient', 'UsCoreRelatedPerson', 'UsCoreDevice'] } },
     },
     focalDevice: { list: true, parts: { manipulated: { min: 1 } } },
   },
@@ -1792,73 +982,20 @@ export const UsCoreProvenance: Profile<Provenance> = defineProfile({
     agent: {
       list: true,
       min: 1,
-      parts: {
-        who: {
-          min: 1,
-          targets: [
-            'UsCoreOrganization',
-            'UsCorePractitioner',
-            'UsCorePatient',
-            'UsCorePractitionerRole',
-            'UsCoreRelatedPerson',
-            'UsCoreDevice',
-          ],
-        },
-        onBehalfOf: { targets: ['UsCoreOrganization'] },
-      },
+      parts: { who: actorRule, onBehalfOf: { targets: ['UsCoreOrganization'] } },
       slices: {
         ProvenanceAuthor: {
           parts: {
-            who: {
-              min: 1,
-              targets: [
-                'UsCoreOrganization',
-                'UsCorePractitioner',
-                'UsCorePatient',
-                'UsCorePractitionerRole',
-                'UsCoreRelatedPerson',
-                'UsCoreDevice',
-              ],
-            },
+            who: actorRule,
             onBehalfOf: { targets: ['UsCoreOrganization'] },
-            type: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://terminology.hl7.org/CodeSystem/provenance-participant-type',
-                    code: 'author',
-                  },
-                ],
-              },
-            },
+            type: { min: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/provenance-participant-type', code: 'author' }] } },
           },
         },
         ProvenanceTransmitter: {
           parts: {
-            who: {
-              min: 1,
-              targets: [
-                'UsCoreOrganization',
-                'UsCorePractitioner',
-                'UsCorePatient',
-                'UsCorePractitionerRole',
-                'UsCoreRelatedPerson',
-                'UsCoreDevice',
-              ],
-            },
+            who: actorRule,
             onBehalfOf: { targets: ['UsCoreOrganization'] },
-            type: {
-              min: 1,
-              only: {
-                coding: [
-                  {
-                    system: 'http://terminology.hl7.org/CodeSystem/provenance-participant-type',
-                    code: 'transmitter',
-                  },
-                ],
-              },
-            },
+            type: { min: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/provenance-participant-type', code: 'transmitter' }] } },
           },
         },
       },
@@ -1873,26 +1010,7 @@ export const UsCorePulseOximetry: Profile<Observation> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-pulse-oximetry',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          max: 1,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              parts: {
-                system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' },
-                code: { min: 1, only: 'vital-signs' },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     code: {
       min: 1,
       parts: {
@@ -1908,24 +1026,8 @@ export const UsCorePulseOximetry: Profile<Observation> = defineProfile({
     },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
-    valueQuantity: {
-      parts: {
-        value: { min: 1 },
-        unit: { min: 1 },
-        system: { min: 1, only: 'http://unitsofmeasure.org' },
-        code: { min: 1, only: '%' },
-      },
-    },
+    performer: performerRule,
+    valueQuantity: valueQuantityRule,
     component: {
       list: true,
       parts: { code: { min: 1 } },
@@ -1935,30 +1037,12 @@ export const UsCorePulseOximetry: Profile<Observation> = defineProfile({
           parts: {
             code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '3151-8' }] } },
             'value[x]': { types: ['Quantity'] },
-            valueQuantity: {
-              parts: {
-                value: { min: 1 },
-                unit: { min: 1 },
-                system: { min: 1, only: 'http://unitsofmeasure.org' },
-                code: { min: 1, only: 'L/min' },
-              },
-            },
+            valueQuantity: { parts: { value: { min: 1 }, unit: { min: 1 }, system: { min: 1, only: 'http://unitsofmeasure.org' }, code: { min: 1, only: 'L/min' } } },
           },
         },
         Concentration: {
           max: 1,
-          parts: {
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '3150-0' }] } },
-            'value[x]': { types: ['Quantity'] },
-            valueQuantity: {
-              parts: {
-                value: { min: 1 },
-                unit: { min: 1 },
-                system: { min: 1, only: 'http://unitsofmeasure.org' },
-                code: { min: 1, only: '%' },
-              },
-            },
-          },
+          parts: { code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '3150-0' }] } }, 'value[x]': { types: ['Quantity'] }, valueQuantity: valueQuantityRule },
         },
       },
     },
@@ -1973,90 +1057,37 @@ export const UsCoreQuestionnaireResponse: Profile<QuestionnaireResponse> = defin
     extension: {
       list: true,
       slices: {
-        adheresTo: {
-          from: ExtensionWorkflowAdheresTo,
-          parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/workflow-adheresTo' },
-            'value[x]': { min: 1 },
-          },
-        },
-        triggeredBy: {
-          from: ExtensionWorkflowTriggeredBy,
-          max: 1,
-          parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/workflow-triggeredBy' },
-            'value[x]': { min: 1 },
-          },
-        },
+        adheresTo: { from: ExtensionWorkflowAdheresTo, parts: { extension: { list: true, max: 0 }, url: urlRule2, 'value[x]': { min: 1 } } },
+        triggeredBy: { from: ExtensionWorkflowTriggeredBy, max: 1, parts: { extension: { list: true, max: 0 }, url: urlRule3, 'value[x]': { min: 1 } } },
         signature: { from: ExtensionQuestionnaireresponseSignature },
         completionMode: { from: ExtensionQuestionnaireresponseCompletionMode, max: 1 },
       },
     },
     questionnaire: { min: 1 },
     _questionnaire: {
-      parts: {
-        extension: {
-          list: true,
-          slices: {
-            questionnaireDisplay: { from: ExtensionDisplay, max: 1 },
-            url: { from: ExtensionUsCoreExtensionQuestionnaireUri, max: 1 },
-          },
-        },
-      },
+      parts: { extension: { list: true, slices: { questionnaireDisplay: { from: ExtensionDisplay, max: 1 }, url: { from: ExtensionUsCoreExtensionQuestionnaireUri, max: 1 } } } },
     },
     status: { min: 1, modifies: true },
     subject: { min: 1, targets: ['UsCorePatient'] },
     authored: { min: 1 },
-    author: {
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreDevice',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    author: { targets: ['UsCorePractitioner', 'UsCoreOrganization', 'UsCorePatient', 'UsCoreDevice', 'UsCoreRelatedPerson'] },
     source: {
       parts: {
         extension: {
           list: true,
-          slices: {
-            r5Source: {
-              from: ExtensionAlternateReference,
-              max: 1,
-              parts: {
-                extension: { list: true, max: 0 },
-                url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/alternate-reference' },
-                'value[x]': { min: 1 },
-              },
-            },
-          },
+          slices: { r5Source: { from: ExtensionAlternateReference, max: 1, parts: { extension: { list: true, max: 0 }, url: urlRule4, 'value[x]': { min: 1 } } } },
         },
       },
     },
     item: {
       list: true,
       parts: {
-        extension: {
-          list: true,
-          slices: {
-            itemMedia: { from: ExtensionSdcQuestionnaireItemMedia, max: 1 },
-            ItemSignature: { from: ExtensionQuestionnaireresponseSignature },
-          },
-        },
+        extension: { list: true, slices: { itemMedia: { from: ExtensionSdcQuestionnaireItemMedia, max: 1 }, ItemSignature: { from: ExtensionQuestionnaireresponseSignature } } },
         linkId: { min: 1 },
         answer: {
           list: true,
           parts: {
-            extension: {
-              list: true,
-              slices: {
-                itemAnswerMedia: { from: ExtensionSdcQuestionnaireItemAnswerMedia, max: 1 },
-                itemWeight: { from: ExtensionItemWeight, max: 1 },
-              },
-            },
+            extension: { list: true, slices: { itemAnswerMedia: { from: ExtensionSdcQuestionnaireItemAnswerMedia, max: 1 }, itemWeight: { from: ExtensionItemWeight, max: 1 } } },
           },
         },
       },
@@ -2068,11 +1099,7 @@ export const UsCoreRelatedPerson: Profile<RelatedPerson> = defineProfile({
   name: 'UsCoreRelatedPerson',
   resourceType: 'RelatedPerson',
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-relatedperson',
-  parts: {
-    active: { min: 1, modifies: true },
-    patient: { min: 1, targets: ['UsCorePatient'] },
-    communication: { list: true, parts: { language: { min: 1 } } },
-  },
+  parts: { active: { min: 1, modifies: true }, patient: { min: 1, targets: ['UsCorePatient'] }, communication: { list: true, parts: { language: { min: 1 } } } },
 });
 /** `Observation` as `us-core-respiratory-rate` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-respiratory-rate. */
 export const UsCoreRespiratoryRate: Profile<Observation> = defineProfile({
@@ -2081,47 +1108,12 @@ export const UsCoreRespiratoryRate: Profile<Observation> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-respiratory-rate',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          max: 1,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              parts: {
-                system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' },
-                code: { min: 1, only: 'vital-signs' },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '9279-1' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
-    valueQuantity: {
-      parts: {
-        value: { min: 1 },
-        unit: { min: 1 },
-        system: { min: 1, only: 'http://unitsofmeasure.org' },
-        code: { min: 1, only: '/min' },
-      },
-    },
+    performer: performerRule,
+    valueQuantity: valueQuantityRule4,
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
@@ -2137,15 +1129,7 @@ export const UsCoreServiceRequest: Profile<ServiceRequest> = defineProfile({
     code: { min: 1 },
     subject: { min: 1, targets: ['UsCorePatient', 'UsCoreLocation', 'UsCoreDevice'] },
     encounter: { targets: ['UsCoreEncounter'] },
-    requester: {
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreRelatedPerson',
-        'UsCoreDevice',
-      ],
-    },
+    requester: { targets: ['UsCorePractitioner', 'UsCoreOrganization', 'UsCorePatient', 'UsCoreRelatedPerson', 'UsCoreDevice'] },
   },
 });
 /** `Observation` as `us-core-simple-observation` asks for it: http://hl7.org/fhir/us/core/StructureDefinition/us-core-simple-observation. */
@@ -2157,17 +1141,8 @@ export const UsCoreSimpleObservation: Profile<Observation> = defineProfile({
     status: { min: 1, modifies: true },
     category: { list: true, min: 1, slices: { 'us-core': {} } },
     code: { min: 1 },
-    subject: { min: 1, targets: ['UsCorePatient', 'UsCoreDevice', 'UsCoreLocation'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCorePatient',
-        'UsCoreOrganization',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    subject: subjectRule,
+    performer: performerRule2,
     derivedFrom: { list: true, targets: ['UsCoreDocumentReference', 'UsCoreQuestionnaireResponse'] },
     component: { list: true, parts: { code: { min: 1 } } },
   },
@@ -2182,34 +1157,12 @@ export const UsCoreSmokingStatus: Profile<Observation> = defineProfile({
     category: {
       list: true,
       min: 1,
-      slices: {
-        SocialHistory: {
-          min: 1,
-          max: 1,
-          only: {
-            coding: [
-              {
-                system: 'http://terminology.hl7.org/CodeSystem/observation-category',
-                code: 'social-history',
-              },
-            ],
-          },
-        },
-      },
+      slices: { SocialHistory: { min: 1, max: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'social-history' }] } } },
     },
     code: { min: 1 },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    performer: performerRule,
     'value[x]': { min: 1 },
     component: { list: true, parts: { code: { min: 1 } } },
   },
@@ -2230,32 +1183,11 @@ export const UsCoreTreatmentInterventionPreference: Profile<Observation> = defin
     status: { min: 1, modifies: true },
     category: {
       list: true,
-      slices: {
-        'us-core': {
-          max: 1,
-          only: {
-            coding: [
-              {
-                system: 'http://hl7.org/fhir/us/core/CodeSystem/us-core-category',
-                code: 'treatment-intervention-preference',
-              },
-            ],
-          },
-        },
-      },
+      slices: { 'us-core': { max: 1, only: { coding: [{ system: 'http://hl7.org/fhir/us/core/CodeSystem/us-core-category', code: 'treatment-intervention-preference' }] } } },
     },
     code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '75773-2' }] } },
     subject: { min: 1, targets: ['UsCorePatient'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    performer: performerRule,
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });
@@ -2266,39 +1198,11 @@ export const UsCoreVitalSigns: Profile<Observation> = defineProfile({
   url: 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-vital-signs',
   parts: {
     status: { min: 1, modifies: true },
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          max: 1,
-          parts: {
-            coding: {
-              list: true,
-              min: 1,
-              parts: {
-                system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/observation-category' },
-                code: { min: 1, only: 'vital-signs' },
-              },
-            },
-          },
-        },
-      },
-    },
+    category: categoryRule,
     code: { min: 1 },
     subject: { min: 1, targets: ['UsCorePatient'] },
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-    performer: {
-      list: true,
-      targets: [
-        'UsCorePractitioner',
-        'UsCoreOrganization',
-        'UsCorePatient',
-        'UsCoreCareTeam',
-        'UsCoreRelatedPerson',
-      ],
-    },
+    performer: performerRule,
     component: { list: true, parts: { code: { min: 1 } } },
   },
 });

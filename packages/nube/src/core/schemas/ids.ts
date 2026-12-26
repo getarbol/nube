@@ -176,7 +176,7 @@ export const idKind = <Prefix extends string, Id extends string>(
 
 /**
  * One kind of id, named by its prefix: lowercase letters and inner underscores, at most 63 characters, such as
- * `note` or `invoice_line`. Define each kind once, beside the resource it names.
+ * `note` or `lab_request`. Define each kind once, beside the resource it names.
  *
  * @see [docs/guides/ids.md](https://github.com/getarbol/nube/blob/main/docs/guides/ids.md)
  * @example
