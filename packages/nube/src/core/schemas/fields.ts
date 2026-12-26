@@ -1,10 +1,4 @@
-/**
- * Values and objects that services publish alike, each named by its `$id`: an OpenAPI document carries
- * it once as `#/components/schemas/<name>`, and every SDK generated from those documents has one type
- * for it. A name is public, so it names exactly one shape. Each schema and its type share one PascalCase
- * name: `EmailAddress` is the schema and `EmailAddress` the type. Domain records (people, accounts,
- * identity documents) stay with the service that owns them.
- */
+/** Values that services publish alike. Each is a schema and a type of one name, which is also its `$id` in OpenAPI. */
 import { Type } from 'typebox';
 import type { Static, StaticDecode, TLiteral, TNull, TObject, TSchema, TString, TUnion } from 'typebox';
 
@@ -18,9 +12,7 @@ export const EmptyInput = Type.Object({}, { additionalProperties: false });
 /** The input of an operation that takes none. */
 export type EmptyInput = Static<typeof EmptyInput>;
 /**
- * An organization id as identity providers issue them (`org_…`, a UUID, a slug): 1 to 128 letters, digits,
- * `_` and `-`, starting with a letter or digit, named `OrganizationId`. Nothing in it can change the meaning
- * of a storage key, a path or a log line.
+ * An organization id as identity providers issue them, such as `org_…`: safe in a storage key, a path or a log line.
  */
 export const OrganizationId = named(
   Type.String({
@@ -168,9 +160,8 @@ const pascalName = (prefix: string): string => {
 };
 
 /**
- * What a delete answers, as Stripe answers it: the deleted resource's `id`, its `object` and `deleted: true`,
- * named `Deleted<Name>` after the id's prefix. `Deleted(NoteId)` is `DeletedNote`, and answers
- * `{ id: 'note_…', object: 'note', deleted: true }`. Pass `{ $id }` to name it otherwise.
+ * What a delete answers: `Deleted(NoteId)` is `DeletedNote`, `{ id: 'note_…', object: 'note', deleted: true }`. `{
+ * $id }` names it otherwise.
  */
 export const Deleted = <Prefix extends string>(
   /** What `defineId` made for the resource. */

@@ -14,10 +14,7 @@ export interface NameParts {
   family: readonly [string] | readonly [string, string];
 }
 
-/**
- * A person's official name as a FHIR `HumanName`: `given` is a list with the first name first, and `family` one text. Two family
- * names are that text, and each is apart too, in HL7's own extensions, so none is ever guessed from the whole.
- */
+/** A person's name as FHIR writes it. Two family names are one text, and each apart in HL7's own extensions. */
 export const personName = ({ given, family }: NameParts): HumanName => ({
   use: 'official',
   text: [...given, ...family].join(' '),

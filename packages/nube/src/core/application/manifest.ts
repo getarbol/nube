@@ -127,15 +127,12 @@ export const operationMatchesScopes = (
   declaration.scope === false || matchesScopes(operationScopes(declaration), granted, declaration.scopeMatch);
 
 /**
- * The name of one of the project's operations, such as `'createNote'`, which `nube prepare` lists in `.nube/names.d.ts`: a
- * rule that names an operation the project does not have stops the type check. Any text where nothing is prepared.
+ * The name of one of the project's operations, such as `'createNote'`, from `.nube/names.d.ts`: another does not
+ * compile.
  */
 export type OperationName = NubeRegister extends { operations: infer Name extends string } ? Name : string;
 
-/**
- * The name every rule of a project knows an operation by, given the one it is declared under: its own, at a former address
- * of its route too. Its log lines, spans and records keep the declared one, which says who still calls that address.
- */
+/** The name the rules of a project know an operation by, also at a former address of its route. */
 export const ownName = (
   name: string,
   declaration: Pick<OperationShape, 'became'> | undefined
@@ -185,10 +182,7 @@ export interface Exposure {
    * outside the service (`openWorldHint`, default `true`).
    */
   mcp?: {
-    /**
-     * The tool's name: a lowercase letter, then up to 63 letters, digits or underscores. Two operations share one only
-     * when a feature decides which of them an organization is offered: one `requires` it and the other names it in `unless`.
-     */
+    /** The tool's name: a lowercase letter, then up to 63 letters, digits or underscores. */
     name: string;
     /** Whether repeating a call is safe, published as the tool's `idempotentHint`. */
     idempotent: boolean;
@@ -251,11 +245,7 @@ export interface OperationShape extends Exposure {
   input: TSchema;
   /** The schema every successful value is checked against. */
   output: TSchema;
-  /**
-   * The largest request body this operation accepts, in bytes: its JSON body, or its byte body under
-   * `http.body: 'bytes'`. Raise it only for operations whose input is legitimately large (a CSV import, a
-   * document), never application-wide; the ceiling is 16 MiB.
-   */
+  /** The largest request body this operation accepts, in bytes, up to 16 MiB. */
   maxBodyBytes?: number;
   /** The largest output this operation answers, in bytes. */
   maxOutputBytes?: number;
@@ -356,11 +346,7 @@ export interface McpGuide {
   /** The guide's Markdown: the resource's content and the prompt's message. */
   text: string;
 }
-/**
- * An Agent Skill served through the MCP Skills extension (`io.modelcontextprotocol/skills`) as
- * `skill://<name>/SKILL.md`, whose frontmatter is generated from `name` and `description`. Skills are
- * static guidance shared by every caller: never put tenant data in them, and they grant no tool or scope.
- */
+/** An Agent Skill served as `skill://<name>/SKILL.md`. Every caller reads it: never put tenant data in one. */
 export interface McpSkill {
   /** Lowercase letters and digits joined by single hyphens, at most 64 characters; also the skill directory. */
   name: string;
@@ -416,17 +402,11 @@ interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationSha
    * reports.
    */
   version: string;
-  /**
-   * The service's production HTTPS origin: where a project is hosted, what build-time documents and usage
-   * events name and the base an icon path resolves against at build. OpenAPI, MCP resources, OAuth discovery and
-   * token audiences name it too, unless `requestOrigin` is set.
-   */
+  /** The service's production HTTPS origin, which its documents and its tokens' audience name. */
   origin: string;
   /**
-   * Whether OpenAPI, MCP resources, OAuth discovery and token audiences name the origin each request reached
-   * instead of `origin`: for a Worker Preview, whose URL no build knows and which no Service Binding reaches, and
-   * for `vp dev`. Off by default, so a deployed Worker that Service Bindings call names its own origin whatever
-   * host the caller writes. The Vite plugin sets it.
+   * Whether documents and audiences name the origin each request reached, for a Preview and `vp dev`. The Vite plugin
+   * sets it.
    */
   requestOrigin?: boolean;
   /** The catalog `defineErrors()` returns; every failure a call answers is validated against it. */

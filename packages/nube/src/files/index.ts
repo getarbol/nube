@@ -1,7 +1,5 @@
 /**
- * `@arbol-ai/nube/files`: private files of R2, read through links that expire. `privateFiles` signs a link to one file and
- * serves it: whoever holds the link reads that file until it stops working, without a token, as a browser's `<img>`, a
- * download or another service's fetch needs.
+ * `@arbol-ai/nube/files`: private files of R2, read through links that expire. Whoever holds the link reads the file.
  */
 import { jwtVerify, SignJWT } from 'jose';
 

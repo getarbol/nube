@@ -46,10 +46,7 @@ export const ResourceType = Type.Enum([...RESOURCE_TYPES], {
 /** Which resource of FHIR R4 something is, as `resourceType` says it. */
 export type ResourceType = AnyResource['resourceType'];
 
-/**
- * Any resource of FHIR R4, by its `resourceType`. It says which type it is and leaves the rest of its fields unread: a resource
- * inside another, or in a `Bundle`, is checked with the schema of its own type.
- */
+/** Any resource, by its `resourceType`. Check the rest of its fields with the schema of its own type. */
 export const Resource: Type.TUnsafe<AnyResource> = Type.Unsafe<AnyResource>({
   $id: 'Resource',
   type: 'object',

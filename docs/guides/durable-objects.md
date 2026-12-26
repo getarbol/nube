@@ -12,12 +12,10 @@ The schedule's schemas live in `lib/`, beside the rest of the domain:
 // lib/schedule.ts
 import { defineId, t } from '@arbol-ai/nube';
 import type { Static } from '@arbol-ai/nube';
+import { Day, Timestamp } from '@arbol-ai/nube/schemas';
 
 /** A booking's id: `booking_` and 26 characters. */
 export const BookingId = defineId('booking');
-
-/** A day of the schedule. */
-export const Day = t.String({ format: 'date', description: 'The day, as YYYY-MM-DD.' });
 
 /** A slot of a day, named by its start on the hour or the half hour. */
 export const Slot = t.String({
@@ -40,12 +38,12 @@ export const Booking = t.Object(
     object: BookingId.object,
     slot: Slot,
     guestRef: GuestRef,
-    bookedAt: t.String({ format: 'date-time', description: 'When the slot was booked.' }),
+    bookedAt: Timestamp,
   },
   { $id: 'Booking' }
 );
-/** One slot of a day, booked for a guest. */
-export type Booking = Static<typeof Booking>;
+/** A booking in JSON, which a call to a Durable Object carries: a `Temporal` value does not cross it. */
+export type StoredBooking = Static<typeof Booking>;
 ```
 
 A module of `durable-objects/` default-exports a class that extends `DurableObject` from
@@ -53,24 +51,22 @@ A module of `durable-objects/` default-exports a class that extends `DurableObje
 
 ```ts
 // durable-objects/day-schedule.ts
-import { readSchema } from '@arbol-ai/nube/schemas';
 import { DurableObject } from 'cloudflare:workers';
 
-import { Booking, BookingId } from '#lib/schedule';
-import type { Slot } from '#lib/schedule';
+import { BookingId } from '#lib/schedule';
+import type { Slot, StoredBooking } from '#lib/schedule';
 
 /** A row of the bookings table. */
 type BookingRow = { slot: string; booking_id: string; guest_ref: string; booked_at: string };
 
-/** The booking a row stores, checked against the booking's schema. */
-const bookingFromRow = (row: BookingRow): Booking =>
-  readSchema(Booking, {
-    id: row.booking_id,
-    object: 'booking',
-    slot: row.slot,
-    guestRef: row.guest_ref,
-    bookedAt: row.booked_at,
-  });
+/** The booking a row stores. */
+const bookingFromRow = (row: BookingRow): StoredBooking => ({
+  id: row.booking_id,
+  object: 'booking',
+  slot: row.slot,
+  guestRef: row.guest_ref,
+  bookedAt: row.booked_at,
+});
 
 /** Whether the day already has a booking that holds the slot. */
 const isSlotHeld = (sql: SqlStorage, slot: Slot): boolean => {
@@ -88,7 +84,7 @@ export default class DaySchedule extends DurableObject<Env> {
   }
 
   /** The day's bookings, by slot. */
-  listBookings(): Booking[] {
+  listBookings(): StoredBooking[] {
     const rows = this.ctx.storage.sql
       .exec<BookingRow>('SELECT slot, booking_id, guest_ref, booked_at FROM bookings ORDER BY slot')
       .toArray();
@@ -96,16 +92,16 @@ export default class DaySchedule extends DurableObject<Env> {
   }
 
   /** Books the slot for the guest: the new booking, or undefined when the slot is already held. */
-  book(slot: Slot, guestRef: string): Booking | undefined {
+  book(slot: Slot, guestRef: string): StoredBooking | undefined {
     if (isSlotHeld(this.ctx.storage.sql, slot)) {
       return undefined;
     }
-    const booking: Booking = {
+    const booking: StoredBooking = {
       id: BookingId.create(),
       object: 'booking',
       slot,
       guestRef,
-      bookedAt: new Date().toISOString(),
+      bookedAt: Temporal.Now.instant().toString(),
     };
     this.ctx.storage.sql.exec(
       'INSERT INTO bookings (slot, booking_id, guest_ref, booked_at) VALUES (?, ?, ?, ?)',
@@ -183,8 +179,9 @@ A route then calls the object as it would a store:
 ```ts
 // routes/v1/days/$date/bookings.post.ts
 import { defineHandler } from '@arbol-ai/nube';
+import { Day, readSchema } from '@arbol-ai/nube/schemas';
 
-import { Booking, Day, GuestRef, Slot } from '#lib/schedule';
+import { Booking, GuestRef, Slot } from '#lib/schedule';
 
 /**
  * POST /api/v1/days/{date}/bookings, also the MCP tool book_slot: the booking of a slot of the day for a
@@ -199,11 +196,11 @@ export default defineHandler({
   http: { successStatus: 201 },
   mcp: 'book_slot',
   async handler({ input, daySchedule, errors }) {
-    const booking = await daySchedule(input.date).book(input.slot, input.guestRef);
+    const booking = await daySchedule(input.date.toString()).book(input.slot, input.guestRef);
     if (!booking) {
       throw errors.SLOT_TAKEN();
     }
-    return booking;
+    return readSchema(Booking, booking);
   },
 });
 ```
@@ -218,9 +215,8 @@ two callers asking for one slot at once, one books it and the other answers `409
 creates its table in the constructor, which runs before the object's first call, and binds every value as
 a parameter.
 
-What an object reads back is untrusted like anything stored: `readSchema` checks each row against the
-booking's schema and throws when one does not match, so a row the schema refuses is the server's error,
-answered as `INTERNAL_ERROR`, never as a booking. See
+What an object answers is untrusted like anything stored: `readSchema` checks it against the booking's schema, turns its
+dates into `Temporal`, and throws when it does not match, which is answered as `INTERNAL_ERROR`, never as a booking. See
 [Schemas and validation](schemas-and-validation.md).
 
 ## Rename or remove a class

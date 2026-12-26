@@ -5,8 +5,8 @@ import type { ElementRule } from './profile';
 /** An extension as a guide asks for it, such as `ExtensionPatientNationality`. */
 export interface ExtensionProfile extends ElementRule {
   /**
-   * The extension with its value: `ExtensionPatientNationality.write('170', 'Colombia')`. A code takes the system the guide gives it,
-   * and its name when the guide lists it. The second is the name of a code of a long list, such as the municipalities.
+   * The extension with its value: `ExtensionPatientNationality.write('170', 'Colombia')`. The second is the name of a
+   * code that the guide does not list.
    */
   readonly write: (said: string, display?: string) => Extension;
 }

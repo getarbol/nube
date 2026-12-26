@@ -4,8 +4,8 @@
 
 A stable code tells a caller what to do. Reuse a standard error where it already
 describes that recovery. Add your own to `errors.ts`. Give each one a
-fixed HTTP status, a 4xx or 5xx that HTTP registers, and a safe English message. Its other fields are `retryable`, `retryAfter`, `dataSchema`
-and `publicData`; the build refuses any other. A front end that shows messages in other
+fixed HTTP status, a 4xx or 5xx that HTTP registers, and a safe English message. Its other fields are `retryable`, `retryAfter` and
+`dataSchema`; the build refuses any other. A front end that shows messages in other
 languages passes `{ en, <language>: … }`; a project that must translate every message
 declares its languages once in an `ErrorLanguages` module augmentation.
 
@@ -25,8 +25,8 @@ Declare `errors: ['NOTE_NOT_FOUND']` on the operation or the folder middleware t
 can answer it, and write `throw errors.NOTE_NOT_FOUND()`. Return the resource directly on success.
 An undeclared error of your own, an unexpected exception or invalid output can become
 `INTERNAL_ERROR`. An error that says which fields to correct takes `FieldIssues` as the `issues` of its
-`dataSchema`, and is answered with `errors` as `INVALID_INPUT` is. One whose caller needs the rest of its data to go on says `publicData: true`,
-and its problem carries `data`; without it, only an MCP tool's error does. Inspect `.nube/errors.json`. Never interpolate submitted values,
+`dataSchema`, and is answered with `errors` as `INVALID_INPUT` is. The rest of the `dataSchema` is
+the `data` of the answer, over HTTP and in a tool: declare only what the caller may see. Inspect `.nube/errors.json`. Never interpolate submitted values,
 identifiers, provider text, cookies or stack traces into a public failure.
 
 | Situation | Caller action |

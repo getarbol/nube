@@ -34,8 +34,8 @@ const numbersWith = (decimal: '.' | ',', thousands?: '.' | ',') => {
 };
 
 /**
- * What a source wrote as a result, in the field of an `Observation` that takes it: `95`, `<0.5`, `3-5`, `1:80`, or words such as
- * `Negative`. What is not surely an amount stays as text.
+ * What a source wrote as a result, in the field of an `Observation` that takes it. What is not surely an amount stays
+ * as text.
  *
  * @example
  * const glucose: Observation = {

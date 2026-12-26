@@ -144,8 +144,7 @@ export const readUnit = (written: string): string | undefined => {
 };
 
 /**
- * An amount as FHIR writes it. A unit of UCUM takes its code, `quantity(95, 'mg/dL')`; any other stays in its own words with no code,
- * `quantity(2, 'tablets')`, which says that nobody can compare it with another.
+ * An amount: `quantity(95, 'mg/dL')`, with its UCUM code, or `quantity(2, 'tablets')`, a unit of your own, with none.
  */
 export const quantity = (amount: number, unit?: Unit | (string & Record<never, never>)): Quantity => {
   const code = unit && readUnit(unit);

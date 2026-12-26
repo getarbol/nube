@@ -1,7 +1,6 @@
 /**
- * What `nube.config.ts` states and what follows from it: the application the generated modules carry and
- * the Worker Cloudflare's plugin builds. Development is `vp dev`: every build is a production build, whatever
- * its Vite mode, so no deployed Worker carries what only development needs.
+ * What `nube.config.ts` states, and what follows from it: the application and the Worker that Cloudflare's plugin
+ * builds.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -109,15 +108,13 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
    */
   forbiddenWords?: readonly string[];
   /**
-   * The production HTTPS origin: the custom domain, route or `workers.dev` subdomain production is served at,
-   * and the base of the web app's OAuth redirect URIs. At runtime the Worker names the origin each request
-   * reached in OpenAPI, MCP resources, OAuth discovery and token audiences, so a Worker Preview takes none.
+   * The production HTTPS origin: the custom domain, route or `workers.dev` subdomain it is served at. A Preview takes
+   * none.
    */
   origin: string;
   /**
-   * What the `type` of a problem starts with, before its code in kebab case. With `{ project:
-   * 'https://docs.example.com/problems/' }`, `NOTE_LOCKED` answers `https://docs.example.com/problems/note-locked`, a page
-   * its reader can open; by default it is a URN of Nube's. `standard` does the same for the standard errors.
+   * What the `type` of a problem starts with, before its code: `{ project: 'https://docs.example.com/problems/' }`. A
+   * URN by default.
    */
   problemTypes?: ProblemTypes;
   /** The issuer of the API's access tokens, and the development token of `vp dev`. */
@@ -198,10 +195,7 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
    * @default true
    */
   remoteBindings?: boolean;
-  /**
-   * The port `vp dev` opens its debugger on: a free one by default, so several apps start at once. Name one for an
-   * editor that attaches to it, such as 9229, or `false` for no debugger. `/__debug` opens it wherever it is.
-   */
+  /** The port of the debugger of `vp dev`: a free one by default, one of yours, such as 9229, or `false` for none. */
   inspectorPort?: number | false;
   /** The account's Secrets Store the Worker reads. */
   secretsStore?: {
@@ -211,9 +205,8 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
     secrets: readonly string[];
   };
   /**
-   * What each environment changes over these options, by its name, which is the Vite mode that builds it: `vp
-   * build --mode staging` builds `staging`. `preview` is the Worker's Previews, which state no `origin`. A shared
-   * binding that would reach production's data is refused until the environment declares its own, or `false`.
+   * What each environment changes over these options: `vp build --mode staging` builds `staging`, and `preview` is
+   * the Worker's Previews. A shared binding that would reach production's data is refused.
    */
   environments?: Readonly<Record<string, EnvironmentOptions>>;
 }
@@ -551,13 +544,8 @@ export const projectOptions = (
 };
 
 /**
- * Where a deployment serves the Worker unless the options route it themselves: the `preview` environment at
- * its preview URLs alone, never at a route or a custom domain of the Worker it shares with production; another
- * environment apart without an origin of its own at its
- * `workers.dev` subdomain; and otherwise at the origin's `workers.dev` subdomain when it is one, else at the
- * origin's host as its custom domain alone. Production turns on the Worker's `workers.dev` preview URLs when
- * the configuration declares the `preview` environment, since Cloudflare applies that setting from
- * production's deployment and a Preview without a host enabled has no URL; otherwise it keeps them off.
+ * Where a deployment is served unless the options say it: a Preview at its own URLs, an environment at its
+ * `workers.dev` subdomain, and production at its origin.
  */
 const hosting = (
   options: NubeOptions,
@@ -588,11 +576,7 @@ const hosting = (
 const namesRequestOrigin = (phase: Phase, environment: Environment): boolean =>
   phase === 'development' || (environment.apart && !environment.ownOrigin);
 
-/**
- * The Worker an environment deploys to: the service's own, whose previews are the `preview` environment, and
- * for any other environment apart from production a Worker of its own, `<name>-<environment>`, so deploying it
- * never replaces production's.
- */
+/** The Worker an environment deploys to: the service's own for `preview`, and `<name>-<environment>` for any other. */
 const workerName = (root: string, options: NubeOptions, environment: Environment): string => {
   const { name } = identity(root, options);
   if (!environment.apart || environment.name === PREVIEWS) {
@@ -656,9 +640,8 @@ export const containerConfigs = (
 };
 
 /**
- * The triggers of an environment's Worker: those the options state, and for production and development a consumer
- * for each queue module and a schedule for each cron module that the options do not state themselves. An
- * environment apart runs only its own: a queue module's consumer would take production's messages.
+ * The triggers of an environment's Worker. One apart from production runs only its own, or it would take production's
+ * messages.
  */
 const workerTriggers = (
   stated: NonNullable<WorkerConfig['triggers']>,
@@ -738,11 +721,7 @@ const compatibilityFlags = (stated: readonly string[] = [], date = ''): string[]
   ...new Set(['nodejs_compat', ...(date < TEMPORAL_DATE ? ['temporal'] : []), ...stated]),
 ];
 
-/**
- * The Worker Cloudflare's plugin builds: the options' settings, the generated entry, `nodejs_compat`, which
- * Nube needs for its diagnostics, the bindings of the phase, where it is served, its observability, its
- * triggers and, for a web app, its static assets.
- */
+/** The Worker Cloudflare's plugin builds, from the options and the generated entry. */
 export const workerConfig = (
   root: string,
   stated: NubeOptions,

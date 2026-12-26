@@ -96,11 +96,7 @@ export const holdsSecrets = (schema: TSchema): boolean => {
   return secret;
 };
 
-/**
- * Adds to `leaves` the schemas a value of `schema` may match, through every reference and union member, and
- * answers false when one of them marks the value secret or names nothing this tree defines: a value that
- * cannot be shown to be clean is removed.
- */
+/** Adds to `leaves` the schemas a value may match. False when one is secret or unknown: that value is removed. */
 const collectLeaves = (
   schema: unknown,
   tree: SchemaTree,

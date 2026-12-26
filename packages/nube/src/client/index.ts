@@ -192,10 +192,7 @@ interface DeclaredRoute {
 }
 /** The routes no file of the project declares: those Nube adds to read and to cancel a task. */
 export type AddedRoutes = TaskOperations;
-/**
- * One route as the generated client types it, from the file that declares it and what the contract says of it. It is an
- * interface so that a page pays for the types of the routes it names, however many the project has.
- */
+/** One route as the generated client types it. An interface, so a page pays only for the routes it names. */
 export interface ClientRoute<D extends DeclaredRoute, R extends Description> {
   /** What it takes, as the app sends it: a field with a default may be left out, and one of the path is text. */
   input: WireInput<D['input'], R['input'], PathField<R['path']>>;
@@ -214,10 +211,8 @@ type HoldsSchemas =
   | Record<'items', unknown>
   | Record<'patternProperties', unknown>;
 /**
- * What a schema `T` takes as the browser sends it. Its JSON Schema `S`, which the contract carries, says the defaults that the
- * type of `T` does not, so both are read together. The path fields `P` are text, as an address gives them: the Worker checks
- * an id against its schema, and answers INVALID_INPUT for one that is not. Fields are listed here, and not in a type with a name,
- * so that an editor and an error show an object.
+ * What a schema `T` takes as the browser sends it. `S` is its JSON Schema, which knows the defaults, and `P` the path
+ * fields, which are text.
  */
 type WireInput<T extends TSchema, S, P extends string = never> = S extends HoldsSchemas
   ? T extends TObject<infer Schemas>
@@ -579,10 +574,7 @@ const NOBODY: Problem = { type: 'about:blank', title: 'Nobody is signed in.', st
 const isTokenRefusal = (error: unknown): boolean =>
   error instanceof ClientError && error.code === 'UNAUTHORIZED';
 
-/**
- * Sends each call of a client with the token the page holds and, when the API refuses that token, once more with
- * another. A write is as safe to send again as a read: Nube refuses a token before the operation runs.
- */
+/** Sends each call with the token the page holds, and once more with another when the API refuses it. */
 const tokenBearer = ({ problems }: Contract, options: ClientOptions) => {
   let renewal: Promise<string | null> | undefined;
   /** Another token than the refused one, if any: the one the page holds by now, or a new one, asked for once. */

@@ -1,8 +1,4 @@
-/**
- * What the fields of a declaration take, as one table: a field's schema checks it, and the schema's `description` ends the
- * sentence that refuses it, `maxBodyBytes takes a whole number of bytes, up to 16 MiB`. The types say the same as someone
- * writes; this is for what reaches a build all the same, through a cast or from JavaScript.
- */
+/** What the fields of a declaration take, as one table. A schema's `description` ends the sentence that refuses it. */
 import { Type } from 'typebox';
 import type { TProperties } from 'typebox';
 

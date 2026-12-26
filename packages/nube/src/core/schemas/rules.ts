@@ -1,7 +1,6 @@
 /**
- * The rules a schema states, read when the application is built. JSON Schema has its readers ignore a keyword they do not
- * know, and TypeBox takes any: `maxLenght: 80` is a limit nobody keeps, `format: 'emial'` admits any text, and a default
- * the schema itself refuses fails every call that leaves the field out.
+ * The rules a schema states, read at build: `maxLenght: 80` or `format: 'emial'` would limit nothing, and nobody
+ * would know.
  */
 import type { TSchema } from 'typebox';
 import { Format } from 'typebox/format';
@@ -12,11 +11,7 @@ import type { JsonSchema } from './bundle';
 import { jsonPointer, schemaIssues } from './issues';
 import { Value, fillDefaults } from './typebox';
 
-/**
- * What a schema may say of any value: the vocabularies of JSON Schema 2020-12 and the earlier keywords its meta-schema keeps
- * (https://json-schema.org/draft/2020-12/schema), that of OpenAPI 3.1 (https://spec.openapis.org/oas/3.1/meta/base), and the
- * mark of a secret.
- */
+/** What a schema may say of any value: JSON Schema 2020-12, OpenAPI 3.1 and the mark of a secret. */
 const OF_ANY = `$id $schema $ref $anchor $dynamicRef $dynamicAnchor $recursiveRef $recursiveAnchor $vocabulary $comment
   $defs definitions type const enum allOf anyOf oneOf not if then else title description default examples deprecated
   readOnly writeOnly example discriminator externalDocs xml secret`;

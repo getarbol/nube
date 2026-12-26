@@ -1,8 +1,4 @@
-/**
- * `@arbol-ai/nube/errors`: error catalogs. `defineErrors` joins the standard errors and an
- * application's own into one catalog whose factories build each failure and whose schema validates every
- * failure an operation returns. `STANDARD_ERRORS` is the framework's own as plain data.
- */
+/** `@arbol-ai/nube/errors`: the standard errors, and a project's own with `defineErrors`. */
 import { Type } from 'typebox';
 import type { Static, TLiteral, TSchema, TObject, TProperties, TUnion } from 'typebox';
 
@@ -411,11 +407,7 @@ const closedData = (definition: ErrorDefinition): ErrorDefinition =>
     ? { ...definition, dataSchema: schemaOf(definition.dataSchema) as TObject<TProperties> }
     : definition;
 
-/**
- * An error catalog from complete definitions, each with its own code and one English message, beside the
- * standard errors; `defineErrors` builds one from localized messages. It throws a TypeError for a name the
- * standard errors or the catalog's members use, a code another error has, and a field that holds something else.
- */
+/** A catalog from complete definitions, each with its code and one message, beside the standard errors. */
 export const catalog = <const D extends Record<string, ErrorDefinition>>(
   domain: WithoutReservedNames<D>,
   standard: StandardDefinitions = STANDARD

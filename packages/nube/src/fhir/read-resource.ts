@@ -219,13 +219,11 @@ const readerWith = (extensionUrl: string) => {
 };
 
 /**
- * What a source says of something, as a resource of FHIR. Name each fact as FHIR does where it has a name, in whatever shape the
- * source has: a text or a coding where a concept goes, one value where a list goes, `value` for `valueQuantity`.
+ * What a source says, as a FHIR resource. Name each fact as FHIR does, in whatever shape the source has.
  *
- * What FHIR has no field for is an extension of its name after `extensionUrl`, so nothing is lost. A required field the source did
- * not say has HL7's `data-absent-reason` in its place.
+ * What FHIR has no field for is an extension of its name. A required field nobody said has `data-absent-reason`.
  *
- * @see [docs/guides/fhir.md](https://github.com/getarbol/nube/blob/main/docs/guides/fhir.md#from-the-words-of-a-source)
+ * @see [docs/guides/fhir.md](https://github.com/getarbol/nube/blob/main/docs/guides/fhir.md#read-what-a-source-says)
  * @example
  * readResource(Encounter, { status: 'finished', class: { code: 'AMB' }, room: '12' }, { extensionUrl: 'https://acme.example/fhir/' });
  */

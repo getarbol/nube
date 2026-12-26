@@ -1,8 +1,7 @@
 /**
- * `@arbol-ai/nube/fhir`: HL7 FHIR R4, the standard of health data, as schemas: every resource, such as `Patient`, `Condition` or
- * `Encounter`, and every datatype, each a schema and a TypeScript type of the same name. A service keeps, takes and answers
- * the same shape. It also holds the rules of a diagnosis in ICD-10 (CIE-10) and ICD-11 (CIE-11), and the
- * documents, insurers and codes of Colombia and of the United States. Like `/schemas`, it needs no Worker runtime.
+ * `@arbol-ai/nube/fhir`: HL7 FHIR R4 as schemas, each with its type; codes, units and diagnoses; and the documents of
+ * Colombia and the United States.
+ * It needs no Worker runtime.
  *
  * @see [docs/guides/fhir.md](https://github.com/getarbol/nube/blob/main/docs/guides/fhir.md)
  */

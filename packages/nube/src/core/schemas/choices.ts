@@ -1,8 +1,4 @@
-/**
- * How a choice is published. TypeBox writes a value out of a few as a list of literals, or as an `enum` without its type, and a
- * choice of objects as `anyOf`. Generators, gateways and models read one `enum` with its type, and `oneOf` with the field that
- * tells the objects apart.
- */
+/** How a choice is published: one `enum` with its type, and `oneOf` with the field that tells its objects apart. */
 import { isRecord } from '../internal/checks';
 import type { JsonSchema } from './bundle';
 
@@ -95,10 +91,7 @@ const discriminatorOf = (choices: readonly unknown[], components: Readonly<Recor
   return undefined;
 };
 
-/**
- * A copy of a document in which every choice of named objects that one field tells apart, such as `type`, is `oneOf` with the
- * `discriminator` that says which: a generated client then has one type for each, and reads the right one.
- */
+/** A copy of a document where each choice of named objects is `oneOf` with its `discriminator`. */
 export const discriminated = (value: unknown, components: Readonly<Record<string, unknown>>): unknown => {
   if (Array.isArray(value)) {
     return value.map((element) => discriminated(element, components));

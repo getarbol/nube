@@ -2,7 +2,7 @@
  * `@arbol-ai/nube/phone`: the phone numbers that another system writes its own way, as the `PhoneNumber` that Nube takes and answers. It
  * needs `libphonenumber-js`, which has the rules of every country, and no Worker runtime.
  *
- * @see [docs/guides/fhir.md](https://github.com/getarbol/nube/blob/main/docs/guides/fhir.md#days-and-phone-numbers)
+ * @see [docs/guides/payers.md](https://github.com/getarbol/nube/blob/main/docs/guides/payers.md#days-and-phone-numbers)
  */
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import type { CountryCode } from 'libphonenumber-js';

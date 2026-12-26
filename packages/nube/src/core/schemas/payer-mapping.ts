@@ -228,11 +228,11 @@ const entriesBy = (entries: readonly Entry[]): EntryOf => {
 };
 
 /**
- * The table of one payer: `payerMapping(Affiliation, { status: 'Estado', validFrom: { title: 'Desde', read: readDay('DD/MM/YYYY') } })`.
+ * The table of one payer: where its portal shows each field.
  *
- * - A word becomes a code, with the word itself beside it: `status` and `payerStatus`. One nobody mapped is `custom`.
- * - A title that is not in the table, or a value that does not fit, is in `customFields` as it came.
- * - A field left blank is named in `blankFields`. Nothing is null.
+ * - A word becomes a code, with the word beside it. One nobody mapped is `custom`.
+ * - A title not in the table, or a value that does not fit, is in `customFields`.
+ * - A field left blank is named in `blankFields`.
  *
  * @see [docs/guides/payers.md](https://github.com/getarbol/nube/blob/main/docs/guides/payers.md)
  */

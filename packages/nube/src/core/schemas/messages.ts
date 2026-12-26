@@ -1,8 +1,6 @@
 /**
- * A conversation and its messages, as every service answers them: a chat with an assistant, a WhatsApp thread or a call. The
- * message is the AI SDK's `UIMessage`, `role` and `parts`, so a page draws it as it is, and beside it are who wrote it and when it
- * was sent, which FHIR's `Communication` and schema.org's `Message` have too. A service adds its own fields with
- * `t.Object({ ...Message.properties, … })`.
+ * A conversation and its messages: a chat, a WhatsApp thread or a call. A message is the AI SDK's `UIMessage`, with
+ * who wrote it and when.
  */
 import { Type } from 'typebox';
 import type { Static, StaticDecode } from 'typebox';

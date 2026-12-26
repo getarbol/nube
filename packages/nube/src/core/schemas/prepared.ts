@@ -1,8 +1,4 @@
-/**
- * A schema in the form TypeBox checks fastest. TypeBox reads a schema again for every value: the names of a closed object
- * become a regular expression each time, each `$id` a URL, and each `$ref` a search of the whole schema. A list of fifty
- * patients pays them thousands of times.
- */
+/** A schema in the form TypeBox checks fastest: names, `$id`s and `$ref`s are resolved once, not for every value. */
 import type { TSchema } from 'typebox';
 
 import { isRecord } from '../internal/checks';

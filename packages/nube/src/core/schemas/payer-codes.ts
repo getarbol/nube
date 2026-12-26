@@ -1,10 +1,8 @@
 /**
- * The codes of what a payer says, one list for every payer: what each code means, and the words by which payers say it. A payer's own
- * table adds only the words that are its alone. Two words that say different things have two codes, however alike they are, and a
- * word that could be either is in none.
+ * The codes of what a payer says, and the words that say each. Two words that say different things have two codes,
+ * and a doubtful word has none.
  *
- * The statuses and types of an affiliation are those of Colombia's register, BDUA (Resolution 762 of 2023, with its codes), and those of an
- * authorization the ones portals show and the answers of X12 278, which Da Vinci PAS uses in the United States.
+ * Those of an affiliation are of Colombia's register, BDUA; those of an authorization, of the portals and of X12 278.
  */
 import { Type } from 'typebox';
 import type { Static, TEnum } from 'typebox';

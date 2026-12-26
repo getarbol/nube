@@ -41,11 +41,10 @@ export interface DocumentParts {
 /** A document as a guide asks for it, such as `AmbulatoryRDA`. */
 export interface DocumentGuide extends DocumentRules {
   /**
-   * The resources of a patient as the document: `AmbulatoryRDA.write({ id, url, composition, resources })`. It writes each resource
-   * as its profile does, puts each in its section, and links them.
+   * Writes the resources of a visit as the document, each in its section: `AmbulatoryRDA.write({ id, url,
+   * composition, resources })`.
    *
-   * A section with nothing says why, and only the clinic knows: that a patient has no allergies is not the same as that nobody
-   * asked. Until `empty` says it, the section is in `missing`.
+   * A section with nothing is in `missing` until `empty` says why.
    */
   readonly write: (parts: DocumentParts) => Written<Bundle>;
 }

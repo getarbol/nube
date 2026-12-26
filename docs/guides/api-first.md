@@ -127,7 +127,7 @@ vp exec nube openapi
 npx @cloudflare/forge generate --input openapi.json --target ts --out sdk
 ```
 
-Forge reads the `date` and `date-time` formats as `Temporal` values, which older browsers lack. Generate again when
+Forge reads the `date` and `date-time` formats as `Temporal` values, as Nube does; older browsers lack them. Generate again when
 `openapi.json` changes, not on every deploy.
 
 A gateway that publishes several services as one API joins their documents: it prefixes each `operationId` with the

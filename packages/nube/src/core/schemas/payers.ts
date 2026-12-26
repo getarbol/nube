@@ -1,11 +1,9 @@
 /**
- * What whoever pays for a person's care says of them: that they are affiliated, and what it authorized. Each is one plain object with
- * the same names for every payer, so what one service answers another reads without asking which payer it is.
+ * What a payer says of a person, with the same names for every payer.
  *
- * - A field that a payer does not show is not there. None is null: `blankFields` names those it shows and leaves blank.
- * - A field with a code of Nube has the payer's own word beside it: `status` and `payerStatus`.
- * - A field is of the object when three payers or more give it. What only one or two say goes in `details`, by its name, and what
- *   nobody has named yet in `customFields`.
+ * - Nothing is null: `blankFields` names what the payer left blank.
+ * - A code has the payer's own word beside it: `status` and `payerStatus`.
+ * - What one or two payers give is in `details`, and what nobody mapped in `customFields`.
  */
 import { Type } from 'typebox';
 import type { StaticDecode } from 'typebox';

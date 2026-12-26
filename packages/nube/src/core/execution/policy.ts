@@ -1,9 +1,6 @@
 /**
- * Access to one resource, such as editing a project: what a token's scopes cannot say. The question and its parts
- * are the same whoever decides: a subject, an action and a resource answer a decision. This module holds what a
- * project states: its resources and who decides, once, in `policy.ts` with `definePolicy`, and the access a route
- * needs, in its contract. What whoever decides is asked is in `policy-provider.ts`, and what execution and a
- * handler ask in `access-check.ts`.
+ * Access to one resource, such as editing a project, which a token's scopes cannot say: a subject, an action and a
+ * resource answer a decision.
  */
 import type { RegisteredEnv } from '../application/handler';
 import { isRecord, refuse, refuseUnknownFields } from '../internal/checks';

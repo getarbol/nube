@@ -33,8 +33,7 @@ export const UpdateNote = t.Partial(CreateNote);
 ```
 
 `id` and `object` come first, from the id kind: `object` is not a column. A column's own limits carry over,
-such as a `varchar`'s `maxLength`. A timestamp column becomes a `Date`, which JSON never carries: declare it
-as `t.String({ format: 'date-time' })` and answer `toISOString()`. The [database guide](database.md) shows
+such as a `varchar`'s `maxLength`. A timestamp column is a [`Timestamp`](#dates). The [database guide](database.md) shows
 the table and the function that turns a row into a `Note`.
 
 Use `CreateNote` directly as `input` or spread `CreateNote.properties` alongside
@@ -121,13 +120,15 @@ The package root and `/schemas` export the values services publish alike, each w
 | `PostalAddress`                  | A postal address, shaped as FHIR `Address`                                        |
 | `Timestamp`                      | An instant in RFC 3339 format, in UTC                                             |
 | `Day`                            | A day, as `YYYY-MM-DD`, with no time and no time zone                             |
+| `dateRange`, `isInDateRange`     | [The `from` and `to` of a list](#dates)                                           |
+| `readDay`, `readTimestamp`       | [A date as another system writes it](payers.md#days-and-phone-numbers)            |
 | `LanguageTag`                    | A BCP 47 language tag                                                             |
 | `TimeZone`                       | An IANA time zone the runtime knows                                               |
 | `Metadata`                       | The caller's own keys and values, as Stripe's                                     |
 | `EmptyInput`                     | The input of an operation that takes none                                         |
-| `Affiliation`, `Authorization`   | Whether a payer covers a person, and [what it authorized](fhir.md#ask-a-payer)    |
+| `Affiliation`, `Authorization`   | Whether a payer covers a person, and [what it authorized](payers.md)              |
 | `PatientSummary`                 | A person as another system names them, in short                                   |
-| `payerMapping`, `readDay`        | [Where one payer shows each field](fhir.md#map-a-payer)                           |
+| `payerMapping`                   | [Where one payer shows each field](payers.md#map-a-payer)                         |
 | `DocumentType`, `DocumentNumber` | An identity document of Colombia or the United States                             |
 | `Conversation`, `Message`        | A chat, a thread or a call, and [what is said in it](#conversations-and-messages) |
 | `Attachment`                     | The output of an HTTP operation that answers with a file                          |
@@ -135,6 +136,33 @@ The package root and `/schemas` export the values services publish alike, each w
 A resource's own id is an id kind from `defineId`, never `Uuid`: see [Prefixed ids](ids.md). A patient, a diagnosis and
 everything else of a chart come from `/fhir`: see [Publish health data](fhir.md). What has no schema here is yours to declare, with the
 [names](../../.agents/skills/nube/references/conventions.md#one-name-for-each-thing) that the standards already gave its fields.
+
+### Dates
+
+A date is text in JSON and [`Temporal`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal) in your code. Nube turns one into the other:
+
+```ts
+input: { day: Day, remindAt: Timestamp },
+output: Visit,
+handler: ({ input }) => ({
+  day: input.day.add({ days: 7 }), //      Temporal.PlainDate → "2026-12-27"
+  createdAt: Temporal.Now.instant(), //    Temporal.Instant → "2026-12-20T15:00:00.123Z"
+}),
+```
+
+| You have                       | Write                                         |
+| ------------------------------ | --------------------------------------------- |
+| A `Date` of a database or SDK  | `row.createdAt.toTemporalInstant()`           |
+| A library that asks for `Date` | `new Date(instant.epochMilliseconds)`         |
+| A day in a time zone           | `Temporal.Now.plainDateISO('America/Bogota')` |
+| `from` and `to` in a list      | `ListQuery(VisitId, dateRange(Day))`          |
+
+Workers have it since the compatibility date `2026-12-01`. For an earlier one, Nube adds the flag.
+
+### One schema in every service
+
+A schema with a `$id` is one component of the OpenAPI document, and only those an operation uses are in it. A shared schema of Nube is the same component,
+word for word, in every service: a document that joins several can keep one `Patient`. What one field adds, such as its own description, goes beside the `$ref`.
 
 `Nullable(schema)` also admits `null`, for a field that is always answered and may hold nothing. The schema's description is
 the field's.

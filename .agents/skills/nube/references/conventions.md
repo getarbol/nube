@@ -139,7 +139,8 @@ outlasts the wait. A route with no `output` answers `{}`.
 - Search text is `q`, with a `maxLength`. A filter is a flat field named after what it compares:
   `status=open`, `ownerId=user_…`. Give each a description and its limits.
 - A window of time is `from` and `to`. Instants include `from` and leave out `to`; days include both. A filter on another
-  instant is `<event>After`, at it or later, and `<event>Before`: `createdAfter`, `createdBefore`.
+  instant is `<event>After`, at it or later, and `<event>Before`: `createdAfter`, `createdBefore`. Write it with `...dateRange(Day)`,
+  and a field of the resource with its own schema: `status: t.Optional(Encounter.properties.status)`.
 - A lookup by sensitive data, such as a patient's document, is a GET too, with the field in the query and never in the path:
   mark it `secret: true`. Nube keeps query strings out of the Worker's logs (`redactQueryString`), so leave that on. It is a POST with
   `effect: 'read'` only when its input does not fit in a URL, such as nested objects or a long list.
@@ -167,7 +168,7 @@ outlasts the wait. A route with no `output` answers `{}`.
   `t.Object({ id: NoteId.schema, object: NoteId.object, … }, { $id: 'Note' })`.
 - A delete answers what it deleted, `output: Deleted(NoteId)`, named `DeletedNote`:
   `{ id: 'note_…', object: 'note', deleted: true }`.
-- Times are RFC 3339 strings named `<event>At` (`createdAt`, `archivedAt`), not Unix seconds.
+- Times are `Timestamp`, named `<event>At` (`createdAt`, `archivedAt`), and days `Day`: text in JSON, `Temporal` in code. Never a `Date`, nor Unix seconds.
 - Every output is a named, strict projection. Never spread a database row or a provider response
   into it. Mark credentials `secret: true` and keep them out of outputs.
 

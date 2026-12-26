@@ -1,6 +1,6 @@
 /**
- * The code systems of health data: how each writes a code, and the address HL7 gives it. The lists of codes change on their own
- * dates and live in the service's database, so a code here is well written, not known to exist.
+ * The code systems of health data: how each writes a code, and its address. The lists of codes live in the service's
+ * database.
  */
 import { Type } from 'typebox';
 import type { Static, TLiteral, TObject, TOptional, TString } from 'typebox';

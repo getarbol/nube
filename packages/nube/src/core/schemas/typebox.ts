@@ -1,8 +1,6 @@
 /**
- * TypeBox's `Value`, as Nube runs it: every module that checks, defaults or decodes a value imports it from
- * here, so TypeBox is configured before its first check. Validation is interpreted, never generated as code at
- * runtime, which Workers refuse and Nube never does; the formats Nube has always checked keep their RFC validators; and
- * a format reads at most 8 KiB of text.
+ * TypeBox's `Value`, configured before its first check: interpreted, since Workers refuse generated code, and with
+ * Nube's formats.
  */
 import { fullFormats } from 'ajv-formats/dist/formats.js';
 import { Type } from 'typebox';
@@ -41,10 +39,7 @@ for (const [name, check] of Format.Entries()) {
 
 /** Each schema as `Value.Default` takes it, copied once. */
 const fillable = new WeakMap<object, unknown>();
-/**
- * A schema as `Value.Default` takes it. Of a map it fills in only a value that has a default itself, not the fields of one, so
- * a map is here an object whose every key holds that value. Where other keys are open, it throws at the boolean that says so.
- */
+/** A schema as `Value.Default` takes it, where a map is an object whose every key holds its value. */
 const toFill = (schema: unknown): unknown => {
   if (!isRecord(schema)) {
     return schema;

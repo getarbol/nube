@@ -62,10 +62,7 @@ const changedSchemas = (
   return Array.isArray(held) ? after.map(([, schema]) => schema) : Object.fromEntries(after);
 };
 
-/**
- * The keywords of a node below which `change` changed a schema, each with what it now holds. `change` takes every schema
- * directly below the node, the keyword that holds it and its name there; one it answers as it was stays as it is.
- */
+/** The keywords of a node below which `change` changed a schema, each with what it now holds. */
 export const schemasIn = (
   node: JsonSchema,
   change: (schema: unknown, keyword: string, name?: string) => unknown
@@ -130,9 +127,8 @@ const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
 };
 
 /**
- * Visits a standalone schema and every schema below it once, in the order it declares them, with the path a
- * fault names it by: `input.filters[]` for each item or value of `filters`, `input.kind (choice 2)` for a
- * union's second member, `input.pair[0]` for a tuple's first position. `parent` is the schema that holds it.
+ * Visits a schema and each one below it once, with the path a fault names it by: `input.filters[]`, `input.kind
+ * (choice 2)`.
  */
 export const walkSchema = (
   listing: unknown,
@@ -157,9 +153,8 @@ export const walkSchema = (
 };
 
 /**
- * A map as the standard writes one: what each key holds in `additionalProperties`, and the pattern of its keys, when they
- * have one, in `propertyNames`. TypeBox writes both in `patternProperties`, which several generators and hosts do not read:
- * they take the map for an object of anything, or of nothing.
+ * A map as the standard writes one, `additionalProperties` and `propertyNames`. TypeBox's `patternProperties` are
+ * read by few tools.
  */
 const standardMap = (node: JsonSchema): JsonSchema => {
   const { patternProperties: _patterns, additionalProperties, ...rest } = node;
@@ -195,9 +190,8 @@ type Published = Readonly<Record<'schema' | 'names', Map<object, unknown>>> & {
 };
 
 /**
- * A copy of a schema or a document as its readers get it: without the `secret` keyword, and each map, tuple and list of values as
- * the standard writes one. `named` is whether the keys are the names of schemas, one of which may be `secret`. An object used in several places
- * is copied once and shared, as it was: a FHIR resource holds the same few types hundreds of times.
+ * A copy as its readers get it: without `secret`, and each map, tuple and list of values as the standard writes one.
+ * `named` is whether the keys are names of schemas.
  */
 const published = (
   node: unknown,
@@ -583,9 +577,8 @@ const inlineLength = ({ values, components }: ReturnType<typeof bundleSchemas>):
 };
 
 /**
- * A self-contained schema for a reader with no components, such as an MCP tool listing: no `$id` left, each
- * named definition written where it is used, and the ones a `$ref` names bundled once under `$defs`. One that would be long
- * that way, such as a FHIR resource, has every named definition there, each once.
+ * A schema for a reader with no components, such as an MCP tool: definitions where they are used, or once under
+ * `$defs` when long.
  */
 export const standaloneSchema = (value: unknown): unknown => {
   const named = bundleSchemas([value]);

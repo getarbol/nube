@@ -33,14 +33,13 @@ before a handler could: `NOT_FOUND`, `HTTP_METHOD_NOT_ALLOWED`, `UNAUTHORIZED`, 
 `errors.ts` names them with `defineErrors`, by a code in capitals such as `NOTE_LOCKED`. A field it does not know, or one that
 holds something else, stops the build:
 
-| Field        | Takes                                                                                                |
-| ------------ | ---------------------------------------------------------------------------------------------------- |
-| `status`     | The HTTP status of a failure, one of 4xx or 5xx that HTTP registers: `404`, `409`                    |
-| `message`    | A sentence for people, or `{ en, … }` with the same one in each language; a call answers `en`        |
-| `retryable`  | `true` when the same request may succeed later                                                       |
-| `retryAfter` | The seconds a client waits before it tries again                                                     |
-| `dataSchema` | The fields of its data, `{ minutes: t.Integer() }`, which `errors.NOTE_LOCKED({ minutes: 5 })` fills |
-| `publicData` | `true` to answer that data over HTTP too                                                             |
+| Field        | Takes                                                                                                      |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `status`     | The HTTP status of a failure, one of 4xx or 5xx that HTTP registers: `404`, `409`                          |
+| `message`    | A sentence for people, or `{ en, … }` with the same one in each language; a call answers `en`              |
+| `retryable`  | `true` when the same request may succeed later                                                             |
+| `retryAfter` | The seconds a client waits before it tries again                                                           |
+| `dataSchema` | What the caller gets with it, `{ minutes: t.Integer() }`, which `errors.NOTE_LOCKED({ minutes: 5 })` fills |
 
 ## Show them to people
 
@@ -97,19 +96,18 @@ Say where and what was expected, never the value that was sent.
 A correction with an empty `pointer` is about no field that Nube could name. `NOT_IN_ORGANIZATION` is one: the person or the group
 that [`access.grant`](../guides/access.md#let-people-share) was to give a role is not of the caller's organization.
 
-HTTP answers no other data of an error, which an MCP tool does carry, unless the error says `publicData: true`. Its problem then
-carries `data`, as
-`dataSchema` declares it in the OpenAPI document, and `ClientError.data` reads it. Use it when the caller needs more than the code
-to go on, such as the choices it can still take:
+The rest of a `dataSchema` is the problem's `data`, over HTTP and in a tool alike, declared in the OpenAPI document and read by
+`ClientError.data`:
 
 ```ts
 SLOT_TAKEN: {
   status: 409,
   message: 'Somebody took that time.',
-  dataSchema: { next: t.Array(t.String({ format: 'date-time' }), { maxItems: 5 }) },
-  publicData: true,
+  dataSchema: { next: t.Array(Timestamp, { maxItems: 5 }) },
 },
 ```
+
+What you declare is what goes out. Leave out what the caller must not see and log it: a field marked `secret: true` stops the build.
 
 ## Identity and access
 

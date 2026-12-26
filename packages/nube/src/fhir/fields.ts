@@ -1,7 +1,4 @@
-/**
- * The primitive types of FHIR R4 and the ways a field holds a value: one or a list, of a closed list of codes, or of the
- * type it is in. The generated modules of `r4/` say with these what HL7's definitions say.
- */
+/** The primitive types of FHIR R4, and how a field holds one value, a list or a code of a closed list. */
 import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
 import { Memory } from 'typebox/system';
@@ -110,9 +107,8 @@ interface Coded {
 type Codes = Readonly<Record<string, readonly string[]>>;
 
 /**
- * A `Coding` or a `CodeableConcept` whose list of codes FHIR closes: the value, or one of its codings, is of the list, so a
- * concept that has a text alone is refused. A coding with no system is read as one of the list, since the examples Colombia
- * publishes of its health record (RDA) leave it out.
+ * A concept whose list of codes FHIR closes: one of its codings is of the list. One with no system counts, as
+ * Colombia's examples leave it out.
  */
 export const bound = (schema: TSchema, codes: Codes): TSchema =>
   Type.Refine(

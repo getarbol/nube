@@ -1,7 +1,4 @@
-/**
- * JSON Schema as Nube reads it: the keywords TypeBox leaves out of its types, the type a schema decodes to and the
- * pointer an issue names its value by. Types and plain text alone, so a browser loads no validator for it.
- */
+/** JSON Schema as Nube reads it. Types and plain text alone, so a browser loads no validator for it. */
 import type { TSchema } from 'typebox';
 
 export type { StaticDecode } from 'typebox';

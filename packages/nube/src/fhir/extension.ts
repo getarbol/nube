@@ -1,7 +1,4 @@
-/**
- * `Extension`, how FHIR says what it has no field for, and `Element`, where a primitive value has its own. Every element of
- * every resource takes them, so what they publish is short: the names and the types of a value are a rule of the schema.
- */
+/** `Extension`, how FHIR says what it has no field for, and `Element`, where a primitive value has its own. */
 import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
 
@@ -60,11 +57,7 @@ const hasOneValue = (extension: object): boolean => {
 
 /** Something FHIR has no field for: the URL that says what it is, and either its value or extensions of its own. */
 export type Extension = ExtensionType;
-/**
- * Something FHIR has no field for: the URL that says what it is, and either its value, in the field of its type, or extensions of
- * its own. A value of a primitive type, such as `valueDate`, is checked as that type. One of any other, such as `valueCoding`, is
- * checked to be an object: the schema of its own type says the rest.
- */
+/** What FHIR has no field for: its `url`, and either a value in the field of its type or extensions of its own. */
 export const Extension: FhirSchema<Extension> = named(
   Type.Refine(
     Type.Object(

@@ -1,6 +1,5 @@
 /**
- * What a caller sends against what a handler receives: a field with a default may be left out, and a codec's field is
- * sent as its source. TypeBox's own `Type.Codec` and `Type.Refine` decode and refine; Nube adds only the default's type.
+ * What a caller sends against what a handler receives: a default may be left out, and a codec is sent as its source.
  */
 import type { Static, TArray, TCodec, TObject, TOptional, TProperties, TSchema, TUnion } from 'typebox';
 import { Memory } from 'typebox/system';

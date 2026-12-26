@@ -1,8 +1,6 @@
 /**
- * Prefixed, time-ordered ids in the TypeID format (https://github.com/jetify-com/typeid, version 0.3.0): a
- * lowercase prefix that names the kind, `_`, and 26 base32 characters that encode a UUIDv7, such as
- * `note_01jfw8c3zqe5s9t0hbg2mz8x4k`. The prefix tells a reader and a log what an id points at, ids sort by
- * when they were created, and each converts to the UUID it encodes for a Postgres `uuid` column.
+ * Ids in the TypeID format (https://github.com/jetify-com/typeid, 0.3.0): a prefix, `_` and a UUIDv7 in base32. They
+ * sort by when they were made.
  */
 import { Type } from 'typebox';
 import type { TLiteral, TUnsafe } from 'typebox';

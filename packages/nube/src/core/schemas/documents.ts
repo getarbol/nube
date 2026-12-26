@@ -1,6 +1,6 @@
 /**
- * The types of an identity document in Colombia and in the United States, by the codes that each country's own standard gives them. No
- * code of one is a code of the other, so a type says its country too.
+ * The identity documents of Colombia and the United States, by the codes of each country's own standard. None is in
+ * both.
  */
 import { Type } from 'typebox';
 import type { Static, TEnum } from 'typebox';

@@ -1,8 +1,4 @@
-/**
- * A resource as an implementation guide asks for it: Colombia's RDA, US Core or the International Patient Summary. A guide is data,
- * written by scripts/generate-guides.ts, and this applies it. It writes what the guide fixes, leaves out what the guide has no place
- * for, and says what is still missing. It never makes up what nobody said.
- */
+/** Writes a resource as a guide asks for it. A guide is data, of scripts/generate-guides.ts. Nothing is made up. */
 import type { Composition, Observation, Resource as AnyResource } from '../r4/index';
 import type { ResourceType } from '../resource';
 
@@ -74,9 +70,8 @@ export interface Written<R extends AnyResource> {
   /** The resource as the guide asks for it, but for what is missing. A document is a `Bundle`: send it when `missing` is empty. */
   resource: R;
   /**
-   * What the guide asks for and nobody said: `Patient.birthDate`, or `Patient.address:HomeAddress`. In a document it says which resource
-   * too, `Patient/0198….birthDate`, or which section, `Composition.section:sectionAllergies`. Also a value that the guide does not
-   * take and without which the resource means another thing, such as the `clinicalStatus` of a condition that is over.
+   * What the guide asks for and nobody said, or said in a way it does not take: `Patient.birthDate`,
+   * `Composition.section:sectionAllergies`.
    */
   missing: string[];
   /** What was said and the guide has no place for: `Patient.telecom`, or a whole resource of a document. It is not in the answer. */
@@ -84,15 +79,7 @@ export interface Written<R extends AnyResource> {
 }
 /** A resource as a guide asks for it, such as `PatientRDA`. Each guide has its own entry: `@arbol-ai/nube/fhir/colombia`. */
 export interface Profile<R extends AnyResource = AnyResource> extends ProfileRules<R> {
-  /**
-   * A resource as the guide asks for it: `PatientRDA.write(patient)`.
-   *
-   * - What the guide fixes is written: its address in `meta.profile`, and its codes, names and titles.
-   * - What the guide has no place for is not in the answer, and `leftOut` says it. Neither is an extension of your own.
-   * - What the guide asks for and the resource does not say is in `missing`. Nothing is made up.
-   *
-   * The resource given is not changed.
-   */
+  /** The resource as the guide asks for it: `PatientRDA.write(patient)`. The one given is not changed. */
   readonly write: (resource: R) => Written<R>;
 }
 
@@ -365,10 +352,7 @@ const writerOf = ({ missing, leftOut, changed }: Report) => {
     }
     return written;
   };
-  /**
-   * An element that nobody said: what the guide fixes for it, when it leaves one value alone. What changes the meaning of the rest, such as
-   * the status of a prescription, is for the service to say.
-   */
+  /** An element that nobody said: what the guide fixes for it, unless it changes the meaning of the rest. */
   const writeUnsaid = (rule: ElementRule, path: string): unknown => {
     const only = rule.min && !rule.list && !rule.modifies ? fixedValue(rule) : undefined;
     if (rule.min && !rule.list && only === undefined) {

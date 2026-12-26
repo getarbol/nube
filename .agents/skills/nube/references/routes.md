@@ -46,11 +46,11 @@ shape. Never write a second shape for one of them, nor for a country: `PatientRD
 [names](conventions.md#one-name-for-each-thing) that FHIR gives its fields, and those of schema.org where FHIR has none. What a payer's portal says of a person is
 no FHIR: answer `Affiliation` or `List(Authorization)`, from the root, with the table of `payerMapping`: each field by the title it has in the portal. `status` is a code and
 `payerStatus` the payer's word; two words that say different things never share a code. Nothing is `null`: `blankFields` names what the portal leaves blank. A word nobody mapped is `custom` and a field nobody named
-goes in `customFields`: name them in the table, never in another field. Read days with `readDay` and phone numbers with `readPhone`. A code of the payer's own is `payerServiceCode`; never derive `serviceCode` from it.
+goes in `customFields`: name them in the table, never in another field. Read days with `readDay`, phone numbers with `readPhone`, results with `readObservedValue`, and codes with `Cups.read`; an amount is `quantity(95, 'mg/dL')`. A code of the payer's own is `payerServiceCode`; never derive `serviceCode` from it.
 
 For Drizzle, take column schemas from `createSelectSchema(notes, { title: (title) => t.String({ ...title, description }) })`
 of `drizzle-orm/typebox` and build `Note` with `t.Object({ id: NoteId.schema, object: NoteId.object, … }, { $id: 'Note' })`.
-Declare a timestamp as `t.String({ format: 'date-time' })` and answer `toISOString()`: the integration reads it as a `Date`.
+Declare a timestamp as `Timestamp` and a day as `Day`: text in JSON, `Temporal` in code. Answer a column with `row.createdAt.toTemporalInstant()`.
 Derive input with `t.Pick`, `t.Omit` and `t.Partial`. Never spread a database row into a response, and read a JSON column with
 `readSchema`, which drops the fields its schema does not name: one left there by an older version fails the answer.
 For lists use `ListQuery`, `List` and `listRange` with `listOf` (or `sliceList` in memory); the
