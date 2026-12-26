@@ -246,6 +246,11 @@ In the Dashboard, under **Connect**, **Configuration**:
    names, and WorkOS [answers `invalid_scope`](https://workos.com/docs/authkit/connect/token-claims#default-scopes-for-dynamically-registered-clients)
    to one that asks for any other.
 
+With a [server of your own](mcp.md#sign-in-through-a-server-of-your-own) that registers the clients, leave step 1 off. Step 2 is one
+line for every service below a domain of yours: WorkOS takes a
+[wildcard](https://workos.com/docs/authkit/mcp#use-wildcard-resource-indicators), `https://*.example.com/mcp`. For step 3, give each
+scope to the applications you approved.
+
 Then read what a client finds, first at the service and then at WorkOS:
 
 ```sh

@@ -452,7 +452,9 @@ The Worker publishes RFC 9728 protected-resource metadata, which names `authoriz
 [issuer]`. Without an issuer the key is omitted.
 
 - `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp` describe the
-  resource `<origin>/mcp` and the scopes of the public operations.
+  resource `<origin>/mcp` and the scopes of its tools: a client asks for all of them, so a person is never asked for
+  one that no tool uses. `mcp.authorizationServer` names
+  [another place to sign in](mcp.md#sign-in-through-a-server-of-your-own) here alone.
 - The API is a protected resource of its own. With a
   base path, `/api` by default, `/.well-known/oauth-protected-resource/api` publishes `<origin>/api`
   as its resource, the same authorization server and the scopes of the HTTP operations, and a 401 or

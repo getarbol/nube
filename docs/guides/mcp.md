@@ -208,7 +208,7 @@ or a machine's token needs neither: it calls [a Preview](staging.md#call-it) as 
 The Worker holds no client secret: it verifies each token against the issuer's published keys, and a caller
 sees only the tools its scopes, actor kind and credential admit. A missing or refused token receives a Bearer challenge
 that names `/.well-known/oauth-protected-resource`, where the client finds the authorization server and the
-scopes of the public operations ([OAuth discovery](authentication-and-scopes.md#oauth-discovery)).
+scopes of the tools ([OAuth discovery](authentication-and-scopes.md#oauth-discovery)).
 [Let MCP clients connect](identity-providers.md#let-mcp-clients-connect) lists what the provider must support:
 PKCE, the `/mcp` audience, client registration and consent.
 
@@ -222,6 +222,22 @@ default or `icon` in `nube.config.ts`, is also the MCP server's own `icons`.
 The generated project enables the transport for authenticated callers. Each operation
 enforces its own scopes. When composing a Worker directly, `mcp({ scope })` can require
 a separate transport scope, `<namespace>:mcp:use` unless `scope: false` is set.
+
+### Sign in through a server of your own
+
+A client that only knows the address of a service needs a client id, and gets it by registering with the authorization
+server. When the issuer registers nobody, put a server in front of it that gives each client you approve its id and sends
+the person on to the issuer. Every service names it with one line:
+
+```ts
+// nube.config.ts
+tokens: { issuer: 'https://auth.example.com' },
+mcp: { authorizationServer: 'https://mcp.example.com' },
+```
+
+- The issuer still signs the token, and Nube verifies it as before: that server changes where a person signs in, never who enters.
+- The token names this service, `<origin>/mcp`, so the issuer has to know that address too.
+- The metadata of the HTTP API keeps naming the issuer.
 
 ## Answer a task
 

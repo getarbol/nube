@@ -173,6 +173,13 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
     skillsBucket?: string;
     /** The name of a tool that reads the skills, `'read_skill'`, for clients that import only tools. None without it. */
     skillTool?: string;
+    /**
+     * Where an MCP client registers and signs a person in, `'https://mcp.example.com'`, when it is a server in front of
+     * `tokens.issuer`, which still signs the tokens. The HTTP API keeps naming the issuer.
+     *
+     * @default tokens.issuer
+     */
+    authorizationServer?: string;
   };
   /** How usage reaches the billing provider. */
   meter?: {

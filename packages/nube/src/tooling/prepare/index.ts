@@ -58,8 +58,11 @@ export interface ProjectOptions {
     tokens: Omit<TokenPolicy, keyof AuthOptions>;
     /** The rate limiting binding's name, which the generated application checks against `Env`. */
     rateLimit?: { binding: string; retryAfter?: number };
-    /** The skills beside those of `mcp/`: the binding of their bucket, checked against `Env` too, and their tool. */
-    mcp?: { skillsBucket?: string; skillTool?: string };
+    /**
+     * The skills beside those of `mcp/`: the binding of their bucket, checked against `Env` too, and their tool. And
+     * where a client signs a person in.
+     */
+    mcp?: { skillsBucket?: string; skillTool?: string; authorizationServer?: string };
     /**
      * The Queue the meter delivers through, `meter: { queue: true }` in `nube.config.ts`: its binding, which Nube
      * declares, and its name, which this Worker consumes. `meter.ts` states the rest.

@@ -184,6 +184,18 @@ const metadataDocument = (metadata: object): Response =>
 
 /** Whether an operation has an HTTP route. */
 const servesOverHttp = (op: OperationShape) => Boolean(op.http);
+/** Whether an operation is an MCP tool. */
+const isTool = (op: OperationShape) => Boolean(op.mcp);
+
+/** What the metadata of a protected resource says besides its address. */
+interface DescribedResource {
+  /** Whether the resource serves an operation, whose scopes a client then asks for. */
+  served: (op: OperationShape) => boolean;
+  /** Where a client signs a person in, when the application says it. */
+  server: string | undefined;
+  /** The scopes a client asks for besides those of the operations. */
+  extra?: readonly string[];
+}
 
 /** The OpenAPI document's native paths, by the format each serves. */
 const OPENAPI_FORMATS: Readonly<Record<string, 'json' | 'yaml'>> = {
@@ -215,9 +227,6 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
   /** The OpenAPI document's URL at an origin, which protected-resource metadata names when it publishes one. */
   const resourceDocumentation = (origin: string) =>
     publishesOpenApi ? { resource_documentation: `${origin}${paths.mount('/openapi.json')}` } : {};
-  const authorizationServers = manifest.tokens.issuer
-    ? { authorization_servers: [manifest.tokens.issuer] }
-    : {};
   const cardPath =
     mcpTransport && options.discovery?.serverCard !== false
       ? `${mcpTransport.path === '/' ? '' : mcpTransport.path}/server-card`
@@ -263,16 +272,14 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
     const text = format === 'json' ? JSON.stringify(contract(origin)) : yamlText(contract(origin));
     return keepLatest(texts, CONTRACT_TEXTS_KEPT, key, text);
   };
-  /** RFC 9728 metadata of one resource at an origin: the scopes of the operations it serves, the transports' and the issuer's. */
-  const metadata = (
-    origin: string,
-    resource: string,
-    served: (op: OperationShape) => boolean,
-    extra: string[]
-  ) => ({
+  /**
+   * RFC 9728 metadata of one resource at an origin: where a client signs a person in, and the scopes of the operations it
+   * serves, the transports' and the issuer's.
+   */
+  const metadata = (origin: string, resource: string, { served, server, extra = [] }: DescribedResource) => ({
     resource,
     resource_name: manifest.title,
-    ...authorizationServers,
+    ...(server ? { authorization_servers: [server] } : {}),
     bearer_methods_supported: ['header'],
     scopes_supported: [
       ...new Set([
@@ -303,6 +310,11 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
 
   /** Whether a caller reaches an operation over HTTP or, with an MCP server, as a tool. */
   const isServed = (op: OperationShape) => Boolean(op.http || (op.mcp && mcpTransport));
+  /**
+   * What the resource at `/mcp` serves. Beside an API with a resource of its own it is the tools alone, so a client
+   * never asks a person for a permission that no tool uses.
+   */
+  const servesAtMcp = mcpTransport && paths.restMetadata !== null ? isTool : isServed;
 
   /** The metadata of the protected resource (RFC 9728) `path` describes, or null when it describes none. */
   const resourceAt = (path: string, env: E, origin: string): Response | Failure | null => {
@@ -319,12 +331,17 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
     if (manifest.tokens.resources !== undefined) {
       return standardErrors.notFound.create();
     }
+    const { issuer } = manifest.tokens;
     if (describesRest) {
-      const rest = metadata(origin, `${origin}${paths.base}`, servesOverHttp, []);
+      const rest = metadata(origin, `${origin}${paths.base}`, { served: servesOverHttp, server: issuer });
       return metadataDocument(rest);
     }
-    const mcpResource = mcpAudience(manifest.tokens, origin);
-    return metadataDocument(metadata(origin, mcpResource, isServed, transportScopes));
+    const tools = metadata(origin, mcpAudience(manifest.tokens, origin), {
+      served: servesAtMcp,
+      server: manifest.mcp?.authorizationServer ?? issuer,
+      extra: transportScopes,
+    });
+    return metadataDocument(tools);
   };
 
   /** `path` below the base path: discovery answers at the origin's root and keeps its own. */

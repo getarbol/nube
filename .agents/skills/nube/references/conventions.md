@@ -19,7 +19,7 @@ path and method: keep the derived name unless an existing contract fixes another
 Methods are `get`, `post`, `put`, `patch` and `delete`. One method and path has one file.
 A route is published in OpenAPI only when it says `openapi: true`, as it is an MCP tool only when it
 says `mcp: '<name>'`. Leave `openapi` off to keep a route, such as a staff-only one, unpublished: it is
-still served, scope-checked, in the generated client and in `scopes_supported`. Publishing is not
+still served, scope-checked, in the generated client and in the API's `scopes_supported`. Publishing is not
 authorization: the scope is, whether the route is listed or not.
 
 ## Names
