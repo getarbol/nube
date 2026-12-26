@@ -10,7 +10,7 @@ import type {
 } from '../r4/index';
 import type { ResourceType } from '../resource';
 import { agreementWith, profiled, sliceFor, slicesOf, translatorTo } from './profile';
-import type { DocumentGuide, ElementRule, Profile } from './profile';
+import type { DocumentRules, ElementRule, ProfileRules, Written } from './profile';
 
 /** Why a section has nothing, by the codes of HL7: what a clinic says, and never what Nube supposes. */
 export type EmptyReason = 'nilknown' | 'notasked' | 'withheld' | 'unavailable' | 'notstarted' | 'closed';
@@ -23,7 +23,7 @@ const EMPTY_REASONS: Record<EmptyReason, string> = {
   closed: 'Closed',
 };
 
-/** What `toDocument` writes a document of. */
+/** What a document is written of. */
 export interface DocumentParts {
   /** The id of the document, a UUID of yours: the same document has the same one. */
   id: string;
@@ -38,14 +38,16 @@ export interface DocumentParts {
   /** When it was put together. By default, now. */
   timestamp?: string;
 }
-/** What `toDocument` answers. */
-export interface DocumentWritten {
-  /** The document, a `Bundle` whose first resource is its `Composition`. Send it when `missing` is empty. */
-  document: Bundle;
-  /** What the guide asks for and nobody said: `Patient/0198….birthDate`, or `Composition.section:sectionAllergies`. */
-  missing: string[];
-  /** What was said and the guide has no place for: a field, or a whole resource, such as `Observation/0198…`. */
-  leftOut: string[];
+/** A document as a guide asks for it, such as `AmbulatoryRDA`. */
+export interface DocumentGuide extends DocumentRules {
+  /**
+   * The resources of a patient as the document: `AmbulatoryRDA.write({ id, url, composition, resources })`. It writes each resource
+   * as its profile does, puts each in its section, and links them.
+   *
+   * A section with nothing says why, and only the clinic knows: that a patient has no allergies is not the same as that nobody
+   * asked. Until `empty` says it, the section is in `missing`.
+   */
+  readonly write: (parts: DocumentParts) => Written<Bundle>;
 }
 
 /** A resource in the document, with the name of the profile it was written by. */
@@ -59,11 +61,11 @@ const addressOf = ({ resourceType, id = '' }: AnyResource): string => `${resourc
 
 /** The profiles by which a guide may write a resource: the one it names in `meta.profile`, or those it says most of. */
 const profilesFor = (
-  { profiles, closed }: DocumentGuide,
+  { profiles, closed }: DocumentRules,
   resource: AnyResource
-): (Profile | ResourceType)[] => {
+): (ProfileRules | ResourceType)[] => {
   const candidates = profiles
-    .filter((held): held is Profile => typeof held !== 'string')
+    .filter((held): held is ProfileRules => typeof held !== 'string')
     .filter(({ resourceType }) => resourceType === resource.resourceType);
   const said = resource.meta?.profile?.map((address) => address.split('|')[0]);
   const named = candidates.filter(({ url }) => said?.includes(url));
@@ -123,7 +125,7 @@ const isOver = (resource: AnyResource): boolean =>
 
 /** The section a resource goes in, or `undefined` when several take it and only the clinic knows which. */
 const sectionOf = (
-  guide: DocumentGuide,
+  guide: DocumentRules,
   slices: Sections,
   { profile, resource }: Page
 ): string | undefined => {
@@ -161,7 +163,7 @@ const sectionWith = (
 
 /** The sections of a document: those the clinic chose, and each other resource in the one that takes it. */
 const sectionsOf = (
-  guide: DocumentGuide,
+  guide: DocumentRules,
   { composition, empty = {} }: DocumentParts,
   pages: readonly Page[]
 ): CompositionSection[] => {
@@ -197,7 +199,7 @@ const emptyReasonOf = (reason: EmptyReason): CodeableConcept => ({
 
 /** The references a guide asks a document for and the clinic did not say, when one resource alone can be there. */
 const onlyReferences = (
-  { composition: { parts } }: DocumentGuide,
+  { composition: { parts } }: DocumentRules,
   said: DocumentParts['composition'],
   pages: readonly Page[]
 ): Record<string, Reference | Reference[]> =>
@@ -229,7 +231,7 @@ const reachedFrom = (composition: AnyResource, pages: readonly Page[]): Set<stri
 
 /** Each resource as the guide writes it. One that would mean another thing without what the guide does not take is left out whole. */
 const pagesOf = (
-  guide: DocumentGuide,
+  guide: DocumentRules,
   resources: readonly AnyResource[]
 ): { pages: Page[]; missing: string[]; leftOut: string[] } => {
   const missing: string[] = [];
@@ -259,22 +261,7 @@ const pagesOf = (
   return { pages, missing, leftOut };
 };
 
-/**
- * The resources of a patient as the document a guide asks for: `toDocument(AmbulatoryRDA, { id, url, composition, resources })`, with
- * `AmbulatoryRDA` of `@arbol-ai/nube/fhir/colombia`. It writes each resource as `toProfile` does, puts each in its section, and links
- * them.
- *
- * A section with nothing says why, and only the clinic knows: that a patient has no allergies is not the same as that nobody asked.
- * Until `empty` says it, the section is in `missing`.
- *
- * @see [docs/guides/interoperability.md](https://github.com/getarbol/nube/blob/main/docs/guides/interoperability.md)
- */
-export const toDocument = (
-  /** The document, such as `AmbulatoryRDA`. */
-  guide: DocumentGuide,
-  /** What it is written of. */
-  parts: DocumentParts
-): DocumentWritten => {
+const writeDocument = (guide: DocumentRules, parts: DocumentParts): Written<Bundle> => {
   const { id, url, composition, resources, timestamp = new Date().toISOString() } = parts;
   const { pages, missing, leftOut } = pagesOf(guide, resources);
   const heading = { ...onlyReferences(guide, composition, pages), ...composition };
@@ -295,7 +282,7 @@ export const toDocument = (
   ];
   const system = guide.identifierSystem;
   return {
-    document: {
+    resource: {
       resourceType: 'Bundle',
       id,
       identifier: { system: system ?? 'urn:ietf:rfc:3986', value: system ? id : `urn:uuid:${id}` },
@@ -320,3 +307,13 @@ export const toDocument = (
     ],
   };
 };
+
+/**
+ * A document as a guide asks for it, out of its rules. The guides that Nube has are made of it, and so is one of your own.
+ *
+ * @see [docs/guides/interoperability.md](https://github.com/getarbol/nube/blob/main/docs/guides/interoperability.md)
+ */
+export const defineDocument = (
+  /** What the guide asks for. */
+  rules: DocumentRules
+): DocumentGuide => ({ ...rules, write: (parts) => writeDocument(rules, parts) });

@@ -1,8 +1,8 @@
 # Exchange records with other systems
 
 Keep one record, in [HL7 FHIR](fhir.md), and write it as each country asks for it when you send it. FHIR says what a patient is. Each
-country then publishes a **guide**, which says what its own systems ask of that patient: which codes, which fields, which sections. In Nube a
-guide is data, and two functions apply any of them.
+country then publishes a **guide**, which says what its own systems ask of that patient: which codes, which fields, which sections. Each thing
+a guide asks for is an object of Nube with its name, and all have the same verb: `PatientRDA.write(patient)`.
 
 | Who asks                                 | Import from                         | A whole document                                                                | One resource                   |
 | ---------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------- | ------------------------------ |
@@ -16,18 +16,20 @@ guide is data, and two functions apply any of them.
 
 1. **Take in** what each source says with [`resourceFrom`](fhir.md#from-the-words-of-a-source), and nothing is lost.
 2. **Keep** the FHIR resource whole, with the source's own code beside the standard one. Keep nothing of a country's document: write it again.
-3. **Give** it with `toProfile`, for one resource, or `toDocument`, for a document.
-4. **Read `missing`** before you send. It says what the guide asks for and nobody has said.
+3. **Write** it as the other system asks for it: `UsCorePatient.write(patient)`, `AmbulatoryRDA.write(visit)`.
+4. **Look at `missing`** before you send. It says what the guide asks for and nobody has said.
+
+Two verbs are all there is: `read` takes what a source says, as [the table of a payer](fhir.md#map-a-payer) does, and `write` says it as whoever receives it asks. Neither
+has the name of a country, a system or a format in it, so one more of them is one more object and no new function.
 
 ## Write one resource
 
 ```ts
-import { toProfile } from '@arbol-ai/nube/fhir';
 import { PatientRDA } from '@arbol-ai/nube/fhir/colombia';
 import { UsCorePatient } from '@arbol-ai/nube/fhir/united-states';
 
-const forColombia = toProfile(PatientRDA, patient);
-const forTheUnitedStates = toProfile(UsCorePatient, patient);
+const forColombia = PatientRDA.write(patient);
+const forTheUnitedStates = UsCorePatient.write(patient);
 ```
 
 Both answer the same three things, and `patient` stays as it was:
@@ -44,13 +46,13 @@ did not say**, and never writes the guide's value over another. A prescription t
 
 ## Write a document
 
-A document is a `Bundle`: a first page, the `Composition`, and each resource it names. Give `toDocument` everything you have of the visit, and it puts
-each resource in its section.
+A document is a `Bundle`: a first page, the `Composition`, and each resource it names. Give `write` everything you have of the visit, and it puts
+each resource in its section. The answer has the same three things, and its `resource` is the `Bundle`.
 
 ```ts
 // routes/v1/encounters/$encounterId/summary.get.ts
 import { defineHandler } from '@arbol-ai/nube';
-import { Bundle, toDocument } from '@arbol-ai/nube/fhir';
+import { Bundle } from '@arbol-ai/nube/fhir';
 import { AmbulatoryRDA } from '@arbol-ai/nube/fhir/colombia';
 
 import { Scope } from '#auth';
@@ -64,7 +66,7 @@ export default defineHandler({
   errors: ['RECORD_INCOMPLETE'],
   async handler({ input, auth, errors }) {
     const visit = await visitOf(auth.organizationId, input.encounterId);
-    const { document, missing } = toDocument(AmbulatoryRDA, {
+    const { resource, missing } = AmbulatoryRDA.write({
       id: visit.documentId,
       url: 'https://api.acme.example/fhir',
       composition: { status: 'final', date: visit.signedAt, title: 'Consulta', author: [visit.author] },
@@ -74,7 +76,7 @@ export default defineHandler({
     if (missing.length > 0) {
       throw errors.RECORD_INCOMPLETE({ missing });
     }
-    return document;
+    return resource;
   },
 });
 ```
@@ -107,19 +109,16 @@ For the summary that another country reads, change `AmbulatoryRDA` for `SummaryI
 
 ## What only one country asks for
 
-What FHIR has no field for is an extension of the guide, with its own codes. `extensionOf` writes it, and it goes in the record you keep:
+What FHIR has no field for is an extension of the guide, with its own codes. It has the same verb, with its code or its text, and it goes in the record you keep:
 
 ```ts
-import { extensionOf, personName } from '@arbol-ai/nube/fhir';
+import { personName } from '@arbol-ai/nube/fhir';
 import type { Patient } from '@arbol-ai/nube/fhir';
 import { ExtensionPatientDisability, ExtensionPatientNationality } from '@arbol-ai/nube/fhir/colombia';
 
 export const ana: Patient = {
   resourceType: 'Patient',
-  extension: [
-    extensionOf(ExtensionPatientNationality, '170', 'Colombia'),
-    extensionOf(ExtensionPatientDisability, '08'),
-  ],
+  extension: [ExtensionPatientNationality.write('170', 'Colombia'), ExtensionPatientDisability.write('08')],
   name: [personName({ given: ['Ana', 'María'], family: ['Rojas', 'Díaz'] })],
 };
 ```
@@ -150,10 +149,11 @@ Each guide has a version, written at the top of its module: the RDA's is 1.0.3, 
 
 ## What it weighs
 
-A Worker carries the guides it uses, and none of the others: about 2 kB more with `UsCorePatient`, 8 with `PatientRDA`, 19 with `SummaryIPS` and 61 with
-`AmbulatoryRDA`, minified, and a fifth of that compressed. `toDocument` is 12.
+A Worker carries the guides it uses, and none of the others: 8 kB with `UsCorePatient`, 14 with `PatientRDA`, 29 with `SummaryIPS` and 72 with
+`AmbulatoryRDA`, minified, and a fifth of that compressed. Some 12 of them are the same code for every guide, once.
 
 ## Add a country
 
-A guide is not code. Add it to `GUIDES` in `scripts/generate-guides.ts`, with the address of its package and the name of its documents, run
-`bun scripts/generate-guides.ts`, and give the new module its entry. The functions are the same.
+A guide is data. Add it to `GUIDES` in `scripts/generate-guides.ts`, with the address of its package and the name of its documents, run
+`bun scripts/generate-guides.ts`, and give the new module its entry. For a clinic or a payer with rules of its own, `defineProfile`, `defineDocument` and
+`defineExtension` make the same objects out of yours.

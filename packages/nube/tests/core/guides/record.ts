@@ -32,7 +32,6 @@ import {
   ExtensionPatientNationality,
   ExtensionResidenceZone,
 } from '../../../src/fhir/guides/colombia';
-import { extensionOf } from '../../../src/fhir/guides/extension-of';
 
 const RDA = 'https://fhir.minsalud.gov.co/rda';
 const TERMS = 'http://terminology.hl7.org/CodeSystem';
@@ -75,27 +74,27 @@ export const patient: Patient = {
   id: PATIENT,
   active: true,
   extension: [
-    extensionOf(ExtensionPatientNationality, '170', 'Colombia'),
-    extensionOf(ExtensionPatientEthnicity, '6'),
-    extensionOf(ExtensionPatientDisability, '08'),
+    ExtensionPatientNationality.write('170', 'Colombia'),
+    ExtensionPatientEthnicity.write('6'),
+    ExtensionPatientDisability.write('08'),
     { url: 'https://acme.example/fhir/loyaltyLevel', valueString: 'gold' },
   ],
   identifier: [colombianIdentifier({ documentType: 'CC', documentNumber: '1020304050' })],
   name: [personName({ given: ['Ana', 'María'], family: ['Rojas', 'Díaz'] })],
   gender: 'female',
-  _gender: { extension: [extensionOf(ExtensionBiologicalGender, '02')] },
+  _gender: { extension: [ExtensionBiologicalGender.write('02')] },
   birthDate: '1985-03-14',
   deceasedBoolean: false,
   telecom: [{ system: 'phone', value: '+573001112233' }],
   address: [
     {
-      extension: [extensionOf(ExtensionResidenceZone, '01')],
+      extension: [ExtensionResidenceZone.write('01')],
       use: 'home',
       type: 'physical',
       city: 'Medellín',
-      _city: { extension: [extensionOf(ExtensionDivipolaMunicipality, '05001', 'MEDELLÍN')] },
+      _city: { extension: [ExtensionDivipolaMunicipality.write('05001', 'MEDELLÍN')] },
       country: 'Colombia',
-      _country: { extension: [extensionOf(ExtensionCountryCode, '170', 'Colombia')] },
+      _country: { extension: [ExtensionCountryCode.write('170', 'Colombia')] },
     },
   ],
 };
@@ -170,7 +169,7 @@ export const consultation: Encounter = {
   reasonCode: [listed('RIPSCausaExternaVersion2', '38')],
   diagnosis: [
     {
-      extension: [extensionOf(ExtensionDiagnosisType, '02')],
+      extension: [ExtensionDiagnosisType.write('02')],
       condition: referenceTo('Condition', GASTROENTERITIS),
       use: listed('ColombianDiagnosisRole', '8319008'),
       rank: 1,

@@ -37,8 +37,8 @@ export interface ElementRule {
   readonly modifies?: true;
 }
 
-/** A resource as a guide asks for it, such as `PatientRDA`. Each guide has its own entry: `@arbol-ai/nube/fhir/colombia`. */
-export interface Profile<R extends AnyResource = AnyResource> {
+/** What a guide asks of one type of resource. */
+export interface ProfileRules<R extends AnyResource = AnyResource> {
   /** The name the guide gives it. */
   readonly name: string;
   /** The type of resource it is about. */
@@ -51,38 +51,14 @@ export interface Profile<R extends AnyResource = AnyResource> {
   readonly parts: Readonly<Record<string, ElementRule>>;
 }
 
-/** A vital sign, as FHIR itself asks for it: a guide takes it as it is. */
-export const VitalSigns: Profile<Observation> = {
-  name: 'VitalSigns',
-  resourceType: 'Observation',
-  url: 'http://hl7.org/fhir/StructureDefinition/vitalsigns',
-  parts: {
-    category: {
-      list: true,
-      min: 1,
-      slices: {
-        VSCat: {
-          min: 1,
-          only: {
-            coding: [
-              { system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'vital-signs' },
-            ],
-          },
-        },
-      },
-    },
-    'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
-  },
-};
-
-/** A document as a guide asks for it, such as `AmbulatoryRDA`. */
-export interface DocumentGuide {
+/** What a guide asks of a document. */
+export interface DocumentRules {
   /** The name of the document. */
   readonly name: string;
   /** How it writes its first page: who, when, and its sections. */
-  readonly composition: Profile<Composition>;
+  readonly composition: ProfileRules<Composition>;
   /** How it writes each resource, or the types it takes as they are. */
-  readonly profiles: readonly (Profile | ResourceType)[];
+  readonly profiles: readonly (ProfileRules | ResourceType)[];
   /** The profiles of which it always has a resource. */
   readonly required: readonly string[];
   /** Whether it takes no other resource. */
@@ -93,17 +69,31 @@ export interface DocumentGuide {
   readonly identifierSystem?: string;
 }
 
-/** What `toProfile` answers. */
-export interface Profiled<R extends AnyResource> {
-  /** The resource as the guide asks for it, but for what is missing. */
+/** A resource, or a whole document, as `write` gives it. */
+export interface Written<R extends AnyResource> {
+  /** The resource as the guide asks for it, but for what is missing. A document is a `Bundle`: send it when `missing` is empty. */
   resource: R;
   /**
-   * What the guide asks for and the resource does not say: `Patient.birthDate`, or `Patient.address:HomeAddress`. Also a value that the
-   * guide does not take and without which the resource means another thing, such as the `clinicalStatus` of a condition that is over.
+   * What the guide asks for and nobody said: `Patient.birthDate`, or `Patient.address:HomeAddress`. In a document it says which resource
+   * too, `Patient/0198….birthDate`, or which section, `Composition.section:sectionAllergies`. Also a value that the guide does not
+   * take and without which the resource means another thing, such as the `clinicalStatus` of a condition that is over.
    */
   missing: string[];
-  /** What the resource says and the guide has no place for: `Patient.telecom`. It is not in the answer. */
+  /** What was said and the guide has no place for: `Patient.telecom`, or a whole resource of a document. It is not in the answer. */
   leftOut: string[];
+}
+/** A resource as a guide asks for it, such as `PatientRDA`. Each guide has its own entry: `@arbol-ai/nube/fhir/colombia`. */
+export interface Profile<R extends AnyResource = AnyResource> extends ProfileRules<R> {
+  /**
+   * A resource as the guide asks for it: `PatientRDA.write(patient)`.
+   *
+   * - What the guide fixes is written: its address in `meta.profile`, and its codes, names and titles.
+   * - What the guide has no place for is not in the answer, and `leftOut` says it. Neither is an extension of your own.
+   * - What the guide asks for and the resource does not say is in `missing`. Nothing is made up.
+   *
+   * The resource given is not changed.
+   */
+  readonly write: (resource: R) => Written<R>;
 }
 
 type Fields = Record<string, unknown>;
@@ -210,7 +200,7 @@ const listAgreement = (rule: ElementRule, said: unknown): number => {
   return Math.max(...agreed, takesOthers ? 0 : DISAGREES);
 };
 /** How much of what a profile fixes a resource says too, or -1 when it says another thing. */
-export const agreementWith = ({ parts }: Profile, resource: AnyResource): number =>
+export const agreementWith = ({ parts }: ProfileRules, resource: AnyResource): number =>
   agreement({ parts }, resource);
 
 /** The kind of a list that a value is of: of those it does not contradict, the one it says most of. */
@@ -434,7 +424,7 @@ const isKnownTo = (guide: string, extension: unknown): boolean => {
 
 /** Says a resource in the names of a guide, without the extensions that only its own service knows. */
 export const translatorTo = (
-  { renames = {}, url }: Profile,
+  { renames = {}, url }: ProfileRules,
   leftOut: string[]
 ): ((said: unknown, path: string) => unknown) => {
   const guide = url.slice(0, url.lastIndexOf('/') + 1);
@@ -465,9 +455,9 @@ export const translatorTo = (
   return translate;
 };
 
-/** What `toProfile` answers, with what a document needs to know: whether the resource still means the same. */
+/** What `write` answers, with what a document needs to know: whether the resource still means the same. */
 export const profiled = <R extends AnyResource>(
-  profile: Profile<R>,
+  profile: ProfileRules<R>,
   resource: R
 ): Report & { resource: R } => {
   const report: Report = { missing: [], leftOut: [], changed: [] };
@@ -484,22 +474,41 @@ export const profiled = <R extends AnyResource>(
 };
 
 /**
- * A resource as a guide asks for it: `toProfile(PatientRDA, patient)`, with `PatientRDA` of `@arbol-ai/nube/fhir/colombia`.
- *
- * - What the guide fixes is written: its address in `meta.profile`, and its codes, names and titles.
- * - What the guide has no place for is not in the answer, and `leftOut` says it. Neither is an extension of your own.
- * - What the guide asks for and the resource does not say is in `missing`. Nothing is made up.
- *
- * The resource given is not changed.
+ * A resource as a guide asks for it, out of its rules. The guides that Nube has are made of it, and so is one of your own.
  *
  * @see [docs/guides/interoperability.md](https://github.com/getarbol/nube/blob/main/docs/guides/interoperability.md)
  */
-export const toProfile = <R extends AnyResource>(
-  /** The resource as a guide asks for it, such as `PatientRDA`. */
-  profile: Profile<R>,
-  /** The resource, as you keep it. */
-  resource: R
-): Profiled<R> => {
-  const { missing, changed, ...written } = profiled(profile, resource);
-  return { ...written, missing: [...missing, ...changed] };
-};
+export const defineProfile = <R extends AnyResource>(
+  /** What the guide asks for. */
+  rules: ProfileRules<R>
+): Profile<R> => ({
+  ...rules,
+  write: (resource) => {
+    const { missing, changed, ...written } = profiled(rules, resource);
+    return { ...written, missing: [...missing, ...changed] };
+  },
+});
+
+/** A vital sign, as FHIR itself asks for it: a guide takes it as it is. */
+export const VitalSigns: Profile<Observation> = defineProfile({
+  name: 'VitalSigns',
+  resourceType: 'Observation',
+  url: 'http://hl7.org/fhir/StructureDefinition/vitalsigns',
+  parts: {
+    category: {
+      list: true,
+      min: 1,
+      slices: {
+        VSCat: {
+          min: 1,
+          only: {
+            coding: [
+              { system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'vital-signs' },
+            ],
+          },
+        },
+      },
+    },
+    'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
+  },
+});

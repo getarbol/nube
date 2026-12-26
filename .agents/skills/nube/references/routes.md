@@ -42,10 +42,11 @@ browser shares the module. A public field needs a meaningful description, limits
 nullability. Distinguish a missing property from a supplied null. Reuse a schema name only for
 the same shape. Mark credentials `secret: true` and exclude them from result projections.
 Health data is HL7 FHIR: a patient, a condition, an encounter or a diagnosis comes from `@arbol-ai/nube/fhir`, and is stored and answered in that
-shape. Never write a second shape for one of them, nor for a country: `toProfile` and `toDocument`, with a guide of `@arbol-ai/nube/fhir/colombia`, `/fhir/united-states` or `/fhir/international`, write what each asks for from the same record, and `missing` says what to ask the clinic for; for a tool's input, take the few fields it needs with `t.Pick`. An object of your own takes the
+shape. Never write a second shape for one of them, nor for a country: `PatientRDA.write(patient)` and `AmbulatoryRDA.write(visit)`, of `@arbol-ai/nube/fhir/colombia`, and those of `/fhir/united-states` and `/fhir/international`, say what each asks for from the same record, and `missing` says what to ask the clinic for; for a tool's input, take the few fields it needs with `t.Pick`. An object of your own takes the
 [names](conventions.md#one-name-for-each-thing) that FHIR gives its fields, and those of schema.org where FHIR has none. What a payer's portal says of a person is
-no FHIR: answer `Affiliation` or `List(Authorization)`, from the root, with `status` as the one field to read. Map its statuses with `payerStatuses` and its other fields with `payerFields`: a word nobody mapped is
-`status: null` and a field nobody named goes in `otherFields`, never in another one. A code of the payer's own is `payerServiceCode`; never derive `serviceCode` from it.
+no FHIR: answer `Affiliation` or `List(Authorization)`, from the root, with the table of `payerMapping`: each field by the title it has in the portal. `status` is a code and
+`payerStatus` the payer's word; two words that say different things never share a code. Nothing is `null`: `blankFields` names what the portal leaves blank. A word nobody mapped is `custom` and a field nobody named
+goes in `customFields`: name them in the table, never in another field. Read days with `readDay` and phone numbers with `readPhone`. A code of the payer's own is `payerServiceCode`; never derive `serviceCode` from it.
 
 For Drizzle, take column schemas from `createSelectSchema(notes, { title: (title) => t.String({ ...title, description }) })`
 of `drizzle-orm/typebox` and build `Note` with `t.Object({ id: NoteId.schema, object: NoteId.object, … }, { $id: 'Note' })`.

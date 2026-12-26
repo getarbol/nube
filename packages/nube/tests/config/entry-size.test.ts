@@ -30,16 +30,19 @@ const sizeOf = async (entry: string, name: string): Promise<number> => {
 it.each([
   ['fhir/index', 'CUPS', 3000],
   ['fhir/index', 'resourceFrom', 65_000],
-  ['fhir/index', 'toProfile', 12_000],
-  ['fhir/colombia', 'PatientRDA', 12_000],
-  ['fhir/colombia', 'AmbulatoryRDA', 65_000],
-  ['fhir/international', 'SummaryIPS', 25_000],
-  ['fhir/united-states', 'UsCorePatient', 3000],
+  ['fhir/colombia', 'PatientRDA', 16_000],
+  ['fhir/colombia', 'AmbulatoryRDA', 80_000],
+  ['fhir/international', 'SummaryIPS', 33_000],
+  ['fhir/united-states', 'UsCorePatient', 10_000],
   ['fhir/index', 'ColombianDocument', 6000],
   ['fhir/index', 'UsDocument', 8000],
   ['fhir/index', 'Diagnosis', 10_000],
   ['fhir/index', 'Patient', 30_000],
+  ['phone/index', 'readPhone', 130_000],
   ['schemas/index', 'Uuid', 5000],
+  ['schemas/index', 'AffiliationStatus', 8000],
+  ['schemas/index', 'payerMapping', 65_000],
+  ['schemas/index', 'List', 7000],
 ])('%s: a bundle that uses %s alone has at most %i characters', async (entry, name, most) => {
   const size = await sizeOf(entry, name);
   expect(size).toBeGreaterThan(50);

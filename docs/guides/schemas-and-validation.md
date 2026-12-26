@@ -108,28 +108,29 @@ It takes every keyword of JSON Schema 2020-12 and of OpenAPI 3.1. A note of your
 
 The package root and `/schemas` export the values services publish alike, each with its type:
 
-| Schema                         | Holds                                                                             |
-| ------------------------------ | --------------------------------------------------------------------------------- |
-| `EmailAddress`                 | An email address of at most 254 characters                                        |
-| `PhoneNumber`                  | A phone number in E.164 format                                                    |
-| `HttpsUrl`                     | An HTTPS URL of at most 2048 characters                                           |
-| `HexColor`                     | A `#rrggbb` color                                                                 |
-| `Uuid`                         | A lowercase UUID                                                                  |
-| `OrganizationId`               | An organization id as identity providers issue them                               |
-| `SignedUrl`                    | A link that grants access by itself, and when it expires                          |
-| `NamedReference`               | Another resource, by its id and name                                              |
-| `PostalAddress`                | A postal address, shaped as FHIR `Address`                                        |
-| `Timestamp`                    | An instant in RFC 3339 format, in UTC                                             |
-| `Day`                          | A day, as `YYYY-MM-DD`, with no time and no time zone                             |
-| `LanguageTag`                  | A BCP 47 language tag                                                             |
-| `TimeZone`                     | An IANA time zone the runtime knows                                               |
-| `Metadata`                     | The caller's own keys and values, as Stripe's                                     |
-| `EmptyInput`                   | The input of an operation that takes none                                         |
-| `Affiliation`, `Authorization` | Whether a payer covers a person, and [what it authorized](fhir.md#ask-a-payer)    |
-| `PatientSummary`               | A person as another system names them, in short                                   |
-| `payerStatuses`, `payerFields` | [What one payer's words and fields mean](fhir.md#say-what-each-status-means)      |
-| `Conversation`, `Message`      | A chat, a thread or a call, and [what is said in it](#conversations-and-messages) |
-| `Attachment`                   | The output of an HTTP operation that answers with a file                          |
+| Schema                           | Holds                                                                             |
+| -------------------------------- | --------------------------------------------------------------------------------- |
+| `EmailAddress`                   | An email address of at most 254 characters                                        |
+| `PhoneNumber`                    | A phone number in E.164 format                                                    |
+| `HttpsUrl`                       | An HTTPS URL of at most 2048 characters                                           |
+| `HexColor`                       | A `#rrggbb` color                                                                 |
+| `Uuid`                           | A lowercase UUID                                                                  |
+| `OrganizationId`                 | An organization id as identity providers issue them                               |
+| `SignedUrl`                      | A link that grants access by itself, and when it expires                          |
+| `NamedReference`                 | Another resource, by its id and name                                              |
+| `PostalAddress`                  | A postal address, shaped as FHIR `Address`                                        |
+| `Timestamp`                      | An instant in RFC 3339 format, in UTC                                             |
+| `Day`                            | A day, as `YYYY-MM-DD`, with no time and no time zone                             |
+| `LanguageTag`                    | A BCP 47 language tag                                                             |
+| `TimeZone`                       | An IANA time zone the runtime knows                                               |
+| `Metadata`                       | The caller's own keys and values, as Stripe's                                     |
+| `EmptyInput`                     | The input of an operation that takes none                                         |
+| `Affiliation`, `Authorization`   | Whether a payer covers a person, and [what it authorized](fhir.md#ask-a-payer)    |
+| `PatientSummary`                 | A person as another system names them, in short                                   |
+| `payerMapping`, `readDay`        | [Where one payer shows each field](fhir.md#map-a-payer)                           |
+| `DocumentType`, `DocumentNumber` | An identity document of Colombia or the United States                             |
+| `Conversation`, `Message`        | A chat, a thread or a call, and [what is said in it](#conversations-and-messages) |
+| `Attachment`                     | The output of an HTTP operation that answers with a file                          |
 
 A resource's own id is an id kind from `defineId`, never `Uuid`: see [Prefixed ids](ids.md). A patient, a diagnosis and
 everything else of a chart come from `/fhir`: see [Publish health data](fhir.md). What has no schema here is yours to declare, with the

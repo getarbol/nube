@@ -5,19 +5,13 @@
 import { Type } from 'typebox';
 import type { Static } from 'typebox';
 
+import { UsDocumentType } from '../core/schemas/documents';
 import { IDENTIFIER_TYPES } from './code-systems';
 import type { Identifier, Reference } from './r4/index';
 import { organizationReference } from './references';
 import type { KnownOrganization } from './references';
 
-/** The type of an identity document of the United States, as HL7 codes it, named `UsDocumentType`. */
-export const UsDocumentType = Type.Enum(['SS', 'MC', 'DL', 'PPN'], {
-  $id: 'UsDocumentType',
-  description:
-    'The type of an identity document in the United States. SS: Social Security number. MC: Medicare number (MBI). DL: driver’s license. PPN: passport, of any country.',
-});
-/** The type of an identity document of the United States, as HL7 codes it. */
-export type UsDocumentType = Static<typeof UsDocumentType>;
+export { UsDocumentType };
 
 /** Each state by the number that HL7 gives its driver's licenses, which is the federal one (FIPS). */
 const STATES =

@@ -13,11 +13,9 @@ const patient: PatientSummary = {
   documentNumber: '1020304050',
   givenName: 'Ana María',
   familyName: 'Rojas Díaz',
-  fullName: null,
   birthDate: '1985-03-21',
   sex: 'female',
   phone: '+573001234567',
-  email: null,
   address: { line: ['Calle 1 # 2-3'], city: 'Bogotá', countryCode: 'CO' },
 };
 const affiliation: Affiliation = {
@@ -26,23 +24,23 @@ const affiliation: Affiliation = {
   payerCode: 'EPS017',
   payerName: 'EPS Famisanar',
   payerStatus: 'ACTIVO',
-  regime: 'Contributivo',
-  affiliateType: 'Cotizante',
+  regime: 'contributory',
+  payerRegime: 'CONTRIBUTIVO',
+  affiliateType: 'contributor',
+  payerAffiliateType: 'COTIZANTE',
   category: 'A',
-  plan: null,
-  contractNumber: null,
   primaryProviderName: 'IPS Norte',
   validFrom: '2020-01-01',
-  validTo: null,
   patient,
   checkedAt: '2026-12-26T15:00:00Z',
-  details: { contributedWeeks: 412, specialAgreement: null },
-  otherFields: { 'Zona de atención': 'Urbana' },
+  details: { contributedWeeks: 412 },
+  customFields: { 'Zona de atención': 'Urbana' },
+  blankFields: ['specialAgreement'],
 };
 const authorization: Authorization = {
   id: '158203344',
   object: 'authorization',
-  status: 'approved',
+  status: 'issued',
   payerCode: 'EPS010',
   payerName: 'EPS SURA',
   payerStatus: 'GENERADA',
@@ -57,42 +55,31 @@ const authorization: Authorization = {
       serviceName: 'Consulta',
       quantity: 1,
     },
-    {
-      serviceCode: null,
-      serviceCodeSystem: null,
-      payerServiceCode: 'A7',
-      serviceName: null,
-      quantity: null,
-    },
+    { payerServiceCode: 'A7', status: 'used', payerStatus: 'ATENDIDO' },
   ],
   patient,
   checkedAt: '2026-12-26T15:00:00Z',
   details: { copayMinor: 450_000, currency: 'COP' },
-  otherFields: {},
 };
-/** Every field that may be null, as null: what a payer that says the least answers. */
-const blank = (answer: Affiliation | Authorization) => ({
-  ...Object.fromEntries(Object.keys(answer).map((name) => [name, null])),
-  object: answer.object,
-  payerName: answer.payerName,
-  checkedAt: answer.checkedAt,
-  details: {},
-  otherFields: {},
-});
+/** What a payer that says the least answers. */
+const least = { payerName: 'EPS Norte', status: 'not_reported', checkedAt: '2026-12-26T15:00:00Z' };
 
 describe('what a payer answers', () => {
-  it('has one shape, whatever the payer says and whatever it leaves blank', () => {
+  it('has one shape, whatever the payer says and whatever it does not', () => {
     expect(Value.Errors(Affiliation, affiliation)).toStrictEqual([]);
-    expect(Value.Errors(Affiliation, { ...blank(affiliation), status: 'not_found' })).toStrictEqual([]);
+    expect(Value.Errors(Affiliation, { ...least, object: 'affiliation' })).toStrictEqual([]);
     expect(Value.Errors(Authorization, authorization)).toStrictEqual([]);
-    expect(Value.Errors(Authorization, { ...blank(authorization), id: '8841', services: [] })).toStrictEqual(
-      []
-    );
+    expect(
+      Value.Errors(Authorization, { ...least, object: 'authorization', id: '8841', services: [] })
+    ).toStrictEqual([]);
   });
 
-  it('always says each field, and takes none it does not know outside of details', () => {
-    const { regime: _regime, ...missing } = affiliation;
+  it('always has a status, never a null, and no field it does not know outside of details', () => {
+    const { status: _status, ...missing } = affiliation;
     expect(Value.Check(Affiliation, missing)).toBe(false);
+    for (const name of Object.keys(Affiliation.properties)) {
+      expect(Value.Check(Affiliation, { ...affiliation, [name]: null })).toBe(false);
+    }
     expect(Value.Check(Affiliation, { ...affiliation, contributedWeeks: 412 })).toBe(false);
     expect(Value.Check(Affiliation, { ...affiliation, status: 'ACTIVO' })).toBe(false);
     expect(Value.Check(Authorization, { ...authorization, status: 'GENERADA' })).toBe(false);
@@ -100,15 +87,17 @@ describe('what a payer answers', () => {
 
   it('holds a plan of the United States in the same fields', () => {
     const covered: Affiliation = {
-      ...affiliation,
+      object: 'affiliation',
+      status: 'active',
       payerCode: '60054',
       payerName: 'Aetna',
       payerStatus: 'Active Coverage',
-      regime: null,
-      affiliateType: 'Subscriber',
+      affiliateType: 'subscriber',
+      payerAffiliateType: 'Subscriber',
       plan: 'PPO',
       contractNumber: 'W123456789',
       patient: { ...patient, documentType: 'MC', documentNumber: '1EG4TE5MK73' },
+      checkedAt: '2026-12-26T15:00:00Z',
     };
     expect(Value.Errors(Affiliation, covered)).toStrictEqual([]);
   });

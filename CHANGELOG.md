@@ -30,12 +30,13 @@ providers, and the code systems of each, such as `CUPS` and `CPT`. `personName` 
 [Colombia and the United States](docs/guides/fhir.md#colombia-and-the-united-states).
 
 What a payer says of a person has one plain shape for every payer: `Affiliation`, whether it covers them, and `Authorization`, what it
-authorized. Both are of the package root and of `/schemas`. What only one payer says goes in `details`, by its name, and what nobody has named
-yet in `otherFields`. A code of the payer's own, `payerServiceCode`, is apart from the one of the country. See
-[Ask a payer](docs/guides/fhir.md#ask-a-payer).
+authorized. Both are of the package root and of `/schemas`. Each word of the payer is a code, with the word beside it: `status` and `payerStatus`,
+`affiliateType` and `payerAffiliateType`. Words that say different things have different codes: `issued`, `delivered` and `paid`, or `voided` and `cancelled`. None
+of its fields is `null`. See [Ask a payer](docs/guides/fhir.md#ask-a-payer).
 
-`payerStatuses` and `payerFields` are the tables of one payer: what each of its words means, and the name of each of its fields. They publish what they
-hold and lose nothing that is not in them. See [Say what each status means](docs/guides/fhir.md#say-what-each-status-means).
+`payerMapping` is the table of one payer: each field of the answer by the title it has in the portal. It knows the words that payers share, publishes
+the schema, and loses nothing: a field left blank is named in `blankFields`, and what nobody has mapped goes in `customFields`. `readDay` and, of
+`/phone`, `readPhone` read the days and phone numbers of each country. See [Map a payer](docs/guides/fhir.md#map-a-payer).
 
 OpenAPI and tools publish a value out of a few as one `enum` with its type, however it was declared. A choice of named objects, and the failures of
 one status, are `oneOf` with the `discriminator` that tells them apart. See [Choices](docs/guides/schemas-and-validation.md#choices).
@@ -43,9 +44,10 @@ one status, are `oneOf` with the `discriminator` that tells them apart. See [Cho
 `resourceFrom` turns what a source writes its own way into a FHIR resource: each fact in its field, and what FHIR has no field for in an extension,
 so nothing is lost. See [From the words of a source](docs/guides/fhir.md#from-the-words-of-a-source).
 
-One record is written as each country asks for it: `toProfile` for a resource and `toDocument` for a whole document, with the guides of Colombia's
-RDA, `/fhir/colombia`, US Core, `/fhir/united-states`, and the International Patient Summary, `/fhir/international`. Both say in `missing` what
-the guide asks for and nobody said, and in `leftOut` what it has no place for. `extensionOf` writes what only one country asks for. See
+One record is written as each country asks for it: `PatientRDA.write(patient)` for a resource and `AmbulatoryRDA.write(visit)` for a whole document, with
+the guides of Colombia's RDA, `/fhir/colombia`, US Core, `/fhir/united-states`, and the International Patient Summary, `/fhir/international`. The answer
+says in `missing` what the guide asks for and nobody said, and in `leftOut` what it has no place for. `ExtensionPatientNationality.write` says what only
+one country asks for. See
 [Exchange records with other systems](docs/guides/interoperability.md).
 
 `Conversation` and `Message` are a chat, a thread or a call in one shape, with the `role` and `parts` of the AI SDK, and `Day` is a date with no

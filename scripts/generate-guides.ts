@@ -460,7 +460,7 @@ const moduleOf = (guide: Guide, resources: Resource[]): string => {
       constants.set(
         name,
         `/** The extension \`${lastOf(url)}\`: ${url}. */
-export const ${name}: ElementRule = ${written({ ...rule, parts })};`
+export const ${name}: ExtensionProfile = defineExtension(${written({ ...rule, parts })});`
       );
     }
     return { [CONSTANT]: name };
@@ -488,7 +488,7 @@ export const ${name}: ElementRule = ${written({ ...rule, parts })};`
       const { parts = {} } = ruleOf(definition);
       exported.push(
         `/** \`${type}\` as \`${id}\` asks for it: ${url}. */
-export const ${name}: Profile<${type}> = { name: '${name}', resourceType: '${type}', url: '${url}'${guide.renames ? ', renames' : ''}, parts: ${written(parts)} };`
+export const ${name}: Profile<${type}> = defineProfile({ name: '${name}', resourceType: '${type}', url: '${url}'${guide.renames ? ', renames' : ''}, parts: ${written(parts)} });`
       );
     }
     return name;
@@ -534,7 +534,7 @@ export const ${name}: Profile<${type}> = { name: '${name}', resourceType: '${typ
     const system = identifier && fixedOf(identifier);
     exported.push(
       `/** The document \`${id}\`, with the profile of each resource it takes. */
-export const ${name}: DocumentGuide = { name: '${name}', composition: ${composition}, profiles: [${[...new Set(profiles)].join(', ')}], required: ${JSON.stringify(required)}${isClosed ? ', closed: true' : ''}${past ? `, past: '${past}'` : ''}${system ? `, identifierSystem: ${JSON.stringify(system)}` : ''} };`
+export const ${name}: DocumentGuide = defineDocument({ name: '${name}', composition: ${composition}, profiles: [${[...new Set(profiles)].join(', ')}], required: ${JSON.stringify(required)}${isClosed ? ', closed: true' : ''}${past ? `, past: '${past}'` : ''}${system ? `, identifierSystem: ${JSON.stringify(system)}` : ''} });`
     );
   };
 
@@ -550,7 +550,9 @@ export const ${name}: DocumentGuide = { name: '${name}', composition: ${composit
   const isNamed = (name: string): boolean => all.some((text) => text.includes(name));
   const renames = `/** What the guide names in another way than HL7 and WHO do. */
 const renames = ${JSON.stringify(guide.renames)};`;
-  const used = ['Codes', 'DocumentGuide', 'ElementRule', 'Profile'].filter((name) => isNamed(`: ${name}`));
+  const documents = isNamed(': DocumentGuide');
+  const makers = ['defineProfile', ...(isNamed(' VitalSigns,') ? ['VitalSigns'] : [])];
+  const kinds = ['Codes', 'Profile'].filter((name) => isNamed(`: ${name}`));
   return `/**
  * ${guide.about}
  *
@@ -558,7 +560,10 @@ const renames = ${JSON.stringify(guide.renames)};`;
  * of its texts. Edit the script, not this file.
  */
 import type { ${[...types].toSorted().join(', ')} } from '../r4/index';
-${isNamed(' VitalSigns,') ? `import { VitalSigns } from './profile';\n` : ''}import type { ${used.join(', ')} } from './profile';
+${documents ? `import { defineDocument } from './document';\nimport type { DocumentGuide } from './document';\n` : ''}import { defineExtension } from './extension';
+import type { ExtensionProfile } from './extension';
+import { ${makers.join(', ')} } from './profile';
+import type { ${kinds.join(', ')} } from './profile';
 
 ${[...(guide.renames ? [renames] : []), ...all].join('\n')}
 `;

@@ -5,26 +5,17 @@
 import { Type } from 'typebox';
 import type { Static } from 'typebox';
 
+import { ColombianDocumentType } from '../core/schemas/documents';
 import { IDENTIFIER_TYPES } from './code-systems';
 import type { Identifier, Reference } from './r4/index';
 import { organizationReference } from './references';
 import type { KnownOrganization } from './references';
 
+export { ColombianDocumentType };
+
 const RDA = 'https://fhir.minsalud.gov.co/rda';
 /** The types of an identity document of Colombia in a coding's `system`. */
 const DOCUMENTS = `${RDA}/CodeSystem/ColombianPersonIdentifier`;
-
-/** The type of an identity document of Colombia, as the Ministry of Health codes it, named `ColombianDocumentType`. */
-export const ColombianDocumentType = Type.Enum(
-  ['CC', 'TI', 'RC', 'CN', 'CE', 'PA', 'PT', 'PPT', 'PE', 'SC', 'CD', 'DE', 'PC', 'RUT', 'AS', 'MS', 'SI'],
-  {
-    $id: 'ColombianDocumentType',
-    description:
-      'The type of an identity document of Colombia. CC: cédula de ciudadanía. TI: tarjeta de identidad. RC: registro civil. CN: certificado de nacido vivo. CE: cédula de extranjería. PA: pasaporte. PT: permiso temporal de permanencia. PPT: permiso por protección temporal. PE: permiso especial de permanencia. SC: salvoconducto. CD: carné diplomático. DE: documento extranjero. PC: PEP-TUTOR. RUT: registro único tributario. AS: adulto sin identificar. MS: menor sin identificar. SI: sin identificación.',
-  }
-);
-/** The type of an identity document of Colombia, as the Ministry of Health codes it. */
-export type ColombianDocumentType = Static<typeof ColombianDocumentType>;
 
 /** A person's identity document in Colombia, as an operation takes it, named `ColombianDocument`. */
 export const ColombianDocument = Type.Object(

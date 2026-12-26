@@ -5,9 +5,9 @@
 import { defineConfig } from 'vite-plus';
 import type { Plugin } from 'vite-plus';
 
-/** What makes a schema, a kind of id or a catalog, and does nothing else. */
+/** What makes a schema, a kind of id or a catalog, and does nothing else. The build adds `$1` to a name that a chunk has twice. */
 const PURE =
-  /^(?:Type\.\w+|define(?:Id|Errors)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|codingOf|one|many|itself)$/u;
+  /^(?:Type(?:\$\d+)?\.\w+|Memory\.Update|define(?:Id|Errors|Profile|Document|Extension)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|codingOf|codesOf|documentTypes|text|day|one|many|itself)(?:\$\d+)?$/u;
 
 /** The part of a syntax tree this file reads. */
 interface Node {
@@ -78,6 +78,7 @@ const entries = {
   'fhir/international': 'src/fhir/guides/international.ts',
   'fhir/united-states': 'src/fhir/guides/united-states.ts',
   'files/index': 'src/files/index.ts',
+  'phone/index': 'src/phone/index.ts',
   'portal/index': 'src/portal/index.ts',
   'react/index': 'src/react/index.tsx',
   'webhook/index': 'src/webhook/index.ts',
@@ -145,6 +146,7 @@ export default defineConfig({
         '@tanstack/react-query',
         '@workos-inc/authkit-js',
         /^react(?:\/|$)/,
+        'libphonenumber-js',
         'rou3',
         'standardwebhooks',
         'tough-cookie',
