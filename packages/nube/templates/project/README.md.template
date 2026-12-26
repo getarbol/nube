@@ -38,10 +38,11 @@ Cloudflare dashboard, import the repository as the Worker `__PROJECT_NAME__` and
 - **Root directory**: the folder this file is in
 - **Build command**: `__RUN__ verify`
 - **Deploy command**: `__EXEC__ cf deploy --prebuilt --mode production`
-- **Preview builds**: off, until the project declares a `preview` environment
+- **Preview command**: `__RUN__ deploy:preview`, with **Enable Preview Builds** on
 
-The build command checks and
-builds once, and the deploy command uploads exactly that build. Set runtime secrets on the Worker,
+The build command checks and builds once, and the deploy command uploads exactly that build. Every other branch gets
+a Preview: the Worker with that branch's code and what `environments.preview` states in `nube.config.ts`, at a URL that
+Cloudflare writes in the pull request. Production's bindings that hold data are refused there: state the Preview's own. Set runtime secrets on the Worker,
 under **Settings** > **Variables and Secrets**, not as build variables. The workflow in
 `.github/workflows/ci.yml` checks pull requests without Cloudflare credentials. `vp run deploy`
 deploys from your machine after `cf auth login`; keep one deployer per branch. The

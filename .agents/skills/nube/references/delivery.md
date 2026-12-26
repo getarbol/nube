@@ -8,19 +8,29 @@ to the Worker in the Cloudflare dashboard (**Workers & Pages**, or the Worker's 
 production branch, keeps the build log beside the Worker and needs no Cloudflare token in
 another CI system. Name the Worker after the project's `name`, the package's by default.
 
-| Setting        | Production                                   | Preview (once declared)                            |
-| -------------- | -------------------------------------------- | -------------------------------------------------- |
-| Branch         | `main`                                       | Every other branch, if Preview builds is on        |
-| Build command  | `bun run verify`                             | The project's preview check and build              |
-| Deploy command | `bunx cf deploy --prebuilt --mode production` | `bunx cf previews deploy --prebuilt --mode preview` |
-| Root directory | The app's folder, `apps/billing`             | The same                                           |
+| Setting                                              | Value                                                                  |
+| ---------------------------------------------------- | ---------------------------------------------------------------------- |
+| Production branch                                    | `main`                                                                 |
+| Root directory                                       | The app's folder, `apps/billing`                                       |
+| Build command, of every branch                       | `bun run verify`                                                       |
+| Deploy command, of the production branch             | `bunx cf deploy --prebuilt --mode production`                          |
+| Preview command, of the others                       | `bun run deploy:preview`                                               |
+| **Settings** > **Build** > **Enable Preview Builds** | On once `nube.config.ts` declares `environments.preview` |
 
 `bun run` and `bunx` run the app's own scripts and pinned `cf`; Workers Builds installs with the committed lockfile. The build command verifies
-and builds once and the deploy command uploads exactly that build. Workers Builds runs Node.js
+and builds once and the deploy command uploads exactly that build. `deploy:preview` is
+`vp build --mode preview && cf previews deploy --prebuilt`: it builds the branch with what the
+[`preview` environment](#previews) states and uploads it. Workers Builds runs Node.js
 24 by default; pin another with `.node-version` or `NODE_VERSION`. Runtime secrets belong to
-the Worker or Secrets Store, never to build variables. Keep Preview builds off until the
-project declares a `preview` environment, so that a branch never builds with production's
-bindings and issuer.
+the Worker or Secrets Store, never to build variables. A project without that environment
+keeps Preview builds off, so that a branch never builds with production's bindings and issuer.
+
+A deployment that uploads can still fail to answer. End the deploy command with a check of the
+Worker's own health, and the build is red when it does not:
+
+```sh
+bunx cf deploy --prebuilt --mode production && curl -fsS --retry 4 --retry-all-errors https://notebook.example.com/health
+```
 
 Keep GitHub Actions, or the repository's CI, for checks that need no credentials: the starter's
 workflow verifies, tests and runs `cf deploy --prebuilt --dry-run`. Pick one deployer per target
@@ -37,7 +47,7 @@ Keep `name`, `namespace`, existing bindings, exports, routes and storage identit
 | ---------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | Local                  | `vp dev`                                                      | Local storage, nonproduction settings and synthetic data                   |
 | Local build inspection | `vp preview`                                                  | Review the built app locally. Check what its bindings can reach            |
-| Branch                 | Declared `environments.preview` and `vp build --mode preview` | Worker Preview, staging identity, isolated resources and restricted access |
+| Branch                 | `environments.preview` and `vp run deploy:preview`            | Worker Preview, staging identity, isolated resources and restricted access |
 | Named staging          | Declared environment and matching mode                        | Its own Worker, origin and explicit bindings                               |
 | Production             | `vp build --mode production`                                  | Production branch, runtime secrets and reviewed triggers only              |
 
@@ -72,29 +82,28 @@ path is a frozen install, `vp run verify` and `cf deploy --prebuilt --mode produ
 Builds runs the last two as its build and deploy commands. A CI install can use `--ignore-scripts`
 because verification prepares the generated types explicitly.
 
-For a project with a declared Preview, a Preview build runs the following, typically from one
-mode-aware package script set as the Preview build command. Keep the target variables in the
-build environment throughout. The last command publishes a remote Preview and is the Preview
-deploy command.
+### Previews
+
+`environments: { preview: {} }` in `nube.config.ts` is enough to start, and a new project has it. Each branch is then a copy of
+the Worker at an address of its own, `<branch>-<worker>.<subdomain>.workers.dev`, which Workers Builds
+writes in the pull request. State there what a Preview changes: a test issuer in `tokens`, and a binding
+of its own for each one the build refuses, since it would reach production's data.
 
 ```sh
-export CLOUDFLARE_PREVIEW_BUILD=true
-vp exec nube prepare --mode preview
-vp exec tsc --noEmit
-vp exec nube check --mode preview
-vp check
-vp build --mode preview
-vp exec cf previews deploy --prebuilt --mode preview
+vp build --mode preview && vp exec cf previews deploy --prebuilt
 ```
 
-`cf previews deploy --dry-run` checks only its arguments: inspect
-`.cloudflare/output/v1/workers/default/worker.config.json` instead, where a Preview build keeps the
-Worker's name, states `previewUrls: true`, `workersDev: false` and no domains or routes, and
-`.cloudflare/output/v1/config.json` says `"isPreview": true`. `cf deploy` refuses a Preview build.
-A `workers.dev` Preview URL is `<preview-name>-<worker-name>.<subdomain>.workers.dev`, and the
-preview name defaults to the branch. Once `environments.preview` is declared, the production build states `previewUrls: true`, so
-the production deployment turns on the Worker's `workers.dev` Preview URLs; set `previewUrls: false`
-when Previews are served from a custom domain alone.
+- `--mode preview` is all a Preview build needs. `cf deploy` refuses what it builds, so a Preview never
+  replaces production.
+- Build before `cf previews deploy`, and keep `--prebuilt`: `cf` cannot build a web app of TanStack Router by itself.
+- `CLOUDFLARE_PREVIEW_BUILD=true` in a build's environment gives every command that names no `--mode` the
+  same one, so `CLOUDFLARE_PREVIEW_BUILD=true bun run verify` checks and builds the Preview at once. Where Previews have
+  a build command of their own, use it with `bunx cf previews deploy --prebuilt` as the Preview command: each branch builds once.
+- Once `environments.preview` is declared, production's deployment turns on the Worker's `workers.dev` Preview URLs. Set
+  `previewUrls: false` when Previews are served from a custom domain alone.
+- `cf previews deploy --dry-run` checks only its arguments. Read what was built instead:
+  `.cloudflare/output/v1/config.json` says `"isPreview": true`, and
+  `.cloudflare/output/v1/workers/default/worker.config.json` lists the bindings and no domain or route.
 
 Include the project's existing UI checks and preparation when applicable. A project can route
 these steps through a mode-aware `verify` command. Preview identifiers can come from the

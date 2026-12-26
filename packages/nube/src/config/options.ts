@@ -202,8 +202,8 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   };
   /**
    * What each environment changes over these options, by its name, which is the Vite mode that builds it: `vp
-   * build --mode preview` builds `preview`, the Worker's Previews, which state no `origin`. A shared binding that
-   * would reach production's data is refused until the environment declares its own, or `false`.
+   * build --mode staging` builds `staging`. `preview` is the Worker's Previews, which state no `origin`. A shared
+   * binding that would reach production's data is refused until the environment declares its own, or `false`.
    */
   environments?: Readonly<Record<string, EnvironmentOptions>>;
 }

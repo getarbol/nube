@@ -63,7 +63,7 @@ const shown = (name: string, { title, description, http, mcp, input, output, eve
  * `nube check`: prepares the project as a build would, checks what it generates, and answers what it declares. What only
  * the source shows, such as an unscoped tenant query, is the Nube oxlint preset's to report, in `vp lint`.
  */
-export const checkProject = async (directory: string, mode: string) => {
+export const checkProject = async (directory: string, mode?: string) => {
   const { project: prepared, app } = await prepareConfiguredProject(directory, mode);
   const { forbiddenWords } = prepared;
   const document = JSON.parse(readFileSync(join(prepared.directory, '.nube/openapi.json'), 'utf-8'));

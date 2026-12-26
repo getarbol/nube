@@ -9,7 +9,7 @@ import { prepareProject, ROOT_MODULES } from '../tooling/prepare';
 import { PROJECT_DIRECTORIES } from '../tooling/prepare/files';
 import { projectOptions } from './options';
 import type { NubeOptions, Phase } from './options';
-import { loadOptions } from './options-file';
+import { defaultMode, loadOptions } from './options-file';
 
 /** The root modules that complete the application, and `index.html`, which makes the project a web app. */
 const ROOT_MODULE = new RegExp(`^(?:(?:${ROOT_MODULES.join('|')})\\.(?:ts|mts|js|mjs)|index\\.html)$`);
@@ -84,12 +84,13 @@ export const openProject = async (
 };
 
 /**
- * Prepares the project at `directory` for a mode, `development` or the environment a build names, as the CLI does: with
- * the pages' route tree, which Vite's plugin writes in `vp dev` and `vp build`.
+ * Prepares the project at `directory` for the mode `stated`, `development` or the environment a build names, as the CLI
+ * does: with the pages' route tree, which Vite's plugin writes in `vp dev` and `vp build`. None is the one a build takes.
  */
-export const prepareConfiguredProject = async (directory: string, mode = 'production') => {
+export const prepareConfiguredProject = async (directory: string, stated?: string) => {
   const root = resolve(directory);
-  const options = await loadOptions(root, mode);
+  const options = await loadOptions(root, stated);
+  const mode = stated ?? defaultMode(options);
   const phase = mode === 'development' ? 'development' : 'production';
   const project = await openProject(root, options, phase, mode);
   const { prepared, app } = project.current();

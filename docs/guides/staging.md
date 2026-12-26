@@ -18,9 +18,8 @@ fixture, pack it from `packages/nube` with `bun pm pack` and install the archive
    Seed a different marker in each branch and a second tenant in both. Check the generated
    Worker configuration before uploading anything.
 3. Add a named Preview, a test rate limiter and separate usage and dead-letter queues. Follow
-   the [deployment guide](../../.agents/skills/nube/references/delivery.md). Set
-   `CLOUDFLARE_PREVIEW_BUILD=true` for the Preview build. Inspect `buildContext.isPreview`
-   and the actual binding IDs. A CLI dry run alone cannot prove where the build will read data.
+   the [deployment guide](../../.agents/skills/nube/references/delivery.md), which builds it with
+   `vp build --mode preview`. Inspect `buildContext.isPreview` and the actual binding IDs. A CLI dry run alone cannot prove where the build will read data.
 
 ## Exercise the boundary
 

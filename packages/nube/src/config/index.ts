@@ -7,7 +7,7 @@ import { defineConfig as defineViteConfig, lazyPlugins } from 'vite-plus';
 import type { UserConfig, ViteUserConfigFnPromise } from 'vite-plus';
 
 import type { NubeOptions } from './options';
-import { OPTIONS } from './options-file';
+import { defaultMode, OPTIONS } from './options-file';
 
 export type { EnvironmentOptions, NubeOptions, TokenOptions } from './options';
 
@@ -67,9 +67,11 @@ const presets = async (): Promise<Pick<UserConfig, 'fmt' | 'lint'>> => {
  * });
  */
 export const defineConfig = ({ vite = {}, ...options }: NubeConfig): ViteUserConfigFnPromise =>
-  defineViteConfig(async () => {
+  defineViteConfig(async ({ command }) => {
     warnUnguarded(vite.lint);
     return {
+      // Vite takes it when the command names no mode.
+      ...(command === 'build' ? { mode: defaultMode(options) } : {}),
       ...(await presets()),
       staged: { '*': 'vp check --fix' },
       ...vite,

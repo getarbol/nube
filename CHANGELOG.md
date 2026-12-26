@@ -109,6 +109,13 @@ Breaking, for the build alone: it refuses a rule of `public/_headers` that keeps
 `/*` with a `max-age`, `immutable` or `stale-while-revalidate`. Delete that `Cache-Control`: the build writes a rule for each file
 named by its hash, which a browser keeps for a year. See [Response headers](docs/guides/web-apps.md#response-headers).
 
+Added, a Preview of each branch with one command. A new project declares `environments: { preview: {} }` and has the script
+`deploy:preview`, for the Preview command of Workers Builds. `vp build --mode preview` needs no `CLOUDFLARE_PREVIEW_BUILD=true` beside it
+any more, and what it builds is a Preview, which `cf deploy` refuses: before, that flag alone built the settings of a Preview for
+production's Worker. Where a build has the variable, `vp build`, `nube check` and `nube prepare` take the `preview` environment that the
+project declares without `--mode`, and a Preview built with production's bindings says so. See
+[Previews](.agents/skills/nube/references/delivery.md#previews).
+
 Added, `checkScopes` in `defineAuth`: it refuses, by throwing, the scopes that whoever grants them could not tell apart, in `nube check`
 and in the build. `clerkAuth` refuses with it two that are one Clerk permission, such as `notebook:notes:read` and `directory:notes:read`.
 

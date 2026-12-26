@@ -56,6 +56,9 @@ provider and needs no credential.
 
 Use `vp dev` for development. `vp build` defaults to production. A named build mode such as
 `preview` or `staging` must exist in `environments`. The build and CLI reject unknown names.
+`vp build --mode preview` builds a [Worker Preview](../../.agents/skills/nube/references/delivery.md#previews), which
+`cf deploy` refuses to put in production. With `CLOUDFLARE_PREVIEW_BUILD=true` in the environment, that is the default of `vp build`,
+`nube check` and `nube prepare`.
 `nube prepare --mode preview` reports `preview` in both text and JSON and selects `.prod` files.
 `nube openapi` copies the generated contract, which uses the configured origin. A live Preview
 serves its document with the request origin.

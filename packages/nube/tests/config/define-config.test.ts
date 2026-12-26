@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { defineConfig } from '../../src/config';
 import type { NubeConfig } from '../../src/config';
-import { loadOptions } from '../../src/config/options-file';
+import { defaultMode, loadOptions } from '../../src/config/options-file';
 
 const OPTIONS = { origin: 'https://notes.example.com', compatibilityDate: '2026-12-01' };
 const BRIDGE = "export { default } from './nube.config';\n";
@@ -65,6 +65,39 @@ describe('defineConfig', () => {
     await resolved({ ...OPTIONS, vite: { lint: { rules: { eqeqeq: 'off' } } } });
     expect(warned).toHaveBeenCalledWith(expect.stringContaining('extends: [lint]'));
     warned.mockRestore();
+  });
+});
+
+describe('defaultMode', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const previews = { ...OPTIONS, environments: { preview: {} } };
+
+  it('builds production unless Cloudflare builds a Preview', async () => {
+    const config = await resolved(previews);
+    expect(config.mode).toBe('production');
+    expect(defaultMode(previews)).toBe('production');
+  });
+
+  it('builds the preview environment for a Preview, with no flag', async () => {
+    vi.stubEnv('CLOUDFLARE_PREVIEW_BUILD', 'true');
+    const config = await resolved(previews);
+    expect(config.mode).toBe('preview');
+    expect(defaultMode(previews)).toBe('preview');
+  });
+
+  it('builds a Preview of a project that declares none as production', () => {
+    vi.stubEnv('CLOUDFLARE_PREVIEW_BUILD', 'true');
+    expect(defaultMode(OPTIONS)).toBe('production');
+    expect(defaultMode({ ...OPTIONS, environments: { staging: {} } })).toBe('production');
+  });
+
+  it("leaves vp dev and vp test the mode of Vite's own", async () => {
+    vi.stubEnv('CLOUDFLARE_PREVIEW_BUILD', 'true');
+    const config = await defineConfig(previews)({ command: 'serve', mode: 'development' });
+    expect(config.mode).toBeUndefined();
   });
 });
 

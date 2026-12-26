@@ -71,7 +71,7 @@ const OPTIONS = {
   'package-manager': { type: 'string', default: 'bun' },
   tool: { type: 'string' },
   root: { type: 'string', default: '.' },
-  mode: { type: 'string', default: 'production' },
+  mode: { type: 'string' },
   out: { type: 'string' },
   check: { type: 'boolean', default: false },
   json: { type: 'boolean', default: false },
@@ -194,8 +194,8 @@ const openapi = async ([directory = '.']: readonly string[], flags: Flags): Prom
   const { writeOpenApi } = await import('./openapi');
   const details = await writeOpenApi(directory, {
     ...(flags.out === undefined ? {} : { out: flags.out }),
+    ...(flags.mode === undefined ? {} : { mode: flags.mode }),
     check: flags.check,
-    mode: flags.mode,
   });
   const file = shown(details.file);
   if (flags.check && details.changed) {

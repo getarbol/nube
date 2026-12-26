@@ -83,6 +83,7 @@ See [project structure](../.agents/skills/nube/references/project.md) for the fi
 Deploy with [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/): connect the
 repository to the Worker in the Cloudflare dashboard, with the app's folder as the root directory, `bun run verify` as the build command and
 `bunx cf deploy --prebuilt --mode production` as the deploy command. Each push to `main` then deploys
-exactly the build that passed verification. The starter's README lists the settings, and the
+exactly the build that passed verification. With `bun run deploy:preview` as the Preview command, every other branch gets a
+Preview, a copy of the Worker at an address that the pull request names. The starter's README lists the settings, and the
 [delivery guide](../.agents/skills/nube/references/delivery.md) covers Previews, staging and
 rollback. The starter's GitHub Actions workflow only checks; it holds no Cloudflare credentials.

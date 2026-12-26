@@ -80,6 +80,7 @@ one connection per app:
 - **Root directory**: `apps/billing`
 - **Build command**: `bun run verify`
 - **Deploy command**: `bunx cf deploy --prebuilt --mode production`
+- **Preview command**: `bun run deploy:preview`, with **Enable Preview Builds** on
 - **Build watch paths**: `apps/billing/*`, `packages/*` and `bun.lock`, so a push builds only what it changed
 
 ## Other package managers

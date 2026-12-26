@@ -13,9 +13,10 @@ import { workersStandIn } from '../tooling/create';
 import { ensureDevelopmentToken } from '../tooling/development';
 import type { PreparedProject } from '../tooling/prepare';
 import { PROJECT_DIRECTORIES } from '../tooling/prepare/files';
-import { environmentName } from './environments';
+import { environmentName, PREVIEWS } from './environments';
 import { containerConfigs, developmentToken, servesWebApp, workerConfig } from './options';
 import type { NubeOptions, Phase } from './options';
+import { buildAsPreview, buildsPreview } from './options-file';
 import { openProject } from './project';
 import type { OpenProject } from './project';
 import { webAppPlugins } from './web-app';
@@ -67,6 +68,13 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) =>
       // environment it is for.
       const phase: Phase = command === 'serve' && !isPreview ? 'development' : 'production';
       const environment = environmentName(phase, mode);
+      if (command === 'build' && environment === PREVIEWS) {
+        buildAsPreview();
+      } else if (environment === 'production' && buildsPreview()) {
+        console.warn(
+          'nube.config.ts: this Preview is built with the bindings and the issuer of production. Declare environments: { preview: {} } to give Previews their own.'
+        );
+      }
       const token = phase === 'development' && !process.env.VITEST && developmentToken(options);
       tokenFiles = token ? ensureDevelopmentToken(root, token.binding, servesWebApp(root)) : [];
       project = await openProject(root, options, phase, environment);
