@@ -76,14 +76,18 @@ export const callTool = async (
 /** Checks the starter served at `url`, an origin. */
 export const checkApp = async (url: string): Promise<void> => {
   await reach(`${url}/health`);
-  const page = await reach(url);
-  assert.equal(page.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
-  assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'self'/);
-  const [script] = /\/assets\/[\w.-]+\.js/.exec(await page.text()) ?? [];
-  assert.ok(script, 'the page names no script');
-  const asset = await fetch(`${url}${script}`);
-  assert.match(asset.headers.get('content-type') ?? '', /^text\/javascript/);
-  assert.equal(asset.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  // While a new version reaches every place, its page may name a file that the one before does not have.
+  await eventually(async () => {
+    const page = await fetch(url);
+    assert.equal(page.status, 200, url);
+    assert.equal(page.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
+    assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'self'/);
+    const [script] = /\/assets\/[\w.-]+\.js/.exec(await page.text()) ?? [];
+    assert.ok(script, 'the page names no script');
+    const asset = await fetch(`${url}${script}`);
+    assert.match(asset.headers.get('content-type') ?? '', /^text\/javascript/);
+    assert.equal(asset.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  });
 
   // A Preview names the address it was reached at. Production names its configured origin.
   const openapi = (await (await fetch(`${url}/api/openapi.json`)).json()) as {
