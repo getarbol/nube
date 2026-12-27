@@ -3,7 +3,9 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
-## Unreleased
+## 4.1.0 - 2026-12-27
+
+It asks an app for changes, though it is a minor: 4.0.0 came out the same day. An app on `^4.0.0` makes the ones marked as breaking.
 
 ### Web client
 
