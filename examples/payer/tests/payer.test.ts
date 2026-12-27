@@ -93,7 +93,9 @@ it('gives each authorization the status of its own word, and takes none for anot
       {
         status: 'custom',
         payerStatus: 'DEVUELTA',
-        services: [{ payerServiceCode: 'CE-01', serviceName: 'CONSULTA DE CONTROL' }],
+        services: [
+          { payerServiceCode: 'CE-01', serviceName: 'CONSULTA DE CONTROL', details: { site: 'NORTE' } },
+        ],
       },
       { status: 'filed', payerStatus: 'RADICADA', details: { filedAt: '2026-12-24T20:40:00Z' } },
       { status: 'delivered', issuedOn: '2026-12-22', services: [{ serviceCode: '903841', quantity: 1 }] },

@@ -144,6 +144,24 @@ These are in no list of the Ministry, so a `Patient` of FHIR, an RDA and RIPS ha
 status: { title: 'Estado', words: { 'NO AFILIADO': 'not_found' } },
 ```
 
+Each service of an authorization has a table of its own. Give it as `services`, so the contract says what its `details` are, and read each row
+with it:
+
+```ts
+// lib/authorization.ts
+export const service = payerMapping(AuthorizedService, {
+  serviceName: 'Servicio',
+  details: { site: { title: 'Sede', description: 'Where the person receives the service.' } },
+});
+export const authorization = payerMapping(Authorization, {
+  id: 'Número',
+  status: 'Estado',
+  services: service,
+});
+
+authorization.read(sheet, { ...own, services: rows.map((row) => service.read(row, {})) });
+```
+
 A list of authorizations with `details` of the payer has a name of its own: `List(authorization.schema, { $id: 'FamisanarAuthorizationList' })`.
 
 [`examples/payer`](../../examples/payer) has it all: a status of each kind, a newborn, a word that nobody has mapped, and its tests.

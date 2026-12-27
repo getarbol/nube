@@ -2,12 +2,12 @@
  * Schemas as a caller sends them against what a handler reads: TypeBox's own codecs and refinements run wherever a schema
  * is decoded, and a field with a default may be left out.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
 
 import { schemaOf } from '../../src/core/schemas/contract';
 import { wireInput } from '../../src/core/schemas/input';
 import { decodeInput } from '../../src/core/schemas/validation';
-import { checkSchema, Nullable, readSchema, t, withDefault } from '../../src/schemas';
+import { checkSchema, Day, Nullable, readSchema, t, withDefault } from '../../src/schemas';
 
 describe('schemas read', () => {
   it('runs the codecs and the refinements of TypeBox', () => {
@@ -24,6 +24,22 @@ describe('schemas read', () => {
     const refused = checkSchema(t.Object({ period: Period }), { period: { from: 5, to: 1 } });
     expect(refused.error?.issues).toStrictEqual([
       { code: 'custom', message: 'must end after it starts', path: ['period'] },
+    ]);
+  });
+
+  it('gives a refinement the text of a date, as its type says, and the handler the date', () => {
+    const Stay = t.Refine(
+      t.Object({ from: Day, to: Day }),
+      ({ from, to }) => {
+        expectTypeOf(from).toEqualTypeOf<string>();
+        return from <= to;
+      },
+      () => 'must end on the day it starts or later'
+    );
+    const { from, to } = readSchema(Stay, { from: '2026-02-01', to: '2026-02-03' });
+    expect(from.until(to).days).toBe(2);
+    expect(checkSchema(Stay, { from: '2026-02-03', to: '2026-02-01' }).error?.issues).toMatchObject([
+      { message: 'must end on the day it starts or later' },
     ]);
   });
 
