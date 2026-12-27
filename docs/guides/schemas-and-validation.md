@@ -131,6 +131,7 @@ The package root and `/schemas` export the values services publish alike, each w
 | `PatientSummary`                 | A person as another system names them, in short                                   |
 | `payerMapping`                   | [Where one payer shows each field](payers.md#map-a-payer)                         |
 | `DocumentType`, `DocumentNumber` | An identity document of Colombia or the United States                             |
+| `PayerDocument`                  | [The documents that one payer takes](payers.md#the-documents-a-portal-takes)      |
 | `Conversation`, `Message`        | A chat, a thread or a call, and [what is said in it](#conversations-and-messages) |
 | `Attachment`                     | The output of an HTTP operation that answers with a file                          |
 

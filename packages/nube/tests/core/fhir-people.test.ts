@@ -19,7 +19,7 @@ import {
   ResourceType,
   UsDocument,
 } from '../../src/fhir';
-import { checkSchema } from '../../src/schemas';
+import { checkSchema, DocumentType } from '../../src/schemas';
 
 const SSN = { documentType: 'SS', documentNumber: '078051120' } as const;
 const MEDICARE = { documentType: 'MC', documentNumber: '1EG4TE5MK73' } as const;
@@ -116,6 +116,16 @@ describe('a document of Colombia', () => {
       { documentType: 'PA', documentNumber: 'AT123456' },
     ];
     expect(documents.filter((document) => !Value.Check(ColombianDocument, document))).toStrictEqual([]);
+  });
+
+  it.each(['NU', 'PD', 'TE', 'RM'])('is no %s, which payers alone have', (code) => {
+    const document = { documentType: code, documentNumber: '1020304050' };
+    expect(DocumentType.enum).toContain(code);
+    expect(Value.Check(ColombianDocument, document)).toBe(false);
+    expect(Value.Check(IdentityDocument, document)).toBe(false);
+    const [person, type] = documentIdentifier({ ...document, documentType: 'CC' }).type?.coding ?? [];
+    const identifier = { type: { coding: [person ?? {}, { ...type, code }] }, value: '1020304050' };
+    expect(readDocuments([identifier])).toStrictEqual([]);
   });
 
   it('is told apart from one of the United States', () => {

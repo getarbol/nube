@@ -6,7 +6,16 @@ import { toolInputSchema } from '../../src/core/tools/input';
 import { toolOutputFaults, toolOutputSchema } from '../../src/core/tools/output';
 import { ColombianDocument } from '../../src/fhir/index';
 import type { PatientSummary } from '../../src/schemas/index';
-import { Affiliation, Authorization, List, ListQuery, sliceList, t } from '../../src/schemas/index';
+import {
+  Affiliation,
+  Authorization,
+  checkSchema,
+  List,
+  ListQuery,
+  PayerDocument,
+  sliceList,
+  t,
+} from '../../src/schemas/index';
 
 const patient: t.Static<typeof PatientSummary> = {
   documentType: 'CC',
@@ -129,6 +138,26 @@ describe('what a payer answers', () => {
       []
     );
     expect(toolOutputFaults(toolOutputSchema(List(Authorization)), toolInputSchema(list))).toStrictEqual([]);
+  });
+
+  it('takes the documents that one portal can look for, each described and with its number checked', () => {
+    const Document = PayerDocument(['CC', 'NU']);
+    expectTypeOf<t.Static<typeof Document>['documentType']>().toEqualTypeOf<'CC' | 'NU'>();
+    expect(Document.properties.documentType).toMatchObject({
+      enum: ['CC', 'NU'],
+      description:
+        'The type of the identity document. CC: cédula de ciudadanía. NU: número único de identificación (NUIP), of a payer that does not say whether the document is an RC, a TI or a CC.',
+    });
+    const refusalOf = (documentType: string, documentNumber: string) => {
+      const checked = checkSchema(Document, { documentType, documentNumber });
+      return checked.success ? undefined : checked.error.issues.map(({ message }) => message);
+    };
+    expect(refusalOf('CC', '1020304050')).toBeUndefined();
+    expect(refusalOf('NU', 'A1B2C3D4E5')).toBeUndefined();
+    expect(refusalOf('CC', 'A1B2C3D4E5')).toStrictEqual(['A CC has 3 to 10 digits.']);
+    expect(refusalOf('TI', '1020304050')).toHaveLength(1);
+    // @ts-expect-error A code that nobody can explain has no place here.
+    PayerDocument(['ME']);
   });
 
   it('pages what a portal answers whole', () => {

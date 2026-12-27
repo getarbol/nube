@@ -337,15 +337,16 @@ describe('the words of payers', () => {
       NIT: 'RUT',
       MC: 'MC',
       'Medicaid number': 'MA',
+      NUIP: 'NU',
+      'PASAPORTE DIPLOMÁTICO': 'PD',
+      'Tarjeta de extranjería': 'TE',
+      'Registro Médico': 'RM',
     };
     const documentOf = (Tipo: string) => sent(table.read({ Tipo }, {}));
     expect(Object.keys(types).map(documentOf)).toStrictEqual(
       Object.values(types).map((documentType) => ({ documentType }))
     );
-    expect(documentOf('PASAPORTE DIPLOMÁTICO')).toStrictEqual({
-      documentType: 'custom',
-      payerDocumentType: 'PASAPORTE DIPLOMÁTICO',
-    });
+    expect(documentOf('CÓDIGO')).toStrictEqual({ documentType: 'custom', payerDocumentType: 'CÓDIGO' });
     expect(table.read({ Número: '1eg4-te5-mk73' }, {}).documentNumber).toBe('1EG4TE5MK73');
     expect(table.read({ Número: '10****50' }, {})).toStrictEqual({ customFields: { Número: '10****50' } });
   });
