@@ -30,7 +30,12 @@ export default defineConfig({
     LAB_RESULTS_SECRET: bindings.secret(),
   },
   environments: {
-    // Each branch's Preview, with stores of its own.
-    preview: { env: { ACTIVITY: bindings.analyticsEngineDataset({ name: 'clinic-preview-activity' }) } },
+    // Each branch's Preview, with buckets and a dataset of its own. It runs no schedule, so it keeps no summary.
+    preview: {
+      env: {
+        ACTIVITY: bindings.analyticsEngineDataset({ name: 'clinic-preview-activity' }),
+        SUMMARIES: false,
+      },
+    },
   },
 });

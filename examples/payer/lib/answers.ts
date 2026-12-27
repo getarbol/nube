@@ -57,12 +57,26 @@ export const affiliation = payerMapping(Affiliation, {
   },
 });
 
-/** Where it shows each field of an authorization, and of each service in it. */
+/** Where it shows each field of a service, in a row of its authorization. */
+const service = payerMapping(AuthorizedService, {
+  serviceCode: 'CUPS',
+  payerServiceCode: 'Código interno',
+  serviceName: 'Servicio',
+  quantity: { title: 'Cantidad', read: Number },
+  details: { site: { title: 'Sede', description: 'Where the person receives the service.' } },
+});
+/** A service, whose code is of the country's list only when the portal shows it as one. */
+export const readService = (shown: Readonly<Record<string, string>>) =>
+  service.read(shown, 'CUPS' in shown ? { serviceCodeSystem: 'cups' } : {});
+
+/** Where it shows each field of an authorization. */
 export const authorization = payerMapping(Authorization, {
   id: 'Número',
   authorizationNumber: 'Número',
   status: 'Estado',
   issuedOn: { title: 'Fecha de emisión', read: day },
+  // What the contract says of each service. The route reads the rows with the same table.
+  services: service,
   details: {
     filedAt: {
       title: 'Fecha de radicación',
@@ -72,12 +86,3 @@ export const authorization = payerMapping(Authorization, {
     },
   },
 });
-const service = payerMapping(AuthorizedService, {
-  serviceCode: 'CUPS',
-  payerServiceCode: 'Código interno',
-  serviceName: 'Servicio',
-  quantity: { title: 'Cantidad', read: Number },
-});
-/** A service, whose code is of the country's list only when the portal shows it as one. */
-export const readService = (shown: Readonly<Record<string, string>>) =>
-  service.read(shown, 'CUPS' in shown ? { serviceCodeSystem: 'cups' } : {});

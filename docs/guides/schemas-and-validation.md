@@ -293,6 +293,17 @@ receives it. For the rest use TypeBox itself. `t.Enum(['open', 'done'])` is a va
 () => 'must end after it starts')` a rule JSON Schema cannot say, and `t.Codec(schema).Decode(…).Encode(…)` a value the
 handler reads in another shape. All three run wherever a schema is read.
 
+A rule reads the value as JSON has it, before any codec, so a `Day` or a `Timestamp` in it is text. Leave its argument without a type, and the
+compiler says so. Days compare as they are written; for anything else, read them:
+
+```ts
+const Stay = t.Refine(
+  t.Object({ from: Day, to: Day }),
+  ({ from, to }) => from <= to && Temporal.PlainDate.from(from).until(to).days <= 30,
+  () => 'must end within 30 days of its start'
+);
+```
+
 ## Read what you did not write
 
 A JSON column, a stored record, a message of a queue or a model's answer is checked where it is read, with

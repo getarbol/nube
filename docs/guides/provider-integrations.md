@@ -326,12 +326,13 @@ It reads the contract, not what a provider answers at run time: project each ans
 
 ## Previews
 
-A project with no staging tenant declares no `preview` environment, and builds every Preview with production's settings, with
-`CLOUDFLARE_PREVIEW_BUILD=true` and no `--mode`; the build says so each time. The branch's code
+A build of a Preview is refused until the project declares `environments.preview`: without it, a branch would run with production's
+bindings, secrets and issuer, and nobody would have said so. A project with no staging tenant says it there, by
+[naming production's own bindings](staging.md#choose-its-data) in `environments.preview.env`. The branch's code then
 runs against the same identity provider, credential store and provider as production. It still admits
 only tokens issued for its own URL, since the audience a token must carry is the URL the request
 reached, so a production token is refused on a Preview. Cloudflare never moves [production routes or custom domains](https://developers.cloudflare.com/workers/previews/resources/)
-to a Preview. A project with a staging tenant declares a `preview` environment instead, as
+to a Preview. A project with a staging tenant names that tenant's issuer and stores instead, as
 [Deploying](../../.agents/skills/nube/references/delivery.md) describes.
 
 Every call carries a token of an organization that has the integration installed, issued for the

@@ -53,7 +53,9 @@ const AUTHORIZATIONS: Readonly<Record<string, readonly AuthorizationSheet[]>> = 
   'CC 1020304050': [
     {
       sheet: { Número: '158203347', Estado: 'DEVUELTA', 'Fecha de radicación': '26/12/2026 8:05 a. m.' },
-      services: [{ 'Código interno': 'CE-01', Servicio: 'CONSULTA DE CONTROL', Cantidad: '1' }],
+      services: [
+        { 'Código interno': 'CE-01', Servicio: 'CONSULTA DE CONTROL', Cantidad: '1', Sede: 'NORTE' },
+      ],
     },
     {
       sheet: { Número: '158203346', Estado: 'RADICADA', 'Fecha de radicación': '24/12/2026 3:40 p. m.' },

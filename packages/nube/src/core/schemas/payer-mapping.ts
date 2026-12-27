@@ -1,6 +1,6 @@
 /** Turns what one payer shows into the answer every payer shares: one table, each field by its title in the portal. */
 import { Type } from 'typebox';
-import type { TObject, TProperties, TSchema, TString, TUnsafe } from 'typebox';
+import type { TArray, TObject, TProperties, TSchema, TString, TUnsafe } from 'typebox';
 
 import type { StaticDecode } from './json-schema';
 import { readName, readState } from './names';
@@ -32,7 +32,10 @@ type Details = Readonly<Record<string, PayerDetail>>;
 /** The fields that Nube writes, or that the service says of its own. */
 type Written = 'object' | 'details' | 'customFields' | 'blankFields' | `payer${string}`;
 type OwnNames<Fields extends TProperties> = Extract<keyof Fields, `payer${string}`>;
-/** The table of one payer: each field by its title, by a `PayerField` or, an object inside, by a table of its own. */
+/**
+ * The table of one payer: each field by its title, by a `PayerField` or, an object inside, by a table of its own. A list,
+ * such as `services`, takes the table of its items, which says what each has.
+ */
 export type PayerFields<Fields extends TProperties> = {
   readonly [Name in Exclude<keyof Fields, Written>]?:
     | string
@@ -62,8 +65,19 @@ type Filled<Answer extends TObject, Fields> = Omit<StaticDecode<Answer>, 'detail
     ? { -readonly [Name in keyof Named]?: StaticDecode<DetailSchema<Named[Name]>> }
     : Record<string, unknown>;
 };
+/** The lists whose items have a table of their own: the service reads each row with it and gives them. */
+type Lists<Answer extends TObject, Fields> = {
+  [Name in keyof Fields & keyof Answer['properties']]: Answer['properties'][Name] extends TArray
+    ? Fields[Name] extends PayerTable
+      ? Name
+      : never
+    : never;
+}[keyof Fields & keyof Answer['properties']];
 /** What the service says of its own: what the answer always has and the table does not, and any other field. */
-type Own<Answer extends TObject, Fields> = Omit<StaticDecode<Answer>, keyof Fields | 'object' | 'details'> &
+type Own<Answer extends TObject, Fields> = Omit<
+  StaticDecode<Answer>,
+  Exclude<keyof Fields, Lists<Answer, Fields>> | 'object' | 'details'
+> &
   Partial<Omit<Filled<Answer, Fields>, 'object'>>;
 /** The table of one payer for an answer, as `payerMapping` makes it. */
 export interface PayerMapping<Answer extends TObject, Fields> extends PayerTable {
@@ -181,6 +195,10 @@ const tableReader = ({ answer, fields }: Pick<PayerTable, 'answer' | 'fields'>, 
   const own = Object.entries(fields).flatMap(([name, field]): Reader[] => {
     const schema = properties[name];
     if (isTable(field)) {
+      if (schema && Type.IsArray(schema)) {
+        // Its rows are not among these titles: the service reads each with the same table and gives them.
+        return [];
+      }
       const inner = tableReader(field, `${path}${name}.`);
       return [(entryOf) => under(name, inner(entryOf))];
     }
@@ -208,7 +226,13 @@ const schemaOf = (answer: TObject, fields: PayerTable['fields']): TSchema => {
   const { properties } = answer as { properties: Properties };
   const changed = Object.entries(fields).flatMap(([name, field]): [string, TSchema][] => {
     if (isTable(field)) {
-      return field.schema === field.answer ? [] : [[name, Type.Optional(field.schema)]];
+      if (field.schema === field.answer) {
+        return [];
+      }
+      const list = properties[name];
+      return list && Type.IsArray(list)
+        ? [[name, Type.With(list, { items: field.schema })]]
+        : [[name, Type.Optional(field.schema)]];
     }
     const { description } = fieldOf(field);
     const described = isCoded(properties, name) ? ownName(name) : name;

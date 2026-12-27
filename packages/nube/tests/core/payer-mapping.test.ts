@@ -416,6 +416,33 @@ describe('an authorization with its services', () => {
     expect(Value.Errors(authorization.schema, sent(answer))).toStrictEqual([]);
   });
 
+  it('publishes what the table of its services says of each, and leaves the rows to the service', () => {
+    const ward = { title: 'Sala', description: 'Where the person receives it.' };
+    const row = payerMapping(AuthorizedService, { serviceName: 'Servicio', details: { ward } });
+    const table = payerMapping(Authorization, { id: 'Número', services: row });
+    const services = table.schema as unknown as {
+      properties: { services: { type: string; maxItems: number; items: unknown } };
+      required: string[];
+    };
+    expect(services.properties.services).toMatchObject({ type: 'array', maxItems: 1000 });
+    expect(services.properties.services.items).toStrictEqual(row.schema);
+    expect(services.required).toContain('services');
+    const answer = table.read(
+      { Número: '7', Servicio: 'Not of a service: a title of the authorization' },
+      { ...own, status: 'issued', services: [row.read({ Servicio: 'Consulta', Sala: 'Norte' }, {})] }
+    );
+    expect(answer.services).toStrictEqual([{ serviceName: 'Consulta', details: { ward: 'Norte' } }]);
+    expect(Object.keys(answer.customFields ?? {})).toStrictEqual(['Servicio']);
+    expect(Value.Errors(table.schema, sent(answer))).toStrictEqual([]);
+    const unnamed = { ...answer, services: [{ details: { floor: '2' } }] };
+    expect(Value.Check(table.schema, sent(unnamed))).toBe(false);
+    // A table with nothing of its own leaves the schema every payer shares.
+    const plain = payerMapping(AuthorizedService, { serviceName: 'Servicio' });
+    expect(payerMapping(Authorization, { id: 'Número', services: plain }).schema).toBe(Authorization);
+    // @ts-expect-error The service still gives the services.
+    table.read({ Número: '7' }, { ...own, status: 'issued' });
+  });
+
   it('says so when a payer shows no status', () => {
     const table = payerMapping(Authorization, { id: 'Número' });
     // @ts-expect-error A table with no status asks the service for one.

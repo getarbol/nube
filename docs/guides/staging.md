@@ -14,8 +14,8 @@ writes its address in the pull request.
 
 ## Choose its data
 
-A Preview starts with stores of its own, empty. The build refuses a binding that would reach production's data until the project
-says which one the Preview uses. To try a branch with production's data, name the same binding in both places:
+A Preview has the stores that `environments.preview.env` names for it, which every branch shares. The build refuses a binding that would
+reach production's data, and [a store that names none](bindings.md#bindings-per-environment), until the project says which one the Preview uses. To try a branch with production's data, name the same binding in both places:
 
 ```ts
 // nube.config.ts
