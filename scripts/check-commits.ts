@@ -4,7 +4,7 @@
  */
 import { execFileSync } from 'node:child_process';
 
-/** The lines that credit somebody else, which this project does not use, as Go does not. */
+/** The lines that credit somebody else, which this project does not use. */
 const CREDIT = /^\s*(?:co-authored-by|assisted-by|generated-by)\s*:.*$/gim;
 /** Who the AI tools commit as. An app is one too, but for the one that updates dependencies. */
 const TOOL =
