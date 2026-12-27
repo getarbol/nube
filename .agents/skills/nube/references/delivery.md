@@ -24,7 +24,7 @@ and builds once and the deploy command uploads exactly that build. `deploy:previ
 24 by default, which has no `Temporal`, and Nube refuses to build on it: keep the `.node-version` that a new project has
 beside `nube.config.ts`, or set `NODE_VERSION`. Runtime secrets belong to
 the Worker or Secrets Store, never to build variables. A project without that environment
-keeps Preview builds off, so that a branch never builds with production's bindings and issuer.
+keeps Preview builds off, and `vp build` refuses one, so that a branch never builds with production's bindings and issuer.
 
 A deployment that uploads can still fail to answer. End the deploy command with a check of the
 Worker's own health, and the build is red when it does not:
@@ -100,7 +100,8 @@ because verification prepares the generated types explicitly.
 `environments: { preview: {} }` in `nube.config.ts` is enough to start, and a new project has it. Each branch is then a copy of
 the Worker at an address of its own, `<branch>-<worker>.<subdomain>.workers.dev`, which Workers Builds
 writes in the pull request. State there what a Preview changes: a test issuer in `tokens`, and a binding
-of its own for each one the build refuses, since it would reach production's data.
+of its own for each one the build refuses: it would reach production's data, or it is a KV, a D1 or an R2 that names no store, which
+`cf previews deploy` would leave out without a word.
 
 ```sh
 vp build --mode preview && vp exec cf previews deploy --prebuilt

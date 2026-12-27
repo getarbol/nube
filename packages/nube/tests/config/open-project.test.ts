@@ -216,6 +216,17 @@ describe.skipIf(!built)('an open project', { timeout: 30_000 }, () => {
     expect(output[0].code).not.toContain('DEVELOPMENT_TOKEN');
   });
 
+  it('refuses to build a Preview with what production has', async () => {
+    const { root } = notesProject();
+    const config = await configured(root);
+    vi.stubEnv('CLOUDFLARE_PREVIEW_BUILD', 'true');
+    await expect(resolveConfig({ ...config }, 'build', 'production')).rejects.toThrow(
+      /this Preview would be built with the bindings, the secrets and the issuer of production/
+    );
+    vi.stubEnv('CLOUDFLARE_PREVIEW_BUILD', '');
+    await expect(resolveConfig({ ...config }, 'build', 'production')).resolves.toBeDefined();
+  });
+
   it('builds again what its files say, also after a change that is refused', async () => {
     const { root, write } = notesProject();
     const config = await configured(root);

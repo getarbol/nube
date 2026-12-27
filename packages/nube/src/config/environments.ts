@@ -48,8 +48,12 @@ const INHERITED: ReadonlySet<string> = new Set([
   'worker-loader',
 ]);
 
-/** The stores a deployment creates for each Worker when the binding names none. */
-const CREATED: ReadonlySet<string> = new Set(['d1', 'kv', 'r2']);
+/** The stores `cf deploy` creates for each Worker when the binding names none, each with the field that names one. */
+const CREATED: ReadonlyMap<string, 'id' | 'name'> = new Map([
+  ['d1', 'id'],
+  ['kv', 'id'],
+  ['r2', 'name'],
+]);
 
 /**
  * The kinds that carry one credential, whichever environment binds them: a Preview that inherits one acts as
@@ -162,6 +166,21 @@ const isNamedBucket = (binding: unknown): binding is { name: string } =>
   bindingKind(binding) === 'r2' && typeof (binding as { name?: unknown }).name === 'string';
 
 /**
+ * Why a Preview cannot have each store that names none: `cf previews deploy` creates no store, and leaves the binding out
+ * without a word (cf 1.3.0, 2026-12-27). https://developers.cloudflare.com/workers/previews/resources/
+ */
+const unnamedStores = (env: Readonly<Record<string, unknown>>): string[] =>
+  Object.entries(env).flatMap(([key, binding]) => {
+    const kind = bindingKind(binding) ?? '';
+    const field = CREATED.get(kind);
+    return field === undefined || (binding as Record<string, unknown>)[field] !== undefined
+      ? []
+      : [
+          `environments.${PREVIEWS}: ${key} is a ${kind} store with no ${field}, and a Preview would run without it: only cf deploy creates a store. Declare ${key} in environments.${PREVIEWS}.env with the ${field} of one for Previews, or ${key}: false to leave it out.`,
+        ];
+  });
+
+/**
  * The bindings of an environment apart: its own, and of the shared ones it leaves alone, an R2 bucket under
  * the environment's name (`notes-documents-preview`) and every other binding as it is.
  */
@@ -180,14 +199,16 @@ const bindingsApart = (
           `environments.${environment}: ${key} is ${owned}. Declare the environment's own ${key} in environments.${environment}.env, this same binding to share production's on purpose, or ${key}: false to leave it out.`,
         ];
   });
-  if (refused.length) {
-    throw new TypeError(refused.join('\n'));
-  }
   const kept = inherited.map(([key, binding]): [string, unknown] => [
     key,
     isNamedBucket(binding) ? { ...binding, name: `${binding.name}-${environment}` } : binding,
   ]);
-  return { ...Object.fromEntries(kept), ...own } as NubeOptions['env'];
+  const env = { ...Object.fromEntries(kept), ...own };
+  const faults = [...refused, ...(environment === PREVIEWS ? unnamedStores(env) : [])];
+  if (faults.length) {
+    throw new TypeError(faults.join('\n'));
+  }
+  return env as NubeOptions['env'];
 };
 
 /** Refuses an environment whose name no build could take, and an origin stated for the Previews. */

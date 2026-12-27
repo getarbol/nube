@@ -79,8 +79,9 @@ describe('the bindings of an environment apart', () => {
         `Declare the environment's own SHARED in environments.${environment}.env, this same binding to share production's on purpose, or SHARED: false to leave it out.`
       );
       expect(deployed(options({ SHARED: binding }, { SHARED: false }), environment)).toEqual({});
-      expect(deployed(options({ SHARED: binding }, { SHARED: bindings.kv() }), environment)).toEqual({
-        SHARED: bindings.kv(),
+      const namespace = bindings.kv({ id: 'own' });
+      expect(deployed(options({ SHARED: binding }, { SHARED: namespace }), environment)).toEqual({
+        SHARED: namespace,
       });
     }
     expect(deployed(options({ SHARED: binding }), 'production')).toEqual({ SHARED: binding });
@@ -118,6 +119,33 @@ describe('the bindings of an environment apart', () => {
       ...env,
       FILES: bindings.r2({ name: 'lookups-files-staging' }),
     });
+  });
+
+  it.each<[string, Env[string], string, Env[string]]>([
+    ['a KV namespace', bindings.kv(), 'kv store with no id', bindings.kv({ id: 'own' })],
+    ['a D1 database', bindings.d1(), 'd1 store with no id', bindings.d1({ id: 'own' })],
+    [
+      'a D1 database by name',
+      bindings.d1({ name: 'own' }),
+      'd1 store with no id',
+      bindings.d1({ id: 'own' }),
+    ],
+    ['an R2 bucket', bindings.r2(), 'r2 store with no name', bindings.r2({ name: 'own' })],
+  ])('refuses %s that a Preview would be deployed without', (_, unnamed, reason, named) => {
+    const refusal = `environments.preview: CACHE is a ${reason}, and a Preview would run without it`;
+    expect(() => deployed(options({}, { CACHE: unnamed }), 'preview')).toThrow(refusal);
+    expect(deployed(options({ CACHE: unnamed }, { CACHE: named }), 'preview')).toEqual({ CACHE: named });
+    expect(deployed(options({ CACHE: unnamed }, { CACHE: false }), 'preview')).toEqual({});
+    // Everywhere else a deployment creates it.
+    expect(deployed(options({}, { CACHE: unnamed }), 'staging')).toEqual({ CACHE: unnamed });
+    expect(deployed(options({ CACHE: unnamed }), 'production')).toEqual({ CACHE: unnamed });
+  });
+
+  it('refuses in one error what reaches production and what a Preview would run without', () => {
+    const env: Env = { DATABASE: bindings.hyperdrive({ id: 'hd' }), CACHE: bindings.kv() };
+    expect(() => deployed(options(env), 'preview')).toThrow(
+      /DATABASE is the shared hyperdrive store.*\nenvironments\.preview: CACHE is a kv store with no id/
+    );
   });
 
   it("names the environment's own Worker in a binding to its own classes", () => {

@@ -3,6 +3,15 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## Unreleased
+
+### Previews
+
+- Breaking, for the build of a Preview alone: a project that declares no `environments.preview` is refused. It was built with the bindings, the secrets and the issuer of production, and a warning. To
+  keep that, name production's bindings there on purpose: see [Choose its data](docs/guides/staging.md#choose-its-data).
+- Breaking, for the build of a Preview alone: a KV or a D1 with no `id`, or an R2 with no `name`, is refused in `preview`. Cloudflare's `cf previews deploy` left it out without a word, and the Preview
+  failed where it used it. The guide said that one was created, which only `cf deploy` does. See [Bindings per environment](docs/guides/bindings.md#bindings-per-environment).
+
 ## 4.1.0 - 2026-12-27
 
 It asks an app for changes, though it is a minor: 4.0.0 came out the same day. An app on `^4.0.0` makes the ones marked as breaking.

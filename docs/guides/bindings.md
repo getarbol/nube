@@ -128,7 +128,7 @@ it by its class.
 
 `bindings.kv()` without an `id`, `bindings.r2({ name })` and `bindings.queue({ name })` need nothing
 created beforehand: the first deployment creates the namespace, the bucket or the queue. To bind a KV
-namespace that exists already, give its id: `bindings.kv({ id: '<namespace id>' })`.
+namespace that exists already, give its id: `bindings.kv({ id: '<namespace id>' })`. A Preview [needs that id](#bindings-per-environment).
 
 A queue binding sends messages, and a module of `queues/` consumes them. A file there binds its own queue: see
 [Background work](background-work.md).
@@ -311,7 +311,7 @@ refuses a shared binding that would reach production's data, and names the key t
 
 | Shared binding                                                                         | In the environment                                                                                     |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| KV, D1 or R2 without an id or a name                                                   | Kept: the deployment creates one for that environment.                                                 |
+| KV or D1 without an id, R2 without a name                                              | Kept: `cf deploy` creates one for that environment. Refused in `preview`, as below.                    |
 | R2 with a name                                                                         | Kept as `<name>-<environment>`. Create that bucket once for `preview`: a Preview creates none by name. |
 | One of the Worker's own Durable Object classes or entrypoints                          | Kept: it reaches the environment's own.                                                                |
 | Another Worker's `fetch`                                                               | Kept: that Worker checks the token's audience.                                                         |
@@ -327,6 +327,15 @@ environments: {
       REMINDERS: false,
     },
   },
+},
+```
+
+A Preview needs stores that exist. `cf previews deploy` creates none, and it would leave out, without a word, a KV or a D1 that has no `id`
+or an R2 that has no `name`, also one that `environments.preview.env` declares. So the build refuses it. Create one store for the Previews and name it:
+
+```ts
+environments: {
+  preview: { env: { NOTES: bindings.kv({ id: '<preview namespace id>' }) } },
 },
 ```
 

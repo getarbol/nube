@@ -71,9 +71,9 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) =>
       const environment = environmentName(phase, mode);
       if (command === 'build' && environment === PREVIEWS) {
         buildAsPreview();
-      } else if (environment === 'production' && buildsPreview()) {
-        console.warn(
-          'nube.config.ts: this Preview is built with the bindings and the issuer of production. Declare environments: { preview: {} } to give Previews their own.'
+      } else if (command === 'build' && environment === 'production' && buildsPreview()) {
+        throw new TypeError(
+          'nube.config.ts: this Preview would be built with the bindings, the secrets and the issuer of production. Declare environments: { preview: {} }, which refuses what reaches production until you say what Previews use, and build with no --mode or with --mode preview.'
         );
       }
       const token = phase === 'development' && !process.env.VITEST && developmentToken(options);
