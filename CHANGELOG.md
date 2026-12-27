@@ -3,7 +3,10 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
-## Unreleased
+## 4.2.0 - 2026-12-27
+
+It can refuse a build, though it is a minor: 4.0.0 came out the same day, and only the build of a Preview is refused, never one of production. What each service of an
+authorization has of its own is published only by a project that gives its table.
 
 ### Previews
 
