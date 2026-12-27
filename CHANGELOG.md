@@ -18,6 +18,8 @@ together at one version. Dates are the dates of the release commits.
 - `expand` takes a `false` and leaves it out: `expand: [can(me.permissions, api.authors.list) && 'author']`. There the relation is either of the two.
 - `allQueryOptions` reads a short list whole, such as the options of a filter: `useQuery(api.folders.list.allQueryOptions({}))`. One of more than 20 pages fails, and never
   answers a part. See [Lists](docs/guides/web-apps.md#lists).
+- The starter sets `defaultPreloadStaleTime: 0` in its router, so the query cache alone says what is old. Add it to yours, in `app/main.tsx`. It starts on
+  TanStack Router 1.172, which keeps a layout still while the page inside it loads, and its `AGENTS.md` names the pages for agents that TanStack Router ships.
 - The starter and the guides read with `queryClient.query` and `queryClient.infiniteQuery`, in place of `ensureQueryData` and the others that TanStack Query deprecated.
 
 ## 4.0.0 - 2026-12-27

@@ -10,7 +10,9 @@ Use one design system for every screen, including dashboards, account controls, 
 and agent conversations. Keep enrollment in the application that owns it. For a new project
 use the web starter's pinned peers: `react`, `react-dom`, `@tanstack/react-query` and
 `@tanstack/react-router`. Nube brings
-the Vite plugins of TanStack Router and React itself. Integrate existing screens through the project's shared controls.
+the Vite plugins of TanStack Router and React itself. For what the router does, such as links, loaders and the search
+of an address, read the pages of the installed version, below `node_modules/@tanstack/react-router/skills/`. Leave out
+their setup and their server rendering. Integrate existing screens through the project's shared controls.
 
 ## Set up the design system
 
@@ -39,9 +41,10 @@ decisions:
 3. `app/main.tsx` makes the typed client, the query cache and the router inside `Authenticated`, so
    each person in each organization has their own. Never move them to the top of a module. The client
    is generated at `.nube/client.ts` for a web project only.
-4. Give the query cache `mutationCache: new MutationCache({ onSettled: refreshAfterWrite })`, of
+4. Set `defaultPreloadStaleTime: 0` in the router, so the query cache alone says what is old.
+5. Give the query cache `mutationCache: new MutationCache({ onSettled: refreshAfterWrite })`, of
    `@arbol-ai/nube/client`. Without it nothing is asked again after a write.
-5. Give the router a `defaultErrorComponent` and `reloadIfReplaced`, of `@arbol-ai/nube/client`, as
+6. Give the router a `defaultErrorComponent` and `reloadIfReplaced`, of `@arbol-ai/nube/client`, as
    `defaultOnCatch`: a page left open during a deployment then loads the new version. Write no
    reload of your own.
 

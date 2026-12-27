@@ -54,6 +54,7 @@ const createApp = () => {
     routeTree,
     context: { api, queryClient },
     defaultPreload: 'intent',
+    defaultPreloadStaleTime: 0,
     defaultErrorComponent: PageError,
     defaultOnCatch: reloadIfReplaced,
   });
@@ -283,7 +284,8 @@ export const Route = createFileRoute('/notes/$noteId')({
 });
 ```
 
-A link preloads on intent. The page and loader share a generated key. With `staleTime: 'static'` the loader takes what the cache
+A link preloads on intent. With `defaultPreloadStaleTime: 0` the router runs the loader at each visit, so the query cache alone says
+what is old. The page and loader share a generated key. With `staleTime: 'static'` the loader takes what the cache
 has, however old, so a page that was read opens at once, and its component asks again when that is old. The operation's
 `permissions` protect the data for every caller, in the browser and outside it.
 

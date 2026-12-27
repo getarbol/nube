@@ -27,6 +27,8 @@ const createApp = () => {
     routeTree,
     context: { api, queryClient },
     defaultPreload: 'intent',
+    // The query cache alone says what is old: the router keeps no copy of what it preloaded.
+    defaultPreloadStaleTime: 0,
     defaultErrorComponent: PageError,
     // A deployment while the app is open takes away the files of the pages it has not loaded yet.
     defaultOnCatch: reloadIfReplaced,
