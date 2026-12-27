@@ -73,7 +73,8 @@ client say the same. Choose it before the first client is installed: one generat
 document declares the credentials the service admits: `oauth2` (`tokens.issuer`), whose
 `flows.authorizationCode.scopes` describes every scope, `apiKey` (an `apiKey` in `auth.ts`), or `bearer` when it has
 neither. Each operation's `security` has one alternative for each, with the scopes it requires. A
-single error code references a reusable response. Multiple codes for a status use `oneOf`.
+single error code references a reusable response. Multiple codes for a status use `oneOf`. The schema of each error has an
+example of its answer, and `examples` on an `output` are those of the operation.
 
 `/api/llms.txt` links to `/api/operations/<operationId>.md`. The build writes the same
 documents under `.nube/` with `permissions.md`, the scopes each operation requires and who may call it, and

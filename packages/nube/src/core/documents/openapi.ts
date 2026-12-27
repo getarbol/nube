@@ -600,10 +600,29 @@ const MISSING_FEATURES = {
     'The required features the organization has not enabled. An administrator of the organization enables them.',
 };
 
+/** One answer of a failure. The one that has data of its own gets none, since only its service knows what it holds. */
+const problemExamples = (failure: ErrorDefinition, application: ProblemOwner): object[] => {
+  const { code, status, retryable = false } = failure;
+  return answeredData(failure)
+    ? []
+    : [
+        {
+          type: problemType(application, code),
+          status,
+          code,
+          retryable,
+          requestId: '0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a',
+          ...(correctsFields(failure) ? { errors: [{ pointer: '/name', detail: 'must be a string' }] } : {}),
+          ...(code === STANDARD_ERRORS.featureNotEnabled.code ? { features: ['calendar_sync'] } : {}),
+        },
+      ];
+};
+
 /** The component that describes one failure: a problem with its own `type`, `status`, `code` and data. */
 const problemSchema = (failure: ErrorDefinition, { application, components }: SharedParts) => {
   const { code, status } = failure;
   const answered = answeredData(failure);
+  const examples = problemExamples(failure, application);
   const own = {
     type: 'object',
     properties: {
@@ -616,7 +635,10 @@ const problemSchema = (failure: ErrorDefinition, { application, components }: Sh
     },
     ...(answered ? { required: ['data'] } : {}),
   };
-  return components.add(`${pascalCase(code)}Problem`, { allOf: [components.add('Problem', PROBLEM), own] });
+  return components.add(`${pascalCase(code)}Problem`, {
+    allOf: [components.add('Problem', PROBLEM), own],
+    ...(examples.length > 0 ? { examples } : {}),
+  });
 };
 
 /**

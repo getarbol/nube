@@ -169,6 +169,30 @@ describe('createOpenApi', () => {
     expect(document).toMatchSnapshot();
   });
 
+  it('gives each failure an example of its answer', () => {
+    const { schemas } = createOpenApi(application()).components as unknown as {
+      schemas: Record<
+        string,
+        { examples?: object[]; allOf: { properties: Record<string, { const?: unknown }> }[] }
+      >;
+    };
+    const failures = Object.entries(schemas).filter(([name]) => /.Problem$/.test(name));
+    expect(failures.length).toBeGreaterThan(5);
+    for (const [, { examples, allOf }] of failures) {
+      const { type, status, code } = allOf[1]?.properties ?? {};
+      expect(examples).toEqual([
+        expect.objectContaining({
+          type: type?.const,
+          status: status?.const,
+          code: code?.const,
+          retryable: expect.any(Boolean),
+          requestId: expect.any(String),
+        }),
+      ]);
+    }
+    expect(schemas['InvalidInputProblem']?.examples).toMatchObject([{ errors: [{ pointer: '/name' }] }]);
+  });
+
   it('publishes the components it refers to, and no other', () => {
     const { paths, components } = createOpenApi(application()) as Record<string, Record<string, object>>;
     const { securitySchemes: _named, ...referable } = components ?? {};

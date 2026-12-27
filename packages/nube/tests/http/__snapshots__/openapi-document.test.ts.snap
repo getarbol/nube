@@ -255,6 +255,18 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "type": "object",
           },
         ],
+        "examples": [
+          {
+            "code": "FEATURE_NOT_ENABLED",
+            "features": [
+              "calendar_sync",
+            ],
+            "requestId": "0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a",
+            "retryable": false,
+            "status": 403,
+            "type": "urn:nube:problem:nube:feature-not-enabled",
+          },
+        ],
       },
       "ForbiddenProblem": {
         "allOf": [
@@ -276,6 +288,15 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "type": "object",
           },
         ],
+        "examples": [
+          {
+            "code": "FORBIDDEN",
+            "requestId": "0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a",
+            "retryable": false,
+            "status": 403,
+            "type": "urn:nube:problem:nube:forbidden",
+          },
+        ],
       },
       "InternalErrorProblem": {
         "allOf": [
@@ -295,6 +316,15 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
               },
             },
             "type": "object",
+          },
+        ],
+        "examples": [
+          {
+            "code": "INTERNAL_ERROR",
+            "requestId": "0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a",
+            "retryable": false,
+            "status": 500,
+            "type": "urn:nube:problem:nube:internal-error",
           },
         ],
       },
@@ -340,6 +370,21 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
               },
             },
             "type": "object",
+          },
+        ],
+        "examples": [
+          {
+            "code": "INVALID_INPUT",
+            "errors": [
+              {
+                "detail": "must be a string",
+                "pointer": "/name",
+              },
+            ],
+            "requestId": "0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a",
+            "retryable": false,
+            "status": 400,
+            "type": "urn:nube:problem:nube:invalid-input",
           },
         ],
       },
@@ -394,6 +439,15 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "type": "object",
           },
         ],
+        "examples": [
+          {
+            "code": "NOTE_ARCHIVED",
+            "requestId": "0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a",
+            "retryable": false,
+            "status": 409,
+            "type": "urn:nube:problem:notes:note-archived",
+          },
+        ],
       },
       "NoteLockedProblem": {
         "allOf": [
@@ -413,6 +467,15 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
               },
             },
             "type": "object",
+          },
+        ],
+        "examples": [
+          {
+            "code": "NOTE_LOCKED",
+            "requestId": "0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a",
+            "retryable": false,
+            "status": 409,
+            "type": "urn:nube:problem:notes:note-locked",
           },
         ],
       },
@@ -488,6 +551,15 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "type": "object",
           },
         ],
+        "examples": [
+          {
+            "code": "OUTCOME_UNKNOWN",
+            "requestId": "0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a",
+            "retryable": false,
+            "status": 502,
+            "type": "urn:nube:problem:nube:outcome-unknown",
+          },
+        ],
       },
       "Problem": {
         "description": "RFC 9457 problem details. Branch on \`code\`, which says what happened: whoever shows it to people words it.",
@@ -545,6 +617,15 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "type": "object",
           },
         ],
+        "examples": [
+          {
+            "code": "RATE_LIMITED",
+            "requestId": "0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a",
+            "retryable": true,
+            "status": 429,
+            "type": "urn:nube:problem:nube:rate-limited",
+          },
+        ],
       },
       "RequestTooLargeProblem": {
         "allOf": [
@@ -564,6 +645,15 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
               },
             },
             "type": "object",
+          },
+        ],
+        "examples": [
+          {
+            "code": "REQUEST_TOO_LARGE",
+            "requestId": "0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a",
+            "retryable": false,
+            "status": 413,
+            "type": "urn:nube:problem:nube:request-too-large",
           },
         ],
       },
@@ -627,6 +717,15 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "type": "object",
           },
         ],
+        "examples": [
+          {
+            "code": "UNAUTHORIZED",
+            "requestId": "0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a",
+            "retryable": false,
+            "status": 401,
+            "type": "urn:nube:problem:nube:unauthorized",
+          },
+        ],
       },
       "UnsupportedMediaTypeProblem": {
         "allOf": [
@@ -646,6 +745,15 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
               },
             },
             "type": "object",
+          },
+        ],
+        "examples": [
+          {
+            "code": "UNSUPPORTED_MEDIA_TYPE",
+            "requestId": "0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a",
+            "retryable": false,
+            "status": 415,
+            "type": "urn:nube:problem:nube:unsupported-media-type",
           },
         ],
       },
@@ -693,6 +801,15 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "type": "object",
           },
         ],
+        "examples": [
+          {
+            "code": "UPSTREAM_TIMEOUT",
+            "requestId": "0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a",
+            "retryable": true,
+            "status": 504,
+            "type": "urn:nube:problem:nube:upstream-timeout",
+          },
+        ],
       },
       "UpstreamUnavailableProblem": {
         "allOf": [
@@ -714,6 +831,15 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
             "type": "object",
           },
         ],
+        "examples": [
+          {
+            "code": "UPSTREAM_UNAVAILABLE",
+            "requestId": "0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a",
+            "retryable": true,
+            "status": 503,
+            "type": "urn:nube:problem:nube:upstream-unavailable",
+          },
+        ],
       },
       "UsageLimitReachedProblem": {
         "allOf": [
@@ -733,6 +859,15 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
               },
             },
             "type": "object",
+          },
+        ],
+        "examples": [
+          {
+            "code": "USAGE_LIMIT_REACHED",
+            "requestId": "0190f1a2-7b3c-7d4e-8f5a-6b7c8d9e0f1a",
+            "retryable": false,
+            "status": 402,
+            "type": "urn:nube:problem:nube:usage-limit-reached",
           },
         ],
       },
