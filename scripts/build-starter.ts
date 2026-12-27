@@ -5,7 +5,16 @@
  */
 import { strict as assert } from 'node:assert';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -49,6 +58,10 @@ try {
   verify(workspace);
   create(cwd, [cwd], '--no-monorepo');
   verify(cwd);
+  // AGENTS.md sends an agent to the pages TanStack Router ships, from an app's folder: they are there in both shapes.
+  for (const project of [join(workspace, 'apps/workspace'), cwd]) {
+    assert.ok(existsSync(join(project, 'node_modules/@tanstack/react-router/skills/react-router/SKILL.md')));
+  }
   const built = join(cwd, '.cloudflare/output/v1');
   /** Reads the last build: `app/auth.tsx` is in it, and whatever its environment holds, it signs nobody in as the developer. */
   const checkSignIn = (written: string) => {

@@ -81,7 +81,7 @@ const Crates = () => {
 };
 
 export const Route = createFileRoute('/crate${id}s')({
-  loader: ({ context: { api, queryClient } }) => queryClient.ensureQueryData(api.crate${id}s.list.queryOptions({})),
+  loader: ({ context: { api, queryClient } }) => queryClient.query({ ...api.crate${id}s.list.queryOptions({}), staleTime: 'static' }),
   component: Crates,
 });
 `,

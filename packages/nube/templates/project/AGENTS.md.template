@@ -12,6 +12,7 @@ open the one your task names, below `.agents/skills/nube/`, before writing code.
 | Where to keep data, and a binding | `docs/guides/bindings.md` |
 | Who may call, and scopes | `docs/guides/authentication-and-scopes.md` |
 | A page of the web app | `docs/guides/web-apps.md` |
+| What TanStack Router does: links, loaders, the search of an address | Its own pages, below `node_modules/@tanstack/react-router/skills/`. Nube already sets it up |
 | A cron, a queue or a Workflow | `docs/guides/background-work.md` |
 | Anything else | `docs/README.md` lists every page |
 

@@ -1,5 +1,4 @@
 /** Names by resource: what `resourceNames` publishes in OpenAPI, what it refuses, and the web client that nests its methods. */
-import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vite-plus/test';
 
 import { defineErrors, defineHandler, defineId, List, nube, t } from '../../src';
@@ -115,7 +114,6 @@ it('gives the web client a method in the resource of each route, whose queries b
     errors: [],
     effect,
   });
-  const queryClient = new QueryClient();
   const versions = {
     list: route('listNoteVersions', '/v1/notes/{noteId}/versions', 'read'),
     restore: route('restoreNoteVersion', '/v1/notes/{noteId}/versions/{versionId}/restore', 'write'),
@@ -127,7 +125,7 @@ it('gives the web client a method in the resource of each route, whose queries b
       queryKey: string[];
       versions: {
         list: Call & { queryOptions: (input: object) => Options };
-        restore: Call & { mutationOptions: () => { mutationKey: string[] } };
+        restore: Call & { mutationOptions: () => { mutationKey: string[]; meta: object } };
       };
     };
   }>(
@@ -135,7 +133,6 @@ it('gives the web client a method in the resource of each route, whose queries b
     {
       origin: 'https://notebook.example.test',
       getAccessToken: async () => 'token',
-      queryClient,
       fetch: async (url) => {
         asked.push(new URL(String(url)).pathname);
         return Response.json({ ok: true });
@@ -151,5 +148,8 @@ it('gives the web client a method in the resource of each route, whose queries b
     'listNoteVersions',
     { noteId: 'a' },
   ]);
-  expect(api.notes.versions.restore.mutationOptions().mutationKey).toEqual(['notes', 'restoreNoteVersion']);
+  expect(api.notes.versions.restore.mutationOptions()).toMatchObject({
+    mutationKey: ['notes', 'restoreNoteVersion'],
+    meta: { invalidates: [['notes']] },
+  });
 });

@@ -236,7 +236,7 @@ export interface HandlerOptions {
   permissions?: import('../identity/auth').Permissions | false;
   /** Set to 'any' when one of several permissions is enough. Only valid with several. */
   scopeMatch?: import('../identity/scopes').ScopeMatch;
-  /** The groups of the web client whose reads a successful call leaves stale, besides its own. */
+  /** The groups of the web client that a page reads again after the call, besides its own. */
   invalidates?: readonly string[];
   /** The schema of one event the route may send while it works, through `events.send(event)`, or its fields. */
   events?: SchemaOrFields;

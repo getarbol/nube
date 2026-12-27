@@ -10,7 +10,9 @@ Use one design system for every screen, including dashboards, account controls, 
 and agent conversations. Keep enrollment in the application that owns it. For a new project
 use the web starter's pinned peers: `react`, `react-dom`, `@tanstack/react-query` and
 `@tanstack/react-router`. Nube brings
-the Vite plugins of TanStack Router and React itself. Integrate existing screens through the project's shared controls.
+the Vite plugins of TanStack Router and React itself. For what the router does, such as links, loaders and the search
+of an address, read the pages of the installed version, below `node_modules/@tanstack/react-router/skills/`. Leave out
+their setup and their server rendering. Integrate existing screens through the project's shared controls.
 
 ## Set up the design system
 
@@ -39,7 +41,10 @@ decisions:
 3. `app/main.tsx` makes the typed client, the query cache and the router inside `Authenticated`, so
    each person in each organization has their own. Never move them to the top of a module. The client
    is generated at `.nube/client.ts` for a web project only.
-4. Give the router a `defaultErrorComponent` and `reloadIfReplaced`, of `@arbol-ai/nube/client`, as
+4. Set `defaultPreloadStaleTime: 0` in the router, so the query cache alone says what is old.
+5. Give the query cache `mutationCache: new MutationCache({ onSettled: refreshAfterWrite })`, of
+   `@arbol-ai/nube/client`. Without it nothing is asked again after a write.
+6. Give the router a `defaultErrorComponent` and `reloadIfReplaced`, of `@arbol-ai/nube/client`, as
    `defaultOnCatch`: a page left open during a deployment then loads the new version. Write no
    reload of your own.
 
@@ -113,7 +118,7 @@ const NotePage = () => {
 
 export const Route = createFileRoute('/notes/$id')({
   loader: ({ context: { api, queryClient }, params }) =>
-    queryClient.ensureQueryData(api.notes.get.queryOptions({ noteId: params.id })),
+    queryClient.query({ ...api.notes.get.queryOptions({ noteId: params.id }), staleTime: 'static' }),
   component: NotePage,
 });
 ```
@@ -125,10 +130,15 @@ renders that failure. To hide an edit control, ask `can(me.permissions, api.note
 query cache alone: `Authenticated` starts it again for another person or organization, and nothing
 does that for a module's variable or `localStorage`.
 
-- For lists use the generated `infiniteQueryOptions` in loader and component. Keep search,
-  filters and selection in the URL when safe to share. Never put sensitive values there.
-- Bind forms to the operation's `input`. Use `mutationOptions()` and the generated group
-  keys. Declare related `invalidates` groups at the operation. Reuse `formIssues` from
+- A list a person pages is `useInfiniteQuery(api.notes.list.infiniteQueryOptions({ limit: 50 }))`, and a short one read whole, such as
+  the options of a filter, `useQuery(api.folders.list.allQueryOptions({}))`. The `data` of both is the list of items: never flatten
+  pages. Keep search, filters and selection in the URL when safe to share. Never put sensitive values there.
+- The type of an answer follows `expand`: `expand: ['author']` gives the author and leaving it out the id. When it depends on the person, write
+  `expand: [can(me.permissions, api.authors.list) && 'author']`, whose type is either. Never write a helper that tells an id from an object.
+- Read with `queryClient.query` and `queryClient.infiniteQuery` outside a component. `ensureQueryData`, `fetchQuery`, `prefetchQuery` and those of
+  infinite queries are deprecated: add `staleTime: 'static'` to take what the cache has.
+- Bind forms to the operation's `input`. Spread `mutationOptions()` in `useMutation` and add the page's own `onSuccess`: `refreshAfterWrite` asks
+  again for the group and for the `invalidates` declared at the operation, so never invalidate them in the page. Reuse `formIssues` from
   `@arbol-ai/nube/client` for field errors and keep unmatched issues in a summary.
 - Design loading, empty, unavailable, permission-denied, success and ambiguous-write states.
   Preserve unsaved edits. Use accessible labels, keyboard navigation and localized text.

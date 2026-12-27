@@ -1,6 +1,13 @@
 /** Public, build-time metadata feeds the browser without loading Worker modules. */
 import { queryOptions, infiniteQueryOptions, mutationOptions, skipToken } from '@tanstack/react-query';
-import type { InfiniteData, MutationFunctionContext, QueryClient, SkipToken } from '@tanstack/react-query';
+import type {
+  InfiniteData,
+  MutationCacheConfig,
+  MutationFunctionContext,
+  QueryClient,
+  QueryKey,
+  SkipToken,
+} from '@tanstack/react-query';
 import type { Static, TArray, TIntersect, TObject, TRecord, TSchema, TTuple, TUnion } from 'typebox';
 
 import type { StandardCode } from '../core/errors/standard';
@@ -12,6 +19,7 @@ import { isRecord } from '../core/internal/checks';
 import { isRequestId } from '../core/internal/identifiers';
 import { untilAborted } from '../core/internal/wait';
 import { pointerSegments } from '../core/schemas/json-schema';
+import type { Answer, ExpandRule, Expanding } from './answers';
 
 /** What a method of the client says of who may call it. */
 export interface ScopedMethod {
@@ -125,8 +133,6 @@ export interface ClientOptions {
      */
     forceRefresh: boolean;
   }) => Promise<string | null>;
-  /** The cache a write refreshes. Without it, that of the `QueryClientProvider` the mutation runs under. */
-  queryClient?: QueryClient;
   /** Asked at each call: aborting what it answered stops every call since, as when the person signs out. */
   signal?: () => AbortSignal;
   /** The fetch every request goes through: the global one, or a test's Worker. */
@@ -265,18 +271,39 @@ type WireFields<I, Schemas, Written, P extends string> = {
 type DefaultField<Written> = {
   [K in keyof Written]: Written[K] extends { default: unknown } ? K : never;
 }[keyof Written];
-/** One field: text in the path, what its schema takes when it holds others, or the value it is. */
+/** One field: text in the path, paths to expand, what its schema takes when it holds others, or the value it is. */
 type WireField<I, Schemas, Written, P extends string, K extends keyof I> = K extends P
   ? string
   : K extends keyof Schemas & keyof Written
-    ? Written[K] extends HoldsSchemas
-      ? WireInput<Extract<Schemas[K], TSchema>, Written[K]>
-      : I[K]
+    ? Written[K] extends ExpandRule<infer Path>
+      ? Expanding<Path>
+      : Written[K] extends HoldsSchemas
+        ? WireInput<Extract<Schemas[K], TSchema>, Written[K]>
+        : I[K]
     : I[K];
+/** The paths that `expand` takes in a route, none in one without it. */
+type ExpandPath<R extends Description> = R['input'] extends { properties: { expand: ExpandRule<infer Path> } }
+  ? Path
+  : never;
+/** The input of a route whose `expand` is `X`, which decides what it answers. */
+type Asking<I, X> = Omit<I, 'expand'> & {
+  /** What the answer brings besides. */
+  expand?: X;
+};
+/** What `expand` may be in a call: a list written there, whose paths the answer follows, or nothing. */
+type Asked<Path extends string> = Expanding<Path> | undefined;
+
+/** The call of a route. */
+type Call<I, O, Path extends string> = [Path] extends [never]
+  ? (input: I, options?: CallOptions) => Promise<O>
+  : <const X extends Asked<Path> = undefined>(
+      input: Asking<I, X>,
+      options?: CallOptions
+    ) => Promise<Answer<O, Path, X>>;
 /** One route as the page calls it, with what TanStack Query takes: a read's query, or a write's mutation. */
 type Method<I, O, R extends Description> = (R extends { body: 'bytes' }
   ? (input: I, options: BinaryCallOptions) => Promise<O>
-  : (input: I, options?: CallOptions) => Promise<O>) & {
+  : Call<I, O, ExpandPath<R>>) & {
   /** Its JSON Schema, for a form that builds itself. */
   input: R['input'];
   /** Organization scopes only. A resource check or a conditional field can still refuse a call. */
@@ -284,32 +311,79 @@ type Method<I, O, R extends Description> = (R extends { body: 'bytes' }
   /** Whether it needs all of them or any. */
   readonly scopeMatch: R extends { scopeMatch: infer Match } ? Match : 'any' | 'all';
 } & (R extends { body: 'bytes' } ? unknown : Cached<I, O, R>);
+/** What a call of a route may throw. */
+type CallError<R extends Description> = ClientError<R['errors'][number] | StandardCode>;
 /** What TanStack Query takes of a route. An upload has none: its bytes and its progress are options of each call. */
 type Cached<I, O, R extends Description> = R['effect'] extends 'read'
-  ? Pick<ReturnType<typeof queries<I, O, R['errors'][number]>>, 'queryOptions'> &
+  ? ReadQueries<I, O, CallError<R>, ExpandPath<R>> &
       ('hasMore' extends keyof O
-        ? Pick<ReturnType<typeof queries<I, O, R['errors'][number]>>, 'infiniteQueryOptions'>
+        ? ListQueries<Omit<I, PageField<I>>, O, CallError<R>, ExpandPath<R>>
         : object)
   : {
-      /** For `useMutation`: once it succeeds, the reads of its group and of `invalidates` are asked again. */
-      mutationOptions: () => ReturnType<typeof mutation<I, O, R['errors'][number]>>;
+      /**
+       * For `useMutation`. Its `meta` names what the write changes, the reads of its group and of `invalidates`, and
+       * `refreshAfterWrite` asks for them again.
+       */
+      mutationOptions: () => ReturnType<typeof mutation<I, O, CallError<R>>>;
+    };
+/** The query of a read. */
+interface ReadQueries<I, O, E, Path extends string> {
+  /** For `useQuery` or `queryClient.query`; `skipToken` waits until the page knows what to ask. */
+  queryOptions: Options<I, O, E, Path, 'one'>;
+}
+/** The queries of a list or a search. */
+interface ListQueries<I, O, E, Path extends string> {
+  /**
+   * For `useInfiniteQuery` or `queryClient.infiniteQuery`: the items of the pages read so far, in one list. A list goes on
+   * after its last item's id and a search at its `nextPage`, while `hasMore` is true.
+   */
+  infiniteQueryOptions: Options<I, O, E, Path, 'pages'>;
+  /**
+   * For `useQuery` or `queryClient.query`: every item, page after page, for a list that is short, such as the options of a
+   * filter. One of more than 20 pages fails with a `RangeError`. A page has as many items as the route gives, unless
+   * `limit` says fewer.
+   */
+  allQueryOptions: Options<I, O, E, Path, 'all'>;
+}
+/** The options of a query that asks, by what it reads. */
+interface Asks<O, E> {
+  /** An answer. */
+  one: ReturnType<typeof readOptions<O, E>>;
+  /** A list, page by page. */
+  pages: ReturnType<typeof pagesOptions<O, E>>;
+  /** The whole of a list. */
+  all: ReturnType<typeof readOptions<ItemOf<O>[], E>>;
+}
+/** The options of a query that may wait for its input, by what it reads. */
+interface Waits<O, E> {
+  /** An answer. */
+  one: ReturnType<typeof waitingOptions<O, E>>;
+  /** A list, page by page. */
+  pages: ReturnType<typeof waitingPages<O, E>>;
+  /** The whole of a list. */
+  all: ReturnType<typeof waitingOptions<ItemOf<O>[], E>>;
+}
+/** The options of a query, from its input or from `skipToken` until the page knows it. */
+type Options<I, O, E, Path extends string, Kind extends keyof Asks<O, E>> = [Path] extends [never]
+  ? {
+      (input: I): Asks<O, E>[Kind];
+      (input: I | SkipToken): Waits<O, E>[Kind];
+    }
+  : {
+      <const X extends Asked<Path> = undefined>(input: Asking<I, X>): Asks<Answer<O, Path, X>, E>[Kind];
+      <const X extends Asked<Path> = undefined>(
+        input: Asking<I, X> | SkipToken
+      ): Waits<Answer<O, Path, X>, E>[Kind];
     };
 
-/** The call one route makes. */
-type Action<I, O> = (input: I, options?: CallOptions) => Promise<O>;
-/** A read's options for Query, or those of a query that waits, from `skipToken`, until the page knows what to ask. */
-interface ReadOptions<I, O, E> {
-  (input: I): ReturnType<typeof readOptions<O, E>>;
-  (input: I | SkipToken): ReturnType<typeof waitingOptions<O, E>>;
-}
 /** One more try for a read that failed for a moment: a declared refusal, such as one not found, answers the same twice. */
 const retryOnce = (failures: number, error: unknown): boolean =>
-  failures < 1 && (!(error instanceof ClientError) || error.retryable);
+  failures < 1 && !(error instanceof RangeError) && (!(error instanceof ClientError) || error.retryable);
 /** The options of a read that asks. */
-const readOptions = <O, E>(queryKey: readonly unknown[], ask: (signal: AbortSignal) => Promise<O>) =>
+const readOptions = <O, E>(queryKey: QueryKey, ask: (signal: AbortSignal) => Promise<O>) =>
   queryOptions<O, E>({ queryKey, queryFn: ({ signal }) => ask(signal), retry: retryOnce });
 /** The options of a read that waits for its input. */
-const waitingOptions = <O, E>(queryKey: readonly unknown[]) =>
+const waitingOptions = <O, E>(queryKey: QueryKey) =>
   queryOptions<O, E>({ queryKey, queryFn: skipToken, retry: retryOnce });
 
 /** The fields that say which page a call asks for, which its pages fill: those of a list, or that of a search. */
@@ -320,63 +394,152 @@ interface Page {
   hasMore: boolean;
   nextPage?: string | null;
 }
-/** The field of a route's input that asks for the next page. */
-const pagedBy = (input: unknown): 'startingAfter' | 'page' => {
-  const fields = isRecord(input) && isRecord(input.properties) ? input.properties : {};
-  return 'page' in fields && !('startingAfter' in fields) ? 'page' : 'startingAfter';
+/** What a page holds. */
+type ItemOf<O> = O extends { data: readonly (infer Item)[] } ? Item : never;
+/** What asks for the page after this one: a search's `nextPage` or the last id of a list. */
+const pageAfter = ({ data: shown, hasMore, nextPage }: Page): string | undefined => {
+  const next = nextPage === undefined ? shown.at(-1)?.id : nextPage;
+  return hasMore && typeof next === 'string' ? next : undefined;
+};
+/** The items of the pages read. One function for every query, so Query runs it again only for other pages. */
+const itemsOf = <O>({ pages }: InfiniteData<O>): ItemOf<O>[] =>
+  (pages as Page[]).flatMap((page) => page.data) as ItemOf<O>[];
+/** The options of a list read a page at a time. */
+const pagesOptions = <O, E>(
+  queryKey: QueryKey,
+  ask: (after: string | undefined, signal: AbortSignal) => Promise<O>
+) =>
+  infiniteQueryOptions<O, E, ItemOf<O>[], QueryKey, string | undefined>({
+    queryKey,
+    queryFn: ({ pageParam, signal }) => ask(pageParam, signal),
+    initialPageParam: undefined,
+    getNextPageParam: (page) => pageAfter(page as Page),
+    select: itemsOf,
+    retry: retryOnce,
+  });
+/** The options of a list that waits for its input. */
+const waitingPages = <O, E>(queryKey: QueryKey) =>
+  infiniteQueryOptions<O, E, ItemOf<O>[], QueryKey, string | undefined>({
+    queryKey,
+    queryFn: skipToken,
+    initialPageParam: undefined,
+    getNextPageParam: (page) => pageAfter(page as Page),
+    select: itemsOf,
+    retry: retryOnce,
+  });
+
+/** What a call sends. */
+type Sent = Record<string, unknown>;
+/** The call one route makes. */
+type Action = (input: Sent, options?: CallOptions) => Promise<unknown>;
+/** The rules of each field of a route's input. */
+const inputFields = (input: unknown): Record<string, unknown> =>
+  isRecord(input) && isRecord(input.properties) ? input.properties : {};
+/** An input without the `false` of what it does not expand, so that the same question has one key. */
+const withoutFalse =
+  (fields: Record<string, unknown>) =>
+  (input: Sent): Sent =>
+    Object.fromEntries(
+      Object.entries(input).flatMap(([field, value]): [string, unknown][] => {
+        const rule = fields[field];
+        const paths = isRecord(rule) && 'x-expand' in rule && Array.isArray(value) && value.filter(Boolean);
+        if (!paths) {
+          return [[field, value]];
+        }
+        return paths.length ? [[field, paths]] : [];
+      })
+    );
+
+/** The most pages a whole list may have: more belong in a list a person pages, or in a search. */
+const MOST_PAGES = 20;
+/** Every item of a list, or the error that says it is too long: a part of it never passes for the whole. */
+const readWhole = async (
+  name: string,
+  ask: (after: string | undefined) => Promise<Page>
+): Promise<Page['data']> => {
+  const readFrom = async (after: string | undefined, left: number): Promise<Page['data']> => {
+    const page = await ask(after);
+    if (!page.hasMore) {
+      return page.data;
+    }
+    const next = pageAfter(page);
+    if (next === undefined || left === 1) {
+      throw new RangeError(
+        `${name}: a list of more than ${MOST_PAGES} pages is not read whole. Filter it, show it with infiniteQueryOptions, or read the pages you need with queryClient.infiniteQuery({ ...options, pages }).`
+      );
+    }
+    return [...page.data, ...(await readFrom(next, left - 1))];
+  };
+  return await readFrom(undefined, MOST_PAGES);
 };
 
-/** What TanStack Query takes of a read: its query and, for a list, its pages. */
-const queries = <I, O, C extends string>(group: string, route: Description, action: Action<I, O>) => ({
-  /** For `useQuery` or `ensureQueryData`; `skipToken` waits until the page knows what to ask. */
-  queryOptions: ((input: I | SkipToken) =>
-    input === skipToken
-      ? waitingOptions([group, route.name])
-      : readOptions([group, route.name, input], (signal) => action(input as I, { signal }))) as ReadOptions<
-    I,
-    O,
-    ClientError<C | StandardCode>
-  >,
-  /** The pages of a list, each after the last item's id, or of a search, each its `nextPage`, while `hasMore` is true. */
-  infiniteQueryOptions: (input: Omit<I, PageField<I>>) =>
-    infiniteQueryOptions<
-      O,
-      ClientError<C | StandardCode>,
-      InfiniteData<O>,
-      readonly unknown[],
-      string | undefined
-    >({
-      queryKey: [group, route.name, 'pages', input],
-      queryFn: ({ pageParam, signal }) =>
-        action({ ...input, [pagedBy(route.input)]: pageParam } as I, { signal }),
-      initialPageParam: undefined,
-      getNextPageParam: (page) => {
-        const { data: shown, hasMore, nextPage } = page as Page;
-        const next = nextPage === undefined ? shown.at(-1)?.id : nextPage;
-        return hasMore && typeof next === 'string' ? next : undefined;
-      },
-      retry: retryOnce,
-    }),
-});
+/** What TanStack Query takes of a read: its query and, for a list, its pages and the whole of it. */
+const queries = (group: string, route: Description, action: Action) => {
+  const key = [group, route.name];
+  const fields = inputFields(route.input);
+  const paged = 'page' in fields && !('startingAfter' in fields) ? 'page' : 'startingAfter';
+  const { maximum } = (fields.limit ?? {}) as { maximum?: number };
+  const asked = withoutFalse(fields);
+  /** The options of what a page asks, or of a query that waits for it. */
+  const from =
+    <Ready, Waiting>(asks: (input: Sent) => Ready, waits: () => Waiting) =>
+    (input: Sent | SkipToken) =>
+      typeof input === 'symbol' ? waits() : asks(asked(input));
+  return {
+    queryOptions: from(
+      (input) => readOptions([...key, input], (signal) => action(input, { signal })),
+      () => waitingOptions(key)
+    ),
+    infiniteQueryOptions: from(
+      (input) =>
+        pagesOptions([...key, 'pages', input], (after, signal) =>
+          action({ ...input, [paged]: after }, { signal })
+        ),
+      () => waitingPages([...key, 'pages'])
+    ),
+    allQueryOptions: from(
+      ({ limit = maximum, ...input }) =>
+        readOptions([...key, 'all', input], (signal) =>
+          readWhole(
+            route.name,
+            (after) => action({ ...input, limit, [paged]: after }, { signal }) as Promise<Page>
+          )
+        ),
+      () => waitingOptions([...key, 'all'])
+    ),
+  };
+};
 
-/** What TanStack Query takes of a write: once it succeeds, the reads of its group and of `invalidates` are asked again. */
-const mutation = <I, O, C extends string>(
-  group: string,
-  route: Description,
-  action: Action<I, O>,
-  client?: QueryClient
-) =>
-  mutationOptions<O, ClientError<C | StandardCode>, I>({
+/** What TanStack Query takes of a write. Its `meta` names what the write changes, for `refreshAfterWrite`. */
+const mutation = <I, O, E>(group: string, route: Description, action: Action) =>
+  mutationOptions<O, E, I>({
     mutationKey: [group, route.name],
-    mutationFn: (input) => action(input),
+    mutationFn: (input) => action(input as Sent) as Promise<O>,
     retry: false,
-    async onSuccess(_answer, _variables, _context, mutationContext) {
-      const cache = client ?? mutationContext.client;
-      await Promise.all(
-        [group, ...route.invalidates].map((resource) => cache.invalidateQueries({ queryKey: [resource] }))
-      );
-    },
+    meta: { invalidates: [group, ...route.invalidates].map((resource) => [resource]) },
   });
+
+/**
+ * Asks again for what a write changes, once it ends: the query keys its `meta.invalidates` names, which `mutationOptions`
+ * fills. A page's own `onSuccess` runs before it. After a failure too, since the write may have arrived, but the page sees
+ * the error without waiting.
+ *
+ * @see [docs/guides/web-apps.md](https://github.com/getarbol/nube/blob/main/docs/guides/web-apps.md#refresh-after-a-write)
+ * @example
+ * const mutationCache = new MutationCache({ onSettled: refreshAfterWrite });
+ */
+export const refreshAfterWrite = (
+  ...settled: Parameters<NonNullable<MutationCacheConfig['onSettled']>>
+): Promise<unknown> | undefined => {
+  const {
+    1: failure,
+    4: { meta },
+    5: { client },
+  } = settled;
+  const changed = (meta?.invalidates ?? []) as QueryKey[];
+  const refreshed = Promise.all(changed.map((queryKey) => client.invalidateQueries({ queryKey })));
+  return failure ? undefined : refreshed;
+};
 
 /** How long a call may take, its response included, unless it says otherwise. */
 const TIMEOUT_MS = 30_000;
@@ -651,6 +814,7 @@ const operation = (group: string, description: Description, { contract, options,
   if (Object.values(route.headers).some((name) => !isInputHeaderName(name))) {
     throw new TypeError('Invalid input header');
   }
+  const asked = withoutFalse(inputFields(description.input));
   const base = new URL(contract.base, origin);
   const prefix = base.pathname.replace(/\/$/u, '');
   const serviceUrl = (path: string) => new URL(`${prefix}${path}`, base.origin);
@@ -693,7 +857,7 @@ const operation = (group: string, description: Description, { contract, options,
     }
     return answerBody.value;
   };
-  const call = async (input: Record<string, unknown>, callOptions?: CallOptions) => {
+  const call = async (input: Sent, callOptions?: CallOptions) => {
     const timeout = callOptions?.timeoutMs ?? TIMEOUT_MS;
     if (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > 2_147_483_647) {
       throw new RangeError('Expected a positive timeout in milliseconds within the platform timer range.');
@@ -701,7 +865,7 @@ const operation = (group: string, description: Description, { contract, options,
     const signals = [AbortSignal.timeout(timeout), options.signal?.(), callOptions?.signal];
     const signal = AbortSignal.any(signals.filter((entry): entry is AbortSignal => entry !== undefined));
     signal.throwIfAborted();
-    const prepared = prepareRequest(route, input, callOptions, serviceUrl);
+    const prepared = prepareRequest(route, asked(input), callOptions, serviceUrl);
     prepared.upload?.onUploadProgress?.(0);
     const answer = await withToken((token) => exchange(prepared, token, signal), signal);
     prepared.upload?.onUploadProgress?.(1);
@@ -719,7 +883,7 @@ const operation = (group: string, description: Description, { contract, options,
     operationClient,
     description.effect === 'read'
       ? queries(group, description, call)
-      : { mutationOptions: () => mutation(group, description, call, options.queryClient) }
+      : { mutationOptions: () => mutation(group, description, call) }
   );
 };
 
