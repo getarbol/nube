@@ -143,8 +143,7 @@ a consumer must do, if anything. Keep one logical change per commit.
 
 ## Changes made with AI
 
-No AI tool is an author or a co-author here, and a person reviews every line. You may use one, as any other tool: you answer
-for the result. Before you ask for a review:
+No AI tool is an author or a co-author here, and a person reviews every line. Before you ask for a review:
 
 - **Review all of it yourself**: the code, the tests, the documentation, the commit messages and what the issue or the
   pull request says. Take out what you do not need.
