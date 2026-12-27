@@ -6,7 +6,7 @@
 import { Type } from 'typebox';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { defineId, List, ListQuery, ok, t } from '../../src';
+import { defineId, List, ListQuery, ok, SearchQuery, SearchResult, t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';
 import { defineErrors } from '../../src/core/errors/errors';
 import { toolInputSchema } from '../../src/core/tools/input';
@@ -63,6 +63,13 @@ describe('MCP tool outputs', () => {
     const faults = faultsOf(strict({ q: t.String() }), List(Note));
     expect(faults).toEqual([
       { path: 'output.data', problem: expect.stringContaining('the input takes no limit or startingAfter') },
+    ]);
+  });
+
+  it('takes a SearchResult paged by SearchQuery, and refuses it with any other input', () => {
+    expect(faultsOf(SearchQuery({ title: t.String() }), SearchResult(Note))).toEqual([]);
+    expect(faultsOf(ListQuery(NoteId), SearchResult(Note))).toEqual([
+      { path: 'output.data', problem: expect.stringContaining('the input takes no limit or page') },
     ]);
   });
 

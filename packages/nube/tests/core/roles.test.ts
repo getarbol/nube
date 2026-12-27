@@ -1,7 +1,7 @@
 /** Roles: what `defineRoles` takes, what `nube roles` says of them, and what a page may show their holders. */
 import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
 
-import { defineRoles, defineScopes } from '../../src';
+import { defineRoles, defineScopes, t } from '../../src';
 import { can } from '../../src/client';
 import type { OperationShape } from '../../src/core/application/manifest';
 import { describeRoles, rolesText } from '../../src/tooling/roles';
@@ -41,11 +41,12 @@ describe('defineRoles', () => {
 });
 
 describe('nube roles', () => {
+  const input = t.Object({});
   const operations = {
-    listNotes: { scope: Scope.NOTES_READ },
-    updateNote: { scope: [Scope.NOTES_READ, Scope.NOTES_WRITE], scopeMatch: 'all' },
-    deleteNote: { scope: Scope.NOTES_DELETE },
-    getMe: { scope: false },
+    listNotes: { input, scope: Scope.NOTES_READ },
+    updateNote: { input, scope: [Scope.NOTES_READ, Scope.NOTES_WRITE], scopeMatch: 'all' },
+    deleteNote: { input, scope: Scope.NOTES_DELETE },
+    getMe: { input, scope: false },
   } as unknown as Record<string, OperationShape>;
   const declared = { namespace: 'notebook', scopes: Object.values(Scope) };
 

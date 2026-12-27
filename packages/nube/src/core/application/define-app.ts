@@ -19,6 +19,7 @@ import { Value } from '../schemas/typebox';
 import { declaredScopes } from './manifest';
 import type { AppManifest, McpConfiguration, OperationShape } from './manifest';
 import { byteLimit, checkOperation, meterFeature, operationFields } from './operation-rules';
+import { checkResourceNames } from './public-names';
 
 /** Whether an icon is a path on the origin or an HTTPS URL, without credentials or a fragment. */
 const isIcon = (icon: string): boolean => {
@@ -76,6 +77,9 @@ const configurationFields = () => ({
       { standard: problemStart(), project: problemStart() },
       { description: "an object such as { project: 'https://docs.example.com/problems/' }" }
     )
+  ),
+  resourceNames: t.Optional(
+    t.Boolean({ description: 'true to name routes by resource, such as notes.versions.get' })
   ),
   maxBodyBytes: byteLimit(),
   maxOutputBytes: byteLimit(),
@@ -156,6 +160,7 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   }
   // Compiling the router refuses ambiguous or overlapping path templates.
   createHttpRouteResolver(Object.values(operations));
+  checkResourceNames(manifest);
   // A schema reference (TypeBox `Ref` or `Cyclic`) resolves, when the document bundles them, to one definition.
   const schemas = [
     ...Object.entries(operations).flatMap(([name, op]) =>

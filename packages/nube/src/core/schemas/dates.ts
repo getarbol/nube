@@ -1,8 +1,11 @@
 /** Dates: text in JSON and `Temporal` in code. */
 import { Type } from 'typebox';
-import type { StaticDecode, TOptional } from 'typebox';
+import type { StaticDecode } from 'typebox';
 
 import { named } from './named';
+
+/** How an instant is written: its offset is required. */
+const INSTANT = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$';
 
 /** An instant: RFC 3339 text in JSON, a `Temporal.Instant` in code. Named `Timestamp`. */
 export const Timestamp = named(
@@ -10,7 +13,7 @@ export const Timestamp = named(
     Type.String({
       $id: 'Timestamp',
       format: 'date-time',
-      pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$',
+      pattern: INSTANT,
       description: 'An instant in RFC 3339 format.',
       examples: ['2026-01-31T15:04:05Z'],
     })
@@ -37,43 +40,40 @@ export const Day = named(
 /** A day of the calendar in code: a `Temporal.PlainDate`. */
 export type Day = StaticDecode<typeof Day>;
 
-/**
- * The `from` and `to` of a list, each optional: `ListQuery(VisitId, { status: t.Optional(VisitStatus), ...dateRange(Day) })`.
- * Days include both; instants include `from` and leave out `to`.
- */
-export const dateRange = <D extends typeof Day | typeof Timestamp>(
-  /** `Day` or `Timestamp`. */
-  date: D
-): {
-  /** Only what is at this date or after it. */
-  from: TOptional<D>;
-  /** Only what is before this date; for days, or on it. */
-  to: TOptional<D>;
-} => {
-  const at = (description: string) => Type.Optional(Type.With(date, { description })) as TOptional<D>;
-  return {
-    from: at('Only what is at this date or after it.'),
-    to: at(`Only what is before this date${Object.is(date, Day) ? ', or on it' : ''}.`),
-  };
+/** The day or the instant a text says, or null when it says neither, such as the 30th of February. */
+const readMoment = (text: string): Day | Timestamp | null => {
+  try {
+    if (/^\d{4}-\d{2}-\d{2}$/u.test(text)) {
+      return Temporal.PlainDate.from(text);
+    }
+    return new RegExp(INSTANT, 'u').test(text) ? Temporal.Instant.from(text) : null;
+  } catch {
+    return null;
+  }
 };
 
-const compare = (one: Day | Timestamp, other: Day | Timestamp): number =>
-  one instanceof Temporal.PlainDate
-    ? Temporal.PlainDate.compare(one, other as Day)
-    : Temporal.Instant.compare(one, other as Timestamp);
-
-/** What a caller asked with `dateRange`. */
-export interface DateRange<D extends Day | Timestamp> {
-  /** Only what is at this date or after it. */
-  from?: D | undefined;
-  /** Only what is before this date; for days, or on it. */
-  to?: D | undefined;
-}
-
-/** Whether a date is in what a caller asked with `dateRange`. */
-export const isInDateRange = <D extends Day | Timestamp>(date: D, { from, to }: DateRange<D>): boolean =>
-  (!from || compare(date, from) >= 0) &&
-  (!to || compare(date, to) < (date instanceof Temporal.PlainDate ? 1 : 0));
+/**
+ * A day or an instant, whichever the caller writes: what a filter by time takes, as `Bounds(Moment)`. In code, a
+ * `Temporal.PlainDate` or a `Temporal.Instant`. Named `Moment`.
+ */
+export const Moment = named(
+  Type.Refine(
+    Type.Codec(
+      Type.String({
+        $id: 'Moment',
+        description: 'A day, as YYYY-MM-DD, or an instant in RFC 3339 format.',
+        examples: ['2026-01-31', '2026-01-31T15:04:05Z'],
+      })
+    )
+      // The rule below has admitted the text.
+      .Decode((text) => readMoment(text) as Day | Timestamp)
+      .Encode((moment) => moment.toString()),
+    (text) => readMoment(String(text)) !== null,
+    () => 'must be a day, as 2026-01-31, or an instant, as 2026-01-31T15:04:05Z'
+  )
+);
+/** A day or an instant in code: a `Temporal.PlainDate` or a `Temporal.Instant`. */
+export type Moment = StaticDecode<typeof Moment>;
 
 /** The order in which a source writes a day. */
 export type DayOrder = 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY/MM/DD';

@@ -1,7 +1,10 @@
+import { readSchema } from '@arbol-ai/nube/schemas';
 import { operationScopes } from '@arbol-ai/nube/testing';
 import { expect, it } from 'vite-plus/test';
 
+import { findLabRequests, isAskedIn, SearchLabRequests } from '#lib/lab-request-search';
 import { countByStatus, newLabRequest, newLabResult, newPatient, PatientId } from '#lib/records';
+import type { LabRequest } from '#lib/records';
 
 import { app } from '../.nube/app';
 import { Scope } from '../auth';
@@ -37,4 +40,17 @@ it('counts requests by status', () => {
     active: 2,
     completed: 1,
   });
+});
+
+it('finds requests by status, patient and day of the clinic', () => {
+  // 02:00 of the 2nd in UTC is still the 1st in Bogotá.
+  const late: LabRequest = { ...glucose, authoredOn: '2026-12-02T02:00:00Z' };
+  const done: LabRequest = { ...glucose, status: 'completed', authoredOn: '2026-12-02T15:00:00Z' };
+  const found = (query: string) =>
+    findLabRequests([done, late], readSchema(SearchLabRequests, { query }).query);
+  expect(found('')).toEqual([done, late]);
+  expect(found(`status:'active,on-hold' AND patientId:'${ana.id}'`)).toEqual([late]);
+  expect(found("authoredOn>='2026-12-02'")).toEqual([done]);
+  expect(found("-authoredOn>='2026-12-02' OR status:'completed'")).toEqual([done, late]);
+  expect(isAskedIn(late, { lte: Temporal.PlainDate.from('2026-12-01') })).toBe(true);
 });

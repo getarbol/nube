@@ -149,18 +149,20 @@ outlasts the wait. A route with no `output` answers `{}`.
 
 - A GET reads every declared input field outside the path from the query string, once, as its
   kind: `?limit=2&active=true&tags=a,b` is `{ limit: 2, active: true, tags: ['a', 'b'] }`.
-- A field is text, an integer, a number, a boolean, one of several literals, or a list of one of them:
+- A field is text, an integer, a number, a boolean, one of several literals, a list of one of them, or a range of one of them:
   `years: t.Array(t.Integer())` reads `?years=2025,2026` as numbers. A build refuses what no query
-  string carries, such as an object or a list of objects, and names the field.
-- A list is one comma-separated value, never a repeated key. A repeated key or a value that does
-  not read as its kind answers `INVALID_INPUT` (400), with the field and what was expected in `errors`.
+  string carries, such as any other object or a list of objects, and names the field.
+- A list is one comma-separated value, `tags=a,b`, or its key with brackets, once for each value: `tags[]=a&tags[]=b`. Any other repeated key,
+  or a value that does not read as its kind, answers `INVALID_INPUT` (400), with the field and what was expected in `errors`.
 - A write reads nothing from the query. A field of its input sent there is refused, never ignored; any
   other key, such as `utm_source`, passes.
 - Search text is `q`, with a `maxLength`. A filter is a flat field named after what it compares:
   `status=open`, `ownerId=user_…`. Give each a description and its limits.
-- A window of time is `from` and `to`. Instants include `from` and leave out `to`; days include both. A filter on another
-  instant is `<event>After`, at it or later, and `<event>Before`: `createdAfter`, `createdBefore`. Write it with `...dateRange(Day)`,
-  and a field of the resource with its own schema: `status: t.Optional(Encounter.properties.status)`.
+- A range of a date or a number is `Bounds`, under the name of the field it filters: `createdAt: t.Optional(Bounds(Moment))` reads
+  `createdAt[gte]=2026-01-01&createdAt[lt]=2026-02-01`. `Moment` takes a day or an instant, and `instantBounds(input.createdAt, timeZone)` turns the
+  days into instants of the organization's time zone before the query. Never `createdAfter`, nor `from` and `to`. A field
+  of the resource has its own schema: `status: t.Optional(Encounter.properties.status)`.
+- A route that reads one resource takes its id and, when it has related objects to bring, `expand`. Nothing else.
 - A lookup by sensitive data, such as a patient's document, is a GET too, with the field in the query and never in the path:
   mark it `secret: true`. Nube keeps query strings out of the Worker's logs (`redactQueryString`), so leave that on. It is a POST with
   `effect: 'read'` only when its input does not fit in a URL, such as nested objects or a long list.
@@ -189,13 +191,16 @@ outlasts the wait. A route with no `output` answers `{}`.
 - A delete answers what it deleted, `output: Deleted(NoteId)`, named `DeletedNote`:
   `{ id: 'note_…', object: 'note', deleted: true }`.
 - Times are `Timestamp`, named `<event>At` (`createdAt`, `archivedAt`), and days `Day`: text in JSON, `Temporal` in code. Never a `Date`, nor Unix seconds.
+- A related resource is one field that holds its id, or the whole of it when the caller asks: `author: Expandable(UserId, User)` in the output, and
+  `expand: Expand({ author: Scope.USERS_READ })` in the input, `data.author` in a list. The scope is what a caller needs to read it, `false` for none besides the
+  route's. The handler reads `input.expand.includes('author')`, and loads what it brings in one query for the page.
 - Every output is a named, strict projection. Never spread a database row or a provider response
   into it. Mark credentials `secret: true` and keep them out of outputs.
 
 ## Lists
 
-Every list follows Stripe's contract: newest first, paged by the ids the client already holds.
-There is no offset, page number, opaque cursor or total.
+Every list is newest first and paged by the ids the client already holds.
+There is no offset, page number, opaque cursor or total. What needs them, or combines conditions, is a [search](#searches).
 
 | Query field     | Meaning                                                                       |
 | --------------- | ----------------------------------------------------------------------------- |
@@ -244,6 +249,31 @@ export default defineHandler({
 - `ListQuery` takes the id kind, so `startingAfter` and `endingBefore` accept only `note_…` ids, and
   `List(Note)` takes its name, `NoteList`, from the item's `$id`.
 - The generated client's `infiniteQueryOptions` asks each next page with the last item's id.
+- `List(Note, { url: true })` also answers the path it was read at, which Nube fills. Behind a gateway that serves it elsewhere, the gateway rewrites it.
+
+## Searches
+
+`GET /v1/notes/search`, beside the list, combines conditions in one text: `query=status:'open' AND createdAt>='2026-01-31'`.
+
+```ts
+export const SearchNotes = SearchQuery(
+  { status: NoteStatus, createdAt: Moment, assignee: Nullable(UserId.schema), text: SearchText },
+  { expand: Expand({ totalCount: false, 'data.author': Scope.USERS_READ }) }
+);
+// routes/v1/notes/search.get.ts
+input: SearchNotes,
+output: SearchResult(Note), // { object: 'search_result', url, data, hasMore, nextPage, totalCount? }
+handler: ({ auth, db, input }) => searchNotes(db, auth.organizationId, input),
+```
+
+- The schema of a field says what a query may ask of it: `SearchText` takes `~`, an instant `>`, `>=`, `<` and `<=`, a day or a number those and `:`, and
+  anything else `:`. A comma gives several values, `null` none, a `-` the opposite, and `AND` or `OR` joins them, never both.
+- `input.query` is `{ match: 'all' | 'any', conditions }`. Each condition is told apart by its `field`, then by its `operator`, and holds values already checked. Turn each into your
+  store's own expression, with the tenant outside of them, as the
+  [database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#search-with-searchrange-and-searchof) does. Never build SQL from text.
+- `searchRange(input)` answers `after` and `limit`, and `searchOf(rows, input)` the page. The caller sends `nextPage` as `page` with the same query. For an order that is not the
+  id's, a field named `sort` names it and `position` says where a row is: what it compares, then the id, with no personal data.
+- Answer `totalCount` only when `expand` asks for it, and stop counting at a number you document.
 
 ## Stripe, side by side
 
@@ -336,6 +366,8 @@ answered and what a caller does.
   and `/api/llms.txt`; `mcp: '<name>'` makes it a tool. Without a published route the Worker serves
   no OpenAPI document (404). The project's own browser client calls every route.
   Generate public SDKs from OpenAPI only. Never redistribute the internal browser client as a public SDK.
+- `resourceNames: true` in `nube.config.ts` names operations by resource, `notes.versions.get`, in OpenAPI and as `api.notes.versions.get()`. Choose it before an SDK is
+  published: it renames every method.
 - Both documents are generated from the declarations; never write either by hand. A named schema
   becomes one component; reuse a `$id` only for the same shape.
 - `vp exec nube prepare` regenerates the types and client; `vp exec nube check --json` lists
@@ -346,7 +378,7 @@ answered and what a caller does.
 - The path, file, operation ID and tool name follow the tables, or keep an existing contract.
 - Input fields have descriptions and limits; outputs are named strict projections.
 - A field's name ends as [Fields](#fields) says, and matches its column.
-- Resources carry `id` and `object` (`NoteId.schema`, `NoteId.object`); lists use `ListQuery` and `List`; every expected refusal is a
+- Resources carry `id` and `object` (`NoteId.schema`, `NoteId.object`); lists use `ListQuery` and `List`, searches `SearchQuery` and `SearchResult`; every expected refusal is a
   declared error.
 - The permission is a `Scope` key; the route admits the intended actor kinds, credentials and tenant.
 - Sensitive values stay out of URLs, messages and outputs.

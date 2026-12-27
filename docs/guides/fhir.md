@@ -76,12 +76,13 @@ Filter a list by the resource's own fields, and by day:
 ```ts
 input: ListQuery(EncounterId, {
   status: t.Optional(Encounter.properties.status),
-  ...dateRange(Day),
+  startedAt: t.Optional(Bounds(Moment)),
 }),
 output: List(Encounter),
 ```
 
-`GET /v1/encounters?status=finished&from=2026-12-01&to=2026-12-31`. Then `isInDateRange(day, input)`, or `from` and `to` in the query of your database.
+`GET /v1/encounters?status=finished&startedAt[gte]=2026-12-01&startedAt[lte]=2026-12-31`. Then [`instantBounds`](schemas-and-validation.md#ranges) turns those days into
+the instants of the clinic's time zone, for `isInBounds` or for the query of your database.
 
 ## Amounts and units
 

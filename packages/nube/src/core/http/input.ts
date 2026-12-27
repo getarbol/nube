@@ -12,15 +12,15 @@ import { jsonPointer } from '../schemas/issues';
 import type { SchemaKeywords } from '../schemas/json-schema';
 import { mediaType } from './json';
 import type { HttpRouteMatch } from './paths';
-import { queryInput, readsSingleFields } from './query';
-import type { QueryField, RefusedField } from './query';
+import { fieldOfKey, queryInput, readsSingleFields } from './query';
+import type { QueryKey, RefusedField } from './query';
 
-/** An operation the origin serves over REST: its name, declaration, exposure and how its query fields are read. */
+/** An operation the origin serves over REST: its name, declaration, exposure and how each key of its query is read. */
 export interface ServedRoute {
   name: string;
   op: OperationShape;
   http: OperationShape['http'];
-  query: ReadonlyMap<string, QueryField>;
+  query: ReadonlyMap<string, QueryKey>;
 }
 
 /** The `INVALID_INPUT` of a request whose body, as a whole, is not what the operation reads. */
@@ -28,8 +28,8 @@ export const refusedBody = (message: string): Failure =>
   standardErrors.invalidInput.create({ issues: [{ path: '', message }] });
 
 /** The `INVALID_INPUT` of one field, unless its name is too long to repeat. */
-const refusedField = ({ field, message }: RefusedField): Failure => {
-  const path = jsonPointer([field]);
+const refusedField = ({ path: segments, message }: RefusedField): Failure => {
+  const path = jsonPointer(segments);
   return standardErrors.invalidInput.create(path.length > 256 ? {} : { issues: [{ path, message }] });
 };
 
@@ -112,10 +112,11 @@ export const operationInput = (
   params: URLSearchParams,
   bodyText: string
 ): Result<unknown, Failure> => {
-  for (const field of params.keys()) {
+  for (const key of params.keys()) {
+    const field = fieldOfKey(key);
     const place = properPlace(route, field);
     if (place) {
-      return err(refusedField({ field, message: `must be sent in ${place}` }));
+      return err(refusedField({ path: [field], message: `must be sent in ${place}` }));
     }
   }
   const input = requestInput(route.definition, request, params, bodyText);
@@ -129,7 +130,7 @@ export const operationInput = (
   const fields = input.value;
   const repeated = names.find((name) => Object.hasOwn(fields, name));
   if (repeated !== undefined) {
-    return err(refusedField({ field: repeated, message: 'must be sent in the path' }));
+    return err(refusedField({ path: [repeated], message: 'must be sent in the path' }));
   }
   return ok({ ...fields, ...route.parameters });
 };

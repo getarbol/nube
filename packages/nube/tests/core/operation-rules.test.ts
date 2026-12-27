@@ -303,7 +303,7 @@ describe('what a route can carry', () => {
     [
       'POST',
       { http: { body: 'bytes', headers: { checksum: 'x-checksum' } } },
-      'http.headers cannot fill checksum from x-checksum. Name an input field that is not in the path, and a header that no other field reads and that is not authorization, cookie, host, content-length or content-encoding.',
+      'http.headers cannot fill checksum from x-checksum. Name an input field that is one value or a list and is not in the path, and a header that no other field reads and that is not authorization, cookie, host, content-length or content-encoding.',
     ],
     [
       'POST',

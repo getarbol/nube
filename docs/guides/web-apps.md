@@ -321,7 +321,10 @@ another scope, its button follows. The API still decides, and what [`access`](ac
 - A direct call has a 30-second deadline. For a slow operation pass a per-call budget, for
   example `api.notes.get({ noteId }, { timeoutMs: 60_000, signal })`. Aborting the signal still
   cancels the wait early. A timeout leaves a write's outcome uncertain. Check it before retrying.
-- A paginated list has `infiniteQueryOptions`. Use `ensureInfiniteQueryData` in the loader
+- A range is an object, and a list of values a list: `api.notes.list({ createdAt: { gte: '2026-01-01' }, tags: ['a', 'b'] })`.
+- With [`resourceNames`](api-first.md#name-operations-by-resource) the methods nest as the paths do: `api.notes.versions.list({ noteId })`. The
+  keys of their queries still belong to the group, so a write to a version asks again for the notes too.
+- A paginated list and a search have `infiniteQueryOptions`. Use `ensureInfiniteQueryData` in the loader
   and `useSuspenseInfiniteQuery` in the component. The starter's greetings page flattens
   `data.pages` and asks for the next page with `fetchNextPage`.
 - Pass `api.notes.update.mutationOptions()` to `useMutation`. On success it invalidates the

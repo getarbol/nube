@@ -1385,7 +1385,7 @@ exports[`createOpenApi > writes the document of every kind of route 1`] = `
                 },
               },
             },
-            "description": "Successful operation. With \`Prefer: respond-async\`, a call that outlasts a short wait answers \`202\` with its task, which \`getOperationTask\` reads at its \`Location\`.",
+            "description": "Successful operation. With \`Prefer: respond-async\`, a call that outlasts a short wait answers \`202\` with its task, which \`GET /v1/operation-tasks/{taskId}\` reads at its \`Location\`.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId",

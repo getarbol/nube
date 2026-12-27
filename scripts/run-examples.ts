@@ -134,6 +134,26 @@ try {
     await callTool(`http://localhost:${CLINIC.port}`, clinicKey, name, input);
   assert.match(await askAgent('get_lab_request', { serviceRequestId: id }), /completed/);
 
+  // A search and its next page, then a range of days, as a person writes them in an address.
+  type Page = {
+    object: string;
+    url: string;
+    data: { id: string }[];
+    nextPage?: string | null;
+    totalCount?: number;
+  };
+  const requestsAt = async (path: string) =>
+    (await (await call(`/api/v1/service-requests${path}`)).json()) as Page;
+  const query = encodeURIComponent("status:'completed,revoked' AND authoredOn>='2026-01-01'");
+  const first = await requestsAt(`/search?query=${query}&limit=1&expand[]=totalCount`);
+  assert.equal(first.url, '/api/v1/service-requests/search');
+  assert.ok((first.totalCount ?? 0) >= 2);
+  const second = await requestsAt(`/search?query=${query}&limit=1&page=${first.nextPage}`);
+  assert.notEqual(second.data[0]?.id, first.data[0]?.id);
+  assert.ok((await requestsAt('?authoredOn[gte]=2026-01-01')).data.some((request) => request.id === id));
+  assert.deepEqual((await requestsAt('?authoredOn[lt]=2026-01-01')).data, []);
+  assert.match(await askAgent('search_lab_requests', { query: "status:'completed'" }), /search_result/);
+
   // A skill put in the bucket while the Worker runs is served beside the one of the code.
   const folder = mkdtempSync(join(tmpdir(), 'nube-skill-'));
   const skill = join(folder, 'SKILL.md');

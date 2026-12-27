@@ -13,14 +13,17 @@ import { err, ok } from '../errors/result';
 import type { Result } from '../errors/result';
 import { attachmentProblem, isAttachmentSchema } from '../http/binary';
 import type { BinaryBody } from '../http/binary';
-import { forbiddenFor } from '../identity/admission';
+import { forbiddenFor, forbiddenWithout } from '../identity/admission';
 import type { Principal } from '../identity/admission';
 import { createAuth } from '../identity/auth';
 import { takesCredential } from '../identity/principal';
-import { refuseMistake } from '../internal/checks';
+import { matchesScopes } from '../identity/scopes';
+import { isRecord, refuseMistake } from '../internal/checks';
 import { logUnexpected } from '../observability/telemetry';
 import type { BackgroundContext } from '../observability/telemetry';
+import { askedScopes } from '../schemas/expand';
 import { refuseMismatch } from '../schemas/issues';
+import { saysUrl } from '../schemas/pagination';
 import { inJson } from '../schemas/typebox';
 import { admitInput } from '../schemas/validation';
 import { awaitedAccess } from './access-answers';
@@ -57,6 +60,8 @@ export const callerAnswers = <E, C, O extends Record<string, OperationShape>>(
 export interface ExecutionCall {
   /** On HTTP and MCP, the request's user agent: `Invocation.userAgent`. */
   readonly userAgent?: string;
+  /** On HTTP, the path the request asked, which a page that says its `url` answers. */
+  readonly path?: string;
   /** The task the call runs as, which only the task store sets: `Invocation.taskId`. */
   readonly taskId?: string;
   /** Where the handler sends events, for a caller that asked for them: `Invocation.events`. */
@@ -109,9 +114,16 @@ const mayRun = ({
   return operationMatchesScopes(operation, authority.scopes);
 };
 
+/** The scopes the caller does not hold for what its input asks to expand. */
+const scopesToExpand = (
+  { operation, authority }: { operation: OperationShape; authority?: InvocationAuthority | undefined },
+  input: unknown
+): string[] =>
+  askedScopes(operation.input, input).filter((scope) => !matchesScopes([scope], authority?.scopes ?? []));
+
 /**
- * The input a call runs with, or why it may not run: a missing feature, a refused input, a resource out of reach or no
- * units left. An owner codec that fails is the server's error.
+ * The input a call runs with, or why it may not run: a missing feature, a refused input, a related object the caller may
+ * not read, a resource out of reach or no units left. An owner codec that fails is the server's error.
  */
 const admitCall = async <E, C, O extends Record<string, OperationShape>>(
   execution: Execution<E, C, O>,
@@ -129,6 +141,10 @@ const admitCall = async <E, C, O extends Record<string, OperationShape>>(
   }
   if (call) {
     call.admitted = { checked: admitted.checked, decoded: admitted.value };
+  }
+  const unread = scopesToExpand(execution, admitted.value);
+  if (unread.length) {
+    return err(forbiddenWithout(unread));
   }
   if (operation.access && !(await hasAccess(access, operation.access, admitted.value))) {
     return err(standardErrors.forbidden.create());
@@ -256,6 +272,15 @@ const checkOutput = ({ name, operation }: Called, output: unknown, maxOutputByte
   );
 };
 
+/** A page that says its `url`, with the path of the request, unless the handler wrote another. */
+const withUrl = (schema: OperationShape['output'], output: unknown, path: string | undefined): unknown => {
+  if (path === undefined || !isRecord(output) || !saysUrl(schema)) {
+    return output;
+  }
+  const { object, url = path, ...page } = output;
+  return { object, url, ...page };
+};
+
 /** Prepares the context, runs the middleware and the handler, and checks what they answer. */
 const runOperation = async <E, C, O extends Record<string, OperationShape>>(
   execution: Execution<E, C, O>,
@@ -286,7 +311,7 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
     return err(declaredFailure(manifest.errors, called, answer.error));
   }
   refuseUnawaited();
-  const output = inJson(operation.output, answer.value);
+  const output = withUrl(operation.output, inJson(operation.output, answer.value), call?.path);
   checkOutput(called, output, operationOutputLimit(manifest, operation));
   return ok(output);
 };

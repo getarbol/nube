@@ -21,6 +21,7 @@ import { matchesScopes } from '../identity/scopes';
 import type { ScopeMatch } from '../identity/scopes';
 import type { CaptureConfig } from '../observability/capture';
 import type { TelemetryConfig, BackgroundContext } from '../observability/telemetry';
+import { expandFields } from '../schemas/expand';
 import type { StaticDecode } from '../schemas/json-schema';
 
 /** What the transport verified about a call's token, kept apart from the principal. */
@@ -112,9 +113,19 @@ export const operationScopes = (declaration: Pick<OperationShape, 'scope'>): rea
   return typeof declaration.scope === 'string' ? [declaration.scope] : declaration.scope;
 };
 
-/** Every scope that operations name, the conditional ones too, each once. */
+/** The scopes an operation asks of some calls alone: those its handler checks and those of what a caller may expand. */
+export const occasionalScopes = (
+  declaration: Pick<OperationShape, 'conditionalScopes' | 'input'>
+): readonly string[] => [
+  ...(declaration.conditionalScopes ?? []),
+  ...expandFields(declaration.input).flatMap(([, scopes]) =>
+    Object.values(scopes).filter((scope) => scope !== false)
+  ),
+];
+
+/** Every scope that operations name, those of some calls alone too, each once. */
 export const declaredScopes = (operations: readonly OperationShape[]): string[] => [
-  ...new Set(operations.flatMap((op) => [...operationScopes(op), ...(op.conditionalScopes ?? [])])),
+  ...new Set(operations.flatMap((op) => [...operationScopes(op), ...occasionalScopes(op)])),
 ];
 
 /**
@@ -398,6 +409,13 @@ interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationSha
    * `{ Notes: "The notes of the caller's organization." }`: the description of its OpenAPI tag.
    */
   groups?: Readonly<Record<string, string>>;
+  /**
+   * Whether OpenAPI and the web client name each route by its resources, `notes.versions.get`, instead of `getNoteVersion`
+   * and `api.notes.getVersion`.
+   *
+   * @default false
+   */
+  resourceNames?: boolean;
 
   /** The service's version: OpenAPI `info.version`, the MCP server version and the `version` that `/health` reports. */
   version: string;
@@ -416,7 +434,7 @@ interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationSha
   middleware?: readonly OperationMiddleware<C>[];
   /** Prepares a call's context from its invocation with what each `.derive()` adds. */
   context: (invocation: Invocation<Env>) => Promise<Result<C, Failure>>;
-  /** The application's operations by name; each name is also its OpenAPI `operationId`. */
+  /** The application's operations by name; each name is also its OpenAPI `operationId`, unless `resourceNames` is on. */
   operations: Ops;
   /** Where the trace id of Nube's log lines comes from. */
   telemetry?: TelemetryConfig;

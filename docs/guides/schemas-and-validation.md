@@ -47,7 +47,7 @@ RFC 6901 pointer in `INVALID_INPUT`. Never echo rejected values into that correc
 choice the value is meant for, the only one of its type or of its literal: give each object of a union one, such as
 `kind: t.Literal('image')`.
 
-Lists (`ListQuery` and `List`), deletes (`Deleted(NoteId)`) and naming a schema as its type, one PascalCase
+Lists (`ListQuery` and `List`), searches (`SearchQuery` and `SearchResult`), deletes (`Deleted(NoteId)`) and naming a schema as its type, one PascalCase
 name without a `Schema` suffix that is also its `$id`, follow the [API conventions](../../.agents/skills/nube/references/conventions.md#names). The build refuses
 an operation whose schemas carry a `$id` that is not PascalCase, since the `$id` is the schema's component
 in OpenAPI and its type in every generated SDK.
@@ -120,7 +120,9 @@ The package root and `/schemas` export the values services publish alike, each w
 | `PostalAddress`                  | A postal address, shaped as FHIR `Address`                                        |
 | `Timestamp`                      | An instant in RFC 3339 format, in UTC                                             |
 | `Day`                            | A day, as `YYYY-MM-DD`, with no time and no time zone                             |
-| `dateRange`, `isInDateRange`     | [The `from` and `to` of a list](#dates)                                           |
+| `Moment`                         | A day or an instant, whichever the caller writes                                  |
+| `Bounds`, `isInBounds`           | [A range of any of them, or of numbers](#ranges)                                  |
+| `Expand`, `Expandable`           | [Related objects, when a caller asks for them](#related-objects)                  |
 | `readDay`, `readTimestamp`       | [A date as another system writes it](payers.md#days-and-phone-numbers)            |
 | `readName`                       | [A name written all in capitals](payers.md#names)                                 |
 | `LanguageTag`                    | A BCP 47 language tag                                                             |
@@ -161,11 +163,77 @@ store or a Durable Object holds goes out as it is.
 | A library that asks for `Date` | `new Date(instant.epochMilliseconds)`          |
 | A day in a time zone           | `Temporal.Now.plainDateISO('America/Bogota')`  |
 | An hour to show to somebody    | `instant.toZonedDateTimeISO('America/Bogota')` |
-| `from` and `to` in a list      | `ListQuery(VisitId, dateRange(Day))`           |
+| Days or instants in a filter   | [`Bounds(Moment)`](#ranges)                    |
 
 An instant is always answered in UTC, with a `Z`, so two services never say one moment in two ways. When the hour of a place matters, a `TimeZone` goes beside it.
 
 Workers have it since the compatibility date `2026-12-01`. For an earlier one, Nube adds the flag.
+
+### Ranges
+
+`Bounds` is a filter on what has an order: a day, an instant or a number.
+
+```ts
+input: ListQuery(NoteId, {
+  createdAt: t.Optional(Bounds(Moment)),
+  sizeBytes: t.Optional(Bounds(t.Integer({ minimum: 0 }))),
+}),
+```
+
+| Who calls                | Writes                                                   |
+| ------------------------ | -------------------------------------------------------- |
+| HTTP                     | `?createdAt[gte]=2026-01-01&createdAt[lt]=2026-02-01`    |
+| The web client, an agent | `{ createdAt: { gte: '2026-01-01', lt: '2026-02-01' } }` |
+
+A range takes `gt` or `gte`, and `lt` or `lte`. The handler receives the same object, which fits the `where` of Drizzle and of Prisma, and
+`isInBounds(note.sizeBytes, input.sizeBytes)` asks it of a value in memory.
+
+| Each bound is | A caller writes        | Use it for                                                 |
+| ------------- | ---------------------- | ---------------------------------------------------------- |
+| `Day`         | `2026-01-31`           | A day that is stored as a day, such as `dueOn`             |
+| `Timestamp`   | `2026-01-31T15:04:05Z` | An instant, for a system that knows it                     |
+| `Moment`      | Either                 | An instant that people ask for by day, such as `createdAt` |
+
+A day is not an instant until somebody says where. `instantBounds(input.createdAt, 'America/Bogota')` turns the days of a range into the
+instants they cover there, each day whole: `lte` the 31st includes the 31st, and `gt` the 31st starts on the 1st. Take the time zone from the organization, never
+from the server.
+
+### Related objects
+
+A note has an author. A list that shows titles needs the id, and a page that shows a name needs the author too. `Expandable` is the field that
+answers either, and `Expand` is how a caller asks:
+
+```ts
+export const Note = t.Object(
+  {
+    id: NoteId.schema,
+    object: NoteId.object,
+    title: t.String({ description: 'What the note is about.' }),
+    author: Expandable(UserId, User),
+  },
+  { $id: 'Note' }
+);
+
+// routes/v1/notes/$noteId.get.ts
+input: { noteId: NoteId.schema, expand: Expand({ author: Scope.USERS_READ }) },
+output: Note,
+handler: ({ db, auth, input }) =>
+  getNote(db, auth.organizationId, input.noteId, { author: input.expand.includes('author') }),
+```
+
+| `GET /api/v1/notes/note_…` | `author` is                                               |
+| -------------------------- | --------------------------------------------------------- |
+| With nothing               | `"user_01jf…"`                                            |
+| With `?expand[]=author`    | `{ "id": "user_01jf…", "object": "user", "fullName": … }` |
+
+- Each path has **the scope a caller needs** to read what it brings, or `false` when the route's own is enough. Without it the call answers `FORBIDDEN` before the
+  handler runs, over HTTP and MCP alike.
+- In a list or a search a path begins with `data.`: `Expand({ 'data.author': Scope.USERS_READ })`.
+- `false` is also for what costs something to know, such as [`totalCount`](database.md#search-with-searchrange-and-searchof) in a search.
+- Load the related objects of a page in one query, by their ids, and never one by one.
+- A build refuses a path that the output does not have.
+
+A route that reads one resource takes its id and `expand`, and nothing else. What it always answers needs no `expand`.
 
 ### One schema in every service
 

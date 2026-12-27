@@ -35,17 +35,27 @@ const admitsOnly = (node: unknown, literal: string): boolean =>
   (node.const === literal ||
     (Array.isArray(node.enum) && node.enum.length === 1 && node.enum[0] === literal));
 
-/** Whether an object schema is a `List`: `object: 'list'`, `data` and `hasMore`. */
-const isList = (node: JsonSchema): boolean => {
+/** How an agent asks for the next page of each kind of page: the input's field, and what writes that input. */
+const PAGES = {
+  list: { page: 'List', cursor: 'startingAfter', fix: 'the input as ListQuery(ItemId, { …filters })' },
+  search_result: { page: 'SearchResult', cursor: 'page', fix: 'the input as SearchQuery({ …fields })' },
+} as const;
+type Page = (typeof PAGES)[keyof typeof PAGES];
+
+/** The kind of page an object schema is, a `List` or a `SearchResult`, or undefined for any other object. */
+const pageOf = (node: JsonSchema): Page | undefined => {
   const fields = isRecord(node.properties) ? node.properties : {};
-  return admitsOnly(fields.object, 'list') && 'data' in fields && 'hasMore' in fields;
+  const isPage = 'data' in fields && 'hasMore' in fields;
+  return isPage
+    ? Object.entries(PAGES).find(([object]) => admitsOnly(fields.object, object))?.[1]
+    : undefined;
 };
 
-/** Whether a tool's input takes a list query: a bounded `limit` and `startingAfter`. */
-const takesListQuery = (input: JsonSchema): boolean => {
+/** Whether a tool's input asks for pages: a bounded `limit`, and the field that says where the next one starts. */
+const takesPages = (input: JsonSchema, { cursor }: Page): boolean => {
   const fields = isRecord(input.properties) ? input.properties : {};
   const { limit } = fields;
-  return isRecord(limit) && typeof limit.maximum === 'number' && 'startingAfter' in fields;
+  return isRecord(limit) && typeof limit.maximum === 'number' && cursor in fields;
 };
 
 /** Every schema in an output listing a client cannot compile, in the order the schema declares it. */
@@ -63,8 +73,8 @@ const compileFaults = (listing: JsonSchema): ToolOutputFault[] =>
   );
 
 /** Why an agent cannot page or bound one list at the root of an output, or undefined when it can. */
-const listFault = (name: string, isPage: boolean, input: JsonSchema): ToolOutputFault | undefined => {
-  if (!isPage) {
+const listFault = (name: string, page: Page | undefined, input: JsonSchema): ToolOutputFault | undefined => {
+  if (!page) {
     return {
       path: `output.${name}`,
       problem:
@@ -72,14 +82,13 @@ const listFault = (name: string, isPage: boolean, input: JsonSchema): ToolOutput
       fix: 'output: List(Item) with input: ListQuery(ItemId), or t.Array(item, { maxItems }) when the domain bounds it',
     };
   }
-  if (takesListQuery(input)) {
+  if (takesPages(input, page)) {
     return undefined;
   }
   return {
     path: `output.${name}`,
-    problem:
-      'a page of a List, but the input takes no limit or startingAfter, so an agent cannot ask for the next page',
-    fix: 'the input as ListQuery(ItemId, { …filters })',
+    problem: `a page of a ${page.page}, but the input takes no limit or ${page.cursor}, so an agent cannot ask for the next page`,
+    fix: page.fix,
   };
 };
 
@@ -109,7 +118,7 @@ const listFaults = (listing: JsonSchema, input: JsonSchema): ToolOutputFault[] =
     : [root];
   const faults = members.flatMap((member) => {
     const names = unboundedLists(member, listing);
-    return names.map((name) => listFault(name, isList(member) && name === 'data', input));
+    return names.map((name) => listFault(name, name === 'data' ? pageOf(member) : undefined, input));
   });
   return faults.filter((fault) => fault !== undefined);
 };

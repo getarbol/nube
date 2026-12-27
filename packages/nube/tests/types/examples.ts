@@ -17,6 +17,8 @@ import type {
   OperationErrors,
   OperationShape,
   Principal,
+  SearchConditions,
+  SearchQuery,
   TokenPrincipal,
 } from '../../src';
 import { defineErrors, defineId, defineScopes, t } from '../../src';
@@ -32,9 +34,14 @@ const noteSchema = t.Object(
   { $id: 'Note' }
 );
 const noteStatus = t.Enum(['open', 'closed']);
+const userIdKind = defineId('user');
+const userSchema = t.Object(
+  { id: userIdKind.schema, object: userIdKind.object, fullName: t.String() },
+  { $id: 'User' }
+);
 const claims = t.Object({ claims: t.Array(t.String()) });
 const login = t.Object({ username: t.String(), password: t.String() });
-const scope = defineScopes('notebook', { notes: ['read', 'write'] });
+const scope = defineScopes('notebook', { notes: ['read', 'write'], users: ['read'] });
 const schemas = t;
 const catalog = defineErrors({
   NOTE_NOT_FOUND: 404,
@@ -87,6 +94,8 @@ declare global {
   const NoteId: typeof noteId;
   const Note: typeof noteSchema;
   const NoteStatus: typeof noteStatus;
+  const UserId: typeof userIdKind;
+  const User: typeof userSchema;
   const AcmeClaims: typeof claims;
   const Login: typeof login;
   const Scope: typeof scope;
@@ -99,15 +108,22 @@ declare global {
   const errors: OperationErrors<keyof typeof catalog.definitions & string>;
   const input: { token: string; connectionId?: string };
   const query: ListQuery;
+  const search: SearchQuery;
   const database: (binding: Hyperdrive) => Database;
   const findNote: (db: Database, organizationId: string, noteId: string | undefined) => Promise<Row>;
   const findNotes: (db: Database, organizationId: string, text: string) => Promise<List<Row>>;
+  const searchNotes: (
+    db: Database,
+    asked: SearchConditions,
+    range: { after: string | undefined; limit: number }
+  ) => Promise<Row[]>;
   const findKey: (binding: Hyperdrive, key: string) => Promise<TokenPrincipal | null>;
   const acceptDelivery: (env: ExampleEnv, id: string | null, event: object) => Promise<void>;
   // What it has read of a record, a form or an address.
   const note: Row & { projectId: string };
   const row: { token: string; organizationId: string };
   const id: string;
+  const day: Temporal.PlainDate;
   const key: string;
   const user: string;
   const password: string;

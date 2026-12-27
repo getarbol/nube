@@ -2,10 +2,10 @@
  * `nube gen`: a new file for a route, a tool or a piece of Cloudflare's platform, which runs as it is and is there to
  * fill in. It never overwrites a file.
  */
-import { existsSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
-import { clientMethod, routeName } from '../core/http/names';
+import { clientMethod, resourceMethod, routeName } from '../core/http/names';
 import type { HttpMethod } from '../core/http/names';
 import { operationPathParameters } from '../core/http/paths';
 import { isKebabCase } from '../core/internal/checks';
@@ -117,13 +117,25 @@ interface RouteSurfaces {
   client?: string;
 }
 
+/** Whether the project names its routes by resource, as `nube prepare` last read its `nube.config.ts`. */
+const hasResourceNames = (root: string): boolean => {
+  const configuration = join(root, '.nube/config.ts');
+  return existsSync(configuration) && readFileSync(configuration, 'utf-8').includes('"resourceNames":true');
+};
+
 /** The call the generated client gives a route. */
-const clientCall = (method: HttpMethod, path: string, parameters: readonly string[]): string => {
-  const { group, method: name } = clientMethod(routeName(method, path), path);
+const clientCall = (
+  { method, path }: { method: HttpMethod; path: string },
+  parameters: readonly string[],
+  byResource: boolean
+): string => {
+  const name = routeName(method, path);
+  const flat = clientMethod(name, path);
+  const names = byResource ? resourceMethod(name, { method, path }, false) : [flat.group, flat.method];
   const input = parameters.length ? `{ ${parameters.join(', ')} }` : '{}';
   // A path that starts with a parameter has a group no dot can name.
-  const resource = /^\w+$/.test(group) ? `.${group}` : `['${group}']`;
-  return `api${resource}.${name}(${input})`;
+  const place = names.map((one) => (/^\w+$/.test(one) ? `.${one}` : `['${one}']`)).join('');
+  return `api${place}(${input})`;
 };
 
 /** Refuses a method and path a route file already answers. */
@@ -180,7 +192,9 @@ export const generateRoute = (directory: string, method: string, path: string, t
     http: call,
     ...(tool ? { mcp: tool } : {}),
     ...(existsSync(join(root, 'index.html'))
-      ? { client: clientCall(httpMethod, servedPath, parameters) }
+      ? {
+          client: clientCall({ method: httpMethod, path: servedPath }, parameters, hasResourceNames(root)),
+        }
       : {}),
   };
   return { file, ...(resource ? { resource } : {}), method: httpMethod, path: servedPath, serves };
