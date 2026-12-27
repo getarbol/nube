@@ -105,6 +105,29 @@ export default defineHandler({
 });
 ```
 
+### The documents a portal takes
+
+`ColombianDocument` has the types of the Ministry of Health. A portal has some of them, and sometimes one of its own: name what it can look for, and each
+is described and its number checked.
+
+```ts
+// lib/document.ts
+import { PayerDocument } from '@arbol-ai/nube';
+
+export const Document = PayerDocument(['CC', 'TI', 'RC', 'CE', 'PA', 'PPT', 'NU']);
+```
+
+These are in no list of the Ministry, so a `Patient` of FHIR, an RDA and RIPS have none:
+
+| Type | Document                                                                                                              |
+| ---- | --------------------------------------------------------------------------------------------------------------------- |
+| `NU` | Número único de identificación (NUIP), of a payer that does not say whether the document is an `RC`, a `TI` or a `CC` |
+| `PD` | Pasaporte diplomático. A `CD` is the carné                                                                            |
+| `TE` | Tarjeta de extranjería, which foreign minors had before the `CE` was also theirs                                      |
+| `RM` | Registro médico, of a doctor                                                                                          |
+
+### What it answers
+
 | The portal                     | The answer                                                            |
 | ------------------------------ | --------------------------------------------------------------------- |
 | Says `COTIZANTE`               | `affiliateType: 'contributor'`, and `payerAffiliateType: 'COTIZANTE'` |

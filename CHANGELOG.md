@@ -11,6 +11,13 @@ together at one version. Dates are the dates of the release commits.
   has them with nothing to write. A span never holds the query's text or its values. See [Queries](docs/guides/observability.md#queries).
 - `tracing.enterSpan` runs its work in a project's tests, where it was missing, so code with a span of its own can be tested.
 
+### Documents of payers
+
+- `PayerDocument(['CC', 'TI', 'NU'])` is the input of a lookup: the types that one portal can look for, each described, with its number checked. See
+  [The documents a portal takes](docs/guides/payers.md#the-documents-a-portal-takes).
+- `DocumentType` has `NU`, `PD`, `TE` and `RM`, which payers of Colombia have and its Ministry of Health does not list. `payerMapping` answered them as `custom`, with
+  `payerDocumentType`. `ColombianDocument` takes none, so none reaches FHIR.
+
 ### Contract
 
 - Each error in the OpenAPI document has an example of its answer, for a documentation site to show. One with a `dataSchema` of its own has none.

@@ -1,8 +1,7 @@
 /** How Colombia names people and organizations, by the Ministry of Health's guide for the summary of care (RDA). */
-import { Type } from 'typebox';
 import type { Static } from 'typebox';
 
-import { ColombianDocumentType } from '../core/schemas/documents';
+import { ColombianDocumentType, documentOf } from '../core/schemas/documents';
 import { IDENTIFIER_TYPES } from './code-systems';
 import type { Country } from './people';
 
@@ -10,50 +9,12 @@ const RDA = 'https://fhir.minsalud.gov.co/rda';
 /** The types of an identity document of Colombia in a coding's `system`. */
 const DOCUMENTS = `${RDA}/CodeSystem/ColombianPersonIdentifier`;
 
-/** How the number of a document is written, and how to say it. */
-interface NumberRule {
-  readonly number: RegExp;
-  readonly has: string;
-}
-/** A civil registry of 2000 to 2003 has letters in its number, and the child keeps it. */
-const REGISTERED: NumberRule = {
-  number: /^(?:\d{3,14}|[0-9A-Z]{8,10})$/,
-  has: '3 to 14 digits, or 8 to 10 letters and digits',
-};
-/** The types whose number has a form of its own. */
-const NUMBERS: Partial<Record<ColombianDocumentType, NumberRule>> = {
-  CC: { number: /^\d{3,10}$/, has: '3 to 10 digits' },
-  TI: REGISTERED,
-  RC: REGISTERED,
-  RUT: { number: /^\d{3,11}$/, has: '3 to 11 digits' },
-  // RIPS, field U02.
-  SI: {
-    number: /^\d{10}$/,
-    has: '10 digits: the first 5 of the clinic’s REPS code and 5 that the clinic counts',
-  },
-};
-
 /** A person's identity document in Colombia, as an operation takes it, named `ColombianDocument`. */
-export const ColombianDocument = Type.Refine(
-  Type.Object(
-    {
-      documentType: ColombianDocumentType,
-      documentNumber: Type.String({
-        pattern: '^[0-9A-Z]{3,20}$',
-        description:
-          'The number of the document, with no points, spaces or dashes, and its letters in capitals. A CC has only digits, 10 at most.',
-        examples: ['1020304050'],
-      }),
-    },
-    {
-      $id: 'ColombianDocument',
-      additionalProperties: false,
-      description: "A person's identity document in Colombia.",
-    }
-  ),
-  ({ documentType, documentNumber }) => NUMBERS[documentType]?.number.test(documentNumber) ?? true,
-  ({ documentType }) => `A ${documentType} has ${NUMBERS[documentType]?.has}.`
-);
+export const ColombianDocument = documentOf(ColombianDocumentType, {
+  $id: 'ColombianDocument',
+  additionalProperties: false,
+  description: "A person's identity document in Colombia.",
+});
 /** A person's identity document in Colombia, as an operation takes it. */
 export type ColombianDocument = Static<typeof ColombianDocument>;
 

@@ -91,7 +91,7 @@ export type {
   TList,
   TListQuery,
 } from './core/schemas/pagination';
-export { DocumentNumber, DocumentType } from './core/schemas/documents';
+export { DocumentNumber, DocumentType, PayerDocument } from './core/schemas/documents';
 export {
   AffiliateType,
   AffiliationStatus,
