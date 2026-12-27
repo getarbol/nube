@@ -6,6 +6,7 @@ import {
   defineErrors,
   defineHandler,
   defineId,
+  Deleted,
   Expand,
   Expandable,
   instantBounds,
@@ -26,6 +27,7 @@ import {
 import type { Static } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { clientOf } from '../../src/client';
+import { createOpenApi } from '../../src/core/documents/openapi';
 import { mcp } from '../../src/mcp';
 import { createTestHandler } from '../../src/testing';
 
@@ -205,6 +207,43 @@ describe('expand', () => {
     expect(() => mounted.build()).toThrow(message);
   });
 
+  it('answers what is left of a resource that is gone', async () => {
+    const Kept = t.Object({
+      id: NoteId.schema,
+      author: Expandable(AuthorId, t.Union([Author, Deleted(AuthorId)])),
+    });
+    const gone = { id: ana.id, object: 'author' as const, deleted: true as const };
+    const route = defineHandler({
+      description: 'Read a note.',
+      permissions: ['notebook:notes:read'],
+      openapi: true,
+      input: { noteId: NoteId.schema, expand: Expand({ author: false }) },
+      output: Kept,
+      handler: ({ input }) => ({
+        id: input.noteId,
+        author: input.expand.includes('author') ? gone : gone.id,
+      }),
+    });
+    const built = base
+      .mount(bindRoute(base, route, { method: 'GET', path: '/v1/kept/{noteId}', name: 'getKept' }))
+      .build();
+    const dispatch = createTestHandler(built, {
+      basePath: '/api',
+      transports: [mcp({ scope: false })],
+      verify: async () => ({
+        sub: 'user_1',
+        client_id: 'web',
+        org_id: 'org_1',
+        scope: 'notebook:notes:read',
+      }),
+    });
+    const url = `https://notebook.example.test/api/v1/kept/${oldest}?expand[]=author`;
+    const request = new Request(url, { headers: { authorization: 'Bearer token' } });
+    expect(await answerOf(dispatch(request, {}))).toEqual({ id: oldest, author: gone });
+    const { components } = createOpenApi(built) as { components: { schemas: object } };
+    expect(components.schemas).toMatchObject({ Author: {}, DeletedAuthor: {} });
+  });
+
   it('names paths, one at least', () => {
     expect(() => Expand({})).toThrow('name at least one path');
     expect(() => Expand({ 'data[].author': false })).toThrow('"data[].author" is no path');
@@ -314,8 +353,8 @@ describe('an agent', () => {
 });
 
 describe('the web client', () => {
-  /** A client of these reads, and the queries it sends. */
-  const reading = () => {
+  /** A client of these reads for a caller, and the queries it sends. */
+  const reading = (caller = reader) => {
     const sent: string[] = [];
     const reads = (operation: keyof typeof app.operations) => ({
       name: operation,
@@ -338,7 +377,7 @@ describe('the web client', () => {
         fetch: async (url) => {
           const { pathname, search } = new URL(String(url));
           sent.push(decodeURIComponent(search));
-          return await reader(`${pathname.replace('/api/v1', '')}${search}`);
+          return await caller(`${pathname.replace('/api/v1', '')}${search}`);
         },
       }
     );
@@ -354,6 +393,25 @@ describe('the web client', () => {
     await expect(list({ createdAt: Temporal.PlainDate.from('2026-01-01') })).rejects.toThrow(
       'createdAt: a query or header value is text'
     );
+  });
+
+  it('leaves out what a page does not expand, from the call and from the key', async () => {
+    const { api, sent } = reading(librarian);
+    interface Options {
+      queryKey: unknown[];
+    }
+    const list = api.notes?.list as unknown as ((input: object) => Promise<{ data: { author: unknown }[] }>) &
+      Record<'queryOptions' | 'infiniteQueryOptions' | 'allQueryOptions', (input: object) => Options>;
+    const whole = await list({ limit: 1, expand: [false, 'data.author'] });
+    const bare = await list({ limit: 1, expand: [false] });
+    expect([whole, bare].map(({ data: [note] }) => note?.author)).toEqual([ana, ana.id]);
+    expect(sent).toEqual(['?limit=1&expand=data.author', '?limit=1']);
+    const keys = (input: object) =>
+      [list.queryOptions, list.infiniteQueryOptions, list.allQueryOptions].map(
+        (options) => options(input).queryKey
+      );
+    expect(keys({ expand: [false] })).toEqual(keys({}));
+    expect(keys({ expand: [false, 'data.author'] })).toEqual(keys({ expand: ['data.author'] }));
   });
 
   it('asks each next page of a search with its nextPage', async () => {

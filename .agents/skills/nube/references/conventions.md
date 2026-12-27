@@ -193,7 +193,8 @@ outlasts the wait. A route with no `output` answers `{}`.
 - Times are `Timestamp`, named `<event>At` (`createdAt`, `archivedAt`), and days `Day`: text in JSON, `Temporal` in code. Never a `Date`, nor Unix seconds.
 - A related resource is one field that holds its id, or the whole of it when the caller asks: `author: Expandable(UserId, User)` in the output, and
   `expand: Expand({ author: Scope.USERS_READ })` in the input, `data.author` in a list. The scope is what a caller needs to read it, `false` for none besides the
-  route's. The handler reads `input.expand.includes('author')`, and loads what it brings in one query for the page.
+  route's. The handler reads `input.expand.includes('author')`, and loads what it brings in one query for the page. The web client types the answer by what was
+  asked: answer the id without it and an object with it, `{ id, object, deleted: true }` when it is gone, `Expandable(UserId, t.Union([User, Deleted(UserId)]))`.
 - Every output is a named, strict projection. Never spread a database row or a provider response
   into it. Mark credentials `secret: true` and keep them out of outputs.
 
@@ -248,7 +249,7 @@ export default defineHandler({
   A filter named `limit`, `startingAfter` or `endingBefore` throws.
 - `ListQuery` takes the id kind, so `startingAfter` and `endingBefore` accept only `note_…` ids, and
   `List(Note)` takes its name, `NoteList`, from the item's `$id`.
-- The generated client's `infiniteQueryOptions` asks each next page with the last item's id.
+- The generated client's `infiniteQueryOptions` asks each next page with the last item's id, and its `allQueryOptions` reads a short list whole.
 - `List(Note, { url: true })` also answers the path it was read at, which Nube fills. Behind a gateway that serves it elsewhere, the gateway rewrites it.
 
 ## Searches

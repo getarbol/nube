@@ -3,6 +3,23 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## Unreleased
+
+### Web client
+
+- Breaking, **a write asks again for what it changes only when the app says so once**. In `app/main.tsx`, where the cache is made, write
+  `new QueryClient({ mutationCache: new MutationCache({ onSettled: refreshAfterWrite }) })`, with `refreshAfterWrite` of `@arbol-ai/nube/client`. Without it a page shows what
+  was there before the write. `createClient` no longer takes `queryClient`, so the compiler stops at that place. In exchange a page adds its own `onSuccess` to
+  `mutationOptions()` without losing the refresh, which now follows a failure too. See [Refresh after a write](docs/guides/web-apps.md#refresh-after-a-write).
+- Breaking, `infiniteQueryOptions` gives the items of the pages in one list. In place of `query.data.pages.flatMap((page) => page.data)` write `query.data`. The cache still keeps
+  the pages, for a `select` of your own. It takes `skipToken`, as `queryOptions` does.
+- Breaking for types alone, the answer of a route with `expand` follows what a page asks: `expand: ['author']` gives the author, and without it `note.author` is the id. A helper
+  that told one from the other can go. See [Related objects](docs/guides/web-apps.md#related-objects).
+- `expand` takes a `false` and leaves it out: `expand: [can(me.permissions, api.authors.list) && 'author']`. There the relation is either of the two.
+- `allQueryOptions` reads a short list whole, such as the options of a filter: `useQuery(api.folders.list.allQueryOptions({}))`. One of more than 20 pages fails, and never
+  answers a part. See [Lists](docs/guides/web-apps.md#lists).
+- The starter and the guides read with `queryClient.query` and `queryClient.infiniteQuery`, in place of `ensureQueryData` and the others that TanStack Query deprecated.
+
 ## 4.0.0 - 2026-12-27
 
 ### Ranges

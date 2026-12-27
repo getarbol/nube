@@ -3,6 +3,7 @@
  * what `scripts/check-comments.ts` has the type check compile them with, so an example that needs another name of the
  * project declares it here.
  */
+import type { MutationCache as QueryMutationCache } from '@tanstack/react-query';
 import type { bindings as cloudflare } from 'cf/config';
 import type { vi as vitest } from 'vite-plus/test';
 
@@ -146,6 +147,7 @@ declare global {
     typeof createTestHandler<Partial<ExampleEnv>, object, Record<string, OperationShape>>
   >;
   // What a page has: the client, and what a route of the project says of the person.
+  const MutationCache: typeof QueryMutationCache;
   const api: { notes: { update: ScopedMethod } };
   const me: { permissions: string[] };
   // The browser SDK of an identity provider.

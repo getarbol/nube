@@ -23,7 +23,7 @@ Use `defineHandler({ ...contract, handler })`. A route's method and path come fr
 | `http`                           | `body: 'bytes'` for [a file it takes](../guides/files.md#take-a-file), the `headers` that fill its fields, and `successStatus`                                                                      |
 | `events`                         | The schema of one [event](#send-events-while-it-works) the route may send while it works, or its fields                                                                                             |
 | `task`                           | Answer a [task](../guides/mcp.md#answer-a-task) when the work outlasts the call                                                                                                                     |
-| `invalidates`                    | Additional generated resource groups refreshed by a successful mutation                                                                                                                             |
+| `invalidates`                    | Groups of the web client, besides its own, that a page [reads again after the write](../guides/web-apps.md#refresh-after-a-write)                                                                   |
 | `meter`                          | The usage one billable call is: a feature's name, or `{ feature, value, when, properties, check }`                                                                                                  |
 
 A field that holds something it does not take stops `vp dev`, `vp build` and `nube check`. The sentence names the file, the

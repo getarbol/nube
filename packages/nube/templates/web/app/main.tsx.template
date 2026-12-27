@@ -2,8 +2,8 @@
  * Where the app starts in the browser. Nube does no server-side rendering: every page is rendered here, and
  * reads its data from the API that agents and other services call.
  */
-import { reloadIfReplaced } from '@arbol-ai/nube/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { refreshAfterWrite, reloadIfReplaced } from '@arbol-ai/nube/client';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -16,9 +16,13 @@ import { routeTree } from './routeTree.gen';
 
 /** What one person in one organization uses. It is made inside `Authenticated`, so nobody finds what another read. */
 const createApp = () => {
-  // Who comes back to a page within 30 seconds sees what they read. A write through the client still asks again.
-  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
-  const api = createClient({ queryClient, getAccessToken });
+  const queryClient = new QueryClient({
+    // Who comes back to a page within 30 seconds sees what they read.
+    defaultOptions: { queries: { staleTime: 30_000 } },
+    // A write asks again for what it changes, whatever its page does.
+    mutationCache: new MutationCache({ onSettled: refreshAfterWrite }),
+  });
+  const api = createClient({ getAccessToken });
   const router = createRouter({
     routeTree,
     context: { api, queryClient },

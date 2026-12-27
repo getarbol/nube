@@ -6,7 +6,6 @@ const Greetings = () => {
   const { api } = Route.useRouteContext();
   const [q, search] = useState('');
   const query = useSuspenseInfiniteQuery(api.greetings.list.infiniteQueryOptions({ q }));
-  const greetings = query.data.pages.flatMap((page) => page.data);
   return (
     <main>
       <h1>Greetings</h1>
@@ -25,7 +24,7 @@ const Greetings = () => {
         <button type="submit">Search</button>
       </form>
       <ul>
-        {greetings.map(({ id, message }) => (
+        {query.data.map(({ id, message }) => (
           <li key={id}>{message}</li>
         ))}
       </ul>
@@ -41,6 +40,9 @@ const Greetings = () => {
 
 export const Route = createFileRoute('/greetings')({
   loader: ({ context: { api, queryClient } }) =>
-    queryClient.ensureInfiniteQueryData(api.greetings.list.infiniteQueryOptions({ q: '' })),
+    queryClient.infiniteQuery({
+      ...api.greetings.list.infiniteQueryOptions({ q: '' }),
+      staleTime: 'static',
+    }),
   component: Greetings,
 });

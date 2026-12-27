@@ -31,8 +31,8 @@ router for the person signed in:
 
 ```tsx
 // app/main.tsx
-import { reloadIfReplaced } from '@arbol-ai/nube/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { refreshAfterWrite, reloadIfReplaced } from '@arbol-ai/nube/client';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -45,8 +45,11 @@ import { routeTree } from './routeTree.gen';
 
 /** What one person in one organization uses. It is made inside `Authenticated`, so nobody finds what another read. */
 const createApp = () => {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
-  const api = createClient({ queryClient, getAccessToken });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { staleTime: 30_000 } },
+    mutationCache: new MutationCache({ onSettled: refreshAfterWrite }),
+  });
+  const api = createClient({ getAccessToken });
   const router = createRouter({
     routeTree,
     context: { api, queryClient },
@@ -92,7 +95,9 @@ the client or the router at the top of a module, and never keep there what a per
 under `app/features/`.
 
 - `staleTime` is how long a page uses an answer without asking again. With none, a page asks for its data in the loader and once
-  more when it is shown. After 30 seconds it shows what it has and asks again. A write through the client asks at once.
+  more when it is shown. After 30 seconds it shows what it has and asks again.
+- `refreshAfterWrite` asks again for what a write changes. Without it a page shows what was there before: see
+  [Refresh after a write](#refresh-after-a-write).
 - `reloadIfReplaced` is for [a page left open during a deployment](#a-page-left-open-during-a-deployment).
 - `PageError` stands in the place of a page that failed, and offers to sign in or out when the API refuses the session. The rest stays in view:
 
@@ -273,13 +278,51 @@ const NotePage = () => {
 
 export const Route = createFileRoute('/notes/$noteId')({
   loader: ({ context: { api, queryClient }, params }) =>
-    queryClient.ensureQueryData(api.notes.get.queryOptions(params)),
+    queryClient.query({ ...api.notes.get.queryOptions(params), staleTime: 'static' }),
   component: NotePage,
 });
 ```
 
-A link preloads on intent. The page and loader share a generated key. The operation's `permissions`
-protect the data for every caller, in the browser and outside it.
+A link preloads on intent. The page and loader share a generated key. With `staleTime: 'static'` the loader takes what the cache
+has, however old, so a page that was read opens at once, and its component asks again when that is old. The operation's
+`permissions` protect the data for every caller, in the browser and outside it.
+
+### Lists
+
+A paginated list and a search have two more options. Both give the items in one list:
+
+```tsx
+// Page by page, with a button that asks for more.
+const {
+  data: notes,
+  fetchNextPage,
+  hasNextPage,
+} = useSuspenseInfiniteQuery(api.notes.list.infiniteQueryOptions({ limit: 50 }));
+
+// The whole of a short one, such as the options of a filter.
+const { data: folders } = useSuspenseQuery(api.folders.list.allQueryOptions({}));
+```
+
+- `allQueryOptions` asks for pages as large as the route gives. A list of more than 20 fails with a `RangeError` that names it, and never answers a part.
+- To read more after a click, such as an export, say how many: `queryClient.infiniteQuery({ ...options, pages: 200, gcTime: 0 })`. It
+  stops at the last page, and with `gcTime: 0` the cache keeps nothing that no screen shows.
+- The cache keeps the pages. What a page says beside its items is read with a `select` of your own, and asks for nothing more:
+  `useInfiniteQuery({ ...options, select: ({ pages }) => pages[0]?.totalCount })`.
+
+### Related objects
+
+The type of an answer follows its [`expand`](schemas-and-validation.md#related-objects), so no page asks whether it got an id or an object:
+
+```tsx
+const { data: note } = useSuspenseQuery(api.notes.get.queryOptions({ noteId, expand: ['author'] }));
+note.author.fullName; // Without `expand`, `note.author` is the id.
+
+// Only who may read authors asks for them. Then it is either, and the page looks.
+const mayReadAuthors = can(me.permissions, api.authors.list);
+api.notes.get.queryOptions({ noteId, expand: [mayReadAuthors && 'author'] });
+```
+
+A `false` is left out of the call and of the key. A list of paths made elsewhere, `const paths: 'author'[]`, also gives either.
 
 ### Hide what a person cannot do
 
@@ -312,6 +355,27 @@ It reads wildcards and `scopeMatch` as the API does, and no screen names a scope
 another scope, its button follows. The API still decides, and what [`access`](access.md) says of one note can refuse a call that
 `can` admits.
 
+## Refresh after a write
+
+A write says what it changes, and the query cache asks for it again. The page writes only what is its own:
+
+```tsx
+const save = useMutation({
+  ...api.notes.update.mutationOptions(),
+  onSuccess: () => toast('Saved'),
+});
+```
+
+`mutationOptions()` names in its `meta` the group of the route and those of its [`invalidates`](../reference/operations.md), and
+`refreshAfterWrite`, in the `MutationCache` of `app/main.tsx`, invalidates them:
+
+- It runs after the page's own `onSuccess`, which cannot take its place. A page can leave a note it deleted before anything asks for it again.
+- The write is pending until what the screen shows has arrived. After a failure the page sees the error at once, and the reads are asked again behind it, since
+  a write that timed out may have arrived.
+- A write of several calls has a `mutationFn` of its own and the same `meta`: `meta: { invalidates: [api.notes.queryKey, api.folders.queryKey] }`. A page that adds
+  to the `meta` of `mutationOptions()` spreads it.
+- For a change that comes from outside the page, call `queryClient.invalidateQueries({ queryKey: api.notes.queryKey })`.
+
 ## Generated API
 
 - Type a component's props from the contract, never by hand: `Output<'listNotes'>['data'][number]` is one note of the
@@ -324,18 +388,15 @@ another scope, its button follows. The API still decides, and what [`access`](ac
 - A range is an object, and a list of values a list: `api.notes.list({ createdAt: { gte: '2026-01-01' }, tags: ['a', 'b'] })`.
 - With [`resourceNames`](api-first.md#name-operations-by-resource) the methods nest as the paths do: `api.notes.versions.list({ noteId })`. The
   keys of their queries still belong to the group, so a write to a version asks again for the notes too.
-- A paginated list and a search have `infiniteQueryOptions`. Use `ensureInfiniteQueryData` in the loader
-  and `useSuspenseInfiniteQuery` in the component. The starter's greetings page flattens
-  `data.pages` and asks for the next page with `fetchNextPage`.
-- Pass `api.notes.update.mutationOptions()` to `useMutation`. On success it invalidates the
-  notes group and any additional groups the route names in `invalidates`. Use
-  `queryClient.invalidateQueries({ queryKey: api.notes.queryKey })` for external changes.
+- A [list](#lists) and a search have `infiniteQueryOptions` and `allQueryOptions`. The starter's greetings page asks for its next page
+  with `fetchNextPage`.
+- Pass `api.notes.update.mutationOptions()` to `useMutation`, and [what it changes is asked again](#refresh-after-a-write).
 - Use `api.notes.update.input` for form rules: the starter's search field takes its `maxLength` from
   the operation. Query errors include the declared error codes and decoded field corrections. The page
   [words each code](../reference/standard-errors.md#show-them-to-people).
   See [failures](../../.agents/skills/nube/references/operations.md).
 - `createClient` takes `getAccessToken` and optionally `origin` (the page's own by default),
-  `queryClient`, `fetch`, `signal`, `beforeRequest`, `afterResponse` and `maxResponseBytes`. The two hooks run for each
+  `fetch`, `signal`, `beforeRequest`, `afterResponse` and `maxResponseBytes`. The two hooks run for each
   request, so twice when a call is sent again with a new token.
 - For a form that keeps its draft on refusal, `submit` and `whenAccepted` in
   `@arbol-ai/nube/client` update the cache only on acceptance. `scope: oneAtATime('note', noteId)` queues the

@@ -3,6 +3,7 @@ import { defineId } from '../src/index';
 import type { IdKind } from '../src/index';
 
 export const FolderId = defineId('folder');
+export const GreetingId = defineId('greeting');
 export const NoteId = defineId('note');
 export const PatientId = defineId('patient');
 export const ProjectId = defineId('project');
@@ -16,7 +17,7 @@ const numbered =
 /** An id of each kind, by its number. */
 export const known = {
   folder: numbered(FolderId),
-  greeting: numbered(defineId('greeting')),
+  greeting: numbered(GreetingId),
   labRequest: numbered(defineId('lab_request')),
   note: numbered(NoteId),
   patient: numbered(PatientId),

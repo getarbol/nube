@@ -108,7 +108,7 @@ const NotePage = () => {
 
 export const Route = createFileRoute('/notes/$noteId')({
   loader: ({ context: { api, queryClient }, params }) =>
-    queryClient.ensureQueryData(api.notes.get.queryOptions(params)),
+    queryClient.query({ ...api.notes.get.queryOptions(params), staleTime: 'static' }),
   component: NotePage,
 });
 ```

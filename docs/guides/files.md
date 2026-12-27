@@ -37,9 +37,15 @@ export default defineHandler({
 await api.notes.createFile({ noteId, contentType: 'application/pdf' }, { body: file });
 ```
 
-It is the one write without `mutationOptions`, because the file is an option of the call. With TanStack Query, write
-`useMutation({ mutationFn: (body: File) => api.notes.createFile({ noteId, contentType: 'application/pdf' }, { body }) })` and refresh
-the group in its `onSuccess`, with `queryClient.invalidateQueries({ queryKey: api.notes.queryKey })`.
+It is the one write without `mutationOptions`, because the file is an option of the call. With TanStack Query, say in its `meta` what
+it changes, which is [asked again](web-apps.md#refresh-after-a-write):
+
+```tsx
+const upload = useMutation({
+  mutationFn: (body: File) => api.notes.createFile({ noteId, contentType: 'application/pdf' }, { body }),
+  meta: { invalidates: [api.notes.queryKey] },
+});
+```
 
 - **List the types the route takes** with `t.Enum`. Another answers `INVALID_INPUT`, and the OpenAPI document gives them as the
   media types of the body. Take `t.String()` for one that has parameters, such as `audio/webm;codecs=opus`.

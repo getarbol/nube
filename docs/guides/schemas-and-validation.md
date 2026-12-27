@@ -232,6 +232,11 @@ handler: ({ db, auth, input }) =>
 - `false` is also for what costs something to know, such as [`totalCount`](database.md#search-with-searchrange-and-searchof) in a search.
 - Load the related objects of a page in one query, by their ids, and never one by one.
 - A build refuses a path that the output does not have.
+- A related object that no longer exists is still an object for who expands it, so that asking for one always gives one:
+  `Expandable(UserId, t.Union([User, Deleted(UserId)]))` answers `{ "id": "user_01jf…", "object": "user", "deleted": true }`.
+- What is there only when a caller asks, such as `totalCount`, is `t.Optional` in the output. A relation is `t.Optional` when there may be none.
+- In the web client the [type of an answer follows its `expand`](web-apps.md#related-objects). So answer the id to who did not ask, and never the
+  object because it was at hand.
 
 A route that reads one resource takes its id and `expand`, and nothing else. What it always answers needs no `expand`.
 
