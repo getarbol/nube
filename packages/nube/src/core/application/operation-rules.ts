@@ -8,20 +8,21 @@ import type { PolicyConfig } from '../execution/policy';
 import { MAX_TASK_TTL_MS } from '../execution/tasks';
 import { isAttachmentSchema } from '../http/binary';
 import { isInputHeaderName, operationPathParameters } from '../http/paths';
-import { checkQueryFields, readsSingleFields } from '../http/query';
+import { checkQueryFields, queryKind, readsSingleFields } from '../http/query';
 import { pathParameterSchemas } from '../http/routes';
 import { CREDENTIALS, usableCredentials } from '../identity/principal';
 import { isRecord, isToolName, refuse } from '../internal/checks';
-import { schemaIds } from '../schemas/bundle';
+import { schemaIds, schemaPlaces } from '../schemas/bundle';
 import { refuseMisplaced } from '../schemas/contract';
 import { refuseWrongFields } from '../schemas/declaration';
+import { expandFields, expandScopes } from '../schemas/expand';
 import type { SchemaKeywords } from '../schemas/json-schema';
 import { refuseWrongRules } from '../schemas/rules';
 import { holdsSecrets } from '../schemas/secrets';
 import { hasCodec } from '../schemas/typebox';
 import { checkToolInput } from '../tools/input';
 import { checkToolOutput } from '../tools/output';
-import { MAX_BODY_BYTES_CEILING, STANDARD_CODES, operationScopes } from './manifest';
+import { MAX_BODY_BYTES_CEILING, STANDARD_CODES, occasionalScopes, operationScopes } from './manifest';
 import type { OperationShape } from './manifest';
 
 /** What the rules of one operation read of its application. */
@@ -252,7 +253,7 @@ const checkScopes = (
 ): void => {
   const required = operationScopes(op);
   const conditional = op.conditionalScopes ?? [];
-  const foreign = [...required, ...conditional].find((scope) => !allowsScope(scope));
+  const foreign = [...required, ...occasionalScopes(op)].find((scope) => !allowsScope(scope));
   refuse(
     foreign !== undefined,
     `Operation "${name}": "${foreign}" is no scope of this service. Write "${namespace}:<resource>:<action>", or list another service's in externalScopes of nube.config.ts.`
@@ -261,6 +262,38 @@ const checkScopes = (
   refuse(
     repeated !== undefined,
     `Operation "${name}": conditionalScopes lists "${repeated}", which permissions already requires. Keep one of them.`
+  );
+};
+
+/** Whether an output has the field a path names, through its lists and its choices. One behind a `$ref` is taken as there. */
+const hasField = (schema: SchemaKeywords | undefined, path: readonly string[]): boolean => {
+  const [name, ...rest] = path;
+  if (!schema || name === undefined || schema.$ref !== undefined) {
+    return schema !== undefined;
+  }
+  const members = [schema.items ?? [], schema.anyOf ?? [], schema.allOf ?? []].flat();
+  return hasField(schema.properties?.[name], rest) || members.some((member) => hasField(member, path));
+};
+
+/**
+ * What a caller may expand: fields of the output, asked by a field of the input itself, the only place where execution
+ * looks for the scopes they need.
+ */
+const checkExpand = (name: string, { input, output }: OperationShape): void => {
+  const fields = expandFields(input);
+  const nested = schemaPlaces(input, 'input').find(
+    ({ node, path }) => expandScopes(node) && !fields.some(([field]) => path === `input.${field}`)
+  );
+  refuse(
+    nested,
+    `Operation "${name}": ${nested?.path} is an Expand inside another schema, where nobody would ask for its scopes. Make it a field of the input: { expand: Expand({ … }) }.`
+  );
+  const missing = fields
+    .flatMap(([, scopes]) => Object.keys(scopes))
+    .find((path) => !hasField(output, path.split('.')));
+  refuse(
+    missing !== undefined,
+    `Operation "${name}": a caller may expand "${missing}", which its output does not have. Name a field of the output: in a List or a SearchResult it begins with data., such as data.author.`
   );
 };
 
@@ -367,13 +400,14 @@ const checkInputHeaders = (
   const wrong = headers.find(
     ([field, wire], index) =>
       !Object.hasOwn(properties, field) ||
+      queryKind(properties[field]) === 'bounds' ||
       inPath.includes(field) ||
       !isInputHeaderName(wire) ||
       wires.indexOf(wire.toLowerCase()) !== index
   );
   refuse(
     wrong,
-    `Operation "${name}": http.headers cannot fill ${wrong?.[0]} from ${wrong?.[1]}. Name an input field that is not in the path, and a header that no other field reads and that is not authorization, cookie, host, content-length or content-encoding.`
+    `Operation "${name}": http.headers cannot fill ${wrong?.[0]} from ${wrong?.[1]}. Name an input field that is one value or a list and is not in the path, and a header that no other field reads and that is not authorization, cookie, host, content-length or content-encoding.`
   );
 };
 
@@ -396,7 +430,7 @@ const checkBinary = (name: string, op: OperationShape): void => {
   );
 };
 
-/** What a method lets a route do: a GET only reads and has no body, and a DELETE does something. */
+/** What a method lets a route do: a GET only reads, a DELETE does something, and neither has a body. */
 const checkMethod = (
   name: string,
   { effect, maxBodyBytes }: OperationShape,
@@ -412,8 +446,8 @@ const checkMethod = (
     `Operation "${name}": a DELETE changes something, so its effect is 'delete' or 'write'.`
   );
   refuse(
-    isGet && (body !== undefined || maxBodyBytes !== undefined),
-    `Operation "${name}": a GET has no body. Remove ${body === undefined ? 'maxBodyBytes' : 'http.body'}, or name its file after another method, such as index.post.ts.`
+    (isGet || method === 'DELETE') && (body !== undefined || maxBodyBytes !== undefined),
+    `Operation "${name}": a ${method} has no body. Remove ${body === undefined ? 'maxBodyBytes' : 'http.body'}, or name its file after another method, such as index.post.ts.`
   );
 };
 
@@ -515,6 +549,7 @@ export const checkOperation = (name: string, op: OperationShape, application: Op
   checkBinary(name, op);
   checkSchemas(name, op);
   checkScopes(name, op, application);
+  checkExpand(name, op);
   checkCallers(name, op);
   checkFailures(name, op, errors);
   checkFeatures(name, op, features);

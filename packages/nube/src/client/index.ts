@@ -169,10 +169,14 @@ interface Description {
   /** `read` for what a query asks; anything else is a mutation. */
   effect: string;
 }
+/** The operations of a resource by method, beside the resources below it, which a project with `resourceNames` has. */
+interface ResourceRoutes {
+  readonly [name: string]: Description | ResourceRoutes;
+}
 /** The generated contract: the routes by group and method name, the problems by code, and where the API is served. */
 interface Contract {
   /** The operations, by group and method name. */
-  groups: Readonly<Record<string, Readonly<Record<string, Description>>>>;
+  groups: Readonly<Record<string, ResourceRoutes>>;
   /** Every error the API answers, by code. */
   problems: Readonly<Record<string, Problem>>;
   /** The path the API is served under. */
@@ -308,6 +312,20 @@ const readOptions = <O, E>(queryKey: readonly unknown[], ask: (signal: AbortSign
 const waitingOptions = <O, E>(queryKey: readonly unknown[]) =>
   queryOptions<O, E>({ queryKey, queryFn: skipToken, retry: retryOnce });
 
+/** The fields that say which page a call asks for, which its pages fill: those of a list, or that of a search. */
+type PageField<I> = 'startingAfter' extends keyof I ? 'startingAfter' | 'endingBefore' : 'page';
+/** What the pages of a list and of a search say, of which `nextPage` is the search's. */
+interface Page {
+  data: readonly { id?: unknown }[];
+  hasMore: boolean;
+  nextPage?: string | null;
+}
+/** The field of a route's input that asks for the next page. */
+const pagedBy = (input: unknown): 'startingAfter' | 'page' => {
+  const fields = isRecord(input) && isRecord(input.properties) ? input.properties : {};
+  return 'page' in fields && !('startingAfter' in fields) ? 'page' : 'startingAfter';
+};
+
 /** What TanStack Query takes of a read: its query and, for a list, its pages. */
 const queries = <I, O, C extends string>(group: string, route: Description, action: Action<I, O>) => ({
   /** For `useQuery` or `ensureQueryData`; `skipToken` waits until the page knows what to ask. */
@@ -319,8 +337,8 @@ const queries = <I, O, C extends string>(group: string, route: Description, acti
     O,
     ClientError<C | StandardCode>
   >,
-  /** The pages of a list: each next page starts after the last item's id, while `hasMore` is true. */
-  infiniteQueryOptions: (input: Omit<I, 'startingAfter' | 'endingBefore'>) =>
+  /** The pages of a list, each after the last item's id, or of a search, each its `nextPage`, while `hasMore` is true. */
+  infiniteQueryOptions: (input: Omit<I, PageField<I>>) =>
     infiniteQueryOptions<
       O,
       ClientError<C | StandardCode>,
@@ -329,12 +347,13 @@ const queries = <I, O, C extends string>(group: string, route: Description, acti
       string | undefined
     >({
       queryKey: [group, route.name, 'pages', input],
-      queryFn: ({ pageParam, signal }) => action({ ...input, startingAfter: pageParam } as I, { signal }),
+      queryFn: ({ pageParam, signal }) =>
+        action({ ...input, [pagedBy(route.input)]: pageParam } as I, { signal }),
       initialPageParam: undefined,
       getNextPageParam: (page) => {
-        const list = page as { data: readonly { id?: unknown }[]; hasMore: boolean };
-        const last = list.data.at(-1)?.id;
-        return list.hasMore && typeof last === 'string' ? last : undefined;
+        const { data: shown, hasMore, nextPage } = page as Page;
+        const next = nextPage === undefined ? shown.at(-1)?.id : nextPage;
+        return hasMore && typeof next === 'string' ? next : undefined;
       },
       retry: retryOnce,
     }),
@@ -401,10 +420,24 @@ const fieldText = (field: string, value: unknown): string => {
   return entries.join(',');
 };
 
+/** Whether a value is a range, `{ gte: '2026-01-01' }`, and not an object of a class, such as a `Temporal` date. */
+const isRange = (value: unknown): value is Record<string, unknown> =>
+  isRecord(value) && Object.getPrototypeOf(value) === Object.prototype;
+
+/** Each field with a value, and a range as a field for each bound: `createdAt[gte]`. */
+const sentFields = (fields: [string, unknown][]): [string, unknown][] =>
+  fields
+    .flatMap(([field, value]) =>
+      isRange(value)
+        ? Object.entries(value).map(([bound, edge]): [string, unknown] => [`${field}[${bound}]`, edge])
+        : [[field, value] satisfies [string, unknown]]
+    )
+    .filter(([, value]) => value !== undefined);
+
 /** Writes each field in the header the route names for it, or else in the URL's query string. */
 const writeFields = (route: Route, url: URL, rest: [string, unknown][]): Headers => {
   const headers = new Headers();
-  for (const [field, value] of rest.filter(([, sent]) => sent !== undefined)) {
+  for (const [field, value] of sentFields(rest)) {
     const text = fieldText(field, value);
     const header = route.headers[field];
     if (header) {
@@ -464,7 +497,7 @@ const prepareRequest = (
   if (route.bytes) {
     return prepareBytes(route, url, rest, options);
   }
-  if (route.method === 'GET') {
+  if (route.method === 'GET' || route.method === 'DELETE') {
     return { url, headers: writeFields(route, url, rest), body: undefined, upload: undefined };
   }
   const headers = new Headers({ 'content-type': 'application/json' });
@@ -690,6 +723,23 @@ const operation = (group: string, description: Description, { contract, options,
   );
 };
 
+/** Whether what a group has by a name is one route, and not a resource with routes of its own. */
+const isDescription = (named: Description | ResourceRoutes): named is Description =>
+  typeof named.path === 'string';
+
+/** The methods of a resource and the resources below it. Their queries belong to the group, which a write asks again whole. */
+const resourceClient = (
+  group: string,
+  routes: ResourceRoutes,
+  connection: Connection
+): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(routes).map(([name, named]) => [
+      name,
+      isDescription(named) ? operation(group, named, connection) : resourceClient(group, named, connection),
+    ])
+  );
+
 /**
  * The client of a contract: a method per route, by group, as the generated module types them. The `queryKey` of a group
  * names all that is kept of its reads.
@@ -697,14 +747,9 @@ const operation = (group: string, description: Description, { contract, options,
 export const clientOf = <Api>(contract: Contract, options: ClientOptions): Api => {
   const connection = { contract, options, withToken: tokenBearer(contract, options) };
   return Object.fromEntries(
-    Object.entries(contract.groups).map(([name, methods]) => [
+    Object.entries(contract.groups).map(([name, routes]) => [
       name,
-      {
-        queryKey: [name],
-        ...Object.fromEntries(
-          Object.entries(methods).map(([key, route]) => [key, operation(name, route, connection)])
-        ),
-      },
+      { queryKey: [name], ...resourceClient(name, routes, connection) },
     ])
   ) as Api;
 };

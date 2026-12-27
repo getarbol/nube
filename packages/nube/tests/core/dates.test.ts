@@ -1,7 +1,7 @@
 /** A date is `Temporal` in a handler and text for its caller, whichever of the two the handler answers. */
 import { expect, it } from 'vite-plus/test';
 
-import { dateRange, Day, defineErrors, defineHandler, isInDateRange, nube, t, Timestamp } from '../../src';
+import { Bounds, Day, defineErrors, defineHandler, isInBounds, nube, t, Timestamp } from '../../src';
 import type { Static, StaticEncode } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { workerConfig } from '../../src/config/options';
@@ -37,9 +37,9 @@ const routes = {
   found: defineHandler({
     description: 'Count the visits of some days.',
     permissions: false,
-    input: dateRange(Day),
+    input: { day: t.Optional(Bounds(Day)) },
     output: { count: t.Integer() },
-    handler: ({ input }) => ({ count: Number(isInDateRange(Temporal.PlainDate.from(STORED.day), input)) }),
+    handler: ({ input }) => ({ count: Number(isInBounds(Temporal.PlainDate.from(STORED.day), input.day)) }),
   }),
   taken: defineHandler({
     description: 'Take a day.',
@@ -95,8 +95,8 @@ it('gives a handler a Temporal date and its caller a text', async () => {
 });
 
 it('filters by the days a caller asks', async () => {
-  expect(await call('/v1/found?from=2026-12-20&to=2026-12-20')).toEqual({ count: 1 });
-  expect(await call('/v1/found?from=2026-12-21')).toEqual({ count: 0 });
+  expect(await call('/v1/found?day[gte]=2026-12-20&day[lte]=2026-12-20')).toEqual({ count: 1 });
+  expect(await call('/v1/found?day[gt]=2026-12-20')).toEqual({ count: 0 });
   expect(await call('/v1/found')).toEqual({ count: 1 });
 });
 

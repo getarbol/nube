@@ -10,12 +10,22 @@ import { operationPathParameters } from './paths';
 
 /** What one value in a query string is read as. */
 type Scalar = 'string' | 'integer' | 'number' | 'boolean';
-/** How one input field travels in a query string: as one value, or as a list of them separated by commas. */
-export type QueryKind = Scalar | 'list';
+/**
+ * How one input field travels in a query string: as one value, as a list of them separated by commas, or as bounds, one
+ * key each: `createdAt[gte]=2026-01-01`.
+ */
+export type QueryKind = Scalar | 'list' | 'bounds';
 /** How a query field is read: what its value is, or what each entry of its list is. */
-export interface QueryField {
+interface QueryField {
   readonly kind: Scalar;
   readonly list: boolean;
+}
+/** How one key of a query string is read. */
+export interface QueryKey extends QueryField {
+  /** Where its value goes in the input: `['tags']`, or `['createdAt', 'gte']` for the key `createdAt[gte]`. */
+  readonly path: readonly [field: string, bound?: string];
+  /** Whether each time it is sent it says one entry of its list, as `tags[]=a&tags[]=b` does. */
+  readonly repeats: boolean;
 }
 /** Resolves a local `$ref` (`#/components/schemas/<name>`) of a bundled document. */
 export type SchemaResolver = (reference: string) => unknown;
@@ -82,13 +92,32 @@ const queryField = (schema: unknown, resolve?: SchemaResolver): QueryField | nul
   return kind && { kind, list: false };
 };
 
+/** What a range may say of a value, as `Bounds` declares it. */
+const BOUNDS = new Set(['gt', 'gte', 'lt', 'lte']);
+
+/** How each bound of a range is read, or null for a schema that is no range: an object of `gt`, `gte`, `lt` and `lte`. */
+const boundFields = (schema: unknown, resolve?: SchemaResolver): [string, QueryField][] | null => {
+  const target = resolved(schema, resolve);
+  if (!isRecord(target) || !isRecord(target.properties)) {
+    return null;
+  }
+  const bounds = Object.entries(target.properties).flatMap(([bound, edge]) => {
+    const field = BOUNDS.has(bound) ? queryField(edge, resolve) : null;
+    return field && !field.list ? [[bound, field] satisfies [string, QueryField]] : [];
+  });
+  return bounds.length && bounds.length === Object.keys(target.properties).length ? bounds : null;
+};
+
 /**
  * How one input field travels in a query string, its `$ref`s followed through `resolve`, or null when it
- * cannot: objects and nested lists do not.
+ * cannot: nested lists do not, nor any object but a range.
  */
 export const queryKind = (schema: unknown, resolve?: SchemaResolver): QueryKind | null => {
   const field = queryField(schema, resolve);
-  return field && (field.list ? 'list' : field.kind);
+  if (field) {
+    return field.list ? 'list' : field.kind;
+  }
+  return boundFields(schema, resolve) && 'bounds';
 };
 
 /** An integer as a query value: no leading zeros and at most 16 digits, so it stays exact. */
@@ -114,7 +143,7 @@ const READERS: Readonly<Record<Scalar, { read: (text: string) => unknown; one: s
     list: 'must be true or false, separated by commas',
   },
 };
-/** How a field that states no kind is read, such as one its schema does not declare, which then refuses it. */
+/** How a key that no field states is read: as text, which the input's schema then refuses. */
 const AS_TEXT: QueryField = { kind: 'string', list: false };
 
 /** A field's value from its text, or null for text that is not of its kind. */
@@ -134,50 +163,94 @@ const fieldsOutsidePath = (op: OperationShape): [string, SchemaKeywords][] => {
   return Object.entries(properties).filter(([field]) => !path.has(field));
 };
 
-/** How each input field outside the path is read from a query string; a field with no kind is absent. */
-export const queryFields = (op: OperationShape): ReadonlyMap<string, QueryField> => {
-  const fields = new Map<string, QueryField>();
-  for (const [name, schema] of fieldsOutsidePath(op)) {
-    const field = queryField(schema);
-    if (field) {
-      fields.set(name, field);
-    }
+/** The keys of a query string that carry one field: a list has two, `tags` and `tags[]`, and a range one for each bound. */
+const keysOf = (name: string, schema: unknown): [string, QueryKey][] => {
+  const field = queryField(schema);
+  if (field) {
+    const whole = { ...field, path: [name], repeats: false } as const;
+    const each = { ...whole, list: false, repeats: true };
+    return field.list
+      ? [
+          [name, whole],
+          [`${name}[]`, each],
+        ]
+      : [[name, whole]];
   }
-  return fields;
+  return (boundFields(schema) ?? []).map(([bound, edge]) => [
+    `${name}[${bound}]`,
+    { ...edge, path: [name, bound], repeats: false },
+  ]);
 };
 
-/** Why an input is refused: the field, and what was expected. Never the value. */
+/** How each key that carries an input field outside the path is read; a field with no kind has none. */
+export const queryKeys = (op: OperationShape): ReadonlyMap<string, QueryKey> =>
+  new Map(fieldsOutsidePath(op).flatMap(([name, schema]) => keysOf(name, schema)));
+
+/** The input field a key of a query string names: `createdAt` for `createdAt[gte]`, and `tags` for `tags[]`. */
+export const fieldOfKey = (key: string): string => key.replace(/\[\w*\]$/u, '');
+
+/** Why an input is refused: where, from the input's root, and what was expected. Never the value. */
 export interface RefusedField {
-  field: string;
+  path: readonly string[];
   message: string;
 }
 
+/** What is wrong with the keys of a query string, whatever they carry, or undefined. */
+const refusedKeys = (
+  keys: ReadonlyMap<string, QueryKey>,
+  params: URLSearchParams
+): RefusedField | undefined => {
+  const sent = [...params.keys()];
+  // Assigning "__proto__" would set the input's prototype rather than a field no schema declares.
+  if (sent.includes('__proto__')) {
+    return { path: ['__proto__'], message: 'must not be present' };
+  }
+  const once = sent.filter((key, index) => !keys.get(key)?.repeats || sent.indexOf(key) === index);
+  // `tags=a&tags[]=b` says one field twice, and so does a key that takes no list.
+  const places = once.map((key) => (keys.get(key)?.path ?? [key]).join('.'));
+  const twice = once.find((_, index) => places.indexOf(places[index] ?? '') !== index);
+  if (twice !== undefined) {
+    return { path: [...(keys.get(twice)?.path ?? [twice])] as string[], message: 'must be sent once' };
+  }
+  const bare = sent.find((key) => !keys.has(key) && boundKeys(keys, key).length);
+  return bare === undefined
+    ? undefined
+    : { path: [bare], message: `must say how it compares: ${boundKeys(keys, bare).join(', ')}` };
+};
+
+/** The keys that carry the bounds of a field, `createdAt[gte]` and the others it takes; none for any other field. */
+const boundKeys = (keys: ReadonlyMap<string, QueryKey>, field: string): string[] =>
+  [...keys].filter(([, { path }]) => path.length > 1 && path[0] === field).map(([key]) => key);
+
 /**
- * An input from its query string, each declared field read once as its kind:
- * `?limit=2&active=true&tags=a,b` is `{ limit: 2, active: true, tags: ['a', 'b'] }`.
+ * An input from its query string, each declared field read as its kind:
+ * `?limit=2&active=true&tags=a,b&createdAt[gte]=2026-01-01` is
+ * `{ limit: 2, active: true, tags: ['a', 'b'], createdAt: { gte: '2026-01-01' } }`.
  */
 export const queryInput = (
-  fields: ReadonlyMap<string, QueryField>,
+  keys: ReadonlyMap<string, QueryKey>,
   params: URLSearchParams
 ): Result<Record<string, unknown>, RefusedField> => {
-  const keys = [...params.keys()];
-  const repeated = keys.find((key, index) => keys.indexOf(key) !== index);
-  if (repeated !== undefined) {
-    return { ok: false, error: { field: repeated, message: 'must be sent once' } };
+  const refused = refusedKeys(keys, params);
+  if (refused) {
+    return { ok: false, error: refused };
   }
   const input: Record<string, unknown> = {};
   for (const [key, text] of params) {
-    // Assigning "__proto__" would set the input's prototype rather than a field no schema declares.
-    if (key === '__proto__') {
-      return { ok: false, error: { field: key, message: 'must not be present' } };
-    }
-    const field = fields.get(key) ?? AS_TEXT;
+    const { path, repeats, ...field } = keys.get(key) ?? { ...AS_TEXT, path: [key] as const, repeats: false };
     const parsed = readField(field, text);
     if (parsed === null) {
       const { one, list } = READERS[field.kind];
-      return { ok: false, error: { field: key, message: field.list ? list : one } };
+      const at = path.filter((part) => part !== undefined);
+      return { ok: false, error: { path: at, message: field.list ? list : one } };
     }
-    input[key] = parsed;
+    const [name, bound] = path;
+    if (repeats) {
+      input[name] = [...((input[name] as unknown[] | undefined) ?? []), parsed];
+    } else {
+      input[name] =
+        bound === undefined ? parsed : { ...(input[name] as object | undefined), [bound]: parsed };
+    }
   }
   return { ok: true, value: input };
 };
@@ -203,7 +276,7 @@ const mayBeText = (schema: unknown): boolean => {
 /** What a field a query string cannot carry is, and what to write instead. */
 const unreadableField = ({ type }: SchemaKeywords): string => {
   if (type === 'object') {
-    return 'an object. Write one flat field for each thing it compares, such as status or ownerId.';
+    return 'an object. Write one flat field for each thing it compares, such as status or ownerId, and Bounds(Day) for a range.';
   }
   return type === 'array'
     ? 'a list of something else. Write a list of ids or of other plain values, such as t.Array(t.String()).'
@@ -212,7 +285,7 @@ const unreadableField = ({ type }: SchemaKeywords): string => {
 
 /** Whether an operation reads its fields one by one, from its query and headers, instead of from a JSON body. */
 export const readsSingleFields = (http: OperationShape['http']): boolean =>
-  http?.method === 'GET' || http?.body === 'bytes';
+  http?.method === 'GET' || http?.method === 'DELETE' || http?.body === 'bytes';
 
 /**
  * Refuses an operation that reads its fields from a query string and declares one that no query string carries: the
@@ -220,18 +293,19 @@ export const readsSingleFields = (http: OperationShape['http']): boolean =>
  */
 export const checkQueryFields = (name: string, op: OperationShape): void => {
   const unreadable = readsSingleFields(op.http)
-    ? fieldsOutsidePath(op).filter(([, schema]) => !queryField(schema) && !mayBeText(schema))
+    ? fieldsOutsidePath(op).filter(([, schema]) => !queryKind(schema) && !mayBeText(schema))
     : [];
   if (!unreadable.length) {
     return;
   }
-  const isGet = op.http?.method === 'GET';
-  const reader = isGet ? 'a GET reads its input' : 'a byte body reads its other fields';
+  const method = op.http?.method;
+  const reader =
+    op.http?.body === 'bytes' ? 'a byte body reads its other fields' : `a ${method} reads its input`;
   throw new TypeError(
     [
-      `Operation "${name}": ${reader} from the query string, which carries text, numbers, booleans and lists of them.`,
+      `Operation "${name}": ${reader} from the query string, which carries text, numbers, booleans, and lists and ranges of them.`,
       ...unreadable.map(([field, schema]) => `  input.${field}: ${unreadableField(schema)}`),
-      ...(isGet
+      ...(method === 'GET'
         ? ["Or take the input as a JSON body: a POST, with effect: 'read' when it changes nothing."]
         : []),
       'The API conventions cover this under "Query".',

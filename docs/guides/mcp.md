@@ -176,8 +176,8 @@ export default defineHandler({
 });
 ```
 
-The agent reads `hasMore` and asks for the next page with the last item's id as `startingAfter`, as a
-client does. Each item carries `object`, so the agent tells a note from a patient without knowing which
+The agent reads `hasMore` and asks for the next page with the last item's id as `startingAfter`, or in a
+[search](database.md#search-with-searchrange-and-searchof) with `nextPage` as `page`, as a client does. Each item carries `object`, so the agent tells a note from a patient without knowing which
 tool answered. The result is `structuredContent`, checked against `outputSchema`, and the same JSON as
 text for clients that read only text. A failure is a tool error (`isError: true`) whose text is
 its `code`, `message`, `retryable` and `data` as JSON, such as the `issues` to correct of an `INVALID_INPUT`. It is the
@@ -195,6 +195,8 @@ Or keep the route on HTTP (omit mcp) and give agents their own tool in mcp/tools
 | ------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------- |
 | An array at the root with no `maxItems`                 | The result can outgrow the host's budget and be cut off | `List(Item)` with `ListQuery(ItemId)`, or `t.Array(item, { maxItems })` |
 | A `List` whose input has no `limit` and `startingAfter` | The agent cannot ask for the next page                  | `input: ListQuery(ItemId, { …filters })`                                |
+| A `SearchResult` whose input has no `limit` and `page`  | The agent cannot ask for the next page                  | `input: SearchQuery({ …fields })`                                       |
+| A `List` with a `nextPage`, and no `limit` and `page`   | The agent cannot ask for the next page                  | `limit` and `page` in the input                                         |
 | A `$ref` to a schema outside the listing                | MCP forbids a client to fetch it                        | The schema itself, or a `t.Cyclic` definition                           |
 
 An array below the root, such as a note's `tags`, is part of one item and is not refused; bound it with

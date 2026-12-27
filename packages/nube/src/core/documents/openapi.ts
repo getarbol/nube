@@ -5,8 +5,16 @@
 import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
 
-import { BODY_CODES, STANDARD_CODES, isPublishedOperation, operationScopes } from '../application/manifest';
+import {
+  BODY_CODES,
+  STANDARD_CODES,
+  isPublishedOperation,
+  occasionalScopes,
+  operationScopes,
+} from '../application/manifest';
 import type { AppManifest, OperationShape } from '../application/manifest';
+import { operationId } from '../application/public-names';
+import type { Naming } from '../application/public-names';
 import { answeredData, correctsFields, isIntegrationError, MAX_FIELD_ISSUES } from '../errors/errors';
 import type { ErrorCatalog, ErrorDefinition } from '../errors/errors';
 import { STANDARD_ERRORS } from '../errors/standard';
@@ -14,7 +22,7 @@ import { TASK_GROUP, TASK_GROUP_DESCRIPTION } from '../execution/tasks';
 import { operationPathParameters } from '../http/paths';
 import { problemType } from '../http/problems';
 import type { ProblemOwner } from '../http/problems';
-import { queryFields, readsSingleFields } from '../http/query';
+import { queryKind, readsSingleFields } from '../http/query';
 import { pathParameterSchemas, routeGroup } from '../http/routes';
 import type { TokenPolicy } from '../identity/admission';
 import { refuse } from '../internal/checks';
@@ -86,10 +94,8 @@ const jsonBody = (op: OperationShape, http: HttpBinding): SchemaKeywords => {
   return pathNames.size ? bodyWithoutPathParameters(input, pathNames) : input;
 };
 
-/** Whether a request carries a body: a `GET` never does, nor a `DELETE` whose path carries its whole input. */
-const takesBody = (op: OperationShape, http: HttpBinding): boolean =>
-  http.body === 'bytes' ||
-  (http.method !== 'GET' && !(http.method === 'DELETE' && isEmptyObject(jsonBody(op, http))));
+/** Whether a request carries a body: a `GET` never does, nor a `DELETE`. */
+const takesBody = (http: HttpBinding): boolean => http.body === 'bytes' || !readsSingleFields(http);
 
 /** An OpenAPI document as Nube writes it: JSON, with its paths, component schemas and extensions. */
 interface OpenApiDocument {
@@ -186,7 +192,7 @@ const operationObject = (
   const request = requestContract(name, op, http, parts.components);
   const failures = failureResponses(op, definitions, parts);
   return {
-    operationId: name,
+    operationId: operationId(parts.application, name, op),
     summary: op.title,
     // A route that says no more than its title documents none.
     ...(op.description ? { description: op.description } : {}),
@@ -217,10 +223,7 @@ const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
   });
   const scopes = Object.fromEntries(
     entries.flatMap(({ op }) =>
-      [...operationScopes(op), ...(op.conditionalScopes ?? [])].map((scope) => [
-        scope,
-        scopeDescription(scope),
-      ])
+      [...operationScopes(op), ...occasionalScopes(op)].map((scope) => [scope, scopeDescription(scope)])
     )
   );
   const components = new ComponentSchemas();
@@ -296,15 +299,6 @@ const scopeDescription = (scope: string): string => {
   return scope;
 };
 
-/** Whether a body schema requires a field, so no empty body is valid: a union does when each member does. */
-const requiresField = (schema: unknown): boolean => {
-  const node = schema as { required?: unknown[]; anyOf?: unknown[] };
-  if (node.anyOf) {
-    return node.anyOf.every(requiresField);
-  }
-  return (node.required ?? []).length > 0;
-};
-
 /** A parameter, described on the parameter itself, where generators read it. */
 const parameter = ({
   name,
@@ -354,6 +348,18 @@ const byteBody = (contentType: SchemaKeywords | undefined): object => {
 };
 
 /**
+ * How a client writes a field in the query string: a list as one comma-separated value, `tags=a,b`, the form that every
+ * generator has, and a range as a key for each bound, `createdAt[gte]=2026-01-01`.
+ */
+const queryStyle = (schema: unknown): object => {
+  const kind = queryKind(schema);
+  if (kind === 'bounds') {
+    return { style: 'deepObject', explode: true };
+  }
+  return kind === 'list' ? { style: 'form', explode: false } : {};
+};
+
+/**
  * Where an operation's input travels: its path parameters, then a byte body's query and header metadata, a
  * GET's query, or a JSON body without the fields the path carries.
  */
@@ -382,7 +388,6 @@ const requestContract = (
   const required = input.required ?? [];
   const fields = Object.entries(properties).filter(([field]) => !pathNames.has(field));
   if (readsSingleFields(http)) {
-    const query = queryFields(op);
     const headers = http.headers ?? {};
     const typeField = Object.keys(headers).find((field) => headers[field]?.toLowerCase() === 'content-type');
     const fieldParameters = fields.map(([field, schema]) => {
@@ -392,8 +397,7 @@ const requestContract = (
         location: header ? 'header' : 'query',
         required: required.includes(field),
         schema,
-        // A list travels as one comma-separated value, `tags=a,b`, never as a repeated key; a header's always does.
-        style: !header && query.get(field)?.list ? { style: 'form', explode: false } : {},
+        style: header ? {} : queryStyle(schema),
       });
     });
     return {
@@ -404,18 +408,11 @@ const requestContract = (
     };
   }
   const located = pathParameters.length ? { parameters: pathParameters } : {};
-  if (!takesBody(op, http)) {
-    return located;
-  }
-  const body = jsonBody(op, http);
-  // A DELETE may send no body at all, and is then its empty input: its body is required only when its
-  // input requires a field the path does not carry. Any other method sends a JSON body, `{}` at least.
-  const bodyRequired = http.method !== 'DELETE' || requiresField(body);
-  const jsonSchema = namedSchema(name, 'Body', body, components);
+  const jsonSchema = namedSchema(name, 'Body', jsonBody(op, http), components);
   return {
     ...located,
     requestBody: {
-      required: bodyRequired,
+      required: true,
       content: { 'application/json': { schema: jsonSchema } },
     },
   };
@@ -443,7 +440,7 @@ const EVENTS =
 
 /** What an operation that declares `task` says of it: words, for a second success would be every caller's to read. */
 const LONG_CALL =
-  'With `Prefer: respond-async`, a call that outlasts a short wait answers `202` with its task, which `getOperationTask` reads at its `Location`.';
+  'With `Prefer: respond-async`, a call that outlasts a short wait answers `202` with its task, which `GET /v1/operation-tasks/{taskId}` reads at its `Location`.';
 
 /** The success response: the resource or problem, or a validated attachment's bytes and headers. */
 const successResponse = (
@@ -501,7 +498,7 @@ type FailureResponse = {
 };
 /** What every operation of a document writes to: its components and its failures' responses, by name. */
 interface SharedParts {
-  application: ProblemOwner;
+  application: ProblemOwner & Naming;
   tokens: DocumentedTokens;
   components: ComponentSchemas;
   responses: Record<string, FailureResponse>;
@@ -529,7 +526,7 @@ export const documentsFailure = (op: OperationShape, definition: ErrorDefinition
     return false;
   }
   if (BODY_CODES.has(code)) {
-    return op.http !== undefined && takesBody(op, op.http);
+    return op.http !== undefined && takesBody(op.http);
   }
   // Only an operation that meters its calls answers that its organization has no usage left.
   if (code === STANDARD_ERRORS.usageLimitReached.code) {

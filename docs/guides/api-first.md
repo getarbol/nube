@@ -130,6 +130,26 @@ npx @cloudflare/forge generate --input openapi.json --target ts --out sdk
 Forge reads the `date` and `date-time` formats as `Temporal` values, as Nube does; older browsers lack them. Generate again when
 `openapi.json` changes, not on every deploy.
 
+### Name operations by resource
+
+An operation is `getNoteVersion` unless the project says `resourceNames: true` in `nube.config.ts`. Then its `operationId` is its place, which a generator that
+groups by it reads as `client.notes.versions.get()`:
+
+| Route                                                    | By default           | With `resourceNames`     |
+| -------------------------------------------------------- | -------------------- | ------------------------ |
+| `GET /v1/notes`                                          | `listNotes`          | `notes.list`             |
+| `GET /v1/notes/search`                                   | `getNotesSearch`     | `notes.search`           |
+| `GET /v1/notes/{noteId}`                                 | `getNote`            | `notes.get`              |
+| `POST /v1/notes/{noteId}/archive`                        | `archiveNote`        | `notes.archive`          |
+| `GET /v1/notes/{noteId}/versions/{versionId}`            | `getNoteVersion`     | `notes.versions.get`     |
+| `POST /v1/notes/{noteId}/versions/{versionId}/restore`   | `restoreNoteVersion` | `notes.versions.restore` |
+| `GET /v1/notes/{noteId}/history`, which answers a `List` | `getNoteHistory`     | `notes.history.list`     |
+
+A route with an `operationId` of its own is a method of its group: `exportNotes` is `notes.export`. A build refuses two routes with one name, and a method
+with the name of a resource beside it. The names of schemas, logs, tools and `OperationName` stay as they are.
+
+Turn it on before you publish an SDK. Afterwards it renames every method of it.
+
 A gateway that publishes several services as one API joins their documents: it prefixes each `operationId` with the
 service, `laboratory.getResult`, which a generator reads as `client.laboratory.getResult()`, and keeps one `oauth2` and one
 `apiKey` scheme with every service's scopes. Every Nube service writes them the same way, so the join needs no rule for

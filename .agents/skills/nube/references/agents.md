@@ -72,7 +72,8 @@ do not work around the check.
   work on hosts with a narrow schema dialect.
 - A tool that answers a list answers one page: `input: ListQuery(NoteId, { …filters })` and
   `output: List(Note)`. The agent reads `hasMore` and sends the last item's id as `startingAfter`;
-  MCP's own cursor pages `tools/list`, not a tool's result.
+  MCP's own cursor pages `tools/list`, not a tool's result. A search is `SearchQuery` and `SearchResult`: the agent sends `nextPage` as `page`.
+  Its description already says how to write a query, with the fields and their operators.
 - When a route's input or output cannot change for agents, keep the route on HTTP (omit `mcp`) and
   add an agent-shaped tool with `vp exec nube gen tool <name>` that calls the same function.
 

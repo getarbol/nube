@@ -205,14 +205,17 @@ export const toolName = (file: string): string =>
 export const formerName = (operation: string, method: HttpMethod): string =>
   `${operation}By${method.charAt(0)}${method.slice(1).toLowerCase()}`;
 
+/** A segment as the web client writes it, `testSessions`. Its types read the group from the path the same way. */
+const clientName = (segment: string): string =>
+  segment.replaceAll(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+
 /**
  * Where the typed client keeps an operation: `getNote` on `/v1/notes/{noteId}` is `api.notes.get`. The group is
  * the resource the path starts with, and the method the operation's name without it.
  */
 export const clientMethod = (operation: string, path: string): { group: string; method: string } => {
   const [resource = operation] = pathParts(path).segments;
-  // The client's types read the group from the path the same way: only a hyphen joins words.
-  const group = resource.replaceAll(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  const group = clientName(resource);
   const plural = group.charAt(0).toUpperCase() + group.slice(1);
   const single = plural.replace(/[A-Z][a-z0-9]*$/, (word) => {
     const noun = singular(word.toLowerCase());
@@ -221,4 +224,46 @@ export const clientMethod = (operation: string, path: string): { group: string; 
   const bare = operation.replace(operation.includes(plural) ? plural : single, '') || operation;
   const method = bare.charAt(0).toLowerCase() + bare.slice(1);
   return { group, method };
+};
+
+/** The method of a route, without the resources before it, and whether its last segment names the method and no resource. */
+const lastMethod = (
+  method: HttpMethod,
+  segments: readonly string[],
+  answersList: boolean
+): { name: string; isAction: boolean } => {
+  const target = segments.at(-1) ?? '';
+  if (isParameter(target)) {
+    return { name: ITEM_VERBS[method], isAction: false };
+  }
+  const owned = segments.length > 1;
+  if (owned && (method === 'GET' ? target === 'search' : method === 'POST' && !isPlural(target))) {
+    return { name: camelCase(segmentWords(target)), isAction: true };
+  }
+  const lists = isPlural(target) || (method === 'GET' && answersList);
+  const verb = method === 'POST' || lists ? COLLECTION_VERBS[method] : ITEM_VERBS[method];
+  return { name: verb, isAction: false };
+};
+
+/**
+ * The resources of a route and its method on the last one: `GET /v1/notes/{noteId}/versions` is `notes`, `versions` and
+ * `list`, and `POST /v1/notes/{noteId}/archive` is `notes` and `archive`. A route whose contract names it, or whose path
+ * names no resource, is a method of its group, as `clientMethod` says.
+ */
+export const resourceMethod = (
+  operation: string,
+  { method, path }: { method: HttpMethod; path: string },
+  /** Whether it answers a `List`, which a singular resource may, such as `history`. */
+  answersList: boolean
+): string[] => {
+  const { version, segments } = pathParts(path);
+  const resources = segments.filter((segment) => !isParameter(segment));
+  if (operation !== routeName(method, path) || !resources.length) {
+    const flat = clientMethod(operation, path);
+    return [flat.group, flat.method];
+  }
+  const { name, isAction } = lastMethod(method, segments, answersList);
+  const suffix = version === undefined || version === 'v1' ? '' : version.toUpperCase();
+  const owners = isAction ? resources.slice(0, -1) : resources;
+  return [...owners.map(clientName), `${name}${suffix}`];
 };

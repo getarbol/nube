@@ -11,10 +11,10 @@ import type { InlineConfig, Plugin, Rolldown } from 'vite';
 
 import type { AppManifest, OperationShape } from '../core/application/manifest';
 import { operationScopes } from '../core/application/manifest';
+import { clientPath } from '../core/application/public-names';
 import { answeredErrors, createOpenApi } from '../core/documents/openapi';
 import { operationDocs } from '../core/documents/operation-docs';
 import type { ErrorDefinition } from '../core/errors/errors';
-import { clientMethod } from '../core/http/names';
 import { problemType } from '../core/http/problems';
 import { isRecord } from '../core/internal/checks';
 import { holdsData } from '../core/schemas/bundle';
@@ -253,8 +253,8 @@ export const inputRules = (schema: unknown): unknown => {
 /** One route as a page calls it, `api.<group>.<method>`, and the file that declares it, which a task's own do not have. */
 interface CalledRoute {
   operation: string;
-  group: string;
-  method: string;
+  /** Its group, the resources below it, if any, and its method. */
+  path: readonly string[];
   file: string | undefined;
   /** What an editor says of the method, line by line. */
   words: readonly string[];
@@ -297,6 +297,27 @@ const routeWords = (
 const groupType = (group: string): string =>
   `${group.charAt(0).toUpperCase()}${group.slice(1)}Client`.replaceAll(/\W/g, '_').replace(/^\d/, '_$&');
 
+/** The lines of a client's interface: the methods of a resource, and the resources below it with theirs. */
+const resourceLines = (routes: readonly CalledRoute[], depth: number): string[] => {
+  const indent = '  '.repeat(depth);
+  const named = Object.entries(Object.groupBy(routes, ({ path }) => path[depth] ?? ''));
+  return named.flatMap(([name, called = []]) => {
+    const [first] = called;
+    const isMethod = first?.path.length === depth + 1;
+    return isMethod
+      ? [
+          ...docComment(indent, first.words),
+          `${indent}${quote(name)}: Routes[${quote(first.operation)}]['method'];`,
+        ]
+      : [
+          `${indent}/** The operations of \`api.${first?.path.slice(0, depth + 1).join('.')}\`. */`,
+          `${indent}${quote(name)}: {`,
+          ...resourceLines(called, depth + 1),
+          `${indent}};`,
+        ];
+  });
+};
+
 /**
  * `client.ts`: the contract the browser downloads, and its types. Each route's are read from its own file: read from
  * the application, the type check would grow with the square of the project.
@@ -305,11 +326,12 @@ const clientModule = (contract: string, routes: readonly CalledRoute[]): string 
   const imports = routes.flatMap(({ file }, index) =>
     file ? [`import type route_${index} from ${relativeModule(file)};`] : []
   );
-  const typed = routes.map(({ operation, group, method, file }, index) => {
+  const typed = routes.map(({ operation, path, file }, index) => {
     const declared = file ? `typeof route_${index}` : `AddedRoutes[${quote(operation)}]`;
-    return `  ${quote(operation)}: ClientRoute<${declared}, Groups[${quote(group)}][${quote(method)}]>;`;
+    const place = path.map((name) => `[${quote(name)}]`).join('');
+    return `  ${quote(operation)}: ClientRoute<${declared}, Groups${place}>;`;
   });
-  const groups = Object.entries(Object.groupBy(routes, ({ group }) => group));
+  const groups = Object.entries(Object.groupBy(routes, ({ path: [group = ''] }) => group));
   const source = [
     "import { clientOf, type AddedRoutes, type ClientOptions, type ClientRoute } from '@arbol-ai/nube/client';",
     ...imports,
@@ -323,10 +345,7 @@ const clientModule = (contract: string, routes: readonly CalledRoute[]): string 
       `interface ${groupType(group)} {`,
       '  /** What the key of each of its queries starts with, for `queryClient.invalidateQueries`. */',
       `  queryKey: readonly [${quote(group)}];`,
-      ...called.flatMap(({ operation, method, words }) => [
-        ...docComment('  ', words),
-        `  ${quote(method)}: Routes[${quote(operation)}]['method'];`,
-      ]),
+      ...resourceLines(called, 1),
       '}',
     ]),
     'export interface Api {',
@@ -362,6 +381,17 @@ const writePages = (root: string, pages: Readonly<Record<string, string>>): void
   }
 };
 
+/** The routes of the web client by name, and by resource below their group. */
+type Resource = Record<string, unknown>;
+/** The resource at a path of the client, made on the way. */
+const resourceAt = (groups: Resource, path: readonly string[]): Resource => {
+  let resource = groups;
+  for (const name of path) {
+    resource = (resource[name] ??= {}) as Resource;
+  }
+  return resource;
+};
+
 /** What follows from the application of a project. */
 export interface GeneratedContract extends LoadedProject {
   /** The modules a page imports, `client.ts` and `errors.ts`, as `PreparedProject.generated` has the Worker's. */
@@ -394,7 +424,7 @@ export const generateContract = async (prepared: PreparedProject): Promise<Gener
   }
   const files = new Map(prepared.operations.map(({ route, file }) => [route, file]));
   const routes: CalledRoute[] = [];
-  const groups: Record<string, Record<string, unknown>> = {};
+  const groups: Resource = {};
   const definitions = answeredErrors(app.errors, app.operations);
   const problems = Object.fromEntries(
     definitions.map((definition) => [
@@ -407,20 +437,21 @@ export const generateContract = async (prepared: PreparedProject): Promise<Gener
     ])
   );
   for (const [name, op] of Object.entries(app.operations)) {
-    if (!op.http) {
+    const path = clientPath(app, name, op);
+    if (!op.http || !path) {
       continue;
     }
-    const { group, method } = clientMethod(name, op.http.path);
-    const resource = groups[group] ?? {};
-    groups[group] = resource;
-    if (method === 'queryKey' || Object.hasOwn(resource, method)) {
-      const text = `Operation "${name}": the web client already has api.${group}.${method}. Give this operation an operationId of its own.`;
+    const resource = resourceAt(groups, path.slice(0, -1));
+    const method = path.at(-1) ?? '';
+    // Only a group has a queryKey, and only its own names meet it.
+    if (path[1] === 'queryKey' || Object.hasOwn(resource, method)) {
+      const text = `Operation "${name}": the web client already has api.${path.join('.')}. Give this operation an operationId of its own.`;
       throw located(new TypeError(text), prepared);
     }
     const file = files.get(`${op.http.method} ${op.http.path}`);
     const source = file && `{@link route_${routes.length} | ${file}}`;
     const words = routeWords(op, { base, definitions, source });
-    routes.push({ operation: name, group, method, file, words });
+    routes.push({ operation: name, path, file, words });
     resource[method] = {
       name,
       ...op.http,

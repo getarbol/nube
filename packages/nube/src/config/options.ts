@@ -100,6 +100,14 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
    * `{ Notes: "The notes of the caller's organization." }`.
    */
   groups?: Readonly<Record<string, string>>;
+  /**
+   * Names each route by its resources in OpenAPI and in the web client: `notes.versions.get` and
+   * `api.notes.versions.get()`, instead of `getNoteVersion` and `api.notes.getVersion()`. Turning it on renames the methods
+   * of every client generated from the document.
+   *
+   * @default false
+   */
+  resourceNames?: boolean;
   /** The version OpenAPI, the MCP server and `/health` report; by default, the package's version. */
   version?: string;
   /**
@@ -252,6 +260,7 @@ const NUBE_KEYS = new Set<string>([
   'icon',
   'discovery',
   'groups',
+  'resourceNames',
   'version',
   'forbiddenWords',
   'origin',
@@ -519,6 +528,7 @@ export const projectOptions = (
         description: options.description,
         icon,
         groups: options.groups,
+        resourceNames: options.resourceNames,
         problemTypes: options.problemTypes,
         maxBodyBytes: options.maxBodyBytes,
         maxOutputBytes: options.maxOutputBytes,

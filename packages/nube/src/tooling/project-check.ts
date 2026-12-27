@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { prepareConfiguredProject } from '../config/project';
-import { isPublishedOperation, operationScopes } from '../core/application/manifest';
+import { isPublishedOperation, occasionalScopes, operationScopes } from '../core/application/manifest';
 import type { OperationShape } from '../core/application/manifest';
 import { isRecord } from '../core/internal/checks';
 import { schemaPlaces } from '../core/schemas/bundle';
@@ -108,10 +108,7 @@ export const checkProject = async (directory: string, mode?: string) => {
     throw new TypeError(faults.join('\n'));
   }
   const scopes = new Set(
-    operations.flatMap(({ operation, listed }) => [
-      ...listed.permissions,
-      ...(operation.conditionalScopes ?? []),
-    ])
+    operations.flatMap(({ operation, listed }) => [...listed.permissions, ...occasionalScopes(operation)])
   );
   const listed = operations.map((entry) => entry.listed);
   return {

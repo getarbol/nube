@@ -296,6 +296,11 @@ describe('what a route can carry', () => {
       'a GET has no body. Remove http.body, or name its file after another method, such as index.post.ts.',
     ],
     [
+      'DELETE',
+      { http: { body: 'bytes' } },
+      'a DELETE has no body. Remove http.body, or name its file after another method, such as index.post.ts.',
+    ],
+    [
       'POST',
       { http: { headers: { checksum: 'x-checksum' } }, input: { checksum: t.String() } },
       "http.headers is for a byte body, which has no place for other fields. Take them in the JSON body or the query, or state http.body: 'bytes'.",
@@ -303,7 +308,7 @@ describe('what a route can carry', () => {
     [
       'POST',
       { http: { body: 'bytes', headers: { checksum: 'x-checksum' } } },
-      'http.headers cannot fill checksum from x-checksum. Name an input field that is not in the path, and a header that no other field reads and that is not authorization, cookie, host, content-length or content-encoding.',
+      'http.headers cannot fill checksum from x-checksum. Name an input field that is one value or a list and is not in the path, and a header that no other field reads and that is not authorization, cookie, host, content-length or content-encoding.',
     ],
     [
       'POST',

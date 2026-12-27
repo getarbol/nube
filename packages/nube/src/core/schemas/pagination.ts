@@ -1,6 +1,5 @@
 /**
- * Lists, as Stripe's: `limit`, `startingAfter` and `endingBefore`, and `{ object: 'list', data, hasMore }`, newest
- * first.
+ * Lists: `limit`, `startingAfter` and `endingBefore`, and `{ object: 'list', data, hasMore }`, newest first.
  *
  * `ListQuery` and `List` are the input and the output. `listRange` and `listOf` read a database; `sliceList` cuts
  * what is in memory.
@@ -21,6 +20,7 @@ import type {
 import { refuse } from '../internal/checks';
 import type { IdKind } from './ids';
 import { withDefault } from './input';
+import type { SchemaKeywords } from './json-schema';
 
 /** A public schema name: an SDK type in every language generated from the document. */
 const LIST_ID = /^[A-Z][A-Za-z0-9]{0,127}$/;
@@ -29,7 +29,7 @@ const LIST_ID = /^[A-Z][A-Za-z0-9]{0,127}$/;
 export type ListOrder = 'asc' | 'desc';
 
 /** How many items a list gives at once. */
-interface ListLimitOptions {
+export interface ListLimitOptions {
   /**
    * The most items a caller may ask for.
    *
@@ -104,8 +104,32 @@ export interface ListQuery<Id extends string = string> {
   endingBefore?: Id | undefined;
 }
 
-/** The fields a list's filters may not redeclare. */
-const LIST_FIELDS = ['limit', 'startingAfter', 'endingBefore'] as const;
+/** What a query takes besides the fields Nube gives it: fields of the project, or an object whose rule is kept. */
+export interface OwnFields<Fields extends TProperties> {
+  /** The function that takes them, as its refusal names it. */
+  owner: 'ListQuery' | 'SearchQuery';
+  /** Each field by its name, or an object that has them. */
+  own: Fields | TObject<Fields> | undefined;
+}
+
+/** One strict object of the fields Nube gives a query and the project's own, with the rules of the project's object. */
+export const queryObject = <Fields extends TProperties>(
+  given: TProperties,
+  { owner, own }: OwnFields<Fields>
+): TSchema => {
+  const whole = own && Type.IsObject(own) ? own : undefined;
+  const fields = (whole ? whole.properties : own) as Fields | undefined;
+  const taken = Object.keys(given).find((field) => Object.hasOwn(fields ?? {}, field));
+  refuse(
+    taken !== undefined,
+    `${owner}: "${taken}" is a ${owner === 'ListQuery' ? 'list' : 'search'} field. Name the filter for what it filters.`
+  );
+  let query: TSchema = Type.Object({ ...given, ...fields }, { additionalProperties: false });
+  for (const { check, error } of whole && Type.IsRefine(whole) ? whole['~refine'] : []) {
+    query = Type.Refine(query, check, error);
+  }
+  return query;
+};
 
 /**
  * The input of a list: `limit`, `startingAfter`, `endingBefore` and its own filters. `id` is the kind of id of its
@@ -126,12 +150,8 @@ export const ListQuery = <
   /** The bounds of `limit`. */
   options: ListLimitOptions = {}
 ): TListQuery<ListIdSchema<Id> & TSchema, Filters> => {
-  const whole = filters && Type.IsObject(filters) ? filters : undefined;
-  const fields = (whole ? whole.properties : filters) as Filters | undefined;
-  const taken = LIST_FIELDS.find((field) => Object.hasOwn(fields ?? {}, field));
-  refuse(taken !== undefined, `ListQuery: "${taken}" is a list field. Name the filter for what it filters.`);
   const schema: TSchema = 'prefix' in id && 'schema' in id ? id.schema : (id as TSchema);
-  let query: TSchema = Type.Object(
+  const query = queryObject(
     {
       limit: ListLimit(options),
       startingAfter: Type.Optional(
@@ -146,25 +166,53 @@ export const ListQuery = <
             'An item id. The page ends with the item before it: send the first id of a page for the previous.',
         })
       ),
-      ...fields,
     },
-    { additionalProperties: false }
+    { owner: 'ListQuery', own: filters }
   );
-  for (const { check, error } of whole && Type.IsRefine(whole) ? whole['~refine'] : []) {
-    query = Type.Refine(query, check, error);
-  }
   return query as TListQuery<ListIdSchema<Id> & TSchema, Filters>;
 };
 
+/** The field of a page that says where it was read. */
+export type PageUrl = {
+  /** The path that answered, which Nube fills: over MCP there is none. */
+  url: TOptional<TString>;
+};
+/** The schema of a page's `url`, which execution fills with the path of the request. */
+export const pageUrl = (): PageUrl['url'] =>
+  Type.Optional(
+    Type.String({
+      description: 'The path that answered this page, without its query. Absent over MCP.',
+      examples: ['/api/v1/notes'],
+    })
+  );
+/** Whether a schema is a page of this kind, `list` or `search_result`. */
+export const isPageOf = (kind: 'list' | 'search_result', schema: TSchema): boolean =>
+  (schema as SchemaKeywords).properties?.object?.const === kind;
+/** Whether a schema is a page that says its `url`: a `List` or a `SearchResult`. */
+export const saysUrl = (schema: TSchema): boolean =>
+  (schema as SchemaKeywords).properties?.url !== undefined &&
+  (isPageOf('list', schema) || isPageOf('search_result', schema));
+
 /** The TypeBox type of a `List` of `Item`: always named, so `$id` is set. */
-export type TList<Item extends TSchema> = TObject<{
-  object: TLiteral<'list'>;
-  data: TArray<Item>;
-  hasMore: TBoolean;
-}> & {
+export type TList<Item extends TSchema, Url = false> = TObject<
+  {
+    object: TLiteral<'list'>;
+    data: TArray<Item>;
+    hasMore: TBoolean;
+  } & (Url extends true ? PageUrl : unknown)
+> & {
   /** The name OpenAPI gives it, `NoteList`. */
   readonly $id: string;
 };
+/** How a list is named and what it says of itself. */
+export interface ListOptions<Url extends boolean = boolean> extends SchemaName {
+  /**
+   * Whether it also answers its `url`, the path it was read at. Nube fills it, so no handler writes it.
+   *
+   * @default false
+   */
+  url?: Url;
+}
 /** One page of a list, as a handler returns it. */
 export interface List<Item> {
   /** Always `list`, the discriminator of a list response. */
@@ -175,6 +223,19 @@ export interface List<Item> {
   hasMore: boolean;
 }
 
+/** The name of a page: the one given, or that of the schema it holds and what the page is, `NoteList`. */
+export const pageName = (page: 'List' | 'SearchResult', held: TSchema, { $id }: SchemaName): string => {
+  const heldId = (held as { $id?: unknown }).$id;
+  const name = $id ?? (typeof heldId === 'string' ? `${heldId}${page}` : '');
+  refuse(
+    !LIST_ID.test(name),
+    name
+      ? `${page} "${name}" needs a PascalCase schema name, such as Note${page}.`
+      : `${page}: name the item with a $id, such as t.Object({ … }, { $id: "Note" }), or pass { $id: "Note${page}" }.`
+  );
+  return name;
+};
+
 /**
  * The output of a list, named after its item: `List(Note)` is `NoteList`. An item with no `$id` needs one here.
  *
@@ -182,27 +243,21 @@ export interface List<Item> {
  * @example
  * const output = List(Note); // NoteList
  */
-export const List = <Item extends TSchema>(
+export const List = <Item extends TSchema, const Url extends boolean = false>(
   /** The schema of one item, which has a name of its own. */
   item: Item,
-  options: SchemaName = {}
-): TList<Item> => {
-  const itemId = (item as { $id?: unknown }).$id;
-  const name = options.$id ?? (typeof itemId === 'string' ? `${itemId}List` : '');
-  refuse(
-    !LIST_ID.test(name),
-    name
-      ? `List "${name}" needs a PascalCase schema name, such as NoteList.`
-      : 'List: name the item with a $id, such as t.Object({ … }, { $id: "Note" }), or pass { $id: "NoteList" }.'
-  );
+  options: ListOptions<Url> = {}
+): TList<Item, Url> => {
+  const name = pageName('List', item, options);
   const list = Type.Object(
     {
       object: Type.Literal('list', { description: 'Always "list".' }),
+      ...(options.url ? { url: pageUrl() } : {}),
       data: Type.Array(item, { description: 'The items of this page, in the list’s order.' }),
       hasMore: Type.Boolean({ description: 'Whether more items lie beyond this page.' }),
     },
     { $id: name, additionalProperties: false }
-  ) as TList<Item>;
+  ) as unknown as TList<Item, Url>;
   return list;
 };
 

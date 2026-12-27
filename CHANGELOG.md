@@ -3,6 +3,41 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## 4.0.0 - 2026-12-27
+
+### Ranges
+
+- `createdAt: t.Optional(Bounds(Moment))` reads `?createdAt[gte]=2026-01-01&createdAt[lt]=2026-02-01`, and gives the handler `{ gte, lt }`. It takes days, instants and numbers.
+  `Moment` is a day or an instant, `instantBounds(bounds, timeZone)` turns days into the instants they cover, and `isInBounds` asks a value in memory. See
+  [Ranges](docs/guides/schemas-and-validation.md#ranges).
+- A list in a query also reads `tags[]=a&tags[]=b`, where a value may have a comma. `tags=a,b` reads as before.
+- Breaking, `dateRange`, `isInDateRange` and the type `DateRange` are gone, and with them the `from` and `to` of a list. In place of `...dateRange(Day)` write the field it filters,
+  `visitedOn: t.Optional(Bounds(Day))`, and in place of `isInDateRange(day, input)` write `isInBounds(day, input.visitedOn)`. A caller sends `visitedOn[gte]` for `from`, and for `to`
+  `visitedOn[lte]` with days or `visitedOn[lt]` with instants, since `to` included its day and left out its instant.
+
+### Searches
+
+- `SearchQuery({ status: NoteStatus, createdAt: Moment, text: SearchText })` reads `query=status:'open' AND createdAt>='2026-01-31'` into conditions typed by their field, so
+  a handler never sees the text. `SearchResult(Note)` answers `nextPage`, and `totalCount` when asked. `searchRange` and `searchOf` read and make a page. See
+  [Search](docs/guides/database.md#search-with-searchrange-and-searchof).
+- The web client pages a search with `infiniteQueryOptions`, and a build refuses an MCP tool that answers one without `limit` and `page`. A list that says its `nextPage`, such as
+  a feed of changes, is asked for with `page` too.
+
+### Related objects
+
+- `expand: Expand({ author: Scope.USERS_READ })` lets a caller ask for the whole of a related object, `expand[]=author`, and `Expandable(UserId, User)` is the field that answers
+  its id or the object. A caller without the scope is refused before the handler runs, and its `WWW-Authenticate` names it. See
+  [Related objects](docs/guides/schemas-and-validation.md#related-objects).
+
+### Contract
+
+- `resourceNames: true` in `nube.config.ts` names operations by resource: `notes.versions.get` in OpenAPI and `api.notes.versions.get()` in the web client. See
+  [Name operations by resource](docs/guides/api-first.md#name-operations-by-resource).
+- `List(Note, { url: true })` also answers the path it was read at.
+- Breaking, a `DELETE` reads its fields from its path and its query string, `DELETE /v1/notes/note_1?expectedVersion=3`, and has no body. One sent to it is refused and never ignored,
+  except the `{}` of an earlier web client. An input with a field that no query string carries stops the build.
+- The OpenAPI document says how a long call's task is read by its route, `GET /v1/operation-tasks/{taskId}`, in place of its `operationId`.
+
 ## 3.3.0 - 2026-12-27
 
 ### Queries in the traces

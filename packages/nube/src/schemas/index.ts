@@ -28,9 +28,14 @@ export {
   HealthRegime,
   Sex,
 } from '../core/schemas/payer-codes';
-export { dateRange, Day, isInDateRange, readDay, readTimestamp, Timestamp } from '../core/schemas/dates';
+export { Day, Moment, readDay, readTimestamp, Timestamp } from '../core/schemas/dates';
+export { Bounds, instantBounds, isInBounds } from '../core/schemas/bounds';
+export { Expand, Expandable } from '../core/schemas/expand';
+export { searchOf, SearchQuery, searchRange, SearchResult } from '../core/schemas/search';
+export { SearchText } from '../core/schemas/search-query';
+export type { SearchCondition, SearchConditions, SearchFields } from '../core/schemas/search-query';
 export { readName } from '../core/schemas/names';
-export type { DateRange, DayOrder } from '../core/schemas/dates';
+export type { DayOrder } from '../core/schemas/dates';
 export { payerMapping } from '../core/schemas/payer-mapping';
 export type {
   PayerDetail,

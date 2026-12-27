@@ -109,6 +109,57 @@ it('types each route from the file that declares it, and the ones a task adds fr
   `);
 });
 
+it('nests the methods of a project that names its routes by resource', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'nube-client-'));
+  directories.push(directory);
+  mkdirSync(join(directory, '.nube'));
+  const nested = `
+const reading = { description: 'Read it.', permissions: false, output: { ok: t.Boolean() }, handler: () => ({ ok: true }) } as const;
+const read = defineHandler(reading);
+const readBelow = defineHandler({ ...reading, input: { noteId: t.String() } });
+export const app = base
+  .mount(
+    bindRoute(base, read, { method: 'GET', path: '/v1/notes', name: 'listNotes' }),
+    bindRoute(base, readBelow, { method: 'GET', path: '/v1/notes/{noteId}/versions', name: 'listNoteVersions' }),
+  )
+  .build();
+`;
+  const named = APP.replace("version: '1',", "version: '1', resourceNames: true,");
+  writeFileSync(
+    join(directory, '.nube/app.ts'),
+    `${named.slice(0, named.indexOf('const exportNotes'))}${nested}`
+  );
+  const operations = [
+    { operation: 'listNotes', route: 'GET /v1/notes', file: 'routes/v1/notes/index.get.ts' },
+    {
+      operation: 'listNoteVersions',
+      route: 'GET /v1/notes/{noteId}/versions',
+      file: 'routes/v1/notes/$noteId/versions/index.get.ts',
+    },
+  ];
+  await generateContract({
+    directory,
+    basePath: '/api',
+    webApp: true,
+    operations,
+  } as unknown as PreparedProject);
+  const client = readFileSync(join(directory, '.nube/client.ts'), 'utf-8');
+  const lines = client.split('\n').filter((line) => !/^const contract=|^ *(?:\/\*\*| \*)/.test(line));
+  expect(lines.slice(4, lines.indexOf('export interface Api {')).join('\n')).toMatchInlineSnapshot(`
+    "interface Routes {
+      "listNotes": ClientRoute<typeof route_0, Groups["notes"]["list"]>;
+      "listNoteVersions": ClientRoute<typeof route_1, Groups["notes"]["versions"]["list"]>;
+    }
+    interface NotesClient {
+      queryKey: readonly ["notes"];
+      "list": Routes["listNotes"]['method'];
+      "versions": {
+        "list": Routes["listNoteVersions"]['method'];
+      };
+    }"
+  `);
+});
+
 it('gives TanStack Query nothing of an upload, whose bytes are an option of each call', () => {
   interface Upload {
     name: 'putFile';

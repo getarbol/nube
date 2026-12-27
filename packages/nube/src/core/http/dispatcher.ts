@@ -35,6 +35,7 @@ import {
   createTokenAuthorization,
   forbiddenFor,
   isIssuerToken,
+  lackingScopes,
   refusalReason,
   presentedToken,
 } from '../identity/admission';
@@ -70,7 +71,7 @@ import { pinnedOrigin, publicOrigin } from './origin';
 import { createHttpRouteResolver, withoutTrailingSlash } from './paths';
 import type { HttpRouteMatch } from './paths';
 import { problem } from './problems';
-import { queryFields } from './query';
+import { queryKeys } from './query';
 import { readBodyText } from './read-body';
 import type { HttpBodyFailureReason } from './read-body';
 import { composition, httpTransports, nativePaths, ownsPrefix, VERSIONED_PATH } from './routes';
@@ -483,7 +484,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
   const operations = Object.entries(manifest.operations);
   const fallbackBodyBytes = manifest.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   const routes = createHttpRouteResolver<ServedRoute>(
-    operations.map(([name, op]) => ({ name, op, http: op.http, query: queryFields(op) }))
+    operations.map(([name, op]) => ({ name, op, http: op.http, query: queryKeys(op) }))
   );
   const transports = httpTransports(options.transports, manifest.mcp !== undefined);
   if (transports.mcp?.path === '/') {
@@ -819,7 +820,8 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       if (!body.ok) {
         return reject(unreadBody(body.error.data.reason));
       }
-      // Without a type only an empty body is read, as nothing: `vp dev` hands a POST that sent none an empty stream.
+      // Without a type only an empty body is read, as nothing: `vp dev` hands a POST that sent none an empty stream. A DELETE
+      // refuses its own.
       if (readsJson && type === null && body.value && incoming.method !== 'DELETE') {
         return reject(standardErrors.unsupportedMedia.create());
       }
@@ -877,6 +879,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       const call: ExecutionCall = {
         answers,
         ...(userAgent ? { userAgent } : {}),
+        ...(transport ? {} : { path: url.pathname }),
         ...(events ? { events } : {}),
       };
       const executionStarted = performance.now();
@@ -978,7 +981,10 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     /** The call's ordinary response: its problem and status, its attachment or its JSON resource. */
     const respond = (served: OperationShape, output: Result<unknown, Failure>): Response => {
       if (!output.ok) {
-        return failure(output.error, requestId, resolution());
+        // A client asks a person for the scopes a challenge names and no other, so it names the route's own too.
+        const lacking = lackingScopes(output.error);
+        const scopes = lacking && [...operationScopes(served), ...lacking];
+        return failure(output.error, requestId, resolution(), scopes ? { scopes } : {});
       }
       const status = served.http?.successStatus ?? 200;
       if (served.http?.response === 'attachment') {

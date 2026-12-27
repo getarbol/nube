@@ -280,6 +280,8 @@ export const presentedToken = (request: Request) => {
 
 /** Why each credential was refused: for the log alone, since whoever presents one learns only its code. */
 const refusals = new WeakMap<Failure, string>();
+/** The scopes a refused call lacks, for a call that asked of more than its operation always does. */
+const lacking = new WeakMap<Failure, readonly string[]>();
 
 /**
  * Refuses a credential that names no caller, and says why: `missing`, `opaque`, `caller`, or what its token or the
@@ -306,6 +308,15 @@ export const forbiddenFor = (reason: 'scope' | 'credential'): Failure => {
  * may name the scopes that would admit the request.
  */
 export const refusalReason = (failure: Failure): string | undefined => refusals.get(failure);
+
+/** Forbids a call that asked for what its caller holds no scope to read, and remembers the scopes for its challenge. */
+export const forbiddenWithout = (scopes: readonly string[]): Failure => {
+  const failure = forbiddenFor('scope');
+  lacking.set(failure, scopes);
+  return failure;
+};
+/** The scopes a call lacks, when `forbiddenWithout` refused it. */
+export const lackingScopes = (failure: Failure): readonly string[] | undefined => lacking.get(failure);
 
 /** The callers admitted with a JWT the issuer signed, whose token another service can verify again. */
 const issuerTokens = new WeakSet<Admitted>();

@@ -2,29 +2,29 @@
 
 Use `defineHandler({ ...contract, handler })`. A route's method and path come from its file.
 
-| Field                            | Meaning                                                                                                                            |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `description`                    | Required sentence describing the action                                                                                            |
-| `input`, `output`                | The fields, `{ noteId: NoteId.schema }`, or a TypeBox object                                                                       |
-| `permissions`                    | Scopes the token must grant, or `false` for any authenticated caller                                                               |
-| `scopeMatch`                     | `'any'` when one of several scopes is enough; every scope is required by default                                                   |
-| `conditionalScopes`              | Scopes the handler checks itself for particular resources or fields                                                                |
-| `requires`                       | Features the organization must have enabled, such as `Feature.CALENDAR_SYNC`, or a list, every one required                        |
-| `access`                         | The [access to one resource](../guides/access.md) the caller must have: `{ action: 'edit', resource: 'project', id: 'projectId' }` |
-| `actorKinds`                     | The principal kinds admitted; every kind when omitted                                                                              |
-| `credentials`                    | [What a caller may present](../guides/authentication-and-scopes.md#choose-what-a-caller-may-present); any when omitted             |
-| `errors`                         | The codes of `errors.ts` the route may answer, combined with its folders'                                                          |
-| `effect`                         | `read`, `write` or `delete`, inferred from the method by default                                                                   |
-| `mcp`                            | The tool's name, such as `'get_note'`, or `{ name, idempotent, openWorld, unless }`                                                |
-| `openapi`                        | `true` publishes the route in the OpenAPI document and `llms.txt`; off by default                                                  |
-| `maxBodyBytes`, `maxOutputBytes` | The route's own request body and output limits, in bytes                                                                           |
-| `undescribedFields`              | `true` when its fields keep no description on purpose; `nube check` refuses such a field otherwise                                 |
-| `operationId`, `group`, `title`  | Override the derived name, group or title (the first sentence of `description`)                                                    |
-| `http`                           | `body: 'bytes'` for [a file it takes](../guides/files.md#take-a-file), the `headers` that fill its fields, and `successStatus`     |
-| `events`                         | The schema of one [event](#send-events-while-it-works) the route may send while it works, or its fields                            |
-| `task`                           | Answer a [task](../guides/mcp.md#answer-a-task) when the work outlasts the call                                                    |
-| `invalidates`                    | Additional generated resource groups refreshed by a successful mutation                                                            |
-| `meter`                          | The usage one billable call is: a feature's name, or `{ feature, value, when, properties, check }`                                 |
+| Field                            | Meaning                                                                                                                                                                                             |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `description`                    | Required sentence describing the action                                                                                                                                                             |
+| `input`, `output`                | The fields, `{ noteId: NoteId.schema }`, or a TypeBox object                                                                                                                                        |
+| `permissions`                    | Scopes the token must grant, or `false` for any authenticated caller                                                                                                                                |
+| `scopeMatch`                     | `'any'` when one of several scopes is enough; every scope is required by default                                                                                                                    |
+| `conditionalScopes`              | Scopes the handler checks itself for particular resources or fields. Those of an [`Expand`](../guides/schemas-and-validation.md#related-objects) need no mention: execution checks them             |
+| `requires`                       | Features the organization must have enabled, such as `Feature.CALENDAR_SYNC`, or a list, every one required                                                                                         |
+| `access`                         | The [access to one resource](../guides/access.md) the caller must have: `{ action: 'edit', resource: 'project', id: 'projectId' }`                                                                  |
+| `actorKinds`                     | The principal kinds admitted; every kind when omitted                                                                                                                                               |
+| `credentials`                    | [What a caller may present](../guides/authentication-and-scopes.md#choose-what-a-caller-may-present); any when omitted                                                                              |
+| `errors`                         | The codes of `errors.ts` the route may answer, combined with its folders'                                                                                                                           |
+| `effect`                         | `read`, `write` or `delete`, inferred from the method by default                                                                                                                                    |
+| `mcp`                            | The tool's name, such as `'get_note'`, or `{ name, idempotent, openWorld, unless }`                                                                                                                 |
+| `openapi`                        | `true` publishes the route in the OpenAPI document and `llms.txt`; off by default                                                                                                                   |
+| `maxBodyBytes`, `maxOutputBytes` | The route's own request body and output limits, in bytes                                                                                                                                            |
+| `undescribedFields`              | `true` when its fields keep no description on purpose; `nube check` refuses such a field otherwise                                                                                                  |
+| `operationId`, `group`, `title`  | Override the derived name, group or title (the first sentence of `description`). With [`resourceNames`](../guides/api-first.md#name-operations-by-resource), OpenAPI publishes the name by resource |
+| `http`                           | `body: 'bytes'` for [a file it takes](../guides/files.md#take-a-file), the `headers` that fill its fields, and `successStatus`                                                                      |
+| `events`                         | The schema of one [event](#send-events-while-it-works) the route may send while it works, or its fields                                                                                             |
+| `task`                           | Answer a [task](../guides/mcp.md#answer-a-task) when the work outlasts the call                                                                                                                     |
+| `invalidates`                    | Additional generated resource groups refreshed by a successful mutation                                                                                                                             |
+| `meter`                          | The usage one billable call is: a feature's name, or `{ feature, value, when, properties, check }`                                                                                                  |
 
 A field that holds something it does not take stops `vp dev`, `vp build` and `nube check`. The sentence names the file, the
 operation, each field and what to write:

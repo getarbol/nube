@@ -237,6 +237,148 @@ as `presentNote`, never as it is, and read a JSON column there with `readSchema(
 what you meant to keep, and a field left by an older version would fail the answer. See
 [Schemas and validation](schemas-and-validation.md#read-what-you-did-not-write).
 
+A filter by time or by amount is a [range](schemas-and-validation.md#ranges): `createdAt: t.Optional(Bounds(Moment))`.
+
+## Search with `searchRange` and `searchOf`
+
+A list takes a few filters. When a page combines conditions, give it a search beside the list, `GET /v1/notes/search`:
+
+```text
+GET /api/v1/notes/search?query=status:'open' AND createdAt>='2026-01-31' AND text~'invoice'&limit=20&expand[]=totalCount
+```
+
+```json
+{
+  "object": "search_result",
+  "url": "/api/v1/notes/search",
+  "data": [{ "id": "note_01jfw8c3zqe5s9t0hbg2mz8x4k", "object": "note", "title": "The invoice of January" }],
+  "hasMore": true,
+  "nextPage": "pag_M2Y5YW5vdGVfMDFqZnc4YzN6cWU1czl0MGhiZzJtejh4NGs",
+  "totalCount": 41
+}
+```
+
+The caller sends `nextPage` as `page`, with the same query, until it is `null`. A page sent with another query or order answers `INVALID_INPUT`.
+
+`SearchQuery` takes the fields a query may ask of, each with the schema of its value, and then the route's own fields. The schema says how a query compares it:
+
+| The schema                         | A query writes                                      | The handler receives                              |
+| ---------------------------------- | --------------------------------------------------- | ------------------------------------------------- |
+| `t.Enum([…])`, `NoteId.schema`     | `status:'open'`, or one of several: `'open,closed'` | `{ operator: 'is', values: ['open'] }`            |
+| `Moment`, `Timestamp`              | `createdAt>='2026-01-31'`, also `>`, `<`, `<=`      | `{ operator: 'gte', value }`, a day or an instant |
+| `Day`, `t.Integer()`, `t.Number()` | `:` and the comparisons: `sizeBytes>1024`           | Either of the two                                 |
+| `SearchText`                       | `text~'invoice'`, 3 characters or more              | `{ operator: 'contains', value: 'invoice' }`      |
+| `Metadata`                         | `metadata['reference']:'A-15'`                      | `{ operator: 'is', key: 'reference', values }`    |
+| `Nullable(UserId.schema)`          | `assignee:null` too                                 | `{ operator: 'is', values: [null] }`              |
+| `t.Record(key, Nullable(…))`       | `facts['city']:null` too                            | `{ operator: 'is', key: 'city', values: [null] }` |
+
+Conditions are joined with `AND` or with `OR`, never both, and a `-` before one asks for the opposite. Ten at most. Text goes between quotes; a `\` keeps a quote inside.
+
+A handler never receives the text, so none of it becomes SQL. Each condition is typed by its field:
+
+```ts
+// lib/note-search.ts
+import {
+  Expand,
+  instantBounds,
+  Moment,
+  searchOf,
+  SearchQuery,
+  searchRange,
+  SearchText,
+} from '@arbol-ai/nube';
+import type { SearchCondition, SearchResult, Static } from '@arbol-ai/nube';
+import { and, desc, eq, gt, gte, ilike, inArray, lt, lte, not, or } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
+
+import type { Db } from '#database';
+import { notes } from '#database/schema';
+import { NoteStatus, presentNote } from '#lib/notes';
+import type { Note, NoteId } from '#lib/notes';
+
+/** What a search of notes may ask of, each with the schema of its value. */
+const NoteFields = { status: NoteStatus, createdAt: Moment, text: SearchText };
+export const SearchNotes = SearchQuery(NoteFields, { expand: Expand({ totalCount: false }) });
+
+const COMPARE = { gt, gte, lt, lte };
+/** The words of a caller as `ILIKE` finds them, where `%` and `_` are themselves. */
+const containing = (words: string): string => `%${words.replaceAll(/[\\%_]/g, String.raw`\$&`)}%`;
+
+/** One condition of a search, in SQL. */
+const conditionSql = (condition: SearchCondition<typeof NoteFields>, timeZone: string): SQL | undefined => {
+  switch (condition.field) {
+    case 'status': {
+      return inArray(notes.status, condition.values);
+    }
+    case 'text': {
+      return ilike(notes.title, containing(condition.value));
+    }
+    default: {
+      const range = Object.entries(instantBounds({ [condition.operator]: condition.value }, timeZone));
+      const compared = range.map(([bound, instant]) => {
+        const compare = COMPARE[bound as keyof typeof COMPARE];
+        return compare(notes.createdAt, new Date(instant.epochMilliseconds));
+      });
+      return and(...compared);
+    }
+  }
+};
+
+/** One page of the notes a search finds, newest first. */
+export const searchNotes = async (
+  db: Db,
+  { organizationId, timeZone }: { organizationId: string; timeZone: string },
+  input: Static<typeof SearchNotes>
+): Promise<SearchResult<Note>> => {
+  const { match, conditions } = input.query;
+  const asked = conditions.map((condition) => {
+    const met = conditionSql(condition, timeZone);
+    return condition.negated && met ? not(met) : met;
+  });
+  // The organization is outside of what the caller wrote, so no `OR` of theirs reaches another one.
+  const found = and(eq(notes.organizationId, organizationId), match === 'any' ? or(...asked) : and(...asked));
+  const { after, limit } = searchRange(input);
+  const rows = await db
+    .select()
+    .from(notes)
+    .where(and(found, after === undefined ? undefined : lt(notes.id, after as NoteId)))
+    .orderBy(desc(notes.id))
+    .limit(limit);
+  const totalCount = input.expand.includes('totalCount') ? await db.$count(notes, found) : undefined;
+  return searchOf(rows.map(presentNote), input, { totalCount });
+};
+```
+
+```ts
+// routes/v1/notes/search.get.ts → GET /api/v1/notes/search
+import { defineHandler, SearchResult } from '@arbol-ai/nube';
+
+import { Scope } from '#auth';
+import { SearchNotes, searchNotes } from '#lib/note-search';
+import { Note } from '#lib/notes';
+
+export default defineHandler({
+  description: 'Search the notes of the current organization, newest first.',
+  permissions: [Scope.NOTES_READ],
+  openapi: true,
+  operationId: 'searchNotes',
+  mcp: 'search_notes',
+  input: SearchNotes,
+  output: SearchResult(Note),
+  handler: ({ auth, db, input }) =>
+    searchNotes(db, { organizationId: auth.organizationId, timeZone: 'America/Bogota' }, input),
+});
+```
+
+- **Another order** takes a field of its own named `sort`, and says where each row is in it: `searchOf(rows, input, { position: (row) => … })`.
+  Write what the order compares and then the id, which settles a tie. `searchRange(input).after` gives that text back. It comes from the
+  caller, who may have changed it: read it as input, keep the tenant outside of it, and answer `errors.INVALID_INPUT` when it makes no sense. It
+  must hold no personal data, since the caller can read it.
+- **`totalCount`** is a second query, so answer it when `expand` asks for it, and no other time. On a large table, stop the count at a number you document.
+- **The words** need an index to be fast: `pg_trgm` for parts of a word, or `tsvector` for whole ones.
+- `query` is `secret: true`: it may name a person. Nube leaves it out of [captured calls](observability.md#keep-less-or-send-it-elsewhere) and never repeats it in an error. The URL carries it, and
+  Nube [redacts query strings](observability.md#keep-less-or-send-it-elsewhere) from the Worker's logs.
+
 ## Write in a transaction
 
 Drizzle's own `db.transaction` runs its callback between `BEGIN` and `COMMIT`, and rolls back when the
