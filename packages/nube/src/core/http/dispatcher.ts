@@ -820,7 +820,8 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       if (!body.ok) {
         return reject(unreadBody(body.error.data.reason));
       }
-      // Without a type only an empty body is read, as nothing: `vp dev` hands a POST that sent none an empty stream.
+      // Without a type only an empty body is read, as nothing: `vp dev` hands a POST that sent none an empty stream. A DELETE
+      // refuses its own.
       if (readsJson && type === null && body.value && incoming.method !== 'DELETE') {
         return reject(standardErrors.unsupportedMedia.create());
       }

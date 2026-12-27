@@ -296,6 +296,11 @@ describe('what a route can carry', () => {
       'a GET has no body. Remove http.body, or name its file after another method, such as index.post.ts.',
     ],
     [
+      'DELETE',
+      { http: { body: 'bytes' } },
+      'a DELETE has no body. Remove http.body, or name its file after another method, such as index.post.ts.',
+    ],
+    [
       'POST',
       { http: { headers: { checksum: 'x-checksum' } }, input: { checksum: t.String() } },
       "http.headers is for a byte body, which has no place for other fields. Take them in the JSON body or the query, or state http.body: 'bytes'.",

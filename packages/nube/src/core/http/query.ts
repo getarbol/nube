@@ -285,7 +285,7 @@ const unreadableField = ({ type }: SchemaKeywords): string => {
 
 /** Whether an operation reads its fields one by one, from its query and headers, instead of from a JSON body. */
 export const readsSingleFields = (http: OperationShape['http']): boolean =>
-  http?.method === 'GET' || http?.body === 'bytes';
+  http?.method === 'GET' || http?.method === 'DELETE' || http?.body === 'bytes';
 
 /**
  * Refuses an operation that reads its fields from a query string and declares one that no query string carries: the
@@ -298,13 +298,14 @@ export const checkQueryFields = (name: string, op: OperationShape): void => {
   if (!unreadable.length) {
     return;
   }
-  const isGet = op.http?.method === 'GET';
-  const reader = isGet ? 'a GET reads its input' : 'a byte body reads its other fields';
+  const method = op.http?.method;
+  const reader =
+    op.http?.body === 'bytes' ? 'a byte body reads its other fields' : `a ${method} reads its input`;
   throw new TypeError(
     [
       `Operation "${name}": ${reader} from the query string, which carries text, numbers, booleans, and lists and ranges of them.`,
       ...unreadable.map(([field, schema]) => `  input.${field}: ${unreadableField(schema)}`),
-      ...(isGet
+      ...(method === 'GET'
         ? ["Or take the input as a JSON body: a POST, with effect: 'read' when it changes nothing."]
         : []),
       'The API conventions cover this under "Query".',

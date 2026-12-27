@@ -97,6 +97,10 @@ const requestInput = (
   if (!readsSingleFields(route.http)) {
     return jsonBodyInput(request, bodyText);
   }
+  // What it says would be lost, such as the version a deletion expects. The web client of an earlier release sends `{}`.
+  if (route.http?.method === 'DELETE' && !['', '{}'].includes(bodyText)) {
+    return err(refusedBody('must be empty: a DELETE reads its fields from its path and its query string'));
+  }
   const sent = new URLSearchParams([...params, ...headerFields(route, request)]);
   const fields = queryInput(route.query, sent);
   return fields.ok ? fields : err(refusedField(fields.error));

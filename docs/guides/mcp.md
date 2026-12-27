@@ -196,6 +196,7 @@ Or keep the route on HTTP (omit mcp) and give agents their own tool in mcp/tools
 | An array at the root with no `maxItems`                 | The result can outgrow the host's budget and be cut off | `List(Item)` with `ListQuery(ItemId)`, or `t.Array(item, { maxItems })` |
 | A `List` whose input has no `limit` and `startingAfter` | The agent cannot ask for the next page                  | `input: ListQuery(ItemId, { …filters })`                                |
 | A `SearchResult` whose input has no `limit` and `page`  | The agent cannot ask for the next page                  | `input: SearchQuery({ …fields })`                                       |
+| A `List` with a `nextPage`, and no `limit` and `page`   | The agent cannot ask for the next page                  | `limit` and `page` in the input                                         |
 | A `$ref` to a schema outside the listing                | MCP forbids a client to fetch it                        | The schema itself, or a `t.Cyclic` definition                           |
 
 An array below the root, such as a note's `tags`, is part of one item and is not refused; bound it with

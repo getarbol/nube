@@ -430,7 +430,7 @@ const checkBinary = (name: string, op: OperationShape): void => {
   );
 };
 
-/** What a method lets a route do: a GET only reads and has no body, and a DELETE does something. */
+/** What a method lets a route do: a GET only reads, a DELETE does something, and neither has a body. */
 const checkMethod = (
   name: string,
   { effect, maxBodyBytes }: OperationShape,
@@ -446,8 +446,8 @@ const checkMethod = (
     `Operation "${name}": a DELETE changes something, so its effect is 'delete' or 'write'.`
   );
   refuse(
-    isGet && (body !== undefined || maxBodyBytes !== undefined),
-    `Operation "${name}": a GET has no body. Remove ${body === undefined ? 'maxBodyBytes' : 'http.body'}, or name its file after another method, such as index.post.ts.`
+    (isGet || method === 'DELETE') && (body !== undefined || maxBodyBytes !== undefined),
+    `Operation "${name}": a ${method} has no body. Remove ${body === undefined ? 'maxBodyBytes' : 'http.body'}, or name its file after another method, such as index.post.ts.`
   );
 };
 

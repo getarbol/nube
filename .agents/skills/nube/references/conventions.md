@@ -139,7 +139,7 @@ only when FHIR has none. The ending still says what the value is.
 | `POST`   | The path and a JSON body                              | `write`        | 200; `http: { successStatus: 201 }` to create |
 | `PUT`    | The path and a JSON body that replaces the resource   | `write`        | 200                                           |
 | `PATCH`  | The path and a JSON body of `t.Partial` fields        | `write`        | 200                                           |
-| `DELETE` | The path, and a JSON body only when the input has one | `delete`       | 200                                           |
+| `DELETE` | The path and the query string                         | `delete`       | 200                                           |
 
 A path parameter comes only from the path, never also from the query or the body. A route with
 `task: true` answers 202 and its task when the caller sends `Prefer: respond-async` and the call
@@ -147,14 +147,14 @@ outlasts the wait. A route with no `output` answers `{}`.
 
 ### Query
 
-- A GET reads every declared input field outside the path from the query string, once, as its
+- A GET or a DELETE reads every declared input field outside the path from the query string, once, as its
   kind: `?limit=2&active=true&tags=a,b` is `{ limit: 2, active: true, tags: ['a', 'b'] }`.
 - A field is text, an integer, a number, a boolean, one of several literals, a list of one of them, or a range of one of them:
   `years: t.Array(t.Integer())` reads `?years=2025,2026` as numbers. A build refuses what no query
   string carries, such as any other object or a list of objects, and names the field.
 - A list is one comma-separated value, `tags=a,b`, or its key with brackets, once for each value: `tags[]=a&tags[]=b`. Any other repeated key,
   or a value that does not read as its kind, answers `INVALID_INPUT` (400), with the field and what was expected in `errors`.
-- A write reads nothing from the query. A field of its input sent there is refused, never ignored; any
+- A POST, a PUT and a PATCH read nothing from the query. A field of its input sent there is refused, never ignored; any
   other key, such as `utm_source`, passes.
 - Search text is `q`, with a `maxLength`. A filter is a flat field named after what it compares:
   `status=open`, `ownerId=user_…`. Give each a description and its limits.

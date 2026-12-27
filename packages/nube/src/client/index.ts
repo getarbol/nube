@@ -497,7 +497,7 @@ const prepareRequest = (
   if (route.bytes) {
     return prepareBytes(route, url, rest, options);
   }
-  if (route.method === 'GET') {
+  if (route.method === 'GET' || route.method === 'DELETE') {
     return { url, headers: writeFields(route, url, rest), body: undefined, upload: undefined };
   }
   const headers = new Headers({ 'content-type': 'application/json' });

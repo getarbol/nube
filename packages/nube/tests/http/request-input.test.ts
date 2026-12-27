@@ -77,7 +77,19 @@ const withPutFile = registerOperation(
   },
   async (_context, input) => ok({ read: input })
 );
-const dispatch = createTestHandler(withPutFile.build(), {
+const withDeleteNote = registerOperation(
+  withPutFile,
+  'deleteNote',
+  {
+    ...writes,
+    title: 'Delete a note',
+    description: 'Delete a note.',
+    input: t.Object({ noteId: NoteId.schema, expectedVersion: t.Optional(t.Integer()) }, strict),
+    http: { method: 'DELETE', path: '/v1/notes/{noteId}' },
+  },
+  async (_context, input) => ok({ read: input })
+);
+const dispatch = createTestHandler(withDeleteNote.build(), {
   basePath: '/api',
   verify: async () => ({ sub: 'user_1', client_id: 'web', org_id: 'org_1', scope: 'notes:notes:write' }),
 });
@@ -123,6 +135,27 @@ describe('a JSON operation', () => {
   it('knows the fields of a union', async () => {
     expect(await send('POST', '/v1/moves?box=b1', '{"shelf":"s1"}', json)).toEqual(
       refused('/box', 'must be sent in the body')
+    );
+  });
+});
+
+describe('a DELETE', () => {
+  const path = `/v1/notes/${known.note(1)}`;
+
+  it('reads its fields from the path and the query, each as its kind', async () => {
+    expect(await send('DELETE', `${path}?expectedVersion=3`)).toEqual({
+      expectedVersion: 3,
+      noteId: known.note(1),
+    });
+  });
+
+  it('takes the empty object of an earlier web client', async () => {
+    expect(await send('DELETE', path, '{}', json)).toEqual({ noteId: known.note(1) });
+  });
+
+  it('refuses a body, which would lose the version it states', async () => {
+    expect(await send('DELETE', path, '{"expectedVersion":3}', json)).toEqual(
+      refused('', 'must be empty: a DELETE reads its fields from its path and its query string')
     );
   });
 });

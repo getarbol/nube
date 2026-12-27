@@ -144,7 +144,8 @@ const operatorsOf = (schema: TSchema, types: ReadonlySet<unknown>): readonly Ope
 /** How a field is searched, by its schema. A field that no text can ask of throws a TypeError. */
 export const searchField = (name: string, schema: TSchema): SearchField => {
   const held = mapOf(schema as Record<string, unknown>);
-  const members = membersOf(held ? (held[1] as TSchema) : schema);
+  const holds = held ? (held[1] as TSchema) : schema;
+  const members = membersOf(holds);
   const [first = schema] = members;
   const searched = members.length === 1 ? first : Type.Union(members);
   const types = typesOf(searched);
@@ -160,7 +161,7 @@ export const searchField = (name: string, schema: TSchema): SearchField => {
   return {
     operators: held ? [':'] : operatorsOf(searched, types),
     value: searched,
-    nullable: membersOf(schema).length < ((schema as { anyOf?: unknown[] }).anyOf?.length ?? 0),
+    nullable: members.length < ((holds as { anyOf?: unknown[] }).anyOf?.length ?? 0),
     several: members.every(
       (member) =>
         listedValues(member).length > 0 || typeof (member as { pattern?: unknown }).pattern === 'string'

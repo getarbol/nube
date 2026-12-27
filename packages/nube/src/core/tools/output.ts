@@ -40,15 +40,23 @@ const PAGES = {
   list: { page: 'List', cursor: 'startingAfter', fix: 'the input as ListQuery(ItemId, { …filters })' },
   search_result: { page: 'SearchResult', cursor: 'page', fix: 'the input as SearchQuery({ …fields })' },
 } as const;
-type Page = (typeof PAGES)[keyof typeof PAGES];
+/** A list that says its `nextPage`, such as a feed of changes, goes on from it and not from an item. */
+const FEED = {
+  page: 'List with a nextPage',
+  cursor: 'page',
+  fix: 'the input with a bounded limit and a page',
+} as const;
+type Page = (typeof PAGES)[keyof typeof PAGES] | typeof FEED;
 
 /** The kind of page an object schema is, a `List` or a `SearchResult`, or undefined for any other object. */
 const pageOf = (node: JsonSchema): Page | undefined => {
   const fields = isRecord(node.properties) ? node.properties : {};
-  const isPage = 'data' in fields && 'hasMore' in fields;
-  return isPage
-    ? Object.entries(PAGES).find(([object]) => admitsOnly(fields.object, object))?.[1]
-    : undefined;
+  if (!('data' in fields && 'hasMore' in fields)) {
+    return undefined;
+  }
+  return 'nextPage' in fields && admitsOnly(fields.object, 'list')
+    ? FEED
+    : Object.entries(PAGES).find(([object]) => admitsOnly(fields.object, object))?.[1];
 };
 
 /** Whether a tool's input asks for pages: a bounded `limit`, and the field that says where the next one starts. */

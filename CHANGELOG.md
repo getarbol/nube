@@ -20,7 +20,8 @@ together at one version. Dates are the dates of the release commits.
 - `SearchQuery({ status: NoteStatus, createdAt: Moment, text: SearchText })` reads `query=status:'open' AND createdAt>='2026-01-31'` into conditions typed by their field, so
   a handler never sees the text. `SearchResult(Note)` answers `nextPage`, and `totalCount` when asked. `searchRange` and `searchOf` read and make a page. See
   [Search](docs/guides/database.md#search-with-searchrange-and-searchof).
-- The web client pages a search with `infiniteQueryOptions`, and a build refuses an MCP tool that answers one without `limit` and `page`.
+- The web client pages a search with `infiniteQueryOptions`, and a build refuses an MCP tool that answers one without `limit` and `page`. A list that says its `nextPage`, such as
+  a feed of changes, is asked for with `page` too.
 
 ### Related objects
 
@@ -33,6 +34,8 @@ together at one version. Dates are the dates of the release commits.
 - `resourceNames: true` in `nube.config.ts` names operations by resource: `notes.versions.get` in OpenAPI and `api.notes.versions.get()` in the web client. See
   [Name operations by resource](docs/guides/api-first.md#name-operations-by-resource).
 - `List(Note, { url: true })` also answers the path it was read at.
+- Breaking, a `DELETE` reads its fields from its path and its query string, `DELETE /v1/notes/note_1?expectedVersion=3`, and has no body. One sent to it is refused and never ignored,
+  except the `{}` of an earlier web client. An input with a field that no query string carries stops the build.
 - The OpenAPI document says how a long call's task is read by its route, `GET /v1/operation-tasks/{taskId}`, in place of its `operationId`.
 
 ## 3.3.0 - 2026-12-27

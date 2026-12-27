@@ -94,10 +94,8 @@ const jsonBody = (op: OperationShape, http: HttpBinding): SchemaKeywords => {
   return pathNames.size ? bodyWithoutPathParameters(input, pathNames) : input;
 };
 
-/** Whether a request carries a body: a `GET` never does, nor a `DELETE` whose path carries its whole input. */
-const takesBody = (op: OperationShape, http: HttpBinding): boolean =>
-  http.body === 'bytes' ||
-  (http.method !== 'GET' && !(http.method === 'DELETE' && isEmptyObject(jsonBody(op, http))));
+/** Whether a request carries a body: a `GET` never does, nor a `DELETE`. */
+const takesBody = (http: HttpBinding): boolean => http.body === 'bytes' || !readsSingleFields(http);
 
 /** An OpenAPI document as Nube writes it: JSON, with its paths, component schemas and extensions. */
 interface OpenApiDocument {
@@ -301,15 +299,6 @@ const scopeDescription = (scope: string): string => {
   return scope;
 };
 
-/** Whether a body schema requires a field, so no empty body is valid: a union does when each member does. */
-const requiresField = (schema: unknown): boolean => {
-  const node = schema as { required?: unknown[]; anyOf?: unknown[] };
-  if (node.anyOf) {
-    return node.anyOf.every(requiresField);
-  }
-  return (node.required ?? []).length > 0;
-};
-
 /** A parameter, described on the parameter itself, where generators read it. */
 const parameter = ({
   name,
@@ -419,18 +408,11 @@ const requestContract = (
     };
   }
   const located = pathParameters.length ? { parameters: pathParameters } : {};
-  if (!takesBody(op, http)) {
-    return located;
-  }
-  const body = jsonBody(op, http);
-  // A DELETE may send no body at all, and is then its empty input: its body is required only when its
-  // input requires a field the path does not carry. Any other method sends a JSON body, `{}` at least.
-  const bodyRequired = http.method !== 'DELETE' || requiresField(body);
-  const jsonSchema = namedSchema(name, 'Body', body, components);
+  const jsonSchema = namedSchema(name, 'Body', jsonBody(op, http), components);
   return {
     ...located,
     requestBody: {
-      required: bodyRequired,
+      required: true,
       content: { 'application/json': { schema: jsonSchema } },
     },
   };
@@ -544,7 +526,7 @@ export const documentsFailure = (op: OperationShape, definition: ErrorDefinition
     return false;
   }
   if (BODY_CODES.has(code)) {
-    return op.http !== undefined && takesBody(op, op.http);
+    return op.http !== undefined && takesBody(op.http);
   }
   // Only an operation that meters its calls answers that its organization has no usage left.
   if (code === STANDARD_ERRORS.usageLimitReached.code) {

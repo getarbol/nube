@@ -83,6 +83,17 @@ describe('a query', () => {
     ]);
   });
 
+  it('asks for what a map does not hold, when its keys may hold nothing', () => {
+    const facts = t.Record(t.String({ pattern: '^[a-z]+$' }), Nullable(t.String({ maxLength: 40 })));
+    const { query } = readSchema(SearchQuery({ facts }), {
+      query: `facts['reason']:null -facts['city']:null`,
+    });
+    expect(query.conditions).toEqual([
+      { field: 'facts', key: 'reason', operator: 'is', values: [null], negated: false },
+      { field: 'facts', key: 'city', operator: 'is', values: [null], negated: true },
+    ]);
+  });
+
   it('is everything when it is empty or absent', () => {
     expect(asked('  ')).toEqual({ match: 'all', conditions: [] });
     expect(readSchema(Search, {})).toEqual({

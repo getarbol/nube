@@ -270,6 +270,7 @@ The caller sends `nextPage` as `page`, with the same query, until it is `null`. 
 | `SearchText`                       | `text~'invoice'`, 3 characters or more              | `{ operator: 'contains', value: 'invoice' }`      |
 | `Metadata`                         | `metadata['reference']:'A-15'`                      | `{ operator: 'is', key: 'reference', values }`    |
 | `Nullable(UserId.schema)`          | `assignee:null` too                                 | `{ operator: 'is', values: [null] }`              |
+| `t.Record(key, Nullable(…))`       | `facts['city']:null` too                            | `{ operator: 'is', key: 'city', values: [null] }` |
 
 Conditions are joined with `AND` or with `OR`, never both, and a `-` before one asks for the opposite. Ten at most. Text goes between quotes; a `\` keeps a quote inside.
 

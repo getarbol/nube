@@ -73,6 +73,20 @@ describe('MCP tool outputs', () => {
     ]);
   });
 
+  it('takes a list that says its nextPage with the page that asks for it, and refuses it with a list query', () => {
+    const changes = t.Object(
+      { ...List(Note).properties, nextPage: t.String() },
+      { additionalProperties: false }
+    );
+    const { limit } = ListQuery(NoteId).properties;
+    expect(
+      faultsOf(t.Object({ limit, page: t.Optional(t.String()) }, { additionalProperties: false }), changes)
+    ).toEqual([]);
+    expect(faultsOf(ListQuery(NoteId), changes)).toEqual([
+      { path: 'output.data', problem: expect.stringContaining('the input takes no limit or page') },
+    ]);
+  });
+
   it('refuses a foreign reference', () => {
     const output = t.Object(
       {

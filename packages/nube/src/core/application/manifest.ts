@@ -168,7 +168,7 @@ export interface Exposure {
     path: string;
     /**
      * `bytes`: the body is raw bytes the handler reads on demand, and the input comes from the path, the
-     * query string and `headers`. Not allowed on `GET`, nor on an operation that is also an MCP tool.
+     * query string and `headers`. Not allowed on `GET` or `DELETE`, nor on an operation that is also an MCP tool.
      */
     body?: 'bytes';
     /**
