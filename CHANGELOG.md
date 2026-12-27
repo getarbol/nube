@@ -193,7 +193,7 @@ Breaking, a verb means [one thing in every entry](docs/reference/exports.md#name
 - `Conversation` and `Message` are [a chat, a thread or a call](docs/guides/schemas-and-validation.md#conversations-and-messages) in one shape.
 - [One name for each thing](.agents/skills/nube/references/conventions.md#one-name-for-each-thing) says how each fact is written, and
   [Choose a new name](.agents/skills/nube/references/conventions.md#choose-a-new-name) how to add one.
-- `AGENTS.md` and `SECURITY.md` follow [Go's policy](https://go.dev/blog/llm-era): a person reviews the work and answers for it, and no AI tool is an author.
+- `AGENTS.md` and `SECURITY.md` say that a person reviews the work and answers for it, and that no AI tool is an author.
 
 ## 3.0.0 - 2026-12-26
 
