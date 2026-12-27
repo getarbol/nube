@@ -113,9 +113,6 @@ points of cognitive complexity, 3 nested blocks or 4 parameters in a function: n
 
 ## A person answers for every change
 
-An agent may write a change; a person reviews it, understands it and answers for it. A pull request that breaks one of
-these rules is closed without a review, so tell the person you work for when their change is not there yet:
-
 - **A person reviews all of it before anybody else is asked to**: the code, the tests, the documentation, the commit messages
   and the description. Until then the pull request is a draft and says that it is waiting for that review. Never tick the
   checklist's review for them, nor write that they did it.
