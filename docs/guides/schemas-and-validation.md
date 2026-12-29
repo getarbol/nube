@@ -118,7 +118,7 @@ The package root and `/schemas` export the values services publish alike, each w
 | `SignedUrl`                      | A link that grants access by itself, and when it expires                          |
 | `NamedReference`                 | Another resource, by its id and name                                              |
 | `PostalAddress`                  | A postal address, shaped as FHIR `Address`                                        |
-| `Timestamp`                      | An instant in RFC 3339 format, in UTC                                             |
+| `Timestamp`                      | An instant in RFC 3339 format, in UTC and in the years 0000 to 9999               |
 | `Day`                            | A day, as `YYYY-MM-DD`, with no time and no time zone                             |
 | `Moment`                         | A day or an instant, whichever the caller writes                                  |
 | `Bounds`, `isInBounds`           | [A range of any of them, or of numbers](#ranges)                                  |
