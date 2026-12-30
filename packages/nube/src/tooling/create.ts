@@ -65,6 +65,7 @@ export const workersStandIn = (): string => {
 
 /** A package.json, as far as a new project reads and writes it. */
 interface Manifest {
+  packageManager?: string;
   workspaces?: readonly string[] | { packages?: readonly string[] };
   scripts?: Record<string, string>;
   dependencies?: Record<string, string>;
@@ -123,17 +124,27 @@ const without = (fields: Record<string, string> = {}, kept: Record<string, strin
   Object.fromEntries(Object.entries(fields).filter(([name]) => !Object.hasOwn(kept, name)));
 
 /** An app's package.json in a workspace, whose root holds the tools, the overrides, the hooks and the lint. */
-const memberManifest = (app: Manifest, tools: Record<string, string>): Manifest => {
+const memberManifest = (
+  app: Manifest,
+  tools: Record<string, string>,
+  workspaceManager?: string
+): Manifest => {
   const own = without(app.devDependencies, tools);
   const member: Manifest = {
     ...app,
+    packageManager: workspaceManager,
     scripts: {
       ...without(app.scripts, { check: '', fix: '', typecheck: '' }),
       prepare: 'nube prepare',
     },
     devDependencies: own,
   };
-  const rootOnly = new Set(['overrides', 'engines', ...(Object.keys(own).length ? [] : ['devDependencies'])]);
+  const rootOnly = new Set([
+    'overrides',
+    'engines',
+    ...(workspaceManager?.startsWith('bun@') ? [] : ['packageManager']),
+    ...(Object.keys(own).length ? [] : ['devDependencies']),
+  ]);
   return Object.fromEntries(Object.entries(member).filter(([field]) => !rootOnly.has(field)));
 };
 
@@ -183,6 +194,7 @@ const starterFiles = (
     __EXEC__: COMMANDS[packageManager].exec,
     __CREATE__: COMMANDS[packageManager].create,
     __PACKAGE_MANAGER__: packageManager,
+    __CI_INSTALL__: packageManager === 'bun' ? 'bun' : 'vp',
     // Where the repository's own files are, from the app's.
     __ROOT__: root ? `${root}/` : '',
     // The greeting route is a tool too when the project serves MCP: one contract, both surfaces.
@@ -197,6 +209,7 @@ const starterFiles = (
     ...(options.mcp === false ? [] : [{ template: 'mcp', removes: [] }]),
     // index.html's app answers `/`, which the API starter's plain route answered.
     ...(options.web === false ? [] : [{ template: 'web', removes: ['routes/index.get.ts'] }]),
+    ...(packageManager === 'bun' ? [{ template: 'bun', removes: [] }] : []),
     // Only for pnpm: Vite Plus takes a pnpm-workspace.yaml for a pnpm project, even beside another lockfile.
     ...(packageManager === 'pnpm' ? [{ template: 'pnpm', removes: [] }] : []),
   ];
@@ -230,9 +243,10 @@ const shareTools = (app: Map<string, string>, repository: Map<string, string>, v
     devDependencies: { ...tools, '@arbol-ai/nube': version },
     overrides: manifest.overrides,
     engines: manifest.engines,
+    ...(manifest.packageManager && { packageManager: manifest.packageManager }),
   };
   repository.set('package.json', `${formatJson(workspace)}\n`);
-  app.set('package.json', `${formatJson(memberManifest(manifest, tools))}\n`);
+  app.set('package.json', `${formatJson(memberManifest(manifest, tools, manifest.packageManager))}\n`);
   const pnpm = repository.get('pnpm-workspace.yaml');
   if (pnpm !== undefined) {
     repository.set('pnpm-workspace.yaml', `packages:\n  - 'apps/*'\n  - 'packages/*'\n\n${pnpm}`);
@@ -270,9 +284,9 @@ export const scaffold = (directory: string, name: string, options: ScaffoldOptio
   });
   if (joined !== undefined) {
     checkMembership(joined, target);
-    const { dependencies, devDependencies } = manifestOf(joined) ?? {};
+    const { dependencies, devDependencies, packageManager } = manifestOf(joined) ?? {};
     const manifest = JSON.parse(appFiles.get('package.json') ?? '{}') as Manifest;
-    const member = memberManifest(manifest, { ...dependencies, ...devDependencies });
+    const member = memberManifest(manifest, { ...dependencies, ...devDependencies }, packageManager);
     appFiles.set('package.json', `${formatJson(member)}\n`);
   }
   if (monorepo) {

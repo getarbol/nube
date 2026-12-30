@@ -31,9 +31,9 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.5.0
-      # vp installs with the package manager whose lockfile the project commits.
-      - run: vp install --frozen-lockfile --ignore-scripts
+      # Install from the project’s committed lockfile.
+      - run: __CI_INSTALL__ install --frozen-lockfile --ignore-scripts
       # Types, lint, format, tests and the build.
-      - run: vp run verify
+      - run: bun run verify
       # Validates the build Workers Builds would deploy, without credentials or an upload.
-      - run: vp run deploy:check
+      - run: bun run deploy:check

@@ -579,6 +579,13 @@ describe.skipIf(!built)('scaffold', () => {
     for (const file of ['nube.config.ts', 'package.json', 'errors.ts', 'routes/v1/greetings/index.get.ts']) {
       expect(existsSync(join(root, file)), file).toBe(true);
     }
+    expect(JSON.parse(readFileSync(join(root, 'package.json'), 'utf-8'))).toHaveProperty(
+      'packageManager',
+      'bun@1.5.0'
+    );
+    expect(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf-8')).toContain(
+      'bun install --frozen-lockfile'
+    );
     // The development token is the owner's alone.
     expect(readFileSync(join(root, '.dev.vars'), 'utf-8')).toMatch(/^DEVELOPMENT_TOKEN=[0-9a-f]{64}\n$/);
 
@@ -621,11 +628,13 @@ describe.skipIf(!built)('scaffold', () => {
     const [workspace, app] = [manifest(''), manifest('apps/acme')];
     expect(workspace).toMatchObject({
       workspaces: ['apps/*', 'packages/*'],
+      packageManager: 'bun@1.5.0',
       overrides: { vite: expect.any(String) },
     });
     expect(Object.keys(workspace.devDependencies ?? {})).toEqual(
       expect.arrayContaining(['@arbol-ai/nube', 'cf', 'vite-plus'])
     );
+    expect(app).toHaveProperty('packageManager', 'bun@1.5.0');
     expect(Object.keys(app)).not.toContain('overrides');
     expect(Object.keys(app.devDependencies ?? {})).toEqual(['@types/react', '@types/react-dom']);
     expect(existsSync(join(root, '.github/workflows/ci.yml'))).toBe(true);
@@ -653,6 +662,12 @@ describe.skipIf(!built)('scaffold', () => {
     const pnpm = join(temporaryDirectory(), 'shop');
     scaffold(pnpm, 'shop', { web: false, packageManager: 'pnpm' });
     expect(scaffold(join(pnpm, 'packages/crm'), 'crm').workspace).toBe(pnpm);
+    expect(JSON.parse(readFileSync(join(pnpm, 'packages/crm/package.json'), 'utf-8'))).not.toHaveProperty(
+      'packageManager'
+    );
+    expect(readFileSync(join(pnpm, '.github/workflows/ci.yml'), 'utf-8')).toContain(
+      'vp install --frozen-lockfile'
+    );
   });
 });
 
