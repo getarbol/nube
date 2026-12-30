@@ -99,7 +99,7 @@ for paths, names, query, body, pagination, status codes and failures.
 | Check an agent's work during a turn, inspect diagnostics or change project hooks | [Codex and Claude Code hooks](references/agent-hooks.md) |
 | Reviewing a boundary before shipping an HTTP endpoint, tool or web app | [Security review](references/security.md) |
 | Package managers, Nube presets, generated types, Vite Plus hooks, build checks | [Toolchain](references/toolchain.md) |
-| Add a test, watch a file, use coverage or diagnose a Worker-only failure | [Testing with Vite Plus](references/testing.md) |
+| Add a test, watch a file, use coverage or diagnose a Worker-only failure | [Testing with Bun](references/testing.md) |
 | Installing this package, linking the skill and turning features on or off | [Installation and activation](references/activation.md) |
 | TypeBox, Drizzle, handlers, context and folder middleware | [Typed HTTP routes](references/routes.md) |
 | Token issuer, audiences, claim mapping, custom credentials, scopes, features and resource checks | [Identity and permissions](references/identity.md) |

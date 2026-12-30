@@ -56,6 +56,18 @@ try {
   const laboratory = join(workspace, 'apps/laboratory');
   create(laboratory, [laboratory], '--no-web');
   verify(workspace);
+  // Workers Builds invokes verify from the app's directory. Its format and lint checks run there too.
+  const memberProbe = join(laboratory, 'lib/quality-probe.ts');
+  for (const [invalid, diagnostic] of [
+    ['export const total=1;\n', /quality-probe\.ts/],
+    ['debugger;\n', /no-debugger/],
+  ] as const) {
+    writeFileSync(memberProbe, invalid);
+    const refused = spawnSync('bun', ['run', 'verify'], { cwd: laboratory, encoding: 'utf-8', env });
+    assert.equal(refused.status, 1);
+    assert.match(refused.stdout + refused.stderr, diagnostic);
+  }
+  rmSync(memberProbe);
   create(cwd, [cwd], '--no-monorepo');
   const sources = ['vite.config.ts', 'cloudflare.config.ts', 'package.json'];
   const configurations = () => sources.map((file) => readFileSync(join(cwd, file), 'utf-8'));

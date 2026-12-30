@@ -10,6 +10,7 @@ vp run test       # every app's tests
 ```
 
 Without a global Vite Plus CLI, run the scripts through the package manager, such as `__RUN__ dev`.
+The root verification checks shared files and runs every app’s full verification. Workers Builds runs that same app verification from its folder.
 Each app has its own Worker. Run `__EXEC__ cf dev` or `__EXEC__ cf build --mode production` from that app's directory.
 
 ## Add another app

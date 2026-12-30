@@ -31,7 +31,7 @@ New here? [Build a feature API first](guides/api-first.md) takes one route from 
 ## Operate the Worker
 
 - [Project structure](../.agents/skills/nube/references/project.md), [writing code](../.agents/skills/nube/references/code.md),
-  [format and lint](guides/lint-and-format.md), [Vite Plus tests](../.agents/skills/nube/references/testing.md)
+  [format and lint](guides/lint-and-format.md), [Bun tests](../.agents/skills/nube/references/testing.md)
 - [Bindings](guides/bindings.md), [the database](guides/database.md),
   [Durable Objects](guides/durable-objects.md), [background work](guides/background-work.md)
 - [Every app in one repository](guides/monorepo.md), with Bun and Vite+
