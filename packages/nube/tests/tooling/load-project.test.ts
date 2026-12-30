@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'bun:test';
  * Loading a project's application: as one module, the file and the line a refusal or an exception names, the names its rules
  * compare, what its errors say to people, and the rules of an input the browser takes.
  */
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -23,7 +23,7 @@ afterEach(() => {
 
 /** A prepared project whose application is `files['.nube/app.ts']`. */
 const project = (files: Record<string, string>) => {
-  const directory = mkdtempSync(join(tmpdir(), 'nube-load-'));
+  const directory = mkdtempSync(join(realpathSync(tmpdir()), 'nube-load-'));
   directories.push(directory);
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(directory, name)), { recursive: true });
@@ -86,12 +86,16 @@ it('names the file whose own code throws, and keeps the original error for NUBE_
     'routes/v1/notes/$noteId.get.ts': route,
   };
   const error = await refusal(files);
-  expect(error.message).toMatch(/^routes\/v1\/notes\/\$noteId\.get\.ts:\d+:\d+: .*is not a function$/);
+  expect(error.message).toMatch(
+    /^routes\/v1\/notes\/\$noteId\.get\.ts:\d+:\d+: settings\.limit is not a function\b/
+  );
   expect(error.stack).toContain('routes/v1/notes/$noteId.get.ts:');
   expect(error.stack).not.toContain('.nube/app.ts');
   expect(error).not.toHaveProperty('cause');
   vi.stubEnv('NUBE_DEBUG', '1');
-  expect((await refusal(files)).cause).toBeInstanceOf(TypeError);
+  const { cause } = await refusal(files);
+  expect(cause).toBeInstanceOf(TypeError);
+  expect(error.message).toEndWith(`: ${(cause as TypeError).message}`);
 });
 
 it('says nothing of a file it does not know', async () => {

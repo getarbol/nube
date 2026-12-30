@@ -10,6 +10,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -58,7 +59,7 @@ afterEach(async () => {
 
 /** A project on disk, and how to write and read its files. */
 const notesProject = () => {
-  const root = mkdtempSync(join(tmpdir(), 'nube-open-'));
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'nube-open-'));
   directories.push(root);
   const write = (name: string, text: string) => {
     mkdirSync(dirname(join(root, name)), { recursive: true });
