@@ -2,21 +2,23 @@
  * The Vite plugins of a project: TanStack Router and React for a web app, Nube's own, which prepares `.nube/`,
  * and Cloudflare's, which builds, runs and deploys the Worker `nube.config.ts` describes.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { cloudflare } from '@cloudflare/vite-plugin';
-import type { ContainerConfig, WorkerConfig } from 'cf/config';
+import type { WorkerConfig } from 'cf/config';
 import type { Plugin, PluginOption } from 'vite';
 
 import { workersStandIn } from '../tooling/create';
 import { ensureDevelopmentToken } from '../tooling/development';
 import type { PreparedProject } from '../tooling/prepare';
 import { PROJECT_DIRECTORIES } from '../tooling/prepare/files';
+import { hasCloudflareProject, withPreparedWorker } from './cloudflare-project';
+import type { PreparedCloudflare } from './cloudflare-project';
 import { environmentName, PREVIEWS } from './environments';
-import { containerConfigs, developmentToken, servesWebApp, workerConfig } from './options';
+import { deploymentOf, developmentToken, servesWebApp } from './options';
 import type { NubeOptions, Phase } from './options';
-import { buildAsPreview, buildsPreview } from './options-file';
+import { buildAsPreview, buildsPreview, checkPreviewMode } from './options-file';
 import { openProject } from './project';
 import type { OpenProject } from './project';
 import { webAppPlugins } from './web-app';
@@ -24,12 +26,6 @@ import { sizeNotice } from './worker-size';
 
 /** Where Cloudflare's plugin serves the Local Explorer. */
 const EXPLORER_PATH = '/cdn-cgi/local/explorer';
-
-/** What Cloudflare's plugin deploys: the Worker and the Container applications its Durable Objects run. */
-interface Deployment {
-  worker: WorkerConfig;
-  containers: ContainerConfig[];
-}
 
 /**
  * What the Worker's configuration and exports follow from a prepared project: Cloudflare's plugin reads them as
@@ -46,7 +42,7 @@ const workerShape = (prepared: PreparedProject): string => {
  * Nube's own plugin: prepares the project once before a command starts and again when one of its files
  * changes, and tells `deploy` the Worker that follows from it.
  */
-const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) => void): Plugin => {
+const projectPlugin = (options: NubeOptions, deploy: (deployment: PreparedCloudflare) => void): Plugin => {
   let project: OpenProject;
   /** The Worker that `deploy` was told of. */
   let shape: string;
@@ -62,19 +58,16 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) =>
     enforce: 'pre',
     async config(config, { command, isPreview, mode }) {
       const root = resolve(config.root ?? process.cwd());
-      if (existsSync(join(root, 'cloudflare.config.ts'))) {
-        throw new TypeError('nube.config.ts configures the Worker: move cloudflare.config.ts into it.');
-      }
+      const native = await hasCloudflareProject(root);
       // Development is `vp dev`: a build or a preview is production, whatever its Vite mode, which names the
       // environment it is for.
       const phase: Phase = command === 'serve' && !isPreview ? 'development' : 'production';
       const environment = environmentName(phase, mode);
-      if (command === 'build' && environment === PREVIEWS) {
-        buildAsPreview();
-      } else if (command === 'build' && environment === 'production' && buildsPreview()) {
-        throw new TypeError(
-          'nube.config.ts: this Preview would be built with the bindings, the secrets and the issuer of production. Declare environments: { preview: {} }, which refuses what reaches production until you say what Previews use, and build with no --mode or with --mode preview.'
-        );
+      if (command === 'build') {
+        checkPreviewMode(environment, buildsPreview());
+        if (environment === PREVIEWS) {
+          buildAsPreview();
+        }
       }
       const token = phase === 'development' && !process.env.VITEST && developmentToken(options);
       tokenFiles = token ? ensureDevelopmentToken(root, token.binding, servesWebApp(root)) : [];
@@ -82,8 +75,9 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: Deployment) =>
       const { prepared } = project.current();
       shape = workerShape(prepared);
       deploy({
-        worker: workerConfig(root, options, prepared, { phase, environment }),
-        containers: containerConfigs(root, options, environment),
+        root: realpathSync(root),
+        config: deploymentOf(root, options, prepared, { phase, environment }),
+        native,
       });
       // The browser and the Worker are built with this configuration. Vite would resolve it again for each, and prepare the
       // project again with it: three times in all. A plugin that cannot serve both asks for that with `false`.
@@ -210,7 +204,7 @@ const flattened = async (option: PluginOption): Promise<Plugin[]> => {
 
 /** Every plugin of the project `options` configure, and the project's `own`, which come last. */
 export const nubePlugins = async (options: NubeOptions, own: PluginOption = []): Promise<PluginOption[]> => {
-  let deployment: Deployment | undefined;
+  let deployment: PreparedCloudflare | undefined;
   const project = projectPlugin(options, (described) => {
     deployment = described;
   });
@@ -230,7 +224,7 @@ export const nubePlugins = async (options: NubeOptions, own: PluginOption = []):
     return [tested, testing, ...added];
   }
   const web = servesWebApp(process.cwd()) ? webAppPlugins(added) : [];
-  const worker = cloudflare({
+  const workers = cloudflare({
     remoteBindings: options.remoteBindings ?? true,
     // Cloudflare's default looks for a free port and takes it later, so two apps started together claim the same one.
     inspectorPort: options.inspectorPort ?? 0,
@@ -238,10 +232,13 @@ export const nubePlugins = async (options: NubeOptions, own: PluginOption = []):
       if (!deployment) {
         throw new TypeError('Nube has not prepared its Worker configuration.');
       }
-      const { containers } = deployment;
-      const customized = { ...loaded, worker: containerNames(deployment.worker), containers };
+      if (deployment.native) {
+        return loaded;
+      }
+      const { worker, containers } = deployment.config;
+      const customized = { ...loaded, worker: containerNames(worker), containers };
       return customized as typeof loaded;
     },
   });
-  return [...web, project, worker, ...added];
+  return [...web, project, workers.map((plugin) => withPreparedWorker(plugin, () => deployment)), ...added];
 };

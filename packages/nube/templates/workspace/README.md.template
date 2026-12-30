@@ -10,6 +10,7 @@ vp run test       # every app's tests
 ```
 
 Without a global Vite Plus CLI, run the scripts through the package manager, such as `__RUN__ dev`.
+Each app has its own Worker. Run `__EXEC__ cf dev` or `__EXEC__ cf build --mode production` from that app's directory.
 
 ## Add another app
 

@@ -18,7 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
-import { checkApp } from './check-app';
+import { checkApp, checkService } from './check-app';
 import { checkGrowth } from './check-growth';
 
 const directory = mkdtempSync(join(tmpdir(), 'nube-build-'));
@@ -57,6 +57,9 @@ try {
   create(laboratory, [laboratory], '--no-web');
   verify(workspace);
   create(cwd, [cwd], '--no-monorepo');
+  const sources = ['vite.config.ts', 'cloudflare.config.ts', 'package.json'];
+  const configurations = () => sources.map((file) => readFileSync(join(cwd, file), 'utf-8'));
+  const original = configurations();
   verify(cwd);
   // A listed plugin may be inactive under Vite+. Exercise the rules in a generated app.
   const probe = join(cwd, 'lib/lint-probe.ts');
@@ -104,22 +107,26 @@ export const request = { redirect: 'error' };
   };
   checkSignIn('Nobody can sign in yet');
   // The build answers in Cloudflare's runtime as `scripts/cloud.ts` checks that it does once deployed.
-  const port = 5313;
-  const server = spawn(
-    join(cwd, 'node_modules/.bin/vp'),
-    ['preview', '--port', String(port), '--strictPort'],
+  for (const server of [
+    { cli: 'vp', args: ['preview'], port: 5313, check: checkApp },
     {
-      cwd,
-      detached: true,
-      stdio: 'ignore',
-    }
-  );
-  try {
-    await checkApp(`http://localhost:${port}`);
-  } finally {
-    // The group: vp, the server it starts and its runtime.
-    if (server.pid) {
-      process.kill(-server.pid);
+      cli: 'cf',
+      args: ['dev', '--mode', 'local-editor'],
+      port: 5314,
+      check: (url: string) => checkService(url, '/v1/greetings'),
+    },
+  ]) {
+    const address = '127.0.0.1';
+    const child = spawn(
+      join(cwd, 'node_modules/.bin', server.cli),
+      [...server.args, '--host', address, '--port', String(server.port), '--strictPort'],
+      { cwd, detached: true, stdio: 'ignore' }
+    );
+    assert.ok(child.pid);
+    try {
+      await server.check(`http://${address}:${server.port}`);
+    } finally {
+      process.kill(-child.pid);
     }
   }
   // Nube reads a sound project as one module, and says so when it cannot. The larger example is held to the same.
@@ -185,13 +192,15 @@ export const request = { redirect: 'error' };
   writeFileSync(
     join(cwd, 'nube.config.ts'),
     `import { defineConfig } from '@arbol-ai/nube/config';
+import { bindings } from 'cf/config';
 
 export default defineConfig({
   origin: 'https://starter.example.test',
   compatibilityDate: '2026-12-21',
   http: { cors: { origin: ['https://browser.example.test'] } },
   meter: { queue: true },
-  environments: { preview: {} },
+  env: { BUILD_TARGET: bindings.text('production') },
+  environments: { preview: { env: { BUILD_TARGET: bindings.text('preview') } } },
 });
 `
   );
@@ -209,6 +218,64 @@ export default defineMeter({ features: ['greetings'], send: async () => {} });
 export default defineCapture({ send: async () => {} });
 `
   );
+  // Both commands compile the installed project. The metering Queue belongs to production alone.
+  const cf = join(cwd, 'node_modules/.bin/cf');
+  for (const mode of ['production', 'preview']) {
+    execFileSync(cf, ['build', '--mode', mode], { cwd, stdio: 'inherit', env });
+    const output = JSON.parse(readFileSync(join(built, 'config.json'), 'utf-8'));
+    const worker = JSON.parse(readFileSync(join(built, 'workers/default/worker.config.json'), 'utf-8'));
+    assert.deepEqual(output.buildContext, { mode, isPreview: mode === 'preview' });
+    assert.deepEqual(worker.env.BUILD_TARGET, { type: 'text', value: mode });
+    assert.equal(worker.env.NUBE_USAGE?.type, mode === 'production' ? 'queue' : undefined);
+    assert.equal(worker.env.DEVELOPMENT_TOKEN, undefined);
+    // Outside Vite the Cloudflare config derives the same bindings directly from the project on disk.
+    const fromFile = execFileSync(
+      'node',
+      [
+        '--input-type=module',
+        '-e',
+        `
+      import describe from './cloudflare.config.ts';
+      const { worker } = await describe({ mode: process.argv[1], isPreview: process.argv[1] === 'preview' });
+      console.log(JSON.stringify(worker.env));
+    `,
+        mode,
+      ],
+      { cwd, encoding: 'utf-8' }
+    );
+    assert.deepEqual(JSON.parse(fromFile), worker.env);
+    assert.deepEqual(configurations(), original);
+  }
+  const previewBuild = { ...env, CLOUDFLARE_PREVIEW_BUILD: 'true' };
+  execFileSync(cf, ['build'], { cwd, stdio: 'inherit', env: previewBuild });
+  const automatic = JSON.parse(readFileSync(join(built, 'workers/default/worker.config.json'), 'utf-8'));
+  assert.deepEqual(automatic.env.BUILD_TARGET, { type: 'text', value: 'preview' });
+  assert.equal(automatic.env.NUBE_USAGE, undefined);
+  const productionPreview = spawnSync(cf, ['build', '--mode', 'production'], {
+    cwd,
+    env: previewBuild,
+    encoding: 'utf-8',
+  });
+  assert.notEqual(productionPreview.status, 0);
+  assert.match(
+    productionPreview.stdout + productionPreview.stderr,
+    /bindings, the secrets and the issuer of production/
+  );
+  // A different Cloudflare configuration would build another Worker from the one Nube described.
+  const bridge = join(cwd, 'cloudflare.config.ts');
+  const generated = readFileSync(bridge, 'utf-8');
+  writeFileSync(
+    bridge,
+    `import { cloudflareConfig } from '@arbol-ai/nube/config';
+export default async (context) => {
+  const config = await cloudflareConfig(import.meta.dirname)(context);
+  return { ...config, worker: { ...config.worker, name: 'other' } };
+};`
+  );
+  const competing = spawnSync(cf, ['build'], { cwd, encoding: 'utf-8' });
+  assert.notEqual(competing.status, 0);
+  assert.match(competing.stdout + competing.stderr, /use cloudflareConfig/);
+  writeFileSync(bridge, generated);
   // A rule names an operation the project has. `auth.ts` is part of the application, so its names cannot come from it.
   const auth = join(cwd, 'auth.ts');
   const scopes = readFileSync(auth, 'utf-8');

@@ -783,3 +783,14 @@ export const workerConfig = (
   };
   return config;
 };
+
+/** The Worker and Containers that belong to the selected environment. */
+export const deploymentOf = (
+  root: string,
+  options: NubeOptions,
+  discovered: DiscoveredWorker,
+  built: { phase: Phase; environment: string }
+) => ({
+  worker: workerConfig(root, options, discovered, built),
+  containers: containerConfigs(root, options, built.environment),
+});

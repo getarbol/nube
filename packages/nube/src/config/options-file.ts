@@ -22,6 +22,15 @@ const PREVIEW_BUILD = 'CLOUDFLARE_PREVIEW_BUILD';
 /** Whether this command builds a Worker Preview. */
 export const buildsPreview = (): boolean => process.env[PREVIEW_BUILD] === 'true';
 
+/** Refuses production's settings when Cloudflare asks for a Preview. */
+export const checkPreviewMode = (mode: string, preview: boolean): void => {
+  if (preview && mode === 'production') {
+    throw new TypeError(
+      'nube.config.ts: this Preview would be built with the bindings, the secrets and the issuer of production. Declare environments: { preview: {} }, which refuses what reaches production until you say what Previews use, and build with no --mode or with --mode preview.'
+    );
+  }
+};
+
 /** Makes what this command builds a Worker Preview. Cloudflare's plugin has no option for it. */
 export const buildAsPreview = (): void => {
   process.env[PREVIEW_BUILD] = 'true';

@@ -1,0 +1,3 @@
+import { cloudflareConfig } from '@arbol-ai/nube/config';
+
+export default cloudflareConfig(import.meta.dirname);

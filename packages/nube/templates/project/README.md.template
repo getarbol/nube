@@ -1,9 +1,11 @@
 # __PROJECT_NAME__
 
-Run `__PACKAGE_MANAGER__ install`, then `vp dev`. Without a global Vite Plus CLI, run the scripts through the
-package manager, such as `__RUN__ dev`. The API serves `GET /api/v1/greetings`. Read
+Run `__PACKAGE_MANAGER__ install`, then `__RUN__ dev` to start the Cloudflare development server. The API serves `GET /api/v1/greetings`. Read
 `/api/openapi.json` or `/api/llms.txt` for the contract of the routes that say `openapi: true`. The random `DEVELOPMENT_TOKEN`
 in `.dev.vars` works on localhost in development only.
+
+Run `__EXEC__ cf build --mode production` to compile the production Worker locally. The Cloudflare CLI reads
+`cloudflare.config.ts`, which takes its Worker, bindings and environments from `nube.config.ts`.
 
 Before deploying, set the public `origin` and `tokens: { issuer }` in `nube.config.ts`: the
 OAuth 2.0 or OpenID Connect authorization server that signs your access tokens. Any issuer
@@ -18,7 +20,7 @@ Run `vp run verify` for types, the contract, formatting, lint, tests and the Wor
 The pre-commit hook runs `vp staged`. Run `vp run test` for the suite alone. CI verifies every pull
 request and every push to `main`.
 
-`vp dev` prints one line for everything that runs and shows the address of Cloudflare's Local Explorer, with its
+`__RUN__ dev` prints one line for everything that runs and shows the address of Cloudflare's Local Explorer, with its
 traces, logs, crons and stored data. `vp exec nube gen cron nightly-report '0 7 * * *'` adds a cron, and
 `vp exec nube --help` lists the other pieces: a queue, a Workflow, a Durable Object, an email address.
 

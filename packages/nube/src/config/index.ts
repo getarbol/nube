@@ -9,6 +9,7 @@ import { checkNode } from '../tooling/node';
 import type { NubeOptions } from './options';
 import { defaultMode, OPTIONS } from './options-file';
 
+export { cloudflareConfig } from './cloudflare-project';
 export type { EnvironmentOptions, NubeOptions, TokenOptions } from './options';
 
 /** What `nube.config.ts` states: the application, the Worker's settings and what the project adds to Vite+. */
