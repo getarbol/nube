@@ -100,7 +100,9 @@ files = ["packages/nube/src/fhir/guides/{colombia,international,united-states}.t
 printWidth = 180
 
 [lint]
+config = "./bun-lint.json"
 plugins = [
+  { name = "nube", specifier = "./packages/nube/config/lint-plugin.js" },
   "unicorn",
   "typescript",
   "oxc",

@@ -96,7 +96,9 @@ order = "asc"
 functions = ["clsx", "cva", "tw", "twMerge", "cn", "twJoin", "tv"]
 
 [lint]
+config = "./bun-lint.json"
 plugins = [
+  { name = "nube", specifier = "@arbol-ai/nube/lint-plugin" },
   "unicorn",
   "typescript",
   "oxc",

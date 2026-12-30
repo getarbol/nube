@@ -1,2 +1,0 @@
-// Bun resolves the preset from this project's root, including its file and folder overrides.
-export { default } from '@arbol-ai/nube/bun-lint';

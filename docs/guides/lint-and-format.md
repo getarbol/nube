@@ -5,7 +5,7 @@ New projects use Bun 1.5 or later and the Nube presets. Run `bun run check` for 
 `bun run verify` also checks the types, runs the tests and builds the Worker and browser.
 
 The starter's `bunfig.toml` contains the formatting policy, the lint plugin families and the test preload.
-Its `oxlint.config.ts` exports the resolved rules from `@arbol-ai/nube/bun-lint`. Bun runs the Nube rules
+Its `bunfig.toml` selects `bun-lint.json`, the project's portable rule configuration. Bun runs the Nube rules
 and JSDoc checks with the project's installed JavaScript plugins. TypeScript checks types separately.
 The Vite+ pre-commit dispatcher runs `bun lint --fix` and `bun fmt` on staged files.
 Use `vp hooks status` to inspect the dispatcher in an existing project.
@@ -68,7 +68,7 @@ is known.
 
 ## The rest of the lint preset
 
-The preset is Ultracite's core rules with these changes, each explained beside it in the preset:
+The preset is Ultracite's core rules with these changes, described below:
 
 - **Definitions keep their order.** `sort-keys` is off: a contract reads in its own order, its input before
   its output.
@@ -98,13 +98,15 @@ lockfiles, generated code such as `routeTree.gen.ts`) and `.cloudflare`, `.nube`
 ## The format preset
 
 Formatting is Ultracite's, two spaces, semicolons, trailing commas where ES5 allows them and sorted
-imports, with three changes: single quotes, lines of 110 characters, and Markdown prose kept as written
+imports and Tailwind classes, including strings passed to `cn()`. The starter pins `tailwindcss` so Bun can read
+its class order. The preset makes three changes: single quotes, lines of 110 characters, and Markdown prose kept as written
 (`proseWrap: 'preserve'`). It leaves alone Ultracite's ignored files and `.private`, `.cloudflare`,
 `.nube`, `.wrangler`, `dist`, `.agents`, `.claude`, `.codex`, `.tanstack`, `paraglide`, `bun.lock`,
 `CLAUDE.md` and `AGENTS.md`.
 
 ## Extend the lint preset
 
-Keep `nube.config.ts` for Worker options and Vite plugins. Extend the Bun lint preset in the project's
-`oxlint.config.ts`. A local rule or override can change the severity for specific files.
+Keep `nube.config.ts` for Worker options and Vite plugins. Edit the project's `bun-lint.json` to change a rule or override for specific files.
+The template includes the core syntax rules and the generated project's licenses folder carries their upstream notice. The Nube rules
+load from the installed `@arbol-ai/nube/lint-plugin` package entry.
 Existing Vite+ consumers can still import the `@arbol-ai/nube/oxlint` and `@arbol-ai/nube/oxfmt` presets.
