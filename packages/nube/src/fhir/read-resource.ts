@@ -29,7 +29,27 @@ const shapeOf = (schema: TSchema | undefined): Shape => (schema ?? {}) as Shape;
 const isObject = (fact: unknown): fact is Facts =>
   typeof fact === 'object' && fact !== null && !Array.isArray(fact);
 
-/** A fact without what says nothing: FHIR writes no null, no empty text, no empty list and no empty object. */
+// In R4 JSON, given[i] and _given[i] are one fact. If either side carries information,
+// keep its position in both lists. Omit a list made entirely of placeholders.
+const positionsOf = (facts: readonly unknown[], beside: unknown) => {
+  const elements = facts.map((fact) => withoutBlanks(fact) ?? null);
+  const kept = Array.isArray(beside)
+    ? elements.filter((element, index) => element !== null || withoutBlanks(beside[index]) !== undefined)
+    : elements;
+  return kept.some((element) => element !== null) ? kept : undefined;
+};
+
+const cleanField = (facts: Facts, name: string, held: unknown): unknown => {
+  if (Array.isArray(held)) {
+    const beside = name.startsWith('_') ? facts[name.slice(1)] : facts[`_${name}`];
+    if (name.startsWith('_') || Array.isArray(beside)) {
+      return positionsOf(held, beside);
+    }
+  }
+  return withoutBlanks(held);
+};
+
+/** A fact without empty texts, lists or objects. */
 const withoutBlanks = (fact: unknown): unknown => {
   if (Array.isArray(fact)) {
     const said = fact.map(withoutBlanks).filter((one) => one !== undefined);
@@ -37,7 +57,7 @@ const withoutBlanks = (fact: unknown): unknown => {
   }
   if (isObject(fact)) {
     const said = Object.entries(fact)
-      .map(([name, held]) => [name, withoutBlanks(held)] as const)
+      .map(([name, held]) => [name, cleanField(fact, name, held)] as const)
       .filter(([, held]) => held !== undefined);
     return said.length > 0 ? Object.fromEntries(said) : undefined;
   }
@@ -129,7 +149,7 @@ const extensionsOf = (base: string, name: string, fact: unknown): Extension[] =>
 const absentFrom = (schema: TSchema, fields: Facts): Facts => {
   const { properties = {}, required = [] } = shapeOf(schema);
   const marks = required
-    .filter((name) => !(name in fields))
+    .filter((name) => !(name in fields) && !(`_${name}` in fields))
     .map((name) => {
       const { items, properties: parts } = shapeOf(properties[name]);
       return items ? [name, [UNKNOWN]] : [parts ? name : `_${name}`, UNKNOWN];

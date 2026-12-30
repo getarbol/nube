@@ -123,6 +123,8 @@ for paths, names, query, body, pagination, status codes and failures.
    Inspect the actual scripts and hooks before verification. Respect the project's data and
    release policies.
 
+For [FHIR R4](https://github.com/getarbol/nube/blob/main/docs/guides/fhir.md), keep the precision of a partial date and the source's primitive companion fields. Never replace a withheld value with a guessed date or reason.
+
 ## Report the outcome
 
 Adapt the [operation brief](assets/operation.md) for a feature guide or PR. For staged
