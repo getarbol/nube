@@ -33,19 +33,19 @@ const warnUnguarded = (lint: UserConfig['lint']): void => {
   }
 };
 
-/** Nube's lint and format presets, or Vite+'s own defaults in a project without their optional packages. */
-const presets = async (): Promise<Pick<UserConfig, 'fmt' | 'lint'>> => {
+/** Selects the Vite+ presets for projects with the optional peers, and Bun's staged checks otherwise. */
+const presets = async (): Promise<Pick<UserConfig, 'fmt' | 'lint' | 'staged'>> => {
   try {
     const [{ default: fmt }, { default: lint }] = await Promise.all([
       import('@arbol-ai/nube/oxfmt'),
       import('@arbol-ai/nube/oxlint'),
     ]);
-    return { fmt, lint };
+    return { fmt, lint, staged: { '*': 'vp check --fix' } };
   } catch (error) {
     // Only a missing optional peer leaves the defaults: a preset that fails otherwise would silently drop the
     // guardrails it enforces.
     if (error instanceof Error && 'code' in error && error.code === 'ERR_MODULE_NOT_FOUND') {
-      return {};
+      return { staged: { '*': ['bun lint --fix', 'bun fmt'] } };
     }
     throw error;
   }
@@ -74,7 +74,6 @@ export const defineConfig = ({ vite = {}, ...options }: NubeConfig): ViteUserCon
       // Vite takes it when the command names no mode.
       ...(command === 'build' ? { mode: defaultMode(options) } : {}),
       ...(await presets()),
-      staged: { '*': 'vp check --fix' },
       ...vite,
       plugins: lazyPlugins(async () => {
         const { nubePlugins } = await import('./plugins');

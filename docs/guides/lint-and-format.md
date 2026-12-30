@@ -8,7 +8,8 @@ The starter's `bunfig.toml` contains the formatting policy, the lint plugin fami
 Its `bunfig.toml` selects `bun-lint.json`, the project's portable rule configuration. Bun runs the Nube rules
 and JSDoc checks with the project's installed JavaScript plugins. TypeScript checks types separately.
 The Vite+ pre-commit dispatcher runs `bun lint --fix` and `bun fmt` on staged files.
-Use `vp hooks status` to inspect the dispatcher in an existing project.
+Projects that configure Nube by hand receive the same staged commands. With the legacy preset peers installed,
+`defineConfig` keeps the Vite+ staged command unless the project sets its own. Use `vp hooks status` to inspect the dispatcher.
 
 ## The guardrails
 

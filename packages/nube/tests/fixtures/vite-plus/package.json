@@ -1,0 +1,9 @@
+{
+  "name": "nube-test-vite-plus-consumer",
+  "private": true,
+  "devDependencies": {
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "ultracite": "8.4.0"
+  }
+}
