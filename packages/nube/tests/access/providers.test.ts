@@ -1,7 +1,7 @@
 /**
  * `workosPolicy`, against a stand-in for WorkOS: what it sends, and that only a plain decision is one.
  */
-import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
 import type { AccessContext } from '../../src';
 import { reportableError } from '../../src/core/observability/diagnostics';

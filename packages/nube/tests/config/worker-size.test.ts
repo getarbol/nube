@@ -1,5 +1,5 @@
 /** What a build says of the large packages its Worker loads as it starts. */
-import { expect, it } from 'vite-plus/test';
+import { expect, it } from 'bun:test';
 
 import { largePackages, sizeNotice } from '../../src/config/worker-size';
 import type { BuiltFile } from '../../src/config/worker-size';

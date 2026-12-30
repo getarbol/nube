@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it } from 'bun:test';
 /**
  * The project generator: `prepareProject` turns a project's files into the modules of `.nube/` by parsing
  * them, never running them, and refuses a project whose generated or web directories are symlinks, which would
@@ -16,8 +17,6 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-
-import { afterEach, describe, expect, it } from 'vite-plus/test';
 
 import { packageDirectory, scaffold } from '../../src/tooling/create';
 import { ensureDevelopmentToken } from '../../src/tooling/development';
@@ -203,7 +202,7 @@ describe('prepareProject', () => {
     const before = Object.fromEntries(GENERATED.map((name) => [name, generated(root, name)]));
     expect(prepareProject(root, 'production', options()).changed).toBe(false);
     for (const name of GENERATED) {
-      expect(generated(root, name), name).toBe(before[name]);
+      expect(generated(root, name), name).toBe<unknown>(before[name]);
     }
     // A new route is a change.
     write(root, 'routes/v1/notes/index.get.ts', route('List notes.'));
@@ -523,7 +522,7 @@ describe('nube gen route', () => {
       'routes/v1/projects/$projectId/task-lists/index.get.ts',
     ]);
     // The first one writes the resource's module, which the others share.
-    expect(files.map(({ resource }) => resource?.slice(root.length + 1))).toEqual([
+    expect(files.map(({ resource }) => resource?.slice(root.length + 1))).toEqual<unknown>([
       'lib/task-lists.ts',
       ...Array.from({ length: 5 }),
     ]);

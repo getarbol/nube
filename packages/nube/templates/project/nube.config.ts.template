@@ -13,11 +13,13 @@ export default defineConfig({
   // test issuer and database they use: the build refuses a binding that would reach production's data.
   environments: { preview: {} },
   vite: {
+    staged: { '*': ['bun lint --fix', 'bun fmt'] },
     run: {
       tasks: {
-        // The last step of `verify`: the two slowest at once, each with its output whole.
-        'types-and-build': { command: [], dependsOn: ['types', 'build'] },
+        // The last step of `verify`: tests, types and build at once, each with its output whole.
+        'types-and-build': { command: [], dependsOn: ['types', 'build', 'contract-tests'] },
         types: 'tsc',
+        'contract-tests': 'bun test --isolate',
       },
     },
   },

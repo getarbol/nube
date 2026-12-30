@@ -1,7 +1,7 @@
 /** A consultation as a service keeps it: FHIR as HL7 writes it, for no guide in particular. Everything is invented. */
 import {
-  documentIdentifier,
   Cups,
+  documentIdentifier,
   Icd10,
   Icd11,
   IDENTIFIER_TYPES,

@@ -1,9 +1,10 @@
+import { describe, expect, it } from 'bun:test';
+
 /**
  * The browser client's lists: the pages read so far as one list, each after the last item's id while `hasMore` is true,
  * and the whole of a short one.
  */
 import { InfiniteQueryObserver, QueryClient, skipToken } from '@tanstack/react-query';
-import { describe, expect, it } from 'vite-plus/test';
 
 import { defineHandler, List, ListQuery, t } from '../../src';
 import { clientOf } from '../../src/client';
@@ -83,7 +84,7 @@ describe('infiniteQueryOptions', () => {
       await observer.fetchNextPage();
     }
     expect(observer.getCurrentResult().data).toEqual(greetings);
-    expect(asked.map((query) => query.get('startingAfter'))).toEqual([null, ids[1], ids[3]]);
+    expect(asked.map((query) => query.get('startingAfter'))).toEqual<unknown>([null, ids[1], ids[3]]);
     // The cache keeps the pages, which is what Query asks again.
     expect(queryClient.getQueryData(options.queryKey)?.pages).toHaveLength(3);
   });
@@ -99,7 +100,7 @@ describe('infiniteQueryOptions', () => {
     const { api } = pageOver(listService([]));
     const waiting = api.greetings.list.infiniteQueryOptions(skipToken);
     expect(waiting.queryFn).toBe(skipToken);
-    expect(api.greetings.list.infiniteQueryOptions({ limit: 1 }).queryKey).toEqual([
+    expect(api.greetings.list.infiniteQueryOptions({ limit: 1 }).queryKey).toEqual<unknown>([
       ...waiting.queryKey,
       { limit: 1 },
     ]);
@@ -116,7 +117,7 @@ describe('allQueryOptions', () => {
     // The size of the pages makes no other list.
     expect(
       await queryClient.query({ ...api.greetings.list.allQueryOptions({ limit: 1 }), staleTime: 'static' })
-    ).toBe(queryClient.getQueryData(api.greetings.list.allQueryOptions({}).queryKey));
+    ).toBe<unknown>(queryClient.getQueryData(api.greetings.list.allQueryOptions({}).queryKey));
     expect(asked).toHaveLength(3);
   });
 

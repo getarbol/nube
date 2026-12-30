@@ -431,7 +431,7 @@ Every query filters by the verified organization: `where: { organizationId }` in
 the handler, never an input field. Lead every key and foreign key with the organization, so a row can only
 reference rows of its own organization.
 
-`vp lint` reads the tables of `database/` that have an `organizationId` column and reports a query that
+`bun lint` reads the tables of `database/` that have an `organizationId` column and reports a query that
 does not filter on it (`nube/tenant-filter`), or that filters on an input field (`nube/tenant-input`),
 as the [lint guide](lint-and-format.md) explains. It reads relational queries and fluent selects, updates and deletes;
 review joins, raw SQL and dynamic filters yourself. Row-level security, if you want Postgres to enforce the

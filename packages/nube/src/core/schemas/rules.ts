@@ -9,7 +9,7 @@ import { isRecord, refuse } from '../internal/checks';
 import { JSON_TYPES, schemaPlaces } from './bundle';
 import type { JsonSchema } from './bundle';
 import { jsonPointer, schemaIssues } from './issues';
-import { Value, fillDefaults } from './typebox';
+import { fillDefaults, Value } from './typebox';
 
 /** What a schema may say of any value: JSON Schema 2020-12, OpenAPI 3.1 and the mark of a secret. */
 const OF_ANY = `$id $schema $ref $anchor $dynamicRef $dynamicAnchor $recursiveRef $recursiveAnchor $vocabulary $comment

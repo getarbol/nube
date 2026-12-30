@@ -1,10 +1,11 @@
+import { expect, it } from 'bun:test';
+
 /**
  * Every shape a contract is written in, as the OpenAPI document publishes it: valid OpenAPI 3.1, and each schema valid JSON
  * Schema 2020-12. OpenAPI's own schema leaves what is below `schema` to the second, so each is asked of who defines it.
  */
 import { validate } from '@scalar/openapi-parser';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import { expect, it } from 'vite-plus/test';
 
 import { createOpenApi, defineErrors, defineHandler, List, ListQuery, nube, t } from '../../src';
 import { bindRoute } from '../../src/bind';

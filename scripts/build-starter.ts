@@ -58,6 +58,37 @@ try {
   verify(workspace);
   create(cwd, [cwd], '--no-monorepo');
   verify(cwd);
+  // A listed plugin may be inactive under Vite+. Exercise the rules in a generated app.
+  const probe = join(cwd, 'lib/lint-probe.ts');
+  writeFileSync(
+    probe,
+    `/** @param {String} wrong */
+export function doubled(value: Number) { debugger; return parseInt(value.toString()); }
+export let mutable = 3.14159;
+export const pending = new Promise(() => {});
+export const directory = __dirname + '/fixtures';
+export const flat = [[2]].map((x) => x).flat();
+export const request = { redirect: 'error' };
+`
+  );
+  const lint = spawnSync('bun', ['lint', '--format', 'json', probe], { cwd, encoding: 'utf-8' });
+  assert.equal(lint.status, 1, lint.stderr);
+  const { diagnostics } = JSON.parse(lint.stdout) as { diagnostics: { code: string; severity: string }[] };
+  const errors = new Set(diagnostics.filter(({ severity }) => severity === 'error').map(({ code }) => code));
+  for (const expected of [
+    'eslint(no-debugger)',
+    'typescript(no-wrapper-object-types)',
+    'unicorn(prefer-array-flat-map)',
+    'oxc(approx-constant)',
+    'import(no-mutable-exports)',
+    'node(no-path-concat)',
+    'promise(avoid-new)',
+    'documentation(require-param-description)',
+    'nube(no-fetch-redirect-error)',
+  ]) {
+    assert.ok(errors.has(expected), `bun lint did not report ${expected} in the starter`);
+  }
+  rmSync(probe);
   // AGENTS.md sends an agent to the pages TanStack Router ships, from an app's folder: they are there in both shapes.
   for (const project of [join(workspace, 'apps/workspace'), cwd]) {
     assert.ok(existsSync(join(project, 'node_modules/@tanstack/react-router/skills/react-router/SKILL.md')));
@@ -116,9 +147,10 @@ try {
   assert.match(refused.stdout, /built in/);
 
   // The first test the skill gives a project runs as it is, and its command generates what it imports.
+  mkdirSync(join(cwd, 'tests'), { recursive: true });
   cpSync(
     resolve('.agents/skills/nube/assets/greetings.test.ts.template'),
-    join(cwd, 'tests/greetings.test.ts')
+    join(cwd, 'tests/skill-greetings.test.ts')
   );
   rmSync(join(cwd, '.nube'), { recursive: true });
   execFileSync('bun', ['run', 'test'], { cwd, stdio: 'inherit' });
@@ -299,7 +331,7 @@ export const logins = workosLogins({
   typecheck();
   // `tsc --init` turns this on in a project that adopts Nube, whose generated modules nobody there can correct.
   typecheck('--exactOptionalPropertyTypes');
-  execFileSync(join(cwd, 'node_modules/.bin/vp'), ['check'], { cwd, stdio: 'inherit' });
+  execFileSync('bun', ['run', 'check'], { cwd, stdio: 'inherit' });
   checkGrowth(cwd);
 } finally {
   if (process.argv.includes('--keep')) {

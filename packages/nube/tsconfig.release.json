@@ -2,6 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
+    "types": ["node", "@cloudflare/workers-types"],
     "rootDir": "src",
     "outDir": "dist",
     "declaration": true

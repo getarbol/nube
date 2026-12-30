@@ -2,7 +2,7 @@
  * `nube roles --workos` against a stand-in for WorkOS's authorization API, which answers as its reference says: what an
  * environment lacks of `auth.ts`, what creates it, and what is never touched.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import {
   changesText,

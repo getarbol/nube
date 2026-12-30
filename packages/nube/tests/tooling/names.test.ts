@@ -1,5 +1,5 @@
 /** The names a route's method and path give it when its contract leaves them out. */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { resourceMethod, routeName, singular } from '../../src/core/http/names';
 

@@ -2,7 +2,7 @@
  * Loads the application a project declares and writes what follows from it into `.nube/`: the names of its operations, the
  * OpenAPI document, the page of each operation, the browser's contract and the messages of its errors.
  */
-import { existsSync, readFileSync, writeFileSync, lstatSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { join } from 'node:path';
 

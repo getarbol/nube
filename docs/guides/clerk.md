@@ -215,10 +215,11 @@ table of grants, as [Decide with your own code](access.md#decide-with-your-own-c
 `createTestClerk` stands in for your instance, so a test proves whom your own `auth.ts` admits, without a network or an account:
 
 ```ts
+import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
+
 // tests/callers.test.ts
 import { mcp } from '@arbol-ai/nube/mcp';
 import { createTestClerk, createTestHandler } from '@arbol-ai/nube/testing';
-import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
 import { app } from '../.nube/app';
 import { application, worker } from '../.nube/config';

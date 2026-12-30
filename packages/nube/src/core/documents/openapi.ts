@@ -7,10 +7,10 @@ import type { TSchema } from 'typebox';
 
 import {
   BODY_CODES,
-  STANDARD_CODES,
   isPublishedOperation,
   occasionalScopes,
   operationScopes,
+  STANDARD_CODES,
 } from '../application/manifest';
 import type { AppManifest, OperationShape } from '../application/manifest';
 import { operationId } from '../application/public-names';

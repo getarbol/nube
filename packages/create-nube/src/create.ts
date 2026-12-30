@@ -146,10 +146,9 @@ export const create = async (
       '',
       `  cd ${relative(directory, resolve(directory, choice.directory))}`,
       `  ${chosenManager} install`,
-      '  vp run verify',
-      '  vp dev',
+      `  ${chosenManager} run verify`,
+      `  ${chosenManager} run dev`,
       '',
-      `Without a global vp, run ${chosenManager} run verify and ${chosenManager} run dev instead.`,
       'Set origin and tokens.issuer in nube.config.ts before deploying.',
       'Deploy with Workers Builds: README.md lists its build and deploy commands.',
     ].join('\n')

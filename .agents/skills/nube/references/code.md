@@ -27,7 +27,7 @@ Name a helper by what it returns or decides, so a reader never opens it to find 
 | Checks a wire format              | `parseProviderReport(body)`           | `processReport`, `handleReport`        |
 | Projects public fields            | `presentNote(row)`                    | `formatNote`, `mapNote`, `toDto`       |
 
-`vp lint` refuses a declared name made only of such words (`nube/no-generic-name`).
+`bun lint` refuses a declared name made only of such words (`nube/no-generic-name`).
 Never use a verb that fits every function: `read`, `load`, `fetch`, `handle`, `process`, `manage`,
 `do`, `run` or `execute` on their own, and never a noun such as `data`, `info`, `item`, `object` or
 `result` as the whole name. A filename such as `lib/notes/visibility.ts` already supplies context:
@@ -102,7 +102,7 @@ const isSlotHeld = (bookings: Booking[], slot: Slot) => bookings.some((booking) 
 - Let the route show admission, business decision, effect and result. Keep a query used once
   near its caller. Extract pure decisions from transport, database and provider calls. Pass
   the few values the decision needs. Do not hide I/O in a predicate.
-- `vp lint` limits a function to 15 points of cognitive complexity, 3 nested blocks or callbacks and
+- `bun lint` limits a function to 15 points of cognitive complexity, 3 nested blocks or callbacks and
   4 parameters. Meet a limit by naming a step, never by moving lines somewhere arbitrary or
   disabling the rule.
 - Return early on refusal. Avoid nested ternaries,

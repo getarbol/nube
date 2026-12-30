@@ -2,7 +2,7 @@
  * `auth0Policy` against a stand-in for a store of Auth0 FGA: what it sends, what a store of several organizations answers one
  * of them, and that only a plain decision is one.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import type { AccessContext } from '../../src';
 import { auth0Policy } from '../../src/auth0';

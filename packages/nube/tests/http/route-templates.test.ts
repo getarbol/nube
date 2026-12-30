@@ -1,5 +1,5 @@
 /** Two route templates of one method: which ones a router takes together, and which it refuses for matching one path. */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { createHttpRouteResolver } from '../../src/core/http/paths';
 

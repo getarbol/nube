@@ -4,7 +4,7 @@
  * Production's deployment turns those URLs on for the Worker once the environment is declared. Another
  * environment apart is a Worker of its own, and production is served at its origin.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { projectOptions, workerConfig } from '../../src/config/options';
 import type { NubeOptions } from '../../src/config/options';

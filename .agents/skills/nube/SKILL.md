@@ -34,12 +34,12 @@ vp toolchain
 If the skill has no project link yet, run the script with Node from the installed
 `node_modules/@arbol-ai/nube/skills/nube/scripts/` directory, keeping the project
 as the working directory. Follow the installation guide below to repair links.
-With a trusted package, run `vp lint` for source feedback while editing; the
+With a trusted package, run `bun lint` for source feedback while editing; the
 [agent hooks](references/agent-hooks.md) can run it after each edit in Codex and Claude Code.
 Compare the result with the requested behavior, caller and side effects. A clean lint
 alone cannot answer those questions. Use `vp exec nube check --json` for the declared routes
 and tools with their files, and
-`vp run verify` for the starter's static checks and build. Keep `vp test` separate.
+`bun run verify` for the starter's checks, tests and build.
 
 ## Design the feature
 

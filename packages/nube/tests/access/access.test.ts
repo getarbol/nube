@@ -2,10 +2,10 @@
  * Access to one resource: a route states it in its contract, and execution asks the project's provider before
  * the handler runs, the same way over HTTP and MCP. A denial is FORBIDDEN, and no answer is never a grant.
  */
-import { afterEach, expect, it, vi } from 'vite-plus/test';
+import { afterEach, expect, it, vi } from 'bun:test';
 
-import type { PolicyConfig, PolicyProvider, AccessRequest, TSchema } from '../../src';
-import { definePolicy, defineHandler, nube, standardErrors, t } from '../../src';
+import type { AccessRequest, PolicyConfig, PolicyProvider, TSchema } from '../../src';
+import { defineHandler, definePolicy, nube, standardErrors, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { mcp } from '../../src/mcp';
 import { createTestHandler } from '../../src/testing';
@@ -97,8 +97,8 @@ const renameTool = (projectId: string = known.project(7)) =>
   });
 
 it('asks who may touch the resource the input names, once per question, before the handler', async () => {
-  evaluate.mockResolvedValue(true);
-  search.mockResolvedValue([known.note(1), known.note(2)]);
+  evaluate.mockImplementation(() => Promise.resolve(true));
+  search.mockImplementation(() => Promise.resolve([known.note(1), known.note(2)]));
   const response = await dispatcherOf()(rename(), { KEY: 'secret' });
   expect(await response.json()).toEqual({ readable: [known.note(1), known.note(2)] });
   const subject = { type: 'user', id: 'user_ana', properties: { organization_id: 'org_acme' } };
@@ -124,7 +124,7 @@ it('asks who may touch the resource the input names, once per question, before t
 });
 
 it('refuses a denied caller over HTTP and MCP without running the handler', async () => {
-  evaluate.mockResolvedValue(false);
+  evaluate.mockImplementation(() => Promise.resolve(false));
   const dispatch = dispatcherOf();
   const response = await dispatch(rename(), {});
   expect(response.status).toBe(403);
@@ -139,7 +139,7 @@ it('never takes a missing or malformed answer for a decision', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const dispatch = dispatcherOf();
-  evaluate.mockRejectedValueOnce(new Error('the service is down: secret detail'));
+  evaluate.mockImplementationOnce(() => Promise.reject(new Error('the service is down: secret detail')));
   for (const unread of ['true', 1, undefined, { decision: true }]) {
     evaluate.mockResolvedValueOnce(unread as never);
   }

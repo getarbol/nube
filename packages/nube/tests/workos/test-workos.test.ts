@@ -2,15 +2,15 @@
  * `createTestWorkos`: a project whose callers, access and accounts WorkOS keeps, tested as it would test itself, with its own
  * `workosAuth`, `workosPolicy` and `workosLogins` and no network.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import type { PolicyProvider } from '../../src';
-import { definePolicy, defineErrors, defineHandler, nube, t } from '../../src';
+import { defineErrors, defineHandler, definePolicy, nube, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { mcp } from '../../src/mcp';
 import { createTestHandler, createTestWorkos } from '../../src/testing';
 import type { TestWorkosOptions } from '../../src/testing';
-import { ConnectionId, workosPolicy, workosAuth, workosLogins } from '../../src/workos';
+import { ConnectionId, workosAuth, workosLogins, workosPolicy } from '../../src/workos';
 import type { WorkosAuthSettings } from '../../src/workos';
 import { known, ProjectId } from '../ids';
 

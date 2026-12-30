@@ -6,7 +6,7 @@ import { memorySkillFiles, SkillCatalog, SkillsExtension } from '@modelcontextpr
 import type { Skill, SkillReadResult } from '@modelcontextprotocol/server/ext/skills';
 
 import type { McpSkill } from '../core/application/manifest';
-import { ProjectError, isRecord } from '../core/internal/checks';
+import { isRecord, ProjectError } from '../core/internal/checks';
 import { nowMs } from '../core/internal/clock';
 import { skillDocument } from './skills';
 

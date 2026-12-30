@@ -1,7 +1,7 @@
 /** What a provider's entry asks its service with: one bounded JSON request that never follows a redirect. */
 import { readJsonResponse } from '../core/http/json';
 import { LOOPBACK_HOSTS } from '../core/http/origin';
-import { ProjectError, isRecord } from '../core/internal/checks';
+import { isRecord, ProjectError } from '../core/internal/checks';
 import { LongListError } from './long-list';
 
 /** The largest answer read from a policy service: a page of a hundred people, each with all that it knows of them. */

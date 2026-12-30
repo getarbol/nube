@@ -2,7 +2,7 @@
  * An operation's input from its HTTP request: each field read from its one place, and a request that puts one elsewhere, or
  * sends a body the operation cannot read, told which field and what was expected.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { nube, ok, t } from '../../src';
 import { registerOperation } from '../../src/core/application/builder';

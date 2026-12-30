@@ -1,7 +1,6 @@
 # Lint a change while an agent works
 
-Run `vp lint` in the Worker directory. The Nube oxlint preset, which `defineConfig` brings to
-Vite Plus, adds rules for what only the source shows. Each message says what to write instead.
+Run `bun lint` in the Worker directory. The generated project loads the Nube lint preset, which adds rules for what only the source shows. Each message says what to write instead.
 An error sets a non-zero exit code; warnings call for judgment and leave it at zero.
 
 The `nube/*` rules report an `errors.X()` that is not thrown (`throw-error`, error), an answer of `access` that
@@ -34,7 +33,7 @@ for the generated contract and `vp run verify` for types, lint, format and the b
 
 ## Run lint from the agent's hooks
 
-The skill ships a [hooks block](../hooks/agents.json) that runs `vp lint --quiet` after each
+The skill ships a [hooks block](../hooks/agents.json) that runs `bun lint --quiet` after each
 edit (`PostToolUse` on `apply_patch`, `Edit`, `Write` or `MultiEdit`). Before the agent stops (`Stop`) it runs
 `nube check`, `tsc` and the lint, which also catches edits made through the shell and what only types show, such as a
 handler that answers a field its output does not declare. `--quiet` reports errors only. On an error the command prints the findings to stderr and exits with code 2, which

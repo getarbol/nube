@@ -1,6 +1,6 @@
 /** What a Clerk role grants: the permissions a session names in its claims, and the scopes that permissions are. */
 import type { Claims } from '../core/identity/principal';
-import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
+import { isRecord, ProjectError, refuseMistake } from '../core/internal/checks';
 
 /** The names a claim lists between commas, none when it is absent. */
 const listOf = (claim: unknown): string[] => (typeof claim === 'string' && claim ? claim.split(',') : []);

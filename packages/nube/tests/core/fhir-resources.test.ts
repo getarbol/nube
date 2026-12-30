@@ -1,3 +1,5 @@
+import { describe, expect, expectTypeOf, it } from 'bun:test';
+
 /**
  * What the resources of `/fhir` admit: what HL7 FHIR R4 says, no more and no less. The people are invented, as those of HL7's
  * own examples are.
@@ -5,7 +7,6 @@
 import { Type } from 'typebox';
 import type { Static, TSchema } from 'typebox';
 import { Value } from 'typebox/value';
-import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
 
 import { createOpenApi, List, ListQuery, nube, ok, standardErrors } from '../../src';
 import { registerOperation } from '../../src/core/application/builder';

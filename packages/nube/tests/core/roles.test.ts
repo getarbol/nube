@@ -1,5 +1,5 @@
 /** Roles: what `defineRoles` takes, what `nube roles` says of them, and what a page may show their holders. */
-import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
+import { describe, expect, expectTypeOf, it } from 'bun:test';
 
 import { defineRoles, defineScopes, t } from '../../src';
 import { can } from '../../src/client';

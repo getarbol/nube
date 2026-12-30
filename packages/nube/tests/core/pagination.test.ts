@@ -1,12 +1,13 @@
+import { describe, expect, it } from 'bun:test';
+
 /**
  * Stripe-style lists: `limit`, `startingAfter` and `endingBefore` take item ids, a page answers
  * `{ object: 'list', data, hasMore }`, and an id keeps its place after its item is deleted.
  */
 import { Type } from 'typebox';
 import { Value } from 'typebox/value';
-import { describe, expect, it } from 'vite-plus/test';
 
-import { defineId, List, ListQuery, ListLimit, listOf, listRange, sliceList } from '../../src';
+import { defineId, List, ListLimit, listOf, ListQuery, listRange, sliceList } from '../../src';
 
 interface Note {
   id: string;

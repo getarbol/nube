@@ -2,7 +2,7 @@
  * The OpenAPI document lists only the routes that say `openapi: true`, as MCP lists only the operations that
  * name a tool. Without a published route the Worker serves no document and links none.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { defineErrors, nube, ok, t } from '../../src';
 import { registerOperation } from '../../src/core/application/builder';

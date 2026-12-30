@@ -1,5 +1,5 @@
 /** `defineErrors`: a project's own errors, by their code, beside those Nube already has. */
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 
 import { t } from '../../src';
 import { defineErrors } from '../../src/core/errors/errors';

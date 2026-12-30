@@ -1,5 +1,5 @@
 /** The phone numbers of Colombia and of the United States, as people and portals write them. Every number is invented. */
-import { expect, it } from 'vite-plus/test';
+import { expect, it } from 'bun:test';
 
 import { PatientSummary, payerMapping } from '../../src/index';
 import { readPhone } from '../../src/phone/index';

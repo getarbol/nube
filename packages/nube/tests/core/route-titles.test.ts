@@ -2,7 +2,7 @@
  * A route's title, the OpenAPI `summary` and the MCP tool's title: the one it declares, or the first sentence
  * of its description. Its operation name still comes from its method and path.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { bindRoute } from '../../src/bind';
 import { nube } from '../../src/core/application/builder';

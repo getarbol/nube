@@ -2,7 +2,7 @@
  * What a Worker shows of what it runs: a span for each step, in Workers Traces, and under `vp dev` a line for each
  * thing that finishes and each error whole. A deployed Worker prints neither.
  */
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 
 import { defineErrors, nube } from '../../src';
 import { bindContext, bindRoute } from '../../src/bind';

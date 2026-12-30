@@ -4,7 +4,7 @@
  * execution path, so a refused input is a tool error and a tool the caller cannot see is refused like one
  * that does not exist. Requests use the JSON-RPC wire format over Streamable HTTP, statelessly.
  */
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'bun:test';
 
 import { err, ok, t } from '../../src';
 import type { CaptureRecord } from '../../src/capture';

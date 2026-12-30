@@ -1,5 +1,5 @@
 /** What an organization connected at a provider: which account a call uses, and which login may be used for it. */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import { OperationError } from '../../src';
 import { t } from '../../src/schemas';

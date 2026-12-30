@@ -1,6 +1,7 @@
+import { describe, expect, it } from 'bun:test';
+
 /** A FHIR resource out of what a source writes its own way: what fits is in its field and the rest is kept. Everything is invented. */
 import { Value } from 'typebox/value';
-import { describe, expect, it } from 'vite-plus/test';
 
 import {
   Appointment,
@@ -175,7 +176,7 @@ describe('the facts of a source as a resource', () => {
       { status: 'booked', participant: [{ actor: subject }, { actor: 'Dr. Ruiz', status: 'accepted' }] },
       FROM
     );
-    expect(appointment).toStrictEqual({
+    expect(appointment).toStrictEqual<unknown>({
       resourceType: 'Appointment',
       status: 'booked',
       participant: [

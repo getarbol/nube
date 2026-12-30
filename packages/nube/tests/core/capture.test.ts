@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'bun:test';
 /**
  * Capture: every operation call and every refusal becomes one record the application's `send` receives,
  * as background work. A record states the route template rather than the requested path, the verified caller
@@ -5,8 +6,6 @@
  * output without what their schemas mark `secret: true`.
  */
 import { createHash } from 'node:crypto';
-
-import { describe, expect, it, vi } from 'vite-plus/test';
 
 import { t } from '../../src';
 import { CaptureRecord } from '../../src/capture';
@@ -424,7 +423,7 @@ describe('capture usage', () => {
     await settled();
     const [record] = records;
     expect(valid(record)).toBe(true);
-    expect(record?.usage).toEqual([
+    expect(record?.usage).toEqual<unknown>([
       { id: sent[0]?.id, feature: 'note_reads', value: 1, properties: null },
       { id: sent[1]?.id, feature: 'ai_tokens', value: 640, properties: { model: 'small' } },
     ]);

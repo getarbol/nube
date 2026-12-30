@@ -1,8 +1,8 @@
 /** A call that answers without waiting for what it asked of access fails, and its log names what to correct. */
-import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
 import type { AccessCheck, PolicyConfig, PolicyProvider } from '../../src';
-import { definePolicy, defineHandler, nube, standardErrors } from '../../src';
+import { defineHandler, definePolicy, nube, standardErrors } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { createTestHandler } from '../../src/testing';
 import { known } from '../ids';
@@ -13,7 +13,7 @@ const evaluate = vi.fn<Provider['evaluate']>();
 const register = vi.fn<Provider['register']>();
 const logged = vi.spyOn(console, 'error');
 beforeEach(() => {
-  evaluate.mockResolvedValue(true);
+  evaluate.mockImplementation(() => Promise.resolve(true));
   logged.mockImplementation(() => {});
 });
 afterEach(() => {
@@ -55,7 +55,7 @@ const statusOf = async (useAccess: (access: AccessCheck, stop: () => never) => u
 const move = vi.fn<() => void>();
 
 it('fails a call that never awaited a decision, and names it in the log without the id', async () => {
-  evaluate.mockResolvedValue(false);
+  evaluate.mockImplementation(() => Promise.resolve(false));
   const status = await statusOf((access) => {
     // oxlint-disable-next-line nube/await-access -- the mistake this is about.
     if (!access.check('edit', 'project', known.project(7))) {

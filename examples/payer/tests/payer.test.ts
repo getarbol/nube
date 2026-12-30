@@ -1,6 +1,7 @@
+import { expect, it } from 'bun:test';
+
 import { mcp } from '@arbol-ai/nube/mcp';
 import { createTestHandler } from '@arbol-ai/nube/testing';
-import { expect, it } from 'vite-plus/test';
 
 import { app } from '../.nube/app';
 import { worker } from '../.nube/config';

@@ -5,7 +5,7 @@ A Bun and Vite+ workspace. Each folder of `apps/` is one Cloudflare Worker, and 
 ```sh
 __PACKAGE_MANAGER__ install
 vp dev            # the app, or a list to choose from once there are several
-vp run verify     # lint, format, types and the build of every app
+vp run verify     # lint, format, tests, types and the build of every app
 vp run test       # every app's tests
 ```
 

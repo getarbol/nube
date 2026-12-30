@@ -98,7 +98,7 @@ whoever repeats it:
 const canEdit = await access.check('edit', 'project', note.projectId);
 ```
 
-**Await every answer of `access`**, a write's too. A promise is always true, so `if (!access.check(…))` refuses nobody. `vp lint`
+**Await every answer of `access`**, a write's too. A promise is always true, so `if (!access.check(…))` refuses nobody. `bun lint`
 [says so](lint-and-format.md#the-guardrails), and a call that answers with one never awaited is an `INTERNAL_ERROR` whose log names it.
 What the handler did by then stays done, so correct it when the lint says it. Start several and await them later, or together, as you
 like.
@@ -489,10 +489,11 @@ Test three callers: one with the role, one without it and one of another organiz
 holds what the test says and answers as WorkOS does, so your own `auth.ts`, `policy.ts` and handlers run as in production:
 
 ```ts
+import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
+
 // tests/people.test.ts
 import { mcp } from '@arbol-ai/nube/mcp';
 import { createTestHandler, createTestWorkos } from '@arbol-ai/nube/testing';
-import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
 import { app } from '../.nube/app';
 import { application, worker } from '../.nube/config';

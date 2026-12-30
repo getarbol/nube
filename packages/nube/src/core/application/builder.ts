@@ -14,13 +14,13 @@ import { defineApp } from './define-app';
 import { composeOperations, ownName } from './manifest';
 import type {
   AppManifest,
+  Exposure,
+  Intersection,
   Invocation,
   OperationDefinition,
   OperationHandler,
-  OperationShape,
   OperationMiddleware,
-  Exposure,
-  Intersection,
+  OperationShape,
 } from './manifest';
 
 /** What `nube()` takes: the application without its operations, context and middleware, which the builder adds. */

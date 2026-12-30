@@ -1,9 +1,8 @@
+import { afterEach, beforeEach, expect, it } from 'bun:test';
 /** The pages' route tree, as `nube check` and `nube prepare` write it without a server or a build. */
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-import { afterEach, beforeEach, expect, it } from 'vite-plus/test';
 
 import { writeRouteTree } from '../../src/config/web-app';
 

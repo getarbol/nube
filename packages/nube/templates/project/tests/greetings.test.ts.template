@@ -1,0 +1,20 @@
+import { expect, it } from 'bun:test';
+
+import { operationMatchesScopes, operationScopes } from '@arbol-ai/nube/testing';
+
+import { app } from '../.nube/app';
+import { Scope } from '../auth';
+
+const list = app.operations.listGreetings;
+
+it('publishes the greeting contract', () => {
+  __MCP_EXPECTATION__
+  expect(list.http).toMatchObject({ method: 'GET', path: '/v1/greetings' });
+  expect(list.effect).toBe('read');
+});
+
+it('requires the greeting grant', () => {
+  expect(operationScopes(list)).toEqual([Scope.GREETINGS_READ]);
+  expect(operationMatchesScopes(list, [])).toBe(false);
+  expect(operationMatchesScopes(list, [Scope.GREETINGS_READ])).toBe(true);
+});

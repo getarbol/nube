@@ -7,7 +7,7 @@ import { createRemoteJWKSet, decodeJwt, decodeProtectedHeader, errors, jwtVerify
 import { err, ok } from '../errors/result';
 import type { Result } from '../errors/result';
 import { readBodyText } from '../http/read-body';
-import { ProjectError, isRecord, refuseMistake } from '../internal/checks';
+import { isRecord, ProjectError, refuseMistake } from '../internal/checks';
 import type { Claims, TokenPrincipal } from './principal';
 
 /** Who issues the tokens a verification accepts, and what they must be issued for. */

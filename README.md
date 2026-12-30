@@ -91,7 +91,7 @@ export default defineConfig({
 });
 ```
 
-`vp dev`, `vp build`, `vp test` and `vp check` all follow it: `vite.config.ts` is one line that
+The development server and build follow it: `vite.config.ts` is one line that
 re-exports it, because Vite+ looks for that name. [Every option](docs/reference/configuration.md).
 
 ## What it is made of
@@ -143,7 +143,7 @@ install it alone with `npx skills add getarbol/nube --skill nube`; it then follo
 | Run Workers    | [Durable Objects](.agents/skills/nube/references/state.md) · [Queues and workflows](.agents/skills/nube/references/automation.md) · [Previews and releases](.agents/skills/nube/references/delivery.md)                                                                    |
 | Check changes  | [Vite Plus](.agents/skills/nube/references/toolchain.md) · [Testing](.agents/skills/nube/references/testing.md) · [Codex and Claude Code hooks](.agents/skills/nube/references/agent-hooks.md)                                                                             |
 
-Run `vp lint` while editing and `vp exec nube check --json` to inspect
+Run `bun lint` while editing and `vp exec nube check --json` to inspect
 MCP tools and grants. Agent command hooks that run lint are optional.
 
 [Framework guides](docs/README.md) · [Security reports](SECURITY.md) · [Releases](CHANGELOG.md) · [MIT](LICENSE)

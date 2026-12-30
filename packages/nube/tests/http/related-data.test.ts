@@ -1,5 +1,5 @@
 /** What a caller asks an answer to bring: related objects by their scope, ranges in the query, and pages that say their url. */
-import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
+import { describe, expect, expectTypeOf, it } from 'bun:test';
 
 import {
   Bounds,
@@ -256,9 +256,9 @@ describe('a range in the query', () => {
 
   it('takes whole days of a time zone, and instants', async () => {
     // 04:00 of the 2nd in UTC is still the 1st in Bogotá.
-    expect(await idsOf('createdAt[lte]=2026-01-01')).toEqual([middle, oldest]);
-    expect(await idsOf('createdAt[gt]=2026-01-01')).toEqual([newest]);
-    expect(await idsOf('createdAt[gte]=2026-01-02T04:00:00Z')).toEqual([newest, middle]);
+    expect(await idsOf('createdAt[lte]=2026-01-01')).toEqual<unknown>([middle, oldest]);
+    expect(await idsOf('createdAt[gt]=2026-01-01')).toEqual<unknown>([newest]);
+    expect(await idsOf('createdAt[gte]=2026-01-02T04:00:00Z')).toEqual<unknown>([newest, middle]);
   });
 
   it('says where it is wrong', async () => {
@@ -388,7 +388,7 @@ describe('the web client', () => {
     const { api, sent } = reading();
     const list = api.notes?.list as unknown as (input: object) => Promise<{ data: { id: string }[] }>;
     const page = await list({ createdAt: { gt: '2026-01-01', lt: undefined }, limit: 5 });
-    expect(page.data.map(({ id }) => id)).toEqual([newest]);
+    expect(page.data.map(({ id }) => id)).toEqual<unknown>([newest]);
     expect(sent).toEqual(['?createdAt[gt]=2026-01-01&limit=5']);
     await expect(list({ createdAt: Temporal.PlainDate.from('2026-01-01') })).rejects.toThrow(
       'createdAt: a query or header value is text'
@@ -425,9 +425,9 @@ describe('the web client', () => {
     const { queryFn, getNextPageParam } = infiniteQueryOptions({ limit: 2 });
     const { signal } = new AbortController();
     const first = await queryFn({ pageParam: undefined, signal });
-    expect(getNextPageParam(first)).toBe(first.nextPage);
+    expect(getNextPageParam(first)).toBe<unknown>(first.nextPage);
     const last = await queryFn({ pageParam: getNextPageParam(first), signal });
-    expect([...first.data, ...last.data].map(({ id }) => id)).toEqual([oldest, middle, newest]);
+    expect([...first.data, ...last.data].map(({ id }) => id)).toEqual<unknown>([oldest, middle, newest]);
     expect(getNextPageParam(last)).toBeUndefined();
   });
 });

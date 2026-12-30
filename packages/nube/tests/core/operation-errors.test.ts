@@ -2,7 +2,7 @@
  * How a declaration ends a call with an error of its catalog: `throw errors.CODE()`, in a handler, the
  * middleware of a folder or the project's context. Only the declared codes and the standard ones are answered.
  */
-import { afterEach, expect, it, vi } from 'vite-plus/test';
+import { afterEach, expect, it, vi } from 'bun:test';
 
 import {
   defineContext,

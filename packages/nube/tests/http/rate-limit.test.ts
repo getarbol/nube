@@ -3,7 +3,7 @@
  * `rateLimit.binding`, keyed by a digest of the verified organization and actor, and a refusal answers
  * `RATE_LIMITED` with `Retry-After` before the body is read or the operation runs.
  */
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'bun:test';
 
 import { t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';

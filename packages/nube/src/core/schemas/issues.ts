@@ -2,7 +2,7 @@
 import type { TSchema } from 'typebox';
 import type { TLocalizedValidationError } from 'typebox/error';
 
-import { ProjectError, isRecord } from '../internal/checks';
+import { isRecord, ProjectError } from '../internal/checks';
 import { pointerSegments } from './json-schema';
 import { admitsValue, AssertError, MAX_ISSUES, Value } from './typebox';
 import { tellUnions } from './unions';

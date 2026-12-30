@@ -1,9 +1,10 @@
+import { describe, expect, it } from 'bun:test';
+
 /**
  * The schemas services publish alike, the schema of a Result, and the rule that names every schema in
  * PascalCase, as its type is named.
  */
 import { Value } from 'typebox/value';
-import { describe, expect, it } from 'vite-plus/test';
 
 import { defineId, Deleted, Nullable, ok, PostalAddress, Result, t, Uuid } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';

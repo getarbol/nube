@@ -1,6 +1,7 @@
+import { describe, expect, expectTypeOf, it } from 'bun:test';
+
 /** What a payer answers of a person, in the same plain shape for every payer. */
 import { Value } from 'typebox/value';
-import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
 
 import { toolInputSchema } from '../../src/core/tools/input';
 import { toolOutputFaults, toolOutputSchema } from '../../src/core/tools/output';

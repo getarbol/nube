@@ -13,14 +13,14 @@ manager from `packageManager`, then `pnpm-workspace.yaml`, then the lockfile.
 | Start or inspect a build | `vp dev`, `vp build`, `vp preview` | Local server, production output and local preview respectively |
 | Run a local binary | `vp exec nube prepare` | Generated types, route modules, the typed client and bindings. Check the local CLI exists first |
 | Run the diagnostic file | `vpx ./.agents/skills/nube/scripts/inspect-project.mjs` | Local file execution. Keep the explicit path so the argument cannot be mistaken for a package |
-| Check a file | `vp check routes/v1/notes/index.get.ts` | Built-in format and lint. Use `--fix` for intended edits |
-| Check the project | `vp run check` | Starter task including `nube check` before `vp check` |
+| Check a file | `bun lint routes/v1/notes/index.get.ts` | Lints one file. Use `bun fmt --check` to inspect formatting |
+| Check the project | `vp run check` | Starter task including `nube check` before Bun lint and format |
 | Check types | `vp run typecheck` | Starter preparation followed by TypeScript |
 | Build after static checks | `vp run verify` | Starter verification sequence. Inspect an existing project's scripts before running |
-| Run an eligible suite | `vp test` | Built-in Vitest. Follow [testing](testing.md) before use |
+| Run an eligible suite | `bun run test` | Prepares the app and runs Bun tests. Follow [testing](testing.md) before use |
 | Inspect workspace tasks | `vp run` or `vp run -r --no-cache typecheck` | Select a task or rerun each workspace type check without cache reuse |
 
-The built-in command and the package task can have the same name. `vp check` alone
+The built-in command and the package task can have the same name. `bun lint` alone
 cannot prove that a Nube contract is valid. See [task execution](https://viteplus.dev/guide/run)
 and [running scripts](https://viteplus.dev/guide/vpx).
 
@@ -61,20 +61,20 @@ Adjust the mode for a named build throughout generation, checking and bundling.
     "prepare": "nube prepare && vp config --no-agent",
     "dev": "vp dev",
     "typecheck": "nube prepare && tsc",
-    "check": "nube check && vp check",
-    "fix": "vp check --fix",
+    "check": "nube check && bun fmt --check && bun lint",
+    "fix": "bun lint --fix && bun fmt",
     "build": "vp build",
-    "verify": "nube check && vp check && vp run --no-bail --log grouped types-and-build"
+    "verify": "nube check && bun fmt --check && bun lint && vp run --no-bail --log grouped types-and-build"
   }
 }
 ```
 
-`types-and-build` is a task of `nube.config.ts`, which runs the two slowest steps at once. Each prints its output whole, and a
+`types-and-build` is a task of `nube.config.ts`, which runs tests, types and build together. Each prints its output whole, and a
 failure of either fails `verify`, and `deploy` after it:
 
 ```ts
 vite: {
-  run: { tasks: { 'types-and-build': { command: [], dependsOn: ['types', 'build'] }, types: 'tsc' } },
+  run: { tasks: { 'types-and-build': { command: [], dependsOn: ['types', 'build', 'contract-tests'] }, types: 'tsc', 'contract-tests': 'bun test --isolate' } },
 },
 ```
 
@@ -85,10 +85,8 @@ workflow commands, package consumers, documentation and scheduled jobs for its c
 
 ## Install the staged-file hook
 
-1. Import `defineConfig` from `vite-plus`. In that configuration, beside `plugins`, add
-   `staged: { '*': 'vp check --fix' }`. Leave `lint` and `fmt` unset for the Nube defaults.
-   Keep `oxlint`, `oxfmt` and `ultracite` installed. Missing peers can cause Vite Plus to use
-   its own defaults. Remove redundant config files after checking for real exceptions.
+1. In the Vite configuration, set `staged: { '*': ['bun lint --fix', 'bun fmt'] }`.
+   Keep the project's `bunfig.toml` and the local export of the Nube lint policy.
 2. Use the [packaged hook](../hooks/pre-commit) as the executable `.vite-hooks/pre-commit`.
    New projects already receive this file. For an existing project, review its hooks
    first. If no existing hook owns the path, copy the file and set its executable bit.
@@ -97,7 +95,7 @@ workflow commands, package consumers, documentation and scheduled jobs for its c
    installing the dispatcher. Preserve existing commit guards. `vp config --no-agent` keeps
    agent instructions intact. Run once after creating the hook or via the reviewed prepare step.
 3. Confirm the dispatcher with `vp hooks status` and inspect the resolved
-   rules with `vp lint --print-config`. Check for
+   rules with `bun lint --doctor`. Check for
    `nube/no-fetch-redirect-error`, `nube/throw-error`, `nube/await-access` and `nube/tenant-filter`. When authorized to fix staged files, review the staged
    diff again after `vp staged`. Keep hooks free of tests, network calls and publication.
 
@@ -138,7 +136,7 @@ integrate the staged command there. A nested Worker does not need its own dispat
 
 ## Contracts
 
-Use `nube check` for descriptions and routes, and `vp lint` for tenant checks. Run TypeScript separately.
+Use `nube check` for descriptions and routes, and `bun lint` for tenant checks. Run TypeScript separately.
 Inspect generated permissions and failures. New projects normally need **no tracked
 OpenAPI file, generation script or snapshot gate**. Preparation can produce internal artifacts
 and the Worker can serve discovery. Consume the typed client directly.

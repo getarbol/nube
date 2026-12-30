@@ -2,7 +2,7 @@
  * The span of each query to Postgres: what it is named, what it says of the answer, and that nothing a query holds of a person
  * reaches it.
  */
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 
 import { observeThrough } from '../../src/core/observability/telemetry';
 import type { SpanAttributes } from '../../src/core/observability/telemetry';

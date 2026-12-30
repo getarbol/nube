@@ -10,12 +10,12 @@ OAuth 2.0 or OpenID Connect authorization server that signs your access tokens. 
 that publishes its keys works; grant the scopes in `auth.ts` there. For an API key or another
 credential that is not a JWT, make `defineAuth({ apiKey })` the default export of that file.
 
-Use `vp lint` for source diagnostics and `vp exec nube check --json`
+Use `bun lint` for source diagnostics and `vp exec nube check --json`
 to inspect declared MCP tools and permissions. For optional feedback in Codex and
 Claude Code, read the [agent hooks guide](__ROOT__.agents/skills/nube/references/agent-hooks.md)
 before adding its hooks block to their settings.
-Run `vp run verify` for types, the contract, formatting, lint and the Worker build.
-The pre-commit hook runs `vp staged`. Run `vp run test` for the suite; CI runs both on every pull
+Run `vp run verify` for types, the contract, formatting, lint, tests and the Worker build.
+The pre-commit hook runs `vp staged`. Run `vp run test` for the suite alone. CI verifies every pull
 request and every push to `main`.
 
 `vp dev` prints one line for everything that runs and shows the address of Cloudflare's Local Explorer, with its

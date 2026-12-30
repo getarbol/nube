@@ -27,7 +27,7 @@ script. npm 11 and earlier run it; npm 12, pnpm and Bun run it once the project 
 `vp exec nube skills` in the project root to link it yourself. See
 `skills/nube/references/activation.md` for details.
 
-Use `vp lint` while editing: the Nube preset's rules report an error that is built and not thrown, an
+Use `bun lint` while editing: the Nube preset's rules report an error that is built and not thrown, an
 unscoped tenant query and a generated description. For optional Codex and Claude Code
 feedback, read `skills/nube/references/agent-hooks.md`.
 

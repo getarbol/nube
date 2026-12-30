@@ -2,7 +2,7 @@
  * A route that declares `events`: a caller that asks for them reads each one as the handler sends it and the answer last,
  * and any other caller reads the answer alone.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { defineErrors, defineHandler, nube, t } from '../../src';
 import { bindRoute } from '../../src/bind';

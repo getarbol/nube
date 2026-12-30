@@ -2,7 +2,7 @@
  * A Workflow class as the Worker exports it: its steps run and answer as Cloudflare runs them, each in a span, a
  * failed attempt is logged with its stack, and `this.env` holds the Worker's own exports.
  */
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 
 import { nube, standardErrors } from '../../src';
 import { tracing, WorkflowEntrypoint } from '../../src/config/cloudflare-workers';

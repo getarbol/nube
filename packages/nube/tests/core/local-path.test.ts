@@ -1,5 +1,5 @@
 /** An address that came from outside the code is followed only as a page of this site. */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { localPath } from '../../src/client';
 

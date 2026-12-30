@@ -2,11 +2,11 @@
 import {
   ADMISSION_CODES,
   BODY_CODES,
-  STANDARD_CODES,
   operationMatchesScopes,
   operationOutputLimit,
+  STANDARD_CODES,
 } from '../application/manifest';
-import type { AppManifest, OperationShape, InvocationAuthority } from '../application/manifest';
+import type { AppManifest, InvocationAuthority, OperationShape } from '../application/manifest';
 import { standardErrors } from '../errors/errors';
 import type { ErrorCatalog, Failure } from '../errors/errors';
 import { err, ok } from '../errors/result';

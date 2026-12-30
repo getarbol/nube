@@ -1,15 +1,16 @@
+import { describe, expect, expectTypeOf, it } from 'bun:test';
+
 /** What each payer shows, by its own titles and words, read into the same answer. Every person and number is invented. */
 import { Value } from 'typebox/value';
-import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
 
 import { folded, sharedWords } from '../../src/core/schemas/payer-codes';
 import {
   AffiliateType,
   Affiliation,
-  Authorization,
-  AuthorizedService,
-  AuthorizationStatus,
   AffiliationStatus,
+  Authorization,
+  AuthorizationStatus,
+  AuthorizedService,
   DocumentType,
   HealthRegime,
   PatientSummary,
@@ -438,7 +439,9 @@ describe('an authorization with its services', () => {
     expect(Value.Check(table.schema, sent(unnamed))).toBe(false);
     // A table with nothing of its own leaves the schema every payer shares.
     const plain = payerMapping(AuthorizedService, { serviceName: 'Servicio' });
-    expect(payerMapping(Authorization, { id: 'Número', services: plain }).schema).toBe(Authorization);
+    expect(payerMapping(Authorization, { id: 'Número', services: plain }).schema).toBe<unknown>(
+      Authorization
+    );
     // @ts-expect-error The service still gives the services.
     table.read({ Número: '7' }, { ...own, status: 'issued' });
   });

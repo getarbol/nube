@@ -3,7 +3,7 @@
  * other host before routes, the fallback or token checks run, and refuses at construction a list it could
  * not match exactly. The application's own `origin` is held to the same exactness when it is built.
  */
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'bun:test';
 
 import { t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';

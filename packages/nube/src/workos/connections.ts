@@ -8,7 +8,7 @@ import type { Static, TObject, TSchema } from 'typebox';
 import { OperationError } from '../core/application/handler';
 import type { RegisteredEnv } from '../core/application/handler';
 import { standardErrors } from '../core/errors/errors';
-import { ProjectError, isRecord } from '../core/internal/checks';
+import { isRecord, ProjectError } from '../core/internal/checks';
 import { sha256Hex } from '../core/internal/identifiers';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';

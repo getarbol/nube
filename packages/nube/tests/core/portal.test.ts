@@ -1,5 +1,5 @@
 /** A session with a website: its cookies, its redirects, what it may reach and how much of it it reads. */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import { UpstreamError } from '../../src/fetch';
 import { portalSession } from '../../src/portal';

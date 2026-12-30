@@ -1,8 +1,9 @@
+import { describe, expect, it } from 'bun:test';
+
 /** How a choice is published: a value out of a few, and one object of several, which readers must tell apart. */
 import { validate } from '@scalar/openapi-parser';
 import type { TSchema } from 'typebox';
 import { Value } from 'typebox/value';
-import { describe, expect, it } from 'vite-plus/test';
 
 import { createOpenApi, defineErrors, defineHandler, nube, Nullable, t } from '../../src';
 import { bindRoute } from '../../src/bind';
@@ -86,7 +87,7 @@ describe('one object of several', () => {
   it('says which field tells them apart, and which component each of its texts is', async () => {
     const document = documentOf(MessagePart);
     expect((await validate(structuredClone(document))).valid).toBe(true);
-    expect(document.components.schemas.MessagePart).toStrictEqual({
+    expect(document.components.schemas.MessagePart).toStrictEqual<unknown>({
       oneOf: [{ $ref: '#/components/schemas/TextPart' }, { $ref: '#/components/schemas/FilePart' }],
       discriminator: {
         propertyName: 'type',

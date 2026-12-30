@@ -5,7 +5,7 @@
  * in-memory storage: it runs a task at most once, settles one a restart interrupted as OUTCOME_UNKNOWN and
  * deletes its state once the task's TTL has passed.
  */
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 
 import { createOpenApi, t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';

@@ -11,7 +11,7 @@
     "dev": "vp dev",
     "build": "vp build",
     "verify": "nube check && tsc && vp build",
-    "test": "vp test run"
+    "test": "nube prepare && bun test --isolate --preload @arbol-ai/nube/testing/bun ./tests"
   },
   "dependencies": {
     "@arbol-ai/nube": "workspace:*",

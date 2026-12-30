@@ -1,7 +1,7 @@
 /** The two kinds of a type that is part of a resource: an element, and one whose extensions may change what it means. */
 import { Element, Extension } from './extension';
 import { fhirObject } from './fhir-object';
-import type { Fields, FhirSchema, Rules } from './fhir-object';
+import type { FhirSchema, Fields, Rules } from './fhir-object';
 import { many, one, string } from './fields';
 
 /** What a `modifierExtension` is. */

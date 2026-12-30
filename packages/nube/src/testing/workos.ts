@@ -10,7 +10,7 @@ import type { WorkosAuthSettings } from '../workos/auth';
 import type { VerifiedLogin } from '../workos/connections';
 import { createTestIssuer, fetchOf } from './issuer';
 import type { TestAnswer } from './issuer';
-import { MEMBER, createTestAuthorization } from './workos-access';
+import { createTestAuthorization, MEMBER } from './workos-access';
 import type { TestRoutes } from './workos-access';
 
 /** Where `/workos` asks. */

@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
+
 /** Auth0 as the provider of a web app: what the app asks of Auth0's SDK, and what it makes of each answer. */
 import { GenericError } from '@auth0/auth0-spa-js';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { auth0Session } from '../../src/auth0/react';
 import { stubTabs } from '../react/tabs';

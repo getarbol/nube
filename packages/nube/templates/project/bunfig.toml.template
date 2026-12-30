@@ -1,0 +1,111 @@
+[install]
+linker = "isolated"
+
+[fmt]
+arrowParens = "always"
+bracketSameLine = false
+bracketSpacing = true
+endOfLine = "lf"
+ignorePatterns = [
+  "**/node_modules",
+  "**/.git",
+  "**/dist",
+  "**/build",
+  "**/out",
+  "**/.next",
+  "**/.open-next",
+  "**/.nuxt",
+  "**/.output",
+  "**/.svelte-kit",
+  "**/.vitepress/cache",
+  "**/.vitepress/dist",
+  "**/.turbo",
+  "**/.vercel",
+  "**/.netlify",
+  "**/.wrangler",
+  "**/.wrangler-dry-run",
+  "**/.alchemy",
+  "**/.docusaurus",
+  "**/.cache",
+  "**/.parcel-cache",
+  "**/.vite",
+  "**/.astro",
+  "**/_astro",
+  "**/public/build",
+  "**/storybook-static",
+  "**/_generated",
+  "**/*.gen.*",
+  "**/*.generated.*",
+  "**/*.auto.*",
+  "**/generated",
+  "**/auto-generated",
+  "**/codegen",
+  "**/__generated__",
+  "**/graphql-types.*",
+  "**/schema.d.ts",
+  "**/schema.graphql.d.ts",
+  "**/*.d.ts.map",
+  "**/.yarn",
+  "**/coverage",
+  "**/.nyc_output",
+  "**/.expo",
+  "**/.expo-shared",
+  "**/android/build",
+  "**/ios/build",
+  "**/DerivedData/**/*",
+  "**/bun.lock",
+  "**/bun.lockb",
+  "**/package-lock.json",
+  "**/yarn.lock",
+  "**/pnpm-lock.yaml",
+  "**/next-env.d.ts",
+  "**/worker-configuration.d.ts",
+  "**/.private/**",
+  "**/.cloudflare/**",
+  "**/.nube/**",
+  "**/.wrangler/**",
+  "**/dist/**",
+  "**/openapi*.json",
+  "**/.agents/**",
+  "**/.claude/**",
+  "**/.codex/**",
+  "**/.tanstack/**",
+  "**/routeTree.gen.ts",
+  "**/paraglide/**",
+  "bun.lock",
+  "CLAUDE.md",
+  "AGENTS.md",
+]
+jsxSingleQuote = false
+printWidth = 110
+proseWrap = "preserve"
+quoteProps = "as-needed"
+semi = true
+singleQuote = true
+sortPackageJson = true
+tabWidth = 2
+trailingComma = "es5"
+useTabs = false
+
+[fmt.sortImports]
+ignoreCase = true
+newlinesBetween = true
+order = "asc"
+
+[fmt.sortTailwindcss]
+functions = ["clsx", "cva", "tw", "twMerge", "cn", "twJoin", "tv"]
+
+[lint]
+plugins = [
+  "unicorn",
+  "typescript",
+  "oxc",
+  "import",
+  "promise",
+  "node",
+  { name = "documentation", specifier = "eslint-plugin-jsdoc" },
+]
+typeAware = false
+
+[test]
+preload = ["@arbol-ai/nube/testing/bun"]

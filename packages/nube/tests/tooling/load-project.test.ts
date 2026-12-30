@@ -1,3 +1,4 @@
+import { afterEach, expect, it, vi } from 'bun:test';
 /**
  * Loading a project's application: as one module, the file and the line a refusal or an exception names, the names its rules
  * compare, what its errors say to people, and the rules of an input the browser takes.
@@ -5,8 +6,6 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-
-import { afterEach, expect, it, vi } from 'vite-plus/test';
 
 import { t } from '../../src';
 import type { OperationShape } from '../../src/core/application/manifest';

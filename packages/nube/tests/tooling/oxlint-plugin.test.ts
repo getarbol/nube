@@ -1,3 +1,4 @@
+import { afterAll, describe, it } from 'bun:test';
 /**
  * The `nube` oxlint plugin: each rule run by oxlint's own rule tester, on synthetic sources.
  */
@@ -6,13 +7,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { RuleTester } from 'oxlint/plugins-dev';
-import { afterAll, describe, it } from 'vite-plus/test';
 
 // @ts-expect-error The plugin is plain JavaScript, shipped as is.
 import plugin from '../../config/oxlint-plugin.js';
 
 RuleTester.describe = describe;
-RuleTester.it = it;
+RuleTester.it = (title, checkRule) => it(title, checkRule);
 const tester = new RuleTester();
 
 /** A project with a tenant table, `notes`, and a table without one, `countries`. */

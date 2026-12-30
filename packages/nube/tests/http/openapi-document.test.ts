@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'bun:test';
+
 /**
  * The whole OpenAPI document of a service that uses every kind of route: a GET with a list query, a JSON body
  * beside path parameters, a DELETE without a body, a byte upload with header metadata, an attachment, events,
@@ -5,7 +7,6 @@
  * change to how it is written shows as a diff.
  */
 import type { TSchema } from 'typebox';
-import { describe, expect, it } from 'vite-plus/test';
 
 import { Attachment, createOpenApi, defineHandler, t } from '../../src';
 import { bindRoute } from '../../src/bind';
@@ -201,7 +202,7 @@ describe('createOpenApi', () => {
     );
     const text = JSON.stringify([paths, referable]);
     const referred = new Set([...text.matchAll(/"\$ref":"([^"]+)"/g)].map(([, reference]) => reference));
-    expect(published.toSorted()).toEqual([...referred].toSorted());
+    expect(published.toSorted()).toEqual<unknown>([...referred].toSorted());
   });
 
   it("gives an upload's body the media types the field that reads its Content-Type lists", () => {

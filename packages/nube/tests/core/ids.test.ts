@@ -1,5 +1,5 @@
 /** `defineId`: TypeID ids that carry their kind, sort by creation and convert to and from the UUID they encode. */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { defineId } from '../../src';
 import { timeOrderedUuid } from '../../src/core/schemas/ids';

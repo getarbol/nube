@@ -1,9 +1,10 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'bun:test';
+
 /**
  * `workosAuth`, through the admission every request takes: tokens really signed, against a stand-in for WorkOS that
  * answers in the shapes of its API. Each refusal changes one thing of a caller that is otherwise admitted.
  */
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { createTokenAuthorization, refusalReason } from '../../src/core/identity/admission';
 import { pageOf } from '../../src/testing/workos';

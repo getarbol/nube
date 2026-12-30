@@ -1,10 +1,11 @@
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'bun:test';
+
 /**
  * The REST API as an OAuth protected resource of its own: the RFC 9728 document at
  * `/.well-known/oauth-protected-resource<basePath>`, the challenge that points REST clients at it, and the
  * access tokens an HTTP operation admits: JWTs its issuer signed for one of its audiences.
  */
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vite-plus/test';
 
 import {
   createHttpHandler,

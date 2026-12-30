@@ -1,5 +1,5 @@
 /** Searches: the language of a query, the conditions a handler receives, and pages that go on with their own search. */
-import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
+import { describe, expect, expectTypeOf, it } from 'bun:test';
 
 import {
   Day,

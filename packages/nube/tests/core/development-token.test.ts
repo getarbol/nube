@@ -2,7 +2,7 @@
  * The development token: admitted only on a loopback host, only when it equals the token the env binds, which
  * is compared by digest in constant time where the runtime offers `crypto.subtle.timingSafeEqual`.
  */
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 
 import { checkTokenPolicy, createTokenAuthorization } from '../../src/core/identity/admission';
 import type { TokenPolicy } from '../../src/core/identity/admission';

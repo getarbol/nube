@@ -17,7 +17,8 @@ vp install --frozen-lockfile --ignore-scripts
 vp exec nube prepare
 vp exec tsc --noEmit
 vp exec nube check --json
-vp check
+bun fmt --check
+bun lint
 vp build
 ```
 
@@ -27,9 +28,7 @@ generation. For a UI project include its own UI checks. Inspect the generated Wo
 Verify that the binding names and mode match the target. A successful build cannot
 demonstrate an authenticated request or a database migration.
 
-For an eligible project with a suite, use [Vite Plus tests](testing.md) separately.
-The script's `tasks` list only shows package entries. `vp test` is a built-in and
-can work without a task named `test`.
+Use [Bun tests](testing.md) for contract and unit tests. Starter verification includes the suite.
 
 For local commits inspect `vp hooks status`. Script-free installs skip
 `prepare`. Preserve existing guards, install the reviewed dispatcher and inspect the staged

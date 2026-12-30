@@ -1,9 +1,10 @@
+import { describe, expect, it } from 'bun:test';
+
 /**
  * What `/fhir` admits: codes written as WHO and Colombia write them, and a diagnosis in one classification or in both, in
  * the shape a FHIR `Condition` takes. The codes are public ones, of nobody's record.
  */
 import { Value } from 'typebox/value';
-import { describe, expect, it } from 'vite-plus/test';
 
 import { createOpenApi, nube, ok, standardErrors, t } from '../../src';
 import { registerOperation } from '../../src/core/application/builder';

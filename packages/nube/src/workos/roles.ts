@@ -3,7 +3,7 @@
  * says is left in place of the others it declares.
  */
 import type { AccessGrant, AccessPerson } from '../core/execution/policy-provider';
-import { ProjectError, isRecord } from '../core/internal/checks';
+import { isRecord, ProjectError } from '../core/internal/checks';
 import { everyRecord } from './api';
 import type { AskWorkos } from './api';
 

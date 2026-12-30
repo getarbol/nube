@@ -19,7 +19,7 @@ specified, commands work in the current directory. Pass `--json` for machine-rea
 | `nube gen email help@example.com`                  | Write what mail to an address does                                                                      |
 | `nube skills`                                      | Link the installed skill into `.agents/skills` and `.claude/skills`                                     |
 | `nube prepare [--mode <environment>]`              | Generate types, manifests, routes, client and documentation                                             |
-| `nube check [--mode <environment>]`                | Validate the contract and descriptions; `vp lint` checks the source                                     |
+| `nube check [--mode <environment>]`                | Validate the contract and descriptions; `bun lint` checks the source                                    |
 | `nube check --json`                                | `{ operations, permissions, routes, tools }`: counts, then each route and MCP tool with its file        |
 | `nube openapi [--mode <environment>] [--out file]` | Write the OpenAPI document of the routes with `openapi: true`                                           |
 | `nube openapi --check`                             | Validate the document and refuse a stale file                                                           |
@@ -41,12 +41,12 @@ stack. `nube openapi` fails when no route says
 
 ## Review source while editing
 
-Source checks are lint rules: `vp lint` runs the Nube oxlint preset, whose `nube/*` rules
+Source checks are lint rules: `bun lint` runs the Nube oxlint preset, whose `nube/*` rules
 [Lint and format](../guides/lint-and-format.md#the-guardrails) lists. The contract checks run where the
 application is loaded: every build refuses an operation without a description, a schema that is none and a
 [field that holds something it does not take](operations.md), and `nube check` also refuses an undescribed
 public field unless its operation states `undescribedFields: true`. The [agent hooks](../../.agents/skills/nube/references/agent-hooks.md)
-run `vp lint` from Codex and Claude Code. `vp hooks status` reports the separate Vite Plus Git hooks.
+run `bun lint` from Codex and Claude Code. `vp hooks status` reports the separate Vite Plus Git hooks.
 
 ## Inspect the generated contract
 

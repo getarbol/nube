@@ -1,9 +1,10 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
+
 /**
  * `auth0Auth`, through the admission every request takes: tokens really signed, as Auth0's two profiles write them. Each
  * refusal changes one claim of a caller that is otherwise admitted.
  */
-import { CompactEncrypt, SignJWT, generateKeyPair } from 'jose';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { CompactEncrypt, generateKeyPair, SignJWT } from 'jose';
 
 import { auth0Auth } from '../../src/auth0';
 import type { Auth0AuthSettings } from '../../src/auth0';

@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 /**
  * `defineConfig`: `nube.config.ts` is the project's one configuration. Vite+ reads it through the line in
  * `vite.config.ts` and the `nube` command through `loadOptions`, so both follow the same options, and reading
@@ -8,7 +9,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { UserConfig } from 'vite-plus';
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { defineConfig } from '../../src/config';
 import type { NubeConfig } from '../../src/config';

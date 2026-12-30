@@ -3,6 +3,12 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## Unreleased
+
+New projects require Bun 1.5 for formatting, lint and tests. The generated `bunfig.toml` configures those tools.
+`bun run verify` checks the greeting contract and scope alongside the types and Worker build.
+Existing Vite+ projects can continue to use the published format and lint presets.
+
 ## 4.2.0 - 2026-12-27
 
 It can refuse a build, though it is a minor: 4.0.0 came out the same day, and only the build of a Preview is refused, never one of production. What each service of an

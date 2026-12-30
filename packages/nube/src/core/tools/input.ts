@@ -9,9 +9,9 @@ import {
   canonical,
   localDefinition,
   refersOutside,
+  schemaPlaces,
   schemasIn,
   standaloneSchema,
-  schemaPlaces,
 } from '../schemas/bundle';
 import type { JsonSchema } from '../schemas/bundle';
 import { sharedType, standardValues } from '../schemas/choices';

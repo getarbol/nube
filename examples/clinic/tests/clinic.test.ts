@@ -1,6 +1,7 @@
+import { expect, it } from 'bun:test';
+
 import { readSchema } from '@arbol-ai/nube/schemas';
 import { operationScopes } from '@arbol-ai/nube/testing';
-import { expect, it } from 'vite-plus/test';
 
 import { findLabRequests, isAskedIn, SearchLabRequests } from '#lib/lab-request-search';
 import { countByStatus, newLabRequest, newLabResult, newPatient, PatientId } from '#lib/records';

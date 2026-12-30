@@ -2,7 +2,7 @@
  * The bindings a Worker Preview reads from its own `exports`: every handler receives them in `env`, the same
  * object for the same `env`, and the platform's bindings stay as they are.
  */
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'bun:test';
 
 import { nube, standardErrors } from '../../src';
 import { createWorker } from '../../src/workers/runtime';

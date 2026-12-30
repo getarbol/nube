@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 /**
  * A project as the plugin serves and builds it: every file its contract is made of reaches the client, and what a command
  * loads of `.nube/` is its own, whatever another one writes there. Vite's server, build and watchers are the real ones. A
@@ -18,7 +19,6 @@ import { dirname, join } from 'node:path';
 
 import { build, createServer, isRunnableDevEnvironment, resolveConfig } from 'vite';
 import type { InlineConfig, Plugin, Rolldown, ViteDevServer } from 'vite';
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { nubePlugins } from '../../src/config/plugins';
 import { openProject } from '../../src/config/project';

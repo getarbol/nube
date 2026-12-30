@@ -1,5 +1,5 @@
 /** A query string as an operation's declared fields: each read as its kind, and a refusal that names the field and no value. */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { Bounds, Day, Moment, t } from '../../src';
 import type { TSchema } from '../../src';

@@ -4,7 +4,7 @@
  * batch inside `waitUntil`. With a queue, the consumer retries with the same event ids.
  * The meter's `check` runs before a call that asks it and refuses with `USAGE_LIMIT_REACHED`.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import { t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';
@@ -621,7 +621,7 @@ describe('defineMeter', () => {
     const meter = defineMeter({ features: ['lookups'], send: async () => {} });
     // @ts-expect-error -- a feature the meter does not list.
     const unlisted: NonNullable<typeof meter.features>[number] = 'pages';
-    expect(unlisted).toBe('pages');
+    expect(unlisted).toBe<unknown>('pages');
     // A meter typed by its features fits an application's meter, as the generated base.ts joins them.
     const joined: MeterConfig<Env> = {
       ...defineMeter<Env, 'lookups'>({ features: ['lookups'], send: async () => {} }),

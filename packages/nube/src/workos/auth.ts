@@ -2,11 +2,11 @@ import { askService, decisionOf, recordsOf } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
 import { checkAccessToken, namesIssuer } from '../core/identity/access-tokens';
 import type { AccessTokenContext, TokenPolicy } from '../core/identity/admission';
-import { DEFAULT_CACHE_TTL_MS, checkCacheTtl, createGrantCache } from '../core/identity/grant-cache';
+import { checkCacheTtl, createGrantCache, DEFAULT_CACHE_TTL_MS } from '../core/identity/grant-cache';
 import { isRefused } from '../core/identity/principal';
 import type { Admitted, Claims, Credential, Refused } from '../core/identity/principal';
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
-import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
+import { isRecord, ProjectError, refuseMistake } from '../core/internal/checks';
 /**
  * Callers WorkOS signs in: a session, an application a person allowed, a machine and an API key. A token says the
  * most it may do and WorkOS what is left of that, so a removed role stops working.

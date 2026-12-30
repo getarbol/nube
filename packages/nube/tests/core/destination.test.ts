@@ -2,7 +2,7 @@
  * `publicDestination`: the URLs a Worker may send a request to for someone it does not control, and every
  * shape it refuses, so a registered server never reaches a private network or the platform's own hosts.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { publicDestination } from '../../src/fetch';
 

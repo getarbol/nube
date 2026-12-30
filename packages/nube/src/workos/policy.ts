@@ -13,7 +13,7 @@ import type {
   PolicyProvider,
 } from '../core/execution/policy-provider';
 import type { Principal } from '../core/identity/principal';
-import { ProjectError, isRecord } from '../core/internal/checks';
+import { isRecord, ProjectError } from '../core/internal/checks';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
 import { refuseUnknownSettings } from '../core/internal/settings';

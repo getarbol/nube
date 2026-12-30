@@ -187,6 +187,10 @@ const starterFiles = (
     // Where the repository's own files are, from the app's.
     __ROOT__: root ? `${root}/` : '',
     // The greeting route is a tool too when the project serves MCP: one contract, both surfaces.
+    __MCP_EXPECTATION__:
+      options.mcp === false
+        ? 'expect(list.mcp).toBeUndefined();'
+        : "expect(list.mcp?.name).toBe('list_greetings');",
     __MCP_TOOL__: options.mcp === false ? '' : "  mcp: 'list_greetings',\n",
   };
   const layers: Layer[] = [
@@ -238,7 +242,7 @@ const shareTools = (app: Map<string, string>, repository: Map<string, string>, v
 
 /** What to run once the files are there. */
 const nextSteps = (packageManager: PackageManager, app: string): string =>
-  `Run ${packageManager} install, then vp run verify and vp dev; without a global vp, ${packageManager} run verify and ${packageManager} run dev. Set origin and tokens.issuer in ${join(app, 'nube.config.ts')} before deploying.`;
+  `Run ${packageManager} install, then ${packageManager} run verify and ${packageManager} run dev. Set origin and tokens.issuer in ${join(app, 'nube.config.ts')} before deploying.`;
 
 /**
  * Writes a new app into a directory that does not exist yet. `mcp`, `web` and `monorepo` leave out a part when they
@@ -274,6 +278,11 @@ export const scaffold = (directory: string, name: string, options: ScaffoldOptio
   }
   if (monorepo) {
     shareTools(appFiles, repository, version);
+    for (const [path, content] of appFiles) {
+      if (path === 'bunfig.toml' || path === 'oxlint.config.ts') {
+        repository.set(path, content);
+      }
+    }
   }
   if (joined === undefined) {
     writeFiles(root, repository);

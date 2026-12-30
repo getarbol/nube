@@ -1,5 +1,5 @@
 /** Units, amounts and codes as sources write them, and as FHIR takes them. */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { admitsValue } from '../../src/core/schemas/typebox';
 import {

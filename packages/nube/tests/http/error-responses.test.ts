@@ -3,7 +3,7 @@
  * problem+json shape with the code to branch on, whether to retry and the request id the logs carry, without ever
  * echoing a server error.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { defineErrors, err, nube, ok, t } from '../../src';
 import { registerOperation } from '../../src/core/application/builder';

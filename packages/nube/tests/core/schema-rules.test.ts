@@ -1,9 +1,10 @@
+import { describe, expect, it } from 'bun:test';
+
 /**
  * What the build refuses of the rules a schema states: one that nothing reads, a format nothing checks, a pattern that does
  * not compile and a default the schema itself refuses. Each refusal names the operation and the field.
  */
 import { Format } from 'typebox/format';
-import { describe, expect, it } from 'vite-plus/test';
 
 import { bindRoute } from '../../src/bind';
 import { refuseWrongRules } from '../../src/core/schemas/rules';

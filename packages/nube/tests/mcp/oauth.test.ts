@@ -3,7 +3,7 @@
  * served by a stubbed `fetch` and an in-memory storage. Each guard has its own test: HTTPS only, the issuer and
  * the resource pinned, a callback used once, refreshes, and revocation on disconnect.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { createMcpOAuth, McpOAuthError } from '../../src/mcp/oauth';
 import type {

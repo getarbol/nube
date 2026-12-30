@@ -2,13 +2,13 @@
  * The projects of the access guide, from the request of a person to WorkOS and back: created, shared, moved and deleted
  * through the API, with the project's own `auth.ts` and `policy.ts`. Only WorkOS and the table are invented.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import type { PolicyProvider } from '../../src';
-import { definePolicy, defineHandler, nube, standardErrors, t } from '../../src';
+import { defineHandler, definePolicy, nube, standardErrors, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { createTestHandler, createTestWorkos } from '../../src/testing';
-import { workosPolicy, workosAuth } from '../../src/workos';
+import { workosAuth, workosPolicy } from '../../src/workos';
 import { known, ProjectId, WorkspaceId } from '../ids';
 
 const ORIGIN = 'https://projects.example.test';

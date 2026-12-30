@@ -1,5 +1,5 @@
 /** Credentials kept in a database: what `encrypt` writes only the project's key opens, and only for its owner. */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { decrypt, encrypt } from '../../src/encryption';
 

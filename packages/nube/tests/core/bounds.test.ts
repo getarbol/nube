@@ -1,5 +1,5 @@
 /** Ranges: what a caller may ask of a value that has an order, and the instants that a range of days covers. */
-import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
+import { describe, expect, expectTypeOf, it } from 'bun:test';
 
 import { Bounds, Day, instantBounds, isInBounds, Moment, t } from '../../src';
 import type { Static, Timestamp } from '../../src';

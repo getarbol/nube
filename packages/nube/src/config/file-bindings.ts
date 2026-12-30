@@ -11,7 +11,7 @@ import type { WorkerConfig } from 'cf/config';
 import { isKebabCase, isRecord } from '../core/internal/checks';
 import { exportBinding, exportedClass, projectFiles } from '../tooling/prepare/files';
 import type { OwnExports } from '../workers/runtime';
-import { PREVIEWS, isPreview, reachesOwnExport, readsOwnExport } from './environments';
+import { isPreview, PREVIEWS, reachesOwnExport, readsOwnExport } from './environments';
 import type { Environment } from './environments';
 import type { NubeOptions, Phase } from './options';
 

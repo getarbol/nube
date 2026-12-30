@@ -1,5 +1,5 @@
 /** The Node.js a project builds on. */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { checkNode } from '../../src/tooling/node';
 

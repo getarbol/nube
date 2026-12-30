@@ -15,7 +15,7 @@ import type { MachineTokenPolicy, TokenDevelopment } from '../core/identity/admi
 import { isKebabCase, isRecord } from '../core/internal/checks';
 import type { ProjectOptions } from '../tooling/prepare';
 import type { QueueConsumer } from '../tooling/prepare/source';
-import { PREVIEWS, isPreview, reachesOwnExport, readsOwnExport, resolveEnvironment } from './environments';
+import { isPreview, PREVIEWS, reachesOwnExport, readsOwnExport, resolveEnvironment } from './environments';
 import type { Environment } from './environments';
 import { boundQueues, consumedQueue, ownExports, withFileBindings, workerExports } from './file-bindings';
 

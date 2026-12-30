@@ -1,7 +1,8 @@
+import { expect, it } from 'bun:test';
+
 /** What a Worker or a page carries for one schema of an entry that has hundreds: that schema, and none of the others. */
 import { build } from 'vite';
 import type { Rollup } from 'vite';
-import { expect, it } from 'vite-plus/test';
 
 const root = new URL('../..', import.meta.url).pathname;
 

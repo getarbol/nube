@@ -189,6 +189,14 @@
     "./workos/react": {
       "types": "./dist/workos/react.d.ts",
       "import": "./dist/workos/react.js"
+    },
+    "./testing/bun": {
+      "types": "./config/bun-test.d.ts",
+      "import": "./config/bun-test.js"
+    },
+    "./bun-lint": {
+      "types": "./config/bun-lint.d.ts",
+      "import": "./config/bun-lint.js"
     }
   },
   "publishConfig": {

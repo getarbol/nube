@@ -2,7 +2,7 @@
  * `clerkAuth`, through the admission every request takes: tokens really signed, against a stand-in for Clerk that answers
  * in the shapes of its Backend API. Each refusal changes one thing of a caller that is otherwise admitted.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import { clerkAuth, organizationFeatures } from '../../src/clerk';
 import type { ClerkAuthSettings } from '../../src/clerk';
