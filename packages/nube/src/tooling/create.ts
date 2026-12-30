@@ -132,7 +132,7 @@ const memberManifest = (
   const own = without(app.devDependencies, tools);
   const member: Manifest = {
     ...app,
-    packageManager: workspaceManager,
+    ...(workspaceManager && { packageManager: workspaceManager }),
     scripts: {
       ...without(app.scripts, { check: '', fix: '', typecheck: '' }),
       prepare: 'nube prepare',
