@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'bun:test';
+import { afterEach, describe, expect, it, setDefaultTimeout, vi } from 'bun:test';
 /**
  * A project as the plugin serves and builds it: every file its contract is made of reaches the client, and what a command
  * loads of `.nube/` is its own, whatever another one writes there. Vite's server, build and watchers are the real ones. A
@@ -116,7 +116,9 @@ const serve = async (root: string) => {
 
 const built = existsSync(join(packageDirectory(), 'dist/index.js'));
 
-describe.skipIf(!built)('an open project', { timeout: 30_000 }, () => {
+setDefaultTimeout(30_000);
+
+describe.skipIf(!built)('an open project', () => {
   it('admits the development token while another command prepares it for production', async () => {
     const { root } = notesProject();
     const { seen, loads } = await serve(root);
