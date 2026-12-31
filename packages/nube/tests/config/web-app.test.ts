@@ -60,6 +60,25 @@ it('gives a page the scopes of auth.ts, without who enters nor what only that us
   expect(scopesOnly(`${alone}export { default } from '@acme/identity';`).trimEnd()).toBe(alone.trimEnd());
 });
 
+it('leaves out what only who enters used, though a path, a text or a comment says its name', () => {
+  const text = [
+    "import { defineAuth, defineScopes } from '@arbol-ai/nube';",
+    "import { workosAuth } from '@arbol-ai/nube/workos';",
+    '/** The scopes that workos grants. */',
+    "export const Scope = defineScopes('workos', { notes: ['read'] });",
+    "export const LABEL = 'workos';",
+    'const workos = workosAuth(() => ({}));',
+    'export default defineAuth({ ...workos });',
+  ].join('\n');
+  expect(scopesOnly(text).trimEnd().split('\n')).toEqual([
+    "import { defineAuth, defineScopes } from '@arbol-ai/nube';",
+    ' '.repeat(51),
+    '/** The scopes that workos grants. */',
+    "export const Scope = defineScopes('workos', { notes: ['read'] });",
+    "export const LABEL = 'workos';",
+  ]);
+});
+
 it('gives each file of the build its own rule, never one a missing file would match', () => {
   expect(immutableRules('/*\n  X-Frame-Options: DENY\n', ['assets/index-a1.js', 'assets/index-b2.css'])).toBe(
     [

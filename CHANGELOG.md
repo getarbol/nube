@@ -22,6 +22,11 @@ Existing Vite+ projects can continue to use the published format and lint preset
 - `readSchema` and `checkSchema` refuse a list where a map whose keys have a pattern belongs, and name the field. They threw a `TypeError`, so the answer of a service in PHP, which writes an empty map as
   `[]`, was a 500 and not `UPSTREAM_UNAVAILABLE`.
 
+### Web apps
+
+- A page that reads `Scope` of `auth.ts` leaves out the identity provider's code whatever its constants are called. A `const workos = workosAuth(…)` stayed in the page, with what verifies tokens, because
+  the path `@arbol-ai/nube/workos` has the same word: 23 kB compressed in the first load of the project where it was found.
+
 ### FHIR
 
 - FHIR R4 checks reject impossible calendar dates and misspelled primitive companions in extensions.

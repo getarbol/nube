@@ -276,6 +276,16 @@ const localNames = (node: ReturnType<typeof parseSync>['program']['body'][number
   return names.includes('') ? [] : names;
 };
 
+/** Every name the code of a part of a module mentions, at any depth. A word of a path, a text or a comment is not one. */
+const namesIn = (part: unknown): string[] => {
+  if (typeof part !== 'object' || part === null) {
+    return [];
+  }
+  const { type, name } = part as { type?: unknown; name?: unknown };
+  const own = type === 'Identifier' && typeof name === 'string' ? [name] : [];
+  return [...own, ...Object.values(part).flatMap(namesIn)];
+};
+
 /**
  * `auth.ts` as a page reads it: its scopes, without its default export and what only that used. Who enters is decided
  * in the Worker, and the identity provider's code would weigh more than the page.
@@ -283,8 +293,11 @@ const localNames = (node: ReturnType<typeof parseSync>['program']['body'][number
 export const scopesOnly = (text: string): string => {
   const { body } = parseSync('auth.ts', text).program;
   let kept = text;
+  const staying = new Set(body);
   /** Empties a statement and keeps its lines, so every other one stays where its source says. */
-  const drop = ({ start, end }: { start: number; end: number }) => {
+  const drop = (node: (typeof body)[number]) => {
+    const { start, end } = node;
+    staying.delete(node);
     kept = kept.slice(0, start) + kept.slice(start, end).replaceAll(/[^\n]/g, ' ') + kept.slice(end);
   };
   for (const node of body) {
@@ -299,8 +312,8 @@ export const scopesOnly = (text: string): string => {
   // From the last one up, since what a statement uses is declared before it.
   for (const node of body.toReversed()) {
     const names = localNames(node);
-    const rest = kept.slice(0, node.start) + kept.slice(node.end);
-    if (names.length > 0 && !names.some((name) => rest.split(/[^\w$]+/).includes(name))) {
+    const used = new Set([...staying].filter((other) => other !== node).flatMap(namesIn));
+    if (names.length > 0 && !names.some((name) => used.has(name))) {
       drop(node);
     }
   }
