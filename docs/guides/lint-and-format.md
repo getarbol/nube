@@ -45,22 +45,24 @@ on JSON and promises: `require-await`, `no-plusplus`, `unicorn/prefer-structured
 Four limits, one way to write a function and one rule about names keep code readable. They are errors, in the
 framework's own code too:
 
-| Rule                        | Refuses                                                                                                            | Instead                                                                                                            |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `nube/cognitive-complexity` | A function that costs more than 15 points to follow                                                                | Return early, or give a step a name in a function of its own.                                                      |
-| `max-depth`                 | More than 3 nested blocks                                                                                          | Refuse first, then do the work.                                                                                    |
-| `max-nested-callbacks`      | More than 3 nested callbacks                                                                                       | Name the inner one.                                                                                                |
-| `max-params`                | More than 4 parameters                                                                                             | One object with named fields.                                                                                      |
-| `func-style`                | A `function` declaration                                                                                           | A `const` arrow: `const isSlotHeld = (slot: Slot) => …`.                                                           |
-| `no-restricted-syntax`      | Any other `function`                                                                                               | A `const` arrow, or a method when it reads `this`. A generator keeps it: `const pages = async function* () { … }`. |
-| `arrow-body-style`          | Braces around a single `return`                                                                                    | The expression alone.                                                                                              |
-| `nube/no-generic-name`      | A declared name made only of words that fit anything: `data`, `item`, `result`, `handle`, `processData`, `newItem` | What it holds or does in the domain: `note`, `page`, `delay`, `listNotes`.                                         |
+| Rule                        | Refuses                                                                                                            | Instead                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `nube/cognitive-complexity` | A function that costs more than 15 points to follow                                                                | Return early, or give a step a name in a function of its own.              |
+| `max-depth`                 | More than 3 nested blocks                                                                                          | Refuse first, then do the work.                                            |
+| `max-nested-callbacks`      | More than 3 nested callbacks                                                                                       | Name the inner one.                                                        |
+| `max-params`                | More than 4 parameters                                                                                             | One object with named fields.                                              |
+| `func-style`                | `function`, declared or not, except in a generator                                                                 | A `const` arrow: `const isSlotHeld = (slot: Slot) => …`.                   |
+| `arrow-body-style`          | Braces around a single `return`                                                                                    | The expression alone.                                                      |
+| `nube/no-generic-name`      | A declared name made only of words that fit anything: `data`, `item`, `result`, `handle`, `processData`, `newItem` | What it holds or does in the domain: `note`, `page`, `delay`, `listNotes`. |
 
 Points follow Sonar's [Cognitive Complexity](https://www.sonarsource.com/resources/cognitive-complexity/): a
 branch, a loop or a `catch` costs one, and one more per level it is nested in; an `else` and each run of `&&` or
 `||` cost one. `??` and `?.` cost nothing, and a function inside another is counted on its own. The message says
 how many points the function has and which line costs the most. A flat list of checks stays cheap, so
 `complexity`, which counts every branch alike, is off.
+
+`no-restricted-syntax` completes `func-style`, which reads declarations alone: a function that reads `this` is a method, and a
+generator is `const pages = async function* () { … }`.
 
 `nube/no-generic-name` reads what your code declares: variables, parameters, functions, types and file names such
 as `utils.ts`. It leaves alone a field another API names, as in `const { data } = useQuery()` or
