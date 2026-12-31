@@ -71,27 +71,29 @@ const tell = async (reply: Reply, answer: Promise<Answer | Answer[]>): Promise<v
 /** Gives each query of `pg`'s clients a span, also those of a pool and of Drizzle, which go through them. */
 export const tracePostgres = ({ prototype }: ClientClass): void => {
   const send = prototype.query as (...given: unknown[]) => unknown;
-  prototype.query = function query(...given: unknown[]) {
-    const [statement, ...rest] = given;
-    const { text, submit, callback } = (
-      typeof statement === 'string' ? { text: statement } : (statement ?? {})
-    ) as { text?: unknown; submit?: unknown; callback?: unknown };
-    // A cursor reads its rows later, one page at a time, and sends itself.
-    if (typeof text !== 'string' || submit || callback) {
-      return send.apply(this, given);
-    }
-    const reply = rest.find((argument) => typeof argument === 'function') as Reply | undefined;
-    const parameters = rest.filter((argument) => argument !== reply);
-    const summary = querySummary(text);
-    const answer = inSpan(
-      summary,
-      async () => await observed(() => send.call(this, statement, ...parameters) as Promise<Answer>),
-      { 'db.system.name': 'postgresql', 'db.query.summary': summary }
-    );
-    if (!reply) {
-      return answer;
-    }
-    void tell(reply, answer);
-    return undefined;
-  };
+  Object.assign(prototype, {
+    query(this: ClientClass['prototype'], ...given: unknown[]) {
+      const [statement, ...rest] = given;
+      const { text, submit, callback } = (
+        typeof statement === 'string' ? { text: statement } : (statement ?? {})
+      ) as { text?: unknown; submit?: unknown; callback?: unknown };
+      // A cursor reads its rows later, one page at a time, and sends itself.
+      if (typeof text !== 'string' || submit || callback) {
+        return send.apply(this, given);
+      }
+      const reply = rest.find((argument) => typeof argument === 'function') as Reply | undefined;
+      const parameters = rest.filter((argument) => argument !== reply);
+      const summary = querySummary(text);
+      const answer = inSpan(
+        summary,
+        async () => await observed(() => send.call(this, statement, ...parameters) as Promise<Answer>),
+        { 'db.system.name': 'postgresql', 'db.query.summary': summary }
+      );
+      if (!reply) {
+        return answer;
+      }
+      void tell(reply, answer);
+      return undefined;
+    },
+  });
 };

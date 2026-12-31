@@ -129,7 +129,7 @@ describe('tracePostgres', () => {
     });
     await expect(client.query('insert into notes values ($1)', [PERSON])).rejects.toBe(refusal);
     const reply = vi.fn<(error: unknown) => void>();
-    client.query('insert into notes values ($1)', [PERSON], reply);
+    void client.query('insert into notes values ($1)', [PERSON], reply);
     await vi.waitFor(() => {
       expect(reply).toHaveBeenCalledWith(refusal);
     });
@@ -145,7 +145,7 @@ describe('tracePostgres', () => {
     const spans = traced();
     const cursor = { text: 'select id from notes', submit: () => {} };
     const { client, asked } = clientOf(() => cursor);
-    client.query(cursor);
+    void client.query(cursor);
     expect(asked).toEqual([[cursor]]);
     expect(spans).toEqual([]);
   });

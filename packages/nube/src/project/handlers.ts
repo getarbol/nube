@@ -24,19 +24,17 @@ export interface ProjectEvents<E> {
   email?: Readonly<Record<string, NonNullable<Handlers<E>['email']>>>;
 }
 
-/** Compose file handlers with explicit fallbacks, preserving the platform's execution context. */
-export const projectHandlers = <E>(events: ProjectEvents<E>, fallback: Handlers<E> = {}): Handlers<E> => {
-  const handlers: Handlers<E> = { ...fallback };
-  if (events.crons?.length) {
-    const schedules = new Map<string, ProjectCron<E>[]>();
-    for (const module of events.crons) {
-      const { cron } = module;
-      if (!cron.trim()) {
-        throw new TypeError('A cron module must export a nonempty cron expression.');
-      }
-      schedules.set(cron, [...(schedules.get(cron) ?? []), module]);
-    }
-    handlers.scheduled = async function scheduled(controller, env, context) {
+/** Runs the modules of the schedule that fired, all at once. */
+const scheduledHandler = <E>(
+  crons: readonly ProjectCron<E>[],
+  fallback: Handlers<E>
+): Pick<Handlers<E>, 'scheduled'> => {
+  if (crons.some(({ cron }) => !cron.trim())) {
+    throw new TypeError('A cron module must export a nonempty cron expression.');
+  }
+  const schedules = Map.groupBy(crons, ({ cron }) => cron);
+  return {
+    async scheduled(controller, env, context) {
       const matched = schedules.get(controller.cron);
       if (!matched) {
         if (fallback.scheduled) {
@@ -52,28 +50,52 @@ export const projectHandlers = <E>(events: ProjectEvents<E>, fallback: Handlers<
           })
         )
       );
-    };
-  }
-  if (events.queues && Object.keys(events.queues).length) {
-    const queues = new Map(Object.entries(events.queues));
-    handlers.queue = async function queue(batch, env, context) {
-      const handler = queues.get(batch.queue) ?? fallback.queue;
+    },
+  };
+};
+
+/** Gives a batch to the module of its queue. */
+const queueHandler = <E>(
+  queues: NonNullable<ProjectEvents<E>['queues']>,
+  fallback: Handlers<E>
+): Pick<Handlers<E>, 'queue'> => {
+  const consumers = new Map(Object.entries(queues));
+  return {
+    async queue(batch, env, context) {
+      const handler = consumers.get(batch.queue) ?? fallback.queue;
       if (!handler) {
         throw new Error('No module handles this queue; the batch must be retried.');
       }
       await handler.call(this, batch as MessageBatch<never>, env, context);
-    };
-  }
-  if (events.email && Object.keys(events.email).length) {
-    const recipients = new Map(Object.entries(events.email));
-    handlers.email = async function email(message, env, context) {
-      const handler = recipients.get(message.to) ?? recipients.get('_default') ?? fallback.email;
+    },
+  };
+};
+
+/** Gives a message to the module of its recipient. */
+const emailHandler = <E>(
+  recipients: NonNullable<ProjectEvents<E>['email']>,
+  fallback: Handlers<E>
+): Pick<Handlers<E>, 'email'> => {
+  const mailboxes = new Map(Object.entries(recipients));
+  return {
+    async email(message, env, context) {
+      const handler = mailboxes.get(message.to) ?? mailboxes.get('_default') ?? fallback.email;
       if (!handler) {
         message.setReject('This recipient is not configured.');
         return;
       }
       await handler.call(this, message, env, context);
-    };
-  }
-  return handlers;
+    },
+  };
 };
+
+/** Compose file handlers with explicit fallbacks, preserving the platform's execution context. */
+export const projectHandlers = <E>(
+  { crons = [], queues = {}, email = {} }: ProjectEvents<E>,
+  fallback: Handlers<E> = {}
+): Handlers<E> => ({
+  ...fallback,
+  ...(crons.length ? scheduledHandler(crons, fallback) : {}),
+  ...(Object.keys(queues).length ? queueHandler(queues, fallback) : {}),
+  ...(Object.keys(email).length ? emailHandler(email, fallback) : {}),
+});

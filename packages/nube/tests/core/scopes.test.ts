@@ -255,7 +255,7 @@ describe('defineScopes', () => {
     expect(Object.keys(Workspace)).toHaveLength(113);
     expect(Workspace.FORM_RESPONSES_EXPORT).toBe('workspace:form-responses:export');
     expectTypeOf(Workspace.LAB_RESULTS_RELEASE).toEqualTypeOf<'workspace:lab-results:release'>();
-    expectTypeOf<'workspace:tasks:read:own'>().toMatchTypeOf<WorkspaceScope>();
+    expectTypeOf<'workspace:tasks:read:own'>().toExtend<WorkspaceScope>();
     // @ts-expect-error a misspelled scope is no WorkspaceScope
     const misspelled: WorkspaceScope = 'workspace:lab-result:release';
     expect(misspelled).toBeDefined();

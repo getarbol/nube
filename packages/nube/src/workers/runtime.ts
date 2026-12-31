@@ -164,27 +164,24 @@ export const createWorker = <E, C, O extends Record<string, OperationShape>>(
     if (typeof run !== 'function') {
       continue;
     }
-    handler[event] = async function onEvent(
-      this: ExportedHandler<E>,
-      payload: unknown,
-      env: E,
-      context: ExecutionContext
-    ) {
-      const span = eventSpan(event, payload);
-      const startedAt = performance.now();
-      annotateSpan(span);
-      let ended = 'failed';
-      try {
-        const returned = await (run as WorkerEventHandler<E>).call(this, payload, complete(env), context);
-        ended = 'ok';
-        return returned;
-      } catch (error) {
-        reportThrown(error, event);
-        throw error;
-      } finally {
-        showFinished(span.name, ended, startedAt);
-      }
-    };
+    Object.assign(handler, {
+      async [event](this: ExportedHandler<E>, payload: unknown, env: E, context: ExecutionContext) {
+        const span = eventSpan(event, payload);
+        const startedAt = performance.now();
+        annotateSpan(span);
+        let ended = 'failed';
+        try {
+          const returned = await (run as WorkerEventHandler<E>).call(this, payload, complete(env), context);
+          ended = 'ok';
+          return returned;
+        } catch (error) {
+          reportThrown(error, event);
+          throw error;
+        } finally {
+          showFinished(span.name, ended, startedAt);
+        }
+      },
+    });
   }
   /** A class constructed with the completed `env`. */
   const completed = <Class extends WorkerClass>(Module: Class): Class => {

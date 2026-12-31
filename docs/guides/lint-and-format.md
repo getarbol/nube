@@ -45,15 +45,16 @@ on JSON and promises: `require-await`, `no-plusplus`, `unicorn/prefer-structured
 Four limits, one way to write a function and one rule about names keep code readable. They are errors, in the
 framework's own code too:
 
-| Rule                        | Refuses                                                                                                            | Instead                                                                    |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `nube/cognitive-complexity` | A function that costs more than 15 points to follow                                                                | Return early, or give a step a name in a function of its own.              |
-| `max-depth`                 | More than 3 nested blocks                                                                                          | Refuse first, then do the work.                                            |
-| `max-nested-callbacks`      | More than 3 nested callbacks                                                                                       | Name the inner one.                                                        |
-| `max-params`                | More than 4 parameters                                                                                             | One object with named fields.                                              |
-| `func-style`                | A `function` declaration that is no generator or overload                                                          | A `const` arrow: `const isSlotHeld = (slot: Slot) => …`.                   |
-| `arrow-body-style`          | Braces around a single `return`                                                                                    | The expression alone.                                                      |
-| `nube/no-generic-name`      | A declared name made only of words that fit anything: `data`, `item`, `result`, `handle`, `processData`, `newItem` | What it holds or does in the domain: `note`, `page`, `delay`, `listNotes`. |
+| Rule                        | Refuses                                                                                                            | Instead                                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `nube/cognitive-complexity` | A function that costs more than 15 points to follow                                                                | Return early, or give a step a name in a function of its own.                                                      |
+| `max-depth`                 | More than 3 nested blocks                                                                                          | Refuse first, then do the work.                                                                                    |
+| `max-nested-callbacks`      | More than 3 nested callbacks                                                                                       | Name the inner one.                                                                                                |
+| `max-params`                | More than 4 parameters                                                                                             | One object with named fields.                                                                                      |
+| `func-style`                | A `function` declaration                                                                                           | A `const` arrow: `const isSlotHeld = (slot: Slot) => …`.                                                           |
+| `no-restricted-syntax`      | Any other `function`                                                                                               | A `const` arrow, or a method when it reads `this`. A generator keeps it: `const pages = async function* () { … }`. |
+| `arrow-body-style`          | Braces around a single `return`                                                                                    | The expression alone.                                                                                              |
+| `nube/no-generic-name`      | A declared name made only of words that fit anything: `data`, `item`, `result`, `handle`, `processData`, `newItem` | What it holds or does in the domain: `note`, `page`, `delay`, `listNotes`.                                         |
 
 Points follow Sonar's [Cognitive Complexity](https://www.sonarsource.com/resources/cognitive-complexity/): a
 branch, a loop or a `catch` costs one, and one more per level it is nested in; an `else` and each run of `&&` or
@@ -66,12 +67,28 @@ as `utils.ts`. It leaves alone a field another API names, as in `const { data } 
 `{ object: 'note' }`, a pair such as `[key, value]`, and a parameter typed `unknown` or `T`, of which nothing more
 is known.
 
+## What only the types show
+
+Bun reads the types of the project for these, which takes a second or two more:
+
+| Rule                                             | Refuses                                                         | Instead                                                               |
+| ------------------------------------------------ | --------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `@typescript-eslint/no-floating-promises`        | A promise that nobody waits for                                 | `await` it, return it or give it to `ctx.waitUntil`.                  |
+| `@typescript-eslint/no-misused-promises`         | A promise used as a condition, or spread                        | `await` it first.                                                     |
+| `@typescript-eslint/await-thenable`              | An `await` of what is no promise                                | Remove it.                                                            |
+| `@typescript-eslint/switch-exhaustiveness-check` | A `switch` over a union that misses a case and has no `default` | Handle the case.                                                      |
+| `@typescript-eslint/only-throw-error`            | Throwing what is no error                                       | An `Error`. TanStack Router's `redirect()` and `notFound()` are fine. |
+| `@typescript-eslint/no-deprecated` (warning)     | What its library is about to remove                             | What its message names.                                               |
+| `no-restricted-syntax`                           | `as unknown as`                                                 | The right type, or a schema that checks the value.                    |
+
+The rules against `any` that arrives from elsewhere (`no-unsafe-*`), and those that ask for `readonly` parameters, strict
+conditions or `return await`, are off: on four services they reported hundreds of lines, more than anybody would correct.
+
 ## The rest of the rules
 
 `[lint.categories]` turns on four of Bun's groups, `correctness`, `suspicious`, `pedantic` and `perf`, as errors. `[lint.rules]`
 adds a few by name and turns off what those groups ask and Nube code does not. `flavor = "eslint"` asks for Bun's own rules: a
-project with `vite-plus` in its `package.json` gets the defaults of oxlint without it. `typeAware = false` leaves out the rules that
-read types, and Bun says how many on each run.
+project with `vite-plus` in its `package.json` gets the defaults of oxlint without it.
 
 - **Modules read top-down.** `no-redeclare` and `import/no-named-as-default` are off, for a value and a type of one name, as
   `List` is both a schema function and its type.

@@ -279,6 +279,10 @@ export const handleMcp = async ({
 
   const response = await createMcpHandler(
     async () => {
+      // Declares the Skills extension and serves `skills/list`, `skills/get` and each skill's files.
+      const catalog = library
+        ? librarySkills(() => answer(library))
+        : skills.length > 0 && (await skillCatalog(skills));
       const server = new McpServer(
         {
           name: application.name,
@@ -295,6 +299,7 @@ export const handleMcp = async ({
             resources: { listChanged: false },
             prompts: { listChanged: false },
           },
+          extensions: catalog ? [catalog] : [],
         }
       );
       // The SDK validates JSON-RPC; Nube owns the business input/output schemas once.
@@ -343,13 +348,6 @@ export const handleMcp = async ({
               messages: [{ role: 'user' as const, content: { type: 'text' as const, text: guide.text } }],
             }))
         );
-      }
-      if (library) {
-        librarySkills(() => answer(library)).attach(server);
-      } else if (skills.length) {
-        const catalog = await skillCatalog(skills);
-        // Declares the Skills extension and serves `skills/list`, `skills/get` and each skill's files.
-        catalog.attach(server);
       }
       return server;
     },

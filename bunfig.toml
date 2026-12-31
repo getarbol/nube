@@ -24,7 +24,6 @@ options = { printWidth = 180 }
 [lint]
 # Bun's own rules: with vite-plus in package.json it takes oxlint's defaults otherwise.
 flavor = "eslint"
-typeAware = false
 plugins = ["./packages/nube/config/lint-plugin.js"]
 ignorePatterns = [".agents/", ".claude/", ".codex/", "*.gen.ts"]
 
@@ -62,6 +61,12 @@ max-depth = ["error", 3]
 max-nested-callbacks = ["error", 3]
 max-params = ["error", 4]
 func-style = ["error", "expression"]
+prefer-arrow-callback = "error"
+no-restricted-syntax = [
+  "error",
+  { selector = ":not(MethodDefinition, Property[method=true], Property[kind=/^[gs]et$/]) > FunctionExpression[generator=false]", message = "Write a const arrow, or a method when it reads `this`." },
+  { selector = "TSAsExpression > TSAsExpression > TSUnknownKeyword", message = "`as unknown as` hides a type that does not match. Correct the type, or check the value with a schema." },
+]
 arrow-body-style = "error"
 curly = "error"
 no-nested-ternary = "error"
@@ -70,6 +75,9 @@ object-shorthand = "error"
 no-unused-vars = "error"
 prefer-const = "error"
 prefer-template = "error"
+prefer-object-has-own = "error"
+prefer-object-spread = "error"
+"bun/prefer-timeout-signal" = "error"
 no-var = "error"
 "unicorn/filename-case" = [
   "error",
@@ -86,6 +94,26 @@ no-var = "error"
 "import/no-duplicates" = "error"
 "unicorn/prefer-node-protocol" = "error"
 
+# What only the types show: a promise nobody waits for, a case nobody handles.
+"@typescript-eslint/no-deprecated" = "warn"
+"@typescript-eslint/no-floating-promises" = [
+  "error",
+  { allowForKnownSafeCalls = [
+    { from = "package", package = "bun-types", name = "mock" },
+  ] },
+]
+"@typescript-eslint/no-misused-promises" = ["error", { checksVoidReturn = false }]
+"@typescript-eslint/only-throw-error" = [
+  "error",
+  { allow = [
+    { from = "package", package = "@tanstack/router-core", name = [
+      "Redirect",
+      "NotFoundError",
+    ] },
+  ] },
+]
+"@typescript-eslint/switch-exhaustiveness-check" = ["error", { considerDefaultExhaustiveForUnions = true }]
+
 # Mistakes that these categories leave out.
 guard-for-in = "error"
 "import/no-mutable-exports" = "error"
@@ -95,10 +123,35 @@ no-new-func = "error"
 no-return-assign = "error"
 no-sequences = "error"
 no-template-curly-in-string = "error"
+"unicorn/no-abusive-eslint-disable" = "error"
 "promise/catch-or-return" = "error"
 
 # What these categories ask and Nube code does not.
+"@typescript-eslint/no-base-to-string" = "off"
+"@typescript-eslint/no-confusing-void-expression" = "off"
+"@typescript-eslint/no-duplicate-type-constituents" = "off"
 "@typescript-eslint/no-empty-object-type" = "off"
+"@typescript-eslint/no-generated-empty-object-type" = "off"
+"@typescript-eslint/no-meaningless-void-operator" = "off"
+"@typescript-eslint/no-misused-spread" = "off"
+"@typescript-eslint/no-redundant-type-constituents" = "off"
+"@typescript-eslint/no-unnecessary-boolean-literal-compare" = "off"
+"@typescript-eslint/no-unnecessary-type-arguments" = "off"
+"@typescript-eslint/no-unnecessary-type-assertion" = "off"
+"@typescript-eslint/no-unnecessary-type-conversion" = "off"
+"@typescript-eslint/no-unnecessary-type-parameters" = "off"
+"@typescript-eslint/no-unsafe-argument" = "off"
+"@typescript-eslint/no-unsafe-assignment" = "off"
+"@typescript-eslint/no-unsafe-call" = "off"
+"@typescript-eslint/no-unsafe-member-access" = "off"
+"@typescript-eslint/no-unsafe-return" = "off"
+"@typescript-eslint/no-unsafe-type-assertion" = "off"
+"@typescript-eslint/no-useless-default-assignment" = "off"
+"@typescript-eslint/prefer-nullish-coalescing" = "off"
+"@typescript-eslint/prefer-readonly-parameter-types" = "off"
+"@typescript-eslint/return-await" = "off"
+"@typescript-eslint/strict-boolean-expressions" = "off"
+"@typescript-eslint/strict-void-return" = "off"
 "import/max-dependencies" = "off"
 "import/no-named-as-default" = "off"
 "import/no-unassigned-import" = "off"
@@ -134,6 +187,8 @@ files = ["**/tests/**", "**/*.{test,spec}.{ts,tsx,mts}", "**/scripts/**", "**/*.
 "nube/tenant-filter" = "off"
 "nube/tenant-input" = "off"
 no-restricted-properties = "off"
+no-restricted-syntax = "off"
+"@typescript-eslint/await-thenable" = "off"
 max-nested-callbacks = ["error", 5]
 require-await = "off"
 "unicorn/consistent-assert" = "off"
@@ -166,3 +221,13 @@ no-restricted-imports = [
 # What a client infers is checked with an operation that only a type names.
 files = ["packages/nube/tests/types/**", "packages/nube/tests/core/{client-*,meter}.test.ts"]
 rules = { no-unused-vars = "off" }
+
+[[lint.overrides]]
+# The library gives a project its types, and states here what it knows of them.
+files = ["packages/nube/src/**"]
+
+[lint.overrides.rules]
+no-restricted-syntax = [
+  "error",
+  { selector = ":not(MethodDefinition, Property[method=true], Property[kind=/^[gs]et$/]) > FunctionExpression[generator=false]", message = "Write a const arrow, or a method when it reads `this`." },
+]

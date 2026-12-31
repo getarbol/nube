@@ -228,6 +228,7 @@ const browserBuild = (): Plugin => {
       if (name !== 'client') {
         return undefined;
       }
+      // oxlint-disable-next-line @typescript-eslint/no-deprecated -- a project may still write `rollupOptions`.
       const outputs = [build?.rolldownOptions?.output, build?.rollupOptions?.output];
       const splits = outputs.some(
         (output) => Array.isArray(output) || SPLITTING.some((option) => Object.hasOwn(output ?? {}, option))

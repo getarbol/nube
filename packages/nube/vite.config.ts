@@ -23,7 +23,7 @@ const isNode = (value: unknown): value is Node =>
 
 /** Where a module makes something as it loads: the calls of `PURE` outside any function, which run when called. */
 const pureCalls = (node: Node, code: string): number[] => {
-  if (/Function/u.test(node.type)) {
+  if (node.type.includes('Function')) {
     return [];
   }
   const isPure =

@@ -82,6 +82,42 @@ describe("a new project's bunfig.toml", () => {
     ]);
   });
 
+  it('refuses `function`, except in a generator, and a type forced through unknown', () => {
+    const allowed = [
+      'export const countNotes = function* () {',
+      '  yield 1;',
+      '};',
+      'export const counter = {',
+      '  notes: 1,',
+      '  count() {',
+      '    return this.notes;',
+      '  },',
+      '  get total() {',
+      '    return this.notes;',
+      '  },',
+      '};',
+      '',
+    ].join('\n');
+    expect(brokenRules('lib/counter.ts', allowed)).toStrictEqual([]);
+    const refused = [
+      'export function countNotes(): number {',
+      '  return 1;',
+      '}',
+      'export const counter = {',
+      '  count: function (): number {',
+      '    return 1;',
+      '  },',
+      '};',
+      'export const title = countNotes as unknown as string;',
+      '',
+    ].join('\n');
+    expect(brokenRules('lib/refused.ts', refused)).toStrictEqual([
+      'func-style',
+      'no-restricted-syntax',
+      'object-shorthand',
+    ]);
+  });
+
   it('lets a script read process.env and leaves generated files alone', () => {
     expect(brokenRules('scripts/seed.ts', 'export const issuer = process.env.ISSUER;\n')).toStrictEqual([]);
     expect(brokenRules('app/routeTree.gen.ts', 'export const data = 1;\n')).toStrictEqual([]);

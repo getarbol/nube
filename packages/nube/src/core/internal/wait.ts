@@ -14,7 +14,7 @@ export const untilAborted = async <T>(pending: Promise<T>, signal: AbortSignal):
   let abort = ignore;
   // oxlint-disable-next-line promise/avoid-new -- An abort event has no promise form of its own.
   const aborted = new Promise<never>((_resolve, reject) => {
-    abort = () => reject(signal.reason);
+    abort = () => reject(signal.reason as Error);
     signal.addEventListener('abort', abort, { once: true });
   });
   try {

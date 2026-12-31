@@ -1,6 +1,6 @@
 # Lint a change while an agent works
 
-Run `bun lint` in the Worker directory. The generated project loads the Nube lint preset, which adds rules for what only the source shows. Each message says what to write instead.
+Run `bun lint` in the Worker directory. The project's `bunfig.toml` holds its rules, Bun's and Nube's, and each message says what to write instead.
 An error sets a non-zero exit code; warnings call for judgment and leave it at zero.
 
 The `nube/*` rules report an `errors.X()` that is not thrown (`throw-error`, error), an answer of `access` that

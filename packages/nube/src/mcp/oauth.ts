@@ -424,6 +424,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
     if (!metadata.registration_endpoint) {
       throw new McpOAuthError('REGISTRATION_FAILED', 'The authorization server takes no registrations');
     }
+    // oxlint-disable-next-line @typescript-eslint/no-deprecated -- for a server that takes no metadata document.
     const registration = registerClient(issuer, {
       metadata,
       clientMetadata: {

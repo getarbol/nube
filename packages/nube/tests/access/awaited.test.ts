@@ -1,4 +1,5 @@
 /** A call that answers without waiting for what it asked of access fails, and its log names what to correct. */
+/* oxlint-disable @typescript-eslint/no-floating-promises, @typescript-eslint/no-misused-promises -- the mistakes this file is about. */
 import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
 import type { AccessCheck, PolicyConfig, PolicyProvider } from '../../src';

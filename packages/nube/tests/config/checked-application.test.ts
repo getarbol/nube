@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'bun:test';
  * so, and only of the Worker: `vp dev` and the browser's code keep every check they have.
  */
 import { build as bundle } from 'vite';
-import type { Plugin, Rollup } from 'vite';
+import type { Plugin, Rolldown } from 'vite';
 
 import { nubePlugins } from '../../src/config/plugins';
 
@@ -43,7 +43,7 @@ it('leaves out of the bundle of a built Worker what only refuses a declaration',
       ssr: { noExternal: true },
       build: { write: false, minify: true, ssr: 'src/index.ts' },
     });
-    const { output: files } = output as Rollup.RollupOutput;
+    const { output: files } = output as Rolldown.RolldownOutput;
     return files.map((file) => (file.type === 'chunk' ? file.code : '')).join('\n');
   };
   const [built, served] = await Promise.all([bundled('build'), bundled('serve')]);

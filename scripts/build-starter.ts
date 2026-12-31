@@ -81,6 +81,8 @@ try {
 export let mutable = 3.14159;
 export const flat = [[2]].map((x) => x).flat();
 export const request = { redirect: 'error' };
+export const later = { run: function () { return 1; } };
+export const send = () => { fetch('https://example.test'); };
 `
   );
   const lint = spawnSync('bun', ['lint', '--format', 'json', probe], { cwd, encoding: 'utf-8' });
@@ -97,6 +99,8 @@ export const request = { redirect: 'error' };
     'oxc/approx-constant',
     'import/no-mutable-exports',
     'nube/no-fetch-redirect-error',
+    'no-restricted-syntax',
+    '@typescript-eslint/no-floating-promises',
   ]) {
     assert.ok(errors.has(expected), `bun lint did not report ${expected} in the starter`);
   }

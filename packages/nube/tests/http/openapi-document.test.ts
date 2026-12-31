@@ -201,7 +201,9 @@ describe('createOpenApi', () => {
       Object.keys(named).map((name) => `#/components/${kind}/${name}`)
     );
     const text = JSON.stringify([paths, referable]);
-    const referred = new Set([...text.matchAll(/"\$ref":"([^"]+)"/g)].map(([, reference]) => reference));
+    const referred = new Set(
+      [...text.matchAll(/"\$ref":"([^"]+)"/g)].flatMap(([, reference]) => reference ?? [])
+    );
     expect(published.toSorted()).toEqual<unknown>([...referred].toSorted());
   });
 

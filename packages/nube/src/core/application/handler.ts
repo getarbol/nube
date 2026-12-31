@@ -637,6 +637,24 @@ interface ToolContract<I, O, F, E, Handler>
 /** A tool's handler, with the context and the errors of its contract. */
 type ToolHandler<I, O, F, E> = RouteHandler<RegisteredContext, I, O, ToolFields<F, E>>;
 
+/** Declares a tool: `defineTool({ ...contract, handler })`. */
+type DeclareTool = <
+  const E extends OperationShape['effect'],
+  O extends SchemaOrFields = never,
+  I extends SchemaOrFields = TObject<Record<never, never>>,
+  const F extends readonly ListedCode[] = never,
+  Handler extends ToolHandler<I, O, F, E> = ToolHandler<I, O, F, E>,
+>(
+  contract: ToolContract<I, O, F, E, Handler>
+) => ToolDeclaration<SchemaOf<I>, OutputSchema<O>, ToolFields<F, E>>;
+
+/** Declares a tool: the one function behind every type `defineTool` has. */
+const tool = (contract: DeclarationInput) => {
+  const declaration = declare('defineTool', contract);
+  tools.add(declaration);
+  return declaration;
+};
+
 /**
  * Declares, as the default export of a file in `mcp/tools/`, a tool that only MCP serves. Its file names it:
  * `find-notes.ts` is `find_notes`. For one that HTTP serves too, state `mcp` in its route.
@@ -653,20 +671,7 @@ type ToolHandler<I, O, F, E> = RouteHandler<RegisteredContext, I, O, ToolFields<
  *   handler: ({ auth, db, input }) => findNotes(db, auth.organizationId, input.text),
  * });
  */
-export function defineTool<
-  const E extends OperationShape['effect'],
-  O extends SchemaOrFields = never,
-  I extends SchemaOrFields = TObject<Record<never, never>>,
-  const F extends readonly ListedCode[] = never,
-  Handler extends ToolHandler<I, O, F, E> = ToolHandler<I, O, F, E>,
->(
-  contract: ToolContract<I, O, F, E, Handler>
-): ToolDeclaration<SchemaOf<I>, OutputSchema<O>, ToolFields<F, E>>;
-export function defineTool(contract: DeclarationInput): unknown {
-  const declaration = declare('defineTool', contract);
-  tools.add(declaration);
-  return declaration;
-}
+export const defineTool: DeclareTool = tool as unknown as DeclareTool;
 
 /** Whether a module's default export came from `defineHandler`. */
 export const isHandlerDeclaration = (value: unknown): boolean =>

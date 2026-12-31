@@ -269,6 +269,7 @@ const guardPage = (isTheirs: () => Promise<boolean>): GuardedPage => {
     recheck,
     leave: async (signOut, whenLeaving) => {
       const hideUnlessAsked = (event: BeforeUnloadEvent) => {
+        // oxlint-disable-next-line @typescript-eslint/no-deprecated -- the other way in which an app asks to stay.
         if (!event.defaultPrevented && !event.returnValue) {
           hide();
           whenLeaving();
