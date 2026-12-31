@@ -1,0 +1,36 @@
+import { sliceList } from '@arbol-ai/nube';
+import { documentIdentifier, personName } from '@arbol-ai/nube/fhir';
+
+import type { Context } from '#lib/context';
+
+import { PatientId } from './schemas';
+import type { ClinicPatient, CreatePatient, ListPatients } from './schemas';
+
+export const listPatients = async ({ env, auth }: Context, page: ListPatients) =>
+  sliceList(await env.HEALTH_RECORDS.getByName(auth.organizationId).patients(), page);
+
+export const getPatient = async (
+  { env, auth, errors }: Context<'PATIENT_NOT_FOUND'>,
+  patientId: string,
+): Promise<ClinicPatient> => {
+  const patient = await env.HEALTH_RECORDS.getByName(auth.organizationId).patient(patientId);
+  if (!patient) {
+    throw errors.PATIENT_NOT_FOUND();
+  }
+  return patient;
+};
+
+export const createPatient = async (
+  { env, auth }: Context,
+  { document, birthDate, ...name }: CreatePatient,
+): Promise<ClinicPatient> => {
+  const patient: ClinicPatient = {
+    resourceType: 'Patient',
+    id: PatientId.create(),
+    identifier: [documentIdentifier(document)],
+    name: [personName(name)],
+    birthDate: birthDate.toString(),
+  };
+  await env.HEALTH_RECORDS.getByName(auth.organizationId).save(patient);
+  return patient;
+};

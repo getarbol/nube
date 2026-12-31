@@ -1,6 +1,6 @@
 /**
- * Two visits, in the FHIR that a clinic keeps, in place of a database. Everything is invented. Ana's has all
- * that the RDA asks for, and Luis's lacks his day of birth.
+ * Two encounters, in the FHIR that a clinic keeps, in place of a database. Everything is invented. Ana's has
+ * all that the RDA asks for, and Luis's lacks his day of birth.
  */
 import {
   Cups,
@@ -172,7 +172,7 @@ const luis: Patient = {
 };
 
 /** A visit to Laura for an upset stomach, on the first of December. `number` ends the id of each record. */
-const createVisit = (patient: Patient, number: 1 | 2) => {
+const createEncounter = (patient: Patient, number: 1 | 2) => {
   const suffix = `01jgfjjz00e00800000000000${number}`;
   const subject = linkTo(patient);
   const gastroenteritis: Condition = {
@@ -252,4 +252,4 @@ const createVisit = (patient: Patient, number: 1 | 2) => {
   };
 };
 
-export const inventedVisits = [createVisit(ana, 1), createVisit(luis, 2)];
+export const inventedEncounters = [createEncounter(ana, 1), createEncounter(luis, 2)];

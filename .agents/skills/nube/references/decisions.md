@@ -52,8 +52,9 @@ or a generated API call when the direct call expresses the complete operation.
 | Two independent packages need the same stable infrastructure contract | Check for a native API, SDK, Nube entry or shared package. Publish a library only with clear ownership, supported runtimes and a version boundary |
 
 A shared query should take `db` and the verified organization explicitly. It should have a
-domain name such as `listOverdueNotes` and own the actual predicate and projection. Avoid
-passing the entire invocation or accepting a free-form filter that can remove tenant scope.
+domain name such as `listOverdueNotes` and own the actual predicate and projection. Name the few
+fields it reads in its type, as [a function of a resource](project.md#divide-by-resource) does.
+Avoid a free-form filter that can remove tenant scope.
 Keep two similar queries separate when they enforce different visibility or locking rules.
 
 ## Return or throw?

@@ -27,7 +27,10 @@ notebook/
   errors.ts                    domain codes and translations
   database/                    schema.ts, relations.ts, index.ts and migrations if used
   lib/
-    notes.ts                   projection and shared domain decisions
+    context.ts                 what a function of lib/ takes from its route
+    notes/
+      schemas.ts               the contract: Note, Notes, CreateNote, ListNotes
+      notes.ts                 a function for each operation, and what other resources ask of it
     provider/                  upstream client, parser and safe failure translation
   routes/v1/notes/
     index.get.ts               list
@@ -81,10 +84,56 @@ a segment to the HTTP path.
 | Which caller enters, parameters, response, errors and rate limits | Operation contract and Nube |
 | Resources needed on every admitted request | `context.ts` |
 | Same parent and denial for a route family | Nearest folder middleware |
-| One short query or single-use check | Handler that uses it |
+| One short query or single-use check | Handler that uses it, while the resource is one file |
+| An operation of a resource with several | [Its function in the folder of the resource](#divide-by-resource) |
 | A reusable rule, projection or provider protocol | Named module in `lib/` |
 | Cross-product framework behavior | Existing Nube entry or a reviewed framework change |
 | Runtime state, credentials and deployment bindings | Owning Worker and managed service |
+
+### Divide by resource
+
+`nube gen route` starts a resource in one file, `lib/notes.ts`. With several operations, make it a folder:
+
+| File | What it holds |
+| --- | --- |
+| `lib/notes/schemas.ts` | The contract: `Note`, `Notes`, `CreateNote`, `ListNotes`. Each is a schema and a type of one name |
+| `lib/notes/notes.ts` | One function for each operation, `createNote`, each with its own queries |
+| `routes/v1/notes/index.post.ts` | The description, permissions, input, output and errors, and a handler that calls that function |
+
+Split `notes.ts` when it holds two subjects that a reader would look for apart, such as `search.ts`, and never by layer: no
+folder of repositories, services or mappers. Other resources reach it through its functions, never its tables.
+
+A function throws its own errors. It takes them from the route, so TypeScript refuses one that calls it and does not declare them:
+
+```ts
+// lib/context.ts
+import type { OperationErrors } from '@arbol-ai/nube';
+
+export interface Context<Code extends string = never> {
+  readonly auth: { readonly organizationId: string };
+  readonly env: Env;
+  readonly errors: OperationErrors<Code>;
+}
+```
+
+```ts
+// lib/notes/notes.ts
+export const getNote = async ({ auth, env, errors }: Context<'NOTE_NOT_FOUND'>, noteId: string): Promise<Note> => {
+  const note = await env.NOTEBOOK.getByName(auth.organizationId).note(noteId);
+  if (!note) {
+    throw errors.NOTE_NOT_FOUND();
+  }
+  return note;
+};
+```
+
+```ts
+// routes/v1/notes/$noteId/index.get.ts
+errors: ['NOTE_NOT_FOUND'], // without it, the next line does not compile
+handler: ({ input, ...context }) => getNote(context, input.noteId),
+```
+
+[`examples/clinic`](https://github.com/getarbol/nube/tree/main/examples) is divided so.
 
 Use a standard and existing Nube or Web APIs first. Prefer native Cloudflare facilities
 for infrastructure. For an external protocol, check the official SDK or a maintained package

@@ -3,12 +3,13 @@
 Keep one record, in [FHIR](fhir.md). What a country asks for is a schema: name it in the contract, and answer the record.
 
 ```ts
-// routes/v1/encounters/$encounterId/summary.get.ts
+// routes/v1/encounters/$encounterId/summary/index.get.ts
 import { defineHandler } from '@arbol-ai/nube';
 import { AmbulatoryRDA } from '@arbol-ai/nube/fhir/colombia';
 
 import { Scope } from '#auth';
-import { EncounterId, getVisit } from '#lib/visits';
+import { getEncounterSummary } from '#lib/encounters/encounters';
+import { EncounterId } from '#lib/encounters/schemas';
 
 export default defineHandler({
   description: 'Read the summary of a visit as Colombia’s Ministry of Health asks for it.',
@@ -16,12 +17,12 @@ export default defineHandler({
   openapi: true,
   input: { encounterId: EncounterId.schema },
   output: AmbulatoryRDA,
-  handler: ({ input, auth }) => getVisit(auth.organizationId, input.encounterId),
+  handler: ({ input, ...context }) => getEncounterSummary(context, input.encounterId),
 });
 ```
 
-[`examples/clinic`](../../examples/README.md#read-a-visit-as-colombia-asks-for-it) runs it, with a visit that has everything
-and one that lacks something.
+[`examples/clinic`](../../examples/README.md#read-an-encounter-as-colombia-asks-for-it) runs it, with a visit that has everything
+and one that lacks something. Its `Context` is [what a function takes from its route](../../.agents/skills/nube/references/project.md#divide-by-resource).
 
 It is a schema and a type of the same name, as `Timestamp` is: one thing in your code and its JSON outside.
 
@@ -49,11 +50,13 @@ document knows the format by it. Nube writes it: you never do.
 The fields are FHIR's own, those of [`Composition`](https://hl7.org/fhir/R4/composition.html), with each resource in place of its reference:
 
 ```ts
-// lib/visits.ts
+// lib/encounters/encounters.ts
 import type { AmbulatoryRDA } from '@arbol-ai/nube/fhir/colombia';
 
-export const getVisit = async (organizationId: string, encounterId: string): Promise<AmbulatoryRDA> => {
-  // … read them from your database
+import type { Context } from '#lib/context';
+
+export const getEncounterSummary = async ({ auth }: Context, encounterId: string): Promise<AmbulatoryRDA> => {
+  // … read the encounter of auth.organizationId from your database
   return {
     id: documentId,
     status: 'final',
@@ -105,16 +108,17 @@ The document does not go out. The route answers 409 `RECORD_INCOMPLETE`, which n
 }
 ```
 
-To ask before, on a screen or in an agent's tool, `guideIssues` answers the same list and throws nothing:
+To ask before, on a screen or from an agent, `guideIssues` answers the same list and throws nothing. A route beside the summary gives it to both:
 
 ```ts
+// routes/v1/encounters/$encounterId/summary/issues.get.ts
 import { FieldIssues } from '@arbol-ai/nube';
 import { guideIssues } from '@arbol-ai/nube/fhir';
 
 output: { issues: FieldIssues },
-mcp: { name: 'check_visit_summary', idempotent: true },
-async handler({ input, auth }) {
-  return { issues: guideIssues(AmbulatoryRDA, await getVisit(auth.organizationId, input.encounterId)) };
+mcp: 'check_encounter_summary',
+async handler({ input, ...context }) {
+  return { issues: guideIssues(AmbulatoryRDA, await getEncounterSummary(context, input.encounterId)) };
 },
 ```
 

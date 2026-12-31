@@ -1,7 +1,9 @@
 import type { UsageEvent } from '@arbol-ai/nube/meter';
 import { DurableObject } from 'cloudflare:workers';
 
-import type { ClinicPatient, LabRequest, LabResult } from '#lib/records';
+import type { LabResult } from '#lib/observations/schemas';
+import type { ClinicPatient } from '#lib/patients/schemas';
+import type { LabRequest } from '#lib/service-requests/schemas';
 
 /** What the records keep, by its type in FHIR. */
 interface Kept {
