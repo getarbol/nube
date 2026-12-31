@@ -47,7 +47,7 @@ Your own code is an object with `{ evaluate, search }`, such as one that reads a
 import { defineHandler, t } from '@arbol-ai/nube';
 
 import { Scope } from '#auth';
-import { Project, ProjectId } from '#lib/projects';
+import { Project, ProjectId } from '#lib/projects/schemas';
 
 export default defineHandler({
   description: 'Rename a project.',

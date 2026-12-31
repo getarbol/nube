@@ -20,8 +20,8 @@ Name a helper by what it returns or decides, so a reader never opens it to find 
 
 | Helper does                       | Name                                  | Not                                    |
 | --------------------------------- | ------------------------------------- | -------------------------------------- |
-| Lists a page of a resource        | `listNotes(db, organizationId, query)` | `readNotes`, `getNotes`, `fetchNotes`  |
-| Reads one item, or none           | `getNote(db, organizationId, noteId)` | `readNote`, `loadNote`, `noteData`     |
+| Lists a page of a resource        | `listNotes(context, query)`           | `readNotes`, `getNotes`, `fetchNotes`  |
+| Reads one item, or throws its 404 | `getNote(context, noteId)`            | `readNote`, `loadNote`, `noteData`     |
 | Decides a yes or no               | `canPublishNote(note, actor)`         | `checkNote`, `validateNote`            |
 | Calls a provider                  | `requestProviderReport(env, id)`      | `callApi`, `doRequest`, `readReport`   |
 | Checks a wire format              | `parseProviderReport(body)`           | `processReport`, `handleReport`        |
@@ -43,25 +43,25 @@ local to an unambiguous object. Use `noteId` across a boundary with several IDs.
 In a database module, each function says which rows it touches and what it answers:
 
 ```ts
-// lib/notes.ts
-/** The note of this organization with this id, or undefined. */
-export const getNote = async (db: Db, organizationId: string, noteId: string) => {
-  const row = await db.query.notes.findFirst({ where: { organizationId, id: noteId } });
+// lib/notes/notes.ts
+/** The note of this organization with this id. */
+export const getNote = async ({ auth, db, errors }: Context<'NOTE_NOT_FOUND'>, noteId: NoteId) => {
+  const row = await db.query.notes.findFirst({ where: { organizationId: auth.organizationId, id: noteId } });
   if (!row) {
-    return undefined;
+    throw errors.NOTE_NOT_FOUND();
   }
   return presentNote(row);
 };
 
-/** Archives the note of this organization with this id; answers it as the API shows it, or undefined. */
-export const archiveNote = async (db: Db, organizationId: string, noteId: string) => {
+/** Archives the note of this organization with this id, and answers it as the API shows it. */
+export const archiveNote = async ({ auth, db, errors }: Context<'NOTE_NOT_FOUND'>, noteId: NoteId) => {
   const [row] = await db
     .update(notes)
     .set({ archivedAt: sql`now()` })
-    .where(and(eq(notes.organizationId, organizationId), eq(notes.id, noteId)))
+    .where(and(eq(notes.organizationId, auth.organizationId), eq(notes.id, noteId)))
     .returning();
   if (!row) {
-    return undefined;
+    throw errors.NOTE_NOT_FOUND();
   }
   return presentNote(row);
 };
@@ -75,7 +75,7 @@ export const presentNote = (row: NoteRow): Note => {
 ```
 
 Not `readNote`, `updateNoteData` or `processNote`: a reader knows from `archiveNote` that it
-writes, from `getNote` that it may answer nothing, and from `presentNote` that it only projects.
+writes, from `NOTE_NOT_FOUND` that a note may be missing, and from `presentNote` that it only projects.
 `listNotes` with `listRange` and `listOf` is in [API conventions](conventions.md#lists).
 
 ## Keep it short and functional

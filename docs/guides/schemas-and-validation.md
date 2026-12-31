@@ -217,8 +217,7 @@ export const Note = t.Object(
 // routes/v1/notes/$noteId.get.ts
 input: { noteId: NoteId.schema, expand: Expand({ author: Scope.USERS_READ }) },
 output: Note,
-handler: ({ db, auth, input }) =>
-  getNote(db, auth.organizationId, input.noteId, { author: input.expand.includes('author') }),
+handler: ({ input, ...context }) => getNote(context, input.noteId, { author: input.expand.includes('author') }),
 ```
 
 | `GET /api/v1/notes/note_…` | `author` is                                               |

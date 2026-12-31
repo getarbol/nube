@@ -144,14 +144,15 @@ const gen = async ([kind, ...args]: readonly string[], { root, tool }: Flags): P
     const details = generateRoute(root, method, path, tool);
     const { http, mcp, client } = details.serves;
     const sentence = [
-      ...(details.resource
-        ? [`Wrote ${shown(details.resource)}: the id and the schema its routes and tools share.`]
-        : []),
+      ...details.library.map(
+        ({ file, names, isNew }) =>
+          `${isNew ? 'Wrote' : 'Added to'} ${shown(file)}: ${new Intl.ListFormat('en').format(names)}.`,
+      ),
       `Wrote ${shown(details.file)}. Its one contract serves:`,
       `  HTTP  ${http}`,
       mcp ? `  MCP   ${mcp}` : "  MCP   nothing yet: add mcp: 'tool_name' to publish it to agents",
       ...(client ? [`  App   ${client}, from #nube/client`] : []),
-      'Write its description, input and output first, then the handler.',
+      `Write its description, input and output first, then ${details.calls ?? 'the handler'}.`,
     ].join('\n');
     return { details, sentence };
   }

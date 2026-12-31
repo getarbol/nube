@@ -690,6 +690,31 @@ export const isHandlerDeclaration = (value: unknown): boolean =>
 export const isToolDeclaration = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && tools.has(value);
 
+/**
+ * What a function of `lib/` takes from the operation that calls it: all that its handler receives, less the
+ * input, and the errors it may throw. An operation that calls one and does not list its `errors` does not
+ * compile. A function that a Workflow or a cron calls too takes what it uses: `Pick<Context, 'env'>`.
+ *
+ * @example
+ *   // lib/notes/notes.ts
+ *   export const getNote = async ({ auth, db, errors }: Context<'NOTE_NOT_FOUND'>, noteId: string) => {
+ *     const note = await findNote(db, auth.organizationId, noteId);
+ *     if (!note) {
+ *       throw errors.NOTE_NOT_FOUND();
+ *     }
+ *     return note;
+ *   };
+ *
+ * @see [Divide by resource](https://github.com/getarbol/nube/blob/main/.agents/skills/nube/references/project.md#divide-by-resource)
+ */
+export type Context<Code extends ListedCode = never> = Omit<
+  HandlerArguments<RegisteredContext, TSchema, unknown>,
+  'input' | 'errors'
+> & {
+  /** The errors it may throw, by code: `throw errors.NOTE_NOT_FOUND()`. */
+  readonly errors: OperationErrors<Code>;
+};
+
 /** What preparing a call's context receives: the verified invocation and `errors`. */
 export type ContextArguments<E = RegisteredEnv> = Invocation<E> & {
   /** The errors that end the call instead of preparing its context: `throw errors.FORBIDDEN()`. */

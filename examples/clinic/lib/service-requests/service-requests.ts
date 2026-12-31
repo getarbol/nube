@@ -1,7 +1,7 @@
 import { sliceList } from '@arbol-ai/nube';
+import type { Context } from '@arbol-ai/nube';
 import { Loinc, referenceTo } from '@arbol-ai/nube/fhir';
 
-import type { Context } from '#lib/context';
 import { getPatient } from '#lib/patients/patients';
 
 import { ServiceRequestId } from './schemas';

@@ -1,6 +1,7 @@
 /**
  * `nube gen`: a new file for a route, a tool or a piece of Cloudflare's platform, which runs as it is and is
- * there to fill in. It never overwrites a file.
+ * there to fill in. It never overwrites a file: a resource that has its module of `lib/` gets more at its
+ * end.
  */
 import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -9,6 +10,7 @@ import { clientMethod, resourceMethod, routeName } from '../core/http/names';
 import type { HttpMethod } from '../core/http/names';
 import { operationPathParameters } from '../core/http/paths';
 import { isKebabCase } from '../core/internal/checks';
+import { extendModule, PRINT_WIDTH } from './module-text';
 import {
   checkProjectFolder,
   checkSchedule,
@@ -19,7 +21,8 @@ import {
   routePath,
   routeShape,
 } from './prepare/files';
-import { isUnderMember, PRINT_WIDTH, sketchRoute } from './route-sketch';
+import { isUnderMember, sketchRoute } from './route-sketch';
+import type { RouteSketch } from './route-sketch';
 
 /** The methods a route file may answer, by the suffix its name takes. */
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -107,6 +110,17 @@ const writeModule = (root: string, path: string, text: string): string => {
   return target;
 };
 
+/** Writes what a route calls in `lib/`: a new module, or one that is there with more at its end. */
+const writeLibrary = (root: string, library: RouteSketch['library']): void => {
+  for (const { path, text, isNew } of library) {
+    if (isNew) {
+      writeModule(root, path, text);
+    } else {
+      writeFileSync(join(root, path), text);
+    }
+  }
+};
+
 /** Where one route's contract is served: always over HTTP, and to agents and the web app when they apply. */
 interface RouteSurfaces {
   /** Its method and public path, `GET /api/v1/notes/{noteId}`. */
@@ -150,7 +164,8 @@ const checkUnclaimed = (root: string, method: string, path: string): void => {
 
 /**
  * Writes a route, `routes/<path>/index.<method>.ts` for a collection or `routes/<path>.<method>.ts` for one
- * member, and the first time the module of `lib/` its routes share. It is a tool too when `tool` names it.
+ * member, and what it calls in `lib/`: the schemas of its resource and the function that does the work. It is
+ * a tool too when `tool` names it.
  */
 export const generateRoute = (directory: string, method: string, path: string, tool?: string) => {
   const root = resolve(directory);
@@ -171,22 +186,24 @@ export const generateRoute = (directory: string, method: string, path: string, t
     existsSync(join(root, folder)) || !(segments.at(-1)?.startsWith('$') || isUnderMember(segments));
   const call = `${verb.toUpperCase()} ${API_BASE_PATH}${servedPath}`;
   const exposure = tool ? `${call}, also the MCP tool ${tool}` : call;
-  const { uses, lines, imports = [], library } = sketchRoute(root, segments, verb);
-  const text = [
-    `import { ${['defineHandler', ...uses].join(', ')} } from '@arbol-ai/nube';`,
+  const { lines, imports, library, calls } = sketchRoute(root, segments, verb, call);
+  for (const { path: module } of library) {
+    checkProjectFolder(root, join(root, module));
+  }
+  const text = extendModule(
     '',
-    ...imports.map(({ module, names }) => `import { ${names.join(', ')} } from '#lib/${module}';`),
-    ...(imports.length > 0 ? [''] : []),
-    ...jsDoc(`${exposure}: what it answers, in a few words.`),
-    'export default defineHandler({',
-    ...textField('  ', 'description', `Write one sentence that tells callers what ${call} does.`),
-    ...(tool ? [`  mcp: '${tool}',`] : []),
-    ...lines,
-    '});',
-    '',
-  ].join('\n');
+    [{ from: '@arbol-ai/nube', names: ['defineHandler'] }, ...imports],
+    [
+      ...jsDoc(`${exposure}: what it answers, in a few words.`),
+      'export default defineHandler({',
+      ...textField('  ', 'description', `Write one sentence that tells callers what ${call} does.`),
+      ...(tool ? [`  mcp: '${tool}',`] : []),
+      ...lines,
+      '});',
+    ],
+  );
   const file = writeModule(root, isFolder ? join(folder, `index.${verb}.ts`) : `${folder}.${verb}.ts`, text);
-  const resource = library && writeModule(root, join('lib', `${library.module}.ts`), library.text);
+  writeLibrary(root, library);
   const httpMethod = verb.toUpperCase() as HttpMethod;
   const serves: RouteSurfaces = {
     http: call,
@@ -197,7 +214,14 @@ export const generateRoute = (directory: string, method: string, path: string, t
         }
       : {}),
   };
-  return { file, ...(resource ? { resource } : {}), method: httpMethod, path: servedPath, serves };
+  return {
+    file,
+    library: library.map(({ path: module, names, isNew }) => ({ file: join(root, module), names, isNew })),
+    ...(calls ? { calls } : {}),
+    method: httpMethod,
+    path: servedPath,
+    serves,
+  };
 };
 
 /** Writes `mcp/tools/<name>.ts`, an MCP tool only agents call, named `<name>` in snake_case. */

@@ -219,22 +219,23 @@ The route is one line; the query lives in a named function beside the table.
 
 ```ts
 // routes/v1/notes/index.get.ts → GET /api/v1/notes
-import { defineHandler, List, ListQuery } from '@arbol-ai/nube';
+import { defineHandler, List } from '@arbol-ai/nube';
 
 import { Scope } from '#auth';
-import { listNotes, Note, NoteId } from '#lib/notes';
+import { listNotes } from '#lib/notes/notes';
+import { ListNotes, Note } from '#lib/notes/schemas';
 
 export default defineHandler({
   description: 'List the notes of the current organization, newest first.',
   permissions: [Scope.NOTES_READ],
   mcp: 'list_notes',
-  input: ListQuery(NoteId),
+  input: ListNotes, // ListQuery(NoteId)
   output: List(Note), // NoteList, named after Note
-  handler: ({ auth, db, input }) => listNotes(db, auth.organizationId, input),
+  handler: ({ input, ...context }) => listNotes(context, input),
 });
 ```
 
-`listNotes` in `lib/notes.ts` reads one page with `listRange` and `listOf`, as the
+`listNotes` in `lib/notes/notes.ts` reads one page with `listRange` and `listOf`, as the
 [database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof) shows in full:
 
 - `listRange(query)` answers the id bounds (`{ lt }`, `{ gt }`, both or none), the order, and
@@ -265,7 +266,7 @@ export const SearchNotes = SearchQuery(
 // routes/v1/notes/search.get.ts
 input: SearchNotes,
 output: SearchResult(Note), // { object: 'search_result', url, data, hasMore, nextPage, totalCount? }
-handler: ({ auth, db, input }) => searchNotes(db, auth.organizationId, input),
+handler: ({ input, ...context }) => searchNotes(context, input),
 ```
 
 - The schema of a field says what a query may ask of it: `SearchText` takes `~`, an instant `>`, `>=`, `<` and `<=`, a day or a number those and `:`, and
@@ -300,7 +301,8 @@ Field names are camelCase, the house standard, where Stripe uses snake_case.
 ```ts
 // routes/v1/notes/$noteId/archive.post.ts → POST /api/v1/notes/{noteId}/archive
 import { Scope } from '#auth';
-import { archiveNote, Note, NoteId } from '#lib/notes';
+import { archiveNote } from '#lib/notes/notes';
+import { Note, NoteId } from '#lib/notes/schemas';
 import { defineHandler } from '#nube/routes/v1/notes/$noteId';
 
 export default defineHandler({
@@ -310,16 +312,12 @@ export default defineHandler({
   input: { noteId: NoteId.schema },
   output: Note,
   errors: ['NOTE_ARCHIVED', 'NOTE_NOT_FOUND'],
-  async handler({ auth, note, db, errors }) {
+  handler({ note, ...context }) {
     if (note.archivedAt) {
-      throw errors.NOTE_ARCHIVED();
+      throw context.errors.NOTE_ARCHIVED();
     }
-    // Undefined when the note was deleted after the middleware loaded it.
-    const archived = await archiveNote(db, auth.organizationId, note.id);
-    if (!archived) {
-      throw errors.NOTE_NOT_FOUND();
-    }
-    return archived;
+    // It throws NOTE_NOT_FOUND when the note was deleted after the middleware loaded it.
+    return archiveNote(context, note.id);
   },
 });
 ```

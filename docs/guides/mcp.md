@@ -172,7 +172,7 @@ export default defineHandler({
   mcp: 'list_notes',
   input: ListQuery(NoteId, { q: t.Optional(t.String({ maxLength: 80, description: 'Text to find.' })) }),
   output: List(Note),
-  handler: ({ auth, db, input }) => listNotes(db, auth.organizationId, input),
+  handler: ({ input, ...context }) => listNotes(context, input),
 });
 ```
 

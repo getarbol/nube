@@ -1,13 +1,12 @@
+import type { Context } from '@arbol-ai/nube';
 import { guideIssues } from '@arbol-ai/nube/fhir';
 import { AmbulatoryRDA } from '@arbol-ai/nube/fhir/colombia';
-
-import type { Context } from '#lib/context';
 
 import { inventedEncounters } from './invented-encounters';
 
 /** An encounter with each record in its section, as the RDA is written of it. Yours reads your database. */
 export const getEncounterSummary = (
-  { auth, errors }: Pick<Context<'ENCOUNTER_NOT_FOUND'>, 'auth' | 'errors'>,
+  { auth, errors }: Context<'ENCOUNTER_NOT_FOUND'>,
   encounterId: string,
 ): AmbulatoryRDA => {
   const found = inventedEncounters.find(
@@ -41,7 +40,6 @@ export const getEncounterSummary = (
   };
 };
 
-export const listEncounterSummaryIssues = (
-  context: Parameters<typeof getEncounterSummary>[0],
-  encounterId: string,
-) => ({ issues: guideIssues(AmbulatoryRDA, getEncounterSummary(context, encounterId)) });
+export const listEncounterSummaryIssues = (context: Context<'ENCOUNTER_NOT_FOUND'>, encounterId: string) => ({
+  issues: guideIssues(AmbulatoryRDA, getEncounterSummary(context, encounterId)),
+});

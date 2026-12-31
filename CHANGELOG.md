@@ -35,8 +35,12 @@ together at one version. Dates are the dates of the release commits.
 
 ### A folder for each resource
 
-- `nube gen route` takes the id and the schema of a resource from its folder, `lib/notes/schemas.ts`, when it has one. It wrote a second `NoteId` in `lib/notes.ts`.
-- How to divide a resource is in [the agents' guide](.agents/skills/nube/references/project.md#divide-by-resource), and `examples/clinic` is divided so.
+- `nube gen route` writes a resource in a folder: its schemas in `lib/notes/schemas.ts`, a function for the operation in `lib/notes/notes.ts` and a route whose handler calls it. A later route adds
+  its own at the end of both, and changes nothing that is there. A resource that is one file, `lib/notes.ts`, stays one until you divide it.
+- The type `Context` is what a function of `lib/` takes from its route: the caller, the bindings, what `context.ts` prepares and the errors it may throw, `Context<'NOTE_NOT_FOUND'>`. A route that calls
+  it and does not declare that error does not compile.
+- New projects come with `lib/greetings/` divided so, and so is `examples/clinic`. See [Divide by resource](.agents/skills/nube/references/project.md#divide-by-resource).
+- The `tsconfig.json` of a new project adds `ESNext.Date`, which has the `toTemporalInstant()` that the guides use. In a project that you have, add it to `lib`.
 
 ## 4.3.0 - 2026-12-31
 

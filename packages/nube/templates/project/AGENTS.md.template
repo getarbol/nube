@@ -23,14 +23,14 @@ open the one your task names, below `.agents/skills/nube/`, before writing code.
 | --- | --- |
 | `routes/v1/notes/$noteId.get.ts` | `GET /api/v1/notes/{noteId}`: one contract and its handler. `mcp: 'get_note'` makes it an MCP tool too |
 | `routes/hooks/lab-results.post.ts` | `POST /hooks/lab-results`: outside a version, a function of the request that verifies its own caller |
-| `lib/` | The product's rules, schemas and queries, which routes, tools and jobs call |
+| `lib/notes/` | A folder for each resource: its schemas in `schemas.ts`, and in `notes.ts` a function for each operation, which its routes and tools call |
 | `auth.ts`, `errors.ts` | The scopes a route requires and the errors it may answer |
 | `nube.config.ts` | Origin, token issuer, bindings and environments: the only configuration |
 | `app/` | The web app, when there is one. It reads data through `#nube/client` alone, and `app/auth.tsx` signs people in |
 | `.nube/` | Generated. Read `.nube/operations/`; never edit it |
 
-`__EXEC__ nube gen` writes each piece as a file: a route's contract, with a handler that throws until you write it, and
-anything else running as it is. The file is the declaration: never add its trigger, export or binding to
+`__EXEC__ nube gen` writes each piece as a file: a route's contract, with a function in `lib/` that throws until you write
+it, and anything else running as it is. The file is the declaration: never add its trigger, export or binding to
 `nube.config.ts`.
 
 | To add | Run |

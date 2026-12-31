@@ -1,7 +1,6 @@
 import { sliceList } from '@arbol-ai/nube';
+import type { Context } from '@arbol-ai/nube';
 import { documentIdentifier, personName } from '@arbol-ai/nube/fhir';
-
-import type { Context } from '#lib/context';
 
 import { PatientId } from './schemas';
 import type { ClinicPatient, CreatePatient, ListPatients } from './schemas';

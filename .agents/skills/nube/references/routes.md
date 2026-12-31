@@ -19,12 +19,13 @@ and MCP tool `get_note`.
 ## One projection
 
 ```ts
-// lib/notes.ts
+// lib/notes/schemas.ts
 import { defineId, t } from '@arbol-ai/nube/schemas';
-import type { Static } from '@arbol-ai/nube/schemas';
+import type { Static, TypeId } from '@arbol-ai/nube/schemas';
 
 // note_01jfw8c3zqe5s9t0hbg2mz8x4k: the kind, then a time-ordered UUIDv7 in the TypeID format.
 export const NoteId = defineId('note');
+export type NoteId = TypeId<'note'>;
 export const Note = t.Object(
   {
     id: NoteId.schema,
@@ -35,6 +36,7 @@ export const Note = t.Object(
 );
 export type Note = Static<typeof Note>;
 export const CreateNote = t.Pick(Note, ['title']);
+export type CreateNote = Static<typeof CreateNote>;
 ```
 
 Use `t` from the root for Worker-only modules. Use the runtime-free schemas entry when a
@@ -83,7 +85,7 @@ export default defineContext(({ env }) => {
 `database` passes a request-local `pg.Pool` with `max: 1` to `drizzle({ client, relations })`.
 The first query opens the connection. Inside `db.transaction`, query through `tx` only.
 
-Keep single-use queries inside the handler. For several children sharing one parent, use
+Keep a single-use query in the function of its operation. For several children sharing one parent, use
 folder middleware. A private note lookup there will never slow down an unrelated collection
 or force a collection route to provide an item ID.
 
@@ -91,7 +93,7 @@ or force a collection route to provide an item ID.
 // routes/v1/notes/$noteId/_middleware.ts
 import { defineMiddleware } from '@arbol-ai/nube';
 
-import type { Note } from '#lib/notes';
+import type { Note } from '#lib/notes/schemas';
 
 export default defineMiddleware({
   errors: ['NOTE_NOT_FOUND'],
@@ -121,7 +123,7 @@ Nothing logs the failure then, so report it with `reportUnexpected`. One that ca
 ```ts
 // routes/v1/notes/$noteId/index.get.ts
 import { Scope } from '#auth';
-import { Note, NoteId } from '#lib/notes';
+import { Note, NoteId } from '#lib/notes/schemas';
 import { defineHandler } from '#nube/routes/v1/notes/$noteId';
 
 export default defineHandler({

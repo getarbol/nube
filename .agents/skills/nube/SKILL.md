@@ -45,11 +45,12 @@ and tools with their files, and
 
 - **Developer First.** A maintainer should be able to find the route, infer its input, read the
   policy and run a fast local check without guessing where a second implementation lives.
-  Start with a direct call in the handler. Extract a function when it names a useful decision.
+  A handler calls [the function of its operation](references/project.md#divide-by-resource), in the folder of its resource.
+  Extract another when it names a useful decision.
 - **Agent First.** Start with the task an agent should finish. MCP is its primary interface.
   Design discovery, permissions, consent, effects and recovery alongside every public operation.
 - **API First.** One typed contract powers HTTP, MCP and the app. Write it first with
-  `vp exec nube gen route`, then the handler, then the page or tool. The owning service makes
+  `vp exec nube gen route`, then the function it calls, then the page or tool. The owning service makes
   every authorization decision. Keep billing, retries and resource checks consistent. See
   [API first](https://github.com/getarbol/nube/blob/main/docs/guides/api-first.md).
 - **One design system per interface.** Keep the Worker free of UI dependencies when it serves

@@ -16,19 +16,21 @@ Nube serves that contract to everyone who needs it. Nobody writes a second schem
 vp exec nube gen route get '/v1/notes/$noteId' --tool get_note
 ```
 
-The command writes the route, and `lib/notes.ts` with the resource's id and schema when no route has yet. It says where
-the contract is served:
+The command writes the route and what it calls: the resource's schemas and a function for the operation, in the folder that
+[every resource has in `lib/`](../../.agents/skills/nube/references/project.md#divide-by-resource). The next route of the
+resource adds to those two files, and what you wrote there stays as it is. It says where the contract is served:
 
 ```text
-Wrote lib/notes.ts: the id and the schema its routes and tools share.
+Wrote lib/notes/schemas.ts: NoteId and Note.
+Wrote lib/notes/notes.ts: getNote.
 Wrote routes/v1/notes/$noteId.get.ts. Its one contract serves:
   HTTP  GET /api/v1/notes/{noteId}
   MCP   get_note
   App   api.notes.get({ noteId }), from #nube/client
-Write its description, input and output first, then the handler.
+Write its description, input and output first, then getNote.
 ```
 
-Fill the contract in before the handler, in the order a reader asks: what it does, who may call it, what it
+Fill the contract in before the function, in the order a reader asks: what it does, who may call it, what it
 takes, what it answers and how it fails.
 
 ```ts
@@ -36,7 +38,8 @@ takes, what it answers and how it fails.
 import { defineHandler } from '@arbol-ai/nube';
 
 import { Scope } from '#auth';
-import { findNote, Note, NoteId } from '#lib/notes';
+import { getNote } from '#lib/notes/notes';
+import { Note, NoteId } from '#lib/notes/schemas';
 
 export default defineHandler({
   description: 'Read one note of the organization.',
@@ -46,18 +49,33 @@ export default defineHandler({
   input: { noteId: NoteId.schema },
   output: Note,
   errors: ['NOTE_NOT_FOUND'],
-  async handler({ input, auth, errors }) {
-    const note = await findNote(auth.organizationId, input.noteId);
-    if (!note) {
-      throw errors.NOTE_NOT_FOUND();
-    }
-    return note;
-  },
+  handler: ({ input, ...context }) => getNote(context, input.noteId),
 });
 ```
 
+The function has the work, and throws its own errors:
+
+```ts
+// lib/notes/notes.ts
+import type { Context } from '@arbol-ai/nube';
+
+import type { Note, NoteId } from './schemas';
+
+/** A note of the organization. */
+export const getNote = async (
+  { auth, env, errors }: Context<'NOTE_NOT_FOUND'>,
+  noteId: NoteId,
+): Promise<Note> => {
+  const note = await env.NOTES.get<Note>(`${auth.organizationId}:${noteId}`, 'json');
+  if (!note) {
+    throw errors.NOTE_NOT_FOUND();
+  }
+  return note;
+};
+```
+
 The scope is named in [`auth.ts`](scopes.md), the error in `errors.ts`, and the resource's
-[schema and id](ids.md) in `lib/notes.ts`, which the list, create and update routes share. The path sets the
+[schema and id](ids.md) in `lib/notes/schemas.ts`, which the list, create and update routes share. The path sets the
 operation's name. Follow the [API conventions](../../.agents/skills/nube/references/conventions.md) for paths,
 pagination and status codes.
 
@@ -72,7 +90,7 @@ vp dev
 ```
 
 `nube check` refuses a contract nobody could use well, such as a field with no description, and names the file. The type
-check refuses a handler that answers a field `output` does not declare or throws an error `errors` does not list. Then
+check refuses a handler that answers a field `output` does not declare or calls a function whose error `errors` does not list. Then
 call it with the development token of `.dev.vars`:
 
 ```sh

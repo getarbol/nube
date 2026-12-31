@@ -10,7 +10,7 @@ specified, commands work in the current directory. Pass `--json` for machine-rea
 | `bun create nube apps/laboratory`                  | Inside a workspace, add an app to it                                                                    |
 | `bun create nube acme --no-monorepo`               | Create one project on its own; `--no-web` and `--no-mcp` leave those out                                |
 | `nube init <dir> [--package-manager pnpm]`         | The same with the installed version, for `bun` unless you say `pnpm` or `npm`                           |
-| `nube gen route get '/v1/notes/$noteId'`           | Write a route and, the first time, `lib/notes.ts`; `--tool get_note` makes it an MCP tool too           |
+| `nube gen route get '/v1/notes/$noteId'`           | Write a route and the function it calls, in `lib/notes/`; `--tool get_note` makes it an MCP tool too    |
 | `nube gen tool find-notes`                         | Write a tool only agents call                                                                           |
 | `nube gen cron nightly-report '0 7 * * *'`         | Write a cron, on its schedule in UTC                                                                    |
 | `nube gen queue reminders`                         | Write a queue's consumer, sent to with `env.REMINDERS`                                                  |
@@ -31,8 +31,9 @@ specified, commands work in the current directory. Pass `--json` for machine-rea
 Every `nube gen` takes `--root <dir>`, never overwrites a file, writes one that builds as it is and says how to use it. A
 route on a collection or on one of its members follows the
 [API conventions](../../.agents/skills/nube/references/conventions.md): a page of a list, a 201, a delete, or an action
-that answers the resource. Its handler throws until you write it, so nothing reads as done. The first one writes `lib/notes.ts`, the id and the schema the others import. Add a field to
-that schema, and the type check names each handler that does not answer it yet.
+that answers the resource. The first one writes [the resource's folder](../../.agents/skills/nube/references/project.md#divide-by-resource): `lib/notes/schemas.ts`,
+with its id and schemas, and `lib/notes/notes.ts`, with a function for the operation, which throws until you write it, so nothing reads as done. Each later route adds what it needs at the end of
+those two, and nothing that is there changes. A resource that is one file, `lib/notes.ts`, stays one. Add a field to the schema, and the type check names each function that does not answer it yet.
 
 `permissions` in `check --json` is the number of scopes the operations require. A refusal is one sentence that starts
 with the file it is about, `routes/v1/notes/$noteId.get.ts: describe input.noteId.`; set `NUBE_DEBUG=1` to print its

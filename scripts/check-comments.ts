@@ -35,14 +35,16 @@ const ambient = new Set([
     ),
   ].map(([, name]) => name),
 ]);
-/** The file that declares each name the package exports. */
-const declared = new Map(
+/** The names the package exports with a keyword, each with the file that declares it. */
+const exportsBy = (keyword: string, isType: boolean) =>
   sources.flatMap(({ file, code }) =>
-    [...code.matchAll(/^export (?:const|function) (\w+)/gmv)].map(
-      ([, name = '']) => [name, file.replaceAll(/^packages\/nube\/|\.tsx?$/gv, '')] as const,
-    ),
-  ),
-);
+    [...code.matchAll(new RegExp(`^export (?:${keyword}) (\\w+)`, 'gmv'))].map(([, name = '']) => {
+      const module = file.replaceAll(/^packages\/nube\/|\.tsx?$/gv, '');
+      return [name, { module, isType }] as const;
+    }),
+  );
+/** The file that declares each name the package exports. A schema and its type share one: the schema is both. */
+const declared = new Map([...exportsBy('type|interface', true), ...exportsBy('const|function', false)]);
 
 /** An example as a module: it imports what it takes from the package, as the reader's own file does. */
 const moduleOf = (example: string): string => {
@@ -53,7 +55,10 @@ const moduleOf = (example: string): string => {
       .match(/(?<![.\w'$])\w+(?![\w:'])/gv)
       ?.filter((name) => declared.has(name) && !ambient.has(name) && !own.has(name)),
   );
-  const imports = [...imported].map((name) => `import { ${name} } from '../../../${declared.get(name)}';`);
+  const imports = [...imported].map((name) => {
+    const { module, isType } = declared.get(name) ?? {};
+    return `import ${isType ? 'type ' : ''}{ ${name} } from '../../../${module}';`;
+  });
   return `${[...imports, text].join('\n')}\nexport {};\n`;
 };
 

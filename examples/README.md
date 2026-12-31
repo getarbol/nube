@@ -43,8 +43,8 @@ The clinic has a folder of `lib/` for each resource, and a file of `routes/` for
 | `routes/v1/patients/index.post.ts` | What the operation takes, answers and refuses, and who may call it. Its handler calls that function              |
 
 One name goes all the way: `POST /v1/patients` is `patients.create` in the OpenAPI document, it takes `CreatePatient`, and
-`createPatient` does it. A function throws its own errors, and a route that does not declare them does not compile: see
-[`lib/context.ts`](clinic/lib/context.ts).
+`createPatient` does it. A function takes Nube's `Context` and throws its own errors, and a route that does not declare
+them does not compile. `nube gen route` divides a new resource the same way.
 
 ## Read an encounter as Colombia asks for it
 

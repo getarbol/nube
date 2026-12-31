@@ -31,6 +31,7 @@ export {
 export { OperationError } from './core/errors/operation-error';
 export type {
   AuthOptions,
+  Context,
   ContextArguments,
   ContextDeclaration,
   DomainCode,

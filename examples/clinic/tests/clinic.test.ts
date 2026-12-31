@@ -140,7 +140,9 @@ it("says what Luis's lacks, before and when it is asked for", async () => {
 });
 
 it('shows no encounter to another organization', () => {
-  const errors = { ENCOUNTER_NOT_FOUND: () => new Error('none') } as never;
-  const auth = { organizationId: 'org_another' };
-  expect(() => getEncounterSummary({ auth, errors }, 'encounter-01jgfjjz00e008000000000001')).toThrow('none');
+  const context = {
+    auth: { organizationId: 'org_another' },
+    errors: { ENCOUNTER_NOT_FOUND: () => new Error('none') },
+  } as never;
+  expect(() => getEncounterSummary(context, 'encounter-01jgfjjz00e008000000000001')).toThrow('none');
 });

@@ -81,6 +81,16 @@ export const exportsConst = (root: string, file: string, name: string): boolean 
       ),
   );
 
+/** Whether a module exports a type named `name`, such as the `Note` beside the schema `Note`. */
+export const exportsType = (root: string, file: string, name: string): boolean =>
+  readProjectModule(root, file, 'route').program.body.some(
+    (node) =>
+      node.type === 'ExportNamedDeclaration' &&
+      (node.declaration?.type === 'TSTypeAliasDeclaration' ||
+        node.declaration?.type === 'TSInterfaceDeclaration') &&
+      node.declaration.id.name === name,
+  );
+
 /** Whether a module has a default export, its own or one it passes on, such as the `defineAuth` of `auth.ts`. */
 export const exportsDefault = (root: string, file: string): boolean =>
   readProjectModule(root, file, 'config').program.body.some(

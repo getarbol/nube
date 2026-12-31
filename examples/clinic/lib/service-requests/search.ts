@@ -1,7 +1,5 @@
 import { instantBounds, isInBounds, searchOf, searchRange } from '@arbol-ai/nube';
-import type { SearchCondition, SearchConditions } from '@arbol-ai/nube';
-
-import type { Context } from '#lib/context';
+import type { Context, SearchCondition, SearchConditions } from '@arbol-ai/nube';
 
 import type { LabRequest, LabRequestFields, SearchLabRequests } from './schemas';
 

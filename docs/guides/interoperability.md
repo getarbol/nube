@@ -51,9 +51,8 @@ The fields are FHIR's own, those of [`Composition`](https://hl7.org/fhir/R4/comp
 
 ```ts
 // lib/encounters/encounters.ts
+import type { Context } from '@arbol-ai/nube';
 import type { AmbulatoryRDA } from '@arbol-ai/nube/fhir/colombia';
-
-import type { Context } from '#lib/context';
 
 export const getEncounterSummary = async ({ auth }: Context, encounterId: string): Promise<AmbulatoryRDA> => {
   // … read the encounter of auth.organizationId from your database

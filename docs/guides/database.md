@@ -153,12 +153,11 @@ Each query has [a span in the trace](observability.md#queries), with its time an
 ## List with `listRange` and `listOf`
 
 ```ts
-// lib/notes.ts
-import { defineId, listOf, listRange, t, Timestamp } from '@arbol-ai/nube';
-import type { List, ListQuery, Static, TypeId } from '@arbol-ai/nube';
+// lib/notes/schemas.ts
+import { defineId, ListQuery, t, Timestamp } from '@arbol-ai/nube';
+import type { Static, TypeId } from '@arbol-ai/nube';
 import { createSelectSchema } from 'drizzle-orm/typebox';
 
-import type { Db } from '#database';
 import { notes } from '#database/schema';
 
 /** A note's id: `note_` and 26 characters. */
@@ -186,8 +185,23 @@ export type Note = Static<typeof Note>;
 export const CreateNote = t.Object({ title: NoteColumns.properties.title }, { $id: 'CreateNote' });
 export type CreateNote = Static<typeof CreateNote>;
 
+/** What a page of notes is asked by. */
+export const ListNotes = ListQuery(NoteId);
+export type ListNotes = Static<typeof ListNotes>;
+```
+
+```ts
+// lib/notes/notes.ts
+import { listOf, listRange } from '@arbol-ai/nube';
+import type { Context, List } from '@arbol-ai/nube';
+
+import { notes } from '#database/schema';
+
+import { NoteId } from './schemas';
+import type { CreateNote, ListNotes, Note } from './schemas';
+
 /** The note a row stores. */
-const presentNote = (row: Pick<typeof notes.$inferSelect, 'id' | 'title' | 'createdAt'>): Note => {
+export const presentNote = (row: Pick<typeof notes.$inferSelect, 'id' | 'title' | 'createdAt'>): Note => {
   const note: Note = {
     id: row.id,
     object: 'note',
@@ -198,15 +212,11 @@ const presentNote = (row: Pick<typeof notes.$inferSelect, 'id' | 'title' | 'crea
 };
 
 /** One page of the organization's notes, newest first. */
-export const listNotes = async (
-  db: Db,
-  organizationId: string,
-  query: ListQuery<NoteId>,
-): Promise<List<Note>> => {
+export const listNotes = async ({ auth, db }: Context, query: ListNotes): Promise<List<Note>> => {
   const range = listRange(query);
   const rows = await db.query.notes.findMany({
     columns: { id: true, title: true, createdAt: true },
-    where: { organizationId, id: range.id },
+    where: { organizationId: auth.organizationId, id: range.id },
     orderBy: { id: range.order },
     limit: range.limit,
   });
@@ -216,21 +226,24 @@ export const listNotes = async (
 
 ```ts
 // routes/v1/notes/index.get.ts → GET /api/v1/notes
-import { defineHandler, List, ListQuery } from '@arbol-ai/nube';
+import { defineHandler, List } from '@arbol-ai/nube';
 
 import { Scope } from '#auth';
-import { listNotes, Note, NoteId } from '#lib/notes';
+import { listNotes } from '#lib/notes/notes';
+import { ListNotes, Note } from '#lib/notes/schemas';
 
 export default defineHandler({
   description: 'List the notes of the current organization, newest first.',
   permissions: [Scope.NOTES_READ],
   openapi: true,
   mcp: 'list_notes',
-  input: ListQuery(NoteId),
+  input: ListNotes,
   output: List(Note),
-  handler: ({ auth, db, input }) => listNotes(db, auth.organizationId, input),
+  handler: ({ input, ...context }) => listNotes(context, input),
 });
 ```
+
+`Context` has what `context.ts` prepares, so `db` reaches the function with the caller's organization and the errors.
 
 `drizzle-orm/typebox`, Drizzle's own TypeBox integration, derives a column's schema from the table:
 `title` gets `maxLength: 200` from its `varchar`. Refine what the table cannot say: a description on every
@@ -280,7 +293,7 @@ Conditions are joined with `AND` or with `OR`, never both, and a `-` before one 
 A handler never receives the text, so none of it becomes SQL. Each condition is typed by its field:
 
 ```ts
-// lib/note-search.ts
+// lib/notes/search.ts
 import {
   Expand,
   instantBounds,
@@ -290,18 +303,20 @@ import {
   searchRange,
   SearchText,
 } from '@arbol-ai/nube';
-import type { SearchCondition, SearchResult, Static } from '@arbol-ai/nube';
+import type { Context, SearchCondition, SearchResult, Static } from '@arbol-ai/nube';
 import { and, desc, eq, gt, gte, ilike, inArray, lt, lte, not, or } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 
-import type { Db } from '#database';
 import { notes } from '#database/schema';
-import { NoteStatus, presentNote } from '#lib/notes';
-import type { Note, NoteId } from '#lib/notes';
+
+import { presentNote } from './notes';
+import { NoteStatus } from './schemas';
+import type { Note, NoteId } from './schemas';
 
 /** What a search of notes may ask of, each with the schema of its value. */
 const NoteFields = { status: NoteStatus, createdAt: Moment, text: SearchText };
 export const SearchNotes = SearchQuery(NoteFields, { expand: Expand({ totalCount: false }) });
+export type SearchNotes = Static<typeof SearchNotes>;
 
 const COMPARE = { gt, gte, lt, lte };
 /** The words of a caller as `ILIKE` finds them, where `%` and `_` are themselves. */
@@ -328,18 +343,17 @@ const conditionSql = (condition: SearchCondition<typeof NoteFields>, timeZone: s
 };
 
 /** One page of the notes a search finds, newest first. */
-export const searchNotes = async (
-  db: Db,
-  { organizationId, timeZone }: { organizationId: string; timeZone: string },
-  input: Static<typeof SearchNotes>,
-): Promise<SearchResult<Note>> => {
+export const searchNotes = async ({ auth, db }: Context, input: SearchNotes): Promise<SearchResult<Note>> => {
   const { match, conditions } = input.query;
   const asked = conditions.map((condition) => {
-    const met = conditionSql(condition, timeZone);
+    const met = conditionSql(condition, 'America/Bogota');
     return condition.negated && met ? not(met) : met;
   });
   // The organization is outside of what the caller wrote, so no `OR` of theirs reaches another one.
-  const found = and(eq(notes.organizationId, organizationId), match === 'any' ? or(...asked) : and(...asked));
+  const found = and(
+    eq(notes.organizationId, auth.organizationId),
+    match === 'any' ? or(...asked) : and(...asked),
+  );
   const { after, limit } = searchRange(input);
   const rows = await db
     .select()
@@ -357,8 +371,8 @@ export const searchNotes = async (
 import { defineHandler, SearchResult } from '@arbol-ai/nube';
 
 import { Scope } from '#auth';
-import { SearchNotes, searchNotes } from '#lib/note-search';
-import { Note } from '#lib/notes';
+import { Note } from '#lib/notes/schemas';
+import { SearchNotes, searchNotes } from '#lib/notes/search';
 
 export default defineHandler({
   description: 'Search the notes of the current organization, newest first.',
@@ -368,8 +382,7 @@ export default defineHandler({
   mcp: 'search_notes',
   input: SearchNotes,
   output: SearchResult(Note),
-  handler: ({ auth, db, input }) =>
-    searchNotes(db, { organizationId: auth.organizationId, timeZone: 'America/Bogota' }, input),
+  handler: ({ input, ...context }) => searchNotes(context, input),
 });
 ```
 
@@ -388,13 +401,13 @@ Drizzle's own `db.transaction` runs its callback between `BEGIN` and `COMMIT`, a
 callback throws or calls `tx.rollback()`:
 
 ```ts
-// lib/notes.ts
+// lib/notes/notes.ts
 /** Stores a new note of the organization, in one transaction, and answers it. */
-export const createNote = async (db: Db, organizationId: string, input: CreateNote): Promise<Note> => {
+export const createNote = async ({ auth, db }: Context, { title }: CreateNote): Promise<Note> => {
   const row = await db.transaction(async (tx) => {
     const [created] = await tx
       .insert(notes)
-      .values({ organizationId, id: NoteId.create(), title: input.title })
+      .values({ organizationId: auth.organizationId, id: NoteId.create(), title })
       .returning();
     if (!created) {
       throw new TypeError('The insert answered no row.');
