@@ -1,6 +1,6 @@
 /**
- * Access to one resource, such as editing a project, which a token's scopes cannot say: a subject, an action and a
- * resource answer a decision.
+ * Access to one resource, such as editing a project, which a token's scopes cannot say: a subject, an action
+ * and a resource answer a decision.
  */
 import type { RegisteredEnv } from '../application/handler';
 import { isRecord, refuse, refuseUnknownFields } from '../internal/checks';
@@ -16,8 +16,9 @@ export interface AccessResource {
   readonly parent?: string | readonly string[];
 }
 /**
- * The resource types a project names, each with the actions it takes: `{ project: ['read', 'edit'] }`, or the object form
- * for one whose access the project also writes: `{ project: { parent: 'workspace', actions: ['read'], roles: ['viewer'] } }`.
+ * The resource types a project names, each with the actions it takes: `{ project: ['read', 'edit'] }`, or the
+ * object form for one whose access the project also writes: `{ project: { parent: 'workspace', actions:
+ * ['read'], roles: ['viewer'] } }`.
  */
 export type AccessResources = Readonly<Record<string, readonly string[] | AccessResource>>;
 /** The resources `policy.ts` names, or any when the project has none registered. */
@@ -75,13 +76,19 @@ export interface PolicyConfig<
   E = RegisteredEnv,
   P extends PolicyProvider<E> = PolicyProvider<E>,
 > {
-  /** The types access is decided on one by one, each with its actions: a rule or a question about any other does not compile. */
+  /**
+   * The types access is decided on one by one, each with its actions: a rule or a question about any other
+   * does not compile.
+   */
   resources: R;
   /** Who decides: `workosPolicy`, `auth0Policy` or an object of your own with `evaluate`. */
   provider: P;
 }
 
-/** A resource type, an action or a role: a letter or digit, then up to 63 letters, digits, `_`, `.`, `:` or `-`. */
+/**
+ * A resource type, an action or a role: a letter or digit, then up to 63 letters, digits, `_`, `.`, `:` or
+ * `-`.
+ */
 const NAME = /^[A-Za-z0-9][\w.:-]{0,63}$/;
 /** Whether a value lists names, each once. */
 const areNames = (names: unknown): names is readonly string[] =>
@@ -95,7 +102,10 @@ export const statedOf = (resources: AccessResources, type: string): AccessResour
   const resource = Object.hasOwn(resources, type) ? resources[type] : undefined;
   return resource && ('actions' in resource ? resource : { actions: resource });
 };
-/** The types one may be in, `organization` among them for one directly in it. The short form does not say, so it has none. */
+/**
+ * The types one may be in, `organization` among them for one directly in it. The short form does not say, so
+ * it has none.
+ */
 export const parentsOf = (resources: AccessResources, type: string): readonly string[] =>
   Array.isArray(resources[type]) ? [] : [statedOf(resources, type)?.parent ?? 'organization'].flat();
 
@@ -105,7 +115,7 @@ const checkResource = (type: string, resource: unknown, resources: object): void
   const { actions, roles, parent }: Record<string, unknown> = isShort ? { actions: resource } : resource;
   refuse(
     !NAME.test(type) || !areNames(actions),
-    `policy.ts: ${type} lists each of its actions once, such as project: ['read', 'edit'].`
+    `policy.ts: ${type} lists each of its actions once, such as project: ['read', 'edit'].`,
   );
   if (isShort) {
     return;
@@ -113,30 +123,31 @@ const checkResource = (type: string, resource: unknown, resources: object): void
   refuseUnknownFields(`policy.ts: ${type}`, resource, ['parent', 'actions', 'roles']);
   refuse(
     type === 'organization',
-    "policy.ts: organization is the caller's own, which nobody registers. List its actions alone, such as organization: ['invite']."
+    "policy.ts: organization is the caller's own, which nobody registers. List its actions alone, such as organization: ['invite'].",
   );
   refuse(
     roles !== undefined && !areNames(roles),
-    `policy.ts: ${type} lists each of its roles once, such as roles: ['project-editor', 'project-viewer'].`
+    `policy.ts: ${type} lists each of its roles once, such as roles: ['project-editor', 'project-viewer'].`,
   );
   const parents = typeof parent === 'string' ? [parent] : (parent ?? ['organization']);
   refuse(
     !areNames(parents) || !parents.every((name) => name === 'organization' || Object.hasOwn(resources, name)),
-    `policy.ts: the parent of ${type} is a type that resources names, or 'organization', not ${JSON.stringify(parent)}.`
+    `policy.ts: the parent of ${type} is a type that resources names, or 'organization', not ${JSON.stringify(parent)}.`,
   );
 };
 
 /**
- * Declares, as `policy.ts`'s default export, the resources whose access is decided one by one, the actions each
- * takes, and who decides.
+ * Declares, as `policy.ts`'s default export, the resources whose access is decided one by one, the actions
+ * each takes, and who decides.
  *
  * @example
- * ```ts
- * export default definePolicy({
- *   resources: { project: ['read', 'edit'] },
- *   provider: workosPolicy((env) => ({ apiKey: env.WORKOS_API_KEY })),
- * });
- * ```
+ *   ```ts
+ *   export default definePolicy({
+ *     resources: { project: ['read', 'edit'] },
+ *     provider: workosPolicy((env) => ({ apiKey: env.WORKOS_API_KEY })),
+ *   });
+ *   ```;
+ *
  * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md)
  */
 export const definePolicy = <
@@ -144,7 +155,7 @@ export const definePolicy = <
   E = RegisteredEnv,
   P extends PolicyProvider<E> = PolicyProvider<E>,
 >(
-  policy: PolicyConfig<R, E, P>
+  policy: PolicyConfig<R, E, P>,
 ): PolicyConfig<R, E, P> => {
   refuse(typeof policy !== 'object' || policy === null, 'definePolicy takes { resources, provider }.');
   refuseUnknownFields('policy.ts', policy, ['resources', 'provider']);
@@ -155,7 +166,7 @@ export const definePolicy = <
   }
   refuse(
     typeof policy.provider?.evaluate !== 'function',
-    'policy.ts: provider says who decides: workosPolicy, auth0Policy or an object with evaluate.'
+    'policy.ts: provider says who decides: workosPolicy, auth0Policy or an object with evaluate.',
   );
   return Object.freeze(policy);
 };

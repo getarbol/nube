@@ -1,6 +1,6 @@
 /**
- * What a handler says of access: that a resource exists, where it is and who has a role on it. `accessOf` is what a handler
- * holds as `access`; a provider that only takes notes stands in for the policy service.
+ * What a handler says of access: that a resource exists, where it is and who has a role on it. `accessOf` is
+ * what a handler holds as `access`; a provider that only takes notes stands in for the policy service.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
@@ -115,7 +115,7 @@ it('asks again whatever it had asked before a write, done or not', async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   provider.evaluate.mockImplementation(() => Promise.resolve(true));
   provider.grant.mockImplementationOnce(() =>
-    Promise.reject(new Error('no answer, which may have been done'))
+    Promise.reject(new Error('no answer, which may have been done')),
   );
   const granted = handler.grant('project', known.project(1), { user: 'user_ana', role: 'project-editor' });
   await expect(granted).rejects.toThrow('was not answered');
@@ -139,7 +139,7 @@ it('writes six at a time, however many it is told at once, and one that fails ho
   const said = asked();
   const people = Array.from({ length: 20 }, (_, index) => `user_${index}`);
   const shares = await Promise.allSettled(
-    people.map((user) => said.grant('project', known.project(1), { user, role: 'project-viewer' }))
+    people.map((user) => said.grant('project', known.project(1), { user, role: 'project-viewer' })),
   );
   expect(most).toBe(6);
   expect(people.filter((_, index) => shares[index]?.status === 'rejected')).toEqual(['user_3']);
@@ -150,7 +150,7 @@ it('fails the call when a write has no answer, in a log that names no id', async
   const failures = [
     () =>
       provider.grant.mockImplementationOnce(() =>
-        Promise.reject(new Error(`user_luis of ${known.project(1)}`))
+        Promise.reject(new Error(`user_luis of ${known.project(1)}`)),
       ),
     () => provider.grant.mockResolvedValueOnce(undefined as never),
   ];
@@ -242,7 +242,7 @@ it('answers INVALID_INPUT for someone who is not of the organization, over HTTP 
         method: 'PUT',
         path: '/v1/projects/{projectId}/people/{userId}',
         name: 'shareProject',
-      })
+      }),
     )
     .build();
   const dispatch = createTestHandler(app, {
@@ -254,7 +254,7 @@ it('answers INVALID_INPUT for someone who is not of the organization, over HTTP 
       method: 'PUT',
       headers: { authorization: 'Bearer token' },
     }),
-    {}
+    {},
   );
   expect(response.status).toBe(400);
   expect(await response.json()).toMatchObject({

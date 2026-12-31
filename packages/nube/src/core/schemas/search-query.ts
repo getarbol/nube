@@ -1,6 +1,6 @@
 /**
- * The language of a search: `status:'open' AND createdAt>='2026-01-31'`. It reads a text into conditions, each checked by
- * the schema of its field, so a handler never sees the text and no text becomes SQL.
+ * The language of a search: `status:'open' AND createdAt>='2026-01-31'`. It reads a text into conditions,
+ * each checked by the schema of its field, so a handler never sees the text and no text becomes SQL.
  */
 import { Type } from 'typebox';
 import type { StaticDecode, TRecord, TSchema, TString } from 'typebox';
@@ -11,7 +11,10 @@ import type { Day, Timestamp } from './dates';
 import { admitsValue } from './typebox';
 import { decodeInput } from './validation';
 
-/** What a search field that finds words inside a text takes, by `~`: 3 characters at least. It names no text of its own. */
+/**
+ * What a search field that finds words inside a text takes, by `~`: 3 characters at least. It names no text
+ * of its own.
+ */
 export const SearchText = Type.String({ $id: 'SearchText', minLength: 3, maxLength: 200 }) as TString & {
   /** What tells it from any other text. */
   readonly $id: 'SearchText';
@@ -58,7 +61,10 @@ type ConditionOf<Field extends string, S extends TSchema> = S extends { $id: 'Se
   : S extends TRecord<string, infer Held>
     ? KeyCondition<Field, StaticDecode<Held>>
     : ConditionOn<Field, StaticDecode<S>>;
-/** The conditions of a field that holds this value: an instant is only compared, and a day or a number is also equal. */
+/**
+ * The conditions of a field that holds this value: an instant is only compared, and a day or a number is also
+ * equal.
+ */
 type ConditionOn<Field extends string, Held> = [Timestamp] extends [Held]
   ? ComparedCondition<Field, Exclude<Held, null>>
   : Exclude<Held, null> extends Day | number
@@ -126,7 +132,7 @@ const typesOf = (schema: TSchema): Set<unknown> =>
       const listed = listedValues(member).map((listing) => typeof listing);
       const { type } = member as { type?: unknown };
       return listed.length ? listed : [type === 'integer' ? 'number' : type];
-    })
+    }),
   );
 
 /** The operators a value takes, by its schema. */
@@ -152,11 +158,11 @@ export const searchField = (name: string, schema: TSchema): SearchField => {
   const [type] = types;
   refuse(
     !/^[A-Za-z]\w*$/u.test(name),
-    `SearchQuery: "${name}" is no name a query can write. Use letters, digits and underscores, the first a letter.`
+    `SearchQuery: "${name}" is no name a query can write. Use letters, digits and underscores, the first a letter.`,
   );
   refuse(
     types.size !== 1 || !['string', 'number', 'boolean'].includes(String(type)),
-    `SearchQuery: "${name}" holds no single kind of value. Give it the schema of one value, such as NoteStatus, Day, t.Integer() or SearchText, or Metadata for a map.`
+    `SearchQuery: "${name}" holds no single kind of value. Give it the schema of one value, such as NoteStatus, Day, t.Integer() or SearchText, or Metadata for a map.`,
   );
   return {
     operators: held ? [':'] : operatorsOf(searched, types),
@@ -164,7 +170,7 @@ export const searchField = (name: string, schema: TSchema): SearchField => {
     nullable: members.length < ((holds as { anyOf?: unknown[] }).anyOf?.length ?? 0),
     several: members.every(
       (member) =>
-        listedValues(member).length > 0 || typeof (member as { pattern?: unknown }).pattern === 'string'
+        listedValues(member).length > 0 || typeof (member as { pattern?: unknown }).pattern === 'string',
     ),
     keys: held?.[0],
     bare: type !== 'string',
@@ -172,8 +178,8 @@ export const searchField = (name: string, schema: TSchema): SearchField => {
 };
 
 /**
- * One condition: `-`, its field, a map's key between brackets, the operator and the value. A text goes between quotes, single
- * or double, where `\` writes the next character as it is.
+ * One condition: `-`, its field, a map's key between brackets, the operator and the value. A text goes
+ * between quotes, single or double, where `\` writes the next character as it is.
  */
 const CONDITION =
   /(?<not>-)?(?<field>[A-Za-z]\w*)(?:\[(?<key>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\])?(?<operator>>=|<=|[:~<>])(?:(?<quoted>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(?<bare>[^\s'"]+))(?=\s|$)/suy;
@@ -214,7 +220,7 @@ const conditionAt = (query: string, position: number): { written: Written; end: 
   const { groups } = CONDITION.exec(query) ?? {};
   if (!groups) {
     throw new SearchError(
-      `must be conditions such as status:'open' AND createdAt>='2026-01-31', and at character ${position + 1} there is none`
+      `must be conditions such as status:'open' AND createdAt>='2026-01-31', and at character ${position + 1} there is none`,
     );
   }
   const { not, field = '', key, operator, quoted, bare = '' } = groups;
@@ -298,7 +304,7 @@ const askedValues = (field: SearchField, { field: name, text, quoted }: Written)
 /** A written condition as its field reads it. */
 const readCondition = (
   fields: ReadonlyMap<string, SearchField>,
-  written: Written
+  written: Written,
 ): SearchCondition<SearchFields> => {
   const { field: name, key, operator, text, quoted, negated, at } = written;
   const field = fields.get(name);
@@ -308,16 +314,16 @@ const readCondition = (
   const { operators, keys, bare } = field;
   expect(
     operators.includes(operator),
-    `must compare ${name} with ${operators.join(', ')}, and at character ${at} it does not`
+    `must compare ${name} with ${operators.join(', ')}, and at character ${at} it does not`,
   );
   expect(keys !== undefined || key === undefined, `must not give ${name} a key`);
   expect(
     keys === undefined || (key !== undefined && new RegExp(keys, 'u').test(key)),
-    `must name a key of ${name}: ${name}['reference']:'A-15'`
+    `must name a key of ${name}: ${name}['reference']:'A-15'`,
   );
   expect(
     quoted || bare || text === 'null',
-    `must write the value of ${name} between quotes, at character ${at}`
+    `must write the value of ${name} between quotes, at character ${at}`,
   );
   const stated = { field: name, ...(key === undefined ? {} : { key }), negated };
   const condition =

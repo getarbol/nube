@@ -5,11 +5,11 @@ const encoder = new TextEncoder();
 const digestOf = async (secret: string) => await crypto.subtle.digest('SHA-256', encoder.encode(secret));
 
 /**
- * Whether what somebody presents is the secret, in a time that says nothing of either. An empty secret matches nothing, so a
- * binding nobody filled in admits no one.
+ * Whether what somebody presents is the secret, in a time that says nothing of either. An empty secret
+ * matches nothing, so a binding nobody filled in admits no one.
  *
  * @example
- * const isClinic = await matchesSecret(key, env.CLINIC_API_KEY);
+ *   const isClinic = await matchesSecret(key, env.CLINIC_API_KEY);
  */
 export const matchesSecret = async (presented: string, secret: string): Promise<boolean> => {
   if (!secret) {

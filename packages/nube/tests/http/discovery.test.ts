@@ -1,7 +1,7 @@
 /**
  * The standard documents a client reads to find out how to reach a service: the web app's OAuth Client ID
- * Metadata Document and the MCP Server Card. Each is public, cacheable, built from configuration and the origin the
- * request reached, and can be turned off.
+ * Metadata Document and the MCP Server Card. Each is public, cacheable, built from configuration and the
+ * origin the request reached, and can be turned off.
  */
 import { describe, expect, it, vi } from 'bun:test';
 
@@ -45,7 +45,7 @@ const application = (icon?: string, requestOrigin = false) => {
       http: { method: 'GET', path: '/v1/notes/count' },
       mcp: { name: 'count_notes', idempotent: true },
     },
-    async () => ok({ count: 3 })
+    async () => ok({ count: 3 }),
   );
   const withAuditNotes = registerOperation(
     withCountNotes,
@@ -59,7 +59,7 @@ const application = (icon?: string, requestOrigin = false) => {
       output: Count,
       http: { method: 'GET', path: '/v1/notes/audit' },
     },
-    async () => ok({ count: 0 })
+    async () => ok({ count: 0 }),
   );
   return withAuditNotes.build();
 };
@@ -114,7 +114,9 @@ describe('the MCP Server Card', () => {
     const again = await dispatch(requestTo('/mcp/server-card'), {});
     expect(again.status).toBe(200);
     expect(
-      digest.mock.calls.filter(([, data]) => new TextDecoder().decode(data as Uint8Array).includes('remotes'))
+      digest.mock.calls.filter(([, data]) =>
+        new TextDecoder().decode(data as Uint8Array).includes('remotes'),
+      ),
     ).toEqual([]);
     digest.mockRestore();
   });
@@ -201,7 +203,7 @@ describe('the application icon', () => {
     'refuses %s',
     (icon) => {
       expect(() => application(icon)).toThrow(/icon/);
-    }
+    },
   );
 });
 
@@ -211,11 +213,11 @@ describe('protected-resource metadata', () => {
   const described = async (
     path: string,
     authorizationServer?: string,
-    basePath: string | undefined = '/api'
+    basePath: string | undefined = '/api',
   ) => {
     const dispatch = createHttpHandler(
       { ...application(), ...(authorizationServer ? { mcp: { authorizationServer } } : {}) },
-      { basePath, transports: [mcp({ scope: false })] }
+      { basePath, transports: [mcp({ scope: false })] },
     );
     return await (await dispatch(requestTo(path), {})).json();
   };
@@ -253,7 +255,7 @@ describe('the 401 challenge', () => {
     const response = await handler()(requestTo('/api/v1/notes/count'), {});
     expect(response.status).toBe(401);
     expect(response.headers.get('www-authenticate')).toBe(
-      `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api", scope="${NOTES_READ}"`
+      `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api", scope="${NOTES_READ}"`,
     );
   });
 });

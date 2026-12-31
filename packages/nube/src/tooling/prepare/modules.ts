@@ -1,4 +1,7 @@
-/** The text of each module `.nube/` holds, one function per file. What they are generated from is discovered already. */
+/**
+ * The text of each module `.nube/` holds, one function per file. What they are generated from is discovered
+ * already.
+ */
 import { dirname, join, relative, sep } from 'node:path';
 
 import type { ProjectOptions } from '.';
@@ -34,17 +37,17 @@ export const configurationModule = (mode: string, project: ProjectOptions): stri
     [
       `export const application = ${JSON.stringify(project.application)} as const;`,
       `export const worker: WorkerOptions<Env> = ${JSON.stringify({ http: project.worker.http })};`,
-    ]
+    ],
   );
 
 /**
- * `env.d.ts`: the bindings of each mode, which Cloudflare's own inference turns into `Env`. A binding to a class of
- * the Worker is typed by the class.
+ * `env.d.ts`: the bindings of each mode, which Cloudflare's own inference turns into `Env`. A binding to a
+ * class of the Worker is typed by the class.
  */
 export const environmentModule = (
   mode: string,
   { env }: ProjectOptions,
-  ownBindings: readonly string[]
+  ownBindings: readonly string[],
 ): string => {
   const typed = ownBindings.length > 0;
   const text = generatedModule(
@@ -67,7 +70,7 @@ export const environmentModule = (
       '}',
       '',
       'export {};',
-    ]
+    ],
   );
   return text;
 };
@@ -79,7 +82,7 @@ export const environmentModule = (
 export const folderModules = (
   mode: string,
   output: string,
-  folders: readonly { prefix: string; file: string }[]
+  folders: readonly { prefix: string; file: string }[],
 ): Record<string, string> => {
   const modules = folders.map(({ prefix }) => {
     const target = `routes/${prefix.slice(0, -1) || 'index'}.ts`;
@@ -94,7 +97,7 @@ export const folderModules = (
     const text = generatedModule(
       mode,
       ["import { routeDeclarations, type MiddlewareData } from '@arbol-ai/nube/bind';"],
-      [`export const defineHandler=routeDeclarations<${added.join(' & ')}>();`]
+      [`export const defineHandler=routeDeclarations<${added.join(' & ')}>();`],
     );
     return [target, text] as const;
   });
@@ -102,14 +105,14 @@ export const folderModules = (
 };
 
 /**
- * `base.ts`: the application of `nube.config.ts` with the project's own modules. `defineAuth`, `defineCapture` and
- * `defineMeter` run again, so only what they take joins.
+ * `base.ts`: the application of `nube.config.ts` with the project's own modules. `defineAuth`,
+ * `defineCapture` and `defineMeter` run again, so only what they take joins.
  */
 export const baseModule = (
   mode: string,
   { application }: ProjectOptions,
   modules: ApplicationModules,
-  describesMcp: boolean
+  describesMcp: boolean,
 ): string => {
   const { errors, auth, context, capture, meter, features, policy } = modules;
   const fromNube = [
@@ -152,14 +155,14 @@ export const baseModule = (
     [
       `const configured = nube<Env>({ ${fields.join(', ')} });`,
       `export const base = ${context ? 'bindContext(configured, context)' : 'configured'};`,
-    ]
+    ],
   );
   return text;
 };
 
 /**
- * `register.d.ts`: the registry that types every declaration: the context, the errors, the bindings, the scopes of
- * `auth.ts`, the features of `features.ts` and `meter.ts`, and the resources of `policy.ts`.
+ * `register.d.ts`: the registry that types every declaration: the context, the errors, the bindings, the
+ * scopes of `auth.ts`, the features of `features.ts` and `meter.ts`, and the resources of `policy.ts`.
  */
 export const registerModule = (mode: string, modules: ApplicationModules): string => {
   const { errors, meter, scopes, features, policy } = modules;
@@ -188,14 +191,14 @@ export const registerModule = (mode: string, modules: ApplicationModules): strin
       ...when(policy, '    policy: typeof policy;'),
       '  }',
       '}',
-    ]
+    ],
   );
   return text;
 };
 
 /**
- * `names.d.ts`: the names of the operations, for a rule of the project to compare. They are text, since reading them
- * from the application's types would be a cycle.
+ * `names.d.ts`: the names of the operations, for a rule of the project to compare. They are text, since
+ * reading them from the application's types would be a cycle.
  */
 export const namesModule = (mode: string, operations: Readonly<Record<string, OperationShape>>): string => {
   // No rule reads the name of a former address.
@@ -212,7 +215,7 @@ export const namesModule = (mode: string, operations: Readonly<Record<string, Op
       '}',
       '',
       'export {};',
-    ]
+    ],
   );
   return text;
 };
@@ -222,7 +225,7 @@ export const applicationModule = (
   mode: string,
   imports: readonly string[],
   routes: readonly string[],
-  tools: readonly string[]
+  tools: readonly string[],
 ): string => {
   const binders = [
     ...when(routes.length, 'bindRoute'),
@@ -239,7 +242,7 @@ export const applicationModule = (
       "import { base } from './base';",
       ...imports,
     ],
-    ['export const app = checkProjectPipeline(', '  base,', ...mounted, '    .build()', ');']
+    ['export const app = checkProjectPipeline(', '  base,', ...mounted, '    .build()', ');'],
   );
   return text;
 };
@@ -258,7 +261,7 @@ export interface WorkerModuleParts {
 export const workerModule = (
   mode: string,
   { worker, env }: ProjectOptions,
-  { imports, servesMcp, surfaces, classes }: WorkerModuleParts
+  { imports, servesMcp, surfaces, classes }: WorkerModuleParts,
 ): string => {
   const own = Object.keys(worker.ownExports ?? {}).length > 0;
   const text = generatedModule(
@@ -296,7 +299,7 @@ export const workerModule = (
       ...classes,
       // The task store of the routes that declare `task`, when the project binds it.
       ...when(Object.hasOwn(env.production, 'NUBE_TASKS'), 'export const NubeTasks = worker.tasks;'),
-    ]
+    ],
   );
   return text;
 };
@@ -315,7 +318,7 @@ export const httpModule = (mode: string, servesMcp: boolean): string => {
     [
       '/** The API as the Worker serves it, below its base path and behind its middleware, for tests in Node. */',
       `export const handler = createHttpHandler(app, { ...worker.http${transports} });`,
-    ]
+    ],
   );
   return text;
 };
@@ -329,5 +332,5 @@ export const markdownModule = (mode: string, described: McpConfiguration): strin
   generatedModule(
     mode,
     ["import type { McpConfiguration } from '@arbol-ai/nube';"],
-    [`export const mcp: McpConfiguration = ${JSON.stringify(described)};`]
+    [`export const mcp: McpConfiguration = ${JSON.stringify(described)};`],
   );

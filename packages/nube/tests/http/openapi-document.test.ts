@@ -3,8 +3,8 @@ import { describe, expect, it } from 'bun:test';
 /**
  * The whole OpenAPI document of a service that uses every kind of route: a GET with a list query, a JSON body
  * beside path parameters, a DELETE without a body, a byte upload with header metadata, an attachment, events,
- * a task, metering, required features and domain errors. The snapshot holds the document exactly, so a
- * change to how it is written shows as a diff.
+ * a task, metering, required features and domain errors. The snapshot holds the document exactly, so a change
+ * to how it is written shows as a diff.
  */
 import type { TSchema } from 'typebox';
 
@@ -54,7 +54,7 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       output: t.Object({ items: t.Array(Note) }, strict),
       http: { method: 'GET', path: '/v1/notes' },
     },
-    async () => ok({ items: [] })
+    async () => ok({ items: [] }),
   );
   const withUpdateNote = registerOperation(
     withListNotes,
@@ -75,7 +75,7 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       output: Note,
       http: { method: 'PATCH', path: '/v1/notes/{noteId}' },
     },
-    async () => ok({ id: known.note(1), text: '' })
+    async () => ok({ id: known.note(1), text: '' }),
   );
   const withDeleteNote = registerOperation(
     withUpdateNote,
@@ -92,7 +92,7 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       output: t.Object({}, strict),
       http: { method: 'DELETE', path: '/v1/notes/{noteId}' },
     },
-    async () => ok({})
+    async () => ok({}),
   );
   const withUploadFile = registerOperation(
     withDeleteNote,
@@ -110,7 +110,7 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       output: t.Object({ size: t.Integer() }, strict),
       http: { method: 'POST', path: '/v1/files', body: 'bytes', headers: { kind: 'x-file-kind' } },
     },
-    async () => ok({ size: 0 })
+    async () => ok({ size: 0 }),
   );
   const withDownloadFile = registerOperation(
     withUploadFile,
@@ -127,7 +127,7 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       output: Attachment,
       http: { method: 'GET', path: '/v1/files/{fileId}', response: 'attachment' },
     },
-    async () => ok({ body: new Uint8Array(), contentType: 'text/plain', filename: 'a.txt' }) as never
+    async () => ok({ body: new Uint8Array(), contentType: 'text/plain', filename: 'a.txt' }) as never,
   );
   const withSummarizeNotes = registerOperation(
     withDownloadFile,
@@ -145,7 +145,7 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       events: t.Object({ step: t.String() }, strict),
       http: { method: 'POST', path: '/v1/notes/summary', successStatus: 202 },
     },
-    async () => ok({ summary: '', words: {} })
+    async () => ok({ summary: '', words: {} }),
   );
   const withHiddenNote = registerOperation(
     withSummarizeNotes,
@@ -159,7 +159,7 @@ const application = (tokens: object = { issuer: 'https://issuer.example.test' })
       output: t.Object({}, strict),
       http: { method: 'GET', path: '/v1/hidden' },
     },
-    async () => ok({})
+    async () => ok({}),
   );
   return withHiddenNote.build();
 };
@@ -198,11 +198,11 @@ describe('createOpenApi', () => {
     const { paths, components } = createOpenApi(application()) as Record<string, Record<string, object>>;
     const { securitySchemes: _named, ...referable } = components ?? {};
     const published = Object.entries(referable).flatMap(([kind, named]) =>
-      Object.keys(named).map((name) => `#/components/${kind}/${name}`)
+      Object.keys(named).map((name) => `#/components/${kind}/${name}`),
     );
     const text = JSON.stringify([paths, referable]);
     const referred = new Set(
-      [...text.matchAll(/"\$ref":"([^"]+)"/g)].flatMap(([, reference]) => reference ?? [])
+      [...text.matchAll(/"\$ref":"([^"]+)"/g)].flatMap(([, reference]) => reference ?? []),
     );
     expect(published.toSorted()).toEqual<unknown>([...referred].toSorted());
   });

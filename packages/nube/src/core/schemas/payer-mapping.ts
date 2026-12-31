@@ -1,4 +1,7 @@
-/** Turns what one payer shows into the answer every payer shares: one table, each field by its title in the portal. */
+/**
+ * Turns what one payer shows into the answer every payer shares: one table, each field by its title in the
+ * portal.
+ */
 import { Type } from 'typebox';
 import type { TArray, TObject, TProperties, TSchema, TString, TUnsafe } from 'typebox';
 
@@ -9,7 +12,10 @@ import { admitsValue, inJson } from './typebox';
 
 /** A field of an answer, by where a payer shows it. */
 export interface PayerField<Value = unknown> {
-  /** Its title or column, whatever the capitals and accents. Several are joined: `['Primer nombre', 'Segundo nombre']`. */
+  /**
+   * Its title or column, whatever the capitals and accents. Several are joined: `['Primer nombre', 'Segundo
+   * nombre']`.
+   */
   readonly title: string | readonly string[];
   /** The code of each word that this payer alone uses: `{ REACTIVADA: 'issued' }`. Nube knows the shared ones. */
   readonly words?: Readonly<Record<string, Value & string>>;
@@ -33,8 +39,8 @@ type Details = Readonly<Record<string, PayerDetail>>;
 type Written = 'object' | 'details' | 'customFields' | 'blankFields' | `payer${string}`;
 type OwnNames<Fields extends TProperties> = Extract<keyof Fields, `payer${string}`>;
 /**
- * The table of one payer: each field by its title, by a `PayerField` or, an object inside, by a table of its own. A list,
- * such as `services`, takes the table of its items, which says what each has.
+ * The table of one payer: each field by its title, by a `PayerField` or, an object inside, by a table of its
+ * own. A list, such as `services`, takes the table of its items, which says what each has.
  */
 export type PayerFields<Fields extends TProperties> = {
   readonly [Name in Exclude<keyof Fields, Written>]?:
@@ -88,7 +94,7 @@ export interface PayerMapping<Answer extends TObject, Fields> extends PayerTable
   /** The answer for what the payer shows, by its titles, with what the service says of its own. */
   readonly read: (
     shown: Readonly<Record<string, unknown>>,
-    own: Own<Answer, Fields>
+    own: Own<Answer, Fields>,
   ) => Filled<Answer, Fields>;
 }
 
@@ -151,7 +157,7 @@ const valueReader = (schema: TSchema, { words = {}, read }: PayerField | PayerDe
     return read;
   }
   const codes = new Map(
-    [...sharedWords(nameOf(schema)), ...Object.entries(words)].map(([word, code]) => [folded(word), code])
+    [...sharedWords(nameOf(schema)), ...Object.entries(words)].map(([word, code]) => [folded(word), code]),
   );
   const plain = (text: string) =>
     nameOf(schema) === 'DocumentNumber' ? text.replaceAll(/[\s.-]/gu, '').toUpperCase() : text;
@@ -167,7 +173,7 @@ interface Place {
 const fieldReader = (
   { name, path, coded = false }: Place,
   schema: TSchema,
-  field: PayerField | PayerDetail
+  field: PayerField | PayerDetail,
 ): Reader => {
   const titles = [field.title ?? []].flat();
   const readShownValue = valueReader(schema, field);
@@ -212,7 +218,7 @@ const tableReader = ({ answer, fields }: Pick<PayerTable, 'answer' | 'fields'>, 
         ];
   });
   const details = detailsOf(fields).map(([name, detail]) =>
-    fieldReader({ name, path: `${path}details.` }, detail.schema ?? Type.String(), detail)
+    fieldReader({ name, path: `${path}details.` }, detail.schema ?? Type.String(), detail),
   );
   return (entryOf) =>
     joined([
@@ -221,7 +227,10 @@ const tableReader = ({ answer, fields }: Pick<PayerTable, 'answer' | 'fields'>, 
     ]);
 };
 
-/** The answer as one payer gives it: one object, with the fields every payer shares and what is only this payer's. */
+/**
+ * The answer as one payer gives it: one object, with the fields every payer shares and what is only this
+ * payer's.
+ */
 const schemaOf = (answer: TObject, fields: PayerTable['fields']): TSchema => {
   const { properties } = answer as { properties: Properties };
   const changed = Object.entries(fields).flatMap(([name, field]): [string, TSchema][] => {
@@ -255,7 +264,7 @@ const schemaOf = (answer: TObject, fields: PayerTable['fields']): TSchema => {
               Type.Object(Object.fromEntries(details), {
                 additionalProperties: false,
                 description: 'What only this payer says.',
-              })
+              }),
             ),
           ],
         ]
@@ -269,7 +278,7 @@ const schemaOf = (answer: TObject, fields: PayerTable['fields']): TSchema => {
   return Object.keys(own).length > 0
     ? Type.Object(
         { ...answer.properties, ...own },
-        { additionalProperties: additionalProperties ?? false, description: description ?? '' }
+        { additionalProperties: additionalProperties ?? false, description: description ?? '' },
       )
     : answer;
 };
@@ -282,16 +291,19 @@ const entriesBy = (entries: readonly Entry[]): EntryOf => {
 };
 
 /**
- * The table of one payer: where its portal shows each field. A word nobody mapped is `custom`, a title nobody mapped
- * is in `customFields`, and a field left blank is named in `blankFields`.
+ * The table of one payer: where its portal shows each field. A word nobody mapped is `custom`, a title nobody
+ * mapped is in `customFields`, and a field left blank is named in `blankFields`.
  *
  * @see [docs/guides/payers.md](https://github.com/getarbol/nube/blob/main/docs/guides/payers.md)
  */
 export const payerMapping = <Answer extends TObject, const Fields extends PayerFields<Answer['properties']>>(
-  /** What it answers: `Affiliation`, `Authorization`, `AuthorizedService`, `PatientSummary`, or an object of yours. */
+  /**
+   * What it answers: `Affiliation`, `Authorization`, `AuthorizedService`, `PatientSummary`, or an object of
+   * yours.
+   */
   answer: Answer,
   /** Each field, by its name in the answer. */
-  fields: Fields
+  fields: Fields,
 ): PayerMapping<Answer, Fields> => {
   const { properties } = answer as { properties: Properties };
   const { const: kind } = (properties['object'] ?? {}) as { const?: string };
@@ -307,7 +319,7 @@ export const payerMapping = <Answer extends TObject, const Fields extends PayerF
     const placed = new Set(taken);
     const rest = entries.filter((entry) => !placed.has(entry));
     const customFields = Object.fromEntries(
-      rest.flatMap(({ title, text }) => (text === undefined ? [] : [[title, text]]))
+      rest.flatMap(({ title, text }) => (text === undefined ? [] : [[title, text]])),
     );
     const blankFields = [...blank, ...rest.flatMap(({ title, text }) => (text === undefined ? [title] : []))];
     const details = { ...(facts['details'] as object), ...(own['details'] as object) };
@@ -321,7 +333,7 @@ export const payerMapping = <Answer extends TObject, const Fields extends PayerF
     };
     // In the order the answer publishes, whatever the payer's.
     return Object.fromEntries(
-      Object.keys(properties).flatMap((name) => (said[name] === undefined ? [] : [[name, said[name]]]))
+      Object.keys(properties).flatMap((name) => (said[name] === undefined ? [] : [[name, said[name]]])),
     );
   };
   return { answer, fields, schema: schemaOf(answer, fields), read: readShown } as unknown as PayerMapping<

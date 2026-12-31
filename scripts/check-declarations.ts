@@ -14,6 +14,6 @@ const lint = Bun.spawnSync(
     '--no-ignore',
     ...declarations,
   ],
-  { stdout: 'inherit', stderr: 'inherit' }
+  { stdout: 'inherit', stderr: 'inherit' },
 );
 process.exitCode = lint.exitCode;

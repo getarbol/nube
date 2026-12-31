@@ -1,7 +1,8 @@
 /**
- * Checks what the doc comments of Nube tell an editor. Each `@example` becomes a file of `packages/nube/tests/types`, which
- * the type check that follows compiles, so an example breaks with the API it shows; `examples.ts` there has the names of
- * the project an example is part of. Each `@see` leads to a page of this repository, and to a heading it has.
+ * Checks what the doc comments of Nube tell an editor. Each `@example` becomes a file of
+ * `packages/nube/tests/types`, which the type check that follows compiles, so an example breaks with the API
+ * it shows; `examples.ts` there has the names of the project an example is part of. Each `@see` leads to a
+ * page of this repository, and to a heading it has.
  */
 import { existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
@@ -22,12 +23,15 @@ const sources = globSync('packages/nube/src/**/*.{ts,tsx}').map((file) => ({
   file,
   code: readFileSync(file, 'utf-8'),
 }));
-/** The names that an example has without an import: those of its project and those of the runtime, such as `Error`. */
+/**
+ * The names that an example has without an import: those of its project and those of the runtime, such as
+ * `Error`.
+ */
 const ambient = new Set([
   ...Object.getOwnPropertyNames(globalThis),
   ...[
     ...readFileSync('packages/nube/tests/types/examples.ts', 'utf-8').matchAll(
-      /^ *(?:var|const|function) (\w+)/gm
+      /^ *(?:var|const|function) (\w+)/gm,
     ),
   ].map(([, name]) => name),
 ]);
@@ -35,9 +39,9 @@ const ambient = new Set([
 const declared = new Map(
   sources.flatMap(({ file, code }) =>
     [...code.matchAll(/^export (?:const|function) (\w+)/gm)].map(
-      ([, name = '']) => [name, file.replaceAll(/^packages\/nube\/|\.tsx?$/g, '')] as const
-    )
-  )
+      ([, name = '']) => [name, file.replaceAll(/^packages\/nube\/|\.tsx?$/g, '')] as const,
+    ),
+  ),
 );
 
 /** An example as a module: it imports what it takes from the package, as the reader's own file does. */
@@ -47,7 +51,7 @@ const moduleOf = (example: string): string => {
   const imported = new Set(
     text
       .match(/(?<![.\w'$])\w+(?![\w:'])/g)
-      ?.filter((name) => declared.has(name) && !ambient.has(name) && !own.has(name))
+      ?.filter((name) => declared.has(name) && !ambient.has(name) && !own.has(name)),
   );
   const imports = [...imported].map((name) => `import { ${name} } from '../../../${declared.get(name)}';`);
   return `${[...imports, text].join('\n')}\nexport {};\n`;
@@ -63,12 +67,12 @@ const comments = sources.flatMap(({ file, code }) =>
   [...code.matchAll(/^ *\/\*\*\n(?: *\*(?!\/).*\n)+/gm)].map(([comment]) => ({
     file,
     text: comment.replaceAll(/^ *(?:\/\*\*|\* ?)/gm, '').trim(),
-  }))
+  })),
 );
 const lost = comments.flatMap(({ file, text }) =>
   [...text.matchAll(PAGE)]
     .filter(([, page = '', anchor = '']) => !isPage(page, anchor))
-    .map(([link]) => `${file}: ${link} leads nowhere.`)
+    .map(([link]) => `${file}: ${link} leads nowhere.`),
 );
 if (lost.length) {
   throw new Error(lost.join('\n'));
@@ -77,7 +81,7 @@ if (lost.length) {
 rmSync(FOLDER, { recursive: true, force: true });
 mkdirSync(FOLDER, { recursive: true });
 const examples = comments.flatMap(({ file, text }) =>
-  [...text.matchAll(EXAMPLE)].map(([, example = '']) => ({ file, example }))
+  [...text.matchAll(EXAMPLE)].map(([, example = '']) => ({ file, example })),
 );
 for (const [index, { file, example }] of examples.entries()) {
   writeFileSync(`${FOLDER}/${basename(file).split('.')[0]}-${index + 1}.ts`, moduleOf(example));

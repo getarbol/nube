@@ -36,13 +36,13 @@ describe('release planning', () => {
 
   it('stops on version disagreement, an unavailable registry or unexpected metadata', async () => {
     await expect(releasePlan([framework, { ...starter, version: '10.3.0' }], notes, vi.fn())).rejects.toThrow(
-      'one version'
+      'one version',
     );
     await expect(
-      releasePlan(packages, notes, async () => new Response(null, { status: 503 }))
+      releasePlan(packages, notes, async () => new Response(null, { status: 503 })),
     ).rejects.toThrow('503');
     await expect(releasePlan(packages, notes, async () => Response.json(starter))).rejects.toThrow(
-      'Unexpected'
+      'Unexpected',
     );
   });
 });

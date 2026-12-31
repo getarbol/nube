@@ -77,7 +77,8 @@ export interface UsageRequest<Feature extends string = MeterFeature> {
 /** What a check answers: whether to go on and, when the provider said, the balance left. */
 export interface UsageVerdict {
   /**
-   * `false` answers `USAGE_LIMIT_REACHED`, and the handler of an operation that asked with `meter.check` never runs.
+   * `false` answers `USAGE_LIMIT_REACHED`, and the handler of an operation that asked with `meter.check`
+   * never runs.
    */
   allowed: boolean;
   /** The units left, when the provider says. Nube reads nothing in it: it is for the handler that asked. */
@@ -87,7 +88,7 @@ export interface UsageVerdict {
 /** Sends one batch of usage events to a billing provider; a rejection in the queue consumer retries the batch. */
 export type UsageSender<E = unknown, Feature extends string = MeterFeature> = (
   events: UsageEvent<Feature>[],
-  env: E
+  env: E,
 ) => Promise<unknown>;
 
 /**
@@ -107,13 +108,13 @@ export interface MeterConfig<E = unknown, Feature extends string = string> {
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a meter typed by its features fits.
   send(events: UsageEvent<Feature>[], env: E): Promise<unknown>;
   /**
-   * Called for each event before `send`: enrich it, such as the provider's customer id for the organization, or
-   * answer `null` to drop it.
+   * Called for each event before `send`: enrich it, such as the provider's customer id for the organization,
+   * or answer `null` to drop it.
    */
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a meter typed by its features fits.
   onEvent?(
     event: UsageEvent<Feature>,
-    env: E
+    env: E,
   ): UsageEvent<Feature> | null | undefined | Promise<UsageEvent<Feature> | null | undefined>;
   /**
    * Whether the organization can spend what a call would, before it runs: the provider's answer, or the
@@ -255,7 +256,7 @@ const operationMeter = (meter: OperationMeterInput | undefined): OperationMeter 
 const checkFeature = (meter: MeterConfig<unknown>, feature: unknown): string => {
   if (typeof feature !== 'string' || !FEATURE.test(feature)) {
     throw new ProjectError(
-      'A usage feature is a letter, then letters, digits, _, -, . or :, up to 64 characters.'
+      'A usage feature is a letter, then letters, digits, _, -, . or :, up to 64 characters.',
     );
   }
   if (meter.features && !meter.features.includes(feature)) {
@@ -292,7 +293,7 @@ const checkedUsage = (
   meter: MeterConfig<unknown>,
   feature: unknown,
   value: unknown,
-  properties: unknown
+  properties: unknown,
 ): Usage => {
   const labels = checkProperties(properties);
   const usage: Usage = {
@@ -334,7 +335,7 @@ interface UsageOrigin {
 const usageEvent = (
   { source, principal, operation }: UsageOrigin,
   usage: Usage,
-  time: string
+  time: string,
 ): UsageEvent<string> => {
   // Two calls to the same tool in an MCP batch share a request id. Each use has its own identity.
   const id = timeOrderedUuid();
@@ -363,7 +364,7 @@ const billableUsage = (
   meter: MeterConfig<unknown>,
   declared: OperationMeter,
   output: unknown,
-  input: unknown
+  input: unknown,
 ): Usage | undefined => {
   // The contract types the functions by its own output and input; the operation holds them erased.
   if (declared.when && declared.when(output as never, input as never) !== true) {
@@ -383,7 +384,7 @@ const evaluated = new WeakMap<object, UsageEvent<string>[]>();
  */
 export const callUsage = <E>(application: MeterApplication<E>, metered: MeteredCall): UsageEvent<string>[] =>
   evaluated.getOrInsertComputed(metered.call ?? metered.result, () =>
-    buildUsage(application as MeterApplication<unknown>, metered)
+    buildUsage(application as MeterApplication<unknown>, metered),
   );
 
 /** The usage events of one call, as `callUsage` describes them. */
@@ -439,8 +440,8 @@ interface HandOver {
 }
 
 /**
- * Hands usage over in a span that says how much of each feature it carried, with a line under `vp dev`:
- * `send usage lookups 3  ok  12 ms`. Answers whether it went; what fails is logged.
+ * Hands usage over in a span that says how much of each feature it carried, with a line under `vp dev`: `send
+ * usage lookups 3 ok 12 ms`. Answers whether it went; what fails is logged.
  */
 const handOver = async ({ step, events, work, failure }: HandOver): Promise<boolean> => {
   const startedAt = performance.now();
@@ -464,11 +465,14 @@ const handOver = async ({ step, events, work, failure }: HandOver): Promise<bool
   return went;
 };
 
-/** Hands usage events to `send` in one batch, each through `onEvent` first, and answers how many; rejects when `send` does. */
+/**
+ * Hands usage events to `send` in one batch, each through `onEvent` first, and answers how many; rejects when
+ * `send` does.
+ */
 const forward = async <E>(
   meter: Pick<MeterConfig<E>, 'onEvent' | 'send'>,
   env: E,
-  events: readonly UsageEvent<string>[]
+  events: readonly UsageEvent<string>[],
 ): Promise<number> => {
   const outgoing: UsageEvent<string>[] = [];
   for (const event of events) {
@@ -484,14 +488,14 @@ const forward = async <E>(
 };
 
 /**
- * Delivers a call's events: to the queue when one is bound, which retries them, or in one `send` after the response,
- * which does not. What fails is logged with the events' ids.
+ * Delivers a call's events: to the queue when one is bound, which retries them, or in one `send` after the
+ * response, which does not. What fails is logged with the events' ids.
  */
 const deliver = async <E>(
   meter: MeterConfig<E>,
   env: E,
   events: readonly UsageEvent<string>[],
-  fields: LogFields
+  fields: LogFields,
 ): Promise<void> => {
   const ids = events.map(({ id }) => id);
   const queue = usageQueue(meter, env);
@@ -557,7 +561,7 @@ export const recordMeter = <E>(
   application: MeterApplication<E>,
   env: E,
   background: BackgroundContext | undefined,
-  metered: MeteredCall
+  metered: MeteredCall,
 ): void => {
   const { meter } = application;
   if (!meter || !background) {
@@ -567,12 +571,15 @@ export const recordMeter = <E>(
   scheduleDelivery({ meter, env, background, fields }, () => callUsage(application, metered));
 };
 
-/** The meter's answer to one request: allowed without a `check` or while the meter is off. `fields` name the call in a log line. */
+/**
+ * The meter's answer to one request: allowed without a `check` or while the meter is off. `fields` name the
+ * call in a log line.
+ */
 const verdict = async <E>(
   meter: MeterConfig<E>,
   env: E,
   request: UsageRequest<string>,
-  fields: LogFields
+  fields: LogFields,
 ) => {
   if (!meter.check || !switchedOn(meter.enabled, env, 'nube.meter.switch_failed')) {
     return { allowed: true };
@@ -597,7 +604,7 @@ const verdict = async <E>(
 /** The name the application declares an operation under, by identity. */
 export const operationName = (
   operations: Readonly<Record<string, OperationShape>>,
-  operation: OperationShape
+  operation: OperationShape,
 ): string => Object.keys(operations).find((name) => operations[name] === operation) ?? '';
 
 /**
@@ -608,7 +615,7 @@ export const refusedUsage = async <E>(
   application: MeterApplication<E>,
   operation: OperationShape,
   { env, principal }: { env: E; principal: Principal },
-  input: unknown
+  input: unknown,
 ): Promise<Failure | undefined> => {
   const declared = operationMeter(operation.meter);
   const { meter } = application;
@@ -626,7 +633,7 @@ export const refusedUsage = async <E>(
       value: units,
       operation: ownName(name, operation),
     },
-    { operation: name, requestId: principal.requestId }
+    { operation: name, requestId: principal.requestId },
   );
   if (answer.allowed) {
     return undefined;
@@ -638,7 +645,7 @@ export const refusedUsage = async <E>(
 const UNMETERED: UsageTracker<string> = Object.freeze({
   track() {
     throw new ProjectError(
-      'usage.track() sends usage to the meter: declare it in meter.ts with defineMeter.'
+      'usage.track() sends usage to the meter: declare it in meter.ts with defineMeter.',
     );
   },
   check() {
@@ -658,7 +665,7 @@ export const usageTracker = <E>(
     principal: Principal;
     background?: BackgroundContext | undefined;
     call?: ExecutionCall | undefined;
-  }
+  },
 ): UsageTracker<string> => {
   const { meter } = application;
   const { env, principal, background, call } = running;
@@ -697,7 +704,7 @@ export const usageTracker = <E>(
           value: checkUnits(units),
           operation: named,
         },
-        fields
+        fields,
       );
       return usageVerdict;
     },
@@ -714,13 +721,13 @@ const isUsageEvent = (body: unknown): body is UsageEvent<string> =>
   typeof body.data.value === 'number';
 
 /**
- * The usage queue's consumer: each event through `onEvent`, then one `send` of the batch. A failed `send` retries
- * every message, as the queue is configured to.
+ * The usage queue's consumer: each event through `onEvent`, then one `send` of the batch. A failed `send`
+ * retries every message, as the queue is configured to.
  */
 export const deliverUsage = async <E>(
   batch: UsageBatch,
   env: E,
-  meter: Pick<MeterConfig<E>, 'onEvent' | 'send'>
+  meter: Pick<MeterConfig<E>, 'onEvent' | 'send'>,
 ): Promise<void> => {
   if (typeof meter.send !== 'function') {
     throw new ProjectError('The usage queue needs send in meter.ts to forward its events.');

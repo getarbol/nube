@@ -1,6 +1,6 @@
 /**
- * The `environments` of `nube.config.ts`: what each one changes over the shared options, by the Vite
- * mode that builds it. Production and development only override.
+ * The `environments` of `nube.config.ts`: what each one changes over the shared options, by the Vite mode
+ * that builds it. Production and development only override.
  */
 import { bindings } from 'cf/config';
 
@@ -22,8 +22,8 @@ export const isPreview = ({ name, apart }: Pick<Environment, 'name' | 'apart'>):
 const SHARED_ALONE = ['name', 'namespace', 'environments'] as const;
 
 /**
- * The kinds of binding that name nothing of production's, so another environment inherits them. Any other, and any
- * that Cloudflare adds, is refused until the environment states its own.
+ * The kinds of binding that name nothing of production's, so another environment inherits them. Any other,
+ * and any that Cloudflare adds, is refused until the environment states its own.
  */
 const INHERITED: ReadonlySet<string> = new Set([
   'ai',
@@ -48,7 +48,10 @@ const INHERITED: ReadonlySet<string> = new Set([
   'worker-loader',
 ]);
 
-/** The stores `cf deploy` creates for each Worker when the binding names none, each with the field that names one. */
+/**
+ * The stores `cf deploy` creates for each Worker when the binding names none, each with the field that names
+ * one.
+ */
 const CREATED: ReadonlyMap<string, 'id' | 'name'> = new Map([
   ['d1', 'id'],
   ['kv', 'id'],
@@ -117,13 +120,13 @@ export interface Environment {
 }
 
 /**
- * Whether a Worker Preview reads a binding from its own `exports`: one to a class of its Worker, unless the environment
- * states it, which shares production's on purpose as with any other store.
+ * Whether a Worker Preview reads a binding from its own `exports`: one to a class of its Worker, unless the
+ * environment states it, which shares production's on purpose as with any other store.
  */
 export const readsOwnExport = (
   [key, binding]: readonly [string, unknown],
   service: string,
-  environment: Environment
+  environment: Environment,
 ): boolean =>
   isPreview(environment) && reachesOwnExport(binding, service) && !environment.ownBindings.has(key);
 
@@ -138,7 +141,10 @@ export const environmentName = (phase: Phase, mode: string | undefined): string 
 const bindingKind = (binding: unknown): string | undefined =>
   isRecord(binding) && typeof binding.type === 'string' ? binding.type : undefined;
 
-/** The options with the secrets they name of the account's Secrets Store among their bindings, each under its own name. */
+/**
+ * The options with the secrets they name of the account's Secrets Store among their bindings, each under its
+ * own name.
+ */
 const withStoredSecrets = <Stated extends EnvironmentOptions>({
   secretsStore,
   ...options
@@ -151,7 +157,7 @@ const withStoredSecrets = <Stated extends EnvironmentOptions>({
   const taken = secrets.find((name) => Object.hasOwn(env, name));
   if (taken !== undefined) {
     throw new TypeError(
-      `${taken} is in env and in secretsStore.secrets of nube.config.ts: keep one of them.`
+      `${taken} is in env and in secretsStore.secrets of nube.config.ts: keep one of them.`,
     );
   }
   const stored = secrets.map((secretName) => [
@@ -166,8 +172,9 @@ const isNamedBucket = (binding: unknown): binding is { name: string } =>
   bindingKind(binding) === 'r2' && typeof (binding as { name?: unknown }).name === 'string';
 
 /**
- * Why a Preview cannot have each store that names none: `cf previews deploy` creates no store, and leaves the binding out
- * without a word (cf 1.3.0, 2026-12-27). https://developers.cloudflare.com/workers/previews/resources/
+ * Why a Preview cannot have each store that names none: `cf previews deploy` creates no store, and leaves the
+ * binding out without a word (cf 1.3.0, 2026-12-27).
+ * https://developers.cloudflare.com/workers/previews/resources/
  */
 const unnamedStores = (env: Readonly<Record<string, unknown>>): string[] =>
   Object.entries(env).flatMap(([key, binding]) => {
@@ -188,7 +195,7 @@ const bindingsApart = (
   sharedEnv: NubeOptions['env'],
   own: NubeOptions['env'],
   environment: string,
-  service: string
+  service: string,
 ): NubeOptions['env'] => {
   const inherited = Object.entries(sharedEnv ?? {}).filter(([key]) => !Object.hasOwn(own ?? {}, key));
   const refused = inherited.flatMap(([key, binding]) => {
@@ -216,7 +223,7 @@ const checkEnvironments = (environments: NonNullable<NubeOptions['environments']
   for (const declared of Object.keys(environments)) {
     if (!isKebabCase(declared, ENVIRONMENT_NAME)) {
       throw new TypeError(
-        `environments.${declared}: name an environment in lowercase letters, digits and single hyphens, such as preview or staging.`
+        `environments.${declared}: name an environment in lowercase letters, digits and single hyphens, such as preview or staging.`,
       );
     }
   }
@@ -224,7 +231,7 @@ const checkEnvironments = (environments: NonNullable<NubeOptions['environments']
   const previews: unknown = environments[PREVIEWS];
   if (isRecord(previews) && previews.origin !== undefined) {
     throw new TypeError(
-      `environments.${PREVIEWS}.origin: a Preview names the origin each request reached, since no build knows its URL. Remove origin; production's stays the service's.`
+      `environments.${PREVIEWS}.origin: a Preview names the origin each request reached, since no build knows its URL. Remove origin; production's stays the service's.`,
     );
   }
 };
@@ -237,7 +244,7 @@ const checkStated = (name: string, stated: EnvironmentOptions): void => {
   for (const fixed of SHARED_ALONE) {
     if (fixed in stated) {
       throw new TypeError(
-        `environments.${name}.${fixed}: the service keeps its name and its namespace in every environment.`
+        `environments.${name}.${fixed}: the service keeps its name and its namespace in every environment.`,
       );
     }
   }
@@ -247,7 +254,7 @@ const checkStated = (name: string, stated: EnvironmentOptions): void => {
 const checkCompatibilityDate = (date: string): void => {
   if (!isDay(date)) {
     throw new TypeError(
-      `compatibilityDate: "${date}" is no date. Write the year, the month and the day, such as 2026-12-21.`
+      `compatibilityDate: "${date}" is no date. Write the year, the month and the day, such as 2026-12-21.`,
     );
   }
 };
@@ -266,8 +273,9 @@ const environmentTokens = (stated: NubeOptions, own: EnvironmentOptions, apart: 
 };
 
 /**
- * The options an environment apart inherits. Production's addresses and triggers stay production's: its domains,
- * its routes, its cron schedules, its email addresses and the triggers it states. An environment apart states its own.
+ * The options an environment apart inherits. Production's addresses and triggers stay production's: its
+ * domains, its routes, its cron schedules, its email addresses and the triggers it states. An environment
+ * apart states its own.
  */
 const inheritedOptions = (stated: NubeOptions): NubeOptions => {
   const {
@@ -288,7 +296,7 @@ export const resolveEnvironment = (options: NubeOptions, name: string, service: 
   const own = Object.hasOwn(environments, name) ? environments[name] : undefined;
   if (own === undefined && apart) {
     throw new TypeError(
-      `Unknown environment "${name}". Declare environments.${name} in nube.config.ts or use --mode production.`
+      `Unknown environment "${name}". Declare environments.${name} in nube.config.ts or use --mode production.`,
     );
   }
   checkCompatibilityDate(own?.compatibilityDate ?? stated.compatibilityDate);

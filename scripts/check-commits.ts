@@ -1,6 +1,7 @@
 /**
- * Refuses a pull request that names an AI tool as its author or its co-author: a person answers for every change, as
- * CONTRIBUTING.md says. It reads the commits between the two revisions it is given, and the description in `PR_BODY`.
+ * Refuses a pull request that names an AI tool as its author or its co-author: a person answers for every
+ * change, as CONTRIBUTING.md says. It reads the commits between the two revisions it is given, and the
+ * description in `PR_BODY`.
  */
 import { execFileSync } from 'node:child_process';
 

@@ -1,6 +1,6 @@
 /**
- * Workers traces, as Nube writes to them: a span for each step that runs project code or asks another service, and the
- * trace id of its records.
+ * Workers traces, as Nube writes to them: a span for each step that runs project code or asks another
+ * service, and the trace id of its records.
  */
 import { tracing } from 'cloudflare:workers';
 

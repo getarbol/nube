@@ -1,6 +1,6 @@
 /**
- * The rules a schema states, read at build: `maxLenght: 80` or `format: 'emial'` would limit nothing, and nobody
- * would know.
+ * The rules a schema states, read at build: `maxLenght: 80` or `format: 'emial'` would limit nothing, and
+ * nobody would know.
  */
 import type { TSchema } from 'typebox';
 import { Format } from 'typebox/format';
@@ -16,7 +16,10 @@ const OF_ANY = `$id $schema $ref $anchor $dynamicRef $dynamicAnchor $recursiveRe
   $defs definitions type const enum allOf anyOf oneOf not if then else title description default examples deprecated
   readOnly writeOnly example discriminator externalDocs xml secret`;
 const NUMBER = 'minimum maximum exclusiveMinimum exclusiveMaximum multipleOf format';
-/** What it may say of the values of one type alone. TypeBox writes a tuple with `additionalItems`, of an earlier version. */
+/**
+ * What it may say of the values of one type alone. TypeBox writes a tuple with `additionalItems`, of an
+ * earlier version.
+ */
 const OF_TYPE: Readonly<Record<string, string>> = {
   string: 'minLength maxLength pattern format contentEncoding contentMediaType contentSchema',
   number: NUMBER,
@@ -34,7 +37,10 @@ const HINTS = 'password binary byte int32 int64 float double';
 /** The words of a list. */
 const words = (list: string): string[] => list.split(/\s+/).filter(Boolean);
 
-/** The keywords of a node that nothing reads. `x-` starts a note of the project, and `~` what TypeBox keeps for itself. */
+/**
+ * The keywords of a node that nothing reads. `x-` starts a note of the project, and `~` what TypeBox keeps
+ * for itself.
+ */
 const unreadKeywords = (node: JsonSchema): string[] => {
   const type = String(node.type);
   const rules = Object.hasOwn(OF_TYPE, type) ? words(OF_TYPE[type] ?? '') : undefined;
@@ -62,14 +68,17 @@ const TYPE_FIXES: Readonly<Record<string, string>> = {
   undefined: 't.Optional(…) on the field, which leaves it out',
   void: 't.Optional(…) on the field, which leaves it out',
 };
-/** What is wrong with the types of a node: one JSON has no value for passes nothing a caller could send or read. */
+/**
+ * What is wrong with the types of a node: one JSON has no value for passes nothing a caller could send or
+ * read.
+ */
 const wrongTypes = ({ type }: JsonSchema): string[] =>
   [type]
     .flat()
     .filter((name) => name !== undefined && !JSON_TYPES.has(name))
     .map(
       (name) =>
-        `JSON has no value of the type ${JSON.stringify(name)}. Write ${TYPE_FIXES[String(name)] ?? `one of ${[...JSON_TYPES].join(', ')}`}`
+        `JSON has no value of the type ${JSON.stringify(name)}. Write ${TYPE_FIXES[String(name)] ?? `one of ${[...JSON_TYPES].join(', ')}`}`,
     );
 
 /** The keywords that count, by what they count: each takes a whole number, from none up. */
@@ -79,7 +88,7 @@ const wrongLimits = (node: JsonSchema): string[] => {
   const { enum: choices, required, properties, additionalProperties, patternProperties } = node;
   const uncounted = COUNTS.flatMap((counted) => [`min${counted}`, `max${counted}`]).filter(
     (keyword) =>
-      node[keyword] !== undefined && !(Number.isInteger(node[keyword]) && Number(node[keyword]) >= 0)
+      node[keyword] !== undefined && !(Number.isInteger(node[keyword]) && Number(node[keyword]) >= 0),
   );
   const crossed = [
     ['minimum', 'maximum'],
@@ -99,7 +108,7 @@ const wrongLimits = (node: JsonSchema): string[] => {
 const wrongPatterns = ({ pattern, patternProperties }: JsonSchema): string[] =>
   [
     ...Object.keys(isRecord(patternProperties) ? patternProperties : {}).map(
-      (keys) => ['the pattern of its keys', keys] as const
+      (keys) => ['the pattern of its keys', keys] as const,
     ),
     ...(typeof pattern === 'string' ? [['its pattern', pattern] as const] : []),
   ].flatMap(([owner, source]) => {
@@ -145,15 +154,15 @@ const wrongDefault = (node: JsonSchema): string[] => {
 };
 
 /**
- * Refuses schemas that state a rule nothing keeps, or a default they refuse, naming each field. The rules come first, since
- * a default is read by those beside it.
+ * Refuses schemas that state a rule nothing keeps, or a default they refuse, naming each field. The rules
+ * come first, since a default is read by those beside it.
  */
 export const refuseWrongRules = (declaration: string, schemas: Record<string, unknown>): void => {
   for (const faultsOf of [wrongRules, wrongDefault]) {
     const faults = Object.entries(schemas)
       .flatMap(([place, schema]) => schemaPlaces(schema, place))
       .flatMap(({ node, path }) =>
-        isRecord(node) ? faultsOf(node).map((fault) => `${declaration}: ${path}: ${fault}.`) : []
+        isRecord(node) ? faultsOf(node).map((fault) => `${declaration}: ${path}: ${fault}.`) : [],
       );
     refuse(faults.length, faults.join('\n'));
   }

@@ -1,6 +1,6 @@
 /**
- * `nube prepare`: writes the modules of `.nube/` from a project's files and its `nube.config.ts`. It reads those files
- * and never runs them.
+ * `nube prepare`: writes the modules of `.nube/` from a project's files and its `nube.config.ts`. It reads
+ * those files and never runs them.
  */
 import { existsSync, lstatSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -46,8 +46,8 @@ import { cronExpression, exportsConst, exportsDefault, queueConsumer, readProjec
 import type { QueueConsumer } from './source';
 
 /**
- * What `nube.config.ts` configures: the application besides its code, the
- * Worker's HTTP paths and the bindings of each mode.
+ * What `nube.config.ts` configures: the application besides its code, the Worker's HTTP paths and the
+ * bindings of each mode.
  */
 export interface ProjectOptions {
   /** Identity, origin, token policy and limits. */
@@ -59,19 +59,19 @@ export interface ProjectOptions {
     /** The rate limiting binding's name, which the generated application checks against `Env`. */
     rateLimit?: { binding: string; retryAfter?: number };
     /**
-     * The skills beside those of `mcp/`: the binding of their bucket, checked against `Env` too, and their tool. And
-     * where a client signs a person in.
+     * The skills beside those of `mcp/`: the binding of their bucket, checked against `Env` too, and their
+     * tool. And where a client signs a person in.
      */
     mcp?: { skillsBucket?: string; skillTool?: string; authorizationServer?: string };
     /**
-     * The Queue the meter delivers through, `meter: { queue: true }` in `nube.config.ts`: its binding, which Nube
-     * declares, and its name, which this Worker consumes. `meter.ts` states the rest.
+     * The Queue the meter delivers through, `meter: { queue: true }` in `nube.config.ts`: its binding, which
+     * Nube declares, and its name, which this Worker consumes. `meter.ts` states the rest.
      */
     meter?: { queue: { binding: string; name: string } };
   };
   /**
-   * What the Worker serves: its base path, health path, token audiences and pinned origins, and whether the project is
-   * a web app.
+   * What the Worker serves: its base path, health path, token audiences and pinned origins, and whether the
+   * project is a web app.
    */
   worker: {
     http: {
@@ -88,7 +88,10 @@ export interface ProjectOptions {
     ownExports?: OwnExports;
     /** Whether the project depends on `pg`, whose queries the Worker traces. */
     postgres?: boolean;
-    /** The queue modules: the binding each one's file gives `env`, and the queue it consumes in this environment. */
+    /**
+     * The queue modules: the binding each one's file gives `env`, and the queue it consumes in this
+     * environment.
+     */
     queues?: { bound: Readonly<Record<string, string>>; named: (file: string) => string };
   };
   /** The bindings each mode declares, as `cf/config` states them: the generated `Env` is inferred from them. */
@@ -107,7 +110,10 @@ export interface PreparedProject {
   mode: string;
   /** Whether any generated module changed. */
   changed: boolean;
-  /** Each generated module of `.nube/`, by its path as Vite writes it: what the files say until another command prepares them. */
+  /**
+   * Each generated module of `.nube/`, by its path as Vite writes it: what the files say until another
+   * command prepares them.
+   */
   generated: ReadonlyMap<string, string>;
   /** The Durable Object modules, whose classes the Worker exports. */
   durableObjects: string[];
@@ -156,15 +162,15 @@ const discoverWebApp = (root: string, project: ProjectOptions): boolean => {
   }
   if (!existsSync(join(root, 'app/routes/__root.tsx'))) {
     throw new TypeError(
-      'index.html makes this project a web app, whose pages TanStack Router serves from app/routes/: add app/routes/__root.tsx, or remove index.html.'
+      'index.html makes this project a web app, whose pages TanStack Router serves from app/routes/: add app/routes/__root.tsx, or remove index.html.',
     );
   }
   return true;
 };
 
 /**
- * The optional modules that complete the application. `auth.ts` says who enters, by its default export, and names the scopes
- * that type `permissions`; `features.ts` names the features that type `requires`.
+ * The optional modules that complete the application. `auth.ts` says who enters, by its default export, and
+ * names the scopes that type `permissions`; `features.ts` names the features that type `requires`.
  */
 const applicationModules = (root: string, project: ProjectOptions): ApplicationModules => {
   const found = Object.fromEntries(ROOT_MODULES.map((name) => [name, rootModule(root, name)]));
@@ -172,7 +178,7 @@ const applicationModules = (root: string, project: ProjectOptions): ApplicationM
   const former = rootModule(root, 'verifier');
   if (former) {
     throw new TypeError(
-      `${former} is not read: its default export goes in auth.ts, beside Scope. Move defineAuth there and delete ${former}.`
+      `${former} is not read: its default export goes in auth.ts, beside Scope. Move defineAuth there and delete ${former}.`,
     );
   }
   const file = found.auth;
@@ -180,12 +186,12 @@ const applicationModules = (root: string, project: ProjectOptions): ApplicationM
   const auth = file && exportsDefault(root, join(root, file)) ? file : undefined;
   if (features && !exportsConst(root, join(root, features), 'Feature')) {
     throw new TypeError(
-      `${features} names the features an organization can have enabled: export const Feature = defineFeatures({ features, resolve }).`
+      `${features} names the features an organization can have enabled: export const Feature = defineFeatures({ features, resolve }).`,
     );
   }
   if (!meter && project.application.meter) {
     throw new TypeError(
-      'meter: { queue: true } in nube.config.ts delivers the usage meter.ts declares: add meter.ts with defineMeter.'
+      'meter: { queue: true } in nube.config.ts delivers the usage meter.ts declares: add meter.ts with defineMeter.',
     );
   }
   for (const module of [errors, context, capture, meter, features, policy]) {
@@ -202,12 +208,15 @@ const isMiddleware = ({ name }: ProjectFile): boolean => {
   return own === '_middleware';
 };
 
-/** Refuses middleware no route would run: it wraps the API routes below its folder, and a plain route has none. */
+/**
+ * Refuses middleware no route would run: it wraps the API routes below its folder, and a plain route has
+ * none.
+ */
 const checkMiddleware = (name: string): void => {
   const folder = name.split('/').filter((segment) => !segment.startsWith('('));
   if (folder.length > 1 && !isVersioned(name)) {
     throw new TypeError(
-      `routes/${name}.ts wraps no API route: middleware belongs at routes/ or below a version, such as routes/v1/_middleware.ts.`
+      `routes/${name}.ts wraps no API route: middleware belongs at routes/ or below a version, such as routes/v1/_middleware.ts.`,
     );
   }
 };
@@ -218,7 +227,7 @@ const isUpgrade = ({ name }: ProjectFile): boolean => name.endsWith('.upgrade');
 /** The source files of each convention directory, those of `routes/` by what they are. */
 const conventionFiles = (root: string, mode: string) => {
   const files = Object.fromEntries(
-    PROJECT_DIRECTORIES.map((name) => [name, projectFiles(root, name, mode)])
+    PROJECT_DIRECTORIES.map((name) => [name, projectFiles(root, name, mode)]),
   ) as Record<(typeof PROJECT_DIRECTORIES)[number], ProjectFile[]>;
   const answering = files.routes.filter((file) => !isMiddleware(file) && !isUpgrade(file));
   return {
@@ -240,20 +249,21 @@ const checkProject = (root: string, output: string): void => {
   }
   if (existsSync(join(root, 'pages'))) {
     throw new TypeError(
-      'pages/ is part of routes/ now: move pages/hooks/lab-results.post.ts to routes/hooks/lab-results.post.ts, and pages/index.ts to routes/index.get.ts. Their addresses stay the same.'
+      'pages/ is part of routes/ now: move pages/hooks/lab-results.post.ts to routes/hooks/lab-results.post.ts, and pages/index.ts to routes/index.get.ts. Their addresses stay the same.',
     );
   }
 };
 
 /**
- * Prepares the project at `directory` for a mode, `development` or `production`: discovers its modules, refuses what
- * would build a Worker other than the one its files describe, and writes `.nube/`, or leaves it as it was.
+ * Prepares the project at `directory` for a mode, `development` or `production`: discovers its modules,
+ * refuses what would build a Worker other than the one its files describe, and writes `.nube/`, or leaves it
+ * as it was.
  */
 export const prepareProject = (
   directory: string,
   mode: string,
   project: ProjectOptions,
-  { write = true }: { write?: boolean } = {}
+  { write = true }: { write?: boolean } = {},
 ): PreparedProject => {
   const root = resolve(directory);
   const output = join(root, '.nube');
@@ -268,7 +278,7 @@ export const prepareProject = (
   const workerFiles = [
     ...plainRoutes,
     ...(['queues', 'email', 'workflows', 'durable-objects', 'entrypoints'] as const).flatMap(
-      (kind) => files[kind]
+      (kind) => files[kind],
     ),
   ];
   for (const { file } of workerFiles) {
@@ -312,7 +322,7 @@ export const prepareProject = (
   const queues = discoverEvents(
     'queues',
     files.queues.map(({ name, file }) => ({ name: queueName(name), file })),
-    worker
+    worker,
   );
   const email = discoverEvents('email', files.email, worker);
   const classes = new Set(['NubeTasks']);
@@ -363,7 +373,7 @@ export const prepareProject = (
     mode,
     changed,
     generated: new Map(
-      Object.entries(generated).map(([name, text]) => [normalizePath(join(output, name)), text])
+      Object.entries(generated).map(([name, text]) => [normalizePath(join(output, name)), text]),
     ),
     durableObjects: files['durable-objects'].map(({ file }) => file),
     workflows: files.workflows.map(({ name, file }) => ({ name, file, cron: cronExpression(root, file) })),

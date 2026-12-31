@@ -1,8 +1,8 @@
 import { describe, expect, expectTypeOf, it } from 'bun:test';
 
 /**
- * What the resources of `/fhir` admit: what HL7 FHIR R4 says, no more and no less. The people are invented, as those of HL7's
- * own examples are.
+ * What the resources of `/fhir` admit: what HL7 FHIR R4 says, no more and no less. The people are invented,
+ * as those of HL7's own examples are.
  */
 import { Type } from 'typebox';
 import type { Static, TSchema } from 'typebox';
@@ -19,7 +19,10 @@ import { checkSchema } from '../../src/schemas';
 
 const FATHERS_NAME = 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionFathersFamilyName';
 
-/** A patient as Colombia's health record writes one: each family name in an extension of the primitive `family`. */
+/**
+ * A patient as Colombia's health record writes one: each family name in an extension of the primitive
+ * `family`.
+ */
 const patient: Patient = {
   resourceType: 'Patient',
   identifier: [{ use: 'official', system: 'https://example.test/cc', value: '1000000001' }],
@@ -109,9 +112,9 @@ describe('a resource', () => {
       expect(Value.Check(Patient, { ...patient, birthDate: day })).toBe(false);
       expect(Value.Check(Condition, { ...condition, onsetDateTime: `${day}T12:00:00Z` })).toBe(false);
       expect(Value.Check(Patient, { ...patient, meta: { lastUpdated: `${day}T00:00:00+05:00` } })).toBe(
-        false
+        false,
       );
-    }
+    },
   );
 
   it.each(['0004-02-29', '2000-02-29', '2024-02-29', '2026-04-30', '2026-12-31'])('takes %s', (day) => {
@@ -170,7 +173,7 @@ describe('a concept whose list of codes FHIR closes', () => {
     ['that is missing', { display: 'Confirmed' }],
   ])('refuses a code %s', (_, coding) => {
     expect(issuesOf(Condition, verified(coding)).join('\n')).toMatch(
-      /^\/verificationStatus must have a code of http.*confirmed/u
+      /^\/verificationStatus must have a code of http.*confirmed/u,
     );
   });
 });
@@ -238,21 +241,21 @@ describe('an application that answers resources', () => {
         http: { method: 'GET', path: '/v1/patients' },
         openapi: true,
       },
-      async () => ok({ object: 'list' as const, data: [patient], hasMore: false })
+      async () => ok({ object: 'list' as const, data: [patient], hasMore: false }),
     ).build();
     const document = createOpenApi(built) as { components: { schemas: Record<string, unknown> } };
     expect(Object.keys(document.components.schemas)).toEqual(
-      expect.arrayContaining(['Extension', 'HumanName', 'Identifier', 'Patient', 'PatientList', 'Reference'])
+      expect.arrayContaining(['Extension', 'HumanName', 'Identifier', 'Patient', 'PatientList', 'Reference']),
     );
     expect(JSON.stringify(document.components.schemas['PatientList'])).toContain(
-      '#/components/schemas/Patient'
+      '#/components/schemas/Patient',
     );
   });
 
   it('gives an agent’s tool a resource, each type written once', () => {
     const input = toolInputSchema(Patient);
     expect(Object.keys(input['$defs'] as object)).toEqual(
-      expect.arrayContaining(['HumanName', 'Identifier'])
+      expect.arrayContaining(['HumanName', 'Identifier']),
     );
     expect(toolOutputFaults(toolOutputSchema(Patient), input)).toStrictEqual([]);
     // The entries of a bundle are a collection, which a tool answers by pages.

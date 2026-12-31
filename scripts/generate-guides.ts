@@ -1,8 +1,9 @@
 /**
- * Writes `packages/nube/src/fhir/guides/` from the implementation guides that say how FHIR is written in a place: Colombia's RDA, US
- * Core and the International Patient Summary. Of each profile it keeps what a program needs to write a resource as the guide asks:
- * which elements it must have, which it has no place for, and the values, codes and addresses the guide fixes. No text that explains
- * them is copied. Run `bun scripts/generate-guides.ts` after changing it, and commit what it writes. It downloads each guide from its
+ * Writes `packages/nube/src/fhir/guides/` from the implementation guides that say how FHIR is written in a
+ * place: Colombia's RDA, US Core and the International Patient Summary. Of each profile it keeps what a
+ * program needs to write a resource as the guide asks: which elements it must have, which it has no place
+ * for, and the values, codes and addresses the guide fixes. No text that explains them is copied. Run `bun
+ * scripts/generate-guides.ts` after changing it, and commit what it writes. It downloads each guide from its
  * publisher, and stops when one has a new version.
  */
 /* oxlint-disable max-classes-per-file -- The tree of a profile, and the text of a module. */
@@ -14,7 +15,10 @@ import { join } from 'node:path';
 import * as fhir from '../packages/nube/src/fhir/index';
 
 const OUTPUT = 'packages/nube/src/fhir/guides';
-/** The longest list of codes a profile carries. A longer one, such as the countries, stays in the database of the service. */
+/**
+ * The longest list of codes a profile carries. A longer one, such as the countries, stays in the database of
+ * the service.
+ */
 const MAX_CODES = 40;
 
 interface ElementType {
@@ -178,7 +182,7 @@ const readFolder = (folder: string): Resource[] =>
     .filter((file) => file.endsWith('.json'))
     .toSorted()
     .map(
-      (file) => JSON.parse(readFileSync(join(folder, file), 'utf-8').replace(/^\u{FEFF}/u, '')) as Resource
+      (file) => JSON.parse(readFileSync(join(folder, file), 'utf-8').replace(/^\u{FEFF}/u, '')) as Resource,
     );
 
 const PARALLEL = 4;
@@ -235,7 +239,7 @@ const choicesAt = (path: string): string[] => {
     held = held?.items ?? held;
   }
   return Object.keys(held?.properties ?? {}).flatMap((name) =>
-    new RegExp(`^${choice}[A-Z]`, 'u').test(name) ? [name.slice(choice.length)] : []
+    new RegExp(`^${choice}[A-Z]`, 'u').test(name) ? [name.slice(choice.length)] : [],
   );
 };
 
@@ -249,13 +253,13 @@ const pruned = ({ parts: fields = {}, slices: kinds = {}, ...own }: Rule): Rule 
     Object.entries(fields).flatMap(([name, part]) => {
       const kept = pruned(part);
       return isEmpty(kept) ? [] : [[name, kept]];
-    })
+    }),
   );
   if (parts['system']?.only !== undefined && parts['value'] === undefined) {
     parts['code'] = { min: 1, ...parts['code'] };
   }
   const slices = Object.fromEntries(
-    Object.entries(kinds).map(([name, slice]) => [name, withCommon(parts, pruned(slice))])
+    Object.entries(kinds).map(([name, slice]) => [name, withCommon(parts, pruned(slice))]),
   );
   return {
     ...own,
@@ -321,7 +325,10 @@ class RuleTree {
     this.#rules.set(place, inner);
   }
 
-  /** Where what is inside an element goes: the extensions of a primitive value, such as those of `gender`, are in `_gender`. */
+  /**
+   * Where what is inside an element goes: the extensions of a primitive value, such as those of `gender`, are
+   * in `_gender`.
+   */
   #ownerOf(owner: string, field: string): string | undefined {
     if (!this.#primitives.has(owner)) {
       return owner;
@@ -352,7 +359,10 @@ const entriesOf = (elements: Element[]): { code: string; profile: string[]; isAs
 
 /** The place of a rule in the text of what holds it, by its number: `«12»`. */
 const PLACE = /«(\d+)»/gu;
-/** The length from which a rule that several elements share is a constant. A shorter one says itself better than a name. */
+/**
+ * The length from which a rule that several elements share is a constant. A shorter one says itself better
+ * than a name.
+ */
 const SHAREABLE = 60;
 
 /** The rules of a module, each kept once: one that several elements share is a constant they all name. */
@@ -388,12 +398,15 @@ class RuleTexts {
   /** Rules by the name of their field, as the text of a literal. */
   fieldsOf(rules: Record<string, Rule>): string {
     const fields = Object.entries(rules).map(
-      ([name, rule]) => `${JSON.stringify(name)}: ${this.put(rule, name)}`
+      ([name, rule]) => `${JSON.stringify(name)}: ${this.put(rule, name)}`,
     );
     return `{ ${fields.join(', ')} }`;
   }
 
-  /** Writes the declarations of a module: with each rule in its place, or its name there and its constant before. */
+  /**
+   * Writes the declarations of a module: with each rule in its place, or its name there and its constant
+   * before.
+   */
   write(declarations: string[]): void {
     const uses = new Map<string, number>();
     for (const [place] of [...declarations, ...this.#texts].join('').matchAll(PLACE)) {
@@ -434,8 +447,8 @@ const moduleOf = (guide: Guide, resources: Resource[]): string => {
   const kept = <Type extends Resource['resourceType']>(type: Type) =>
     new Map(
       resources.flatMap((held) =>
-        held.resourceType === type ? [[held.url, held as Extract<Resource, { resourceType: Type }>]] : []
-      )
+        held.resourceType === type ? [[held.url, held as Extract<Resource, { resourceType: Type }>]] : [],
+      ),
     );
   const [definitions, systems, valueSets] = [
     kept('StructureDefinition'),
@@ -461,7 +474,7 @@ const moduleOf = (guide: Guide, resources: Resource[]): string => {
     const names = new Map(all.map(({ code, display }) => [code, display]));
     const concepts = included.concept ?? all;
     const codes = concepts.flatMap(({ code, display = names.get(code) }) =>
-      display ? [[code, display]] : []
+      display ? [[code, display]] : [],
     );
     if (codes.length === 0 || codes.length < concepts.length || codes.length > MAX_CODES) {
       return undefined;
@@ -471,7 +484,10 @@ const moduleOf = (guide: Guide, resources: Resource[]): string => {
     return { [CONSTANT]: name };
   };
 
-  /** The names of the profiles an element may point to. A section also says the types it takes for which the guide has none. */
+  /**
+   * The names of the profiles an element may point to. A section also says the types it takes for which the
+   * guide has none.
+   */
   const targetsOf = ({ id, type = [] }: Element): string[] => {
     const named = type
       .flatMap(({ targetProfile = [] }) => targetProfile)
@@ -523,7 +539,7 @@ const moduleOf = (guide: Guide, resources: Resource[]): string => {
       constants.set(
         name,
         `/** The extension \`${lastOf(url)}\`: ${url}. */
-export const ${name}: ExtensionProfile = defineExtension(${rules.textOf({ ...rule, parts })});`
+export const ${name}: ExtensionProfile = defineExtension(${rules.textOf({ ...rule, parts })});`,
       );
     }
     return { [CONSTANT]: name };
@@ -551,7 +567,7 @@ export const ${name}: ExtensionProfile = defineExtension(${rules.textOf({ ...rul
       const { parts = {} } = ruleOf(definition);
       exported.push(
         `/** \`${type}\` as \`${id}\` asks for it: ${url}. */
-export const ${name}: Profile<${type}> = defineProfile({ name: '${name}', resourceType: '${type}', url: '${url}'${guide.renames ? ', renames' : ''}, parts: ${rules.fieldsOf(parts)} });`
+export const ${name}: Profile<${type}> = defineProfile({ name: '${name}', resourceType: '${type}', url: '${url}'${guide.renames ? ', renames' : ''}, parts: ${rules.fieldsOf(parts)} });`,
       );
     }
     return name;
@@ -571,7 +587,7 @@ export const ${name}: Profile<${type}> = defineProfile({ name: '${name}', resour
     const entries = entriesOf(elements);
     const others = entries.filter(({ code }) => code !== 'Composition');
     const [first] = entries.flatMap(({ code, profile }) =>
-      code === 'Composition' ? definitionsAt(profile) : []
+      code === 'Composition' ? definitionsAt(profile) : [],
     );
     if (!first) {
       throw new Error(`${id} has no Composition.`);
@@ -584,20 +600,20 @@ export const ${name}: Profile<${type}> = defineProfile({ name: '${name}', resour
       return isBare ? [`'${code}'`] : [...known, ...ofHl7];
     });
     const required = others.flatMap(({ profile, isAsked }) =>
-      isAsked ? definitionsAt(profile).slice(0, 1).map(guide.nameOf) : []
+      isAsked ? definitionsAt(profile).slice(0, 1).map(guide.nameOf) : [],
     );
     // The Composition points to some that the list of the Bundle does not name, such as the Encounter of the RDA.
     const pointed = pointedBy(first);
     pointed.push(...pointed.filter(({ type }) => type === 'Encounter').flatMap(pointedBy));
     const profiles = [...listed, ...pointed].map((held) =>
-      typeof held === 'string' ? held : writeProfile(held)
+      typeof held === 'string' ? held : writeProfile(held),
     );
     const isClosed = elements.find((held) => held.id === 'Bundle.entry')?.slicing?.rules === 'closed';
     const identifier = elements.find((held) => held.id === 'Bundle.identifier.system');
     const system = identifier && fixedOf(identifier);
     exported.push(
       `/** The document \`${id}\`, with the profile of each resource it takes. */
-export const ${name}: DocumentGuide = defineDocument({ name: '${name}', composition: ${composition}, profiles: [${[...new Set(profiles)].join(', ')}], required: ${JSON.stringify(required)}${isClosed ? ', closed: true' : ''}${past ? `, past: '${past}'` : ''}${system ? `, identifierSystem: ${JSON.stringify(system)}` : ''} });`
+export const ${name}: DocumentGuide = defineDocument({ name: '${name}', composition: ${composition}, profiles: [${[...new Set(profiles)].join(', ')}], required: ${JSON.stringify(required)}${isClosed ? ', closed: true' : ''}${past ? `, past: '${past}'` : ''}${system ? `, identifierSystem: ${JSON.stringify(system)}` : ''} });`,
     );
   };
 
@@ -638,7 +654,7 @@ mkdirSync(OUTPUT, { recursive: true });
 for (const [name, guide] of Object.entries(GUIDES)) {
   const resources = await definitionsOf(name, guide);
   const versions = new Set(
-    resources.flatMap((held) => (held.resourceType === 'StructureDefinition' ? [held.version] : []))
+    resources.flatMap((held) => (held.resourceType === 'StructureDefinition' ? [held.version] : [])),
   );
   if (!versions.has(guide.version)) {
     throw new Error(`${name} is now ${[...versions].join(', ')}, and this script knows ${guide.version}.`);

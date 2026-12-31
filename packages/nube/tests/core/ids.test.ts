@@ -1,4 +1,7 @@
-/** `defineId`: TypeID ids that carry their kind, sort by creation and convert to and from the UUID they encode. */
+/**
+ * `defineId`: TypeID ids that carry their kind, sort by creation and convert to and from the UUID they
+ * encode.
+ */
 import { describe, expect, it } from 'bun:test';
 
 import { defineId } from '../../src';
@@ -85,7 +88,9 @@ describe('timeOrderedUuid', () => {
     expect(made).toEqual(sorted);
     expect(new Set(made).size).toBe(made.length);
     expect(
-      made.every((uuid) => /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(uuid))
+      made.every((uuid) =>
+        /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(uuid),
+      ),
     ).toBe(true);
   });
 

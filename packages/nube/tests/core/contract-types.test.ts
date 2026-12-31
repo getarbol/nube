@@ -15,7 +15,7 @@ import { known, NoteId } from '../ids';
 
 const Note = t.Object(
   { id: t.String(), object: t.Literal('note'), title: t.String(), pinned: t.Optional(t.Boolean()) },
-  { $id: 'Note', additionalProperties: false }
+  { $id: 'Note', additionalProperties: false },
 );
 const contract = { description: 'Read a note.', input: { noteId: NoteId.schema } };
 
@@ -61,7 +61,7 @@ it('types what a handler answers with its output, so a literal needs no `as cons
     handler: () => ({ object: 'health', up: true, retries: 1, regions: ['eu'], database: { status: 'ok' } }),
   });
   expect(
-    [one, many, either, tool, withoutArguments].every(({ handler }) => typeof handler === 'function')
+    [one, many, either, tool, withoutArguments].every(({ handler }) => typeof handler === 'function'),
   ).toBe(true);
 });
 
@@ -149,8 +149,8 @@ it('refuses an answer its output does not declare, which would be a 500', () => 
   });
   expect(
     [wrong, extra, extraRow, extraInList, extraInMap, extraBelow, literal, undeclared].every(
-      ({ handler }) => typeof handler === 'function'
-    )
+      ({ handler }) => typeof handler === 'function',
+    ),
   ).toBe(true);
 });
 

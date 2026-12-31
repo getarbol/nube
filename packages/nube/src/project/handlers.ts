@@ -27,7 +27,7 @@ export interface ProjectEvents<E> {
 /** Runs the modules of the schedule that fired, all at once. */
 const scheduledHandler = <E>(
   crons: readonly ProjectCron<E>[],
-  fallback: Handlers<E>
+  fallback: Handlers<E>,
 ): Pick<Handlers<E>, 'scheduled'> => {
   if (crons.some(({ cron }) => !cron.trim())) {
     throw new TypeError('A cron module must export a nonempty cron expression.');
@@ -47,8 +47,8 @@ const scheduledHandler = <E>(
         matched.map(({ name, handler }) =>
           inSpan(`cron ${name}`, async () => {
             await handler.call(this, controller, env, context);
-          })
-        )
+          }),
+        ),
       );
     },
   };
@@ -57,7 +57,7 @@ const scheduledHandler = <E>(
 /** Gives a batch to the module of its queue. */
 const queueHandler = <E>(
   queues: NonNullable<ProjectEvents<E>['queues']>,
-  fallback: Handlers<E>
+  fallback: Handlers<E>,
 ): Pick<Handlers<E>, 'queue'> => {
   const consumers = new Map(Object.entries(queues));
   return {
@@ -74,7 +74,7 @@ const queueHandler = <E>(
 /** Gives a message to the module of its recipient. */
 const emailHandler = <E>(
   recipients: NonNullable<ProjectEvents<E>['email']>,
-  fallback: Handlers<E>
+  fallback: Handlers<E>,
 ): Pick<Handlers<E>, 'email'> => {
   const mailboxes = new Map(Object.entries(recipients));
   return {
@@ -92,7 +92,7 @@ const emailHandler = <E>(
 /** Compose file handlers with explicit fallbacks, preserving the platform's execution context. */
 export const projectHandlers = <E>(
   { crons = [], queues = {}, email = {} }: ProjectEvents<E>,
-  fallback: Handlers<E> = {}
+  fallback: Handlers<E> = {},
 ): Handlers<E> => ({
   ...fallback,
   ...(crons.length ? scheduledHandler(crons, fallback) : {}),

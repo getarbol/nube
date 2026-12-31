@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/workos/react`: WorkOS for `app/auth.tsx`. Its SDK keeps the access token in memory, and a cookie no
- * script reads renews it once the project has a domain for it.
+ * `@arbol-ai/nube/workos/react`: WorkOS for `app/auth.tsx`. Its SDK keeps the access token in memory, and a
+ * cookie no script reads renews it once the project has a domain for it.
  */
 import { createClient, LoginRequiredError, NoSessionError } from '@workos-inc/authkit-js';
 
@@ -10,12 +10,15 @@ import type { DefinedSession, SessionOptions, SessionProvider, SessionToken } fr
 /** Where WorkOS sends the browser back: one of the application's redirect URIs. */
 const CALLBACK = '/callback';
 
-/** The application at WorkOS that signs people in, whose domain and client id are no secret, with what `defineSession` takes. */
+/**
+ * The application at WorkOS that signs people in, whose domain and client id are no secret, with what
+ * `defineSession` takes.
+ */
 export interface WorkosSessionOptions extends Omit<SessionOptions, 'provider'> {
   /**
-   * The domain of WorkOS's Authentication API on your own site, `auth-api.example.com`, not the AuthKit one: a cookie
-   * no script reads renews a session. With `false` any script of the page can read what renews it: sign only invented
-   * people in.
+   * The domain of WorkOS's Authentication API on your own site, `auth-api.example.com`, not the AuthKit one:
+   * a cookie no script reads renews a session. With `false` any script of the page can read what renews it:
+   * sign only invented people in.
    */
   domain: string | false;
   /** The client id of the application, one of those that `sessions.clients` of `workosAuth` admits. */
@@ -23,16 +26,18 @@ export interface WorkosSessionOptions extends Omit<SessionOptions, 'provider'> {
 }
 
 /**
- * Signs people in at WorkOS, for `app/auth.tsx`. Its sessions open the HTTP API that `auth.ts` gives to `sessions`.
+ * Signs people in at WorkOS, for `app/auth.tsx`. Its sessions open the HTTP API that `auth.ts` gives to
+ * `sessions`.
+ *
+ * @example
+ *   export const { Authenticated, getAccessToken, useSession } = workosSession({
+ *     domain: 'auth-api.example.com',
+ *     clientId: 'YOUR_CLIENT_ID',
+ *     // Under `vp dev` everybody is the local developer. No build carries the token.
+ *     developmentToken: import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN,
+ *   });
  *
  * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md)
- * @example
- * export const { Authenticated, getAccessToken, useSession } = workosSession({
- *   domain: 'auth-api.example.com',
- *   clientId: 'YOUR_CLIENT_ID',
- *   // Under `vp dev` everybody is the local developer. No build carries the token.
- *   developmentToken: import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN,
- * });
  */
 export const workosSession = ({ domain, clientId, ...options }: WorkosSessionOptions): DefinedSession => {
   const provider = (): SessionProvider => {
@@ -59,7 +64,7 @@ export const workosSession = ({ domain, clientId, ...options }: WorkosSessionOpt
         if (isBack && returnedTo === undefined) {
           // The SDK logs why a code was not good and goes on. An answer without a code it does not read.
           throw new Error(
-            `WorkOS signed nobody in: ${answer.get('error_description') ?? answer.get('error') ?? 'the code it gave is not good.'}`
+            `WorkOS signed nobody in: ${answer.get('error_description') ?? answer.get('error') ?? 'the code it gave is not good.'}`,
           );
         }
         return returnedTo;

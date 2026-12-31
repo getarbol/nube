@@ -1,8 +1,9 @@
 /**
- * Writes `packages/nube/src/fhir/r4/` from the definitions HL7 publishes of FHIR R4 (4.0.1), which are in the public domain
- * (CC0): the schema of each datatype and of each resource. Their TypeScript types are those of `@types/fhir`, which the same definitions
- * make. Run `bun scripts/generate-fhir.ts` after changing it, and commit what it writes, which no formatter breaks into more lines. The
- * definitions are read from the folder of the first argument, or downloaded.
+ * Writes `packages/nube/src/fhir/r4/` from the definitions HL7 publishes of FHIR R4 (4.0.1), which are in the
+ * public domain (CC0): the schema of each datatype and of each resource. Their TypeScript types are those of
+ * `@types/fhir`, which the same definitions make. Run `bun scripts/generate-fhir.ts` after changing it, and
+ * commit what it writes, which no formatter breaks into more lines. The definitions are read from the folder
+ * of the first argument, or downloaded.
  */
 /* oxlint-disable max-classes-per-file -- A module being written, and one type of it. */
 import { spawnSync } from 'node:child_process';
@@ -83,16 +84,16 @@ const downloaded = async (): Promise<string> => {
 const folder = process.argv[2] ?? (await downloaded());
 const readDefinitions = (file: string) =>
   (JSON.parse(readFileSync(join(folder, file), 'utf-8')) as { entry: Entry[] }).entry.map(
-    ({ resource }) => resource
+    ({ resource }) => resource,
   );
 const isDefinition = (resource: Entry['resource']): resource is Definition =>
   resource.resourceType === 'StructureDefinition' && resource.derivation !== 'constraint';
 const terms = ['valuesets.json', 'v3-codesystems.json', 'v2-tables.json'].flatMap(readDefinitions);
 const systems = new Map(
-  terms.flatMap((term) => (term.resourceType === 'CodeSystem' ? [[term.url, term] as const] : []))
+  terms.flatMap((term) => (term.resourceType === 'CodeSystem' ? [[term.url, term] as const] : [])),
 );
 const valueSets = new Map(
-  terms.flatMap((term) => (term.resourceType === 'ValueSet' ? [[term.url, term] as const] : []))
+  terms.flatMap((term) => (term.resourceType === 'ValueSet' ? [[term.url, term] as const] : [])),
 );
 const types = readDefinitions('profiles-types.json').filter(isDefinition);
 const resources = readDefinitions('profiles-resources.json')
@@ -101,7 +102,7 @@ const resources = readDefinitions('profiles-resources.json')
 const primitives = new Set(types.filter(({ kind }) => kind === 'primitive-type').map(({ id }) => id));
 /** Those that are a `Quantity` with a rule about its unit: in JSON, one more `Quantity`. */
 const quantities = new Set(
-  types.filter(({ baseDefinition }) => baseDefinition?.endsWith('/Quantity')).map(({ id }) => id)
+  types.filter(({ baseDefinition }) => baseDefinition?.endsWith('/Quantity')).map(({ id }) => id),
 );
 /** The lists that hold resources, or the codes of a system: no part of what a resource says. */
 const COLLECTIONS = new Set([
@@ -115,7 +116,10 @@ const APART = new Set(['Element', 'BackboneElement', 'Extension']);
 
 const everyCode = (concepts: Concept[]): string[] =>
   concepts.flatMap(({ code, concept }) => [code, ...everyCode(concept ?? [])]);
-/** The codes that one part of a value set includes, each list with its system, or undefined for one whose codes nobody lists there. */
+/**
+ * The codes that one part of a value set includes, each list with its system, or undefined for one whose
+ * codes nobody lists there.
+ */
 const includedCodes = ({ system, concept, filter, valueSet }: Included): [string, string[]][] | undefined => {
   if (valueSet && !system) {
     const nested = valueSet.map((held) => codesOf(held));
@@ -208,7 +212,10 @@ class Module {
 
 /** The name of a part of a type, such as `EncounterParticipant` for `Encounter.participant`. */
 const nameOf = (path: string): string => path.split('.').map(upperFirst).join('');
-/** The paths whose type holds one it is inside of, though not itself: alone, their schema would name what it lacks. */
+/**
+ * The paths whose type holds one it is inside of, though not itself: alone, their schema would name what it
+ * lacks.
+ */
 const dependent = new Set<string>();
 const taken = new Map<string, string>();
 
@@ -276,7 +283,10 @@ class Declaration {
     (element.min > 0 ? this.#requiredChoices : this.#choices).set(choice, names);
   }
 
-  /** A field that holds a part of the resource: one declared here, or, by `referred`, one declared elsewhere in it. */
+  /**
+   * A field that holds a part of the resource: one declared here, or, by `referred`, one declared elsewhere
+   * in it.
+   */
   #addPart(element: Element, field: string, referred: string | undefined): void {
     const { path } = this.#type;
     const target = referred ?? element.path;
@@ -306,7 +316,7 @@ class Declaration {
         inner.startsWith(`${part}.`) &&
         contentReference !== undefined &&
         contentReference.slice(1) !== path &&
-        `${path}.`.startsWith(`${contentReference.slice(1)}.`)
+        `${path}.`.startsWith(`${contentReference.slice(1)}.`),
     );
   }
 
@@ -356,7 +366,7 @@ class Declaration {
         ...this.#fields,
         `})${this.#rules()});`,
         '',
-      ].join('\n')
+      ].join('\n'),
     );
   }
 }
@@ -383,7 +393,7 @@ const summary = ({ description, snapshot, id }: Definition): string =>
   firstSentence(
     description?.replace(/^Base StructureDefinition for \w+ Type: /, '') ||
       snapshot.element[0]?.definition ||
-      id
+      id,
   );
 
 rmSync(OUTPUT, { recursive: true, force: true });
@@ -415,7 +425,7 @@ write('extension-values.ts', [
 
 // The datatypes, each after those it holds.
 const datatypes = types.filter(
-  ({ id, kind }) => kind === 'complex-type' && !APART.has(id) && !quantities.has(id)
+  ({ id, kind }) => kind === 'complex-type' && !APART.has(id) && !quantities.has(id),
 );
 const holds = ({ snapshot }: Definition): string[] =>
   snapshot.element
@@ -456,7 +466,7 @@ const datatypeText = datatypesModule.parts
   // The assigner of an identifier, whose own identifier is the type around it.
   .replace(
     /(export const Identifier:[\s\S]*?assigner: one\()Reference,/,
-    (_, before: string) => `${before}assigner,`
+    (_, before: string) => `${before}assigner,`,
   );
 write('datatypes.ts', [
   TYPES,

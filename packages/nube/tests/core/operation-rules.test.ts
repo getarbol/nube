@@ -1,6 +1,7 @@
 /**
- * What `.build()` refuses of one operation, and the sentence it says: each names the operation and the field, and what to
- * write. One valid route and one valid tool of a notes service are changed one field at a time, as their files would.
+ * What `.build()` refuses of one operation, and the sentence it says: each names the operation and the field,
+ * and what to write. One valid route and one valid tool of a notes service are changed one field at a time,
+ * as their files would.
  */
 import { describe, expect, it } from 'bun:test';
 
@@ -41,7 +42,7 @@ const service = (app: Fields = {}) =>
 /** The service with one route, its contract changed by `patch`. */
 const buildRoute = (
   patch: Fields = {},
-  { method = 'GET', path = '/v1/notes', app = {} }: { method?: HttpMethod; path?: string; app?: Fields } = {}
+  { method = 'GET', path = '/v1/notes', app = {} }: { method?: HttpMethod; path?: string; app?: Fields } = {},
 ) => {
   const base = service(app);
   const route = defineHandler({
@@ -128,14 +129,14 @@ describe('the fields of an operation', () => {
   it('names every wrong field at once', () => {
     expect(() => buildRoute({ title: '', openapi: 'yes', http: { successStatus: 299 } })).toThrow(
       refusal(
-        "title takes a short name for people, such as 'List notes'; http.successStatus takes 200, 201 or 202; openapi takes true, to publish the route, or false."
-      )
+        "title takes a short name for people, such as 'List notes'; http.successStatus takes 200, 201 or 202; openapi takes true, to publish the route, or false.",
+      ),
     );
   });
 
   it('asks a tool for its effect, which hosts show before they run it', () => {
     expect(() => buildTool({ effect: undefined })).toThrow(
-      refusal("effect takes 'read', 'write' or 'delete'.")
+      refusal("effect takes 'read', 'write' or 'delete'."),
     );
     expect(() => buildTool({ idempotent: 'yes' })).toThrow(refusal('mcp.idempotent takes true or false.'));
   });
@@ -150,7 +151,7 @@ describe('the fields of an operation', () => {
 describe('the name of an operation', () => {
   it.each(['get notes', 'ListNotes', '1note', 'n'.repeat(101)])('refuses %j', (operationId) => {
     expect(() => buildRoute({ operationId })).toThrow(
-      `Operation "${operationId}": the name of an operation is camelCase, up to 100 letters and digits, such as operationId: 'listNotes'.`
+      `Operation "${operationId}": the name of an operation is camelCase, up to 100 letters and digits, such as operationId: 'listNotes'.`,
     );
   });
 
@@ -201,7 +202,7 @@ describe('the scopes of an operation', () => {
 
   it('asks for permissions when the path names no resource', () => {
     expect(() => buildRoute({}, { path: '/v1/{noteId}' })).toThrow(
-      refusal('its path names no resource to take a scope from, so its contract states permissions.')
+      refusal('its path names no resource to take a scope from, so its contract states permissions.'),
     );
   });
 });
@@ -251,8 +252,8 @@ describe('the schemas of an operation', () => {
     const input = t.Union([t.Object({ noteId: NoteId.schema }), t.Object({ title: t.String() })]);
     expect(() => buildRoute({ input })).toThrow(
       refusal(
-        'its input is a union, and a query string carries the fields of one object. Write one, with t.Optional around the fields that vary.'
-      )
+        'its input is a union, and a query string carries the fields of one object. Write one, with t.Optional around the fields that vary.',
+      ),
     );
     expect(() => buildPost({ input })).not.toThrow();
   });
@@ -272,7 +273,7 @@ describe('the schemas of an operation', () => {
       `Two different schemas are named "Note", in ${places}, and a $id is one type of OpenAPI and every SDK. Share one schema, or name the other after what it is, such as { $id: "NoteSummary" }.`;
     expect(() => buildPost({ output: { note: Note, other } })).toThrow(sentence(`the output of "listNotes"`));
     expect(() => buildPost({ output: { note: Note }, events: { note: other } })).toThrow(
-      sentence(`the output of "listNotes" and in the events of "listNotes"`)
+      sentence(`the output of "listNotes" and in the events of "listNotes"`),
     );
   });
 });
@@ -338,10 +339,10 @@ describe('what a route can carry', () => {
     const base = service();
     const route = defineHandler({ description: 'List the notes.', handler: () => ({}) } as never) as never;
     const bound = ['listNotes', 'readNotes'].map((name) =>
-      bindRoute(base, route, { method: 'GET', path: '/v1/notes', name })
+      bindRoute(base, route, { method: 'GET', path: '/v1/notes', name }),
     );
     expect(() => base.mount(...(bound as never[])).build()).toThrow(
-      'Operation "readNotes": another operation answers GET /v1/notes.'
+      'Operation "readNotes": another operation answers GET /v1/notes.',
     );
   });
 });
@@ -379,11 +380,11 @@ describe('what a tool can be', () => {
   it('refuses a name some hosts do not take, and events, which only a route sends', () => {
     expect(() => buildRoute({ mcp: 'ListNotes' })).toThrow(
       refusal(
-        '"ListNotes" is not a tool name every host takes. Use up to 64 letters, digits and underscores, the first a lowercase letter, such as get_note.'
-      )
+        '"ListNotes" is not a tool name every host takes. Use up to 64 letters, digits and underscores, the first a lowercase letter, such as get_note.',
+      ),
     );
     expect(() => buildTool({ events: { step: t.String() } })).toThrow(
-      'defineTool does not take events. It takes input,'
+      'defineTool does not take events. It takes input,',
     );
   });
 
@@ -394,7 +395,7 @@ describe('what a tool can be', () => {
     expect(() => buildRoute({ mcp: 'list_notes', credentials: ['session'] })).toThrow(refusal(sentence));
     // A machine is no person, so a session is all that is left.
     expect(() => buildTool({ actorKinds: ['user'], credentials: ['session', 'machine'] })).toThrow(
-      refusal(sentence)
+      refusal(sentence),
     );
     expect(() => buildRoute({ credentials: ['session'] })).not.toThrow();
     expect(() => buildTool({ credentials: ['session', 'consent'] })).not.toThrow();
@@ -412,16 +413,16 @@ describe('what a tool can be', () => {
             handler: () => ({ count: 0 }),
             ...patch,
           } as never) as never,
-          { method: 'GET', path: `/v1/notes-${index}`, name: `searchNotes${index}` }
-        )
+          { method: 'GET', path: `/v1/notes-${index}`, name: `searchNotes${index}` },
+        ),
       );
       return base.mount(...(bound as never[])).build();
     };
     expect(() => both({ mcp: 'search_notes' }, { mcp: 'search_notes' })).toThrow(
-      'Operation "searchNotes1": another operation is the MCP tool search_notes. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: \'search_notes\', unless: Feature.… }.'
+      'Operation "searchNotes1": another operation is the MCP tool search_notes. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: \'search_notes\', unless: Feature.… }.',
     );
     expect(() =>
-      both({ mcp: { name: 'search_notes', unless: 'sync' } }, { mcp: 'search_notes', requires: 'sync' })
+      both({ mcp: { name: 'search_notes', unless: 'sync' } }, { mcp: 'search_notes', requires: 'sync' }),
     ).not.toThrow();
   });
 });
@@ -495,8 +496,8 @@ describe('what an operation names of its application', () => {
   ])('refuses the meter %j', (stated) => {
     expect(() => buildRoute({ meter: stated }, { app: { meter } })).toThrow(
       refusal(
-        "meter takes a feature's name, or { feature, when, value, properties, check }: functions of its output and input, and check as true or a function of its input."
-      )
+        "meter takes a feature's name, or { feature, when, value, properties, check }: functions of its output and input, and check as true or a function of its input.",
+      ),
     );
   });
 });
@@ -504,6 +505,6 @@ describe('what an operation names of its application', () => {
 it('refuses a secret in what a task keeps', () => {
   const Key = t.String({ secret: true });
   expect(() => buildPost({ task: true, output: { key: Key } })).toThrow(
-    refusal('a task keeps its result until it expires, so its output marks nothing secret: true.')
+    refusal('a task keeps its result until it expires, so its output marks nothing secret: true.'),
   );
 });

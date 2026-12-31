@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 
 /**
- * What an environment apart from production inherits of its bindings: nothing that reaches production's data. It
- * states its own stores; a binding to the service's own classes follows the environment's Worker, and a Worker
- * Preview reads its own from `exports`, since by name Cloudflare binds what production deployed.
+ * What an environment apart from production inherits of its bindings: nothing that reaches production's data.
+ * It states its own stores; a binding to the service's own classes follows the environment's Worker, and a
+ * Worker Preview reads its own from `exports`, since by name Cloudflare binds what production deployed.
  */
 import { bindings } from 'cf/config';
 
@@ -77,7 +77,7 @@ describe('the bindings of an environment apart', () => {
     for (const environment of ['preview', 'staging']) {
       expect(() => deployed(options({ SHARED: binding }), environment)).toThrow(message);
       expect(() => deployed(options({ SHARED: binding }), environment)).toThrow(
-        `Declare the environment's own SHARED in environments.${environment}.env, this same binding to share production's on purpose, or SHARED: false to leave it out.`
+        `Declare the environment's own SHARED in environments.${environment}.env, this same binding to share production's on purpose, or SHARED: false to leave it out.`,
       );
       expect(deployed(options({ SHARED: binding }, { SHARED: false }), environment)).toEqual({});
       const namespace = bindings.kv({ id: 'own' });
@@ -94,7 +94,7 @@ describe('the bindings of an environment apart', () => {
       EMAILS: bindings.queue({ name: 'emails' }),
     };
     expect(() => deployed(options(env), 'preview')).toThrow(
-      /preview: DATABASE is the shared hyperdrive store.*\nenvironments\.preview: EMAILS is the shared queue/
+      /preview: DATABASE is the shared hyperdrive store.*\nenvironments\.preview: EMAILS is the shared queue/,
     );
   });
 
@@ -145,7 +145,7 @@ describe('the bindings of an environment apart', () => {
   it('refuses in one error what reaches production and what a Preview would run without', () => {
     const env: Env = { DATABASE: bindings.hyperdrive({ id: 'hd' }), CACHE: bindings.kv() };
     expect(() => deployed(options(env), 'preview')).toThrow(
-      /DATABASE is the shared hyperdrive store.*\nenvironments\.preview: CACHE is a kv store with no id/
+      /DATABASE is the shared hyperdrive store.*\nenvironments\.preview: CACHE is a kv store with no id/,
     );
   });
 
@@ -167,7 +167,7 @@ describe('the bindings of an environment apart', () => {
     expect(Object.keys(project.env.production)).toEqual(['SCHEDULES', 'DIRECTORY']);
     const early = { ...options(OWN), compatibilityDate: '2025-06-01' };
     expect(() => projectOptions(ROOT, early, 'production', 'preview')).toThrow(
-      /SCHEDULES, DIRECTORY needs compatibilityDate 2025-11-17 or later/
+      /SCHEDULES, DIRECTORY needs compatibilityDate 2025-11-17 or later/,
     );
   });
 

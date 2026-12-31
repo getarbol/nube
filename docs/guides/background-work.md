@@ -162,7 +162,7 @@ export default class OnboardTeam extends WorkflowEntrypoint<Env, OnboardTeamPara
     await step.sleep('give it three days', '3 days');
     const projects = await step.do(
       'count projects',
-      async () => await countProjects(this.env, organizationId)
+      async () => await countProjects(this.env, organizationId),
     );
     if (projects === 0) {
       await step.do('follow up', async () => {

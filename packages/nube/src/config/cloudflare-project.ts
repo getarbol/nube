@@ -34,16 +34,19 @@ export const hasCloudflareProject = async (root: string): Promise<boolean> => {
   const bridge = await import(url.href);
   if (bridge.default?.[PROJECT] !== realpathSync(root)) {
     throw new TypeError(
-      'nube.config.ts configures the Worker: use cloudflareConfig(import.meta.dirname) in cloudflare.config.ts.'
+      'nube.config.ts configures the Worker: use cloudflareConfig(import.meta.dirname) in cloudflare.config.ts.',
     );
   }
   return true;
 };
 
-/** Cloudflare loads its config inside its Vite hook. It gives that file the mode, but only Vite knows whether it is serving. */
+/**
+ * Cloudflare loads its config inside its Vite hook. It gives that file the mode, but only Vite knows whether
+ * it is serving.
+ */
 export const withPreparedWorker = (
   plugin: Plugin,
-  prepared: () => PreparedCloudflare | undefined
+  prepared: () => PreparedCloudflare | undefined,
 ): Plugin => {
   const hook = plugin.config;
   if (!hook) {
@@ -62,13 +65,14 @@ export const withPreparedWorker = (
 };
 
 /**
- * The default export of cloudflare.config.ts. Resolves the project relative to that file, including in a workspace.
- * Reading the configuration does not change the generated Worker or run its application code.
+ * The default export of cloudflare.config.ts. Resolves the project relative to that file, including in a
+ * workspace. Reading the configuration does not change the generated Worker or run its application code.
+ *
+ * @example
+ *   // cloudflare.config.ts
+ *   export default cloudflareConfig(import.meta.dirname);
  *
  * @see [docs/reference/configuration.md](https://github.com/getarbol/nube/blob/main/docs/reference/configuration.md)
- * @example
- * // cloudflare.config.ts
- * export default cloudflareConfig(import.meta.dirname);
  */
 export const cloudflareConfig = (root: string): ((context: ConfigContext) => Promise<CloudflareConfig>) => {
   const directory = realpathSync(root);

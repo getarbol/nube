@@ -1,5 +1,6 @@
 /**
- * A span for each query `pg` sends. Workers traces have one for D1, KV and R2, and for Postgres only that of its connection.
+ * A span for each query `pg` sends. Workers traces have one for D1, KV and R2, and for Postgres only that of
+ * its connection.
  */
 import { annotateSpan, inSpan } from '../core/observability/telemetry';
 
@@ -38,7 +39,10 @@ export const querySummary = (sql: string): string => {
   return words.join(' ').slice(0, 255);
 };
 
-/** Sends a query and tells its span how many rows came, or the code Postgres refused it with. Its message may hold data. */
+/**
+ * Sends a query and tells its span how many rows came, or the code Postgres refused it with. Its message may
+ * hold data.
+ */
 const observed = async (send: () => Promise<Answer | Answer[]>): Promise<Answer | Answer[]> => {
   try {
     const answer = await send();
@@ -87,7 +91,7 @@ export const tracePostgres = ({ prototype }: ClientClass): void => {
       const answer = inSpan(
         summary,
         async () => await observed(() => send.call(this, statement, ...parameters) as Promise<Answer>),
-        { 'db.system.name': 'postgresql', 'db.query.summary': summary }
+        { 'db.system.name': 'postgresql', 'db.query.summary': summary },
       );
       if (!reply) {
         return answer;

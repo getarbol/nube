@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/fhir`: HL7 FHIR R4 as schemas, each with its type; codes, units and diagnoses; and the documents of
- * Colombia and the United States. It needs no Worker runtime.
+ * `@arbol-ai/nube/fhir`: HL7 FHIR R4 as schemas, each with its type; codes, units and diagnoses; and the
+ * documents of Colombia and the United States. It needs no Worker runtime.
  *
  * @see [docs/guides/fhir.md](https://github.com/getarbol/nube/blob/main/docs/guides/fhir.md)
  */

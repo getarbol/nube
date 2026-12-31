@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, setDefaultTimeout, vi } from 'bun:test';
 /**
- * A project as the plugin serves and builds it: every file its contract is made of reaches the client, and what a command
- * loads of `.nube/` is its own, whatever another one writes there. Vite's server, build and watchers are the real ones. A
- * project's modules import the built package, so without a build there is nothing to serve.
+ * A project as the plugin serves and builds it: every file its contract is made of reaches the client, and
+ * what a command loads of `.nube/` is its own, whatever another one writes there. Vite's server, build and
+ * watchers are the real ones. A project's modules import the built package, so without a build there is
+ * nothing to serve.
  */
 import {
   existsSync,
@@ -101,7 +102,7 @@ const serve = async (root: string) => {
   server.watcher.on('change', (file) => seen.push(file));
   const folders = ['lib', dirname(ROUTE)].map((folder) => join(root, folder));
   await eventually(() =>
-    expect(Object.keys(server.watcher.getWatched())).toEqual(expect.arrayContaining(folders))
+    expect(Object.keys(server.watcher.getWatched())).toEqual(expect.arrayContaining(folders)),
   );
   const { client: browser } = server.environments;
   return {
@@ -142,7 +143,7 @@ describe.skipIf(!built)('an open project', () => {
     };
     const called = "import { Client } from 'pg';";
     expect(await worker({ dependencies: { pg: '8.23.1' } })).toMatch(
-      new RegExp(`${called}[^]*tracePostgres\\(Client\\);`)
+      new RegExp(`${called}[^]*tracePostgres\\(Client\\);`),
     );
     expect(await worker({ devDependencies: { pg: '8.23.1' } })).not.toContain('tracePostgres');
   });
@@ -224,7 +225,7 @@ describe.skipIf(!built)('an open project', () => {
     const config = await configured(root);
     vi.stubEnv('CLOUDFLARE_PREVIEW_BUILD', 'true');
     await expect(resolveConfig({ ...config }, 'build', 'production')).rejects.toThrow(
-      /this Preview would be built with the bindings, the secrets and the issuer of production/
+      /this Preview would be built with the bindings, the secrets and the issuer of production/,
     );
     vi.stubEnv('CLOUDFLARE_PREVIEW_BUILD', '');
     await expect(resolveConfig({ ...config }, 'build', 'production')).resolves.toBeDefined();
@@ -262,7 +263,7 @@ describe.skipIf(!built)('an open project', () => {
     expect(await operations()).toEqual(['getNote']);
     write('routes/v1/notes/$noteId.delete.ts', FILES[ROUTE]);
     await eventually(() =>
-      expect(told).toHaveBeenCalledWith(expect.objectContaining({ type: 'full-reload' }))
+      expect(told).toHaveBeenCalledWith(expect.objectContaining({ type: 'full-reload' })),
     );
     expect(await operations()).toEqual(['deleteNote', 'getNote']);
   });

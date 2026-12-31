@@ -5,7 +5,10 @@
 import { defineConfig } from 'vite-plus';
 import type { Plugin } from 'vite-plus';
 
-/** What makes a schema, a kind of id or a catalog, and does nothing else. The build adds `$1` to a name that a chunk has twice. */
+/**
+ * What makes a schema, a kind of id or a catalog, and does nothing else. The build adds `$1` to a name that a
+ * chunk has twice.
+ */
 const PURE =
   /^(?:Type(?:\$\d+)?\.\w+|Memory\.Update|define(?:Id|Errors|Profile|Document|Extension|CodeSystem)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|codesOf|documentTypes|documentOf|sayAll|text|day|one|many|itself|named|diagnosisCoding)(?:\$\d+)?$/u;
 
@@ -21,7 +24,10 @@ interface Node {
 const isNode = (value: unknown): value is Node =>
   typeof value === 'object' && value !== null && typeof (value as Node).type === 'string';
 
-/** Where a module makes something as it loads: the calls of `PURE` outside any function, which run when called. */
+/**
+ * Where a module makes something as it loads: the calls of `PURE` outside any function, which run when
+ * called.
+ */
 const pureCalls = (node: Node, code: string): number[] => {
   if (node.type.includes('Function')) {
     return [];
@@ -38,8 +44,9 @@ const pureCalls = (node: Node, code: string): number[] => {
 };
 
 /**
- * Marks each schema that the package makes as it loads, so a bundler leaves out those nothing uses: a page that reads one
- * schema of `/schemas` carries neither the others nor the parts of TypeBox that only they need.
+ * Marks each schema that the package makes as it loads, so a bundler leaves out those nothing uses: a page
+ * that reads one schema of `/schemas` carries neither the others nor the parts of TypeBox that only they
+ * need.
  */
 const markPure: Plugin = {
   name: 'mark-pure',
@@ -97,10 +104,10 @@ const entries = {
 };
 
 /**
- * One build of every entry, so a module shared by several entries is emitted once, in a chunk they
- * all import: its state (TypeBox's settings and formats, schema symbols) exists
- * once. Chunks are split by the entries that use them, so no entry loads code it does not use, and the
- * browser entries never load a chunk that imports node:, cloudflare:, pg or the MCP SDK.
+ * One build of every entry, so a module shared by several entries is emitted once, in a chunk they all
+ * import: its state (TypeBox's settings and formats, schema symbols) exists once. Chunks are split by the
+ * entries that use them, so no entry loads code it does not use, and the browser entries never load a chunk
+ * that imports node:, cloudflare:, pg or the MCP SDK.
  */
 export default defineConfig({
   // The package's tasks, which `vp run` caches by the files each one reads: an unchanged build replays its

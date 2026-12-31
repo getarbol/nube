@@ -1,5 +1,6 @@
 /**
- * `@arbol-ai/nube/files`: private files of R2, read through links that expire. Whoever holds the link reads the file.
+ * `@arbol-ai/nube/files`: private files of R2, read through links that expire. Whoever holds the link reads
+ * the file.
  */
 import { jwtVerify, SignJWT } from 'jose';
 
@@ -14,7 +15,10 @@ import type { SignedUrl } from '../core/schemas/fields';
 const AUDIENCE = 'nube:files';
 /** How long a link works unless it says otherwise, in seconds. */
 const DEFAULT_EXPIRES_IN = 300;
-/** What a browser may show in the page's place. Anything else is downloaded: HTML or SVG would run on this origin. */
+/**
+ * What a browser may show in the page's place. Anything else is downloaded: HTML or SVG would run on this
+ * origin.
+ */
 const SHOWN = /^(?:application\/pdf|audio\/.+|video\/.+|image\/(?:avif|bmp|gif|jpeg|png|webp))$/;
 
 /** Where the private files are and what signs their links. */
@@ -54,13 +58,16 @@ export interface PrivateFiles<E> {
        * @default 300
        */
       expiresIn?: number;
-    }
+    },
   ) => Promise<SignedUrl>;
   /** Answers a link. Export it as the default of a route outside a version, `routes/files.get.ts`. */
   serve: (request: Request, env: E) => Promise<Response>;
 }
 
-/** The range a caller asks for, or null for the whole file: also when the part it already holds is of another one. */
+/**
+ * The range a caller asks for, or null for the whole file: also when the part it already holds is of another
+ * one.
+ */
 const rangeOf = async ({ headers }: Request, { bucket, key }: OpenedLink): Promise<string | null> => {
   const held = headers.get('if-range');
   const current = held === null ? null : await bucket.head(key);
@@ -79,7 +86,10 @@ const readBytes = async ({ bucket, key }: OpenedLink, range: string | null) =>
     throw error;
   });
 
-/** How many bytes an answer holds, and which, when it is a part. R2 says the same of a range it did not follow as of no range. */
+/**
+ * How many bytes an answer holds, and which, when it is a part. R2 says the same of a range it did not follow
+ * as of no range.
+ */
 const extentOf = ({ range, size }: R2Object, asked: string | null): { length: number; part?: string } => {
   const { length = size, offset = 0 }: { length?: number; offset?: number; suffix?: number } = range ?? {};
   // A player that asks for a file from its first byte expects a part, though it is the whole.
@@ -88,8 +98,8 @@ const extentOf = ({ range, size }: R2Object, asked: string | null): { length: nu
 };
 
 /**
- * The headers of a file: those stored with it, and over them the ones that keep it from running, being cached by others or
- * leaking its link.
+ * The headers of a file: those stored with it, and over them the ones that keep it from running, being cached
+ * by others or leaking its link.
  */
 const headersOf = (stored: R2Object): Headers => {
   const headers = new Headers();
@@ -109,18 +119,19 @@ const headersOf = (stored: R2Object): Headers => {
 /**
  * Private files read through links that expire.
  *
- * @see [docs/guides/files.md](https://github.com/getarbol/nube/blob/main/docs/guides/files.md)
  * @example
- * // lib/files.ts
- * export const files = privateFiles({
- *   buckets: (env) => ({ attachments: env.ATTACHMENTS }),
- *   secret: (env) => env.FILES_SECRET,
- *   url: (env) => `${env.ORIGIN}/files`,
- * });
- * // routes/files.get.ts
- * export default files.serve;
- * // In a handler that has checked who asks:
- * const link = await files.link(env, { bucket: 'attachments', key: note.fileKey }, { expiresIn: 60 });
+ *   // lib/files.ts
+ *   export const files = privateFiles({
+ *     buckets: (env) => ({ attachments: env.ATTACHMENTS }),
+ *     secret: (env) => env.FILES_SECRET,
+ *     url: (env) => `${env.ORIGIN}/files`,
+ *   });
+ *   // routes/files.get.ts
+ *   export default files.serve;
+ *   // In a handler that has checked who asks:
+ *   const link = await files.link(env, { bucket: 'attachments', key: note.fileKey }, { expiresIn: 60 });
+ *
+ * @see [docs/guides/files.md](https://github.com/getarbol/nube/blob/main/docs/guides/files.md)
  */
 export const privateFiles = <E = RegisteredEnv>({
   buckets,
@@ -131,7 +142,7 @@ export const privateFiles = <E = RegisteredEnv>({
     const text = await secret(env);
     if (text.length < 32) {
       throw new ProjectError(
-        'The secret of privateFiles has at least 32 characters; check the binding that holds it.'
+        'The secret of privateFiles has at least 32 characters; check the binding that holds it.',
       );
     }
     return new TextEncoder().encode(text);

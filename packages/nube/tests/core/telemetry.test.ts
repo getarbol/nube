@@ -1,8 +1,9 @@
 /**
- * Telemetry on Cloudflare's own tools: an unexpected error reaches Workers Logs and Issues as an error with its
- * class and stack, without a message that may hold data, and a `nube.unexpected` line says which request it was. A
- * mistake of the project says what to correct, in names of code alone. The Worker's observability settings, not Nube,
- * decide whether either is kept; durable work keeps a correlation with the request that started it.
+ * Telemetry on Cloudflare's own tools: an unexpected error reaches Workers Logs and Issues as an error with
+ * its class and stack, without a message that may hold data, and a `nube.unexpected` line says which request
+ * it was. A mistake of the project says what to correct, in names of code alone. The Worker's observability
+ * settings, not Nube, decide whether either is kept; durable work keeps a correlation with the request that
+ * started it.
  */
 import { afterEach, describe, expect, it, vi } from 'bun:test';
 
@@ -86,12 +87,12 @@ describe('reportUnexpected', () => {
     reportUnexpected(
       new CarrierError('parcel of ana@example.test\n    at secret:1:1'),
       'operation',
-      REQUEST_ID
+      REQUEST_ID,
     );
     const [error] = errors;
     expect(error).toBeInstanceOf(Error);
     expect(`${error}`).toBe(
-      'CarrierError: Unexpected in operation. Its message is withheld, since it may hold data.'
+      'CarrierError: Unexpected in operation. Its message is withheld, since it may hold data.',
     );
     // The same frames as the one thrown, so a source map points at the line that threw it.
     expect(error?.stack).toMatch(/\n {4}at .*telemetry\.test\.ts:\d+:\d+/);
@@ -153,10 +154,10 @@ describe('refuseMismatch', () => {
       code: t.Refine(
         t.String(),
         (code) => code.startsWith('LAB-'),
-        (code) => `${String(code)} is no code`
+        (code) => `${String(code)} is no code`,
       ),
     },
-    strict
+    strict,
   );
   const report = { results: [{ value: 1 }], signedBy: {}, code: 'LAB-1' };
   /** What the person who wrote the code reads, and what a deployed Worker logs. */
@@ -184,7 +185,7 @@ describe('refuseMismatch', () => {
       'It answered: /code breaks a rule of its own.',
     ]);
     expect(mistakeOf('ana')).toEqual(
-      Array.from({ length: 2 }, () => 'It answered: the whole value must be object.')
+      Array.from({ length: 2 }, () => 'It answered: the whole value must be object.'),
     );
   });
 
@@ -223,7 +224,7 @@ describe('durableCorrelation', () => {
     expect(durableCorrelation(REQUEST_ID, '00-00000000000000000000000000000000-00f067aa0ba902b7-01')).toEqual(
       {
         requestId: REQUEST_ID,
-      }
+      },
     );
     expect(() => durableCorrelation(known.note(42))).toThrow(TypeError);
   });

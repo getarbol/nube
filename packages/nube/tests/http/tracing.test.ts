@@ -1,9 +1,9 @@
 /**
- * Tracing: Workers traces each invocation natively, and Nube says on its span what it is and how it ended, whatever
- * answered it: an operation, a refusal before one ran, a tool call, a plain route or a document. A span's name and
- * attributes are constant names, ids and codes, never a path requested or a value sent. Each step that runs project
- * code or asks another service has a span of its own, and nothing here makes up a trace id. A host that traces on its
- * own is told of each call through `annotate`.
+ * Tracing: Workers traces each invocation natively, and Nube says on its span what it is and how it ended,
+ * whatever answered it: an operation, a refusal before one ran, a tool call, a plain route or a document. A
+ * span's name and attributes are constant names, ids and codes, never a path requested or a value sent. Each
+ * step that runs project code or asks another service has a span of its own, and nothing here makes up a
+ * trace id. A host that traces on its own is told of each call through `annotate`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -96,7 +96,7 @@ const notes = () =>
       mcp: { name: 'get_note', idempotent: true },
     },
     async (_context, { noteId }) =>
-      noteId === DOWN ? err(standardErrors.upstreamUnavailable.create()) : ok({ noteId })
+      noteId === DOWN ? err(standardErrors.upstreamUnavailable.create()) : ok({ noteId }),
   ).build();
 
 /** The service's handler, below `/api` beside a webhook and a page of its own. */
@@ -122,7 +122,7 @@ const handlerOf = (options: TestHandlerOptions<Record<string, string>> = {}) =>
 /** A request to the service, with its reader's token unless `authorization` says otherwise. */
 const requestTo = (
   path: string,
-  { headers, ...init }: RequestInit & { headers?: Record<string, string> } = {}
+  { headers, ...init }: RequestInit & { headers?: Record<string, string> } = {},
 ) => new Request(`${ORIGIN}${path}`, { ...init, headers: { authorization: `Bearer ${TOKEN}`, ...headers } });
 
 /** An MCP request of these messages: one, or a batch as a 2025-03-26 client sends it. */
@@ -251,7 +251,7 @@ describe("an invocation's span", () => {
       requestTo(`/api/v1/notes/${NOTE}`, {
         method: 'OPTIONS',
         headers: { origin: 'https://app.example.test', 'access-control-request-method': 'GET' },
-      })
+      }),
     );
     expect(preflight.response.status).toBe(204);
     expect(preflight.span.name).toBe('OPTIONS /api/v1/notes/{noteId}');

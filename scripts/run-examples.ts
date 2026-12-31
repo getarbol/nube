@@ -1,7 +1,7 @@
 /**
- * Runs the examples as `vp dev` does, in Cloudflare's own runtime, and follows one patient's test through every piece:
- * the API, the Durable Object, the Workflow, the payer's API, R2, the queue, the usage, the cron, a skill and the
- * traces. No account needed.
+ * Runs the examples as `vp dev` does, in Cloudflare's own runtime, and follows one patient's test through
+ * every piece: the API, the Durable Object, the Workflow, the payer's API, R2, the queue, the usage, the
+ * cron, a skill and the traces. No account needed.
  */
 import { strict as assert } from 'node:assert';
 import { execFileSync, spawn } from 'node:child_process';
@@ -61,7 +61,7 @@ try {
   for (const { port } of [PAYER, CLINIC]) {
     await eventually(
       `port ${port}`,
-      async () => (await fetch(`http://localhost:${port}/health`)).ok || undefined
+      async () => (await fetch(`http://localhost:${port}/health`)).ok || undefined,
     );
   }
   const call = async (path: string, init: RequestInit = {}) =>
@@ -118,7 +118,7 @@ try {
   // The terminal says it too, as `vp dev` does for whoever checks a meter by hand.
   await eventually(
     'the lines of the usage',
-    async () => /send usage +lab_requests \d/.test(servers[1]?.output.join('') ?? '') || undefined
+    async () => /send usage +lab_requests \d/.test(servers[1]?.output.join('') ?? '') || undefined,
   );
 
   const scheduled = await fetch(`${EXPLORER}/explorer/api/local/scheduled?worker=clinic`, {
@@ -159,13 +159,13 @@ try {
   const skill = join(folder, 'SKILL.md');
   writeFileSync(
     skill,
-    '---\nname: cancel-lab-test\ndescription: Cancel a test.\n---\n\nAsk who asked for it.\n'
+    '---\nname: cancel-lab-test\ndescription: Cancel a test.\n---\n\nAsk who asked for it.\n',
   );
   const bucket = ['--bucket-name', 'clinic-skills', '--local', '--persist-to', '.cloudflare/state'];
   execFileSync(
     'bun',
     ['x', 'cf', 'r2', 'objects', 'put', 'cancel-lab-test/SKILL.md', ...bucket, '--file', skill],
-    { cwd: CLINIC.directory, stdio: 'pipe' }
+    { cwd: CLINIC.directory, stdio: 'pipe' },
   );
   rmSync(folder, { recursive: true });
   assert.match(await askAgent('read_skill', { name: 'cancel-lab-test' }), /Ask who asked for it/);

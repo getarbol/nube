@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 /**
- * What a file in `durable-objects/`, `workflows/`, `queues/` or `email/` gives a Worker with nothing declared: the
- * class it exports, the binding `env` holds and the trigger that runs it. Environments apart keep production's
- * schedules, messages and data out.
+ * What a file in `durable-objects/`, `workflows/`, `queues/` or `email/` gives a Worker with nothing
+ * declared: the class it exports, the binding `env` holds and the trigger that runs it. Environments apart
+ * keep production's schedules, messages and data out.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -102,7 +102,7 @@ describe('what a file gives its Worker', () => {
       triggers.email({ addresses: ['*@example.test'] }),
     ];
     const stated = deployed(
-      options({ env: { RECORDS, QUEUE }, exports: { ProcessLabRequest }, triggers: own })
+      options({ env: { RECORDS, QUEUE }, exports: { ProcessLabRequest }, triggers: own }),
     );
     expect(stated.env).toEqual({ RECORDS, QUEUE });
     expect(stated.exports).toMatchObject({ ProcessLabRequest });
@@ -140,13 +140,13 @@ describe('what a file gives its Worker', () => {
   it('consumes the queue that env binds under its name, such as one that existed before', () => {
     const REMINDERS = bindings.queue({ name: 'old-reminders' });
     expect(deployed(options({ env: { REMINDERS } })).triggers).toContainEqual(
-      triggers.queue({ name: 'old-reminders' })
+      triggers.queue({ name: 'old-reminders' }),
     );
   });
 
   it('refuses a queue whose name an account cannot take', () => {
     expect(() => queueName('clinic', 'r'.repeat(60), { name: 'production', apart: false })).toThrow(
-      'longer than the 63 characters'
+      'longer than the 63 characters',
     );
   });
 
@@ -169,10 +169,10 @@ describe('what a file gives its Worker', () => {
 
   it('refuses a binding of the same name and a compatibility date without own exports', () => {
     expect(() => ownExports(options({ env: { PROCESS_LAB_REQUEST: bindings.kv() } }))).toThrow(
-      'PROCESS_LAB_REQUEST is the binding of workflows/process-lab-request.ts: remove it from env.'
+      'PROCESS_LAB_REQUEST is the binding of workflows/process-lab-request.ts: remove it from env.',
     );
     expect(() => ownExports(options({ compatibilityDate: '2025-06-01' }))).toThrow(
-      'workflows/process-lab-request.ts needs compatibilityDate 2025-11-17 or later'
+      'workflows/process-lab-request.ts needs compatibilityDate 2025-11-17 or later',
     );
   });
 });

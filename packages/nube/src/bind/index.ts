@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/bind`: how the generated `.nube/` modules join each file to the application. What a route or a tool
- * leaves out comes from its file name.
+ * `@arbol-ai/nube/bind`: how the generated `.nube/` modules join each file to the application. What a route
+ * or a tool leaves out comes from its file name.
  */
 import type { TSchema } from 'typebox';
 
@@ -117,8 +117,8 @@ const methodEffect = (method: HttpMethod): 'read' | 'write' | 'delete' => {
 const IDEMPOTENT_METHODS: ReadonlySet<HttpMethod> = new Set(['GET', 'PUT', 'DELETE']);
 
 /**
- * The tool a route also is, for a contract that names one: only that adds an HTTP operation to what agents discover.
- * Repeating its call is as safe as its HTTP method says, unless the contract says otherwise.
+ * The tool a route also is, for a contract that names one: only that adds an HTTP operation to what agents
+ * discover. Repeating its call is as safe as its HTTP method says, unless the contract says otherwise.
  */
 const routeTool = (mcp: HandlerOptions['mcp'], method: HttpMethod) => {
   if (mcp === undefined || mcp === false) {
@@ -169,7 +169,10 @@ const errorsOf = (catalog: ErrorCatalog) =>
     return Object.freeze(Object.fromEntries(builders));
   });
 
-/** What project code answers, or the catalog error it threw. Anything else it throws is unexpected and goes on. */
+/**
+ * What project code answers, or the catalog error it threw. Anything else it throws is unexpected and goes
+ * on.
+ */
 const answerOf = async <T>(project: () => T | Promise<T>): Promise<T | OperationError> => {
   try {
     return await project();
@@ -193,13 +196,13 @@ const routeBody = (body: BinaryBody): RouteBody => ({
 });
 
 /**
- * Runs a declaration's handler as an operation: its output answers a success and a thrown `errors.CODE()` that
- * error. The execution path checks the declared errors and the output once, as for every operation.
+ * Runs a declaration's handler as an operation: its output answers a success and a thrown `errors.CODE()`
+ * that error. The execution path checks the declared errors and the output once, as for every operation.
  */
 const operationOf = (
   catalog: ErrorCatalog,
   handler: (args: never) => unknown,
-  middleware: readonly FolderMiddleware[] = []
+  middleware: readonly FolderMiddleware[] = [],
 ) => {
   const errors = errorsOf(catalog);
   const runFrom = async (index: number, current: object): Promise<unknown> => {
@@ -215,7 +218,7 @@ const operationOf = (
       const taken = Object.keys(fields).filter((key) => Object.hasOwn(current, key));
       refuseMistake(
         taken.length,
-        `A middleware gave next ${taken.join(', ')}, which the context already has. Name what it adds something else.`
+        `A middleware gave next ${taken.join(', ')}, which the context already has. Name what it adds something else.`,
       );
       pending = runFrom(index + 1, { ...current, ...fields });
       const downstream = await pending;
@@ -237,7 +240,7 @@ const operationOf = (
     }
     if (!continuation || answer !== continuation) {
       throw new ProjectError(
-        'A middleware answered something other than what next did. Write return await next({ … }), or throw one of its errors.'
+        'A middleware answered something other than what next did. Write return await next({ … }), or throw one of its errors.',
       );
     }
     return continuation.value;
@@ -261,7 +264,7 @@ const requiredFeatures = (requires: HandlerOptions['requires']) =>
  */
 export const bindContext = <E, D extends object>(
   base: ApplicationBuilder<E, Invocation<E>, Record<never, never>>,
-  declaration: ContextDeclaration<D, E>
+  declaration: ContextDeclaration<D, E>,
 ) => {
   if (!isContextDeclaration(declaration)) {
     throw new TypeError("context.ts's default export must come from defineContext.");
@@ -271,7 +274,7 @@ export const bindContext = <E, D extends object>(
   const contextBuilder = base.derive(async (invocation) => {
     // These hold every code of the catalog, which the declaration's type narrows to the registered ones.
     const answer = await inSpan('context', () =>
-      answerOf(() => declaration.prepare({ ...invocation, errors } as unknown as Prepared))
+      answerOf(() => declaration.prepare({ ...invocation, errors } as unknown as Prepared)),
     );
     if (answer instanceof OperationError) {
       return err(answer.failure);
@@ -305,8 +308,9 @@ export interface RouteBinding<
   /** The middleware of the folders it is in, the outermost first. */
   middleware?: readonly FolderMiddleware[];
   /**
-   * The route this one became. The same declaration then answers at both addresses, and this one is for whoever still
-   * calls it: no document lists it, no tool reaches it, and its name says the method, `getNoteByPost`.
+   * The route this one became. The same declaration then answers at both addresses, and this one is for
+   * whoever still calls it: no document lists it, no tool reaches it, and its name says the method,
+   * `getNoteByPost`.
    */
   became?: W;
 }
@@ -326,14 +330,14 @@ export const bindRoute = <
 >(
   base: ApplicationBuilder<E, C, Record<never, never>>,
   declaration: HandlerDeclaration<I, O, X, D>,
-  route: RouteBinding<P, M, N, W>
+  route: RouteBinding<P, M, N, W>,
 ) => {
   const { path, method, name, middleware = [], became } = route;
   // What an address gives a route, its effect, scope and group, comes from the one it has now.
   const current: Successor = became ?? route;
   refuse(
     !isHandlerDeclaration(declaration),
-    `Operation "${name}": a route file's default export must come from defineHandler. A webhook, or another function of the request, lives outside the version: routes/hooks/lab-results.post.ts.`
+    `Operation "${name}": a route file's default export must come from defineHandler. A webhook, or another function of the request, lives outside the version: routes/hooks/lab-results.post.ts.`,
   );
   const {
     operationId = name,
@@ -367,7 +371,7 @@ export const bindRoute = <
     ...requiredScope(
       operation,
       declaration.options,
-      resource && `${base.definition.namespace}:${resource}:${access}`
+      resource && `${base.definition.namespace}:${resource}:${access}`,
     ),
     // What is no list stays as it is, for `.build()` to refuse.
     errors: Array.isArray(errors) ? [...new Set([...folderErrors, ...errors])] : errors,
@@ -389,7 +393,7 @@ export const bindRoute = <
     definition as unknown as OperationDefinition<I, O, Bound> & KnownOperationFields<Bound>,
     // Its handler takes the context this base prepares (the declaration's type requires it) and answers a
     // value the execution path checks against the output schema.
-    operationOf(base.definition.errors, declaration.handler, middleware) as OperationHandler<C, I, O, Bound>
+    operationOf(base.definition.errors, declaration.handler, middleware) as OperationHandler<C, I, O, Bound>,
   );
   return bound;
 };
@@ -401,16 +405,16 @@ export const bindRoute = <
 export const bindTool = <E, C, I extends TSchema, O extends TSchema, X, const F extends string>(
   base: ApplicationBuilder<E, C, Record<never, never>>,
   declaration: ToolDeclaration<I, O, X, C>,
-  file: F
+  file: F,
 ) => {
   const operation = toolName(file);
   refuse(
     !isToolDeclaration(declaration),
-    `Operation "${operation}": an MCP tool file's default export must come from defineTool.`
+    `Operation "${operation}": an MCP tool file's default export must come from defineTool.`,
   );
   refuse(
     !isKebabCase(file),
-    `Operation "${operation}": name a tool's file in kebab-case, such as summarize-tasks.ts.`
+    `Operation "${operation}": name a tool's file in kebab-case, such as summarize-tasks.ts.`,
   );
   const {
     effect,
@@ -447,7 +451,7 @@ export const bindTool = <E, C, I extends TSchema, O extends TSchema, X, const F 
     operation as ToolName<F>,
     // As for a route: the declaration's checked fields and the derived ones.
     definition as unknown as OperationDefinition<I, O, Bound> & KnownOperationFields<Bound>,
-    operationOf(base.definition.errors, declaration.handler) as OperationHandler<C, I, O, Bound>
+    operationOf(base.definition.errors, declaration.handler) as OperationHandler<C, I, O, Bound>,
   );
   return bound;
 };
@@ -458,13 +462,13 @@ export const bindTool = <E, C, I extends TSchema, O extends TSchema, X, const F 
  */
 export const checkProjectPipeline = <E, C, BC, O extends Record<string, OperationShape>>(
   base: ApplicationBuilder<E, BC, Record<never, never>>,
-  app: AppManifest<E, C, O>
+  app: AppManifest<E, C, O>,
 ): AppManifest<E, C, O> => {
   const expected = base.definition.middleware ?? [];
   for (const [name, operation] of Object.entries(app.operations)) {
     if (expected.some((handler, index) => operation.pipeline?.middleware[index] !== handler)) {
       throw new TypeError(
-        `Operation "${name}" omits project middleware. Bind it to the base in .nube/base.ts.`
+        `Operation "${name}" omits project middleware. Bind it to the base in .nube/base.ts.`,
       );
     }
   }

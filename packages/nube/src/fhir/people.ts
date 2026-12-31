@@ -27,7 +27,7 @@ export const IdentityDocument = named(
   Type.Union([ColombianDocument, UsDocument], {
     $id: 'IdentityDocument',
     description: "A person's identity document, of Colombia or of the United States.",
-  })
+  }),
 );
 /** A person's identity document of either country, as an operation takes it. */
 export type IdentityDocument = Static<typeof IdentityDocument>;
@@ -35,7 +35,10 @@ export type IdentityDocument = Static<typeof IdentityDocument>;
 const isColombian = (document: IdentityDocument): document is ColombianDocument =>
   ColombianDocumentType.enum.some((type) => type === document.documentType);
 
-/** A document as an `Identifier` of a `Patient`: `documentIdentifier({ documentType: 'CC', documentNumber: '1020304050' })`. */
+/**
+ * A document as an `Identifier` of a `Patient`: `documentIdentifier({ documentType: 'CC', documentNumber:
+ * '1020304050' })`.
+ */
 export const documentIdentifier = (document: IdentityDocument): Identifier =>
   isColombian(document) ? colombia.writeDocument(document) : unitedStates.writeDocument(document);
 
@@ -47,16 +50,16 @@ interface DocumentOf {
   US: UsDocument;
 }
 /**
- * The documents among the identifiers of a `Patient`: `readDocuments(patient.identifier)`, or those of one country with
- * `readDocuments(patient.identifier, 'CO')`. A clinic's own numbers are left out.
+ * The documents among the identifiers of a `Patient`: `readDocuments(patient.identifier)`, or those of one
+ * country with `readDocuments(patient.identifier, 'CO')`. A clinic's own numbers are left out.
  */
 export const readDocuments = <Code extends keyof DocumentOf = keyof DocumentOf>(
   identifiers: readonly Identifier[] = [],
-  country?: Code
+  country?: Code,
 ): DocumentOf[Code][] => {
   const readers = country ? [COUNTRIES[country]] : Object.values(COUNTRIES);
   return identifiers.flatMap((identifier) =>
-    readers.flatMap(({ readDocument }) => (readDocument(identifier) as DocumentOf[Code] | undefined) ?? [])
+    readers.flatMap(({ readDocument }) => (readDocument(identifier) as DocumentOf[Code] | undefined) ?? []),
   );
 };
 

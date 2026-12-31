@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from 'bun:test';
 
 /**
- * The Worker's bundle says that its application is checked, so it starts without checking it again. Only a build says
- * so, and only of the Worker: `vp dev` and the browser's code keep every check they have.
+ * The Worker's bundle says that its application is checked, so it starts without checking it again. Only a
+ * build says so, and only of the Worker: `vp dev` and the browser's code keep every check they have.
  */
 import { build as bundle } from 'vite';
 import type { Plugin, Rolldown } from 'vite';
@@ -21,7 +21,7 @@ const environment = async (name: string, command: 'build' | 'serve', build: obje
   const configure = plugin?.configEnvironment as unknown as (
     name: string,
     config: object,
-    context: { command: string }
+    context: { command: string },
   ) => { define?: object; build?: { minify?: unknown } } | undefined;
   return configure(name, { build }, { command });
 };

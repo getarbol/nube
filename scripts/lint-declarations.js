@@ -1,7 +1,7 @@
 /**
- * A lint rule of this repository alone. `documented-members`: each field a developer writes or reads has a doc comment,
- * since that is what an editor shows of it. `scripts/lint-declarations.json` runs it over the built declarations, which
- * hold what the entries export and the types those lead to, and nothing else.
+ * A lint rule of this repository alone. `documented-members`: each field a developer writes or reads has a
+ * doc comment, since that is what an editor shows of it. `scripts/lint-declarations.json` runs it over the
+ * built declarations, which hold what the entries export and the types those lead to, and nothing else.
  */
 
 /** Types whose fields another one describes: a TypeBox schema has a `description`, and a failure its catalog. */
@@ -18,22 +18,22 @@ const DECLARATION =
   /^(?:TSInterfaceDeclaration|TSTypeAliasDeclaration|ClassDeclaration|TSDeclareFunction|VariableDeclaration)$/;
 
 /**
- * The declaration that states a field, or undefined when nobody wrote it there: TypeScript infers the type of a
- * constant, all but the parameters of a function, and a conditional type has patterns.
+ * The declaration that states a field, or undefined when nobody wrote it there: TypeScript infers the type of
+ * a constant, all but the parameters of a function, and a conditional type has patterns.
  */
 const declarationOf = (context, node) => {
   const ancestors = context.sourceCode.getAncestors(node);
   const index = ancestors.findLastIndex(({ type }) => DECLARATION.test(type));
   const around = [...ancestors.slice(index + 1), node];
   const isParameter = around.some(
-    ({ type, params }, at) => type === 'TSFunctionType' && params.includes(around[at + 1])
+    ({ type, params }, at) => type === 'TSFunctionType' && params.includes(around[at + 1]),
   );
   const isUnwritten = around.some(
     (parent) =>
       parent.type === 'TSConditionalType' ||
       (parent.type === 'VariableDeclarator' && !isParameter) ||
       (/^TS(?:TypeReference|InterfaceHeritage)$/.test(parent.type) &&
-        DESCRIBED_ELSEWHERE.test(context.sourceCode.getText(parent)))
+        DESCRIBED_ELSEWHERE.test(context.sourceCode.getText(parent))),
   );
   if (isUnwritten) {
     return undefined;
@@ -41,7 +41,10 @@ const declarationOf = (context, node) => {
   return ancestors[index - 1]?.type === 'ExportNamedDeclaration' ? ancestors[index - 1] : ancestors[index];
 };
 
-/** A field that needs no words: one a type forbids or empties, one with a single value, a schema library's or a private one. */
+/**
+ * A field that needs no words: one a type forbids or empties, one with a single value, a schema library's or
+ * a private one.
+ */
 const isPlain = ({ accessibility, computed, key, typeAnnotation }) =>
   accessibility === 'private' ||
   computed ||

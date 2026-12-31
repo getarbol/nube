@@ -1,6 +1,6 @@
 /**
- * The application's rate limit: each admitted HTTP and MCP call asks the Workers rate limiting binding named by
- * `rateLimit.binding`, keyed by a digest of the verified organization and actor, and a refusal answers
+ * The application's rate limit: each admitted HTTP and MCP call asks the Workers rate limiting binding named
+ * by `rateLimit.binding`, keyed by a digest of the verified organization and actor, and a refusal answers
  * `RATE_LIMITED` with `Retry-After` before the body is read or the operation runs.
  */
 import { describe, expect, it, vi } from 'bun:test';
@@ -26,7 +26,8 @@ interface Env {
 
 /**
  * A limiter of `allowed` units, as Cloudflare's binding decides: a call succeeds while the count before it is
- * below the limit, adds its `delta` (1 by default) only when it succeeds, and each key and delta is recorded.
+ * below the limit, adds its `delta` (1 by default) only when it succeeds, and each key and delta is
+ * recorded.
  */
 const limiter = (allowed = Number.POSITIVE_INFINITY) => {
   const keys: string[] = [];
@@ -75,7 +76,7 @@ const application = (retryAfter?: number) => {
     async () => {
       runs();
       return ok({ count: 0 });
-    }
+    },
   ).build();
   return { app, runs };
 };
@@ -243,7 +244,7 @@ describe('rateLimit', () => {
     const apiKey = async (key: string) => (asked(key) ? { ...caller, actorId: key } : null);
     const dispatch = createTestHandler(
       { ...app, tokens: { ...app.tokens, apiKey } },
-      { transports: [mcp()] }
+      { transports: [mcp()] },
     );
     const { binding, deltas } = limiter(allowed);
     const from = async (address: string, key: string) => {
@@ -328,7 +329,7 @@ describe('rateLimit', () => {
     };
     const dispatch = createTestHandler(
       { ...app, tokens: { ...app.tokens, apiKey } },
-      { transports: [mcp()] }
+      { transports: [mcp()] },
     );
     for (const path of ['/v1/notes', '/v1/note%73', '/mcp']) {
       await dispatch(new Request(`${ORIGIN}${path}`, { headers: { authorization: 'Bearer sk_1' } }), {

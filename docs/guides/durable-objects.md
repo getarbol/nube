@@ -40,7 +40,7 @@ export const Booking = t.Object(
     guestRef: GuestRef,
     bookedAt: Timestamp,
   },
-  { $id: 'Booking' }
+  { $id: 'Booking' },
 );
 /** A booking in JSON: a call to a Durable Object carries text, and no `Temporal` value. */
 export type Booking = StaticEncode<typeof Booking>;
@@ -79,7 +79,7 @@ export default class DaySchedule extends DurableObject<Env> {
   constructor(state: DurableObjectState, env: Env) {
     super(state, env);
     state.storage.sql.exec(
-      'CREATE TABLE IF NOT EXISTS bookings (slot TEXT PRIMARY KEY, booking_id TEXT NOT NULL UNIQUE, guest_ref TEXT NOT NULL, booked_at TEXT NOT NULL)'
+      'CREATE TABLE IF NOT EXISTS bookings (slot TEXT PRIMARY KEY, booking_id TEXT NOT NULL UNIQUE, guest_ref TEXT NOT NULL, booked_at TEXT NOT NULL)',
     );
   }
 
@@ -108,7 +108,7 @@ export default class DaySchedule extends DurableObject<Env> {
       booking.slot,
       booking.id,
       booking.guestRef,
-      booking.bookedAt
+      booking.bookedAt,
     );
     return booking;
   }

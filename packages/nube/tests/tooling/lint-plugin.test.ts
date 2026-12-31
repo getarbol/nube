@@ -20,7 +20,7 @@ writeFileSync(
     "export const notes = pgTable('notes', { id: text(), organizationId: text() });",
     "export const countries = pgTable('countries', { code: text() });",
     '',
-  ].join('\n')
+  ].join('\n'),
 );
 const route = join(root, 'routes/v1/notes/index.get.ts');
 
@@ -68,12 +68,12 @@ const checkSample = (rule: string, sample: Sample) => {
       jsPlugins: [fileURLToPath(new URL('../../config/lint-plugin.js', import.meta.url))],
       settings: sample.settings,
       rules: { [`nube/${rule}`]: ['error', ...(sample.options ?? [])] },
-    })
+    }),
   );
   const lint = spawnSync(
     process.execPath,
     ['lint', '--no-script', '-c', 'rules.json', '--stdin', '--stdin-filename', filename, '-f', 'json'],
-    { cwd: root, input: sample.code, encoding: 'utf-8' }
+    { cwd: root, input: sample.code, encoding: 'utf-8' },
   );
   expect(lint.status, lint.stderr).toBe(expected.length ? 1 : 0);
   const { diagnostics } = JSON.parse(lint.stdout) as { diagnostics: LintDiagnostic[] };

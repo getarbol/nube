@@ -84,14 +84,14 @@ export const UsDocument = Type.Refine(
           description:
             'Who issued it. DL and MA: the state, such as CA. PPN: the country, as three letters of ISO 3166-1, such as USA. Leave it out for the others.',
           examples: ['CA'],
-        })
+        }),
       ),
     },
     {
       $id: 'UsDocument',
       additionalProperties: false,
       description: "A person's identity document in the United States.",
-    }
+    },
   ),
   ({ documentType, documentNumber, issuedBy }) => {
     const { number, issuer } = DOCUMENTS[documentType];
@@ -101,7 +101,7 @@ export const UsDocument = Type.Refine(
   ({ documentType }) => {
     const { has, issuer } = DOCUMENTS[documentType];
     return `A ${documentType} has ${has}${issuer ? '' : ', and no issuedBy'}.`;
-  }
+  },
 );
 /** A person's identity document in the United States, as an operation takes it. */
 export type UsDocument = Static<typeof UsDocument>;
@@ -110,7 +110,10 @@ export type UsDocument = Static<typeof UsDocument>;
 const codedType = ({ type }: Identifier): string | undefined =>
   type?.coding?.find(({ system }) => system === IDENTIFIER_TYPES)?.code;
 
-/** The United States, for `people.ts`. A type with no `system` of its own is in its coding, and its state in `assigner`. */
+/**
+ * The United States, for `people.ts`. A type with no `system` of its own is in its coding, and its state in
+ * `assigner`.
+ */
 export const unitedStates: Country<UsDocument> = {
   payers: 'urn:oid:2.16.840.1.113883.6.300',
   providers: 'http://hl7.org/fhir/sid/us-npi',

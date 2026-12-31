@@ -2,8 +2,8 @@ import { defineConfig } from '@arbol-ai/nube/config';
 import { bindings } from 'cf/config';
 
 /**
- * A clinic's health records in FHIR, with each piece of Cloudflare's platform used once. Its Durable Object, its Workflow, its
- * queue, its schedule and its address need nothing here: Nube reads them from their files.
+ * A clinic's health records in FHIR, with each piece of Cloudflare's platform used once. Its Durable Object,
+ * its Workflow, its queue, its schedule and its address need nothing here: Nube reads them from their files.
  */
 export default defineConfig({
   origin: 'https://clinic.example.com',

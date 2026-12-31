@@ -8,10 +8,10 @@
     "#lib/*": "./lib/*.ts"
   },
   "scripts": {
-    "dev": "vp dev",
     "build": "vp build",
-    "verify": "nube check && tsc && vp build",
-    "test": "nube prepare && bun test --isolate --preload @arbol-ai/nube/testing/bun ./tests"
+    "dev": "vp dev",
+    "test": "nube prepare && bun test --isolate --preload @arbol-ai/nube/testing/bun ./tests",
+    "verify": "nube check && tsc && vp build"
   },
   "dependencies": {
     "@arbol-ai/nube": "workspace:*"

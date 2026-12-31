@@ -8,9 +8,9 @@ import { named } from './named';
 const INSTANT = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$';
 
 /**
- * Whether an instant is still in the years 0000 to 9999 once in UTC, the only ones RFC 3339 writes. In Bogotá,
- * `9999-12-31T23:59:59-05:00` is not: `Temporal` writes it as `+010000-01-01T04:59:59Z`, which no `Timestamp` admits.
- * A text that is no instant is for the pattern and the format to refuse.
+ * Whether an instant is still in the years 0000 to 9999 once in UTC, the only ones RFC 3339 writes. In
+ * Bogotá, `9999-12-31T23:59:59-05:00` is not: `Temporal` writes it as `+010000-01-01T04:59:59Z`, which no
+ * `Timestamp` admits. A text that is no instant is for the pattern and the format to refuse.
  */
 const staysInYears = (text: string): boolean => {
   if (!/^(?:0000-01-01|9999-12-31)T/u.test(text)) {
@@ -33,13 +33,13 @@ export const Timestamp = named(
         pattern: INSTANT,
         description: 'An instant in RFC 3339 format.',
         examples: ['2026-01-31T15:04:05Z'],
-      })
+      }),
     )
       .Decode((text) => Temporal.Instant.from(text))
       .Encode((instant) => instant.toString()),
     (text) => staysInYears(String(text)),
-    () => 'must be between the years 0000 and 9999 in UTC'
-  )
+    () => 'must be between the years 0000 and 9999 in UTC',
+  ),
 );
 /** An instant in code: a `Temporal.Instant`. */
 export type Timestamp = StaticDecode<typeof Timestamp>;
@@ -52,10 +52,10 @@ export const Day = named(
       format: 'date',
       description: 'A day, as YYYY-MM-DD.',
       examples: ['2026-01-31'],
-    })
+    }),
   )
     .Decode((text) => Temporal.PlainDate.from(text))
-    .Encode((day) => day.toString())
+    .Encode((day) => day.toString()),
 );
 /** A day of the calendar in code: a `Temporal.PlainDate`. */
 export type Day = StaticDecode<typeof Day>;
@@ -73,8 +73,8 @@ const readMoment = (text: string): Day | Timestamp | null => {
 };
 
 /**
- * A day or an instant, whichever the caller writes: what a filter by time takes, as `Bounds(Moment)`. In code, a
- * `Temporal.PlainDate` or a `Temporal.Instant`. Named `Moment`.
+ * A day or an instant, whichever the caller writes: what a filter by time takes, as `Bounds(Moment)`. In
+ * code, a `Temporal.PlainDate` or a `Temporal.Instant`. Named `Moment`.
  */
 export const Moment = named(
   Type.Refine(
@@ -83,14 +83,14 @@ export const Moment = named(
         $id: 'Moment',
         description: 'A day, as YYYY-MM-DD, or an instant in RFC 3339 format.',
         examples: ['2026-01-31', '2026-01-31T15:04:05Z'],
-      })
+      }),
     )
       // The rule below has admitted the text.
       .Decode((text) => readMoment(text) as Day | Timestamp)
       .Encode((moment) => moment.toString()),
     (text) => readMoment(String(text)) !== null,
-    () => 'must be a day, as 2026-01-31, or an instant, as 2026-01-31T15:04:05Z'
-  )
+    () => 'must be a day, as 2026-01-31, or an instant, as 2026-01-31T15:04:05Z',
+  ),
 );
 /** A day or an instant in code: a `Temporal.PlainDate` or a `Temporal.Instant`. */
 export type Moment = StaticDecode<typeof Moment>;
@@ -106,7 +106,7 @@ const dayIn = (order: DayOrder, text: string): Temporal.PlainDate | undefined =>
     return year.length === 4
       ? Temporal.PlainDate.from(
           { year: Number(year), month: Number(month), day: Number(day) },
-          { overflow: 'reject' }
+          { overflow: 'reject' },
         )
       : undefined;
   } catch {
@@ -114,7 +114,10 @@ const dayIn = (order: DayOrder, text: string): Temporal.PlainDate | undefined =>
   }
 };
 
-/** Reads a day, with `/`, `-` or `.` between: `readDay('DD/MM/YYYY')('21-03-1985')`. Midnight after it says nothing. */
+/**
+ * Reads a day, with `/`, `-` or `.` between: `readDay('DD/MM/YYYY')('21-03-1985')`. Midnight after it says
+ * nothing.
+ */
 export const readDay =
   (order: DayOrder) =>
   (text: string): Temporal.PlainDate | undefined =>
@@ -122,7 +125,10 @@ export const readDay =
 
 const CLOCK = /^(\S+?),?[ T]+(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:\s*([ap])\.?\s*m\.?)?$/iu;
 
-/** The hour of a clock of 24 hours, or of 12 with its half of the day; `undefined` for one that no clock shows. */
+/**
+ * The hour of a clock of 24 hours, or of 12 with its half of the day; `undefined` for one that no clock
+ * shows.
+ */
 const hourOf = (written: number, half: string | undefined): number | undefined => {
   if (half === undefined) {
     return written < 24 ? written : undefined;
@@ -130,7 +136,10 @@ const hourOf = (written: number, half: string | undefined): number | undefined =
   return written >= 1 && written <= 12 ? (written % 12) + (half.toLowerCase() === 'p' ? 12 : 0) : undefined;
 };
 
-/** Reads a day and its hour where they were written: `readTimestamp('DD/MM/YYYY', 'America/Bogota')('21/03/2026 3:05 p. m.')`. */
+/**
+ * Reads a day and its hour where they were written: `readTimestamp('DD/MM/YYYY',
+ * 'America/Bogota')('21/03/2026 3:05 p. m.')`.
+ */
 export const readTimestamp =
   (order: DayOrder, timeZone: string) =>
   (text: string): Temporal.Instant | undefined => {

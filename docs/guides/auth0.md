@@ -73,7 +73,7 @@ import { defineAuth } from '@arbol-ai/nube';
 import { auth0Auth } from '@arbol-ai/nube/auth0';
 
 export default defineAuth(
-  auth0Auth((env) => ({ sessions: { clients: [env.AUTH0_CLIENT_ID] }, connect: {} }))
+  auth0Auth((env) => ({ sessions: { clients: [env.AUTH0_CLIENT_ID] }, connect: {} })),
 );
 ```
 
@@ -210,7 +210,7 @@ sign it:
 exports.onExecuteCredentialsExchange = async (event, api) => {
   api.accessToken.setCustomClaim(
     'https://notebook.example.com/organization',
-    event.client.metadata.organization
+    event.client.metadata.organization,
   );
 };
 ```

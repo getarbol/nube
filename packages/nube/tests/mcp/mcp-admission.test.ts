@@ -1,8 +1,8 @@
 /**
  * The MCP transport's admission: a caller needs a verified token with the transport's scope, `tools/list`
- * shows only the tools its scopes and actor kind admit, and `tools/call` runs the operation through the shared
- * execution path, so a refused input is a tool error and a tool the caller cannot see is refused like one
- * that does not exist. Requests use the JSON-RPC wire format over Streamable HTTP, statelessly.
+ * shows only the tools its scopes and actor kind admit, and `tools/call` runs the operation through the
+ * shared execution path, so a refused input is a tool error and a tool the caller cannot see is refused like
+ * one that does not exist. Requests use the JSON-RPC wire format over Streamable HTTP, statelessly.
  */
 import { describe, expect, it, vi } from 'bun:test';
 
@@ -51,13 +51,13 @@ const errors = defineErrors({
 });
 
 /**
- * A notes service with a tool for readers, one for deleters, one for services alone, one for machines' tokens alone, an
- * internal one for auditors and an HTTP-only route.
+ * A notes service with a tool for readers, one for deleters, one for services alone, one for machines' tokens
+ * alone, an internal one for auditors and an HTTP-only route.
  */
 const application = () => {
   const NoteList = t.Object(
     { organization: t.String(), actor: t.String(), surface: t.String(), limit: t.Integer() },
-    { additionalProperties: false }
+    { additionalProperties: false },
   );
   const base = nube<Record<string, string>>({
     name: 'notes',
@@ -82,7 +82,7 @@ const application = () => {
           limit: t.Integer({ minimum: 1, maximum: 50 }),
           organizationId: t.Optional(t.String()),
         },
-        { additionalProperties: false }
+        { additionalProperties: false },
       ),
       output: NoteList,
       mcp: { name: 'list_notes', idempotent: true, openWorld: false },
@@ -95,7 +95,7 @@ const application = () => {
         surface: authority?.surface ?? 'none',
         limit: input.limit,
       });
-    }
+    },
   );
   const withDeleteNote = registerOperation(
     withListNotes,
@@ -112,7 +112,7 @@ const application = () => {
     async () => {
       runs.deleteNote();
       return ok({ deleted: true });
-    }
+    },
   );
   const withGetNote = registerOperation(
     withDeleteNote,
@@ -127,7 +127,7 @@ const application = () => {
       output: t.Object({ noteId: NoteId.schema }, { additionalProperties: false }),
       mcp: { name: 'get_note', idempotent: true },
     },
-    async () => err(errors.NOTE_NOT_FOUND.create())
+    async () => err(errors.NOTE_NOT_FOUND.create()),
   );
   const withSyncDirectory = registerOperation(
     withGetNote,
@@ -142,7 +142,7 @@ const application = () => {
       output: t.Object({ synced: t.Boolean() }, { additionalProperties: false }),
       mcp: { name: 'sync_directory', idempotent: false },
     },
-    async () => ok({ synced: true })
+    async () => ok({ synced: true }),
   );
   const withImportNotes = registerOperation(
     withSyncDirectory,
@@ -157,7 +157,7 @@ const application = () => {
       output: t.Object({ imported: t.Boolean() }, { additionalProperties: false }),
       mcp: { name: 'import_notes', idempotent: false },
     },
-    async () => ok({ imported: true })
+    async () => ok({ imported: true }),
   );
   const withAuditNotes = registerOperation(
     withImportNotes,
@@ -171,7 +171,7 @@ const application = () => {
       output: t.Object({ audited: t.Boolean() }, { additionalProperties: false }),
       mcp: { name: 'audit_notes', idempotent: true },
     },
-    async () => ok({ audited: true })
+    async () => ok({ audited: true }),
   );
   const withExportNotes = registerOperation(
     withAuditNotes,
@@ -185,7 +185,7 @@ const application = () => {
       output: t.Object({ exported: t.Boolean() }, { additionalProperties: false }),
       http: { method: 'GET', path: '/v1/notes/export' },
     },
-    async () => ok({ exported: true })
+    async () => ok({ exported: true }),
   );
   return withExportNotes.build();
 };
@@ -214,7 +214,7 @@ const rpc = (method: string, params: Record<string, unknown>, token: string | nu
 
 /** The JSON-RPC answer of a response, whether the server wrote it as JSON or as a Server-Sent Event. */
 const answer = async (
-  response: Response
+  response: Response,
 ): Promise<{ result?: Record<string, unknown>; error?: { code: number; message: string } }> => {
   const text = await response.text();
   if (!response.headers.get('content-type')?.includes('text/event-stream')) {
@@ -232,7 +232,7 @@ const send = async (
   method: string,
   params: Record<string, unknown>,
   token = 'reader-token',
-  scope?: false
+  scope?: false,
 ) => {
   records = [];
   const pending: Promise<unknown>[] = [];
@@ -268,7 +268,7 @@ describe('MCP admission', () => {
     const response = await handler()(rpc('tools/list', {}, null), {});
     expect(response.status).toBe(401);
     expect(response.headers.get('www-authenticate')).toBe(
-      `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource", scope="notes:mcp:use"`
+      `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource", scope="notes:mcp:use"`,
     );
     const forged = await handler()(rpc('tools/list', {}, 'forged-token'), {});
     expect(forged.status).toBe(401);

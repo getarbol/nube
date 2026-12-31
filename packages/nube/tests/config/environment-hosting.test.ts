@@ -39,7 +39,7 @@ describe('environment hosting', () => {
       expect(() => workerConfig(ROOT, stated, WORKER, { environment: name })).toThrow(message);
     }
     expect(() => workerConfig(ROOT, options(undefined), WORKER, { environment: 'preview' })).toThrow(
-      'Unknown environment "preview"'
+      'Unknown environment "preview"',
     );
   });
 
@@ -83,7 +83,7 @@ describe('environment hosting', () => {
       const stated = options({ preview: { origin } });
       for (const environment of ['production', 'preview']) {
         expect(() => workerConfig(ROOT, stated, WORKER, { environment })).toThrow(
-          'environments.preview.origin: a Preview names the origin each request reached'
+          'environments.preview.origin: a Preview names the origin each request reached',
         );
       }
     }
@@ -110,7 +110,7 @@ describe('the origin each environment names', () => {
       ROOT,
       options({ preview: {}, staging: { origin: 'https://staging.lookups.example.test' }, qa: {} }),
       phase,
-      environment
+      environment,
     ).application.requestOrigin === true;
 
   it('pins production and an environment with its own origin, which Service Bindings may call', () => {

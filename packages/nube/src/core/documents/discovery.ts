@@ -97,14 +97,14 @@ const validRedirectPaths = (paths: unknown): boolean => {
   }
   const everyPathValid = paths.every(
     (path) =>
-      typeof path === 'string' && path.startsWith('/') && !path.startsWith('//') && !/[?#\\\s]/.test(path)
+      typeof path === 'string' && path.startsWith('/') && !path.startsWith('//') && !/[?#\\\s]/.test(path),
   );
   return everyPathValid;
 };
 
 /**
- * The OAuth Client ID Metadata Document of the web app. Its URL is its `client_id`, so an authorization server that
- * supports them needs no registration.
+ * The OAuth Client ID Metadata Document of the web app. Its URL is its `client_id`, so an authorization
+ * server that supports them needs no registration.
  */
 const clientMetadata = (service: DiscoveredService, client: OAuthClientOptions) => ({
   client_id: `${service.origin}${CLIENT_METADATA_PATH}`,
@@ -215,11 +215,11 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
   manifest: AppManifest<E, C, O>,
   paths: NativePaths<E>,
   { transports, transportScopes }: { transports: Transports; transportScopes: string[] },
-  options: DiscoveryOptions
+  options: DiscoveryOptions,
 ) => {
   refuse(
     options.oauthClient && !validRedirectPaths(options.oauthClient.redirectPaths),
-    'oauthClient.redirectPaths lists at least one path on the origin, such as /callback, without a query or a fragment.'
+    'oauthClient.redirectPaths lists at least one path on the origin, such as /callback, without a query or a fragment.',
   );
   const operations = Object.entries(manifest.operations);
   const mcpTransport = transports.mcp;
@@ -273,8 +273,8 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
     return keepLatest(texts, CONTRACT_TEXTS_KEPT, key, text);
   };
   /**
-   * RFC 9728 metadata of one resource at an origin: where a client signs a person in, and the scopes of the operations it
-   * serves, the transports' and the issuer's.
+   * RFC 9728 metadata of one resource at an origin: where a client signs a person in, and the scopes of the
+   * operations it serves, the transports' and the issuer's.
    */
   const metadata = (origin: string, resource: string, { served, server, extra = [] }: DescribedResource) => ({
     resource,
@@ -311,8 +311,8 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
   /** Whether a caller reaches an operation over HTTP or, with an MCP server, as a tool. */
   const isServed = (op: OperationShape) => Boolean(op.http || (op.mcp && mcpTransport));
   /**
-   * What the resource at `/mcp` serves. Beside an API with a resource of its own it is the tools alone, so a client
-   * never asks a person for a permission that no tool uses.
+   * What the resource at `/mcp` serves. Beside an API with a resource of its own it is the tools alone, so a
+   * client never asks a person for a permission that no tool uses.
    */
   const servesAtMcp = mcpTransport && paths.restMetadata !== null ? isTool : isServed;
 

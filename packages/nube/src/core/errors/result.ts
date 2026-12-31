@@ -1,6 +1,4 @@
-/**
- * Results: the explicit outcome of every operation, a success with its value or a failure with its error.
- */
+/** Results: the explicit outcome of every operation, a success with its value or a failure with its error. */
 /* oxlint-disable nube/no-generic-name -- `Result` is a term of art here: what an operation returns, in the public API. */
 import { Type } from 'typebox';
 import type { TLiteral, TObject, TSchema, TUnion } from 'typebox';
@@ -32,7 +30,10 @@ export type Result<T, E> = Success<T> | FailureResult<E>;
 export type TResult<O extends TSchema, F extends TSchema> = TUnion<
   [TObject<{ ok: TLiteral<true>; value: O }>, TObject<{ ok: TLiteral<false>; error: F }>]
 >;
-/** The schema of a Result, from the schemas of its value and its error: `{ ok: true, value } | { ok: false, error }`. */
+/**
+ * The schema of a Result, from the schemas of its value and its error: `{ ok: true, value } | { ok: false,
+ * error }`.
+ */
 export const Result = <O extends TSchema, F extends TSchema>(value: O, error: F): TResult<O, F> => {
   const success = Type.Object({ ok: Type.Literal(true), value }, { additionalProperties: false });
   const failure = Type.Object({ ok: Type.Literal(false), error }, { additionalProperties: false });
@@ -44,8 +45,8 @@ export const ok = <T>(value: T): Success<T> => ({ ok: true, value });
 export const err = <E>(error: E): FailureResult<E> => ({ ok: false, error });
 
 /**
- * Whether an untrusted answer (a Service Binding's, a stored one) is a Nube Result: a success with
- * its value, or a failure with a well-formed error. Anything else is not an answer at all.
+ * Whether an untrusted answer (a Service Binding's, a stored one) is a Nube Result: a success with its value,
+ * or a failure with a well-formed error. Anything else is not an answer at all.
  */
 export const isResult = (value: unknown): value is Result<unknown, Failure> => {
   if (!isRecord(value)) {

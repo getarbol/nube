@@ -1,6 +1,6 @@
 /**
- * Versioned route templates, path parameter decoding, and the router that matches a request to exactly one operation, on
- * rou3's route tree.
+ * Versioned route templates, path parameter decoding, and the router that matches a request to exactly one
+ * operation, on rou3's route tree.
  */
 import { addRoute, createRouter, findRoute } from 'rou3';
 
@@ -19,12 +19,15 @@ const RESERVED_HEADERS = new Set(['authorization', 'cookie', 'host', 'content-le
 export const isInputHeaderName = (header: string): boolean =>
   /^[A-Za-z0-9-]+$/u.test(header) && !RESERVED_HEADERS.has(header.toLowerCase());
 
-/** The parameter names of an operation's route template, in order. It reads declared templates, never a request's path. */
+/**
+ * The parameter names of an operation's route template, in order. It reads declared templates, never a
+ * request's path.
+ */
 export const operationPathParameters = (path: string): string[] => {
   const segments = path.split('/');
   refuse(
     segments[0] !== '' || !/^v[1-9][0-9]*$/.test(segments[1] ?? '') || segments.length < 3,
-    `Operations require a versioned path, such as /v1/tasks: ${path}`
+    `Operations require a versioned path, such as /v1/tasks: ${path}`,
   );
   return templateParameters(path);
 };
@@ -38,12 +41,12 @@ export const templateParameters = (path: string): string[] => {
     if (parameter) {
       refuse(
         UNSAFE_PARAMETERS.has(parameter) || parameters.includes(parameter),
-        `Path parameter names must be unique and safe: ${path}`
+        `Path parameter names must be unique and safe: ${path}`,
       );
       parameters.push(parameter);
     } else if (!STATIC_SEGMENT.test(segment)) {
       throw new TypeError(
-        `Use fixed routes or complete {parameter} segments; empty and malformed segments are forbidden: ${path}`
+        `Use fixed routes or complete {parameter} segments; empty and malformed segments are forbidden: ${path}`,
       );
     }
   }
@@ -123,7 +126,10 @@ interface Route<D> {
   definition: D;
   path: string;
 }
-/** A route as a refusal names it: its method and path template, `GET /v1/notes/{noteId}`, after its file when it is known. */
+/**
+ * A route as a refusal names it: its method and path template, `GET /v1/notes/{noteId}`, after its file when
+ * it is known.
+ */
 const routeName = ({ definition: { file, http }, path }: Route<HttpRouteDefinition>): string =>
   file ? `${file} (${http?.method} ${path})` : `${http?.method} ${path}`;
 /** A template with parameters, as the overlap refusal compares it with the others of its method. */
@@ -135,23 +141,29 @@ interface Template<D> {
 }
 /** Whether a segment of a template is a parameter, `{noteId}`, which takes any value. */
 const isParameter = (segment = ''): boolean => segment.startsWith('{');
-/** Whether two templates match a common path. Almost every pair differs in the name of its resource, which settles it. */
+/**
+ * Whether two templates match a common path. Almost every pair differs in the name of its resource, which
+ * settles it.
+ */
 const overlap = <D>({ segments }: Template<D>, other: Template<D>): boolean =>
   segments.length === other.segments.length &&
   segments.every((segment, index) => {
     const beside = other.segments[index];
     return segment === beside || isParameter(segment) || isParameter(beside);
   });
-/** Refuses two templates of one method that could match the same path. A Worker compares every pair as it starts. */
+/**
+ * Refuses two templates of one method that could match the same path. A Worker compares every pair as it
+ * starts.
+ */
 const refuseOverlaps = <D extends HttpRouteDefinition>(templates: readonly Template<D>[]): void => {
   for (const [index, template] of templates.entries()) {
     const other = templates.slice(0, index).find((earlier) => overlap(earlier, template));
     if (other) {
       const path = template.segments.map((segment, at) =>
-        isParameter(segment) ? other.segments[at] : segment
+        isParameter(segment) ? other.segments[at] : segment,
       );
       throw new TypeError(
-        `${routeName(other.route)} and ${routeName(template.route)} both match /${path.join('/')}, so nothing says which one answers. Rename one: two routes differ in their length, or in a segment that both write.`
+        `${routeName(other.route)} and ${routeName(template.route)} both match /${path.join('/')}, so nothing says which one answers. Rename one: two routes differ in their length, or in a segment that both write.`,
       );
     }
   }
@@ -167,12 +179,12 @@ export interface HttpRouteMatch<D> {
 }
 
 /**
- * The router for a set of definitions. `match(method, path)` finds the one route a request reaches, and a fixed route
- * wins over a template. Two templates that could match one path throw a TypeError.
+ * The router for a set of definitions. `match(method, path)` finds the one route a request reaches, and a
+ * fixed route wins over a template. Two templates that could match one path throw a TypeError.
  */
 export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
   definitions: readonly D[],
-  parametersOf = operationPathParameters
+  parametersOf = operationPathParameters,
 ) => {
   const router = createRouter<Route<D>>();
   const fixed = new Set<string>();
@@ -215,8 +227,8 @@ export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
     return findRoute(router, method, `/${segments.join('/')}`, { params });
   };
   /**
-   * The route a request reaches, with its parameters. Each segment is decoded first, so `/v1/notes/%61rchive` reaches
-   * `/v1/notes/archive`, never `{noteId}`. Null when none matches.
+   * The route a request reaches, with its parameters. Each segment is decoded first, so `/v1/notes/%61rchive`
+   * reaches `/v1/notes/archive`, never `{noteId}`. Null when none matches.
    */
   const match = (method: string, path: string): HttpRouteMatch<D> | null => {
     if (!path.startsWith('/')) {

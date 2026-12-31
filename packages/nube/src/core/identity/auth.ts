@@ -40,8 +40,8 @@ type SharedScope = NubeRegister extends {
   ? S
   : never;
 /**
- * A scope an operation may require: one `auth.ts` names with `defineScopes`, or one `externalScopes` lists. Any
- * scope when the project registers none, as in a test.
+ * A scope an operation may require: one `auth.ts` names with `defineScopes`, or one `externalScopes` lists.
+ * Any scope when the project registers none, as in a test.
  */
 export type ScopeName = NubeRegister extends { scopes: infer S extends Record<string, string> }
   ? S[keyof S & string] | SharedScope
@@ -50,7 +50,10 @@ export type ScopeName = NubeRegister extends { scopes: infer S extends Record<st
 export type Permissions = readonly [ScopeName, ...ScopeName[]];
 /** The caller as a handler sees it. */
 export interface Authorized extends Auth {
-  /** Whether the caller also holds a scope the operation does not require, such as one of its `conditionalScopes`. */
+  /**
+   * Whether the caller also holds a scope the operation does not require, such as one of its
+   * `conditionalScopes`.
+   */
   readonly hasPermission: (permission: Permission) => boolean;
 }
 
@@ -62,31 +65,31 @@ const listsScopes = (permissions: unknown): permissions is readonly [string, ...
   new Set(permissions).size === permissions.length;
 
 /**
- * The scopes a contract requires, as its operation holds them: none with `false`, and `fallback`, the one its path or its
- * file names, when it states none. Several are all required unless `scopeMatch` is `any`.
+ * The scopes a contract requires, as its operation holds them: none with `false`, and `fallback`, the one its
+ * path or its file names, when it states none. Several are all required unless `scopeMatch` is `any`.
  */
 export const requiredScope = (
   operation: string,
   contract: { permissions?: readonly string[] | false; scopeMatch?: ScopeMatch },
-  fallback: string | undefined
+  fallback: string | undefined,
 ): { scope: OperationScope; scopeMatch?: ScopeMatch } => {
   const { scopeMatch } = contract;
   const states = Object.hasOwn(contract, 'permissions');
   refuse(
     !states && fallback === undefined,
-    `Operation "${operation}": its path names no resource to take a scope from, so its contract states permissions.`
+    `Operation "${operation}": its path names no resource to take a scope from, so its contract states permissions.`,
   );
   // Stated as undefined, as a name that auth.ts lacks is, it never falls back to the default.
   const permissions = states ? contract.permissions : [fallback];
   if (permissions !== false && !listsScopes(permissions)) {
     throw new TypeError(
-      `Operation "${operation}": permissions takes a list of scopes, each once, such as [Scope.NOTES_READ], or false when a verified token is enough. A scope auth.ts does not name is undefined.`
+      `Operation "${operation}": permissions takes a list of scopes, each once, such as [Scope.NOTES_READ], or false when a verified token is enough. A scope auth.ts does not name is undefined.`,
     );
   }
   const isSeveral = permissions !== false && permissions.length > 1;
   refuse(
     scopeMatch !== undefined && (!isSeveral || (scopeMatch !== 'any' && scopeMatch !== 'all')),
-    `Operation "${operation}": scopeMatch takes 'any' or 'all', when permissions lists several scopes.`
+    `Operation "${operation}": scopeMatch takes 'any' or 'all', when permissions lists several scopes.`,
   );
   if (permissions === false) {
     return { scope: false };

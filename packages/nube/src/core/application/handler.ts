@@ -1,6 +1,6 @@
 /**
- * What a project declares: `defineHandler` for a route, `defineTool` for a tool only MCP serves, `defineContext` and
- * `defineAuth`.
+ * What a project declares: `defineHandler` for a route, `defineTool` for a tool only MCP serves,
+ * `defineContext` and `defineAuth`.
  */
 import type { Static, TObject, TSchema } from 'typebox';
 
@@ -60,8 +60,9 @@ type ErrorArguments<Definition> = string extends CatalogCode
 type ListedErrors<X> = X extends { errors: readonly (infer C extends string)[] } ? C : never;
 
 /**
- * An error of the catalog, which ends the call with its status and code: `throw errors.NOTE_NOT_FOUND()`. Thrown
- * inside a database transaction, it rolls it back. Any other exception is unexpected: `INTERNAL_ERROR`.
+ * An error of the catalog, which ends the call with its status and code: `throw errors.NOTE_NOT_FOUND()`.
+ * Thrown inside a database transaction, it rolls it back. Any other exception is unexpected:
+ * `INTERNAL_ERROR`.
  */
 export class OperationError<Code extends string = string> extends Error {
   /** The code callers branch on. */
@@ -72,7 +73,7 @@ export class OperationError<Code extends string = string> extends Error {
     failure: Failure & {
       /** The code `code` then has. */
       code: Code;
-    }
+    },
   ) {
     super(failure.code);
     this.name = 'OperationError';
@@ -81,8 +82,8 @@ export class OperationError<Code extends string = string> extends Error {
   }
 }
 /**
- * The standard errors a handler, a context or middleware may answer itself, whatever its contract lists. The others are
- * answered before any of them runs, or by reading a body.
+ * The standard errors a handler, a context or middleware may answer itself, whatever its contract lists. The
+ * others are answered before any of them runs, or by reading a body.
  */
 interface StandardOperationErrors {
   /** 400: the input breaks a rule its schema cannot state. `issues` says which fields to correct. */
@@ -101,14 +102,20 @@ interface StandardOperationErrors {
   readonly RATE_LIMITED: () => OperationError<'RATE_LIMITED'>;
   /** 500: nothing the caller can correct. An exception nobody caught answers it already. */
   readonly INTERNAL_ERROR: () => OperationError<'INTERNAL_ERROR'>;
-  /** 502: a write may have been applied and its answer was lost. The caller reads the resource before it repeats it. */
+  /**
+   * 502: a write may have been applied and its answer was lost. The caller reads the resource before it
+   * repeats it.
+   */
   readonly OUTCOME_UNKNOWN: () => OperationError<'OUTCOME_UNKNOWN'>;
   /** 503: a service this one needs could not answer. The caller may try again. */
   readonly UPSTREAM_UNAVAILABLE: () => OperationError<'UPSTREAM_UNAVAILABLE'>;
   /** 504: a service this one needs did not answer in time. The caller may try again. */
   readonly UPSTREAM_TIMEOUT: () => OperationError<'UPSTREAM_TIMEOUT'>;
 }
-/** A function for each error, by its name in `errors.ts`, which is its code: so each keeps its comment and its place. */
+/**
+ * A function for each error, by its name in `errors.ts`, which is its code: so each keeps its comment and its
+ * place.
+ */
 type ErrorBuilders<Definitions, Code extends keyof Definitions> = {
   readonly [C in Code]: (...details: ErrorArguments<Definitions[C]>) => OperationError<C & string>;
 };
@@ -123,8 +130,8 @@ type BuildersByCode<Code extends string> = {
   readonly [C in Code]: (...details: ErrorArguments<DefinitionWithCode<C>>) => OperationError<C>;
 };
 /**
- * The errors a declaration may answer, by code: the ones it lists and the standard ones any operation may. Each builds
- * its error, with the data the code declares.
+ * The errors a declaration may answer, by code: the ones it lists and the standard ones any operation may.
+ * Each builds its error, with the data the code declares.
  */
 export type OperationErrors<Listed extends string> = ErrorBuilders<
   CatalogDefinitions,
@@ -149,7 +156,10 @@ export interface RouteBody {
   read: () => Promise<Uint8Array<ArrayBuffer>>;
 }
 
-/** The `events` of a context, when they are the call's own: `context.ts` may prepare something else by that name. */
+/**
+ * The `events` of a context, when they are the call's own: `context.ts` may prepare something else by that
+ * name.
+ */
 type CallEvents<C> = C extends { readonly events?: infer Held }
   ? EventSink extends Held
     ? 'events'
@@ -158,13 +168,16 @@ type CallEvents<C> = C extends { readonly events?: infer Held }
 /** Where a handler sends the events its contract declares. */
 type DeclaredEvents<X> = X extends { events: infer Event }
   ? {
-      /** Sends an event to a caller that asked for them, and is undefined for any other: `events?.send({ … })`. */
+      /**
+       * Sends an event to a caller that asked for them, and is undefined for any other: `events?.send({ …
+       * })`.
+       */
       readonly events?: EventSink<StaticDecode<SchemaOf<Event>>>;
     }
   : unknown;
 /**
- * What a handler receives: the prepared context, its decoded input, `errors` and what its contract declares, a byte body or
- * events.
+ * What a handler receives: the prepared context, its decoded input, `errors` and what its contract declares,
+ * a byte body or events.
  */
 export type HandlerArguments<C, I extends TSchema, X> = Omit<C, 'input' | 'body' | CallEvents<C>> & {
   /** The input, decoded against its schema. */
@@ -173,7 +186,10 @@ export type HandlerArguments<C, I extends TSchema, X> = Omit<C, 'input' | 'body'
   readonly errors: OperationErrors<ListedErrors<X>>;
 } & (X extends { http: { body: 'bytes' } } ? { readonly body: RouteBody } : unknown) &
   DeclaredEvents<X>;
-/** An output with its dates in `Temporal` or, whole, as JSON has it: what a store or a Durable Object holds goes out as it is. */
+/**
+ * An output with its dates in `Temporal` or, whole, as JSON has it: what a store or a Durable Object holds
+ * goes out as it is.
+ */
 type Answered<O extends TSchema> =
   StaticEncode<O> extends StaticDecode<O> ? StaticDecode<O> : StaticDecode<O> | StaticEncode<O>;
 /** What a handler answers: its output, at once or as a promise. */
@@ -210,8 +226,8 @@ export interface HandlerMcp {
    */
   openWorld?: boolean;
   /**
-   * The feature whose organizations are not offered this tool, `unless: Feature.CALENDAR_SYNC`: the opposite of
-   * `requires`. Another tool may then have the same name when it requires that feature.
+   * The feature whose organizations are not offered this tool, `unless: Feature.CALENDAR_SYNC`: the opposite
+   * of `requires`. Another tool may then have the same name when it requires that feature.
    */
   unless?: FeatureName;
 }
@@ -221,7 +237,10 @@ export interface HandlerOptions {
   input?: SchemaOrFields;
   /** The output schema, or its fields; none when the route answers the empty object. */
   output?: SchemaOrFields;
-  /** A short human name: the OpenAPI `summary` and the MCP tool's title. Without one, the first sentence of the description. */
+  /**
+   * A short human name: the OpenAPI `summary` and the MCP tool's title. Without one, the first sentence of
+   * the description.
+   */
   title?: string;
   /** What the route does, for people and agents. Every route requires it. */
   description?: string;
@@ -252,7 +271,8 @@ export interface HandlerOptions {
   requires?: FeatureName | readonly FeatureName[];
   /**
    * The access the caller must have to one resource, as `policy.ts` names it: `{ action: 'edit', resource:
-   * 'project', id: 'projectId' }`, where `id` is the input field that identifies it. A denial is `FORBIDDEN`.
+   * 'project', id: 'projectId' }`, where `id` is the input field that identifies it. A denial is
+   * `FORBIDDEN`.
    */
   access?: AccessRule;
   /** Whether it reads, writes or deletes: by default, GET reads, DELETE deletes and the rest write. */
@@ -262,8 +282,8 @@ export interface HandlerOptions {
   /** The principal kinds it admits: every kind when omitted. */
   actorKinds?: Exposure['actorKinds'];
   /**
-   * What a caller may present, such as `['session']` for one only a person in your own web app may call: any credential
-   * when omitted. A caller of whom `auth.ts` says none is refused.
+   * What a caller may present, such as `['session']` for one only a person in your own web app may call: any
+   * credential when omitted. A caller of whom `auth.ts` says none is refused.
    */
   credentials?: Exposure['credentials'];
   /** `true` publishes the route in the OpenAPI document and the Markdown references for agents. */
@@ -279,8 +299,8 @@ export interface HandlerOptions {
   /** The largest output it answers, in bytes. By default, the application's limit. */
   maxOutputBytes?: number;
   /**
-   * Whether its input and output keep fields without a description on purpose, such as those of a tool whose published
-   * texts must not change. `nube check` refuses such a field in any other operation.
+   * Whether its input and output keep fields without a description on purpose, such as those of a tool whose
+   * published texts must not change. `nube check` refuses such a field in any other operation.
    */
   undescribedFields?: true;
   /** The usage a billable call is, sent to the application's meter once the call has answered. */
@@ -310,7 +330,10 @@ export interface HandlerDeclaration<
   readonly handler: (args: HandlerArguments<C, I, X>) => HandlerAnswer<O>;
 }
 
-/** A contract's `meter`: a feature the project lists, and functions of the contract's own output and decoded input. */
+/**
+ * A contract's `meter`: a feature the project lists, and functions of the contract's own output and decoded
+ * input.
+ */
 type ContractMeter<I, O> = OperationMeterInput<
   Static<OutputSchema<O>>,
   StaticDecode<SchemaOf<I>>,
@@ -351,7 +374,10 @@ interface RouteContract<I, O, F, H, M, E, N, V, Handler>
   mcp?: M & (string | HandlerMcp | false) & OnlyFieldsOf<HandlerMcp, M>;
   /** Whether it reads, writes or deletes: by default, GET reads, DELETE deletes and the rest write. */
   effect?: E;
-  /** The OpenAPI `operationId`, and its name in the client's types: by default, its method and path, such as `getNote`. */
+  /**
+   * The OpenAPI `operationId`, and its name in the client's types: by default, its method and path, such as
+   * `getNote`.
+   */
   operationId?: N;
   /** The schema of one event the route may send while it works, through `events?.send(event)`, or its fields. */
   events?: V;
@@ -388,19 +414,19 @@ const declare = (helperName: 'defineHandler' | 'defineTool', contract: Declarati
   const { handler, input, output, ...options } = contract;
   refuse(
     typeof handler !== 'function',
-    `${helperName} needs a handler: ${helperName}({ ...contract, handler }).`
+    `${helperName} needs a handler: ${helperName}({ ...contract, handler }).`,
   );
   // A misspelled `permissions` or `actorKinds` would otherwise leave the operation on its default access.
   refuseUnknownFields(
     helperName,
     options,
     Object.keys(CONTRACT_FIELDS[helperName]),
-    ' It also takes handler.'
+    ' It also takes handler.',
   );
   const { description } = options;
   refuse(
     typeof description !== 'string' || !description.trim(),
-    `${helperName} needs a description: a sentence that says what the operation does, for people and agents.`
+    `${helperName} needs a description: a sentence that says what the operation does, for people and agents.`,
   );
   const events = options.events && schemaOf(options.events);
   const declaration = Object.freeze({
@@ -429,8 +455,8 @@ const CONTRACT_FIELDS = {
 };
 
 /**
- * A declaration's handler. A conditional type, so its literals stay literals and a wrong field is reported where it
- * is written.
+ * A declaration's handler. A conditional type, so its literals stay literals and a wrong field is reported
+ * where it is written.
  */
 type RouteHandler<C, I, O, X> = [O] extends [infer Output]
   ? (args: HandlerArguments<C, SchemaOf<I>, X>) => OutputValue<Output> | Promise<OutputValue<Output>>
@@ -442,13 +468,16 @@ type FieldOf<T, K> = T extends unknown ? (K extends keyof T ? T[K] : never) : ne
 /** The rows of a list, or of each member of a union that is one. */
 type RowOf<T> = T extends readonly (infer Row)[] ? Row : never;
 /**
- * The fields of an answer that JSON sends. Symbols and methods are none: what a Durable Object answers carries
- * `Symbol.dispose`, and an instance of a class its functions.
+ * The fields of an answer that JSON sends. Symbols and methods are none: what a Durable Object answers
+ * carries `Symbol.dispose`, and an instance of a class its functions.
  */
 type SentKey<Answer> = {
   [K in keyof Answer & string]: Answer[K] extends (...args: never) => unknown ? never : K;
 }[keyof Answer & string];
-/** How many objects and lists deep the compiler looks into an answer. The check of each answer looks into them all. */
+/**
+ * How many objects and lists deep the compiler looks into an answer. The check of each answer looks into them
+ * all.
+ */
 type Depth = [1, 1, 1, 1, 1, 1, 1, 1];
 /** The fields of an answer that its output does not declare, by their path: `data.ownerEmail`. */
 type UndeclaredFields<Answer, Declared, Below extends readonly unknown[] = Depth> = unknown extends
@@ -482,7 +511,10 @@ type OnlyDeclaredFields<H, O> = [O] extends [never]
   : H extends (args: never) => infer Answer
     ? NamedFields<UndeclaredFields<Awaited<Answer>, OutputValue<O>>>
     : unknown;
-/** The type no handler has, which names the fields; none for `any`, whose own mistake TypeScript reports where it is. */
+/**
+ * The type no handler has, which names the fields; none for `any`, whose own mistake TypeScript reports where
+ * it is.
+ */
 type NamedFields<Undeclared> = [Undeclared] extends [never]
   ? unknown
   : unknown extends Undeclared
@@ -506,7 +538,7 @@ export type DeclareRoute<C> = <
     DeclaredFields<F, H, M, E, N, V>
   >,
 >(
-  contract: RouteContract<I, O, F, H, M, E, N, V, Handler>
+  contract: RouteContract<I, O, F, H, M, E, N, V, Handler>,
 ) => HandlerDeclaration<SchemaOf<I>, OutputSchema<O>, DeclaredFields<F, H, M, E, N>, C>;
 
 /** The fields a folder's middleware adds to what its handlers receive, read from what it passes to `next`. */
@@ -525,41 +557,48 @@ interface Continued<D extends object> {
 export interface FolderMiddleware<C = RegisteredContext> {
   /** The codes of `errors.ts` it may answer, which every operation under its folder then may. */
   errors?: readonly string[];
-  /** Runs around each call under its folder: it adds fields to what the handler receives, `next({ … })`, or throws an error. */
+  /**
+   * Runs around each call under its folder: it adds fields to what the handler receives, `next({ … })`, or
+   * throws an error.
+   */
   handler: (
     context: Omit<C, 'input'> & {
-      /** The call's checked input. Read only the parameters of the folder's path, which every route below it takes. */
+      /**
+       * The call's checked input. Read only the parameters of the folder's path, which every route below it
+       * takes.
+       */
       input: Readonly<Record<string, string>>;
       /** The errors of `errors.ts`, to throw one `errors` lists, and the standard ones a handler may answer. */
       errors: OperationErrors<DomainCode>;
     },
-    next: <D extends object>(fields: D) => Promise<Continued<D>>
+    next: <D extends object>(fields: D) => Promise<Continued<D>>,
   ) => Promise<Continued<object>>;
 }
 /**
  * Declares, as the default export of a `_middleware.ts`, what runs around every operation under its folder.
  *
- * @see [.agents/skills/nube/references/routes.md](https://github.com/getarbol/nube/blob/main/.agents/skills/nube/references/routes.md)
  * @example
- * // routes/v1/notes/$noteId/_middleware.ts
- * export default defineMiddleware({
- *   errors: ['NOTE_NOT_FOUND'],
- *   async handler({ auth, db, input, errors }, next) {
- *     const note = await findNote(db, auth.organizationId, input.noteId);
- *     if (!note) {
- *       throw errors.NOTE_NOT_FOUND();
- *     }
- *     return await next({ note });
- *   },
- * });
+ *   // routes/v1/notes/$noteId/_middleware.ts
+ *   export default defineMiddleware({
+ *     errors: ['NOTE_NOT_FOUND'],
+ *     async handler({ auth, db, input, errors }, next) {
+ *       const note = await findNote(db, auth.organizationId, input.noteId);
+ *       if (!note) {
+ *         throw errors.NOTE_NOT_FOUND();
+ *       }
+ *       return await next({ note });
+ *     },
+ *   });
+ *
+ * @see [.agents/skills/nube/references/routes.md](https://github.com/getarbol/nube/blob/main/.agents/skills/nube/references/routes.md)
  */
 export const defineMiddleware = <const M extends FolderMiddleware>(
-  middleware: M & FolderMiddleware & OnlyFieldsOf<FolderMiddleware, M>
+  middleware: M & FolderMiddleware & OnlyFieldsOf<FolderMiddleware, M>,
 ): M => {
   refuseUnknownFields('defineMiddleware', middleware, ['errors', 'handler']);
   refuse(
     typeof middleware.handler !== 'function',
-    'defineMiddleware needs a handler: defineMiddleware({ handler: (context, next) => next({ … }) }).'
+    'defineMiddleware needs a handler: defineMiddleware({ handler: (context, next) => next({ … }) }).',
   );
   return Object.freeze(middleware);
 };
@@ -574,19 +613,20 @@ const route = (contract: DeclarationInput) => {
 export const routeDeclarations = <D extends object>(): DeclareRoute<RegisteredContext & D> =>
   route as unknown as DeclareRoute<RegisteredContext & D>;
 /**
- * The route that a file of `routes/v1/` is: its contract and its handler. The file names its path and method; `mcp`
- * makes it a tool too.
+ * The route that a file of `routes/v1/` is: its contract and its handler. The file names its path and method;
+ * `mcp` makes it a tool too.
+ *
+ * @example
+ *   export default defineHandler({
+ *     description: 'Find one note.',
+ *     permissions: [Scope.NOTES_READ],
+ *     input: { noteId: NoteId.schema },
+ *     output: Note,
+ *     errors: ['NOTE_NOT_FOUND'],
+ *     handler: ({ auth, db, input }) => findNote(db, auth.organizationId, input.noteId),
+ *   });
  *
  * @see [docs/guides/api-first.md](https://github.com/getarbol/nube/blob/main/docs/guides/api-first.md#1-write-the-contract)
- * @example
- * export default defineHandler({
- *   description: 'Find one note.',
- *   permissions: [Scope.NOTES_READ],
- *   input: { noteId: NoteId.schema },
- *   output: Note,
- *   errors: ['NOTE_NOT_FOUND'],
- *   handler: ({ auth, db, input }) => findNote(db, auth.organizationId, input.noteId),
- * });
  */
 export const defineHandler: DeclareRoute<RegisteredContext> = routeDeclarations<object>();
 /**
@@ -610,8 +650,8 @@ export interface ToolOptions extends Omit<
    */
   openWorld?: boolean;
   /**
-   * The feature whose organizations are not offered this tool, `unless: Feature.CALENDAR_SYNC`: the opposite of
-   * `requires`. Another tool may then have the same name when it requires that feature.
+   * The feature whose organizations are not offered this tool, `unless: Feature.CALENDAR_SYNC`: the opposite
+   * of `requires`. Another tool may then have the same name when it requires that feature.
    */
   unless?: FeatureName;
 }
@@ -645,7 +685,7 @@ type DeclareTool = <
   const F extends readonly ListedCode[] = never,
   Handler extends ToolHandler<I, O, F, E> = ToolHandler<I, O, F, E>,
 >(
-  contract: ToolContract<I, O, F, E, Handler>
+  contract: ToolContract<I, O, F, E, Handler>,
 ) => ToolDeclaration<SchemaOf<I>, OutputSchema<O>, ToolFields<F, E>>;
 
 /** Declares a tool: the one function behind every type `defineTool` has. */
@@ -659,17 +699,18 @@ const tool = (contract: DeclarationInput) => {
  * Declares, as the default export of a file in `mcp/tools/`, a tool that only MCP serves. Its file names it:
  * `find-notes.ts` is `find_notes`. For one that HTTP serves too, state `mcp` in its route.
  *
- * @see [docs/guides/mcp.md](https://github.com/getarbol/nube/blob/main/docs/guides/mcp.md#give-agents-a-standalone-tool)
  * @example
- * // mcp/tools/find-notes.ts
- * export default defineTool({
- *   description: 'Find the notes that mention a text.',
- *   effect: 'read',
- *   permissions: [Scope.NOTES_READ],
- *   input: { text: t.String({ description: 'What the notes mention.' }) },
- *   output: List(Note),
- *   handler: ({ auth, db, input }) => findNotes(db, auth.organizationId, input.text),
- * });
+ *   // mcp/tools/find-notes.ts
+ *   export default defineTool({
+ *     description: 'Find the notes that mention a text.',
+ *     effect: 'read',
+ *     permissions: [Scope.NOTES_READ],
+ *     input: { text: t.String({ description: 'What the notes mention.' }) },
+ *     output: List(Note),
+ *     handler: ({ auth, db, input }) => findNotes(db, auth.organizationId, input.text),
+ *   });
+ *
+ * @see [docs/guides/mcp.md](https://github.com/getarbol/nube/blob/main/docs/guides/mcp.md#give-agents-a-standalone-tool)
  */
 export const defineTool: DeclareTool = tool as unknown as DeclareTool;
 
@@ -696,17 +737,18 @@ export interface ContextDeclaration<D, E = RegisteredEnv> {
 /**
  * Declares, as `context.ts`'s default export, what every handler receives besides the invocation.
  *
- * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#give-every-handler-a-db)
  * @example
- * // context.ts
- * export default defineContext(({ env }) => ({ db: database(env.DATABASE) }));
+ *   // context.ts
+ *   export default defineContext(({ env }) => ({ db: database(env.DATABASE) }));
+ *
+ * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#give-every-handler-a-db)
  */
 export const defineContext = <D extends object>(
-  prepare: (args: ContextArguments) => D | Promise<D>
+  prepare: (args: ContextArguments) => D | Promise<D>,
 ): ContextDeclaration<D> => {
   refuse(
     typeof prepare !== 'function',
-    'defineContext takes the function that prepares each call: defineContext(({ env }) => ({ … })).'
+    'defineContext takes the function that prepares each call: defineContext(({ env }) => ({ … })).',
   );
   const declaration = Object.freeze({ prepare });
   contexts.add(declaration);
@@ -745,24 +787,27 @@ const AUTH_FIELDS: ReadonlySet<string> = new Set([
  * What only this project's sign-in needs, in `auth.ts`: `principal` reads the caller from a JWT's claims,
  * `accessToken` verifies a whole one and `apiKey` checks a key.
  *
- * @see [docs/guides/authentication-and-scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#map-another-issuers-claims)
  * @example
- * // auth.ts
- * export default defineAuth({
- *   principal(claims) {
- *     const caller = principalOf(claims);
- *     return caller && typeof claims.tenant === 'string' ? { ...caller, organizationId: claims.tenant } : null;
- *   },
- * });
+ *   // auth.ts
+ *   export default defineAuth({
+ *     principal(claims) {
+ *       const caller = principalOf(claims);
+ *       return caller && typeof claims.tenant === 'string'
+ *         ? { ...caller, organizationId: claims.tenant }
+ *         : null;
+ *     },
+ *   });
+ *
+ * @see [docs/guides/authentication-and-scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#map-another-issuers-claims)
  */
 export const defineAuth = <E = RegisteredEnv, const A extends AuthOptions<E> = AuthOptions<E>>(
-  auth: A & OnlyFieldsOf<AuthOptions, A>
+  auth: A & OnlyFieldsOf<AuthOptions, A>,
 ): A => {
   refuseUnknownFields(
     'defineAuth',
     auth,
     AUTH_FIELDS,
-    ' The issuer, its keys and the audience are tokens in nube.config.ts.'
+    ' The issuer, its keys and the audience are tokens in nube.config.ts.',
   );
   return Object.freeze(auth);
 };

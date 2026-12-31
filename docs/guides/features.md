@@ -95,7 +95,7 @@ export const Feature = defineFeatures({
     }
     const answer = await fetch(
       `https://api.clerk.com/v1/organizations/${principal.organizationId}/billing/subscription`,
-      { headers: { authorization: `Bearer ${env.CLERK_SECRET_KEY}` }, redirect: 'manual', signal }
+      { headers: { authorization: `Bearer ${env.CLERK_SECRET_KEY}` }, redirect: 'manual', signal },
     );
     if (!answer.ok) {
       throw new TypeError(`Clerk answered ${answer.status} for a subscription.`);
@@ -121,7 +121,7 @@ exports.onExecutePostLogin = async (event, api) => {
   const { features = '' } = event.organization?.metadata ?? {};
   api.accessToken.setCustomClaim(
     'https://notebook.example.com/features',
-    features.split(' ').filter(Boolean)
+    features.split(' ').filter(Boolean),
   );
 };
 ```
@@ -164,7 +164,7 @@ export const Feature = defineFeatures({
   async resolve({ env, principal, features }) {
     const context = { organizationId: principal.organizationId };
     const answers = await Promise.all(
-      features.map((feature) => env.FLAGS.getBooleanValue(feature, false, context))
+      features.map((feature) => env.FLAGS.getBooleanValue(feature, false, context)),
     );
     return features.filter((_, index) => answers[index]);
   },
@@ -311,7 +311,7 @@ const EnabledFeatures = t.Object(
       description: "The features the caller's organization has enabled.",
     }),
   },
-  { $id: 'EnabledFeatures' }
+  { $id: 'EnabledFeatures' },
 );
 
 export default defineHandler({

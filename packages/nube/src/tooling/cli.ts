@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * The `nube` command: creates projects, generates their routes and tools, links the Nube skill for
- * coding agents and writes `.nube/`. Vite+ owns development and builds; Cloudflare's `cf` deploys.
+ * The `nube` command: creates projects, generates their routes and tools, links the Nube skill for coding
+ * agents and writes `.nube/`. Vite+ owns development and builds; Cloudflare's `cf` deploys.
  */
 import { basename, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -174,7 +174,7 @@ const gen = async ([kind, ...args]: readonly string[], { root, tool }: Flags): P
     return { details, sentence: [`Wrote ${shown(details.file)}. It runs as it is:`, ...next].join('\n') };
   }
   throw new TypeError(
-    'Use nube gen route <method> <path>, or nube gen tool, cron, queue, workflow, durable-object or email with a name.'
+    'Use nube gen route <method> <path>, or nube gen tool, cron, queue, workflow, durable-object or email with a name.',
   );
 };
 
@@ -232,7 +232,7 @@ const roles = async ([directory = '.']: readonly string[], flags: Flags): Promis
   const key = localVariable(root, 'WORKOS_API_KEY');
   if (!key) {
     throw new TypeError(
-      'Set WORKOS_API_KEY, in the environment or in .dev.vars, to an API key of the WorkOS environment.'
+      'Set WORKOS_API_KEY, in the environment or in .dev.vars, to an API key of the WorkOS environment.',
     );
   }
   const { changesText, compareWorkos, environmentOf, isCurrent, pushWorkos } = await import('./workos-roles');
@@ -254,7 +254,7 @@ const roles = async ([directory = '.']: readonly string[], flags: Flags): Promis
 
 /** Each command by its name. */
 const COMMANDS = new Map(
-  Object.entries({ check: checkContract, init, gen, skills, prepare, openapi, roles })
+  Object.entries({ check: checkContract, init, gen, skills, prepare, openapi, roles }),
 );
 
 /** Runs the command the arguments name; an unknown or incomplete option is a refusal like any other. */

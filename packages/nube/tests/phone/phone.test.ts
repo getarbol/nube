@@ -1,4 +1,7 @@
-/** The phone numbers of Colombia and of the United States, as people and portals write them. Every number is invented. */
+/**
+ * The phone numbers of Colombia and of the United States, as people and portals write them. Every number is
+ * invented.
+ */
 import { expect, it } from 'bun:test';
 
 import { PatientSummary, payerMapping } from '../../src/index';
@@ -22,5 +25,5 @@ it.each(['2345678', '0', 'N/A', '3001234567 - 6012345678', '3001234567 ext 12', 
     expect(readPhone('CO')(text)).toBe(text);
     const patient = payerMapping(PatientSummary, { phone: { title: 'Teléfono', read: readPhone('CO') } });
     expect(patient.read({ Teléfono: text }, {})).toStrictEqual({ customFields: { Teléfono: text } });
-  }
+  },
 );

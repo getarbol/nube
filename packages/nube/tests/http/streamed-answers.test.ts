@@ -1,6 +1,6 @@
 /**
- * A route that declares `events`: a caller that asks for them reads each one as the handler sends it and the answer last,
- * and any other caller reads the answer alone.
+ * A route that declares `events`: a caller that asks for them reads each one as the handler sends it and the
+ * answer last, and any other caller reads the answer alone.
  */
 import { describe, expect, it } from 'bun:test';
 
@@ -46,7 +46,7 @@ const call = async (first: string, accept: string) => {
       headers: { authorization: 'Bearer writer', 'content-type': 'application/json', accept },
       body: JSON.stringify({ first }),
     }),
-    {}
+    {},
   );
   return { status: response.status, type: response.headers.get('content-type'), text: await response.text() };
 };

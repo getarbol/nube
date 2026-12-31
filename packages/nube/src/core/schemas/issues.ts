@@ -7,7 +7,10 @@ import { pointerSegments } from './json-schema';
 import { admitsValue, AssertError, MAX_ISSUES, Value } from './typebox';
 import { tellUnions } from './unions';
 
-/** One refused field: a code, a message that names the expectation and never the value, and the path to the field. */
+/**
+ * One refused field: a code, a message that names the expectation and never the value, and the path to the
+ * field.
+ */
 export interface SchemaIssue {
   /** The kind of issue, such as `invalid_input` for a schema mismatch or `custom` for a refinement. */
   code: string;
@@ -56,8 +59,9 @@ const errorIssues = (error: TLocalizedValidationError): SchemaIssue[] => {
 };
 
 /**
- * Whether an error only repeats the one before it. The members of an intersection say which fields they declare when they
- * admit the value: when one refuses a field, every field is taken for one that none declares.
+ * Whether an error only repeats the one before it. The members of an intersection say which fields they
+ * declare when they admit the value: when one refuses a field, every field is taken for one that none
+ * declares.
  */
 const isEcho = (error: TLocalizedValidationError, before?: TLocalizedValidationError): boolean =>
   error.keyword === 'unevaluatedProperties' &&
@@ -92,17 +96,23 @@ const declaredFields = (schema: unknown): string[] => {
   return [...declared, ...Object.values(schema).flatMap(declaredFields)];
 };
 
-/** An issue's pointer for a log: `*` stands for what its schema does not name, an index or a key that may be data. */
+/**
+ * An issue's pointer for a log: `*` stands for what its schema does not name, an index or a key that may be
+ * data.
+ */
 const declaredPointer = (schema: TSchema, path: SchemaIssue['path']): string => {
   const declared = new Set(declaredFields(schema));
   return jsonPointer(path.map((part) => (declared.has(String(part)) ? part : '*')));
 };
 
-/** The mistake of a value that breaks its schema, by its first issue: `<opening>: /items/0/total must be integer.` */
+/**
+ * The mistake of a value that breaks its schema, by its first issue: `<opening>: /items/0/total must be
+ * integer.`
+ */
 export const schemaMistake = (
   opening: string,
   schema: TSchema,
-  [issue]: readonly SchemaIssue[]
+  [issue]: readonly SchemaIssue[],
 ): ProjectError => {
   const { code, message = 'does not match', path = [] } = issue ?? {};
   const say = (pointer: string, rule: string) => `${opening}: ${pointer || 'the whole value'} ${rule}.`;

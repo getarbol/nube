@@ -375,7 +375,7 @@ export default defineAuth<IdentityEnv>(
     apiKey: env.WORKOS_API_KEY,
     sessions: { issuer: 'https://api.workos.com/user_management/client_app', clients: ['client_app'] },
     connect: { introspection: { client_gateway: env.WORKOS_CONNECT_CLIENT_SECRET } },
-  }))
+  })),
 );
 ```
 

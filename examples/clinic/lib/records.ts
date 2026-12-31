@@ -23,7 +23,7 @@ export const ClinicPatient = t.Object(
     ...t.Pick(Patient, ['resourceType', 'identifier', 'name', 'birthDate']).properties,
     id: PatientId.schema,
   },
-  { $id: 'ClinicPatient', description: 'A patient of the clinic.' }
+  { $id: 'ClinicPatient', description: 'A patient of the clinic.' },
 );
 export type ClinicPatient = Static<typeof ClinicPatient>;
 
@@ -34,7 +34,7 @@ export const LabRequest = t.Object(
       .properties,
     id: ServiceRequestId.schema,
   },
-  { $id: 'LabRequest', description: 'A test asked of a laboratory.' }
+  { $id: 'LabRequest', description: 'A test asked of a laboratory.' },
 );
 export type LabRequest = Static<typeof LabRequest>;
 
@@ -52,7 +52,7 @@ export const LabResult = t.Object(
     ]).properties,
     id: ObservationId.schema,
   },
-  { $id: 'LabResult', description: 'What the laboratory found.' }
+  { $id: 'LabResult', description: 'What the laboratory found.' },
 );
 export type LabResult = Static<typeof LabResult>;
 
@@ -95,11 +95,11 @@ export const newLabResult = (request: LabRequest, found: { value: string; unit?:
 
 /** How many requests are in each status of FHIR, for the nightly summary. */
 export const countByStatus = (
-  requests: readonly LabRequest[]
+  requests: readonly LabRequest[],
 ): Partial<Record<LabRequest['status'], number>> =>
   Object.fromEntries(
     Object.entries(Object.groupBy(requests, ({ status }) => status)).map(([status, found]) => [
       status,
       found.length,
-    ])
+    ]),
   );

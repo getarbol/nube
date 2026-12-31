@@ -1,7 +1,7 @@
 /**
- * Prepares the packages before they are built, as `bun run build` runs it: copies the canonical Agent Skill into Nube
- * with the documentation inside it, and the repository's LICENSE into each package. An agent then reads the pages of
- * the version it has installed, without a network.
+ * Prepares the packages before they are built, as `bun run build` runs it: copies the canonical Agent Skill
+ * into Nube with the documentation inside it, and the repository's LICENSE into each package. An agent then
+ * reads the pages of the version it has installed, without a network.
  */
 import { copyFileSync, cpSync, existsSync, globSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { posix } from 'node:path';
@@ -26,7 +26,10 @@ const linkedFile = (file: string, target: string): string | undefined => {
   return /^[a-z]+:/.test(target) ? undefined : posix.join(posix.dirname(file), target);
 };
 
-/** The page `file` as the skill holds it: a link to a page it also holds is relative, and any other is to GitHub. */
+/**
+ * The page `file` as the skill holds it: a link to a page it also holds is relative, and any other is to
+ * GitHub.
+ */
 const installedPage = (file: string, page: string): string =>
   readFileSync(file, 'utf-8').replaceAll(/\]\(([^)\s#]+)/g, (link, target: string) => {
     const linked = linkedFile(file, target);

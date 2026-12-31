@@ -1,6 +1,6 @@
 /**
- * What a payer says of a person, with the same names for every payer. A code has the payer's own word beside it:
- * `status` and `payerStatus`. What only one or two payers give is in `details`.
+ * What a payer says of a person, with the same names for every payer. A code has the payer's own word beside
+ * it: `status` and `payerStatus`. What only one or two payers give is in `details`.
  */
 import { Type } from 'typebox';
 import type { StaticDecode } from 'typebox';
@@ -18,20 +18,20 @@ const day = (description: string) => Type.Optional(Type.With(Day, { description 
 const details = Type.Optional(
   Type.Record(Type.String(), Type.Unknown(), {
     description: 'What only this payer says, each by its name.',
-  })
+  }),
 );
 const customFields = Type.Optional(
   Type.Record(Type.String(), Type.String(), {
     description:
       'What the payer shows and the service has no name for yet, or could not read, as text under the title the payer gives it. Normally not there.',
-  })
+  }),
 );
 const blankFields = Type.Optional(
   Type.Array(Type.String(), {
     maxItems: 1000,
     description:
       'The fields that the payer shows and leaves blank. One that is neither here nor in the answer is one the payer does not show.',
-  })
+  }),
 );
 
 // Who the payer is, and when it said so.
@@ -67,8 +67,8 @@ export const PatientSummary = named(
       $id: 'PatientSummary',
       additionalProperties: false,
       description: 'A person as another system names them. What it does not say is not there.',
-    }
-  )
+    },
+  ),
 );
 /** A person as another system names them, in short. */
 export type PatientSummary = StaticDecode<typeof PatientSummary>;
@@ -103,8 +103,8 @@ export const Affiliation = named(
       $id: 'Affiliation',
       additionalProperties: false,
       description: 'Whether a payer covers a person. What it does not say is not there.',
-    }
-  )
+    },
+  ),
 );
 /** Whether a payer covers a person. */
 export type Affiliation = StaticDecode<typeof Affiliation>;
@@ -114,15 +114,15 @@ export const AuthorizedService = named(
   Type.Object(
     {
       serviceCode: text(
-        'Its code in the list that `serviceCodeSystem` names, safe to compare with one of yours. Not there while nobody has confirmed which it is.'
+        'Its code in the list that `serviceCodeSystem` names, safe to compare with one of yours. Not there while nobody has confirmed which it is.',
       ),
       serviceCodeSystem: Type.Optional(
         Type.Enum(['cups', 'cpt', 'hcpcs'], {
           description: 'The list of its country that `serviceCode` is of.',
-        })
+        }),
       ),
       payerServiceCode: text(
-        "The payer's own code, as it writes it. It may look like one of the country and be another service."
+        "The payer's own code, as it writes it. It may look like one of the country and be another service.",
       ),
       serviceName: text('The name of the service.'),
       quantity: Type.Optional(Type.Number({ description: 'How many.' })),
@@ -133,8 +133,12 @@ export const AuthorizedService = named(
       customFields,
       blankFields,
     },
-    { $id: 'AuthorizedService', additionalProperties: false, description: 'One service of an authorization.' }
-  )
+    {
+      $id: 'AuthorizedService',
+      additionalProperties: false,
+      description: 'One service of an authorization.',
+    },
+  ),
 );
 /** One service of an authorization. */
 export type AuthorizedService = StaticDecode<typeof AuthorizedService>;
@@ -168,8 +172,8 @@ export const Authorization = named(
       $id: 'Authorization',
       additionalProperties: false,
       description: 'What a payer decided on a request for care. What it does not say is not there.',
-    }
-  )
+    },
+  ),
 );
 /** What a payer decided on a request for care. */
 export type Authorization = StaticDecode<typeof Authorization>;

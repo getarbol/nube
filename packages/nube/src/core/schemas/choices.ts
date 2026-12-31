@@ -1,4 +1,7 @@
-/** How a choice is published: one `enum` with its type, and `oneOf` with the field that tells its objects apart. */
+/**
+ * How a choice is published: one `enum` with its type, and `oneOf` with the field that tells its objects
+ * apart.
+ */
 import { isRecord } from '../internal/checks';
 import type { JsonSchema } from './bundle';
 
@@ -61,11 +64,14 @@ const fixedText = (component: unknown, name: string): string | undefined => {
     : undefined;
 };
 
-/** Which component each text of one field stands for, when every choice is a component that gives it another text. */
+/**
+ * Which component each text of one field stands for, when every choice is a component that gives it another
+ * text.
+ */
 const mappingOf = (
   name: string,
   references: readonly string[],
-  components: Readonly<Record<string, unknown>>
+  components: Readonly<Record<string, unknown>>,
 ): Record<string, string> | undefined => {
   const named = references.flatMap((reference): [string, string][] => {
     const text = fixedText(components[reference.replace(COMPONENTS, '')], name);
@@ -106,6 +112,6 @@ export const discriminated = (value: unknown, components: Readonly<Record<string
     Object.entries(discriminator ? { ...own, oneOf: choices, discriminator } : value).map(([name, held]) => [
       name,
       discriminated(held, components),
-    ])
+    ]),
   );
 };

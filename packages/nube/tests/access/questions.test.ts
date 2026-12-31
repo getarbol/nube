@@ -1,6 +1,6 @@
 /**
- * What a handler asks about one resource for a page to show: what the caller may do to it, and who else may. A provider that
- * only takes notes stands in for the policy service.
+ * What a handler asks about one resource for a page to show: what the caller may do to it, and who else may.
+ * A provider that only takes notes stands in for the policy service.
  */
 import { afterEach, expect, it, vi } from 'bun:test';
 
@@ -66,7 +66,7 @@ it('lists who may do something, with the roles policy.ts declares and no other',
       { id: 'user_luis', role: 'project-viewer', group: sales },
       { id: 'user_eva', role: 'project-auditor', group: sales, name: 'Eva Sol' },
       { id: 'user_ivan' },
-    ])
+    ]),
   );
   expect(await askedOf({ evaluate, searchPeople }).listPeople('project', known.project(1), 'read')).toEqual([
     { id: 'user_ana', role: 'project-editor', name: 'Ana Ruiz', email: 'ana@acme.example' },
@@ -126,6 +126,6 @@ it('refuses a type, an action or a provider that cannot answer', async () => {
   await expect(people()).rejects.toThrow('has no searchPeople, which access.listPeople needs');
   await expect(asked.listActions('visit', known.visit(1))).rejects.toThrow('policy.ts declares no visit.');
   await expect(askedOf({ evaluate, searchPeople }).listPeople('note', known.note(1), 'edit')).rejects.toThrow(
-    'policy.ts declares no action edit of note.'
+    'policy.ts declares no action edit of note.',
   );
 });

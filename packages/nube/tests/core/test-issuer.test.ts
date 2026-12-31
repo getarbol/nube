@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
-/** `createTestIssuer`: tokens the core verifies as it does those of any issuer, with no identity provider in between. */
+/**
+ * `createTestIssuer`: tokens the core verifies as it does those of any issuer, with no identity provider in
+ * between.
+ */
 import { decodeJwt, decodeProtectedHeader } from 'jose';
 
 import { defineAuth, defineErrors, defineHandler, nube, principalOf, t } from '../../src';
@@ -130,6 +133,6 @@ it('leaves every other request to the test, or fails it', async () => {
   const answer = await portal('https://portal.example.test/session', { method: 'POST', body: 'ana' });
   expect(await answer.text()).toBe('ana');
   await expect(signer.fetch()(`${ISSUER}/token`)).rejects.toThrow(
-    `Nothing answers GET ${ISSUER}/token in this test.`
+    `Nothing answers GET ${ISSUER}/token in this test.`,
   );
 });

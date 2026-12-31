@@ -27,12 +27,12 @@ describe('defineRoles', () => {
   it('refuses what is neither a scope nor a role', () => {
     // @ts-expect-error -- no role has this name.
     expect(() => defineRoles({ viewer: [Scope.NOTES_READ], editor: ['viewr'] })).toThrow(
-      'editor lists viewr, which is neither a scope, such as Scope.NOTES_READ, nor a role declared before it.'
+      'editor lists viewr, which is neither a scope, such as Scope.NOTES_READ, nor a role declared before it.',
     );
     // @ts-expect-error -- auth.ts names no such scope.
     expect(() => defineRoles({ viewer: [Scope.NOTES_RAED] })).toThrow('viewer lists undefined');
     expect(() => defineRoles({ editor: ['viewer'], viewer: [Scope.NOTES_READ] })).toThrow(
-      'declared before it'
+      'declared before it',
     );
     expect(() => defineRoles({ Viewer: [Scope.NOTES_READ] })).toThrow('name "Viewer" in lowercase');
     expect(() => defineRoles({ viewer: [] })).toThrow('viewer lists the scopes it holds');
@@ -60,7 +60,7 @@ describe('nube roles', () => {
         '  listNotes, updateNote, getMe',
         'No role may call deleteNote, which asks for notebook:notes:delete.',
         'No operation asks for notebook:notes:export.',
-      ].join('\n')
+      ].join('\n'),
     );
   });
 

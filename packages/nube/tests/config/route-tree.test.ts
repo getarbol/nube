@@ -19,7 +19,7 @@ const page = (name: string, text: string) => writeFileSync(join(root, 'app/route
 it('lists every page in the route tree without a server or a build, and edits none', async () => {
   page(
     '__root.tsx',
-    `import { createRootRoute } from '@tanstack/react-router';\nexport const Route = createRootRoute();\n`
+    `import { createRootRoute } from '@tanstack/react-router';\nexport const Route = createRootRoute();\n`,
   );
   const notes = `import { createFileRoute } from '@tanstack/react-router';\nexport const Route = createFileRoute('/wrong')({});\n`;
   page('notes.tsx', notes);

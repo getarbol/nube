@@ -1,7 +1,10 @@
 import { defineConfig } from '@arbol-ai/nube/config';
 import { bindings } from 'cf/config';
 
-/** An integration with one payer: it asks the payer's portal and answers in the words every payer shares. It stores nothing. */
+/**
+ * An integration with one payer: it asks the payer's portal and answers in the words every payer shares. It
+ * stores nothing.
+ */
 export default defineConfig({
   origin: 'https://payer.example.com',
   compatibilityDate: '2026-12-21',

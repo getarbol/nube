@@ -1,6 +1,6 @@
 /**
- * The MCP Skills extension (SEP-2640), by the SDK's `SkillCatalog`: each skill is `skill://<name>/SKILL.md`. An
- * optional tool serves them to clients that import only tools.
+ * The MCP Skills extension (SEP-2640), by the SDK's `SkillCatalog`: each skill is `skill://<name>/SKILL.md`.
+ * An optional tool serves them to clients that import only tools.
  */
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import { memorySkillFiles, SkillCatalog } from '@modelcontextprotocol/server/ext/skills';
@@ -22,8 +22,8 @@ export const skillDocument = (skill: McpSkill): string => {
 };
 
 /**
- * The catalog of the skills, on one page and with the public cache hint. It checks each as a host does, and throws for
- * one a host would refuse.
+ * The catalog of the skills, on one page and with the public cache hint. It checks each as a host does, and
+ * throws for one a host would refuse.
  */
 export const skillCatalog = async (skills: readonly McpSkill[]): Promise<SkillCatalog> => {
   let catalog = catalogs.get(skills);

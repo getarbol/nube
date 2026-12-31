@@ -1,6 +1,6 @@
 /**
- * Schema bundling: named schemas (`$id`) become shared components for an OpenAPI document, or are written
- * in place for a reader without components, such as an MCP tool listing.
+ * Schema bundling: named schemas (`$id`) become shared components for an OpenAPI document, or are written in
+ * place for a reader without components, such as an MCP tool listing.
  */
 import { StringKey } from 'typebox';
 
@@ -37,22 +37,31 @@ const SCHEMA_SLOTS = [...SCHEMA_LISTS, 'items', 'prefixItems', 'additionalProper
 const SCHEMA_KEYWORDS: ReadonlySet<string> = new Set([...Object.keys(SCHEMA_MAPS), ...SCHEMA_SLOTS]);
 /** The keywords that hold data, never schemas: a `secret` inside one is the data's own. */
 const DATA_KEYWORDS: ReadonlySet<string> = new Set(['const', 'default', 'enum', 'example', 'examples']);
-/** Whether a keyword holds data: one of those, or a note of the project. What is below it is no schema, whatever it is called. */
+/**
+ * Whether a keyword holds data: one of those, or a note of the project. What is below it is no schema,
+ * whatever it is called.
+ */
 export const holdsData = (keyword: string): boolean => DATA_KEYWORDS.has(keyword) || keyword.startsWith('x-');
 
 /** The pattern of a key that is any text. TypeBox writes `^.*$`, which leaves out a key with a line break. */
 export const ANY_KEY = '';
 
-/** The pattern of a map's keys and what each holds: a map is an object whose fields have no names of their own. */
+/**
+ * The pattern of a map's keys and what each holds: a map is an object whose fields have no names of their
+ * own.
+ */
 export const mapOf = (node: JsonSchema): [pattern: string, held: unknown] | undefined => {
   const patterns = isRecord(node.patternProperties) ? Object.entries(node.patternProperties) : [];
   return patterns.length === 1 && node.properties === undefined ? patterns[0] : undefined;
 };
 
-/** The schemas a keyword holds, a list or one for each name, each as `change` leaves it: the same value when none did. */
+/**
+ * The schemas a keyword holds, a list or one for each name, each as `change` leaves it: the same value when
+ * none did.
+ */
 const changedSchemas = (
   held: unknown[] | JsonSchema,
-  change: (schema: unknown, name: string) => unknown
+  change: (schema: unknown, name: string) => unknown,
 ): unknown[] | JsonSchema => {
   const before = Object.entries(held);
   const after = before.map(([name, schema]): [string, unknown] => [name, change(schema, name)]);
@@ -65,7 +74,7 @@ const changedSchemas = (
 /** The keywords of a node below which `change` changed a schema, each with what it now holds. */
 export const schemasIn = (
   node: JsonSchema,
-  change: (schema: unknown, keyword: string, name?: string) => unknown
+  change: (schema: unknown, keyword: string, name?: string) => unknown,
 ): JsonSchema => {
   const changed = Object.entries(node).flatMap(([keyword, held]) => {
     if (!SCHEMA_KEYWORDS.has(keyword) || (!isRecord(held) && !Array.isArray(held))) {
@@ -106,16 +115,16 @@ const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
     Object.entries(isRecord(node[key]) ? node[key] : {}).map(([name, child]): SchemaAt => [
       child,
       pathOf(path, name),
-    ])
+    ]),
   );
   const choices = SCHEMA_LISTS.flatMap((key) =>
     (Array.isArray(node[key]) ? node[key] : []).map((child, index): SchemaAt => [
       child,
       `${path} (choice ${index + 1})`,
-    ])
+    ]),
   );
   const positions = ([node.items, node.prefixItems].find(Array.isArray) ?? []).map(
-    (child, index): SchemaAt => [child, `${path}[${index}]`]
+    (child, index): SchemaAt => [child, `${path}[${index}]`],
   );
   const everyElement =
     !('items' in node) || node.items === false || Array.isArray(node.items) ? [] : [node.items];
@@ -126,7 +135,10 @@ const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
   return [...named, ...choices, ...positions, ...held, ...excluded];
 };
 
-/** A schema, the path a fault names it by, such as `input.filters[]` or `input.kind (choice 2)`, and what holds it. */
+/**
+ * A schema, the path a fault names it by, such as `input.filters[]` or `input.kind (choice 2)`, and what
+ * holds it.
+ */
 interface SchemaPlace {
   readonly node: unknown;
   readonly path: string;
@@ -151,8 +163,8 @@ export const schemaPlaces = (listing: unknown, root: string): SchemaPlace[] => {
 };
 
 /**
- * A map as the standard writes one, `additionalProperties` and `propertyNames`. TypeBox's `patternProperties` are
- * read by few tools.
+ * A map as the standard writes one, `additionalProperties` and `propertyNames`. TypeBox's `patternProperties`
+ * are read by few tools.
  */
 const standardMap = (node: JsonSchema): JsonSchema => {
   const { patternProperties: _patterns, additionalProperties, ...rest } = node;
@@ -166,8 +178,8 @@ const standardMap = (node: JsonSchema): JsonSchema => {
 };
 
 /**
- * A tuple as the standard writes one: a schema for each position in `prefixItems`, and in `items` what follows them.
- * TypeBox writes them in `items` and `additionalItems`, which JSON Schema 2020-12 has not.
+ * A tuple as the standard writes one: a schema for each position in `prefixItems`, and in `items` what
+ * follows them. TypeBox writes them in `items` and `additionalItems`, which JSON Schema 2020-12 has not.
  */
 const standardTuple = (node: JsonSchema): JsonSchema => {
   if (!Array.isArray(node.items)) {
@@ -188,13 +200,13 @@ type Published = Readonly<Record<'schema' | 'names', Map<object, unknown>>> & {
 };
 
 /**
- * A copy as its readers get it: without `secret`, and each map, tuple and list of values as the standard writes one.
- * `named` is whether the keys are names of schemas.
+ * A copy as its readers get it: without `secret`, and each map, tuple and list of values as the standard
+ * writes one. `named` is whether the keys are names of schemas.
  */
 const published = (
   node: unknown,
   known: Published = { schema: new Map(), names: new Map() },
-  named = false
+  named = false,
 ): unknown => {
   if (Array.isArray(node)) {
     return node.map((element) => published(element, known));
@@ -215,7 +227,7 @@ const published = (
           .map(([key, held]) => [
             key,
             holdsData(key) ? held : published(held, known, Object.hasOwn(SCHEMA_MAPS, key)),
-          ])
+          ]),
       );
   copies.set(node, copy);
   const words = ownWords(node);
@@ -248,7 +260,7 @@ type Scope = ReadonlyMap<string, string>;
 const isCyclic = (schema: JsonSchema): schema is JsonSchema & { $ref: string; $defs: JsonSchema } => {
   const definitions = schema.$defs as JsonSchema | undefined;
   const cyclic = Boolean(
-    definitions && typeof schema.$ref === 'string' && Object.hasOwn(definitions, schema.$ref)
+    definitions && typeof schema.$ref === 'string' && Object.hasOwn(definitions, schema.$ref),
   );
   return cyclic;
 };
@@ -310,13 +322,13 @@ const COMPONENTS = '#/components/schemas/';
 const componentWords = (nodes: readonly JsonSchema[], own: ReadonlyMap<string, JsonSchema>) => {
   const uses = Map.groupBy(
     nodes.filter(({ $ref: target }) => typeof target === 'string' && target.startsWith(COMPONENTS)),
-    ({ $ref: target }) => String(target).slice(COMPONENTS.length)
+    ({ $ref: target }) => String(target).slice(COMPONENTS.length),
   );
   const wordsInAll = ([first = {}, ...rest]: readonly JsonSchema[]) =>
     Object.fromEntries(
       WORDS.filter(
-        (word) => word in first && rest.every((use) => canonical(use[word]) === canonical(first[word]))
-      ).map((word) => [word, first[word]])
+        (word) => word in first && rest.every((use) => canonical(use[word]) === canonical(first[word])),
+      ).map((word) => [word, first[word]]),
     );
   return new Map([...uses].map(([id, held]) => [id, own.get(id) ?? wordsInAll(held)]));
 };
@@ -334,8 +346,8 @@ const withoutRepeats = (value: unknown, words: ReadonlyMap<string, JsonSchema>):
     Object.entries(value).flatMap(([key, held]) =>
       said && key in said && canonical(said[key]) === canonical(held)
         ? []
-        : [[key, holdsData(key) ? held : withoutRepeats(held, words)]]
-    )
+        : [[key, holdsData(key) ? held : withoutRepeats(held, words)]],
+    ),
   );
 };
 
@@ -362,7 +374,7 @@ const replaceReferences = (value: unknown, replace: (reference: string) => strin
     Object.entries(value).map(([key, child]) => [
       key,
       key === '$ref' && typeof child === 'string' ? replace(child) : replaceReferences(child, replace),
-    ])
+    ]),
   );
   return replaced;
 };
@@ -374,7 +386,7 @@ const replaceReferences = (value: unknown, replace: (reference: string) => strin
 export const bundleSchemas = (
   sources: readonly unknown[],
   /** What each source is, for a refusal to name: `the output of "getNote"`. */
-  names: readonly string[] = []
+  names: readonly string[] = [],
 ): {
   values: unknown[];
   components: Record<string, unknown>;
@@ -386,7 +398,10 @@ export const bundleSchemas = (
   const components: Record<string, unknown> = {};
   /** The one shape each `$id` names, as canonical JSON, and the source it was first found in. */
   const shapes = new Map<string, { shape: string; source: number }>();
-  /** What each `$id` was made of when it was rewritten, unless it names a schema it is inside of: again, it is the same. */
+  /**
+   * What each `$id` was made of when it was rewritten, unless it names a schema it is inside of: again, it is
+   * the same.
+   */
   const settled = new Map<string, JsonSchema>();
   /** The names a schema being rewritten took from those it is inside of. */
   let borrowed = new Set<string>();
@@ -426,7 +441,7 @@ export const bundleSchemas = (
     if (known !== undefined && known.shape !== shape) {
       const places = [...new Set([names[known.source], names[source]])].filter(Boolean).join(' and in ');
       throw new TypeError(
-        `Two different schemas are named "${id}"${places && `, in ${places}`}, and a $id is one type of OpenAPI and every SDK. Share one schema, or name the other after what it is, such as { $id: "${id}Summary" }.`
+        `Two different schemas are named "${id}"${places && `, in ${places}`}, and a $id is one type of OpenAPI and every SDK. Share one schema, or name the other after what it is, such as { $id: "${id}Summary" }.`,
       );
     }
     borrowed.delete(id);
@@ -472,7 +487,7 @@ export const bundleSchemas = (
       return rewriteNamed({ ...record, $id: record.$id }, scope);
     }
     const rewrittenRecord = Object.fromEntries(
-      Object.entries(record).map(([key, child]) => [key, rewriteField(key, child, scope)])
+      Object.entries(record).map(([key, child]) => [key, rewriteField(key, child, scope)]),
     );
     return rewrittenRecord;
   };
@@ -508,7 +523,7 @@ export const bundleSchemas = (
       Object.entries(components).map(([id, schema]) => [
         id,
         { ...said.get(id), ...(withoutRepeats(schema, said) as object) },
-      ])
+      ]),
     ),
   };
 };
@@ -535,9 +550,9 @@ const inlineSchemaNames = (value: unknown): unknown => {
       Object.entries(node)
         .filter(
           ([key, child]) =>
-            !(key === '$id' && typeof child === 'string' && SCHEMA_ID.test(child) && !references.has(child))
+            !(key === '$id' && typeof child === 'string' && SCHEMA_ID.test(child) && !references.has(child)),
         )
-        .map(([key, child]) => [key, strip(child)])
+        .map(([key, child]) => [key, strip(child)]),
     );
     return kept;
   };
@@ -549,13 +564,16 @@ const local = (node: unknown): unknown =>
   replaceReferences(node, (reference) =>
     reference.startsWith('#/components/schemas/')
       ? `#/$defs/${reference.slice('#/components/schemas/'.length)}`
-      : reference
+      : reference,
   );
 
 /** The longest listing that writes each named definition where it is used, in characters. */
 const LONGEST_INLINE = 32_768;
 
-/** How long a bundled schema would be with each reference written as the component it names, one inside itself left as it is. */
+/**
+ * How long a bundled schema would be with each reference written as the component it names, one inside itself
+ * left as it is.
+ */
 const inlineLength = ({ values, components }: ReturnType<typeof bundleSchemas>): number => {
   const lengths = new Map<string, number>();
   const lengthOf = (schema: unknown): number => {
@@ -575,8 +593,8 @@ const inlineLength = ({ values, components }: ReturnType<typeof bundleSchemas>):
 };
 
 /**
- * A schema for a reader with no components, such as an MCP tool: definitions where they are used, or once under
- * `$defs` when long.
+ * A schema for a reader with no components, such as an MCP tool: definitions where they are used, or once
+ * under `$defs` when long.
  */
 export const standaloneSchema = (value: unknown): unknown => {
   const named = bundleSchemas([value]);

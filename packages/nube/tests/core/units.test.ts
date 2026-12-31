@@ -45,7 +45,7 @@ describe('readUnit', () => {
     'does not guess what %j is',
     (written) => {
       expect(readUnit(written)).toBeUndefined();
-    }
+    },
   );
 });
 
@@ -90,7 +90,7 @@ describe('readObservedValue', () => {
     'keeps %j as text: it may be something else',
     (written) => {
       expect(readObservedValue(written)).toStrictEqual({ valueString: written });
-    }
+    },
   );
   it('reads no point as a decimal where the source writes a comma', () => {
     expect(readObservedValue('1.2', { decimal: ',' })).toStrictEqual({ valueString: '1.2' });

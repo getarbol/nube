@@ -233,7 +233,7 @@ readResource(
     value: quantity(90, 'mg/dL'),
     analyzer: 'Cobas 6000',
   },
-  { extensionUrl: 'https://acme.example/fhir/' }
+  { extensionUrl: 'https://acme.example/fhir/' },
 );
 ```
 
@@ -276,9 +276,9 @@ export const patients = snakeCase.table(
     index('patients_document_type_document_number_idx').on(
       table.organizationId,
       table.documentType,
-      table.documentNumber
+      table.documentNumber,
     ),
-  ]
+  ],
 );
 ```
 

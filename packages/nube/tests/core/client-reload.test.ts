@@ -5,12 +5,15 @@ import { beforeEach, describe, expect, it, vi } from 'bun:test';
 import { reloadIfReplaced } from '../../src/client';
 import { delay } from '../../src/core/internal/wait';
 
-/** An `index.html` as a build writes it: its entry and, when the project asks for one, the map of its other files. */
+/**
+ * An `index.html` as a build writes it: its entry and, when the project asks for one, the map of its other
+ * files.
+ */
 const pageOf = (entry: string, map = '') =>
   `${map && `<script type="importmap">${map}</script>`}<script type="module" src="${entry}"></script>`;
 const [first, second] = ['/assets/index-1.js', '/assets/index-2.js'].map((entry) => pageOf(entry));
 const [notes, newNotes] = ['1', '2'].map((hash) =>
-  pageOf('/assets/index-1.js', `{"imports":{"notes":"/assets/notes-${hash}.js"}}`)
+  pageOf('/assets/index-1.js', `{"imports":{"notes":"/assets/notes-${hash}.js"}}`),
 );
 
 describe('reloadIfReplaced', () => {

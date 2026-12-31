@@ -1,6 +1,6 @@
 /**
- * Streamed answers. An operation that declares `events` sends them as Server-Sent Events to a caller that asks for
- * `text/event-stream`, and its ordinary answer is the last one.
+ * Streamed answers. An operation that declares `events` sends them as Server-Sent Events to a caller that
+ * asks for `text/event-stream`, and its ordinary answer is the last one.
  */
 import type { TSchema } from 'typebox';
 
@@ -10,11 +10,14 @@ import type { BackgroundContext } from '../observability/telemetry';
 import { refuseMismatch } from '../schemas/issues';
 import { inJson } from '../schemas/typebox';
 
-/** Where a handler sends the events of a call whose caller asked for them, each as its contract's `events` describes it. */
+/**
+ * Where a handler sends the events of a call whose caller asked for them, each as its contract's `events`
+ * describes it.
+ */
 export interface EventSink<Event = unknown> {
   /**
-   * Sends one event to the caller. It is checked against the operation's `events` schema and its size limit, and
-   * one the schema refuses throws, as an invalid output does. Once the caller has gone it does nothing.
+   * Sends one event to the caller. It is checked against the operation's `events` schema and its size limit,
+   * and one the schema refuses throws, as an invalid output does. Once the caller has gone it does nothing.
    */
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a helper that takes any call takes this one.
   send(event: Event): void;
@@ -53,13 +56,16 @@ export interface EventAnswer<Outcome> {
   run: (events: EventSink) => Promise<Outcome>;
   /** The ordinary response, for a call that ended before it sent any event: a refusal keeps its status. */
   respond: (outcome: Outcome) => Response;
-  /** The last event of a call that sent some: `result` with the answer's envelope, or `error` with the failure's. */
+  /**
+   * The last event of a call that sent some: `result` with the answer's envelope, or `error` with the
+   * failure's.
+   */
   last: (outcome: Outcome) => { name: 'result' | 'error'; data: unknown };
 }
 
 /**
- * Answers a call that may send events. One that ends before its first event keeps its HTTP status; after it, the
- * stream is a `200` that ends with one `result` or `error`.
+ * Answers a call that may send events. One that ends before its first event keeps its HTTP status; after it,
+ * the stream is a `200` that ends with one `result` or `error`.
  */
 export const answerWithEvents = <Outcome>(answer: EventAnswer<Outcome>): Promise<Response> => {
   const { operation, schema, maxEventBytes, signal, background, run, respond, last } = answer;
@@ -93,7 +99,7 @@ export const answerWithEvents = <Outcome>(answer: EventAnswer<Outcome>): Promise
       answerWith(
         new Response(body, {
           headers: { 'content-type': EVENT_STREAM, 'cache-control': 'private, no-store' },
-        })
+        }),
       );
     }
     controller?.enqueue(chunk);
@@ -105,7 +111,7 @@ export const answerWithEvents = <Outcome>(answer: EventAnswer<Outcome>): Promise
       const chunk = frame(event);
       refuseMistake(
         chunk.byteLength > maxEventBytes,
-        `Operation "${operation}" sent an event of ${chunk.byteLength} bytes, over its limit of ${maxEventBytes}. Send it in parts, or raise its maxOutputBytes.`
+        `Operation "${operation}" sent an event of ${chunk.byteLength} bytes, over its limit of ${maxEventBytes}. Send it in parts, or raise its maxOutputBytes.`,
       );
       write(chunk);
     },

@@ -1,12 +1,15 @@
-/** An extension of a guide: what only one country asks for, written from what the clinic knows, a code or a text. */
+/**
+ * An extension of a guide: what only one country asks for, written from what the clinic knows, a code or a
+ * text.
+ */
 import type { Extension } from '../extension';
 import type { ElementRule } from './rules';
 
 /** An extension as a guide asks for it, such as `ExtensionPatientNationality`. */
 export interface ExtensionProfile extends ElementRule {
   /**
-   * The extension with its value: `ExtensionPatientNationality.write('170', 'Colombia')`. The second is the name of a
-   * code that the guide does not list.
+   * The extension with its value: `ExtensionPatientNationality.write('170', 'Colombia')`. The second is the
+   * name of a code that the guide does not list.
    */
   readonly write: (said: string, display?: string) => Extension;
 }
@@ -28,11 +31,12 @@ const writeExtension = (rule: ElementRule, said: string, display?: string): Exte
 };
 
 /**
- * An extension as a guide asks for it, out of its rule. The guides that Nube has are made of it, and so is one of your own.
+ * An extension as a guide asks for it, out of its rule. The guides that Nube has are made of it, and so is
+ * one of your own.
  *
  * @see [docs/guides/interoperability.md](https://github.com/getarbol/nube/blob/main/docs/guides/interoperability.md#what-only-one-country-asks-for)
  */
 export const defineExtension = (
   /** What the guide asks for. */
-  rule: ElementRule
+  rule: ElementRule,
 ): ExtensionProfile => ({ ...rule, write: (said, display) => writeExtension(rule, said, display) });

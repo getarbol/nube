@@ -4,9 +4,9 @@ linker = "isolated"
 [fmt]
 printWidth = 110
 singleQuote = true
-trailingComma = "es5"
 sortImports = true
-sortPackageJson = true
+sortPackageJson = { sortScripts = true }
+jsdoc = true
 sortTailwindcss = true
 # Beyond .gitignore: what an agent reads, and what a tool writes.
 ignorePatterns = [

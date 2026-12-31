@@ -1,14 +1,15 @@
 /**
- * Checks that a deployed starter answers as a person, a browser and an agent use it: the page and the caching of its
- * files, the health check, the OpenAPI document, and a refusal that says where to sign in. No token is needed. An example
- * is also called with its API key, over its MCP server.
+ * Checks that a deployed starter answers as a person, a browser and an agent use it: the page and the caching
+ * of its files, the health check, the OpenAPI document, and a refusal that says where to sign in. No token is
+ * needed. An example is also called with its API key, over its MCP server.
  */
 import { strict as assert } from 'node:assert';
 import { setTimeout as delay } from 'node:timers/promises';
 
 /**
- * Tries again until `attempt` passes, for a minute. Cloudflare takes seconds to serve a new address or a new version everywhere,
- * and a Durable Object of a new Preview answers `internal error` until its storage is ready.
+ * Tries again until `attempt` passes, for a minute. Cloudflare takes seconds to serve a new address or a new
+ * version everywhere, and a Durable Object of a new Preview answers `internal error` until its storage is
+ * ready.
  */
 export const eventually = async <T>(attempt: () => Promise<T>): Promise<T> => {
   const deadline = Date.now() + 60_000;
@@ -32,7 +33,10 @@ const reach = async (address: string, status = 200): Promise<Response> =>
     return response;
   });
 
-/** Checks the API and the MCP server at `url`, an origin: they refuse who has no token, and say where to sign in. */
+/**
+ * Checks the API and the MCP server at `url`, an origin: they refuse who has no token, and say where to sign
+ * in.
+ */
 export const checkService = async (url: string, path: string): Promise<void> => {
   await reach(`${url}/health`);
   for (const refusing of [`/api${path}`, '/mcp']) {
@@ -47,12 +51,15 @@ export const checkService = async (url: string, path: string): Promise<void> => 
   console.info(`${url} serves the API and the MCP server.`);
 };
 
-/** Calls a tool of the MCP server at `url` with an API key, as an agent does, and answers what it said, as text. */
+/**
+ * Calls a tool of the MCP server at `url` with an API key, as an agent does, and answers what it said, as
+ * text.
+ */
 export const callTool = async (
   url: string,
   key: string,
   name: string,
-  input: Readonly<Record<string, unknown>>
+  input: Readonly<Record<string, unknown>>,
 ): Promise<string> => {
   const answer = await fetch(`${url}/mcp`, {
     method: 'POST',

@@ -1,6 +1,7 @@
 /**
- * Loads the application a project declares and writes what follows from it into `.nube/`: the names of its operations, the
- * OpenAPI document, the page of each operation, the browser's contract and the messages of its errors.
+ * Loads the application a project declares and writes what follows from it into `.nube/`: the names of its
+ * operations, the OpenAPI document, the page of each operation, the browser's contract and the messages of
+ * its errors.
  */
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
@@ -57,8 +58,8 @@ const isProjectFrame = (root: string, line: string): boolean =>
   !/\/(?:node_modules|\.nube)\//.test(line);
 
 /**
- * A refusal, or an exception of the project's own code, by the file it comes from and the project's lines of its
- * stack. `NUBE_DEBUG=1` keeps the original as its cause.
+ * A refusal, or an exception of the project's own code, by the file it comes from and the project's lines of
+ * its stack. `NUBE_DEBUG=1` keeps the original as its cause.
  */
 const located = (error: unknown, { directory, operations }: LoadedFrom): unknown => {
   if (!(error instanceof Error)) {
@@ -96,7 +97,10 @@ const bundlingRefusal = (error: unknown, directory: string): unknown => {
   return refusal;
 };
 
-/** Leaves the packages out of the module a project is evaluated as. One whose version is not the root's goes in. */
+/**
+ * Leaves the packages out of the module a project is evaluated as. One whose version is not the root's goes
+ * in.
+ */
 const packagesOutside = (entry: string): Plugin => {
   /** The file the root has of each package. */
   const rootFiles = new Map<string, Promise<string | undefined>>();
@@ -185,8 +189,8 @@ export const loadModule = async (root: string, file: string): Promise<Readonly<R
 };
 
 /**
- * Evaluates the application of `.nube/app.ts` in Node, as one module, which is several times faster than one by one.
- * When it throws, one by one says the file and the line.
+ * Evaluates the application of `.nube/app.ts` in Node, as one module, which is several times faster than one
+ * by one. When it throws, one by one says the file and the line.
  */
 export const loadProject = async (prepared: LoadedFrom): Promise<LoadedProject> => {
   const { directory: root } = prepared;
@@ -221,7 +225,7 @@ export const loadProject = async (prepared: LoadedFrom): Promise<LoadedProject> 
   });
   const reason = failure instanceof Error ? failure.message : String(failure);
   console.warn(
-    `nube: the application takes longer to load, module by module, because as one it throws: ${reason}`
+    `nube: the application takes longer to load, module by module, because as one it throws: ${reason}`,
   );
   return loaded;
 };
@@ -231,7 +235,10 @@ const PROSE: ReadonlySet<string> = new Set(['description', 'examples', 'title', 
 /** The keywords whose value names schemas by key, so a field called `title` is never taken for the keyword. */
 const NAMED: ReadonlySet<string> = new Set(['properties', 'patternProperties', '$defs']);
 
-/** An input's rules without the words about them: the browser downloads every input of the API with its first page. */
+/**
+ * An input's rules without the words about them: the browser downloads every input of the API with its first
+ * page.
+ */
 export const inputRules = (schema: unknown): unknown => {
   if (Array.isArray(schema)) {
     return schema.map(inputRules);
@@ -245,12 +252,15 @@ export const inputRules = (schema: unknown): unknown => {
       .map(([keyword, value]) =>
         NAMED.has(keyword) && isRecord(value)
           ? [keyword, Object.fromEntries(Object.entries(value).map(([name, one]) => [name, inputRules(one)]))]
-          : [keyword, holdsData(keyword) ? value : inputRules(value)]
-      )
+          : [keyword, holdsData(keyword) ? value : inputRules(value)],
+      ),
   );
 };
 
-/** One route as a page calls it, `api.<group>.<method>`, and the file that declares it, which a task's own do not have. */
+/**
+ * One route as a page calls it, `api.<group>.<method>`, and the file that declares it, which a task's own do
+ * not have.
+ */
 interface CalledRoute {
   operation: string;
   /** Its group, the resources below it, if any, and its method. */
@@ -272,14 +282,17 @@ const docComment = (indent: string, lines: readonly string[]): string[] => [
   `${indent} */`,
 ];
 
-/** What a page has to know of a route before it calls it: what it does, where, with which scopes and how it is refused. */
+/**
+ * What a page has to know of a route before it calls it: what it does, where, with which scopes and how it is
+ * refused.
+ */
 const routeWords = (
   { http, description = '', errors = [], ...operation }: OperationShape,
   {
     base,
     definitions,
     source,
-  }: { base: string; definitions: readonly ErrorDefinition[]; source: string | undefined }
+  }: { base: string; definitions: readonly ErrorDefinition[]; source: string | undefined },
 ): string[] => {
   const scopes = operationScopes(operation).map((scope) => `\`${scope}\``);
   const needed = scopes.length
@@ -319,12 +332,12 @@ const resourceLines = (routes: readonly CalledRoute[], depth: number): string[] 
 };
 
 /**
- * `client.ts`: the contract the browser downloads, and its types. Each route's are read from its own file: read from
- * the application, the type check would grow with the square of the project.
+ * `client.ts`: the contract the browser downloads, and its types. Each route's are read from its own file:
+ * read from the application, the type check would grow with the square of the project.
  */
 const clientModule = (contract: string, routes: readonly CalledRoute[]): string => {
   const imports = routes.flatMap(({ file }, index) =>
-    file ? [`import type route_${index} from ${relativeModule(file)};`] : []
+    file ? [`import type route_${index} from ${relativeModule(file)};`] : [],
   );
   const typed = routes.map(({ operation, path, file }, index) => {
     const declared = file ? `typeof route_${index}` : `AddedRoutes[${quote(operation)}]`;
@@ -399,8 +412,8 @@ export interface GeneratedContract extends LoadedProject {
 }
 
 /**
- * Writes what follows from the application of a project, and answers what it evaluated. The emitted modules contain only
- * public contract data and type-only imports of the Worker.
+ * Writes what follows from the application of a project, and answers what it evaluated. The emitted modules
+ * contain only public contract data and type-only imports of the Worker.
  */
 export const generateContract = async (prepared: PreparedProject): Promise<GeneratedContract> => {
   const { directory: root, basePath: base, mode, webApp: web } = prepared;
@@ -417,7 +430,7 @@ export const generateContract = async (prepared: PreparedProject): Promise<Gener
   // Every route, published or not: the project's own reference, which the Worker never serves.
   writePages(
     root,
-    operationDocs(app, base, (operation) => operation.http !== undefined)
+    operationDocs(app, base, (operation) => operation.http !== undefined),
   );
   if (!web) {
     return { ...loaded, generated };
@@ -434,7 +447,7 @@ export const generateContract = async (prepared: PreparedProject): Promise<Gener
         status: definition.status,
         retryable: definition.retryable ?? false,
       },
-    ])
+    ]),
   );
   for (const [name, op] of Object.entries(app.operations)) {
     const path = clientPath(app, name, op);

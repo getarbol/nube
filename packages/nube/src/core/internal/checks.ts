@@ -1,19 +1,23 @@
 /**
- * The small checks every module shares: whether an untrusted value has fields, whether a name has the form its place
- * takes, and the refusal of a declaration that breaks a rule, a TypeError whose message names the rule.
+ * The small checks every module shares: whether an untrusted value has fields, whether a name has the form
+ * its place takes, and the refusal of a declaration that breaks a rule, a TypeError whose message names the
+ * rule.
  */
 
 /**
- * Set only in the Worker that `vp build` makes, whose application is already checked. Compare it in the `if` around a
- * check, never through a function, so the bundler drops the check.
+ * Set only in the Worker that `vp build` makes, whose application is already checked. Compare it in the `if`
+ * around a check, never through a function, so the bundler drops the check.
  */
 export type BuiltWorker = { NUBE_APPLICATION_CHECKED?: boolean };
-/** The type of a mistake, whose name says what to write: an editor underlines the mistake and shows the sentence. */
+/**
+ * The type of a mistake, whose name says what to write: an editor underlines the mistake and shows the
+ * sentence.
+ */
 // oxlint-disable-next-line typescript/consistent-indexed-object-style -- the compiler would print the `Record`, not this name.
 export type Mistake<Sentence extends string> = { readonly [S in Sentence]: never };
 /**
- * Refuses a field that `T` does not know in an object a declaration infers, which would otherwise take any, and lists those
- * it knows: one by one, since of `keyof T` the compiler says just that.
+ * Refuses a field that `T` does not know in an object a declaration infers, which would otherwise take any,
+ * and lists those it knows: one by one, since of `keyof T` the compiler says just that.
  */
 export type OnlyFieldsOf<T, Stated> = Stated extends object
   ? Readonly<
@@ -32,8 +36,8 @@ export const refuse = (broken: unknown, message: string): void => {
 };
 
 /**
- * A mistake in the project's code or configuration that only a call shows. Its message is logged, so it names code and
- * no data; `logged` takes its place there when it names a key of the data.
+ * A mistake in the project's code or configuration that only a call shows. Its message is logged, so it names
+ * code and no data; `logged` takes its place there when it names a key of the data.
  */
 export class ProjectError extends TypeError {
   override readonly name: string = 'ProjectError';
@@ -67,7 +71,7 @@ export const refuseUnknownFields = (
   owner: string,
   stated: object,
   fields: Iterable<string>,
-  hint = ''
+  hint = '',
 ): void => {
   const unknown = unknownFields(owner, stated, fields);
   refuse(unknown, `${unknown}${hint}`);
@@ -77,7 +81,10 @@ export const refuseUnknownFields = (
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** Whether a value is an HTTPS origin and nothing more: no path, not even a slash, no query and no credentials. */
+/**
+ * Whether a value is an HTTPS origin and nothing more: no path, not even a slash, no query and no
+ * credentials.
+ */
 export const isHttpsOrigin = (value: unknown): value is string =>
   typeof value === 'string' &&
   value.startsWith('https:') &&
@@ -86,7 +93,10 @@ export const isHttpsOrigin = (value: unknown): value is string =>
 
 /** A `.` or `..` in a path, spelled either way: a URL resolves it to an address the caller did not write. */
 const DOT_SEGMENT = /[/\\](?:\.|%2e){1,2}(?:[/\\?#]|$)/i;
-/** Whether a path has a segment that leaves where it was written to go. `encodeURIComponent` lets `..` through as it is. */
+/**
+ * Whether a path has a segment that leaves where it was written to go. `encodeURIComponent` lets `..` through
+ * as it is.
+ */
 export const hasDotSegment = (path: string): boolean => DOT_SEGMENT.test(path);
 
 /** Lowercase words joined by single hyphens, the first one starting with a letter: `summarize-tasks`. */

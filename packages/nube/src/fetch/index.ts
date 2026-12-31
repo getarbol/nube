@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/fetch`: calls to a service that is not yours. Each one is bounded in time and size, and its answer
- * is checked, so a handler holds what the schema says or an `UpstreamError`.
+ * `@arbol-ai/nube/fetch`: calls to a service that is not yours. Each one is bounded in time and size, and its
+ * answer is checked, so a handler holds what the schema says or an `UpstreamError`.
  */
 import type { TSchema } from 'typebox';
 
@@ -25,8 +25,8 @@ const DEFAULTS = { timeoutMs: 15_000, maxBytes: 4 * 1024 * 1024 };
 const MAX_REFUSAL_BYTES = 64 * 1024;
 
 /**
- * Why a service gave nothing usable. `timeout`: no whole answer in time. `unreachable`: the connection failed.
- * `refused`: a status that is no success, or a redirect. `unreadable`: another shape, or too large.
+ * Why a service gave nothing usable. `timeout`: no whole answer in time. `unreachable`: the connection
+ * failed. `refused`: a status that is no success, or a redirect. `unreadable`: another shape, or too large.
  */
 export type UpstreamFault = 'timeout' | 'unreachable' | 'refused' | 'unreadable';
 
@@ -62,9 +62,9 @@ const failureOf = (fault: UpstreamFault, isOutcomeUnknown: boolean) => {
 };
 
 /**
- * What a call throws when the service did not answer what was asked. Left alone, it answers `UPSTREAM_TIMEOUT`,
- * `UPSTREAM_UNAVAILABLE` or, for a write whose answer was lost, `OUTCOME_UNKNOWN`. Catch it to say more:
- * `if (error.status === 404)`.
+ * What a call throws when the service did not answer what was asked. Left alone, it answers
+ * `UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE` or, for a write whose answer was lost, `OUTCOME_UNKNOWN`. Catch
+ * it to say more: `if (error.status === 404)`.
  */
 export class UpstreamError extends OperationError {
   /** Why it failed. */
@@ -106,8 +106,8 @@ export interface ServiceOptions {
   /** What every call sends, such as the credential. A function is asked before each call. */
   headers?: HeadersInit | (() => HeadersInit | Promise<HeadersInit>);
   /**
-   * The Service Binding of another Worker of the account, `env.PAYER`: each call goes to it, without leaving Cloudflare. Without
-   * it, a call goes out to the internet.
+   * The Service Binding of another Worker of the account, `env.PAYER`: each call goes to it, without leaving
+   * Cloudflare. Without it, a call goes out to the internet.
    */
   fetcher?: ServiceFetcher;
   /**
@@ -163,8 +163,9 @@ export interface CallOptions<A extends Expected = undefined> extends Pick<
   /** Added to those of the service; one of the same name replaces it. */
   headers?: HeadersInit;
   /**
-   * What the call reads. A schema: the JSON it describes, without the fields it does not name. `'bytes'`: a file, and its
-   * type. `'response'`: the response, its body unread, to stream it. Without it, the body is discarded.
+   * What the call reads. A schema: the JSON it describes, without the fields it does not name. `'bytes'`: a
+   * file, and its type. `'response'`: the response, its body unread, to stream it. Without it, the body is
+   * discarded.
    */
   answer?: A;
   /** The request's own signal, so a caller that leaves stops the call. */
@@ -199,7 +200,7 @@ const unread = ({ data }: HttpBodyFailure, isLate: boolean): UpstreamFault => {
 const answerOf = async (
   response: Response,
   { answer, maxBytes, method }: { answer: Expected; maxBytes: number; method: string },
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<unknown> => {
   const failed = (fault: UpstreamFault) => new UpstreamError(fault, { method, status: response.status });
   if (answer === 'response') {
@@ -227,7 +228,7 @@ const answerOf = async (
     const fault = schemaMistake(
       'A service answered what its call does not declare',
       answer,
-      checked.error.issues
+      checked.error.issues,
     );
     reportUnexpected(fault, 'fetch');
     throw failed('unreadable');
@@ -236,26 +237,27 @@ const answerOf = async (
 };
 
 /**
- * A `fetch` for one service. It never repeats a call and never follows a redirect, which would carry the credential to
- * another address.
+ * A `fetch` for one service. It never repeats a call and never follows a redirect, which would carry the
+ * credential to another address.
+ *
+ * @example
+ *   const acme = createFetch({ origin: 'https://api.acme.example', headers: { authorization: `Bearer ${key}` } });
+ *   const { claims } = await acme(`/v2/members/${encodeURIComponent(memberId)}/claims`, { answer: AcmeClaims });
+ *   await acme('/v2/claims', { method: 'POST', json: { amount: 1200 } });
  *
  * @see [docs/guides/calling-services.md](https://github.com/getarbol/nube/blob/main/docs/guides/calling-services.md)
- * @example
- * const acme = createFetch({ origin: 'https://api.acme.example', headers: { authorization: `Bearer ${key}` } });
- * const { claims } = await acme(`/v2/members/${encodeURIComponent(memberId)}/claims`, { answer: AcmeClaims });
- * await acme('/v2/claims', { method: 'POST', json: { amount: 1200 } });
  */
 export const createFetch =
   (service: ServiceOptions) =>
   async <const A extends Expected = undefined>(
     path: string,
-    call: CallOptions<A> = {}
+    call: CallOptions<A> = {},
   ): Promise<Answer<A>> => {
     const url = addressOf(service.origin, path, call.query);
     const deadline = AbortSignal.timeout(call.timeoutMs ?? service.timeoutMs ?? DEFAULTS.timeoutMs);
     const signal = call.signal ? AbortSignal.any([deadline, call.signal]) : deadline;
     const headers = new Headers(
-      typeof service.headers === 'function' ? await service.headers() : service.headers
+      typeof service.headers === 'function' ? await service.headers() : service.headers,
     );
     for (const [name, value] of new Headers(call.headers)) {
       headers.set(name, value);

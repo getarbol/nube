@@ -16,7 +16,7 @@ const admitted = async (
   token: string,
   origin = 'http://localhost:5173',
   bound = TOKEN,
-  credentials?: readonly Credential[]
+  credentials?: readonly Credential[],
 ) => {
   const request = new Request(`${origin}/v1/notes`, { headers: { authorization: `Bearer ${token}` } });
   const admission = await authorize(
@@ -27,7 +27,7 @@ const admitted = async (
       request,
       surface: 'http',
       applicationScopes: [],
-    }
+    },
   );
   return admission.ok;
 };
@@ -58,7 +58,7 @@ describe('the development token', () => {
     const admission = await authorize(
       request,
       { scope: 'notes:list-1499:read' },
-      { env: { DEVELOPMENT_TOKEN: TOKEN }, request, surface: 'http', applicationScopes }
+      { env: { DEVELOPMENT_TOKEN: TOKEN }, request, surface: 'http', applicationScopes },
     );
     expect(admission.ok).toBe(true);
   });
@@ -85,7 +85,7 @@ describe('the development token', () => {
       checkTokenPolicy({ development } as unknown as TokenPolicy<never>);
     expect(stating({ organizationId: 'org_2' })).toThrow('tokens.development.binding names the env binding');
     expect(stating({ binding: 'TOKEN', organizationId: 'org 2' })).toThrow(
-      'tokens.development.organizationId is an id'
+      'tokens.development.organizationId is an id',
     );
     expect(stating({ binding: 'TOKEN', organizationId: 'org_2' })).not.toThrow();
   });

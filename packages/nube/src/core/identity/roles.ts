@@ -1,6 +1,6 @@
 /**
- * The roles a project starts with: a name for the scopes a kind of person needs. No operation asks for a role, so a
- * customer can have its own.
+ * The roles a project starts with: a name for the scopes a kind of person needs. No operation asks for a
+ * role, so a customer can have its own.
  */
 import { refuse } from '../internal/checks';
 import { isScopeGrant } from './scopes';
@@ -17,20 +17,21 @@ type CheckedRoles<T> = { readonly [K in keyof T]: RoleEntries<Exclude<keyof T & 
 export type Roles<Name extends string = string> = Readonly<Record<Name, readonly string[]>>;
 
 /**
- * Names the roles a project starts with, in `auth.ts`, by their scopes. A role takes those of another declared before
- * it. `nube roles` shows them, and creates them in WorkOS.
+ * Names the roles a project starts with, in `auth.ts`, by their scopes. A role takes those of another
+ * declared before it. `nube roles` shows them, and creates them in WorkOS.
+ *
+ * @example
+ *   export const roles = defineRoles({
+ *     viewer: ['notebook:notes:read'],
+ *     editor: ['viewer', 'notebook:notes:write'],
+ *     admin: ['notebook:*'],
+ *   });
  *
  * @see [docs/guides/scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/scopes.md)
- * @example
- * export const roles = defineRoles({
- *   viewer: ['notebook:notes:read'],
- *   editor: ['viewer', 'notebook:notes:write'],
- *   admin: ['notebook:*'],
- * });
  */
 export const defineRoles = <const T extends Record<string, readonly string[]>>(
   /** What each role holds: `{ viewer: [Scope.NOTES_READ] }`. */
-  roles: T & CheckedRoles<T>
+  roles: T & CheckedRoles<T>,
 ): Roles<keyof T & string> => {
   const defined = new Map<string, readonly string[]>();
   for (const [name, entries] of Object.entries<readonly string[]>(roles)) {
@@ -43,7 +44,7 @@ export const defineRoles = <const T extends Record<string, readonly string[]>>(
       const included = typeof entry === 'string' ? defined.get(entry) : undefined;
       if (!included) {
         throw new TypeError(
-          `defineRoles: ${name} lists ${String(entry)}, which is neither a scope, such as Scope.NOTES_READ, nor a role declared before it.`
+          `defineRoles: ${name} lists ${String(entry)}, which is neither a scope, such as Scope.NOTES_READ, nor a role declared before it.`,
         );
       }
       return included;

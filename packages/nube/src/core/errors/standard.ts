@@ -1,6 +1,6 @@
 /**
- * The framework's own errors as plain data: code, HTTP status, retryability and Retry-After. `defineErrors` builds their
- * schemas from these same tables.
+ * The framework's own errors as plain data: code, HTTP status, retryability and Retry-After. `defineErrors`
+ * builds their schemas from these same tables.
  */
 
 /** One of the framework's own errors. */
@@ -50,16 +50,16 @@ export const STANDARD_ERRORS = {
     retryable: true,
   },
   /**
-   * A write may have been applied and its answer was lost. Never retried: the caller reconciles (reads
-   * the resource or polls the operation) before deciding to repeat anything.
+   * A write may have been applied and its answer was lost. Never retried: the caller reconciles (reads the
+   * resource or polls the operation) before deciding to repeat anything.
    */
   outcomeUnknown: { code: 'OUTCOME_UNKNOWN', status: 502 },
 } as const satisfies Record<string, StandardError>;
 
 /**
- * The errors that integrations with an insurer or another portal share, by code. A contract lists those it may answer, and
- * `errors.ts` does not declare them: `errors: ['CONNECTION_NOT_FOUND']`. A portal that does not answer is
- * `UPSTREAM_UNAVAILABLE`.
+ * The errors that integrations with an insurer or another portal share, by code. A contract lists those it
+ * may answer, and `errors.ts` does not declare them: `errors: ['CONNECTION_NOT_FOUND']`. A portal that does
+ * not answer is `UPSTREAM_UNAVAILABLE`.
  */
 export const INTEGRATION_ERRORS = {
   /** The organization has not connected this account. An administrator connects it. */
@@ -68,7 +68,10 @@ export const INTEGRATION_ERRORS = {
   CONNECTION_REQUIRED: { code: 'CONNECTION_REQUIRED', status: 409 },
   /** Another sign-in of the same account is in progress. */
   CONNECTION_BUSY: { code: 'CONNECTION_BUSY', status: 409, retryable: true, retryAfter: 15 },
-  /** The last sign-in failed, and the service waits before the next one so that the portal does not lock the account. */
+  /**
+   * The last sign-in failed, and the service waits before the next one so that the portal does not lock the
+   * account.
+   */
   LOGIN_COOLING_DOWN: { code: 'LOGIN_COOLING_DOWN', status: 429, retryable: true, retryAfter: 120 },
   /** The portal refused the user or the password. An administrator corrects them. */
   CREDENTIALS_REJECTED: { code: 'CREDENTIALS_REJECTED', status: 422 },
@@ -90,5 +93,8 @@ export const INTEGRATION_ERRORS = {
   AUTHORIZATIONS_UNRESOLVED: { code: 'AUTHORIZATIONS_UNRESOLVED', status: 502 },
 } as const satisfies Record<string, StandardError>;
 
-/** The code of a standard error, such as `NOT_FOUND`: a table of yours that names each one is a `Record<StandardCode, …>`. */
+/**
+ * The code of a standard error, such as `NOT_FOUND`: a table of yours that names each one is a
+ * `Record<StandardCode, …>`.
+ */
 export type StandardCode = (typeof STANDARD_ERRORS)[keyof typeof STANDARD_ERRORS]['code'];

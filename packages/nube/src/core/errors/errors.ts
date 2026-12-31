@@ -16,26 +16,32 @@ import { inJson, Value } from '../schemas/typebox';
 import { INTEGRATION_ERRORS, STANDARD_ERRORS } from './standard';
 import type { StandardCode } from './standard';
 
-/** The statuses of a failure: those of 4xx and 5xx in use (iana.org/assignments/http-status-codes, read 2026-12-25). */
+/**
+ * The statuses of a failure: those of 4xx and 5xx in use (iana.org/assignments/http-status-codes, read
+ * 2026-12-25).
+ */
 const ERROR_STATUSES = [
   400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 421, 422, 423,
   424, 425, 426, 428, 429, 431, 451, 500, 501, 502, 503, 504, 505, 506, 507, 508, 511,
 ] as const;
-/** One of `ERROR_STATUSES`, by a name: through `Extract` the compiler says `ErrorStatus`, and not its 38 numbers. */
+/**
+ * One of `ERROR_STATUSES`, by a name: through `Extract` the compiler says `ErrorStatus`, and not its 38
+ * numbers.
+ */
 type ErrorStatus = Extract<(typeof ERROR_STATUSES)[number], number>;
 /** The `data` of a failure whose code declares none: an empty object. */
 export interface FailureData {}
 /**
- * A failure as every transport carries it: a stable code, whether repeating the request may succeed, and the data its
- * code declares.
+ * A failure as every transport carries it: a stable code, whether repeating the request may succeed, and the
+ * data its code declares.
  */
 export type Failure<Data = FailureData> = Omit<Static<typeof Failure>, 'data'> & {
   /** The details the code declares, such as `issues` for `INVALID_INPUT`. */
   data: Data;
 };
 /**
- * One failure of a catalog: its code, HTTP status, retryability, Retry-After seconds and, optionally, the strict schema
- * of its data.
+ * One failure of a catalog: its code, HTTP status, retryability, Retry-After seconds and, optionally, the
+ * strict schema of its data.
  */
 export interface ErrorDefinition {
   /** The stable code clients branch on, such as `RATE_LIMITED`; unique within the catalog. */
@@ -64,14 +70,15 @@ export const Failure = named(
       retryable: Type.Boolean({ description: 'Whether repeating the same request may succeed.' }),
       data: Type.Object({}, { description: 'What the code says of this one; empty for most codes.' }),
     },
-    { $id: 'Failure', additionalProperties: false, description: 'Why a call did not do what it was asked.' }
-  )
+    { $id: 'Failure', additionalProperties: false, description: 'Why a call did not do what it was asked.' },
+  ),
 );
 /** The most fields one failure corrects. */
 export const MAX_FIELD_ISSUES = 100;
 /**
- * What to correct, field by field: the `issues` of `INVALID_INPUT`, and of an error of the project whose `dataSchema` takes
- * them. HTTP answers them as `errors`. They say where and what was expected, never a value.
+ * What to correct, field by field: the `issues` of `INVALID_INPUT`, and of an error of the project whose
+ * `dataSchema` takes them. HTTP answers them as `errors`. They say where and what was expected, never a
+ * value.
  */
 export const FieldIssues = Type.Array(
   Type.Object(
@@ -82,12 +89,12 @@ export const FieldIssues = Type.Array(
       }),
       message: Type.String({ maxLength: 256, description: 'What was expected, for people.' }),
       code: Type.Optional(
-        Type.String({ pattern: '^[A-Z][A-Z0-9_]{0,80}$', description: 'The rule it breaks, for a program.' })
+        Type.String({ pattern: '^[A-Z][A-Z0-9_]{0,80}$', description: 'The rule it breaks, for a program.' }),
       ),
     },
-    { $id: 'ValidationIssue', additionalProperties: false }
+    { $id: 'ValidationIssue', additionalProperties: false },
   ),
-  { $id: 'FieldIssues', maxItems: MAX_FIELD_ISSUES }
+  { $id: 'FieldIssues', maxItems: MAX_FIELD_ISSUES },
 );
 /** Whether an error says which fields to correct, as `FieldIssues` holds them. */
 export const correctsFields = ({ dataSchema }: ErrorDefinition): boolean =>
@@ -103,11 +110,11 @@ const MissingFeatures = Type.Object(
       description: 'The slugs of the required features the organization has not enabled.',
     }),
   },
-  { additionalProperties: false }
+  { additionalProperties: false },
 );
 /**
- * What a caller receives as an error's `data`: all that its `dataSchema` declares. The fields to correct and the missing
- * features have a place of their own in the answer.
+ * What a caller receives as an error's `data`: all that its `dataSchema` declares. The fields to correct and
+ * the missing features have a place of their own in the answer.
  */
 export const answeredData = ({ dataSchema }: ErrorDefinition): TObject | undefined => {
   const { issues, ...others } = dataSchema?.properties ?? {};
@@ -164,7 +171,7 @@ const factory = <const D extends ErrorDefinition>(definition: D): ErrorFactory<D
       retryable: Type.Literal(definition.retryable ?? false),
       data: dataSchema,
     },
-    { additionalProperties: false }
+    { additionalProperties: false },
   );
   return {
     schema,
@@ -173,7 +180,7 @@ const factory = <const D extends ErrorDefinition>(definition: D): ErrorFactory<D
       refuseMismatch(
         `${definition.code} was given data its dataSchema does not declare`,
         dataSchema,
-        details
+        details,
       );
       return {
         code: definition.code,
@@ -217,13 +224,16 @@ type Catalog<Definitions extends Record<string, ErrorDefinition>> = Factories<De
     /** The value as one of the catalog's failures; throws a TypeError when it is none of them. */
     validate: (error: unknown) => Static<TCatalog<Definitions>>;
   };
-/** What `defineErrors` returns for an application's own definitions `D`: one of an integration's gives way to its own. */
+/**
+ * What `defineErrors` returns for an application's own definitions `D`: one of an integration's gives way to
+ * its own.
+ */
 export type DefinedErrors<D extends Record<string, ErrorDefinition>> = Catalog<
   typeof STANDARD & Omit<typeof INTEGRATION_ERRORS, keyof D> & D
 >;
 /**
- * The names a domain error cannot take: the standard errors' (every catalog has them) and the
- * catalog's own members (they would hide the failure's factory).
+ * The names a domain error cannot take: the standard errors' (every catalog has them) and the catalog's own
+ * members (they would hide the failure's factory).
  */
 type ReservedName = keyof typeof STANDARD | keyof ErrorCatalog;
 /** The domain definitions as given, or, when they use a reserved name, a type that refuses each one. */
@@ -263,7 +273,8 @@ type Named<D extends Record<string, ErrorStatus | StatedError>> = {
 };
 
 /**
- * What each field of a definition takes. It is a function so that a deployed Worker, which checks nothing, never builds it.
+ * What each field of a definition takes. It is a function so that a deployed Worker, which checks nothing,
+ * never builds it.
  */
 const definitionFields = () =>
   ({
@@ -275,13 +286,13 @@ const definitionFields = () =>
       description: 'the HTTP status of a failure, such as 404 or 409',
     }),
     retryable: Type.Optional(
-      Type.Boolean({ description: 'true when the same request may succeed later, or false' })
+      Type.Boolean({ description: 'true when the same request may succeed later, or false' }),
     ),
     retryAfter: Type.Optional(
-      Type.Number({ minimum: 0, description: 'the seconds a client waits before it tries again' })
+      Type.Number({ minimum: 0, description: 'the seconds a client waits before it tries again' }),
     ),
     dataSchema: Type.Optional(
-      Type.Unknown({ description: 'the fields of its data, such as { minutes: t.Integer() }' })
+      Type.Unknown({ description: 'the fields of its data, such as { minutes: t.Integer() }' }),
     ),
   }) satisfies Record<keyof ErrorDefinition, TSchema>;
 
@@ -298,16 +309,17 @@ const checkStated = (dictionary: Readonly<Record<string, ErrorStatus | StatedErr
 };
 
 /**
- * A catalog of the application's own errors besides the standard ones, by code. The code says what happened: whoever shows
- * it to people words it.
+ * A catalog of the application's own errors besides the standard ones, by code. The code says what happened:
+ * whoever shows it to people words it.
+ *
+ * @example
+ *   // errors.ts
+ *   export default defineErrors({
+ *     NOTE_NOT_FOUND: 404,
+ *     NOTE_LOCKED: { status: 409, retryable: true, retryAfter: 5 },
+ *   });
  *
  * @see [docs/reference/standard-errors.md](https://github.com/getarbol/nube/blob/main/docs/reference/standard-errors.md)
- * @example
- * // errors.ts
- * export default defineErrors({
- *   NOTE_NOT_FOUND: 404,
- *   NOTE_LOCKED: { status: 409, retryable: true, retryAfter: 5 },
- * });
  */
 export const defineErrors = <const D extends Record<string, ErrorStatus | StatedError>>(
   dictionary: D &
@@ -316,13 +328,13 @@ export const defineErrors = <const D extends Record<string, ErrorStatus | Stated
       readonly [K in keyof D]: D[K] extends number
         ? ErrorStatus
         : StatedError & OnlyFieldsOf<StatedError, D[K]>;
-    }
+    },
 ): DefinedErrors<Named<D>> => {
   if ((globalThis as BuiltWorker).NUBE_APPLICATION_CHECKED !== true) {
     checkStated(dictionary);
   }
   const entries = Object.entries<ErrorStatus | StatedError>(dictionary).map(
-    ([code, stated]) => [code, { ...statedOf(stated), code }] as const
+    ([code, stated]) => [code, { ...statedOf(stated), code }] as const,
   );
   return catalog(Object.fromEntries(entries) as unknown as WithoutReservedNames<Named<D>>);
 };
@@ -339,11 +351,11 @@ const checkDefinition = (definition: ErrorDefinition): void => {
   const { type, additionalProperties } = dataSchema as SchemaKeywords;
   refuse(
     type !== 'object' || additionalProperties !== false,
-    `${code}: dataSchema is an object that admits the fields it declares alone, such as { minutes: t.Integer() }.`
+    `${code}: dataSchema is an object that admits the fields it declares alone, such as { minutes: t.Integer() }.`,
   );
   refuse(
     holdsSecrets(dataSchema),
-    `${code}: whoever calls receives its data, so leave out what is secret: true.`
+    `${code}: whoever calls receives its data, so leave out what is secret: true.`,
   );
 };
 
@@ -351,7 +363,7 @@ const checkDefinition = (definition: ErrorDefinition): void => {
 const checkCatalog = (names: readonly string[], definitions: readonly ErrorDefinition[]): void => {
   // The type refuses these names already; a caller without types, or one that casts, is refused here.
   const reserved = names.find(
-    (name) => Object.hasOwn(STANDARD, name) || Object.hasOwn(CATALOG_MEMBERS, name)
+    (name) => Object.hasOwn(STANDARD, name) || Object.hasOwn(CATALOG_MEMBERS, name),
   );
   refuse(reserved, `${reserved} is a name of the standard errors or of the catalog itself. Use another.`);
   const codes = new Set<string>();
@@ -360,7 +372,7 @@ const checkCatalog = (names: readonly string[], definitions: readonly ErrorDefin
     checkDefinition(definition);
     refuse(
       codes.has(code),
-      `${code}: another error has this code, a standard one or yours. Give it one of its own, such as NOTE_${code}.`
+      `${code}: another error has this code, a standard one or yours. Give it one of its own, such as NOTE_${code}.`,
     );
     codes.add(code);
   }
@@ -375,10 +387,10 @@ const closedData = (definition: ErrorDefinition): ErrorDefinition =>
 /** A catalog from complete definitions, each with its code, beside the standard errors. */
 export const catalog = <const D extends Record<string, ErrorDefinition>>(
   domain: WithoutReservedNames<D>,
-  standard: StandardDefinitions = STANDARD
+  standard: StandardDefinitions = STANDARD,
 ): DefinedErrors<D> => {
   const own = Object.entries(domain as D).map(
-    ([name, definition]) => [name, closedData(definition)] as const
+    ([name, definition]) => [name, closedData(definition)] as const,
   );
   const taken = new Set(own.map(([, { code }]) => code));
   // One that the application defines itself takes the place of the shared one.
@@ -394,11 +406,11 @@ export const catalog = <const D extends Record<string, ErrorDefinition>>(
   }
   const byCode = new Map(listed.map((definition) => [definition.code, definition]));
   const factories = Object.fromEntries(
-    Object.entries(definitions).map(([name, value]) => [name, factory(value)])
+    Object.entries(definitions).map(([name, value]) => [name, factory(value)]),
   ) as unknown as Factories<typeof definitions>;
   // Exactly the factories' schemas, which the catalog's type names failure by failure.
   const schema = Type.Union(
-    Object.values<{ schema: TSchema }>(factories).map((errorFactory) => errorFactory.schema)
+    Object.values<{ schema: TSchema }>(factories).map((errorFactory) => errorFactory.schema),
   ) as TCatalog<typeof definitions>;
   const failureCatalog = Object.assign(factories, {
     schema,
@@ -410,7 +422,7 @@ export const catalog = <const D extends Record<string, ErrorDefinition>>(
       const declared = schema.anyOf.find((member) => member.properties.code.const === code);
       refuseMistake(
         !declared,
-        `errors.ts defines no ${code ?? 'failure without a code'}, which a call answered.`
+        `errors.ts defines no ${code ?? 'failure without a code'}, which a call answered.`,
       );
       refuseMismatch(`${code} is not as errors.ts defines it`, declared ?? schema, error);
       return error as Static<typeof schema>;
@@ -418,16 +430,17 @@ export const catalog = <const D extends Record<string, ErrorDefinition>>(
   });
   return failureCatalog as unknown as DefinedErrors<D>;
 };
-/**
- * The catalog of the framework's own errors (`INVALID_INPUT`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, …).
- */
+/** The catalog of the framework's own errors (`INVALID_INPUT`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, …). */
 export const standardErrors = catalog({});
 
 /** Whether a value is a request id, a UUID or a Cloudflare ray id. */
 export { isRequestId } from '../internal/identifiers';
 export { INTEGRATION_ERRORS, STANDARD_ERRORS } from './standard';
 
-/** Whether a definition is one of `INTEGRATION_ERRORS`, which a service answers only where a contract lists it. */
+/**
+ * Whether a definition is one of `INTEGRATION_ERRORS`, which a service answers only where a contract lists
+ * it.
+ */
 export const isIntegrationError = (definition: ErrorDefinition): boolean =>
   (INTEGRATION_ERRORS as Record<string, ErrorDefinition>)[definition.code] === definition;
 export type { StandardCode, StandardError } from './standard';

@@ -37,7 +37,7 @@ const application = (publish: boolean) => {
       http: { method: 'GET', path: '/v1/notes' },
       ...(publish ? { openapi: true } : {}),
     },
-    async () => ok({})
+    async () => ok({}),
   );
   const withExportNotes = registerOperation(
     withListNotes,
@@ -51,7 +51,7 @@ const application = (publish: boolean) => {
       output: Empty,
       http: { method: 'POST', path: '/v1/notes/export' },
     },
-    async () => ok({})
+    async () => ok({}),
   );
   return withExportNotes.build();
 };
@@ -70,7 +70,7 @@ describe('openapi: true', () => {
 
     const broken = { ...document, paths: { '/v1/notes': { get: { responses: 'none' } } } };
     await expect(assertValidOpenApi('openapi.json', broken)).rejects.toThrow(
-      /^openapi\.json is not valid OpenAPI 3\.1: /
+      /^openapi\.json is not valid OpenAPI 3\.1: /,
     );
   });
 
@@ -131,7 +131,7 @@ describe('openapi: true', () => {
         headers: { authorization: 'Bearer token', 'content-type': 'application/json' },
         body: '{}',
       }),
-      {}
+      {},
     );
 
     expect(response.status).toBe(200);

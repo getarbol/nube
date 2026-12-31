@@ -1,6 +1,6 @@
 /**
- * An operation's input from its HTTP request: each field read from its one place, and a request that puts one elsewhere, or
- * sends a body the operation cannot read, told which field and what was expected.
+ * An operation's input from its HTTP request: each field read from its one place, and a request that puts one
+ * elsewhere, or sends a body the operation cannot read, told which field and what was expected.
  */
 import { describe, expect, it } from 'bun:test';
 
@@ -37,7 +37,7 @@ const withUpdateNote = registerOperation(
     input: t.Object({ noteId: NoteId.schema, text: t.Optional(t.String()) }, strict),
     http: { method: 'PATCH', path: '/v1/notes/{noteId}' },
   },
-  async (_context, input) => ok({ read: input })
+  async (_context, input) => ok({ read: input }),
 );
 const withMoveNote = registerOperation(
   withUpdateNote,
@@ -49,7 +49,7 @@ const withMoveNote = registerOperation(
     input: t.Union([t.Object({ shelf: t.String() }, strict), t.Object({ box: t.String() }, strict)]),
     http: { method: 'POST', path: '/v1/moves' },
   },
-  async (_context, input) => ok({ read: input })
+  async (_context, input) => ok({ read: input }),
 );
 const withPutFile = registerOperation(
   withMoveNote,
@@ -66,7 +66,7 @@ const withPutFile = registerOperation(
         tags: t.Optional(t.Array(t.String())),
         public: t.Optional(t.Boolean()),
       },
-      strict
+      strict,
     ),
     http: {
       method: 'PUT',
@@ -75,7 +75,7 @@ const withPutFile = registerOperation(
       headers: { name: 'x-file-name', pages: 'x-pages', tags: 'x-tags' },
     },
   },
-  async (_context, input) => ok({ read: input })
+  async (_context, input) => ok({ read: input }),
 );
 const withDeleteNote = registerOperation(
   withPutFile,
@@ -87,7 +87,7 @@ const withDeleteNote = registerOperation(
     input: t.Object({ noteId: NoteId.schema, expectedVersion: t.Optional(t.Integer()) }, strict),
     http: { method: 'DELETE', path: '/v1/notes/{noteId}' },
   },
-  async (_context, input) => ok({ read: input })
+  async (_context, input) => ok({ read: input }),
 );
 const dispatch = createTestHandler(withDeleteNote.build(), {
   basePath: '/api',
@@ -102,7 +102,7 @@ const send = async (method: string, path: string, body?: BodyInit, headers: Reco
       headers: { authorization: 'Bearer token', ...headers },
       ...(body === undefined ? {} : { body }),
     }),
-    {}
+    {},
   );
   const { read, errors } = (await response.json()) as Record<string, unknown>;
   return response.ok ? read : { status: response.status, errors };
@@ -134,7 +134,7 @@ describe('a JSON operation', () => {
 
   it('knows the fields of a union', async () => {
     expect(await send('POST', '/v1/moves?box=b1', '{"shelf":"s1"}', json)).toEqual(
-      refused('/box', 'must be sent in the body')
+      refused('/box', 'must be sent in the body'),
     );
   });
 });
@@ -155,7 +155,7 @@ describe('a DELETE', () => {
 
   it('refuses a body, which would lose the version it states', async () => {
     expect(await send('DELETE', path, '{"expectedVersion":3}', json)).toEqual(
-      refused('', 'must be empty: a DELETE reads its fields from its path and its query string')
+      refused('', 'must be empty: a DELETE reads its fields from its path and its query string'),
     );
   });
 });
@@ -177,7 +177,7 @@ describe('a byte body', () => {
   it('reads a list whose values hold a long run of spaces in the time of any other', async () => {
     const padded = `a${' '.repeat(64 * 1024)}b`;
     expect(
-      await send('PUT', `/v1/notes/${known.note(1)}/file`, bytes, { 'x-tags': `${padded} , c` })
+      await send('PUT', `/v1/notes/${known.note(1)}/file`, bytes, { 'x-tags': `${padded} , c` }),
     ).toEqual({
       noteId: known.note(1),
       tags: [padded, 'c'],
@@ -186,13 +186,13 @@ describe('a byte body', () => {
 
   it('names the field a header does not read as, and where a field goes', async () => {
     expect(await send('PUT', `/v1/notes/${known.note(1)}/file`, bytes, { 'x-pages': 'many' })).toEqual(
-      refused('/pages', 'must be integer')
+      refused('/pages', 'must be integer'),
     );
     expect(await send('PUT', `/v1/notes/${known.note(1)}/file?name=a.pdf`, bytes)).toEqual(
-      refused('/name', 'must be sent in the x-file-name header')
+      refused('/name', 'must be sent in the x-file-name header'),
     );
     expect(await send('PUT', `/v1/notes/${known.note(1)}/file?noteId=${known.note(2)}`, bytes)).toEqual(
-      refused('/noteId', 'must be sent in the path')
+      refused('/noteId', 'must be sent in the path'),
     );
   });
 });

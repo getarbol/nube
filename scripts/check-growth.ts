@@ -1,6 +1,7 @@
 /**
- * Checks that a project costs in proportion to its size. It counts work and never time, so a slow machine refuses nothing:
- * a page costs the type check the same however many there are, and a command evaluates the application once.
+ * Checks that a project costs in proportion to its size. It counts work and never time, so a slow machine
+ * refuses nothing: a page costs the type check the same however many there are, and a command evaluates the
+ * application once.
  */
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
@@ -9,12 +10,18 @@ import { dirname, join } from 'node:path';
 
 /** How many pages are added before each count of the project's types. */
 const STEP = 20;
-/** How many times what a page cost in the second step it may cost in the third: 1 when the project's size changes nothing. */
+/**
+ * How many times what a page cost in the second step it may cost in the third: 1 when the project's size
+ * changes nothing.
+ */
 const MOST = 1.05;
 /** The environment variable that names the file where a route notes that Node evaluated it. */
 const EVALUATIONS = 'NUBE_TEST_EVALUATIONS';
 
-/** The files of a page and of what it calls: a schema, a route that lists it, one that changes it and the page. */
+/**
+ * The files of a page and of what it calls: a schema, a route that lists it, one that changes it and the
+ * page.
+ */
 const pageFiles = (index: number): Record<string, string> => {
   const id = String(index).padStart(3, '0');
   const schema = `import { Crate${id}, CrateId } from '#lib/crates/crate-${id}';`;
@@ -93,7 +100,7 @@ const printed = (
   project: string,
   command: string,
   options: readonly string[],
-  env: Record<string, string> = {}
+  env: Record<string, string> = {},
 ): string => {
   const { status, stdout, stderr } = spawnSync(join(project, 'node_modules/.bin', command), options, {
     cwd: project,
@@ -104,7 +111,10 @@ const printed = (
   return stdout;
 };
 
-/** Checks a project with a web app and this package installed, and leaves the pages it adds, to look at one it refuses. */
+/**
+ * Checks a project with a web app and this package installed, and leaves the pages it adds, to look at one it
+ * refuses.
+ */
 export const checkGrowth = (project: string): void => {
   const counts = [STEP, 2 * STEP, 3 * STEP].map((size) => {
     const pages = Array.from({ length: size }, (_, index) => pageFiles(index));
@@ -117,7 +127,7 @@ export const checkGrowth = (project: string): void => {
     const counted = /^Instantiations:\s+(\d+)$/m.exec(report);
     assert.ok(
       counted,
-      `\`tsc --extendedDiagnostics\` does not say how many types it instantiates:\n${report}`
+      `\`tsc --extendedDiagnostics\` does not say how many types it instantiates:\n${report}`,
     );
     return Number(counted[1]);
   });
@@ -128,7 +138,7 @@ export const checkGrowth = (project: string): void => {
     `A page costs the type check more in a larger project: ${(some - few) / STEP} instantiations with up to ${2 * STEP} pages and ${(many - some) / STEP} with up to ${3 * STEP}, ${times.toFixed(2)} times as many.
 A type that goes over every route each time a page names it does this. Look first at what .nube/client.ts and .nube/app.ts export.
 To see it, \`bun scripts/build-starter.ts --keep\` leaves the project and says where. There, \`bunx tsc --generateTrace trace\` writes
-what the type check does in each file to trace/trace.json, which https://ui.perfetto.dev opens.`
+what the type check does in each file to trace/trace.json, which https://ui.perfetto.dev opens.`,
   );
 
   const evaluations = join(project, 'node_modules/.evaluations');
@@ -144,10 +154,10 @@ what the type check does in each file to trace/trace.json, which https://ui.perf
       evaluated,
       1,
       `\`${command} ${option}\` evaluates the application ${evaluated} times, and each one costs as much as the project is large.
-\`loadProject\`, in packages/nube/src/tooling/contract.ts, evaluates it: see who calls it more than once.`
+\`loadProject\`, in packages/nube/src/tooling/contract.ts, evaluates it: see who calls it more than once.`,
     );
   }
   console.info(
-    `A page costs the type check ${times.toFixed(3)} times as much with ${3 * STEP} pages as with ${2 * STEP}, and each command evaluates the application once.`
+    `A page costs the type check ${times.toFixed(3)} times as much with ${3 * STEP} pages as with ${2 * STEP}, and each command evaluates the application once.`,
   );
 };

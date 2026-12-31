@@ -1,6 +1,6 @@
 /**
- * A project's plain routes: the files of `routes/` outside a version, such as a provider's webhook, with no token or
- * schema of Nube's.
+ * A project's plain routes: the files of `routes/` outside a version, such as a provider's webhook, with no
+ * token or schema of Nube's.
  */
 import { standardErrors } from '../core/errors/errors';
 import type { HttpRoute, HttpTransport } from '../core/http/dispatcher';
@@ -20,13 +20,13 @@ export interface RouteNeighbors<E> extends Pick<WorkerOptions<E>, 'http' | 'rout
 }
 
 /**
- * Refuses a malformed path, and one the Worker answers otherwise: a version of the API, its documents, `/.well-known`
- * or a transport. Any other is free, so a webhook keeps its address.
+ * Refuses a malformed path, and one the Worker answers otherwise: a version of the API, its documents,
+ * `/.well-known` or a transport. Any other is free, so a webhook keeps its address.
  */
 export const checkPlainPaths = <E>(
   paths: Iterable<string>,
   tokens: Pick<TokenPolicy<E>, 'resources'>,
-  neighbors: RouteNeighbors<E>
+  neighbors: RouteNeighbors<E>,
 ): void => {
   const native = nativePaths(tokens, neighbors.http ?? {});
   const transports = neighbors.transports?.map(({ path }) => path) ?? [];
@@ -48,7 +48,7 @@ export const checkPlainPaths = <E>(
   const taken = declared.find((path) => isTaken(path) || Object.hasOwn(neighbors.routes ?? {}, path));
   if (taken !== undefined) {
     throw new TypeError(
-      `The Worker answers ${taken} itself, or it is malformed: rename the file, or move the API with http.basePath.`
+      `The Worker answers ${taken} itself, or it is malformed: rename the file, or move the API with http.basePath.`,
     );
   }
   createTemplateResolver(declared.filter((path) => path.includes('{')).map((path) => [path, path]));
@@ -66,15 +66,15 @@ const METHODS: ReadonlySet<string> = new Set<PlainRouteMethod>(['GET', 'POST', '
 const ALLOW_ORDER = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
 /**
- * One path as the Worker answers it: by the handler of each method its files declare, `HEAD` as the `GET` without its
- * body, and `405` with an `allow` header for any other.
+ * One path as the Worker answers it: by the handler of each method its files declare, `HEAD` as the `GET`
+ * without its body, and `405` with an `allow` header for any other.
  */
 const answeredPath = <E>(path: string, declared: PlainRoute<E>): HttpRoute<E> => {
   const methods = new Map<string, HttpRoute<E>>();
   for (const [method, route] of Object.entries(declared)) {
     if (!METHODS.has(method) || typeof route !== 'function') {
       throw new TypeError(
-        `${method} ${path} is outside a version, so its file default-exports a function of the request, or webhook({ … }).`
+        `${method} ${path} is outside a version, so its file default-exports a function of the request, or webhook({ … }).`,
       );
     }
     methods.set(method, route);
@@ -98,15 +98,15 @@ const answeredPath = <E>(path: string, declared: PlainRoute<E>): HttpRoute<E> =>
 export const projectRoutes = <E>(
   declared: Readonly<Record<string, PlainRoute<E>>> | undefined,
   tokens: Parameters<typeof checkPlainPaths<E>>[1],
-  options: Parameters<typeof checkPlainPaths<E>>[2]
+  options: Parameters<typeof checkPlainPaths<E>>[2],
 ): Record<string, HttpRoute<E>> => {
   const routes = Object.entries(declared ?? {}).map(
-    ([path, route]) => [path, answeredPath(path, route)] as const
+    ([path, route]) => [path, answeredPath(path, route)] as const,
   );
   checkPlainPaths(
     routes.map(([path]) => path),
     tokens,
-    options
+    options,
   );
   return { ...options.routes, ...Object.fromEntries(routes) };
 };

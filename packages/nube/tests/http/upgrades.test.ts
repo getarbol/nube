@@ -38,17 +38,17 @@ const application = () =>
       output: t.Object({ count: t.Number() }, { additionalProperties: false }),
       http: { method: 'GET', path: '/v1/rooms' },
     },
-    async () => ok({ count: 0 })
+    async () => ok({ count: 0 }),
   ).build();
 
 /** The project Worker's fetch with one socket at `/v1/rooms/{roomId}/live`. */
 const worker = (
-  socket: (request: Request, env: unknown, params: Readonly<Record<string, string>>) => Response
+  socket: (request: Request, env: unknown, params: Readonly<Record<string, string>>) => Response,
 ) => {
   const runtime = createProjectWorker(
     application(),
     { upgrades: { '/v1/rooms/{roomId}/live': socket } },
-    { http: { origins: [ORIGIN] } }
+    { http: { origins: [ORIGIN] } },
   );
   const fetch = runtime.handler.fetch as (request: Request, env: unknown, ctx: unknown) => Promise<Response>;
   return (url: string) =>
@@ -58,7 +58,7 @@ const worker = (
 describe('project upgrades', () => {
   it('hands an upgrade on an admitted origin to its socket, with the path parameters', async () => {
     const socket = vi.fn((_request: Request, _env: unknown, params: Readonly<Record<string, string>>) =>
-      Response.json({ room: params.roomId })
+      Response.json({ room: params.roomId }),
     );
     const response = await worker(socket)(`${ORIGIN}/api/v1/rooms/room_7/live`);
     expect(response.status).toBe(200);
@@ -69,7 +69,7 @@ describe('project upgrades', () => {
   it('refuses a socket at the address of a route', () => {
     const upgrades = { '/v1/rooms': () => new Response('socket') };
     expect(() => createProjectWorker(application(), { upgrades })).toThrow(
-      'Duplicate operation route: GET /v1/rooms'
+      'Duplicate operation route: GET /v1/rooms',
     );
   });
 

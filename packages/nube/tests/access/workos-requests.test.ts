@@ -1,6 +1,6 @@
 /**
- * What `workosPolicy` sends WorkOS when a handler says what exists and who has a role, and when it asks about one resource:
- * each request by its method, path and body, against a stand-in that answers from a table.
+ * What `workosPolicy` sends WorkOS when a handler says what exists and who has a role, and when it asks about
+ * one resource: each request by its method, path and body, against a stand-in that answers from a table.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
@@ -9,8 +9,8 @@ import { workosPolicy } from '../../src/workos';
 import { known } from '../ids';
 
 /**
- * What WorkOS answers, by method and path: a JSON object, a list, or the status alone, which may depend on what it was sent.
- * Anything else is a 404.
+ * What WorkOS answers, by method and path: a JSON object, a list, or the status alone, which may depend on
+ * what it was sent. Anything else is a 404.
  */
 let answers: Record<string, object | number | ((body: never) => number)>;
 /** What it was asked, in order. */
@@ -65,7 +65,7 @@ it('registers a resource where it is, by the project’s own id', async () => {
   // One directly in the organization names no parent, and what WorkOS shows of it is its id.
   await provider.register(
     { ...workspace, parents, parent: { type: 'organization', id: 'org_acme' } },
-    context()
+    context(),
   );
   const own = { organization_id: 'org_acme' };
   expect(asked.map(({ request, body }) => [request, body])).toEqual([
@@ -91,7 +91,7 @@ it('moves the one it holds already, and names it anew only when it is told to', 
   await provider.register({ ...project, parents, parent: workspace }, context());
   await provider.register(
     { ...project, parents, parent: { type: 'organization', id: 'org_acme' }, name: 'Atlas' },
-    context()
+    context(),
   );
   const moves = asked.filter(({ request }) => request.startsWith('PATCH'));
   expect(moves.map(({ request, body }) => [request, body])).toEqual([
@@ -200,7 +200,7 @@ it('leaves with a group the role that a person has through it alone, for which W
   // A change that WorkOS rejects for anything else fails.
   answers = { ...rejects(...roles), [`GET ${path}`]: [assignment('project-viewer')] };
   await expect(provider.revoke(toPerson('user_ana'), context())).rejects.toThrow(
-    'api.workos.com answered 422'
+    'api.workos.com answered 422',
   );
 });
 
@@ -258,7 +258,7 @@ it('gives a group of the organization its role in one change, without reading al
 it('says what to do about a resource or a role WorkOS does not know', async () => {
   answers = { [`GET ${rolesOf('om_ANA')}`]: [] };
   await expect(provider.grant(toPerson('user_ana'), context())).rejects.toThrow(
-    'register the project before granting it, and create its roles in the WorkOS Dashboard'
+    'register the project before granting it, and create its roles in the WorkOS Dashboard',
   );
 });
 
@@ -266,7 +266,7 @@ it('keeps an id inside the path it is written in', async () => {
   answers = {};
   await provider.unregister({ parents, type: 'project', id: '../../org_other/resources?x' }, context());
   expect(asked[0]?.request).toBe(
-    'DELETE /authorization/organizations/org_acme/resources/project/..%2F..%2Forg_other%2Fresources%3Fx'
+    'DELETE /authorization/organizations/org_acme/resources/project/..%2F..%2Forg_other%2Fresources%3Fx',
   );
   // One that a URL would resolve to another address names nothing, and nothing is asked.
   const toGroup = { ...toPerson('user_ana'), subject: { type: 'group' as const, id: '..' } };
@@ -341,7 +341,7 @@ it('answers who may do something, by whichever role, and what each one is on tha
   };
   const people = await provider.searchPeople(
     { action: { name: 'read' }, resource: project, roles },
-    context()
+    context(),
   );
   expect(people).toEqual([
     { id: 'user_ana', name: 'Ana Ruiz', email: 'ana@acme.example', role: 'project-editor' },
@@ -406,6 +406,6 @@ it('answers who may do something to the organization itself, and fails for a res
   expect(asked).toHaveLength(2);
   // Nobody is an answer about a project, and not about one that was never registered.
   await expect(
-    provider.searchPeople({ action: { name: 'read' }, resource: project, roles }, context())
+    provider.searchPeople({ action: { name: 'read' }, resource: project, roles }, context()),
   ).rejects.toThrow('404');
 });

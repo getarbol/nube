@@ -1,6 +1,6 @@
 /**
- * The objects of a contract, each closed to the fields it does not declare whatever holds it, and the ones that say what
- * else they take.
+ * The objects of a contract, each closed to the fields it does not declare whatever holds it, and the ones
+ * that say what else they take.
  */
 import { describe, expect, it } from 'bun:test';
 
@@ -144,7 +144,7 @@ describe('an object of a contract', () => {
       'fields beside a choice of others',
       t.Object(
         { id: t.String() },
-        { anyOf: [t.Object({ email: t.String() }), t.Object({ phone: t.String() })] }
+        { anyOf: [t.Object({ email: t.String() }), t.Object({ phone: t.String() })] },
       ),
       { id: 'contact_1', phone: '+573001112233' },
       { id: 'contact_1', phone: '+573001112233', ownerEmail: '' },
@@ -192,7 +192,7 @@ describe('an object of a contract', () => {
     const Period = t.Refine(
       t.Object({ from: t.Integer(), to: t.Integer() }),
       ({ from, to }) => from <= to,
-      () => 'must end after it starts'
+      () => 'must end after it starts',
     );
     const Tags = t
       .Codec(t.Object({ text: t.String() }))
@@ -225,7 +225,7 @@ describe('an object of a contract', () => {
     ['a text for the whole', 'Note', 'output is'],
   ])('refuses %s, which is no schema', (_, output, place) => {
     expect(() => application({ output, handler: () => ({}) })).toThrow(
-      `Operation "saveNote": ${place} no schema${place.endsWith('are') ? 's' : ''}. Write a TypeBox type, such as t.String(), or t.Object({ … }) around nested fields.`
+      `Operation "saveNote": ${place} no schema${place.endsWith('are') ? 's' : ''}. Write a TypeBox type, such as t.String(), or t.Object({ … }) around nested fields.`,
     );
   });
 
@@ -243,7 +243,7 @@ describe('an object of a contract', () => {
   it('is the same schema when it already says it, and one copy for every operation when it does not', () => {
     const Closed = t.Object(
       { note: t.Object({}, { additionalProperties: false }) },
-      { additionalProperties: false }
+      { additionalProperties: false },
     );
     expect(schemaOf(Closed)).toBe(Closed);
     expect(schemaOf(Note)).toBe(schemaOf(Note));

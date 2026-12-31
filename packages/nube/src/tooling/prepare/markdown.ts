@@ -1,6 +1,7 @@
 /**
  * The MCP server's own description, written as Markdown in `mcp/`: `instructions.md` for every client that
- * connects, `guides/<name>.md` served as resources and prompts, and `skills/<name>.md` served as Agent Skills.
+ * connects, `guides/<name>.md` served as resources and prompts, and `skills/<name>.md` served as Agent
+ * Skills.
  */
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -54,8 +55,8 @@ const guide = ({ name, path, text }: MarkdownFile): McpGuide => {
 };
 
 /**
- * A skill: frontmatter states its one-line `description` (and `name`, which must be its file's), as an
- * Agent Skill's `SKILL.md` does; the Markdown after it is the instructions.
+ * A skill: frontmatter states its one-line `description` (and `name`, which must be its file's), as an Agent
+ * Skill's `SKILL.md` does; the Markdown after it is the instructions.
  */
 const skill = ({ name, path, text }: MarkdownFile): McpSkill => {
   const document = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/.exec(text);
@@ -71,7 +72,7 @@ const skill = ({ name, path, text }: MarkdownFile): McpSkill => {
       description = unquoted || undefined;
     } else if (key !== 'name' || unquoted !== name) {
       throw new TypeError(
-        `A skill's frontmatter states its one-line description, and its name only as its file does: ${path}`
+        `A skill's frontmatter states its one-line description, and its name only as its file does: ${path}`,
       );
     }
   }

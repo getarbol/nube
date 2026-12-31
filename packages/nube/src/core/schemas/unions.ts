@@ -7,7 +7,10 @@ const isLiteral = ({ keyword }: ValueError): boolean => keyword === 'const' || k
 /** How long a list of values may be, below what a refusal says of one field: a longer one ends in an ellipsis. */
 const MAX_VALUES_TEXT = 200;
 
-/** What a value that is none of those a field takes is told: which they are. They are the schema's, never the caller's. */
+/**
+ * What a value that is none of those a field takes is told: which they are. They are the schema's, never the
+ * caller's.
+ */
 const valuesMessage = (literals: readonly ValueError[]): string => {
   const allowed = literals.flatMap((literal): readonly unknown[] => {
     if (literal.keyword === 'enum') {
@@ -34,25 +37,27 @@ const typeError = (union: ValueError, own: readonly ValueError[]): ValueError =>
 };
 
 /**
- * What the literal of a value tells, its own or that of a field such as `kind`: what is wrong in the one choice that takes
- * it when every other refuses it, or that no choice does.
+ * What the literal of a value tells, its own or that of a field such as `kind`: what is wrong in the one
+ * choice that takes it when every other refuses it, or that no choice does.
  */
 const literalErrors = (at: string, choices: readonly ValueError[][]): ValueError[] | undefined => {
   const literals = choices
     .flat()
     .filter(
       (error) =>
-        isLiteral(error) && (error.instancePath === at || error.instancePath.lastIndexOf('/') === at.length)
+        isLiteral(error) && (error.instancePath === at || error.instancePath.lastIndexOf('/') === at.length),
     );
   const takers = literals.map((literal) =>
-    choices.filter((errors) => !errors.some(({ instancePath }) => instancePath === literal.instancePath))
+    choices.filter((errors) => !errors.some(({ instancePath }) => instancePath === literal.instancePath)),
   );
   const [chosen, ...others] = new Set(takers.filter(({ length }) => length === 1).flat());
   if (chosen) {
     return others.length ? undefined : chosen;
   }
   const unknown = literals.find(({ instancePath }) =>
-    choices.every((errors) => errors.some((error) => error.instancePath === instancePath && isLiteral(error)))
+    choices.every((errors) =>
+      errors.some((error) => error.instancePath === instancePath && isLiteral(error)),
+    ),
   );
   const allowed = literals.filter(({ instancePath }) => instancePath === unknown?.instancePath);
   return unknown && [{ ...unknown, message: valuesMessage(allowed) }];
@@ -61,7 +66,7 @@ const literalErrors = (at: string, choices: readonly ValueError[][]): ValueError
 /** A refused union by what is wrong in the one choice of the value's type or literal, or as a single error. */
 const unionErrors = (union: ValueError, choices: readonly ValueError[][]): ValueError[] => {
   const own = choices.map((errors) =>
-    errors.filter(({ instancePath }) => instancePath === union.instancePath)
+    errors.filter(({ instancePath }) => instancePath === union.instancePath),
   );
   const ofType = choices.filter((_, index) => !own[index]?.some(({ keyword }) => keyword === 'type'));
   if (choices.length && !ofType.length) {
@@ -71,8 +76,8 @@ const unionErrors = (union: ValueError, choices: readonly ValueError[][]): Value
 };
 
 /**
- * TypeBox's errors with each refused union told by `unionErrors`, in place of what refused its choices right before it, and
- * each value out of a few told which they are.
+ * TypeBox's errors with each refused union told by `unionErrors`, in place of what refused its choices right
+ * before it, and each value out of a few told which they are.
  */
 export const tellUnions = (errors: readonly ValueError[]): ValueError[] => {
   const told: ValueError[] = [];
@@ -84,7 +89,7 @@ export const tellUnions = (errors: readonly ValueError[]): ValueError[] => {
       const refused = told.splice(told.findLastIndex(isOther) + 1);
       const choices = Map.groupBy(
         refused,
-        ({ schemaPath }) => schemaPath.slice(path.length).split('/', 1)[0]
+        ({ schemaPath }) => schemaPath.slice(path.length).split('/', 1)[0],
       );
       told.push(...unionErrors(error, [...choices.values()]));
     } else {

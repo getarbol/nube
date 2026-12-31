@@ -1,7 +1,7 @@
 /**
  * Origin pinning: `createHttpHandler`'s `origins` answers only the exact HTTPS origins it lists, refusing any
- * other host before routes, the fallback or token checks run, and refuses at construction a list it could
- * not match exactly. The application's own `origin` is held to the same exactness when it is built.
+ * other host before routes, the fallback or token checks run, and refuses at construction a list it could not
+ * match exactly. The application's own `origin` is held to the same exactness when it is built.
  */
 import { describe, expect, it, vi } from 'bun:test';
 
@@ -43,13 +43,13 @@ const application = (origin = ORIGIN) =>
       output: t.Object({ organization: t.String() }, { additionalProperties: false }),
       http: { method: 'GET', path: '/v1/notes' },
     },
-    async ({ principal }) => ok({ organization: principal.organizationId })
+    async ({ principal }) => ok({ organization: principal.organizationId }),
   ).build();
 
 /** The handler pinned to `origins`, with a verifier that counts the tokens it is asked about. */
 const pinned = (
   origins: readonly string[],
-  hooks: Omit<HttpOptions<Record<string, string>>, 'origins'> = {}
+  hooks: Omit<HttpOptions<Record<string, string>>, 'origins'> = {},
 ) => {
   const verify = vi.fn(async (token: string) => (token === 'reader-token' ? reader : null));
   const dispatch = createTestHandler(application(), { ...hooks, origins, verify });
@@ -128,10 +128,10 @@ describe('origins', () => {
 
   it('refuses at construction an origin that is not HTTPS', () => {
     expect(() => createHttpHandler(application(), { origins: ['http://notes.example.test'] })).toThrow(
-      TypeError
+      TypeError,
     );
     expect(() => createHttpHandler(application(), { origins: [ORIGIN, 'http://notes.example.com'] })).toThrow(
-      TypeError
+      TypeError,
     );
   });
 
@@ -255,7 +255,7 @@ describe('standalone CORS', () => {
             'Access-Control-Allow-Credentials': 'true',
             Vary: 'Accept',
           },
-        })
+        }),
     );
     const response = await dispatch(new Request(ORIGIN, { headers: { Origin: MIRROR } }));
     expect(response.headers.get('access-control-allow-origin')).toBeNull();
@@ -273,7 +273,7 @@ describe('standalone CORS', () => {
         method: 'OPTIONS',
         headers: { origin: ORIGIN, 'access-control-request-method': 'GET' },
       }),
-      env
+      env,
     );
     expect(response.status).toBe(204);
     expect(response.headers.get('access-control-max-age')).toBe('120');

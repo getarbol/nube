@@ -1,6 +1,7 @@
 /**
- * What `.build()` refuses of an application: every rule its options keep, each a TypeError that says what to write. One
- * valid notes service is changed one option at a time. `operation-rules.test.ts` holds the rules of one operation.
+ * What `.build()` refuses of an application: every rule its options keep, each a TypeError that says what to
+ * write. One valid notes service is changed one option at a time. `operation-rules.test.ts` holds the rules
+ * of one operation.
  */
 import { afterEach, describe, expect, it, vi } from 'bun:test';
 
@@ -52,7 +53,7 @@ const build = (app: Record<string, unknown> = {}, op: Record<string, unknown> = 
     nube(configuration(app)),
     'listNotes' as never,
     readNotes(op),
-    async () => ok({ count: 0 }) as never
+    async () => ok({ count: 0 }) as never,
   ).build();
 
 const features = defineFeatures({ features: { SYNC: 'sync' }, resolve: () => ['sync'] });
@@ -80,7 +81,7 @@ describe('defineApp', () => {
         task: { ttlMs: 60_000 },
         mcp: { name: 'list_notes' },
         errors: ['NOTE_LOCKED'],
-      }
+      },
     );
     expect(Object.keys(built.operations)).toContain('getOperationTask');
   });
@@ -114,10 +115,10 @@ describe('defineApp', () => {
     (origin) => {
       expect(() => build({ origin })).toThrow(
         new TypeError(
-          'nube.config.ts: origin takes the HTTPS address the service answers at, with no path or trailing slash, such as https://notes.example.com.'
-        )
+          'nube.config.ts: origin takes the HTTPS address the service answers at, with no path or trailing slash, such as https://notes.example.com.',
+        ),
       );
-    }
+    },
   );
 
   it.each([

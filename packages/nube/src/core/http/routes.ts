@@ -1,6 +1,6 @@
 /**
- * Where everything an HTTP handler serves lives, checked once: no two of its routes, transports and plain routes may
- * claim the same path.
+ * Where everything an HTTP handler serves lives, checked once: no two of its routes, transports and plain
+ * routes may claim the same path.
  */
 import type { TSchema } from 'typebox';
 
@@ -48,8 +48,9 @@ export interface NativePaths<E> {
   /** Distinct RFC 9728 discovery documents, by absolute path. */
   readonly resources: ReadonlyMap<string, OAuthResource<E>>;
   /**
-   * Where the REST API's own RFC 9728 document is served, `/.well-known/oauth-protected-resource<basePath>`, when the
-   * application has a base path, other than `/mcp`, and answers discovery at the origin's root; else null.
+   * Where the REST API's own RFC 9728 document is served, `/.well-known/oauth-protected-resource<basePath>`,
+   * when the application has a base path, other than `/mcp`, and answers discovery at the origin's root; else
+   * null.
    */
   readonly restMetadata: string | null;
 }
@@ -57,7 +58,7 @@ export interface NativePaths<E> {
 /** Checks where the application's own paths live. */
 export const nativePaths = <E>(
   tokens: Pick<TokenPolicy<E>, 'resources'>,
-  hooks: HttpOptions<E>
+  hooks: HttpOptions<E>,
 ): NativePaths<E> => {
   const base = hooks.basePath === '/' ? '' : (hooks.basePath ?? '');
   if (base && !validPath(base)) {
@@ -112,14 +113,17 @@ export interface Transports {
   readonly mcp: HttpTransport | undefined;
 }
 
-/** Checks the transports: one per path, at most one MCP transport, and one whenever the application configures MCP. */
+/**
+ * Checks the transports: one per path, at most one MCP transport, and one whenever the application configures
+ * MCP.
+ */
 export const httpTransports = (
   transports: readonly HttpTransport[] = [],
-  mcpConfigured = false
+  mcpConfigured = false,
 ): Transports => {
   const byPath = new Map(transports.map((transport) => [transport.path, transport]));
   const mcpTransports = [...byPath.values()].filter(
-    (transport) => transport.protocol === 'mcp' || transport.path === '/mcp'
+    (transport) => transport.protocol === 'mcp' || transport.path === '/mcp',
   );
   if (mcpTransports.length > 1) {
     throw new TypeError('An HTTP handler may mount only one MCP transport.');
@@ -139,13 +143,13 @@ const comparedSegments = (path: string): string[] =>
   path.split('/').map((segment) => (/^v[1-9][0-9]*$/.test(segment) ? 'v1' : segment));
 
 /**
- * Whether a plain route's template, `/webhooks/{provider}`, starts with a fixed segment and can match nothing the Worker
- * answers otherwise: a version, `/.well-known`, a transport or a path of its own.
+ * Whether a plain route's template, `/webhooks/{provider}`, starts with a fixed segment and can match nothing
+ * the Worker answers otherwise: a version, `/.well-known`, a transport or a path of its own.
  */
 export const isFreeTemplate = <E>(
   template: string,
   paths: Pick<NativePaths<E>, 'base' | 'reserved'>,
-  transports: Iterable<string>
+  transports: Iterable<string>,
 ): boolean => {
   const own = comparedSegments(template);
   const reaches = (path: string) =>
@@ -159,14 +163,20 @@ export const isFreeTemplate = <E>(
   );
 };
 
-/** The router of plain routes with parameters. Their methods are the route's own to answer, so all share one here. */
+/**
+ * The router of plain routes with parameters. Their methods are the route's own to answer, so all share one
+ * here.
+ */
 export const createTemplateResolver = <R>(templates: readonly (readonly [string, R])[]) =>
   createHttpRouteResolver(
     templates.map(([path, route]) => ({ http: { method: 'GET', path } as const, route })),
-    templateParameters
+    templateParameters,
   );
 
-/** The plain route a requested path reaches: the path it was declared at and the value of each of its parameters. */
+/**
+ * The plain route a requested path reaches: the path it was declared at and the value of each of its
+ * parameters.
+ */
 interface PlainRouteMatch<E> {
   path: string;
   route: HttpRoute<E>;
@@ -181,7 +191,7 @@ export const composition = <E>(
   paths: NativePaths<E>,
   operations: { ownsPath: (path: string) => boolean },
   transports: Transports,
-  hooks: Pick<HttpOptions<E>, 'routes'>
+  hooks: Pick<HttpOptions<E>, 'routes'>,
 ): { readonly plainRoute: (path: string) => PlainRouteMatch<E> | null } => {
   /** Whether the application, an operation or a versioned route already owns `path`. */
   const owned = (path: string) => {
@@ -192,7 +202,7 @@ export const composition = <E>(
   for (const path of transportPaths) {
     const rootMcp = path === '/' && transports.mcp?.path === '/';
     const nested = transportPaths.some(
-      (other) => other !== path && (ownsPrefix(other, path) || ownsPrefix(path, other))
+      (other) => other !== path && (ownsPrefix(other, path) || ownsPrefix(path, other)),
     );
     if ((!rootMcp && !validPath(path)) || owned(path) || nested) {
       throw new TypeError(`Transport path is reserved: ${path}`);
@@ -242,14 +252,14 @@ export const composition = <E>(
 export const pathParameterSchemas = (
   operation: string,
   input: TSchema,
-  parameter: string
+  parameter: string,
 ): SchemaKeywords[] => {
   const node: SchemaKeywords = input;
   if (node.type === 'object') {
     const schema = node.properties?.[parameter];
     if (!schema || schema.type !== 'string' || !node.required?.includes(parameter)) {
       throw new TypeError(
-        `Operation "${operation}": its path has {${parameter}}, so its input needs ${parameter} as a required string: input: { ${parameter}: t.String() }.`
+        `Operation "${operation}": its path has {${parameter}}, so its input needs ${parameter} as a required string: input: { ${parameter}: t.String() }.`,
       );
     }
     return [schema];

@@ -1,6 +1,6 @@
 /**
- * Waiting on the runtime's own timer and on an `AbortSignal`, such as `AbortSignal.timeout(ms)`, in code the core
- * and the client reach: either may load where `node:timers` does not.
+ * Waiting on the runtime's own timer and on an `AbortSignal`, such as `AbortSignal.timeout(ms)`, in code the
+ * core and the client reach: either may load where `node:timers` does not.
  */
 /** What an abort listener is before it is listening. */
 const ignore = () => {};

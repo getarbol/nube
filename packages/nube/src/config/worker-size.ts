@@ -1,6 +1,6 @@
 /**
- * What a built Worker carries. What is left of a large package is there because a module imports it, and only the
- * project knows whether each isolate needs it as it starts.
+ * What a built Worker carries. What is left of a large package is there because a module imports it, and only
+ * the project knows whether each isolate needs it as it starts.
  */
 
 /** A file of a build, as Rolldown describes it. */
@@ -24,7 +24,10 @@ const OWN = new Set(['@arbol-ai/nube', 'typebox']);
 const packageOf = (path: string): string | undefined =>
   /^.*[\\/]node_modules[\\/]((?:@[^\\/]+[\\/])?[^\\/]+)/u.exec(path)?.[1]?.replace('\\', '/');
 
-/** The files a Worker loads as it starts: its entry and what that one imports, but not what it imports with `import()`. */
+/**
+ * The files a Worker loads as it starts: its entry and what that one imports, but not what it imports with
+ * `import()`.
+ */
 const startingFiles = (files: readonly BuiltFile[]): BuiltFile[] => {
   const byName = new Map(files.map((file) => [file.fileName, file]));
   const starting = new Set(files.filter(({ isEntry }) => isEntry));
@@ -39,7 +42,10 @@ const startingFiles = (files: readonly BuiltFile[]): BuiltFile[] => {
   return [...starting];
 };
 
-/** The large packages a project's Worker loads as it starts, the largest first, each with its kB before minifying. */
+/**
+ * The large packages a project's Worker loads as it starts, the largest first, each with its kB before
+ * minifying.
+ */
 export const largePackages = (files: readonly BuiltFile[]): [name: string, kilobytes: number][] => {
   const sizes = new Map<string, number>();
   for (const { modules = {} } of startingFiles(files)) {

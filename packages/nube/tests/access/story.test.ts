@@ -1,6 +1,7 @@
 /**
- * The projects of the access guide, from the request of a person to WorkOS and back: created, shared, moved and deleted
- * through the API, with the project's own `auth.ts` and `policy.ts`. Only WorkOS and the table are invented.
+ * The projects of the access guide, from the request of a person to WorkOS and back: created, shared, moved
+ * and deleted through the API, with the project's own `auth.ts` and `policy.ts`. Only WorkOS and the table
+ * are invented.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
@@ -77,7 +78,7 @@ const listProjects = defineHandler({
   async handler({ input: { workspaceId }, principal, access: asked }) {
     const ids = await asked.list('read', 'project', { type: 'workspace', id: workspaceId });
     const own = [...rows].filter(
-      ([id, row]) => row.organizationId === principal.organizationId && ids.includes(id)
+      ([id, row]) => row.organizationId === principal.organizationId && ids.includes(id),
     );
     return { names: own.map(([, { name }]) => name) };
   },
@@ -155,7 +156,7 @@ const app = base
       method: 'DELETE',
       path: '/v1/projects/{projectId}',
       name: 'deleteProject',
-    })
+    }),
   )
   .build();
 const handler = createTestHandler(app);
@@ -234,7 +235,7 @@ describe('a project that people share', () => {
     expect(await listed(ANA)).toEqual({ names: ['Atlas'] });
     expect(await listed(LUIS)).toEqual({ names: [] });
     expect(await call(LUIS, 'POST', `/v1/workspaces/${known.workspace(1)}/projects`, { name: 'Mine' })).toBe(
-      '403 FORBIDDEN'
+      '403 FORBIDDEN',
     );
 
     expect(await share(ANA, id, LUIS, 'project-editor')).toEqual({});
@@ -375,7 +376,7 @@ describe('a call that fails half way', () => {
     failing = step;
     isTableDown = !step;
     expect(await call(ANA, 'DELETE', `/v1/projects/${id}`)).toBe(
-      step ? '503 UPSTREAM_UNAVAILABLE' : '500 INTERNAL_ERROR'
+      step ? '503 UPSTREAM_UNAVAILABLE' : '500 INTERNAL_ERROR',
     );
     [failing, isTableDown] = [undefined, false];
     expect(rows.size).toBe(left);

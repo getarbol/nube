@@ -87,7 +87,7 @@ describe('what a payer answers', () => {
     expect(Value.Errors(Affiliation, { ...least, object: 'affiliation' })).toStrictEqual([]);
     expect(Value.Errors(Authorization, authorization)).toStrictEqual([]);
     expect(
-      Value.Errors(Authorization, { ...least, object: 'authorization', id: '8841', services: [] })
+      Value.Errors(Authorization, { ...least, object: 'authorization', id: '8841', services: [] }),
     ).toStrictEqual([]);
   });
 
@@ -124,11 +124,11 @@ describe('what a payer answers', () => {
   it('takes the details a service names, and publishes them', () => {
     const FamisanarAffiliation = t.Object(
       { ...Affiliation.properties, details: t.Object({ contributedWeeks: t.Integer() }) },
-      { $id: 'Affiliation', additionalProperties: false }
+      { $id: 'Affiliation', additionalProperties: false },
     );
     expectTypeOf<t.StaticDecode<typeof FamisanarAffiliation>>().toExtend<Affiliation>();
     expect(Value.Check(FamisanarAffiliation, { ...affiliation, details: { contributedWeeks: 412 } })).toBe(
-      true
+      true,
     );
     expect(Value.Check(FamisanarAffiliation, { ...affiliation, details: {} })).toBe(false);
   });
@@ -136,7 +136,7 @@ describe('what a payer answers', () => {
   it('answers an agent in full: one person’s affiliation, and their authorizations page by page', () => {
     const list = ListQuery(Authorization.properties.id, ColombianDocument);
     expect(toolOutputFaults(toolOutputSchema(Affiliation), toolInputSchema(ColombianDocument))).toStrictEqual(
-      []
+      [],
     );
     expect(toolOutputFaults(toolOutputSchema(List(Authorization)), toolInputSchema(list))).toStrictEqual([]);
   });

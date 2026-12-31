@@ -1,6 +1,6 @@
 /**
- * The MCP server of a request to `/mcp`, built with the official SDK: tools through the shared execution, the guides
- * and OpenAPI as resources, and the skills. `mcp()` loads it on the first MCP request.
+ * The MCP server of a request to `/mcp`, built with the official SDK: tools through the shared execution, the
+ * guides and OpenAPI as resources, and the skills. `mcp()` loads it on the first MCP request.
  */
 import { createMcpHandler, McpServer, ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
 import type { Tool } from '@modelcontextprotocol/server';
@@ -56,8 +56,8 @@ const toolDefinition = (op: ToolOperation): Tool =>
   }));
 
 /**
- * How many JSON-RPC messages a body carries: each message of a batch, which only 2025-03-26 clients send,
- * or one. A body that is no batch is the SDK's to read and refuse.
+ * How many JSON-RPC messages a body carries: each message of a batch, which only 2025-03-26 clients send, or
+ * one. A body that is no batch is the SDK's to read and refuse.
  */
 const carriedMessages = (body: string): number => {
   if (!body.trimStart().startsWith('[')) {
@@ -78,11 +78,17 @@ const carriedMessages = (body: string): number => {
 const dependsOnFeatures = ({ requires, mcp }: ToolOperation): boolean =>
   Boolean(requires?.length) || mcp.unless !== undefined;
 
-/** Whether an organization with these features is offered a tool: it has all the tool requires, and not its `unless`. */
+/**
+ * Whether an organization with these features is offered a tool: it has all the tool requires, and not its
+ * `unless`.
+ */
 const isOffered = ({ requires = [], mcp }: ToolOperation, enabled: ReadonlySet<string>): boolean =>
   requires.every((slug) => enabled.has(slug)) && (mcp.unless === undefined || !enabled.has(mcp.unless));
 
-/** How a call to a tool its caller does not see is recorded: it is forbidden to it, unless there is no such tool. */
+/**
+ * How a call to a tool its caller does not see is recorded: it is forbidden to it, unless there is no such
+ * tool.
+ */
 const unseenTool = (op: OperationShape | undefined, caller: TransportContext['authenticated']): Failure => {
   if (!op) {
     return standardErrors.notFound.create();
@@ -101,7 +107,7 @@ const unanswered = (error: unknown): Failure => {
 /** The tools a caller's organization is offered, by the features it has enabled. */
 const enabledTools = async (
   visible: readonly [string, ToolOperation][],
-  features: FeatureAccess
+  features: FeatureAccess,
 ): Promise<[string, ToolOperation][]> => {
   if (!visible.some(([, op]) => dependsOnFeatures(op))) {
     return [...visible];
@@ -143,8 +149,9 @@ export const handleMcp = async ({
   /** The cursor of the page after the one that ends with an operation, valid for this version only. */
   const pageCursor = (name: string) => `${application.version}:${name}`;
   /**
-   * Runs one of the server's own handlers: a protocol error answers as thrown, and any other failure is reported by
-   * its safe description, recorded as the refusal it is and answers a generic internal error, never its message.
+   * Runs one of the server's own handlers: a protocol error answers as thrown, and any other failure is
+   * reported by its safe description, recorded as the refusal it is and answers a generic internal error,
+   * never its message.
    */
   const answer = async <R>(work: () => R | Promise<R>): Promise<R> => {
     try {
@@ -163,7 +170,7 @@ export const handleMcp = async ({
       Boolean(entry[1].mcp) &&
       operationMatchesScopes(entry[1], authenticated.scopes) &&
       (!entry[1].actorKinds || entry[1].actorKinds.includes(authenticated.actorKind)) &&
-      takesCredential(entry[1], authenticated)
+      takesCredential(entry[1], authenticated),
   );
   const servesTasks = tasks !== undefined && visible.some(([, op]) => op.task);
   // The SDK drops the task ids of a subscription, so one that names tasks is answered before it.
@@ -201,7 +208,10 @@ export const handleMcp = async ({
     return served.skills;
   };
 
-  /** What the skill tool lists. A bucket that cannot be read takes no other tool away, and leaves those of the code. */
+  /**
+   * What the skill tool lists. A bucket that cannot be read takes no other tool away, and leaves those of the
+   * code.
+   */
   const listedSkills = async () => {
     try {
       return await servedSkills();
@@ -300,7 +310,7 @@ export const handleMcp = async ({
             prompts: { listChanged: false },
           },
           extensions: catalog ? [catalog] : [],
-        }
+        },
       );
       // The SDK validates JSON-RPC; Nube owns the business input/output schemas once.
       server.server.setRequestHandler('tools/call', (call, ctx) => {
@@ -317,7 +327,7 @@ export const handleMcp = async ({
       }
       // Discovery shares the same permission-filtered operation set as execution.
       server.server.setRequestHandler('tools/list', (listing) =>
-        answer(() => toolPage(listing.params?.cursor))
+        answer(() => toolPage(listing.params?.cursor)),
       );
       for (const extension of ['json', 'yaml'] as const) {
         // The URL that serves the document, below the base path, so a client can also fetch it.
@@ -332,13 +342,13 @@ export const handleMcp = async ({
               "The service's OpenAPI document. Reading it grants no authority to run its operations.",
             mimeType,
           },
-          () => answer(() => ({ contents: [{ uri, mimeType, text: contractText(extension) }] }))
+          () => answer(() => ({ contents: [{ uri, mimeType, text: contractText(extension) }] })),
         );
       }
       for (const guide of guides) {
         const uri = `${application.origin}/guides/${guide.name}`;
         server.registerResource(guide.name, uri, { title: guide.title, mimeType: 'text/markdown' }, () =>
-          answer(() => ({ contents: [{ uri, mimeType: 'text/markdown', text: guide.text }] }))
+          answer(() => ({ contents: [{ uri, mimeType: 'text/markdown', text: guide.text }] })),
         );
         server.registerPrompt(
           guide.name,
@@ -346,7 +356,7 @@ export const handleMcp = async ({
           () =>
             answer(() => ({
               messages: [{ role: 'user' as const, content: { type: 'text' as const, text: guide.text } }],
-            }))
+            })),
         );
       }
       return server;
@@ -355,7 +365,7 @@ export const handleMcp = async ({
       // Admission already bounded the body by the largest tool's limit, and each call is held to its
       // own operation's: the SDK's default of 4 MiB would refuse a call its operation admits.
       maxRequestBodySize: MAX_BODY_BYTES_CEILING,
-    }
+    },
   ).fetch(request);
   // The SDK answers a client's mistake, such as a missing header or an unsupported revision, with a 4xx:
   // only a 5xx is the server's own error.

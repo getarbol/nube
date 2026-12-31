@@ -1,6 +1,6 @@
 /**
- * A Workflow class as the Worker exports it: its steps run and answer as Cloudflare runs them, each in a span, a
- * failed attempt is logged with its stack, and `this.env` holds the Worker's own exports.
+ * A Workflow class as the Worker exports it: its steps run and answer as Cloudflare runs them, each in a
+ * span, a failed attempt is logged with its stack, and `this.env` holds the Worker's own exports.
  */
 import { afterEach, describe, expect, it, vi } from 'bun:test';
 
@@ -26,7 +26,7 @@ interface Steps {
 class ProcessLabRequest extends WorkflowEntrypoint<Env> {
   async run({ payload }: { payload: { requestId: string } }, step: Steps) {
     const coverage = await step.do('ask the payer', async () =>
-      this.env.HEALTH_RECORDS.ask(payload.requestId)
+      this.env.HEALTH_RECORDS.ask(payload.requestId),
     );
     await step.sleep('wait for the laboratory', '1 hour');
     await step.do('write the report', { retries: { limit: 1 } }, async () => {

@@ -1,6 +1,7 @@
 /**
- * `clerkAuth`, through the admission every request takes: tokens really signed, against a stand-in for Clerk that answers
- * in the shapes of its Backend API. Each refusal changes one thing of a caller that is otherwise admitted.
+ * `clerkAuth`, through the admission every request takes: tokens really signed, against a stand-in for Clerk
+ * that answers in the shapes of its Backend API. Each refusal changes one thing of a caller that is otherwise
+ * admitted.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
@@ -125,7 +126,7 @@ const session = (changes: Claims = {}) =>
       v: 2,
       ...changes,
     },
-    { typ: 'JWT' }
+    { typ: 'JWT' },
   );
 /** The token of an application a person allowed, which lives a day. */
 const consentClaims = {
@@ -167,7 +168,7 @@ const admission = async (
     origin = ORIGIN,
     policy = clerkAuth<typeof env>(settings),
     scopes = [NOTES_READ, NOTES_WRITE],
-  }: Call = {}
+  }: Call = {},
 ) => {
   const authorize = createTokenAuthorization<typeof env>({ issuer: ISSUER, ...policy }, undefined, {
     basePath: '/api',
@@ -301,7 +302,7 @@ describe('the permissions of a session', () => {
     const alike = ['notebook:members:read', 'directory:members:read'];
     expect(await admission(session(), { scopes: alike })).toBe('UPSTREAM_UNAVAILABLE');
     expect(logged()).toBe(
-      'ProjectError: clerkAuth: notebook:members:read and directory:members:read are one Clerk permission, org:members:read. Name the resource of one otherwise.'
+      'ProjectError: clerkAuth: notebook:members:read and directory:members:read are one Clerk permission, org:members:read. Name the resource of one otherwise.',
     );
   });
 });
@@ -457,7 +458,7 @@ describe('an API key', () => {
     async (credential) => {
       expect(await admission(credential)).toBe('UNAUTHORIZED opaque');
       expect(asked).toEqual([]);
-    }
+    },
   );
 });
 
@@ -553,7 +554,9 @@ describe('settings', () => {
       expected: { issuer: ISSUER, audience: [API] },
     };
     const chosen = clerkAuth((own: typeof env) =>
-      own.CLERK_SECRET_KEY ? { secretKey, sessions: { origins: ['https://app.example.com'] } } : { secretKey }
+      own.CLERK_SECRET_KEY
+        ? { secretKey, sessions: { origins: ['https://app.example.com'] } }
+        : { secretKey },
     );
     expect(await chosen.apiKey('ak_acme', context)).toMatchObject({ actorId: ACME });
     const misspelled = [

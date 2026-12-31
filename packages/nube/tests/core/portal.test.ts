@@ -31,7 +31,7 @@ const answer = async (address: string, init: RequestInit): Promise<Response> => 
 /** A page that may also set cookies or send the browser elsewhere. */
 const page = (
   body: BodyInit | null,
-  { status = 200, cookies = [], location, type = 'text/html' }: PageAnswer = {}
+  { status = 200, cookies = [], location, type = 'text/html' }: PageAnswer = {},
 ) => {
   const headers = new Headers({ 'content-type': type, ...(location ? { location } : {}) });
   for (const cookie of cookies) {

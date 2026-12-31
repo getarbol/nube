@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * `create-nube`, as `npm create nube@latest my-api`, `pnpm create nube my-api` or
- * `bun create nube my-api` runs it: `create` with the person's terminal, if there is one, and the
- * `nube` command of the release this package depends on.
+ * `create-nube`, as `npm create nube@latest my-api`, `pnpm create nube my-api` or `bun create nube my-api`
+ * runs it: `create` with the person's terminal, if there is one, and the `nube` command of the release this
+ * package depends on.
  */
 import { execFileSync } from 'node:child_process';
 import { env } from 'node:process';

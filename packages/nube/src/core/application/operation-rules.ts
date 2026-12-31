@@ -1,4 +1,7 @@
-/** What `.build()` refuses of one operation. Each refusal names the operation and the field, and says what to write. */
+/**
+ * What `.build()` refuses of one operation. Each refusal names the operation and the field, and says what to
+ * write.
+ */
 import { Type as t } from 'typebox';
 import type { TSchema } from 'typebox';
 
@@ -56,14 +59,14 @@ export const byteLimit = () =>
       minimum: 1,
       maximum: MAX_BODY_BYTES_CEILING,
       description: 'a whole number of bytes, up to 16 MiB',
-    })
+    }),
   );
 /** The name of a feature the meter bills. */
 export const meterFeature = () => t.String({ pattern: '^[A-Za-z][\\w.:-]{0,63}$' });
 
 /**
- * What each field of an operation takes. It is a function so that a deployed Worker, which checks nothing, never
- * builds it.
+ * What each field of an operation takes. It is a function so that a deployed Worker, which checks nothing,
+ * never builds it.
  */
 export const operationFields = () =>
   ({
@@ -77,14 +80,14 @@ export const operationFields = () =>
     scope: t.Unknown(),
     scopeMatch: t.Unknown(),
     conditionalScopes: t.Optional(
-      names('a list of the scopes its handler checks itself, each once, such as [Scope.NOTES_MANAGE]')
+      names('a list of the scopes its handler checks itself, each once, such as [Scope.NOTES_MANAGE]'),
     ),
     actorKinds: t.Optional(
       t.Array(t.Enum(['user', 'service']), {
         minItems: 1,
         uniqueItems: true,
         description: "a list with 'user', 'service' or both",
-      })
+      }),
     ),
     credentials: t.Optional(
       t.Array(t.Enum([...CREDENTIALS]), {
@@ -92,12 +95,12 @@ export const operationFields = () =>
         uniqueItems: true,
         description:
           "a list of what a caller may present, each once: 'session', 'consent', 'machine' or 'api_key'",
-      })
+      }),
     ),
     requires: t.Optional(
       names(
-        'a feature, such as Feature.CALENDAR_SYNC, or a list of different ones, all of which must be enabled'
-      )
+        'a feature, such as Feature.CALENDAR_SYNC, or a list of different ones, all of which must be enabled',
+      ),
     ),
     access: t.Optional(
       t.Object(
@@ -106,14 +109,14 @@ export const operationFields = () =>
           resource: text("a resource policy.ts names, such as 'project'"),
           id: text("the input field that identifies the resource, such as 'projectId'"),
         },
-        { description: "an object such as { action: 'edit', resource: 'project', id: 'projectId' }" }
-      )
+        { description: "an object such as { action: 'edit', resource: 'project', id: 'projectId' }" },
+      ),
     ),
     errors: t.Optional(
       t.Array(t.String(), {
         uniqueItems: true,
         description: "a list of codes of errors.ts, each once, such as ['NOTE_LOCKED']",
-      })
+      }),
     ),
     http: t.Optional(
       t.Object(
@@ -124,15 +127,15 @@ export const operationFields = () =>
           headers: t.Optional(
             t.Record(t.String(), t.String(), {
               description: "the header that fills each input field, such as { checksum: 'x-checksum' }",
-            })
+            }),
           ),
           response: t.Optional(
-            t.Literal('attachment', { description: "'attachment', or nothing for a JSON answer" })
+            t.Literal('attachment', { description: "'attachment', or nothing for a JSON answer" }),
           ),
           successStatus: t.Optional(t.Enum([200, 201, 202], { description: '200, 201 or 202' })),
         },
-        { description: 'an object with any of body, headers, response and successStatus' }
-      )
+        { description: 'an object with any of body, headers, response and successStatus' },
+      ),
     ),
     openapi: t.Optional(t.Boolean({ description: 'true, to publish the route, or false' })),
     mcp: t.Optional(
@@ -143,8 +146,8 @@ export const operationFields = () =>
           openWorld: flag(),
           unless: t.Optional(text('the feature it is not offered with, such as Feature.CALENDAR_SYNC')),
         },
-        { description: "the tool's name, such as 'get_note', or an object with it" }
-      )
+        { description: "the tool's name, such as 'get_note', or an object with it" },
+      ),
     ),
     task: t.Optional(
       t.Union(
@@ -152,14 +155,14 @@ export const operationFields = () =>
           t.Literal(true),
           t.Object(
             { ttlMs: t.Integer({ minimum: 1, maximum: MAX_TASK_TTL_MS }) },
-            { additionalProperties: false }
+            { additionalProperties: false },
           ),
         ],
-        { description: 'true, or { ttlMs } with a whole number of milliseconds, up to a day' }
-      )
+        { description: 'true, or { ttlMs } with a whole number of milliseconds, up to a day' },
+      ),
     ),
     invalidates: t.Optional(
-      t.Array(t.String(), { description: "a list of groups of the web client, such as ['notes']" })
+      t.Array(t.String(), { description: "a list of groups of the web client, such as ['notes']" }),
     ),
     meter: t.Optional(
       t.Union(
@@ -173,14 +176,14 @@ export const operationFields = () =>
               properties: callable(),
               check: t.Optional(t.Union([t.Literal(true), callable()])),
             },
-            { additionalProperties: false }
+            { additionalProperties: false },
           ),
         ],
         {
           description:
             "a feature's name, or { feature, when, value, properties, check }: functions of its output and input, and check as true or a function of its input",
-        }
-      )
+        },
+      ),
     ),
     maxBodyBytes: byteLimit(),
     maxOutputBytes: byteLimit(),
@@ -191,8 +194,8 @@ export const operationFields = () =>
   }) satisfies Record<keyof OperationShape, TSchema>;
 
 /**
- * Why a schema is not an object with fields, a map or a union of them, and what to write instead; nothing for one that
- * is.
+ * Why a schema is not an object with fields, a map or a union of them, and what to write instead; nothing for
+ * one that is.
  */
 const rootFault = (node: SchemaKeywords, place: 'input' | 'output' | 'events'): string | undefined => {
   // A TypeBox Cyclic is the definition its reference names.
@@ -231,17 +234,17 @@ const checkSchemas = (name: string, op: OperationShape): void => {
   }
   refuse(
     readsSingleFields(http) && (input as SchemaKeywords).anyOf,
-    `Operation "${name}": its input is a union, and a query string carries the fields of one object. Write one, with t.Optional around the fields that vary.`
+    `Operation "${name}": its input is a union, and a query string carries the fields of one object. Write one, with t.Optional around the fields that vary.`,
   );
   refuse(
     events !== undefined && (!http || http.response === 'attachment'),
-    `Operation "${name}": only a route with a JSON answer sends events, and this is ${http ? 'a route that answers a file' : 'an MCP tool'}. Remove events.`
+    `Operation "${name}": only a route with a JSON answer sends events, and this is ${http ? 'a route that answers a file' : 'an MCP tool'}. Remove events.`,
   );
   // A $id names the schema's type in OpenAPI and every SDK.
   const misnamed = [...schemaIds(Object.values(schemas))].filter((id) => !/^[A-Z][A-Za-z0-9]*$/.test(id));
   refuse(
     misnamed.length,
-    `Operation "${name}": the schema name ${misnamed.map((id) => `"${id}"`).join(', ')} is not PascalCase. A $id names the schema's type in OpenAPI and every SDK: name it as a type, such as { $id: "Note" }, "NoteList" or "CreateNote".`
+    `Operation "${name}": the schema name ${misnamed.map((id) => `"${id}"`).join(', ')} is not PascalCase. A $id names the schema's type in OpenAPI and every SDK: name it as a type, such as { $id: "Note" }, "NoteList" or "CreateNote".`,
   );
 };
 
@@ -249,23 +252,26 @@ const checkSchemas = (name: string, op: OperationShape): void => {
 const checkScopes = (
   name: string,
   op: OperationShape,
-  { namespace, allowsScope }: OperationApplication
+  { namespace, allowsScope }: OperationApplication,
 ): void => {
   const required = operationScopes(op);
   const conditional = op.conditionalScopes ?? [];
   const foreign = [...required, ...occasionalScopes(op)].find((scope) => !allowsScope(scope));
   refuse(
     foreign !== undefined,
-    `Operation "${name}": "${foreign}" is no scope of this service. Write "${namespace}:<resource>:<action>", or list another service's in externalScopes of nube.config.ts.`
+    `Operation "${name}": "${foreign}" is no scope of this service. Write "${namespace}:<resource>:<action>", or list another service's in externalScopes of nube.config.ts.`,
   );
   const repeated = conditional.find((scope) => required.includes(scope));
   refuse(
     repeated !== undefined,
-    `Operation "${name}": conditionalScopes lists "${repeated}", which permissions already requires. Keep one of them.`
+    `Operation "${name}": conditionalScopes lists "${repeated}", which permissions already requires. Keep one of them.`,
   );
 };
 
-/** Whether an output has the field a path names, through its lists and its choices. One behind a `$ref` is taken as there. */
+/**
+ * Whether an output has the field a path names, through its lists and its choices. One behind a `$ref` is
+ * taken as there.
+ */
 const hasField = (schema: SchemaKeywords | undefined, path: readonly string[]): boolean => {
   const [name, ...rest] = path;
   if (!schema || name === undefined || schema.$ref !== undefined) {
@@ -276,24 +282,24 @@ const hasField = (schema: SchemaKeywords | undefined, path: readonly string[]): 
 };
 
 /**
- * What a caller may expand: fields of the output, asked by a field of the input itself, the only place where execution
- * looks for the scopes they need.
+ * What a caller may expand: fields of the output, asked by a field of the input itself, the only place where
+ * execution looks for the scopes they need.
  */
 const checkExpand = (name: string, { input, output }: OperationShape): void => {
   const fields = expandFields(input);
   const nested = schemaPlaces(input, 'input').find(
-    ({ node, path }) => expandScopes(node) && !fields.some(([field]) => path === `input.${field}`)
+    ({ node, path }) => expandScopes(node) && !fields.some(([field]) => path === `input.${field}`),
   );
   refuse(
     nested,
-    `Operation "${name}": ${nested?.path} is an Expand inside another schema, where nobody would ask for its scopes. Make it a field of the input: { expand: Expand({ … }) }.`
+    `Operation "${name}": ${nested?.path} is an Expand inside another schema, where nobody would ask for its scopes. Make it a field of the input: { expand: Expand({ … }) }.`,
   );
   const missing = fields
     .flatMap(([, scopes]) => Object.keys(scopes))
     .find((path) => !hasField(output, path.split('.')));
   refuse(
     missing !== undefined,
-    `Operation "${name}": a caller may expand "${missing}", which its output does not have. Name a field of the output: in a List or a SearchResult it begins with data., such as data.author.`
+    `Operation "${name}": a caller may expand "${missing}", which its output does not have. Name a field of the output: in a List or a SearchResult it begins with data., such as data.author.`,
   );
 };
 
@@ -305,7 +311,7 @@ const checkCallers = (name: string, op: OperationShape): void => {
     : ["a service's", 'people', "'session', 'consent' or 'api_key'"];
   refuse(
     !usableCredentials(op).length,
-    `Operation "${name}": its credentials are ${whose} and its actorKinds admit ${admitted} alone, so nobody could call it. Remove actorKinds, since its credentials already say who calls, or list ${theirs} in credentials.`
+    `Operation "${name}": its credentials are ${whose} and its actorKinds admit ${admitted} alone, so nobody could call it. Remove actorKinds, since its credentials already say who calls, or list ${theirs} in credentials.`,
   );
 };
 
@@ -313,37 +319,40 @@ const checkCallers = (name: string, op: OperationShape): void => {
 const checkFailures = (name: string, op: OperationShape, errors: ErrorCatalog): void => {
   const definitions = Object.values(errors.definitions);
   const unknown = op.errors?.find(
-    (code) => STANDARD_CODES.has(code) || !definitions.some((definition) => definition.code === code)
+    (code) => STANDARD_CODES.has(code) || !definitions.some((definition) => definition.code === code),
   );
   refuse(
     unknown !== undefined,
-    `Operation "${name}": ${unknown} is not an error of errors.ts. Declare it there; the standard ones are allowed without listing them.`
+    `Operation "${name}": ${unknown} is not an error of errors.ts. Declare it there; the standard ones are allowed without listing them.`,
   );
 };
 
-/** The features an operation requires and the one its tool is not offered with, each one `features.ts` declares. */
+/**
+ * The features an operation requires and the one its tool is not offered with, each one `features.ts`
+ * declares.
+ */
 const checkFeatures = (
   name: string,
   { mcp, requires = [] }: OperationShape,
-  declared: readonly string[] | undefined
+  declared: readonly string[] | undefined,
 ): void => {
   refuse(
     requires.length && !declared,
-    `Operation "${name}" requires "${requires[0]}", but the application declares no features: add features.ts with \`export const Feature = defineFeatures({ features, resolve })\`.`
+    `Operation "${name}" requires "${requires[0]}", but the application declares no features: add features.ts with \`export const Feature = defineFeatures({ features, resolve })\`.`,
   );
   const unknown = requires.find((slug) => !declared?.includes(slug));
   refuse(
     unknown !== undefined,
-    `Operation "${name}" requires "${unknown}", which features.ts does not declare; the declared features are ${declared?.join(', ')}.`
+    `Operation "${name}" requires "${unknown}", which features.ts does not declare; the declared features are ${declared?.join(', ')}.`,
   );
   const unless = mcp?.unless;
   refuse(
     unless !== undefined && !declared?.includes(unless),
-    `Operation "${name}": its MCP tool names the feature "${unless}" in unless, which features.ts does not declare.`
+    `Operation "${name}": its MCP tool names the feature "${unless}" in unless, which features.ts does not declare.`,
   );
   refuse(
     unless !== undefined && requires.includes(unless),
-    `Operation "${name}" requires "${unless}" and its MCP tool is not offered with it, so nobody would be: keep one of them.`
+    `Operation "${name}" requires "${unless}" and its MCP tool is not offered with it, so nobody would be: keep one of them.`,
   );
 };
 
@@ -358,11 +367,14 @@ const isPlainText = (schema: unknown): boolean => {
   return schema.type === 'string';
 };
 
-/** An operation's `access`: an action `policy.ts` declares, on the resource a required text field of its input names. */
+/**
+ * An operation's `access`: an action `policy.ts` declares, on the resource a required text field of its input
+ * names.
+ */
 const checkAccessRule = (
   name: string,
   { access, input }: OperationShape,
-  declared: PolicyConfig | undefined
+  declared: PolicyConfig | undefined,
 ): void => {
   if (access === undefined) {
     return;
@@ -370,16 +382,16 @@ const checkAccessRule = (
   const { action, resource, id } = access;
   refuse(
     !declared,
-    `Operation "${name}" asks access to ${resource}, but the application declares none: add policy.ts with \`export default definePolicy({ resources, provider })\`.`
+    `Operation "${name}" asks access to ${resource}, but the application declares none: add policy.ts with \`export default definePolicy({ resources, provider })\`.`,
   );
   refuse(
     !statedOf(declared?.resources ?? {}, resource)?.actions.includes(action),
-    `Operation "${name}" asks to ${action} a ${resource}, which policy.ts does not declare.`
+    `Operation "${name}" asks to ${action} a ${resource}, which policy.ts does not declare.`,
   );
   const { required, properties }: SchemaKeywords = input;
   refuse(
     !required?.includes(id) || !isPlainText(properties?.[id]),
-    `Operation "${name}": access reads the resource's id from ${id}, which must be a required text field of the input, never null and with no codec of its own.`
+    `Operation "${name}": access reads the resource's id from ${id}, which must be a required text field of the input, never null and with no codec of its own.`,
   );
 };
 
@@ -387,12 +399,12 @@ const checkAccessRule = (
 const checkInputHeaders = (
   name: string,
   { input }: OperationShape,
-  http: NonNullable<OperationShape['http']>
+  http: NonNullable<OperationShape['http']>,
 ): void => {
   const headers = Object.entries(http.headers ?? {});
   refuse(
     headers.length && http.body !== 'bytes',
-    `Operation "${name}": http.headers is for a byte body, which has no place for other fields. Take them in the JSON body or the query, or state http.body: 'bytes'.`
+    `Operation "${name}": http.headers is for a byte body, which has no place for other fields. Take them in the JSON body or the query, or state http.body: 'bytes'.`,
   );
   const { properties = {} }: SchemaKeywords = input;
   const inPath = operationPathParameters(http.path);
@@ -403,11 +415,11 @@ const checkInputHeaders = (
       queryKind(properties[field]) === 'bounds' ||
       inPath.includes(field) ||
       !isInputHeaderName(wire) ||
-      wires.indexOf(wire.toLowerCase()) !== index
+      wires.indexOf(wire.toLowerCase()) !== index,
   );
   refuse(
     wrong,
-    `Operation "${name}": http.headers cannot fill ${wrong?.[0]} from ${wrong?.[1]}. Name an input field that is one value or a list and is not in the path, and a header that no other field reads and that is not authorization, cookie, host, content-length or content-encoding.`
+    `Operation "${name}": http.headers cannot fill ${wrong?.[0]} from ${wrong?.[1]}. Name an input field that is one value or a list and is not in the path, and a header that no other field reads and that is not authorization, cookie, host, content-length or content-encoding.`,
   );
 };
 
@@ -418,15 +430,15 @@ const checkBinary = (name: string, op: OperationShape): void => {
   const carriesBytes = answersFile || http?.body === 'bytes';
   refuse(
     carriesBytes && (!http || mcp),
-    `Operation "${name}": an MCP tool neither takes bytes nor answers a file. Keep them on a route without mcp, and answer the file's address from the tool.`
+    `Operation "${name}": an MCP tool neither takes bytes nor answers a file. Keep them on a route without mcp, and answer the file's address from the tool.`,
   );
   refuse(
     carriesBytes && task,
-    `Operation "${name}": a task keeps JSON, neither bytes nor a file. Remove task.`
+    `Operation "${name}": a task keeps JSON, neither bytes nor a file. Remove task.`,
   );
   refuse(
     !answersFile && http?.response === 'attachment',
-    `Operation "${name}": http.response is 'attachment', and its output is JSON. Write output: Attachment, which says it alone.`
+    `Operation "${name}": http.response is 'attachment', and its output is JSON. Write output: Attachment, which says it alone.`,
   );
 };
 
@@ -434,20 +446,20 @@ const checkBinary = (name: string, op: OperationShape): void => {
 const checkMethod = (
   name: string,
   { effect, maxBodyBytes }: OperationShape,
-  { method, body }: NonNullable<OperationShape['http']>
+  { method, body }: NonNullable<OperationShape['http']>,
 ): void => {
   const isGet = method === 'GET';
   refuse(
     isGet && effect !== 'read',
-    `Operation "${name}": a GET only reads, and its effect is '${effect}'. Name its file after another method, such as index.post.ts.`
+    `Operation "${name}": a GET only reads, and its effect is '${effect}'. Name its file after another method, such as index.post.ts.`,
   );
   refuse(
     method === 'DELETE' && effect === 'read',
-    `Operation "${name}": a DELETE changes something, so its effect is 'delete' or 'write'.`
+    `Operation "${name}": a DELETE changes something, so its effect is 'delete' or 'write'.`,
   );
   refuse(
     (isGet || method === 'DELETE') && (body !== undefined || maxBodyBytes !== undefined),
-    `Operation "${name}": a ${method} has no body. Remove ${body === undefined ? 'maxBodyBytes' : 'http.body'}, or name its file after another method, such as index.post.ts.`
+    `Operation "${name}": a ${method} has no body. Remove ${body === undefined ? 'maxBodyBytes' : 'http.body'}, or name its file after another method, such as index.post.ts.`,
   );
 };
 
@@ -472,7 +484,7 @@ const checkRoute = (name: string, op: OperationShape, routes: Set<string>): void
 const checkTask = (name: string, op: OperationShape): void =>
   refuse(
     op.task && holdsSecrets(op.output),
-    `Operation "${name}": a task keeps its result until it expires, so its output marks nothing secret: true.`
+    `Operation "${name}": a task keeps its result until it expires, so its output marks nothing secret: true.`,
   );
 
 /** Whether an organization offered one tool is not offered the other. */
@@ -483,7 +495,10 @@ const hides = ({ requires = [] }: OperationShape, { mcp }: OperationShape): bool
 const areAlternatives = (one: OperationShape, other: OperationShape): boolean =>
   hides(one, other) || hides(other, one);
 
-/** The MCP tool an operation is: a name every host takes and no other tool has, and what agents and models can use. */
+/**
+ * The MCP tool an operation is: a name every host takes and no other tool has, and what agents and models can
+ * use.
+ */
 const checkTool = (name: string, op: OperationShape, { claimed }: OperationApplication): void => {
   const { mcp } = op;
   const { tools } = claimed;
@@ -492,32 +507,32 @@ const checkTool = (name: string, op: OperationShape, { claimed }: OperationAppli
   }
   refuse(
     !isToolName(mcp.name),
-    `Operation "${name}": "${mcp.name}" is not a tool name every host takes. Use up to 64 letters, digits and underscores, the first a lowercase letter, such as get_note.`
+    `Operation "${name}": "${mcp.name}" is not a tool name every host takes. Use up to 64 letters, digits and underscores, the first a lowercase letter, such as get_note.`,
   );
   const namesakes = tools.get(mcp.name) ?? [];
   refuse(
     !namesakes.every((namesake) => areAlternatives(namesake, op)),
-    `Operation "${name}": another operation is the MCP tool ${mcp.name}. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: '${mcp.name}', unless: Feature.… }.`
+    `Operation "${name}": another operation is the MCP tool ${mcp.name}. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: '${mcp.name}', unless: Feature.… }.`,
   );
   tools.set(mcp.name, [...namesakes, op]);
   // An MCP client sends only a token issued for this very server, which a session in a web app is not: "Token Handling",
   // https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization (read on 2026-12-25).
   refuse(
     usableCredentials(op).every((credential) => credential === 'session'),
-    `Operation "${name}": no MCP client presents a session, so nobody could call the tool ${mcp.name}. Add 'consent' to its credentials, for the applications a person allowed, or keep it on a route without mcp.`
+    `Operation "${name}": no MCP client presents a session, so nobody could call the tool ${mcp.name}. Add 'consent' to its credentials, for the applications a person allowed, or keep it on a route without mcp.`,
   );
   checkToolInput(name, mcp.name, op.input);
   checkToolOutput(name, mcp.name, op.input, op.output);
 };
 
 /**
- * An operation's `meter`: a feature the application lists, alone or with functions of its output and input and a `check`;
- * and the application's meter, with a `check` when the operation asks one.
+ * An operation's `meter`: a feature the application lists, alone or with functions of its output and input
+ * and a `check`; and the application's meter, with a `check` when the operation asks one.
  */
 const checkMeter = (
   name: string,
   { meter }: OperationShape,
-  application: OperationApplication['meter']
+  application: OperationApplication['meter'],
 ): void => {
   if (meter === undefined) {
     return;
@@ -526,15 +541,15 @@ const checkMeter = (
   const { feature, check = undefined } = typeof meter === 'string' ? { feature: meter } : meter;
   refuse(
     application === undefined,
-    `Operation "${name}": meter sends usage to the application's meter; declare it in meter.ts with defineMeter.`
+    `Operation "${name}": meter sends usage to the application's meter; declare it in meter.ts with defineMeter.`,
   );
   refuse(
     application?.features && !application.features.includes(feature),
-    `Operation "${name}": meter feature ${feature} is not one meter.ts lists in features.`
+    `Operation "${name}": meter feature ${feature} is not one meter.ts lists in features.`,
   );
   refuse(
     check !== undefined && typeof application?.check !== 'function',
-    `Operation "${name}": meter.check asks the meter's check before the call runs; state check in meter.ts.`
+    `Operation "${name}": meter.check asks the meter's check before the call runs; state check in meter.ts.`,
   );
 };
 
@@ -543,7 +558,7 @@ export const checkOperation = (name: string, op: OperationShape, application: Op
   const { fields, errors, features, policy, claimed, meter } = application;
   refuse(
     !/^[a-z][a-zA-Z0-9]{0,99}$/.test(name),
-    `Operation "${name}": the name of an operation is camelCase, up to 100 letters and digits, such as operationId: 'listNotes'.`
+    `Operation "${name}": the name of an operation is camelCase, up to 100 letters and digits, such as operationId: 'listNotes'.`,
   );
   refuseWrongFields(`Operation "${name}"`, op, fields);
   checkBinary(name, op);

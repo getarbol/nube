@@ -1,6 +1,6 @@
 /**
- * Clerk for a project's tests: an organization, a person, an application they allowed and an API key. The project's
- * own `auth.ts` reads signed tokens; only what Clerk holds is invented.
+ * Clerk for a project's tests: an organization, a person, an application they allowed and an API key. The
+ * project's own `auth.ts` reads signed tokens; only what Clerk holds is invented.
  */
 import { decodeJwt } from 'jose';
 
@@ -25,13 +25,16 @@ const STANDING = { revoked: false, expired: false };
 /** What a test says of the project, and of the organization whose callers reach it. */
 export interface TestClerkOptions {
   /**
-   * `tokens.issuer` of `nube.config.ts`, which signs every token. When it is a development instance's, the secret key of
-   * `env` is one too.
+   * `tokens.issuer` of `nube.config.ts`, which signs every token. When it is a development instance's, the
+   * secret key of `env` is one too.
    */
   issuer: string;
   /** Where the test calls the project: `origin` of `nube.config.ts`. The person signed in at a page there. */
   origin: string;
-  /** The scopes everyone has: what the person's role grants, what they allowed the application, and the key's own. */
+  /**
+   * The scopes everyone has: what the person's role grants, what they allowed the application, and the key's
+   * own.
+   */
   permissions: readonly string[];
   /**
    * The organization every caller acts in. A second stand-in with another one is another customer.
@@ -45,7 +48,10 @@ export interface TestClerkOptions {
    * @default 'client_TEST'
    */
   clientId?: string;
-  /** What the application may call. Left out, the HTTP API below `/api` and the MCP server at `/mcp`, both of `origin`. */
+  /**
+   * What the application may call. Left out, the HTTP API below `/api` and the MCP server at `/mcp`, both of
+   * `origin`.
+   */
   audience?: readonly string[];
 }
 
@@ -53,8 +59,8 @@ export interface TestClerkOptions {
 const after = (seconds: number): number => Math.floor(nowMs() / 1000) + seconds;
 
 /**
- * What a role grants, as a session lists it: the features, the actions once, and for each feature a number whose bits say
- * which of those actions, the first the lowest.
+ * What a role grants, as a session lists it: the features, the actions once, and for each feature a number
+ * whose bits say which of those actions, the first the lowest.
  */
 const grantsOf = (permissions: readonly string[]) => {
   const parts = permissions.map((permission) => permission.split(':').slice(1));
@@ -63,7 +69,7 @@ const grantsOf = (permissions: readonly string[]) => {
   const masks = features.map((feature) =>
     actions
       .map((action, bit) => (permissions.includes(`org:${feature}:${action}`) ? 2n ** BigInt(bit) : 0n))
-      .reduce((mask, bit) => mask + bit, 0n)
+      .reduce((mask, bit) => mask + bit, 0n),
   );
   return {
     fea: features.map((feature) => `o:${feature}`).join(','),
@@ -72,7 +78,10 @@ const grantsOf = (permissions: readonly string[]) => {
   };
 };
 
-/** What Clerk answers about an application's token: what the token itself says, and that it stands. It knows no opaque one. */
+/**
+ * What Clerk answers about an application's token: what the token itself says, and that it stands. It knows
+ * no opaque one.
+ */
 const consentOf = (token: string): object | null => {
   if (token.startsWith('oat_')) {
     return null;
@@ -82,17 +91,18 @@ const consentOf = (token: string): object | null => {
 };
 
 /**
- * Stands in for Clerk in a test of a project whose callers sign in there. The project's own `auth.ts` decides whom it
- * admits, so its `createTestHandler` takes no `verify`.
+ * Stands in for Clerk in a test of a project whose callers sign in there. The project's own `auth.ts` decides
+ * whom it admits, so its `createTestHandler` takes no `verify`.
+ *
+ * @example
+ *   const { origin, tokens } = application;
+ *   const clerk = createTestClerk({ issuer: tokens.issuer, origin, permissions: [Scope.NOTES_READ] });
+ *   vi.stubGlobal('fetch', clerk.fetch());
+ *
+ *   const headers = { authorization: `Bearer ${clerk.tokens.session}` };
+ *   const response = await handler(new Request(`${origin}/api/v1/notes`, { headers }), clerk.env);
  *
  * @see [docs/guides/clerk.md](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md)
- * @example
- * const { origin, tokens } = application;
- * const clerk = createTestClerk({ issuer: tokens.issuer, origin, permissions: [Scope.NOTES_READ] });
- * vi.stubGlobal('fetch', clerk.fetch());
- *
- * const headers = { authorization: `Bearer ${clerk.tokens.session}` };
- * const response = await handler(new Request(`${origin}/api/v1/notes`, { headers }), clerk.env);
  */
 export const createTestClerk = ({
   issuer,
@@ -113,7 +123,10 @@ export const createTestClerk = ({
     isDown: false,
   };
 
-  /** What Clerk holds for a question of `/clerk`: `null` for what it does not know, undefined when it is no such question. */
+  /**
+   * What Clerk holds for a question of `/clerk`: `null` for what it does not know, undefined when it is no
+   * such question.
+   */
   const heldFor = async (path: string, request: Request): Promise<object | null | undefined> => {
     if (path === '/v1/api_keys/verify') {
       const { secret } = (await request.json()) as { secret: string };
@@ -160,7 +173,10 @@ export const createTestClerk = ({
     },
     /** The bearer token of each kind of caller. The first two are signed when you read them. */
     tokens: {
-      /** The person at a page of the project's own web app. It lives a minute, and the HTTP API alone admits it. */
+      /**
+       * The person at a page of the project's own web app. It lives a minute, and the HTTP API alone admits
+       * it.
+       */
       get session(): string {
         const o = { id: organizationId, rol: 'member', ...grants };
         const claims = { v: 2, sub: PERSON, sid: 'sess_TEST', azp: origin, fea, o };
@@ -180,8 +196,8 @@ export const createTestClerk = ({
     /** Makes Clerk's API stop answering, and answer again. */
     outage,
     /**
-     * The `fetch` of a test: Clerk answers what `/clerk` asks, and `others` everything else, what your own code asks Clerk
-     * too. Without `others`, that fails as it does without a network.
+     * The `fetch` of a test: Clerk answers what `/clerk` asks, and `others` everything else, what your own
+     * code asks Clerk too. Without `others`, that fails as it does without a network.
      */
     fetch: fetchOf(answer),
   };

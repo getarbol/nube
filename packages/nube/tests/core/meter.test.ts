@@ -1,8 +1,8 @@
 /**
- * Metering: a billable call becomes CloudEvents usage events after its answer: its operation's declared `meter`
- * and what its handler tracks with `usage.track()`. By default every event of the call goes to `send` in one
- * batch inside `waitUntil`. With a queue, the consumer retries with the same event ids.
- * The meter's `check` runs before a call that asks it and refuses with `USAGE_LIMIT_REACHED`.
+ * Metering: a billable call becomes CloudEvents usage events after its answer: its operation's declared
+ * `meter` and what its handler tracks with `usage.track()`. By default every event of the call goes to `send`
+ * in one batch inside `waitUntil`. With a queue, the consumer retries with the same event ids. The meter's
+ * `check` runs before a call that asks it and refuses with `USAGE_LIMIT_REACHED`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
@@ -84,7 +84,7 @@ const lookupMeter = (balanceCheck?: true | ((input: { ids: string[] }) => number
 /** A lookup service that meters its calls as `meter` says. */
 const application = (
   meter: Partial<MeterConfig<Env>> = {},
-  declared: OperationMeterInput<{ found: number }, { ids: string[] }> = lookupMeter()
+  declared: OperationMeterInput<{ found: number }, { ids: string[] }> = lookupMeter(),
 ) =>
   registerOperation(
     nube<Env>({
@@ -129,13 +129,13 @@ const application = (
         return ok({ found: verdict.allowed ? (verdict.balance ?? 1) : -1 });
       }
       return ok({ found: ids.length });
-    }
+    },
   ).build();
 
 /** The handler of a metered application, whose verifier admits TOKEN for org_1. */
 const metered = (
   meter: Partial<MeterConfig<Env>> = {},
-  declared?: OperationMeterInput<{ found: number }, { ids: string[] }>
+  declared?: OperationMeterInput<{ found: number }, { ids: string[] }>,
 ) =>
   createTestHandler(application(meter, declared), {
     verify: async (token) =>
@@ -259,7 +259,7 @@ describe('meter', () => {
     const balanceCheck = vi.fn(async () => ({ allowed: false }));
     const dispatch = metered(
       { send, check: balanceCheck, enabled: (env: Env) => env.NUBE_USAGE !== undefined },
-      lookupMeter(true)
+      lookupMeter(true),
     );
     const { background, settled } = backgroundWork();
     expect((await dispatch(lookup(['a']), {}, background)).status).toBe(200);
@@ -349,7 +349,7 @@ describe('meter', () => {
     const { send } = provider();
     const dispatch = metered(
       { send, check: balanceCheck },
-      lookupMeter((input) => input.ids.length * 10)
+      lookupMeter((input) => input.ids.length * 10),
     );
     const { background, settled } = backgroundWork();
     // `model` makes the handler track usage: nothing sent shows it never ran.
@@ -358,7 +358,7 @@ describe('meter', () => {
     expect(await response.json()).toMatchObject({ code: 'USAGE_LIMIT_REACHED', retryable: false });
     expect(balanceCheck).toHaveBeenCalledWith(
       { organizationId: 'org_1', feature: 'lookups', value: 20, operation: 'lookupRecords' },
-      {}
+      {},
     );
     await settled();
     expect(send).not.toHaveBeenCalled();
@@ -408,7 +408,7 @@ describe('meter', () => {
     expect(await response.json()).toEqual({ found: 41 });
     expect(balanceCheck).toHaveBeenCalledWith(
       { organizationId: 'org_1', feature: 'ai_tokens', value: 900, operation: 'lookupRecords' },
-      {}
+      {},
     );
   });
 
@@ -438,7 +438,7 @@ describe('meter', () => {
         http: { method: 'GET', path: '/v1/ping' },
         openapi: true,
       },
-      async () => ok({})
+      async () => ok({}),
     ).build();
     const unmetered = createOpenApi(plain) as typeof document;
     expect(unmetered.paths['/v1/ping']?.get?.responses).not.toHaveProperty('402');
@@ -451,7 +451,7 @@ describe('meter', () => {
     expect(() => application({}, 'pages')).toThrow(/not one meter\.ts lists/);
     expect(() => application({ onCheckError: 'maybe' as 'deny' })).toThrow(/onCheckError as allow or deny/);
     expect(() => application({ queue: { binding: 'NUBE_USAGE' } as never })).toThrow(
-      /queue as \{ binding, name \}/
+      /queue as \{ binding, name \}/,
     );
   });
 });
@@ -561,7 +561,7 @@ describe('usage consumer', () => {
       {
         onEvent: (usage) => (usage.subject === 'org_internal' ? null : { ...usage, subject: 'cus_1' }),
         send,
-      }
+      },
     );
     expect(send).toHaveBeenCalledWith([{ ...queued('a'), subject: 'cus_1' }], { CUSTOMERS: 'kv' });
     expect(first.settled).toEqual(['ack']);
@@ -580,7 +580,7 @@ describe('usage consumer', () => {
         send: async () => {
           throw new Error('provider down');
         },
-      }
+      },
     );
     expect(first.settled).toEqual(['retry']);
     expect(second.settled).toEqual(['retry']);
@@ -607,13 +607,13 @@ describe('defineMeter', () => {
     const meter = defineMeter({ features: ['lookups', 'ai_tokens'], send: async () => {} });
     expect(meter.features).toEqual(['lookups', 'ai_tokens']);
     expect(() => defineMeter({ send: async () => {}, binding: 'USAGE' } as never)).toThrow(
-      /does not take binding/
+      /does not take binding/,
     );
     expect(() => defineMeter({} as never)).toThrow(/send forwards usage/);
     expect(() => defineMeter({ send: async () => {}, check: 'yes' } as never)).toThrow(/check is a function/);
     expect(() => defineMeter({ send: async () => {}, features: ['2fast'] })).toThrow(/features are names/);
     expect(() => defineMeter({ send: async () => {}, enabled: 'on' } as never)).toThrow(
-      /enabled is a boolean/
+      /enabled is a boolean/,
     );
   });
 

@@ -1,6 +1,4 @@
-/**
- * `workosPolicy`, against a stand-in for WorkOS: what it sends, and that only a plain decision is one.
- */
+/** `workosPolicy`, against a stand-in for WorkOS: what it sends, and that only a plain decision is one. */
 import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
 import type { AccessContext } from '../../src';
@@ -101,22 +99,22 @@ it('tells the log of a deployed Worker which service gave no decision, and what 
     return String(reportableError(failed, 'nube.access.check_failed'));
   };
   expect(await logged(() => new Response(null, { status: 401 }))).toBe(
-    'ProjectError: api.workos.com answered 401. Check the credential this Worker sends it.'
+    'ProjectError: api.workos.com answered 401. Check the credential this Worker sends it.',
   );
   expect(await logged(() => new Response(null, { status: 422 }))).toBe(
-    'ProjectError: api.workos.com answered 422.'
+    'ProjectError: api.workos.com answered 422.',
   );
   expect(await logged(() => new Response(null, { status: 503 }))).toBe(
-    'OutOfReachError: api.workos.com answered 503.'
+    'OutOfReachError: api.workos.com answered 503.',
   );
   expect(await logged(() => Response.json({ authorized: 'yes' }))).toBe(
-    'ProjectError: The service answered no decision.'
+    'ProjectError: The service answered no decision.',
   );
   expect(await logged(() => new Response('a page, and no JSON'))).toBe(
-    'ProjectError: api.workos.com answered no JSON object.'
+    'ProjectError: api.workos.com answered no JSON object.',
   );
   expect(await logged(() => Response.json({ authorized: true, more: 'x'.repeat(1_048_576) }))).toBe(
-    'ProjectError: api.workos.com answered more than 1048576 bytes at once.'
+    'ProjectError: api.workos.com answered more than 1048576 bytes at once.',
   );
 });
 
@@ -128,7 +126,7 @@ it('asks no more once the time to answer is over', async () => {
     throw deadline.signal.reason;
   });
   await expect(provider.evaluate(edit, { ...contextOf(), signal: deadline.signal })).rejects.toThrow(
-    'The time is over.'
+    'The time is over.',
   );
   expect(service).toHaveBeenCalledTimes(1);
 });
@@ -162,7 +160,7 @@ it('names a permission and the membership’s claim as its settings say', async 
   expect(await provider.evaluate(edit, contextOf({ membership: 'om_CLAIMED' }))).toBe(true);
   expect(service).toHaveBeenCalledTimes(1);
   expect(received(0).url).toBe(
-    'https://api.workos.com/authorization/organization_memberships/om_CLAIMED/check'
+    'https://api.workos.com/authorization/organization_memberships/om_CLAIMED/check',
   );
   expect(received(0).body).toMatchObject({ permission_slug: 'projects.edit' });
 });
@@ -199,7 +197,7 @@ it('looks up the active membership once per request when the token names none of
           { id: 'om_BEN', status: 'active', user_id: 'user_ben', organization_id: 'org_acme' },
           { id: 'om_NOW', status: 'active', user_id: 'user_ana', organization_id: 'org_acme' },
         ],
-      })
+      }),
     );
     service.mockImplementation(async () => Response.json({ authorized: true }));
     // oxlint-disable no-await-in-loop -- one request asks twice, the second time knowing its membership.
@@ -208,7 +206,7 @@ it('looks up the active membership once per request when the token names none of
     // oxlint-enable no-await-in-loop
     expect(service).toHaveBeenCalledTimes(3);
     expect(received(0).url).toBe(
-      'https://api.workos.com/user_management/organization_memberships?user_id=user_ana&organization_id=org_acme&statuses=active'
+      'https://api.workos.com/user_management/organization_memberships?user_id=user_ana&organization_id=org_acme&statuses=active',
     );
     expect(received(1).url).toContain('/organization_memberships/om_NOW/check');
   }
@@ -238,7 +236,10 @@ const workspace = resourceOf(known.workspace(1), {
   resource_type_slug: 'workspace',
   parent_resource_id: null,
 });
-/** WorkOS with that workspace, which says whether the caller may do it there, what it holds and what it lists for a member. */
+/**
+ * WorkOS with that workspace, which says whether the caller may do it there, what it holds and what it lists
+ * for a member.
+ */
 const workosWith = ({ mayOnAll = false, held = [workspace], listed = [workspace] }) =>
   service.mockImplementation(async (input) => {
     const { pathname, searchParams } = new URL(String(input));
@@ -359,7 +360,7 @@ it('answers nothing but the resources asked about, whatever WorkOS lists with th
   // The workspace of these tests under another name, of another type or of another organization is not the parent.
   for (const stated of [{ external_id: 'x' }, { resource_type_slug: 'x' }, { organization_id: 'x' }]) {
     service.mockImplementation(async () =>
-      Response.json({ authorized: true, data: [{ ...workspace, ...stated }] })
+      Response.json({ authorized: true, data: [{ ...workspace, ...stated }] }),
     );
     // oxlint-disable-next-line no-await-in-loop -- each answer replaces the one before.
     expect(await provider.search(inWorkspace, contextOf())).toEqual([]);
@@ -370,7 +371,7 @@ it('answers no part of a list', async () => {
   const provider = workos();
   const { type } = inWorkspace.resource;
   await expect(provider.search({ ...inWorkspace, resource: { type } }, contextOf())).rejects.toThrow(
-    'name it, such as its workspace'
+    'name it, such as its workspace',
   );
   const lists = (answers: Response[]) => {
     workosWith({});
@@ -378,14 +379,14 @@ it('answers no part of a list', async () => {
     service.mockImplementation(async (input, init) =>
       String(input).includes('/organization_memberships/') && !String(input).endsWith('/check')
         ? (answers.shift() ?? Response.error())
-        : ((await whole?.(input, init)) ?? Response.error())
+        : ((await whole?.(input, init)) ?? Response.error()),
     );
     return provider.search(inWorkspace, contextOf());
   };
   const first = Response.json({ data: [resourceOf(known.project(1))], list_metadata: { after: 'r_1' } });
   await expect(lists([first, new Response(null, { status: 404 })])).rejects.toThrow('lost the list');
   await expect(
-    lists([Response.json({ data: [resourceOf(known.project(1), { external_id: null })] })])
+    lists([Response.json({ data: [resourceOf(known.project(1), { external_id: null })] })]),
   ).rejects.toThrow('without an external id');
   // One that is gone since the parent was found has nothing left to list.
   expect(await lists([new Response(null, { status: 404 })])).toEqual([]);

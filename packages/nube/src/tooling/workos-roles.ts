@@ -1,13 +1,16 @@
 /**
- * `nube roles --workos`: what a WorkOS environment lacks of the scopes and roles of `auth.ts`, and with `--push`, what
- * creates it. It deletes nothing.
+ * `nube roles --workos`: what a WorkOS environment lacks of the scopes and roles of `auth.ts`, and with
+ * `--push`, what creates it. It deletes nothing.
  */
 import { recordsOf } from '../access/service';
 import { everyRecord, workosClient } from '../workos/api';
 import type { AskWorkos } from '../workos/api';
 import type { DeclaredAccess } from './roles';
 
-/** The most characters WorkOS takes for a slug or a name (https://workos.com/docs/reference/roles/permission/create). */
+/**
+ * The most characters WorkOS takes for a slug or a name
+ * (https://workos.com/docs/reference/roles/permission/create).
+ */
 const MAX_LENGTH = 48;
 /** The time all of it may take. */
 const TIMEOUT_MS = 60_000;
@@ -32,7 +35,10 @@ export interface WorkosChanges {
   /** The permissions to create. */
   permissions: string[];
   roles: ChangedRole[];
-  /** The permissions of this service there that nothing in `auth.ts` names. They stay: a customer's role may hold them. */
+  /**
+   * The permissions of this service there that nothing in `auth.ts` names. They stay: a customer's role may
+   * hold them.
+   */
   unknown: string[];
 }
 
@@ -49,7 +55,7 @@ const roleName = (role: string): string =>
 /** Compares what `auth.ts` declares with what an environment has. It only reads. */
 export const compareWorkos = async (
   ask: AskWorkos,
-  { namespace, scopes, roles }: DeclaredAccess
+  { namespace, scopes, roles }: DeclaredAccess,
 ): Promise<WorkosChanges> => {
   const isOwn = (slug: string) => slug.startsWith(`${namespace}:`);
   const held = Object.values(roles).flat();
@@ -67,14 +73,14 @@ export const compareWorkos = async (
   const foreign = held.find((scope) => !isOwn(scope) && !existing.has(scope));
   if (foreign !== undefined) {
     throw new TypeError(
-      `WorkOS has no permission ${foreign}, which a role of auth.ts holds. The service it belongs to creates it.`
+      `WorkOS has no permission ${foreign}, which a role of auth.ts holds. The service it belongs to creates it.`,
     );
   }
   const present = new Map(
     recordsOf(environment?.data).map(({ slug, permissions }) => [
       String(slug),
       Array.isArray(permissions) ? permissions.map(String) : [],
-    ])
+    ]),
   );
   const changed = Object.entries(roles).flatMap(([role, declared]) => {
     const current = present.get(role);
@@ -120,7 +126,7 @@ export const changesText = ({ permissions, roles, unknown }: WorkosChanges): str
       ...removes.map((slug) => `    - ${slug}`),
     ]),
     ...unknown.map(
-      (slug) => `  ${slug} is there and not in auth.ts: delete it in the Dashboard if nobody holds it.`
+      (slug) => `  ${slug} is there and not in auth.ts: delete it in the Dashboard if nobody holds it.`,
     ),
   ].join('\n');
 

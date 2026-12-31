@@ -1,6 +1,4 @@
-/**
- * `@arbol-ai/nube/oxlint`: the oxlint preset for code built on Nube.
- */
+/** `@arbol-ai/nube/oxlint`: the oxlint preset for code built on Nube. */
 import { fileURLToPath } from 'node:url';
 
 import { defineConfig } from 'oxlint';
@@ -21,10 +19,9 @@ const OUTSIDE_WORKERS = [
 ];
 
 /**
- * Lint for code built on Nube: Ultracite's core rules, the framework's guardrails (each names
- * the mistake it prevents) and the few relaxations Nube code needs. Use it as is,
- * `export { default } from '@arbol-ai/nube/oxlint'`, or extend it with your framework's preset.
- * See docs/guides/lint-and-format.md.
+ * Lint for code built on Nube: Ultracite's core rules, the framework's guardrails (each names the mistake it
+ * prevents) and the few relaxations Nube code needs. Use it as is, `export { default } from
+ * '@arbol-ai/nube/oxlint'`, or extend it with your framework's preset. See docs/guides/lint-and-format.md.
  */
 export default defineConfig({
   extends: [core],

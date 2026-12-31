@@ -1,6 +1,6 @@
 /**
- * `createTestWorkos`: a project whose callers, access and accounts WorkOS keeps, tested as it would test itself, with its own
- * `workosAuth`, `workosPolicy` and `workosLogins` and no network.
+ * `createTestWorkos`: a project whose callers, access and accounts WorkOS keeps, tested as it would test
+ * itself, with its own `workosAuth`, `workosPolicy` and `workosLogins` and no network.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
@@ -94,7 +94,7 @@ const policy = definePolicy({
 /** The project, with the issuer its `nube.config.ts` names and the settings of its `auth.ts`. */
 const applicationOf = (
   settings: (env: Env) => WorkosAuthSettings,
-  { issuer = ISSUER, isPreview = false } = {}
+  { issuer = ISSUER, isPreview = false } = {},
 ) => {
   const base = nube({
     name: 'claims',
@@ -112,7 +112,7 @@ const applicationOf = (
     .mount(
       bindRoute(base, whoAmI, { method: 'GET', path: '/v1/me', name: 'getMe' }),
       bindRoute(base, listClaims, { method: 'GET', path: '/v1/claims', name: 'listClaims' }),
-      bindRoute(base, getProject, { method: 'GET', path: '/v1/projects/{projectId}', name: 'getProject' })
+      bindRoute(base, getProject, { method: 'GET', path: '/v1/projects/{projectId}', name: 'getProject' }),
     )
     .build();
 };
@@ -208,7 +208,7 @@ describe('the callers of createTestWorkos', () => {
       const headers = { authorization: `Bearer ${token}` };
       const response = await handlerOf(app)(
         new Request(`${origin}/api/v1/me`, { headers }),
-        workos.env as never
+        workos.env as never,
       );
       return response.ok ? await response.text() : `${response.status}`;
     };
@@ -219,7 +219,7 @@ describe('the callers of createTestWorkos', () => {
     // What a person allowed names production, whose address this is not.
     expect(await whoCalls(workos.tokens.consent)).toBe('401');
     expect(await callTool(holding({ audience: `${ORIGIN}/mcp` }).tokens.consent, { origin, app })).toBe(
-      '401'
+      '401',
     );
   });
 
@@ -233,7 +233,7 @@ describe('the callers of createTestWorkos', () => {
       applicationOf((env) => ({
         apiKey: env.WORKOS_API_KEY,
         connect: { introspection: { client_GATEWAY: 'secret_GATEWAY' }, clients: ['client_LISTED'] },
-      }))
+      })),
     );
     expect(await call(workos.tokens.consent, '/v1/me', some)).toBe('401 UNAUTHORIZED');
     expect(await call(holding({ clientId: 'client_LISTED' }).tokens.consent, '/v1/me', some)).toMatchObject({
@@ -389,7 +389,7 @@ describe('the access of createTestWorkos', () => {
     const readers = 'user_EVA, user_ANA project-editor, user_LUIS project-viewer Sales';
     const seen = await openProject(ana);
     expect((seen as { readers: string }).readers.split(', ').toSorted()).toEqual(
-      readers.split(', ').toSorted()
+      readers.split(', ').toSorted(),
     );
     expect(seen).toMatchObject({ actions: 'read edit', mayInvite: false });
     expect(await openProject(luis)).toMatchObject({ actions: 'read' });

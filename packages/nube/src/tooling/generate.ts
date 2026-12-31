@@ -1,6 +1,6 @@
 /**
- * `nube gen`: a new file for a route, a tool or a piece of Cloudflare's platform, which runs as it is and is there to
- * fill in. It never overwrites a file.
+ * `nube gen`: a new file for a route, a tool or a piece of Cloudflare's platform, which runs as it is and is
+ * there to fill in. It never overwrites a file.
  */
 import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -69,21 +69,21 @@ const routeSegments = (path: string): string[] => {
     .map((segment) => {
       const parameter =
         /^(?:\{([a-zA-Z][a-zA-Z0-9_]*)\}|[:$]([a-zA-Z][a-zA-Z0-9_]*)|\[([a-zA-Z][a-zA-Z0-9_]*)\])$/.exec(
-          segment
+          segment,
         );
       if (parameter) {
         return `$${parameter[1] ?? parameter[2] ?? parameter[3]}`;
       }
       if (!/^[a-zA-Z0-9_-]+$/.test(segment)) {
         throw new TypeError(
-          `Use letters, digits, _ and - in a fixed segment, and {name} for a parameter: ${segment}`
+          `Use letters, digits, _ and - in a fixed segment, and {name} for a parameter: ${segment}`,
         );
       }
       return segment;
     });
   if (!/^v[1-9][0-9]*$/.test(segments[0] ?? '') || segments.length < 2) {
     throw new TypeError(
-      `An API route lives below its version, such as /v1/tasks: ${path}. For a webhook or another caller without a token of yours, write routes/hooks/lab-results.post.ts yourself, as docs/guides/webhooks.md shows.`
+      `An API route lives below its version, such as /v1/tasks: ${path}. For a webhook or another caller without a token of yours, write routes/hooks/lab-results.post.ts yourself, as docs/guides/webhooks.md shows.`,
     );
   }
   return segments;
@@ -127,7 +127,7 @@ const hasResourceNames = (root: string): boolean => {
 const clientCall = (
   { method, path }: { method: HttpMethod; path: string },
   parameters: readonly string[],
-  byResource: boolean
+  byResource: boolean,
 ): string => {
   const name = routeName(method, path);
   const flat = clientMethod(name, path);
@@ -149,8 +149,8 @@ const checkUnclaimed = (root: string, method: string, path: string): void => {
 };
 
 /**
- * Writes a route, `routes/<path>/index.<method>.ts` for a collection or `routes/<path>.<method>.ts` for one member,
- * and the first time the module of `lib/` its routes share. It is a tool too when `tool` names it.
+ * Writes a route, `routes/<path>/index.<method>.ts` for a collection or `routes/<path>.<method>.ts` for one
+ * member, and the first time the module of `lib/` its routes share. It is a tool too when `tool` names it.
  */
 export const generateRoute = (directory: string, method: string, path: string, tool?: string) => {
   const root = resolve(directory);
@@ -279,7 +279,7 @@ const PIECES = {
       '}',
       '',
       ...jsDoc(
-        `What ${name} does with each message, in a few words. A message that throws is delivered again.`
+        `What ${name} does with each message, in a few words. A message that throws is delivered again.`,
       ),
       `const ${camel}: ExportedHandlerQueueHandler<Env, ${pascal}Message> = (batch) => {`,
       '  for (const message of batch.messages) {',
@@ -304,7 +304,7 @@ const PIECES = {
       '}',
       '',
       ...jsDoc(
-        `What ${name} does, in a few words. Each step is retried until it succeeds, and runs once it has.`
+        `What ${name} does, in a few words. Each step is retried until it succeeds, and runs once it has.`,
       ),
       `export default class ${pascal} extends WorkflowEntrypoint<Env, ${pascal}Params> {`,
       `  override async run(event: Readonly<WorkflowEvent<${pascal}Params>>, step: WorkflowStep) {`,
@@ -327,7 +327,7 @@ const PIECES = {
       "import { DurableObject } from 'cloudflare:workers';",
       '',
       ...jsDoc(
-        `What one ${name} keeps, in a few words: every call to it runs one at a time, beside its own SQLite.`
+        `What one ${name} keeps, in a few words: every call to it runs one at a time, beside its own SQLite.`,
       ),
       `export default class ${pascal} extends DurableObject<Env> {`,
       '  constructor(ctx: DurableObjectState, env: Env) {',
@@ -375,8 +375,8 @@ export const isPieceKind = (kind: string): kind is PieceKind => Object.hasOwn(PI
 const ADDRESS = /^[a-z0-9._+-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
 
 /**
- * Writes the file of one piece of the platform, `crons/<name>.ts` for a cron, which runs as it is: Nube reads the
- * trigger, the export and the binding it needs from the file.
+ * Writes the file of one piece of the platform, `crons/<name>.ts` for a cron, which runs as it is: Nube reads
+ * the trigger, the export and the binding it needs from the file.
  */
 export const generatePiece = (directory: string, kind: PieceKind, name: string, schedule = '0 8 * * *') => {
   if (kind === 'email' ? !ADDRESS.test(name) : !isKebabCase(name)) {

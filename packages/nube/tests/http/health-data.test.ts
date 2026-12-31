@@ -1,6 +1,9 @@
 import { expect, it } from 'bun:test';
 
-/** A service with health data, as an application meets it: one resource, a list, a diagnosis it takes and what a payer answered. */
+/**
+ * A service with health data, as an application meets it: one resource, a list, a diagnosis it takes and what
+ * a payer answered.
+ */
 import { validate } from '@scalar/openapi-parser';
 
 import { createOpenApi, defineErrors, defineHandler, List, ListQuery, nube, sliceList } from '../../src';
@@ -72,7 +75,7 @@ const application = base
         output: Patient,
         handler: ({ input }) => ({ ...ana, id: PatientId.toUuid(input.patientId) }),
       }),
-      { method: 'GET', path: '/v1/patients/{patientId}', name: 'getPatient' }
+      { method: 'GET', path: '/v1/patients/{patientId}', name: 'getPatient' },
     ),
     bindRoute(
       base,
@@ -83,7 +86,7 @@ const application = base
         output: List(Patient),
         handler: () => ({ object: 'list' as const, data: [ana], hasMore: false }),
       }),
-      { method: 'GET', path: '/v1/patients', name: 'listPatients' }
+      { method: 'GET', path: '/v1/patients', name: 'listPatients' },
     ),
     bindRoute(
       base,
@@ -98,7 +101,7 @@ const application = base
           subject: { reference: `Patient/${id}` },
         }),
       }),
-      { method: 'POST', path: '/v1/conditions', name: 'addCondition' }
+      { method: 'POST', path: '/v1/conditions', name: 'addCondition' },
     ),
     bindRoute(
       base,
@@ -109,7 +112,7 @@ const application = base
         output: Affiliation,
         handler: () => ({ ...affiliation, status: 'not_found' as const }),
       }),
-      { method: 'GET', path: '/v1/affiliations/lookup', name: 'lookupAffiliation' }
+      { method: 'GET', path: '/v1/affiliations/lookup', name: 'lookupAffiliation' },
     ),
     bindRoute(
       base,
@@ -120,8 +123,8 @@ const application = base
         output: List(Authorization),
         handler: ({ input }) => sliceList([authorization], input),
       }),
-      { method: 'GET', path: '/v1/authorizations', name: 'listAuthorizations' }
-    )
+      { method: 'GET', path: '/v1/authorizations', name: 'listAuthorizations' },
+    ),
   )
   .build();
 
@@ -134,7 +137,7 @@ const answerOf = async (path: string, diagnosis?: unknown): Promise<[number, unk
       ...(diagnosis ? { method: 'POST', body: JSON.stringify({ diagnosis }) } : {}),
       headers: { 'content-type': 'application/json', authorization: 'Bearer token' },
     }),
-    {}
+    {},
   );
   return [response.status, await response.json()];
 };
@@ -181,6 +184,6 @@ it('publishes them as OpenAPI 3.1 defines it', async () => {
   const { valid, errors } = await validate(structuredClone(document));
   expect({ valid, errors }).toEqual({ valid: true, errors: [] });
   expect(Object.keys((document.components as { schemas: object }).schemas)).toEqual(
-    expect.arrayContaining(['Patient', 'PatientList', 'Diagnosis', 'Affiliation', 'AuthorizationList'])
+    expect.arrayContaining(['Patient', 'PatientList', 'Diagnosis', 'Affiliation', 'AuthorizationList']),
   );
 });

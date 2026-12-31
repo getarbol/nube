@@ -52,23 +52,23 @@ export const compareNames = (a: string, b: string): number => {
 const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
 /**
- * Refuses a schedule Cloudflare would not take, and one that numbers its weekdays: 1 is Sunday there and Monday in most
- * crons, so `0 8 * * 1` would run a day early without a word.
+ * Refuses a schedule Cloudflare would not take, and one that numbers its weekdays: 1 is Sunday there and
+ * Monday in most crons, so `0 8 * * 1` would run a day early without a word.
  */
 export const checkSchedule = (file: string, schedule: string): void => {
   const fields = schedule.trim().split(/\s+/);
   refuse(
     fields.length !== 5 || fields.some((field) => !/^[\w*,/#-]+$/.test(field)),
-    `${file}: write a schedule as five cron fields in UTC, such as '0 8 * * *', not '${schedule}'.`
+    `${file}: write a schedule as five cron fields in UTC, such as '0 8 * * *', not '${schedule}'.`,
   );
   // A step, `*/2`, and an occurrence in the month, `MON#1`, are numbers too, and no weekday.
   const named = (fields[4] ?? '').replaceAll(
     /(?<![\w#/])[0-7]/g,
-    (day) => WEEKDAYS[Number(day) - 1] ?? 'SUN'
+    (day) => WEEKDAYS[Number(day) - 1] ?? 'SUN',
   );
   refuse(
     named !== fields[4],
-    `${file}: name the weekday. Cloudflare counts from 1, Sunday, unlike most crons, so '${schedule}' is '${[...fields.slice(0, 4), named].join(' ')}'.`
+    `${file}: name the weekday. Cloudflare counts from 1, Sunday, unlike most crons, so '${schedule}' is '${[...fields.slice(0, 4), named].join(' ')}'.`,
   );
 };
 
@@ -97,7 +97,7 @@ const isPrivate = (directory: string, name: string): boolean => {
 /** Every source file of a folder and below it, refused when one is a symlink. */
 const sourceFiles = (root: string, directory: string, folder: string): string[] => {
   const entries = readdirSync(folder, { withFileTypes: true }).filter(
-    ({ name }) => !isPrivate(directory, name)
+    ({ name }) => !isPrivate(directory, name),
   );
   const files = entries.flatMap((entry) => {
     const file = join(folder, entry.name);
@@ -112,13 +112,16 @@ const sourceFiles = (root: string, directory: string, folder: string): string[] 
   return files;
 };
 
-/** Refuses a module name no message, queue or mode would ever reach. `shown` is the file, as the project reads it. */
+/**
+ * Refuses a module name no message, queue or mode would ever reach. `shown` is the file, as the project reads
+ * it.
+ */
 const checkModuleName = (directory: string, name: string, shown: string): void => {
   const own = name.slice(name.lastIndexOf('/') + 1);
   // A message reaches the module named after its recipient, or `_default`: any other name never would.
   if (directory === 'email' && own !== '_default' && !RECIPIENT.test(own)) {
     throw new TypeError(
-      `Name an email module after the recipient it handles, such as help@example.com, or _default: ${shown}`
+      `Name an email module after the recipient it handles, such as help@example.com, or _default: ${shown}`,
     );
   }
   // A dot left is a misspelled mode, such as `.development` or `.local`, which would join every mode.
@@ -212,7 +215,7 @@ export const plainPath = (name: string): string => {
   const segments = templateSegments(name);
   if (segments[0]?.startsWith('{')) {
     throw new TypeError(
-      `routes/${name}: a route outside a version starts with a fixed segment, such as routes/webhooks/$provider.post.ts. An API route lives below routes/v1/.`
+      `routes/${name}: a route outside a version starts with a fixed segment, such as routes/webhooks/$provider.post.ts. An API route lives below routes/v1/.`,
     );
   }
   return `/${segments.join('/')}`;
@@ -229,7 +232,7 @@ export const exportedClass = (name: string): string =>
     .join('');
 
 /**
- * The binding `env` holds for a class the Worker exports: `durable-objects/day-schedule.ts` is `DAY_SCHEDULE` and
- * `workflows/process-lab-request.ts` is `PROCESS_LAB_REQUEST`.
+ * The binding `env` holds for a class the Worker exports: `durable-objects/day-schedule.ts` is `DAY_SCHEDULE`
+ * and `workflows/process-lab-request.ts` is `PROCESS_LAB_REQUEST`.
  */
 export const exportBinding = (name: string): string => name.replaceAll('-', '_').toUpperCase();

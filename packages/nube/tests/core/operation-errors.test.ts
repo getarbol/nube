@@ -1,6 +1,7 @@
 /**
  * How a declaration ends a call with an error of its catalog: `throw errors.CODE()`, in a handler, the
- * middleware of a folder or the project's context. Only the declared codes and the standard ones are answered.
+ * middleware of a folder or the project's context. Only the declared codes and the standard ones are
+ * answered.
  */
 import { afterEach, expect, it, vi } from 'bun:test';
 
@@ -58,7 +59,7 @@ afterEach(() => {
 /** The status and body of one call to a route with this handler, middleware and declared codes. */
 const call = async (
   handler: (context: { errors: Thrown }) => unknown,
-  options: { declared?: string[]; middleware?: unknown; context?: unknown } = {}
+  options: { declared?: string[]; middleware?: unknown; context?: unknown } = {},
 ) => {
   const { declared = ['NOTE_NOT_FOUND', 'NOTE_LOCKED'], middleware, context } = options;
   const route = defineHandler({
@@ -76,7 +77,7 @@ const call = async (
         path: '/v1/notes',
         name: 'openNote',
         ...(middleware ? { middleware: [middleware as never] } : {}),
-      })
+      }),
     )
     .build();
   const dispatch = createTestHandler(app, {
@@ -102,7 +103,7 @@ it("lists the fields to correct of an error whose data takes them, and no other 
         ],
       });
     },
-    { declared: ['NOTE_INCOMPLETE'] }
+    { declared: ['NOTE_INCOMPLETE'] },
   );
   expect(incomplete.status).toBe(422);
   expect(incomplete.body).toMatchObject({
@@ -141,7 +142,7 @@ it('sends what an error declares, and nothing of one that declares nothing', asy
     ({ errors }) => {
       throw errors.NOTE_MOVED({ notebook: 'travel' });
     },
-    { declared: ['NOTE_MOVED'] }
+    { declared: ['NOTE_MOVED'] },
   );
   expect(moved).toMatchObject({ status: 409, body: { code: 'NOTE_MOVED', data: { notebook: 'travel' } } });
   const missing = await call(({ errors }) => {
@@ -192,7 +193,7 @@ it('keeps an undeclared error and any other exception out of the answer', async 
     ({ errors }) => {
       throw errors.NOTE_NOT_FOUND();
     },
-    { declared: [] }
+    { declared: [] },
   );
   expect(undeclared).toMatchObject({ status: 500, body: { code: 'INTERNAL_ERROR' } });
   const unexpected = await call(() => {
@@ -217,7 +218,7 @@ it('says in the log what to correct when a call answers what it did not declare,
       ({ errors }) => {
         throw errors.NOTE_NOT_FOUND();
       },
-      { declared: [] }
+      { declared: [] },
     ),
     call(() => ({ opened: 'Ana Ruiz' })),
     call(({ errors }) => {
@@ -267,7 +268,7 @@ it('ends the call from a folder middleware or the context, before the handler ru
     ({ errors }) => {
       throw errors.NOTE_NOT_FOUND();
     },
-    { middleware: passes }
+    { middleware: passes },
   );
   expect(downstream.status).toBe(404);
 });
@@ -276,13 +277,13 @@ it('refuses a middleware and a context that could do nothing', () => {
   const handler = () => undefined as never;
   // @ts-expect-error -- `erors` is misspelled.
   expect(() => defineMiddleware({ erors: ['NOTE_LOCKED'], handler })).toThrow(
-    'defineMiddleware does not take erors. It takes errors, handler.'
+    'defineMiddleware does not take erors. It takes errors, handler.',
   );
   expect(() => defineMiddleware({ errors: ['NOTE_LOCKED'] } as never)).toThrow(
-    'defineMiddleware needs a handler: defineMiddleware({ handler: (context, next) => next({ … }) }).'
+    'defineMiddleware needs a handler: defineMiddleware({ handler: (context, next) => next({ … }) }).',
   );
   expect(() => defineContext({ reader: 'ana' } as never)).toThrow(
-    'defineContext takes the function that prepares each call: defineContext(({ env }) => ({ … })).'
+    'defineContext takes the function that prepares each call: defineContext(({ env }) => ({ … })).',
   );
 });
 
@@ -318,7 +319,7 @@ it('refuses a middleware that hides a failure, and one that does not wait, once 
     () => {
       throw new Error('connection refused');
     },
-    { middleware: hides }
+    { middleware: hides },
   );
   expect(hidden).toMatchObject({ status: 500, body: { code: 'INTERNAL_ERROR' } });
   const done = vi.fn();
@@ -333,7 +334,7 @@ it('refuses a middleware that hides a failure, and one that does not wait, once 
       done();
       return { opened: true };
     },
-    { middleware: hurries }
+    { middleware: hurries },
   );
   expect(hurried).toMatchObject({ status: 500, body: { code: 'INTERNAL_ERROR' } });
   expect(done).toHaveBeenCalledOnce();
@@ -354,7 +355,7 @@ it('documents an error that integrations share only where a contract lists it', 
   const app = base
     .mount(
       bindRoute(base, route(['CONNECTION_NOT_FOUND']), at('listed')),
-      bindRoute(base, route(), at('unlisted'))
+      bindRoute(base, route(), at('unlisted')),
     )
     .build();
   const pages: Record<string, unknown> = operationDocs(app, '');

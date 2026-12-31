@@ -1,6 +1,6 @@
 /**
- * The roles WorkOS holds, each of a person's membership or of a group on one resource, changed so that the one a project
- * says is left in place of the others it declares.
+ * The roles WorkOS holds, each of a person's membership or of a group on one resource, changed so that the
+ * one a project says is left in place of the others it declares.
  */
 import type { AccessGrant, AccessPerson } from '../core/execution/policy-provider';
 import { isRecord, ProjectError } from '../core/internal/checks';
@@ -14,7 +14,10 @@ export type NamedResource =
 /** A role as WorkOS lists it: whose it is, on what, and whether a group of theirs gives it. */
 type Assignment = Readonly<Record<string, unknown>>;
 
-/** The roles of one membership on one resource, those that a group gives it too. `path` is where WorkOS keeps all it has. */
+/**
+ * The roles of one membership on one resource, those that a group gives it too. `path` is where WorkOS keeps
+ * all it has.
+ */
 export const rolesOn = async (ask: AskWorkos, path: string, named: NamedResource): Promise<Assignment[]> => {
   const assignments = await everyRecord(ask, path, { filters: { ...named } });
   return assignments.filter(
@@ -23,7 +26,7 @@ export const rolesOn = async (ask: AskWorkos, path: string, named: NamedResource
       ('resource_id' in named
         ? resource.id === named.resource_id
         : resource.resource_type_slug === named.resource_type_slug &&
-          resource.external_id === named.resource_external_id)
+          resource.external_id === named.resource_external_id),
   );
 };
 
@@ -31,18 +34,18 @@ export const rolesOn = async (ask: AskWorkos, path: string, named: NamedResource
 const onlyOfGroups = (assignments: readonly Assignment[], roles: readonly string[]): string[] =>
   roles.filter((slug) => {
     const sources = assignments.flatMap(({ role, source }) =>
-      isRecord(role) && role.slug === slug && isRecord(source) ? [source.type] : []
+      isRecord(role) && role.slug === slug && isRecord(source) ? [source.type] : [],
     );
     return sources.length > 0 && sources.every((type) => type === 'group');
   });
 
 /**
- * The one of `roles` each membership has on a resource, of all that were given there. One given to the person comes before
- * one of a group of theirs, since it is the one a project changes.
+ * The one of `roles` each membership has on a resource, of all that were given there. One given to the person
+ * comes before one of a group of theirs, since it is the one a project changes.
  */
 export const roleByMembership = (
   assignments: readonly Readonly<Record<string, unknown>>[],
-  roles: readonly string[]
+  roles: readonly string[],
 ): ReadonlyMap<unknown, Pick<AccessPerson, 'role' | 'group'>> => {
   const given = new Map<unknown, Pick<AccessPerson, 'role' | 'group'>>();
   for (const { organization_membership_id: membership, role, source } of assignments) {
@@ -59,14 +62,14 @@ export const roleByMembership = (
 };
 
 /**
- * Leaves someone with `role` alone of the `roles` a project declares, or with none when it is left out, on one
- * resource and in one change.
+ * Leaves someone with `role` alone of the `roles` a project declares, or with none when it is left out, on
+ * one resource and in one change.
  */
 export const setRole = async (
   ask: AskWorkos,
   path: string,
   { subject, resource, roles }: Omit<AccessGrant, 'role'>,
-  role?: string
+  role?: string,
 ): Promise<void> => {
   const named = { resource_type_slug: resource.type, resource_external_id: resource.id };
   const entryOf = (slug: string) => ({ role_slug: slug, ...named });
@@ -83,7 +86,7 @@ export const setRole = async (
     });
     if (!changed) {
       throw new ProjectError(
-        `WorkOS does not know this ${resource.type}, or a role policy.ts declares for it: register the ${resource.type} before granting it, and create its roles in the WorkOS Dashboard.`
+        `WorkOS does not know this ${resource.type}, or a role policy.ts declares for it: register the ${resource.type} before granting it, and create its roles in the WorkOS Dashboard.`,
       );
     }
   };

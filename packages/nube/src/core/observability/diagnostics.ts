@@ -1,6 +1,6 @@
 /**
- * What may be said of an error outside the code that threw it: its class, where it was thrown and a message that names
- * only code. Any other message may hold a record, so it is withheld.
+ * What may be said of an error outside the code that threw it: its class, where it was thrown and a message
+ * that names only code. Any other message may hold a record, so it is withheld.
  */
 import { ProjectError } from '../internal/checks';
 
@@ -72,7 +72,10 @@ export const safeErrorName = (error: unknown, known: readonly string[] = []): st
 
 /** An identifier or a property of one, as the engine's messages quote it. */
 const CODE = String.raw`[\w$.]{1,80}`;
-/** The engine's messages that name only code: what was read, called or used too early, and where it was missing. */
+/**
+ * The engine's messages that name only code: what was read, called or used too early, and where it was
+ * missing.
+ */
 const ENGINE_MESSAGES = [
   String.raw`Cannot (?:read|set) properties of (?:undefined|null) \((?:reading|setting) '${CODE}'\)`,
   String.raw`Cannot destructure property '${CODE}' of '${CODE}' as it is (?:undefined|null)\.`,
@@ -83,7 +86,10 @@ const ENGINE_MESSAGES = [
   String.raw`Invalid time value`,
 ].map((message) => new RegExp(`^${message}$`));
 
-/** The error's message when it names only code, as a `ProjectError`'s and the engine's own do; undefined for any other. */
+/**
+ * The error's message when it names only code, as a `ProjectError`'s and the engine's own do; undefined for
+ * any other.
+ */
 const codeMessage = (error: unknown): string | undefined => {
   if (error instanceof ProjectError) {
     return error.logged;
@@ -117,8 +123,8 @@ const stackFrames = (error: Error, limit: number): string[] => {
 };
 
 /**
- * An error to log in place of the one thrown: the same class and stack, and its message only when it names nothing but
- * code. `context` says where it was caught, in constant words.
+ * An error to log in place of the one thrown: the same class and stack, and its message only when it names
+ * nothing but code. `context` says where it was caught, in constant words.
  */
 export const reportableError = (error: unknown, context: string): Error => {
   if (error === undefined) {
@@ -147,7 +153,7 @@ export const describeError = (
   /** What was caught. */
   error: unknown,
   /** Names of errors of yours that do not end in `Error`, which are safe to log: any other is `UnknownError`. */
-  known: readonly string[] = []
+  known: readonly string[] = [],
 ): ErrorDescription => {
   if (!(error instanceof Error)) {
     const nonError: ErrorDescription = { name: 'NonError' };

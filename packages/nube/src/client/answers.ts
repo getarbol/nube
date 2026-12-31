@@ -1,15 +1,18 @@
 /**
- * What a route answers a page by what its `expand` asks: a related resource whole, or its id. The service answers either,
- * and here the compiler knows which, so no page has to look.
+ * What a route answers a page by what its `expand` asks: a related resource whole, or its id. The service
+ * answers either, and here the compiler knows which, so no page has to look.
  */
 /** What the contract says of a field `Expand` made: its paths. */
 export type ExpandRule<Path extends string> = Readonly<Record<'x-expand', Readonly<Record<Path, unknown>>>>;
-/** What a page asks to expand. A `false` asks for nothing, so `can(…) && 'author'` leaves out what a person may not read. */
+/**
+ * What a page asks to expand. A `false` asks for nothing, so `can(…) && 'author'` leaves out what a person
+ * may not read.
+ */
 export type Expanding<Path extends string> = readonly (Path | false)[];
 
 /**
- * What a route answers when a page expands `X`: a related resource whole when it asks for it, its id when it does not, and
- * either when only the running page knows, as with `can(…) && 'author'`.
+ * What a route answers when a page expands `X`: a related resource whole when it asks for it, its id when it
+ * does not, and either when only the running page knows, as with `can(…) && 'author'`.
  */
 export type Answer<O, Path extends string, X> = Expanded<
   O,
@@ -40,7 +43,10 @@ type Expanded<T, Whole extends string, Id extends string> = T extends readonly (
     : T;
 /** An intersection as one object, as an editor shows it. */
 type Flat<T> = { [K in keyof T]: T[K] };
-/** The fields that are there because the page asked for them, such as `totalCount`. A relation may still be of nobody. */
+/**
+ * The fields that are there because the page asked for them, such as `totalCount`. A relation may still be of
+ * nobody.
+ */
 type Added<T, Whole> = {
   [K in keyof T]-?: K extends Whole ? (IsRelation<T[K]> extends true ? never : K) : never;
 }[keyof T];

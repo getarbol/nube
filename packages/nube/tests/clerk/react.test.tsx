@@ -101,9 +101,9 @@ const show = async () => {
       createRoot(place).render(
         <Authenticated>
           <Page />
-        </Authenticated>
-      )
-    )
+        </Authenticated>,
+      ),
+    ),
   );
 };
 const click = () => act(() => Promise.resolve(document.querySelector('button')?.click()));
@@ -174,7 +174,7 @@ describe('clerkSession', () => {
       await show();
       expect(location.href).toBe(`${location.origin}/`);
       expect(document.body.textContent).toBe('user_ana of org_Acme');
-    }
+    },
   );
 
   it('reads the address after Clerk has taken its own from it', async () => {

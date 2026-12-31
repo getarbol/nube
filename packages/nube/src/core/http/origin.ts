@@ -1,6 +1,6 @@
 /**
- * The public origin of a request, which discovery, OpenAPI, MCP and token audiences name. Only the request says
- * whether it reached the custom domain, workers.dev or a Preview.
+ * The public origin of a request, which discovery, OpenAPI, MCP and token audiences name. Only the request
+ * says whether it reached the custom domain, workers.dev or a Preview.
  */
 
 /** The hosts a development server answers over plain HTTP, such as `vp dev` at `http://localhost:5173`. */
@@ -15,8 +15,8 @@ export const requestOrigin = (url: URL): string => {
 };
 
 /**
- * The origin a Worker names: its configured one, else the one the request reached. A deployed Worker keeps its own,
- * since the caller of a Service Binding writes the URL it sends.
+ * The origin a Worker names: its configured one, else the one the request reached. A deployed Worker keeps
+ * its own, since the caller of a Service Binding writes the URL it sends.
  */
 export const publicOrigin = (url: URL, pinned: string | undefined): string => {
   if (pinned !== undefined) {

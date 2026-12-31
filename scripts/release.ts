@@ -1,11 +1,11 @@
 /**
- * Plan a release only after its changelog entry is ready: `hasNotes` says so, and `missing` is what npm does not have yet.
- * Registry errors never authorize a publish.
+ * Plan a release only after its changelog entry is ready: `hasNotes` says so, and `missing` is what npm does
+ * not have yet. Registry errors never authorize a publish.
  */
 export const releasePlan = async <T extends { name: string; version: string }>(
   packages: readonly T[],
   changelog: string,
-  lookup: (url: string) => Promise<Response> = fetch
+  lookup: (url: string) => Promise<Response> = fetch,
 ) => {
   const version = packages[0]?.version;
   if (!version || packages.some((pkg) => pkg.version !== version)) {

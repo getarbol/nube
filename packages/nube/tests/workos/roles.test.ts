@@ -1,6 +1,6 @@
 /**
- * `nube roles --workos` against a stand-in for WorkOS's authorization API, which answers as its reference says: what an
- * environment lacks of `auth.ts`, what creates it, and what is never touched.
+ * `nube roles --workos` against a stand-in for WorkOS's authorization API, which answers as its reference
+ * says: what an environment lacks of `auth.ts`, what creates it, and what is never touched.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
@@ -25,7 +25,10 @@ let permissions: { slug: string; name: string }[];
 let roles: { slug: string; name: string; permissions: string[] }[];
 let written: string[];
 
-/** Answers one request as an environment does: a role takes only permissions that exist, and lists come in pages. */
+/**
+ * Answers one request as an environment does: a role takes only permissions that exist, and lists come in
+ * pages.
+ */
 const answer = async (request: Request): Promise<Response> => {
   const { pathname, searchParams } = new URL(request.url);
   expect(request.headers.get('authorization')).toBe('Bearer sk_test_synthetic');
@@ -81,7 +84,7 @@ describe('nube roles --workos', () => {
         '+ role editor',
         `    + ${READ_NOTES}`,
         `    + ${WRITE_NOTES}`,
-      ].join('\n')
+      ].join('\n'),
     );
     expect(isCurrent(changes)).toBe(false);
     expect(written).toEqual([]);
@@ -106,11 +109,11 @@ describe('nube roles --workos', () => {
     permissions.push(
       { slug: READ_NOTES, name: '' },
       { slug: WRITE_NOTES, name: '' },
-      { slug: old, name: '' }
+      { slug: old, name: '' },
     );
     roles.push(
       { slug: 'viewer', name: '', permissions: [READ_LAB_RESULTS, READ_NOTES, WRITE_NOTES] },
-      { slug: 'editor', name: '', permissions: [WRITE_NOTES, READ_NOTES] }
+      { slug: 'editor', name: '', permissions: [WRITE_NOTES, READ_NOTES] },
     );
     const changes = await compareWorkos(ask(), declared);
     expect(changesText(changes)).toBe(
@@ -118,7 +121,7 @@ describe('nube roles --workos', () => {
         '~ role viewer',
         `    - ${WRITE_NOTES}`,
         `  ${old} is there and not in auth.ts: delete it in the Dashboard if nobody holds it.`,
-      ].join('\n')
+      ].join('\n'),
     );
     await pushWorkos(ask(), changes);
     expect(written).toEqual([
@@ -142,7 +145,7 @@ describe('nube roles --workos', () => {
   it('refuses a scope longer than WorkOS takes before it asks', async () => {
     const long = `notebook:${'a'.repeat(40)}:read`;
     await expect(compareWorkos(ask(), { ...declared, scopes: [long] })).rejects.toThrow(
-      'WorkOS takes 48 characters'
+      'WorkOS takes 48 characters',
     );
   });
 });

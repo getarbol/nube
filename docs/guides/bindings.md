@@ -168,14 +168,14 @@ const listKeys = async (store: KVNamespace, prefix: string, cursor?: string): Pr
 export const listNotes = async (
   store: KVNamespace,
   organizationId: string,
-  query: ListQuery<string>
+  query: ListQuery<string>,
 ): Promise<List<Note>> => {
   const prefix = keyPrefix(organizationId);
   const keys = await listKeys(store, prefix);
   // sliceList orders by id and cuts the page the query asks for.
   const page = sliceList(
     keys.map((key) => ({ id: key.slice(prefix.length), key })),
-    query
+    query,
   );
   const notes = await Promise.all(page.data.map(({ key }) => store.get<Note>(key, 'json')));
   // A note deleted since its key was listed reads as null.
@@ -253,7 +253,7 @@ import { createFetch } from '@arbol-ai/nube/fetch';
 
 export const readAffiliation = async (
   env: Env,
-  document: { documentType: string; documentNumber: string }
+  document: { documentType: string; documentNumber: string },
 ) => {
   const callPayer = createFetch({
     origin: 'https://payer.example.com/api/v1',

@@ -1,6 +1,6 @@
 /**
- * How a call is seen: its span, how it ended and its line under `vp dev`. What is said of one is a constant name, an
- * id or a code, never a path, an input or an output.
+ * How a call is seen: its span, how it ended and its line under `vp dev`. What is said of one is a constant
+ * name, an id or a code, never a path, an input or an output.
  */
 import type { ErrorCatalog, Failure } from '../errors/errors';
 import type { Result } from '../errors/result';
@@ -23,8 +23,8 @@ export interface ObservedCall {
 }
 
 /**
- * How a call ended: a failure by its code, or by the status alone when the answer is no problem of Nube's. `reason` is why
- * a credential was refused, which its caller never learns.
+ * How a call ended: a failure by its code, or by the status alone when the answer is no problem of Nube's.
+ * `reason` is why a credential was refused, which its caller never learns.
  */
 export type CallOutcome =
   | { ok: true }
@@ -49,7 +49,10 @@ const attributesOf = (service: string, call: ObservedCall): SpanAttributes => ({
   'request.id': call.requestId,
 });
 
-/** Says on the active span how its call ended. A failure of the server's own marks it as an error; a refusal does not. */
+/**
+ * Says on the active span how its call ended. A failure of the server's own marks it as an error; a refusal
+ * does not.
+ */
 const annotateOutcome = (outcome: CallOutcome): void => {
   if (outcome.ok) {
     annotateSpan({ attributes: { 'nube.outcome': 'success' } });
@@ -66,7 +69,7 @@ const annotateOutcome = (outcome: CallOutcome): void => {
 const failedWith = ({ status, code, reason }: Exclude<CallOutcome, { ok: true }>): string =>
   [status, code, reason && `(${reason})`].filter(Boolean).join(' ');
 
-/** Under `vp dev`, a call's line: `POST /api/v1/notes  ok  12 ms`, `tools/call get_note  404 NOT_FOUND  3 ms`. */
+/** Under `vp dev`, a call's line: `POST /api/v1/notes ok 12 ms`, `tools/call get_note 404 NOT_FOUND 3 ms`. */
 const showEnded = (name: string, outcome: CallOutcome, startedAt: number): void => {
   showFinished(name, outcome.ok ? 'ok' : failedWith(outcome), startedAt);
 };
@@ -76,7 +79,7 @@ export const observeCall = async <Answer>(
   service: string,
   call: ObservedCall & { name: string },
   work: () => Promise<Answer>,
-  outcome: (answer: Answer) => CallOutcome
+  outcome: (answer: Answer) => CallOutcome,
 ): Promise<Answer> => {
   const startedAt = performance.now();
   const observed = async () => {
@@ -97,7 +100,7 @@ export interface ObservedRequest {
   carry: <Answer>(
     call: { name: string; operation: string },
     work: () => Promise<Answer>,
-    outcome: (answer: Answer) => CallOutcome
+    outcome: (answer: Answer) => CallOutcome,
   ) => Promise<Answer>;
   /** Says how it ended. */
   end: (outcome: CallOutcome) => void;
@@ -105,10 +108,13 @@ export interface ObservedRequest {
   answered: (response: Response) => void;
 }
 
-/** Observes a request from its arrival. `requested` is its method and path, which only its line under `vp dev` shows. */
+/**
+ * Observes a request from its arrival. `requested` is its method and path, which only its line under `vp dev`
+ * shows.
+ */
 export const observeRequest = (
   service: string,
-  { requestId, requested, startedAt }: { requestId: string; requested: string; startedAt: number }
+  { requestId, requested, startedAt }: { requestId: string; requested: string; startedAt: number },
 ): ObservedRequest => {
   let known: ObservedCall = { surface: 'http', requestId };
   let ended: CallOutcome | undefined;

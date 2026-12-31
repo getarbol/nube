@@ -46,7 +46,7 @@ export interface CallerAnswers {
 /** The answers about a caller, asked of `features.ts` and `policy.ts` on the first question. */
 export const callerAnswers = <E, C, O extends Record<string, OperationShape>>(
   manifest: AppManifest<E, C, O>,
-  caller: AskingCaller<E>
+  caller: AskingCaller<E>,
 ): CallerAnswers => {
   const features = featureAccess(manifest.features, caller);
   const access = accessOf(manifest.policy, caller);
@@ -67,8 +67,8 @@ export interface ExecutionCall {
   /** Where the handler sends events, for a caller that asked for them: `Invocation.events`. */
   readonly events?: EventSink;
   /**
-   * What the request's caller has, which the transport creates once per request so every call and listing of it
-   * shares one answer. Execution creates its own when none is given.
+   * What the request's caller has, which the transport creates once per request so every call and listing of
+   * it shares one answer. Execution creates its own when none is given.
    */
   readonly answers?: CallerAnswers;
   /** Set once the input is admitted: what its schema checked, and the decoded value the handler receives. */
@@ -96,7 +96,10 @@ export interface Execution<E, C, O extends Record<string, OperationShape>> {
 /** What an operation's handler answers, before execution checks it. */
 type Answer = Result<unknown, Failure>;
 
-/** Whether the caller may run the operation: its actor kind, its scopes and, with conditional scopes, an authority. */
+/**
+ * Whether the caller may run the operation: its actor kind, its scopes and, with conditional scopes, an
+ * authority.
+ */
 const mayRun = ({
   operation,
   principal,
@@ -117,17 +120,18 @@ const mayRun = ({
 /** The scopes the caller does not hold for what its input asks to expand. */
 const scopesToExpand = (
   { operation, authority }: { operation: OperationShape; authority?: InvocationAuthority | undefined },
-  input: unknown
+  input: unknown,
 ): string[] =>
   askedScopes(operation.input, input).filter((scope) => !matchesScopes([scope], authority?.scopes ?? []));
 
 /**
- * The input a call runs with, or why it may not run: a missing feature, a refused input, a related object the caller may
- * not read, a resource out of reach or no units left. An owner codec that fails is the server's error.
+ * The input a call runs with, or why it may not run: a missing feature, a refused input, a related object the
+ * caller may not read, a resource out of reach or no units left. An owner codec that fails is the server's
+ * error.
  */
 const admitCall = async <E, C, O extends Record<string, OperationShape>>(
   execution: Execution<E, C, O>,
-  { features, access }: CallerAnswers
+  { features, access }: CallerAnswers,
 ): Promise<Answer> => {
   const { manifest, operation, call } = execution;
   // Asked before the input is read; `resolve` runs only for an operation that requires a feature.
@@ -175,7 +179,7 @@ const trustedAuthority = (authority: InvocationAuthority | undefined): Invocatio
 const invocationOf = <E, C, O extends Record<string, OperationShape>>(
   execution: Execution<E, C, O>,
   { features, access }: CallerAnswers,
-  input: unknown
+  input: unknown,
 ) => {
   const { manifest, operation, env, principal, background, body, call } = execution;
   const authority = trustedAuthority(execution.authority);
@@ -209,19 +213,19 @@ interface Called {
 }
 
 /**
- * A failure the call may answer: one of the catalog and, when the operation declares its failures, a declared or
- * standard one.
+ * A failure the call may answer: one of the catalog and, when the operation declares its failures, a declared
+ * or standard one.
  */
 const declaredFailure = (errors: ErrorCatalog, { name, operation }: Called, answered: Failure): Failure => {
   const failure = errors.validate(answered);
   const { code } = failure;
   refuseMistake(
     ADMISSION_CODES.has(code) || (BODY_CODES.has(code) && operation.http?.body !== 'bytes'),
-    `Operation "${name}" answered ${code}, which only Nube answers, before an operation runs. Answer an error of errors.ts.`
+    `Operation "${name}" answered ${code}, which only Nube answers, before an operation runs. Answer an error of errors.ts.`,
   );
   refuseMistake(
     operation.errors && !STANDARD_CODES.has(code) && !operation.errors.includes(code),
-    `Operation "${name}" answered ${code}, which its errors do not list. Write errors: ['${code}'], beside the others it answers.`
+    `Operation "${name}" answered ${code}, which its errors do not list. Write errors: ['${code}'], beside the others it answers.`,
   );
   return failure;
 };
@@ -230,7 +234,7 @@ const declaredFailure = (errors: ErrorCatalog, { name, operation }: Called, answ
 const runChain = async (
   chain: readonly ((context: never, next: () => Promise<Answer>) => Promise<Answer>)[],
   context: unknown,
-  handler: () => Promise<Answer>
+  handler: () => Promise<Answer>,
 ): Promise<Answer> => {
   let latest = -1;
   const runFrom = async (index: number): Promise<Answer> => {
@@ -253,7 +257,7 @@ const checkAnswer = (name: string, answer: Answer): void => {
       !Object.hasOwn(answer, 'ok') ||
       Object.keys(answer).length !== 2 ||
       !Object.hasOwn(answer, answer.ok ? 'value' : 'error'),
-    `Operation "${name}" answered neither ok(value) nor err(failure).`
+    `Operation "${name}" answered neither ok(value) nor err(failure).`,
   );
 };
 
@@ -268,7 +272,7 @@ const checkOutput = ({ name, operation }: Called, output: unknown, maxOutputByte
   const { byteLength } = new TextEncoder().encode(JSON.stringify(output));
   refuseMistake(
     byteLength > maxOutputBytes,
-    `Operation "${name}" answered ${byteLength} bytes, over its limit of ${maxOutputBytes}. Answer a page of it, or raise its maxOutputBytes.`
+    `Operation "${name}" answered ${byteLength} bytes, over its limit of ${maxOutputBytes}. Answer a page of it, or raise its maxOutputBytes.`,
   );
 };
 
@@ -285,7 +289,7 @@ const withUrl = (schema: OperationShape['output'], output: unknown, path: string
 const runOperation = async <E, C, O extends Record<string, OperationShape>>(
   execution: Execution<E, C, O>,
   answers: CallerAnswers,
-  admitted: unknown
+  admitted: unknown,
 ): Promise<Answer> => {
   const { manifest, operation, call } = execution;
   const { access, refuseUnawaited } = awaitedAccess(answers.access);
@@ -304,7 +308,7 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
   }
   const chain = operation.pipeline?.middleware ?? manifest.middleware ?? [];
   const answer = await runChain(chain, context.value, () =>
-    (operation.execute as (context: C, input: unknown) => Promise<Answer>)(context.value as C, input)
+    (operation.execute as (context: C, input: unknown) => Promise<Answer>)(context.value as C, input),
   );
   checkAnswer(called.name, answer);
   if (!answer.ok) {
@@ -317,12 +321,12 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
 };
 
 /**
- * The path every call takes: scopes, features, input, access and meter, then the context, the middleware and the
- * handler, then the check of the answer. It never throws: an unexpected error is `INTERNAL_ERROR`, and the log
- * explains it.
+ * The path every call takes: scopes, features, input, access and meter, then the context, the middleware and
+ * the handler, then the check of the answer. It never throws: an unexpected error is `INTERNAL_ERROR`, and
+ * the log explains it.
  */
 export const executeOperation = async <E, C, O extends Record<string, OperationShape>>(
-  execution: Execution<E, C, O>
+  execution: Execution<E, C, O>,
 ): Promise<Answer> => {
   const { manifest, env, principal, authority, call } = execution;
   if (!takesCredential(execution.operation, authority)) {

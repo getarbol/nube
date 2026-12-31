@@ -6,14 +6,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * The `bunfig.toml` a new project receives: `bun lint` takes it as it is, refuses what the lint guide says, and this
- * repository keeps the same rules.
+ * The `bunfig.toml` a new project receives: `bun lint` takes it as it is, refuses what the lint guide says,
+ * and this repository keeps the same rules.
  */
 
 const PLUGIN = '@arbol-ai/nube/lint-plugin';
 const starter = readFileSync(
   new URL('../../templates/project/bunfig.toml.template', import.meta.url),
-  'utf-8'
+  'utf-8',
 );
 const plugin = fileURLToPath(new URL('../../config/lint-plugin.js', import.meta.url));
 
@@ -23,7 +23,7 @@ writeFileSync(join(root, 'bunfig.toml'), starter.replace(PLUGIN, plugin));
 // With Vite+ among its dependencies, as every project has it, Bun would take the defaults of oxlint.
 writeFileSync(
   join(root, 'package.json'),
-  '{ "type": "module", "devDependencies": { "vite-plus": "1.12.0" } }'
+  '{ "type": "module", "devDependencies": { "vite-plus": "1.12.0" } }',
 );
 
 /** The format and the lint that a `bunfig.toml` states, which Bun imports as a module. */

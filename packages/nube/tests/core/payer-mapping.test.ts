@@ -1,6 +1,9 @@
 import { describe, expect, expectTypeOf, it } from 'bun:test';
 
-/** What each payer shows, by its own titles and words, read into the same answer. Every person and number is invented. */
+/**
+ * What each payer shows, by its own titles and words, read into the same answer. Every person and number is
+ * invented.
+ */
 import { Value } from 'typebox/value';
 
 import { folded, sharedWords } from '../../src/core/schemas/payer-codes';
@@ -139,7 +142,7 @@ describe('the sheet of an EPS', () => {
         'Tipo de documento': 'ME',
         Sexo: 'X',
       },
-      own
+      own,
     );
     expect(answer.customFields).toStrictEqual({
       'Zona de atención': 'Urbana',
@@ -175,7 +178,7 @@ describe('the sheet of an EPS', () => {
     });
     const answer = table.read(
       { Estado: 'VIGENTE', Familia: '7' },
-      { ...own, details: { otherPlans: ['B'] } }
+      { ...own, details: { otherPlans: ['B'] } },
     );
     expect(answer.details).toStrictEqual({ family: '7', otherPlans: ['B'] });
     expect(Value.Errors(table.schema, sent(answer))).toStrictEqual([]);
@@ -240,8 +243,8 @@ const statusesOf = (answer: typeof Affiliation | typeof Authorization, words: st
       ? payerMapping(Affiliation, { status: 'Estado' }).read({ Estado: word }, own).status
       : payerMapping(Authorization, { status: 'Estado' }).read(
           { Estado: word },
-          { ...own, id: '1', services: [] }
-        ).status
+          { ...own, id: '1', services: [] },
+        ).status,
   );
 
 describe('the words of payers', () => {
@@ -318,7 +321,7 @@ describe('the words of payers', () => {
       },
     });
     expect(
-      ['no afiliado', 'VIGENTE', 'ACTIVO'].map((Estado) => table.read({ Estado }, own).status)
+      ['no afiliado', 'VIGENTE', 'ACTIVO'].map((Estado) => table.read({ Estado }, own).status),
     ).toStrictEqual(['not_found', 'job_protected', 'active']);
     expect(JSON.stringify(table.schema)).toContain('VIGENTE lasts for a month after the job.');
   });
@@ -345,7 +348,7 @@ describe('the words of payers', () => {
     };
     const documentOf = (Tipo: string) => sent(table.read({ Tipo }, {}));
     expect(Object.keys(types).map(documentOf)).toStrictEqual(
-      Object.values(types).map((documentType) => ({ documentType }))
+      Object.values(types).map((documentType) => ({ documentType })),
     );
     expect(documentOf('CÓDIGO')).toStrictEqual({ documentType: 'custom', payerDocumentType: 'CÓDIGO' });
     expect(table.read({ Número: '1eg4-te5-mk73' }, {}).documentNumber).toBe('1EG4TE5MK73');
@@ -382,7 +385,7 @@ describe('an authorization with its services', () => {
     ];
     const answer = authorization.read(
       { Número: '158203344', Estado: 'TRAMITADO', Fecha: '2026/12/20', Copago: '4500' },
-      { ...own, services: rows.map((row) => service.read(row, {})) }
+      { ...own, services: rows.map((row) => service.read(row, {})) },
     );
     expect(sent(answer)).toStrictEqual({
       id: '158203344',
@@ -430,7 +433,7 @@ describe('an authorization with its services', () => {
     expect(services.required).toContain('services');
     const answer = table.read(
       { Número: '7', Servicio: 'Not of a service: a title of the authorization' },
-      { ...own, status: 'issued', services: [row.read({ Servicio: 'Consulta', Sala: 'Norte' }, {})] }
+      { ...own, status: 'issued', services: [row.read({ Servicio: 'Consulta', Sala: 'Norte' }, {})] },
     );
     expect(answer.services).toStrictEqual([{ serviceName: 'Consulta', details: { ward: 'Norte' } }]);
     expect(Object.keys(answer.customFields ?? {})).toStrictEqual(['Servicio']);
@@ -440,7 +443,7 @@ describe('an authorization with its services', () => {
     // A table with nothing of its own leaves the schema every payer shares.
     const plain = payerMapping(AuthorizedService, { serviceName: 'Servicio' });
     expect(payerMapping(Authorization, { id: 'Número', services: plain }).schema).toBe<unknown>(
-      Authorization
+      Authorization,
     );
     // @ts-expect-error The service still gives the services.
     table.read({ Número: '7' }, { ...own, status: 'issued' });
@@ -451,7 +454,7 @@ describe('an authorization with its services', () => {
     // @ts-expect-error A table with no status asks the service for one.
     table.read({ Número: '1' }, { ...own, services: [] });
     expect(table.read({ Número: '1' }, { ...own, status: 'not_reported', services: [] }).status).toBe(
-      'not_reported'
+      'not_reported',
     );
   });
 });
@@ -534,7 +537,7 @@ describe('a day', () => {
     expect(String(readBogota('20/12/2026, 2:30:05 p. m.'))).toBe('2026-12-20T19:30:05Z');
     expect(String(readBogota('20/12/2026 12:05 AM'))).toBe('2026-12-20T05:05:00Z');
     expect(String(readTimestamp('MM/DD/YYYY', 'America/New_York')('07/04/2026 09:00'))).toBe(
-      '2026-07-04T13:00:00Z'
+      '2026-07-04T13:00:00Z',
     );
     for (const text of ['20/12/2026', '20/12/2026 24:00', '20/12/2026 13:00 pm', '31/02/2026 10:00', '']) {
       expect(readBogota(text)).toBeUndefined();

@@ -1,6 +1,6 @@
 /**
- * The named components of an OpenAPI document. Each name says what it holds, `CreateNoteBody` or `NoteNotFoundError`,
- * since an SDK generator names its types by them.
+ * The named components of an OpenAPI document. Each name says what it holds, `CreateNoteBody` or
+ * `NoteNotFoundError`, since an SDK generator names its types by them.
  */
 import { canonical } from '../schemas/bundle';
 
@@ -9,7 +9,10 @@ export interface SchemaReference {
   $ref: string;
 }
 
-/** A camelCase name or an uppercase code in PascalCase: `createNote` is `CreateNote`, `NOTE_NOT_FOUND` `NoteNotFound`. */
+/**
+ * A camelCase name or an uppercase code in PascalCase: `createNote` is `CreateNote`, `NOTE_NOT_FOUND`
+ * `NoteNotFound`.
+ */
 export const pascalCase = (name: string): string => {
   const words = /^[A-Z0-9_]+$/.test(name) ? name.toLowerCase().split('_') : [name];
   const pascal = words

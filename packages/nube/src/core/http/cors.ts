@@ -1,7 +1,10 @@
 /** A serializable policy shared by the Vite project and a hand-built handler. */
 export type CorsOptions = (
   | {
-      /** The web apps whose pages may read an answer, each exactly as the browser sends it: `https://app.example.com`. */
+      /**
+       * The web apps whose pages may read an answer, each exactly as the browser sends it:
+       * `https://app.example.com`.
+       */
       origin: readonly string[];
       /**
        * Whether a page may send its cookies. An access token in `Authorization` needs none.

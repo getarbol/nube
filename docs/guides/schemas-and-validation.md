@@ -26,7 +26,7 @@ export const Note = t.Object(
     title: NoteColumns.properties.title,
     body: NoteColumns.properties.body,
   },
-  { $id: 'Note' }
+  { $id: 'Note' },
 );
 export const CreateNote = t.Pick(Note, ['title', 'body']);
 export const UpdateNote = t.Partial(CreateNote);
@@ -273,7 +273,7 @@ export const ThreadMessage = t.Object(
     ...Message.properties,
     deliveryStatus: t.Enum(['sent', 'delivered', 'read', 'failed'], { description: 'How far it got.' }),
   },
-  { $id: 'ThreadMessage' }
+  { $id: 'ThreadMessage' },
 );
 export const input = ListQuery(MessageId, { conversationId: ConversationId.schema });
 export const output = List(ThreadMessage);
@@ -300,7 +300,7 @@ compiler says so. Days compare as they are written; for anything else, read them
 const Stay = t.Refine(
   t.Object({ from: Day, to: Day }),
   ({ from, to }) => from <= to && Temporal.PlainDate.from(from).until(to).days <= 30,
-  () => 'must end within 30 days of its start'
+  () => 'must end within 30 days of its start',
 );
 ```
 

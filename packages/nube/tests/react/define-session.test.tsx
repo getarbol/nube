@@ -36,8 +36,8 @@ const show = async ({ Authenticated }: DefinedSession, page: ReactNode = 'The no
     rendered.render(
       <StrictMode>
         <Authenticated>{page}</Authenticated>
-      </StrictMode>
-    )
+      </StrictMode>,
+    ),
   );
 };
 /** What a person reads: nothing while the page is hidden. */
@@ -207,7 +207,7 @@ describe('whom the app is shown to', () => {
     const Page = () => useSession().userId;
     const outside = createRoot(document.createElement('div'), { onUncaughtError: () => {} });
     expect(() => act(() => outside.render(<Page />))).toThrow(
-      'useSession is for what is inside Authenticated.'
+      'useSession is for what is inside Authenticated.',
     );
   });
 });
@@ -268,7 +268,10 @@ describe('a page the browser keeps for Back', () => {
     settle(() => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true })));
   const unload = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
   const ask = vi.fn<(event: Event) => void>();
-  /** The session of an app that asks before it is left as a router does: for the capture phase, since its module made it. */
+  /**
+   * The session of an app that asks before it is left as a router does: for the capture phase, since its
+   * module made it.
+   */
   const defineAsking = (provider: SessionProvider) => {
     const session = defineSession({ provider: () => provider });
     window.addEventListener('beforeunload', ask, { capture: true });

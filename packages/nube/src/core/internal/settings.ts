@@ -1,6 +1,6 @@
 /**
- * The settings a provider's function reads from the environment, as in `workosAuth((env) => ({ … }))`. The type check
- * reads their fields where a project writes them, and a call reads them again.
+ * The settings a provider's function reads from the environment, as in `workosAuth((env) => ({ … }))`. The
+ * type check reads their fields where a project writes them, and a call reads them again.
  */
 import { refuseMistake, unknownFields } from './checks';
 import type { Secret } from './secrets';
@@ -9,8 +9,8 @@ import type { Secret } from './secrets';
 type Plain = Secret | number | boolean | readonly unknown[];
 
 /**
- * Refuses a setting `T` does not declare, at any depth. The compiler lets an object that a function returns have more
- * fields than its type, so a misspelled one would read as one left out.
+ * Refuses a setting `T` does not declare, at any depth. The compiler lets an object that a function returns
+ * have more fields than its type, so a misspelled one would read as one left out.
  */
 export type OnlySettingsOf<T, Stated> = {
   [Name in keyof Stated]: Name extends keyof T
@@ -21,8 +21,8 @@ export type OnlySettingsOf<T, Stated> = {
 };
 
 /**
- * Refuses a list of names that is stated and holds none, such as a variable the environment does not have, or an empty
- * name: leaving a setting out may mean any, and that has to be written.
+ * Refuses a list of names that is stated and holds none, such as a variable the environment does not have, or
+ * an empty name: leaving a setting out may mean any, and that has to be written.
  */
 export const refuseUnsetNames = (stated: object | undefined, setting: string, mistake: string): void => {
   if (!stated || !Object.hasOwn(stated, setting)) {
@@ -37,7 +37,7 @@ export const refuseUnsetNames = (stated: object | undefined, setting: string, mi
 export const refuseUnknownSettings = (
   owner: string,
   stated: object | undefined,
-  known: readonly string[]
+  known: readonly string[],
 ): void => {
   const unknown = unknownFields(owner, stated ?? {}, known);
   refuseMistake(unknown, unknown);

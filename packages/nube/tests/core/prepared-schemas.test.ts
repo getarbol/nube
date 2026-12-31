@@ -9,24 +9,24 @@ import { admitsValue, fillDefaults } from '../../src/core/schemas/typebox';
 
 const Address = Type.Object(
   { city: Type.String({ minLength: 1 }), country: Type.String({ pattern: '^[A-Z]{2}$' }) },
-  { $id: 'Address', additionalProperties: false }
+  { $id: 'Address', additionalProperties: false },
 );
 const Person = Type.Object(
   { name: Type.String(), home: Type.Optional(Address), work: Type.Optional(Address) },
-  { $id: 'Person', additionalProperties: false }
+  { $id: 'Person', additionalProperties: false },
 );
 const Folder = Type.Cyclic(
   {
     Folder: Type.Object(
       { name: Type.String(), folders: Type.Array(Type.Ref('Folder')) },
-      { additionalProperties: false }
+      { additionalProperties: false },
     ),
   },
-  'Folder'
+  'Folder',
 );
 const Question = Type.Object(
   { text: Type.String(), item: Type.Optional(Type.Array(Type.Ref('Question'))) },
-  { $id: 'Question', additionalProperties: false }
+  { $id: 'Question', additionalProperties: false },
 );
 const home = { city: 'Bogotá', country: 'CO' };
 
@@ -56,7 +56,7 @@ const CASES: Record<string, { schema: TSchema; admitted: unknown[]; refused: unk
   'names that a regular expression reads otherwise': {
     schema: Type.Object(
       { 'a.b': Type.Number(), $x: Type.Optional(Type.Number()) },
-      { additionalProperties: false }
+      { additionalProperties: false },
     ),
     admitted: [{ 'a.b': 1 }, { 'a.b': 1, $x: 2 }],
     refused: [{ acb: 1 }, { 'a.b': 1, acb: 1 }, { 'a.b': 1, 'a.b\n': 1 }],
@@ -114,7 +114,7 @@ const CASES: Record<string, { schema: TSchema; admitted: unknown[]; refused: unk
       short: Type.Refine(
         Type.Ref('Question'),
         (question) => (question as { text: string }).text.length < 3,
-        () => 'must be short'
+        () => 'must be short',
       ),
     }),
     admitted: [{ root: { text: 'long' }, short: { text: 'a' } }],
@@ -150,7 +150,7 @@ const CASES: Record<string, { schema: TSchema; admitted: unknown[]; refused: unk
     schema: Type.Refine(
       Address,
       (address) => (address as { city: string }).city !== 'Nowhere',
-      () => 'must be a place'
+      () => 'must be a place',
     ),
     admitted: [home],
     refused: [
@@ -164,8 +164,8 @@ const CASES: Record<string, { schema: TSchema; admitted: unknown[]; refused: unk
         Type.Refine(
           Type.String(),
           (text) => text !== 'none',
-          () => 'must be a code'
-        )
+          () => 'must be a code',
+        ),
       ),
     }),
     admitted: [{ codes: ['a'] }],
@@ -176,10 +176,10 @@ const CASES: Record<string, { schema: TSchema; admitted: unknown[]; refused: unk
       Type.Refine(
         Type.Object({ from: Type.Number(), to: Type.Number() }),
         ({ from, to }) => from <= to,
-        () => 'must end after'
+        () => 'must end after',
       ),
       ({ from }) => from > 0,
-      () => 'must start after zero'
+      () => 'must start after zero',
     ),
     admitted: [{ from: 1, to: 2 }],
     refused: [
@@ -192,8 +192,8 @@ const CASES: Record<string, { schema: TSchema; admitted: unknown[]; refused: unk
       Type.Refine(
         Type.String(),
         (text) => text.includes(','),
-        () => 'must be a list'
-      )
+        () => 'must be a list',
+      ),
     )
       .Decode((text) => text.split(','))
       .Encode((texts) => texts.join(',')),
@@ -220,7 +220,7 @@ describe('a schema as it is checked', () => {
           false,
         ]);
       }
-    }
+    },
   );
 
   it('answers as TypeBox does where two definitions have one name', () => {
@@ -228,10 +228,10 @@ describe('a schema as it is checked', () => {
       Type.Cyclic({ Node: Type.Object({ size, in: Type.Optional(Type.Ref('Node')) }) }, 'Node');
     const schema = Type.Object({ small: nested(Type.Number()), large: nested(Type.String()) });
     const sizes = [1, 'a'].flatMap((small) =>
-      [1, 'a'].map((large) => ({ small: { size: small }, large: { size: large } }))
+      [1, 'a'].map((large) => ({ small: { size: small }, large: { size: large } })),
     );
     expect(sizes.map((sized) => admitsValue(schema, sized))).toEqual(
-      sizes.map((sized) => Value.Check(schema, sized))
+      sizes.map((sized) => Value.Check(schema, sized)),
     );
   });
 

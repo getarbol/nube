@@ -1,7 +1,7 @@
 import { ProjectError } from '../core/internal/checks';
 /**
- * The two ways senders that do not speak Standard Webhooks sign: an HMAC-SHA256 of the body, or of a timestamp and the
- * body. Each compares in constant time, over the exact bytes received.
+ * The two ways senders that do not speak Standard Webhooks sign: an HMAC-SHA256 of the body, or of a
+ * timestamp and the body. Each compares in constant time, over the exact bytes received.
  */
 import { nowMs } from '../core/internal/clock';
 
@@ -43,36 +43,43 @@ interface HmacSignature {
 }
 
 /**
- * Whether a header holds the HMAC-SHA256 of the body in hexadecimal, alone or after `sha256=`: how GitHub, Meta and
- * Shopify-like senders sign. Nothing in it says when it was signed, so keep the ids you have handled.
+ * Whether a header holds the HMAC-SHA256 of the body in hexadecimal, alone or after `sha256=`: how GitHub,
+ * Meta and Shopify-like senders sign. Nothing in it says when it was signed, so keep the ids you have
+ * handled.
+ *
+ * @example
+ *   export default webhook({
+ *     verify: ({ body, headers }, env) =>
+ *       verifyHmacSignature({
+ *         body,
+ *         secret: env.HOOK_SECRET,
+ *         signature: headers.get('x-hub-signature-256'),
+ *       }),
+ *     handle: () => new Response(null, { status: 204 }),
+ *   });
  *
  * @see [docs/guides/webhooks.md](https://github.com/getarbol/nube/blob/main/docs/guides/webhooks.md#senders-with-a-signature-of-their-own)
- * @example
- * export default webhook({
- *   verify: ({ body, headers }, env) =>
- *     verifyHmacSignature({ body, secret: env.HOOK_SECRET, signature: headers.get('x-hub-signature-256') }),
- *   handle: () => new Response(null, { status: 204 }),
- * });
  */
 export const verifyHmacSignature = async ({ body, secret, signature }: HmacSignature): Promise<boolean> =>
   signature !== null && (await isSignedBy(secret, body, signature.replace(/^sha256=/, '')));
 
 /**
- * Whether a header such as `t=1767225600,v1=5257a8…` holds the HMAC-SHA256 of `<t>.<body>` under `label`, signed a short
- * while ago. It is how Stripe signs, and others with a label of their own.
+ * Whether a header such as `t=1767225600,v1=5257a8…` holds the HMAC-SHA256 of `<t>.<body>` under `label`,
+ * signed a short while ago. It is how Stripe signs, and others with a label of their own.
+ *
+ * @example
+ *   export default webhook({
+ *     verify: ({ body, headers }, env) =>
+ *       verifyTimestampedSignature({
+ *         body,
+ *         label: 'v1',
+ *         secret: env.HOOK_SECRET,
+ *         signature: headers.get('stripe-signature'),
+ *       }),
+ *     handle: () => new Response(null, { status: 204 }),
+ *   });
  *
  * @see [docs/guides/webhooks.md](https://github.com/getarbol/nube/blob/main/docs/guides/webhooks.md#senders-with-a-signature-of-their-own)
- * @example
- * export default webhook({
- *   verify: ({ body, headers }, env) =>
- *     verifyTimestampedSignature({
- *       body,
- *       label: 'v1',
- *       secret: env.HOOK_SECRET,
- *       signature: headers.get('stripe-signature'),
- *     }),
- *   handle: () => new Response(null, { status: 204 }),
- * });
  */
 export const verifyTimestampedSignature = async ({
   body,
@@ -84,7 +91,8 @@ export const verifyTimestampedSignature = async ({
   /** What names the signature in the header: `v1` in Stripe's. */
   label: string;
   /**
-   * How long ago it may have been signed, in seconds: what stops a copied delivery from being sent again later.
+   * How long ago it may have been signed, in seconds: what stops a copied delivery from being sent again
+   * later.
    *
    * @default 300
    */

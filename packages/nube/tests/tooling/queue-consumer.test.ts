@@ -27,8 +27,8 @@ describe('the consumer of a queue module', () => {
   it('is what the module exports, as literals', () => {
     expect(
       consumerOf(
-        "export const consumer = { maxBatchSize: 10, maxBatchTimeout: 0, deadLetterQueue: 'reminders-dead' };"
-      )
+        "export const consumer = { maxBatchSize: 10, maxBatchTimeout: 0, deadLetterQueue: 'reminders-dead' };",
+      ),
     ).toEqual({ maxBatchSize: 10, maxBatchTimeout: 0, deadLetterQueue: 'reminders-dead' });
     expect(consumerOf('export const consumer = { maxRetries: 5 } as const;')).toEqual({ maxRetries: 5 });
   });

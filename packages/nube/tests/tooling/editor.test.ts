@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, it } from 'bun:test';
 /**
- * What an editor shows of the names a project writes and calls, asked of TypeScript's own language server: a type that is
- * mapped or inferred on its way to a project can lose its comments, and every other check still passes.
+ * What an editor shows of the names a project writes and calls, asked of TypeScript's own language server: a
+ * type that is mapped or inferred on its way to a project can lose its comments, and every other check still
+ * passes.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -78,7 +79,10 @@ const ask = async (method: string, params: object): Promise<unknown> => {
   send({ id, method, params });
   return await promise;
 };
-/** Reads each whole message of the server, and answers what it asks with nothing: it then works with its own settings. */
+/**
+ * Reads each whole message of the server, and answers what it asks with nothing: it then works with its own
+ * settings.
+ */
 const listen = () => {
   let received = Buffer.alloc(0);
   server?.stdout?.on('data', (chunk: Buffer) => {

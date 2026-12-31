@@ -86,7 +86,7 @@ const application = (stated: Stated = {}) =>
       ...(stated.openapi ? { openapi: true } : {}),
       input: t.Object(
         { format: t.Union([t.Literal('csv'), t.Literal('json')]) },
-        { additionalProperties: false }
+        { additionalProperties: false },
       ),
       output: t.Object({ rows: t.Integer(), organization: t.String() }, { additionalProperties: false }),
       http: { method: 'POST', path: '/v1/exports' },
@@ -95,7 +95,7 @@ const application = (stated: Stated = {}) =>
       exports.runs(claims);
       await exports.waitFor;
       return ok({ rows: 3, organization: principal.organizationId });
-    }
+    },
   ).build();
 
 /** A Durable Object's storage, in memory, which serializes what it keeps as the platform's does. */
@@ -240,7 +240,7 @@ describe('tasks without a store', () => {
   it('knows no task', async () => {
     const response = await handlerOf()(
       request(`/v1/operation-tasks/notes.${crypto.randomUUID()}`, 'ana-token'),
-      {}
+      {},
     );
     expect(response.status).toBe(400);
     expect(await codeOf(response)).toBe('INVALID_INPUT');
@@ -423,7 +423,7 @@ describe('the task store object', () => {
       'nube.outcome': 'success',
     });
     expect(printed).toHaveBeenCalledExactlyOnceWith(
-      expect.stringMatching(/^task exportNotes {2}ok {2}\d+ ms$/)
+      expect.stringMatching(/^task exportNotes {2}ok {2}\d+ ms$/),
     );
   });
 
@@ -478,8 +478,8 @@ describe('the task store object', () => {
     expect(reasons).toEqual(['credential', 'credential', 'credential']);
     expect(printed.mock.calls.flat()).toEqual(
       [1, 2, 3].map(() =>
-        expect.stringMatching(/^task exportNotes {2}403 FORBIDDEN \(credential\) {2}\d+ ms$/)
-      )
+        expect.stringMatching(/^task exportNotes {2}403 FORBIDDEN \(credential\) {2}\d+ ms$/),
+      ),
     );
   });
 

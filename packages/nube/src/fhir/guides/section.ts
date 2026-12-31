@@ -48,7 +48,10 @@ const narrativeOf = (lines: readonly string[]): Narrative => ({
   status: 'generated',
   div: `<div xmlns="http://www.w3.org/1999/xhtml"><ul>${lines.map((line) => `<li>${escaped(line)}</li>`).join('')}</ul></div>`,
 });
-/** `Past Illness Hx`, of `sectionPastIllnessHx`: the title of a section that neither the guide nor the clinic titles. */
+/**
+ * `Past Illness Hx`, of `sectionPastIllnessHx`: the title of a section that neither the guide nor the clinic
+ * titles.
+ */
 const titleOf = (name: string): string =>
   name.replace(/^section/u, '').replaceAll(/([a-z])([A-Z])/gu, '$1 $2');
 
@@ -68,7 +71,7 @@ const isOver = (resource: FhirResource): boolean =>
 const sectionOf = (
   guide: DocumentRules,
   slices: readonly Named[],
-  { profile, resource }: Page
+  { profile, resource }: Page,
 ): string | undefined => {
   if (guide.past !== undefined && isOver(resource)) {
     return guide.past;
@@ -84,7 +87,7 @@ const sectionWith = (
   [name, { parts = {} }]: Named,
   said: CompositionSection | undefined,
   added: readonly Page[],
-  reason: EmptyReason | undefined
+  reason: EmptyReason | undefined,
 ): CompositionSection => {
   const code = parts['code']?.only as CodeableConcept | undefined;
   const entry = [...(said?.entry ?? []), ...added.map(({ address }): Reference => ({ reference: address }))];
@@ -107,7 +110,7 @@ export const sectionsOf = (
   guide: DocumentRules,
   composition: Partial<Composition>,
   empty: Readonly<Record<string, EmptyReason>>,
-  pages: readonly Page[]
+  pages: readonly Page[],
 ): CompositionSection[] => {
   const { section: chosen = [] } = composition;
   const slices = slicesOf(guide.composition.parts['section'] ?? {});
@@ -115,7 +118,7 @@ export const sectionsOf = (
   const isNamed = new Set(referencesIn(composition));
   const placed = Map.groupBy(
     pages.filter(({ address }) => !isNamed.has(address)),
-    (page) => sectionOf(guide, slices, page)
+    (page) => sectionOf(guide, slices, page),
   );
   const named = new Map(chosen.map((section) => [sliceFor(slices, section)?.[0], section]));
   return [

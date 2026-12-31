@@ -1,4 +1,7 @@
-/** Whom each credential named when it was last admitted: who a rate limit counts before a provider is asked again. */
+/**
+ * Whom each credential named when it was last admitted: who a rate limit counts before a provider is asked
+ * again.
+ */
 import { sha256Hex } from '../internal/identifiers';
 import { keepLatest } from '../internal/latest';
 import type { TokenPrincipal } from './principal';
@@ -9,7 +12,10 @@ export type KnownCaller = Pick<TokenPrincipal, 'actorId' | 'actorKind' | 'organi
 /** How many callers an isolate remembers: past it, the oldest is forgotten and counted once it is verified. */
 const CAPACITY = 1024;
 
-/** Remembers callers under a digest of their credential. It admits nobody: each credential is verified on every call. */
+/**
+ * Remembers callers under a digest of their credential. It admits nobody: each credential is verified on
+ * every call.
+ */
 export const createAdmittedCallers = () => {
   const callers = new Map<string, KnownCaller>();
   return {

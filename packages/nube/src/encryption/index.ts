@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/encryption`: keeps your customers' credentials in your own database. Only a key of the project opens
- * one, and only for the owner it was encrypted for. The text is a JWE (RFC 7516).
+ * `@arbol-ai/nube/encryption`: keeps your customers' credentials in your own database. Only a key of the
+ * project opens one, and only for the owner it was encrypted for. The text is a JWE (RFC 7516).
  */
 import { EncryptJWT, jwtDecrypt } from 'jose';
 
@@ -15,11 +15,14 @@ const HEADER = { alg: 'dir', enc: 'A256GCM' } as const;
 
 /** What encrypts a credential, and whose it is. */
 export interface EncryptionOptions {
-  /** A secret of 32 random characters or more, as `openssl rand -base64 32` writes, or its Secrets Store binding. */
+  /**
+   * A secret of 32 random characters or more, as `openssl rand -base64 32` writes, or its Secrets Store
+   * binding.
+   */
   key: Secret;
   /**
-   * Whose it is: the id of the organization that gave it. It opens for no other, so a credential copied to another
-   * organization's row does not work there.
+   * Whose it is: the id of the organization that gave it. It opens for no other, so a credential copied to
+   * another organization's row does not work there.
    */
   owner: string;
 }
@@ -45,21 +48,22 @@ const keyOf = async (secret: Secret): Promise<CryptoKey> => {
     await crypto.subtle.importKey('raw', bytes, 'HKDF', false, ['deriveKey']),
     { name: 'AES-GCM', length: 256 },
     false,
-    ['encrypt', 'decrypt']
+    ['encrypt', 'decrypt'],
   );
 };
 
 /**
  * Encrypts a credential for its owner. The text differs each time, also for the same credential.
  *
- * @see [docs/guides/encryption.md](https://github.com/getarbol/nube/blob/main/docs/guides/encryption.md)
  * @example
- * const token = await encrypt(input.token, { key: env.CREDENTIALS_KEY, owner: auth.organizationId });
+ *   const token = await encrypt(input.token, { key: env.CREDENTIALS_KEY, owner: auth.organizationId });
+ *
+ * @see [docs/guides/encryption.md](https://github.com/getarbol/nube/blob/main/docs/guides/encryption.md)
  */
 export const encrypt = async (
   /** The text to keep, such as an account's token. */
   credential: string,
-  { key, owner }: EncryptionOptions
+  { key, owner }: EncryptionOptions,
 ): Promise<string> =>
   await new EncryptJWT({ credential })
     .setProtectedHeader(HEADER)
@@ -67,17 +71,18 @@ export const encrypt = async (
     .encrypt(await keyOf(key));
 
 /**
- * The credential `encrypt` was given. It throws when no key opens the text or it belongs to another: a stored credential
- * that does not open is a fault to look at, never an empty one.
+ * The credential `encrypt` was given. It throws when no key opens the text or it belongs to another: a stored
+ * credential that does not open is a fault to look at, never an empty one.
+ *
+ * @example
+ *   const token = await decrypt(row.token, { key: env.CREDENTIALS_KEY, owner: row.organizationId });
  *
  * @see [docs/guides/encryption.md](https://github.com/getarbol/nube/blob/main/docs/guides/encryption.md)
- * @example
- * const token = await decrypt(row.token, { key: env.CREDENTIALS_KEY, owner: row.organizationId });
  */
 export const decrypt = async (
   /** What `encrypt` answered, as it was stored. */
   encrypted: string,
-  { key, formerKeys = [], owner }: DecryptionOptions
+  { key, formerKeys = [], owner }: DecryptionOptions,
 ): Promise<string> => {
   for (const secret of [key, ...formerKeys]) {
     const opened = await jwtDecrypt(encrypted, await keyOf(secret), {

@@ -1,4 +1,7 @@
-/** Names by resource: what `resourceNames` publishes in OpenAPI, what it refuses, and the web client that nests its methods. */
+/**
+ * Names by resource: what `resourceNames` publishes in OpenAPI, what it refuses, and the web client that
+ * nests its methods.
+ */
 import { describe, expect, it } from 'bun:test';
 
 import { defineErrors, defineHandler, defineId, List, nube, t } from '../../src';
@@ -14,7 +17,7 @@ const Edit = t.Object({ id: EditId.schema, object: EditId.object }, { $id: 'Edit
 /** An application of these routes, published, by method and path. */
 const applicationOf = (
   routes: readonly (readonly [method: HttpMethod, path: string, operationId?: string])[],
-  resourceNames?: boolean
+  resourceNames?: boolean,
 ) => {
   const base = nube({
     name: 'notebook',
@@ -49,7 +52,7 @@ const idsOf = (app: ReturnType<typeof applicationOf>) => {
     paths: Record<string, Record<string, { operationId: string }>>;
   };
   return Object.values(paths).flatMap((methods) =>
-    Object.values(methods).map(({ operationId }) => operationId)
+    Object.values(methods).map(({ operationId }) => operationId),
   );
 };
 
@@ -87,7 +90,7 @@ describe('resourceNames', () => {
       ['GET', '/v1/notes/versions'],
     ] as const;
     expect(() => applicationOf(routes, true)).toThrow(
-      'Operations "listNoteVersions" and "listNotesVersions" are both notes.versions.list by resource. Give one of them an operationId of its own.'
+      'Operations "listNoteVersions" and "listNotesVersions" are both notes.versions.list by resource. Give one of them an operationId of its own.',
     );
   });
 
@@ -97,7 +100,7 @@ describe('resourceNames', () => {
       ['POST', '/v1/notes/{noteId}/summary'],
     ] as const;
     expect(() => applicationOf(summary, true)).toThrow(
-      'Operation "summaryNote": notes.summary is also a resource with operations of its own. Give the operation an operationId of its own.'
+      'Operation "summaryNote": notes.summary is also a resource with operations of its own. Give the operation an operationId of its own.',
     );
     expect(() => applicationOf(summary)).not.toThrow();
   });
@@ -137,7 +140,7 @@ it('gives the web client a method in the resource of each route, whose queries b
         asked.push(new URL(String(url)).pathname);
         return Response.json({ ok: true });
       },
-    }
+    },
   );
   await api.notes.versions.list({ noteId: 'a' });
   await api.notes.versions.restore({ noteId: 'a', versionId: 'b' });

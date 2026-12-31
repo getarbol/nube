@@ -1,4 +1,7 @@
-/** Who assigned an identifier: a reference, whose own identifier is again an `Identifier`, the type it is inside of. */
+/**
+ * Who assigned an identifier: a reference, whose own identifier is again an `Identifier`, the type it is
+ * inside of.
+ */
 import { Type } from 'typebox';
 
 import { itself, one, string, uri } from './fields';
@@ -11,5 +14,5 @@ export const assigner = Type.Object(
     identifier: Type.Optional(one(itself('Identifier'), 'What the organization is known by.')),
     display: Type.Optional(one(string, 'The name of the organization.')),
   },
-  { additionalProperties: false }
+  { additionalProperties: false },
 );

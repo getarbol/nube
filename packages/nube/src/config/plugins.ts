@@ -1,6 +1,6 @@
 /**
- * The Vite plugins of a project: TanStack Router and React for a web app, Nube's own, which prepares `.nube/`,
- * and Cloudflare's, which builds, runs and deploys the Worker `nube.config.ts` describes.
+ * The Vite plugins of a project: TanStack Router and React for a web app, Nube's own, which prepares
+ * `.nube/`, and Cloudflare's, which builds, runs and deploys the Worker `nube.config.ts` describes.
  */
 import { existsSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -28,8 +28,8 @@ import { sizeNotice } from './worker-size';
 const EXPLORER_PATH = '/cdn-cgi/local/explorer';
 
 /**
- * What the Worker's configuration and exports follow from a prepared project: Cloudflare's plugin reads them as
- * the server starts, so only a restart applies a change to them.
+ * What the Worker's configuration and exports follow from a prepared project: Cloudflare's plugin reads them
+ * as the server starts, so only a restart applies a change to them.
  */
 const workerShape = (prepared: PreparedProject): string => {
   const { webApp, mcp, plainRoutes, workflows, durableObjects, entrypoints, crons, queues, email, meter } =
@@ -165,8 +165,8 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: PreparedCloudf
 };
 
 /**
- * A Worker as Cloudflare's plugin reads it once parsed, where an export names its container: `config` answers the
- * parsed form, and `cf/config` exports no parser.
+ * A Worker as Cloudflare's plugin reads it once parsed, where an export names its container: `config` answers
+ * the parsed form, and `cf/config` exports no parser.
  */
 const containerNames = (worker: WorkerConfig): WorkerConfig => {
   const { exports } = worker as { exports?: Record<string, { container?: unknown }> };

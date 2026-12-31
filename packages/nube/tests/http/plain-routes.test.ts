@@ -1,6 +1,6 @@
 /**
- * The routes of a project outside a version, as its Worker answers them: each at the path of its file, by the methods
- * it declares and with no token, while the API beside them still asks for one.
+ * The routes of a project outside a version, as its Worker answers them: each at the path of its file, by the
+ * methods it declares and with no token, while the API beside them still asks for one.
  */
 import { describe, expect, it, vi } from 'bun:test';
 
@@ -27,7 +27,7 @@ const app = nube({
 const request = async (
   plainRoutes: Record<string, PlainRoute<unknown>>,
   path: string,
-  init?: RequestInit
+  init?: RequestInit,
 ) => {
   const worker = createProjectWorker(app, { plainRoutes }, { http: { basePath: '/api' } });
   const context = { waitUntil: () => {} } as unknown as ExecutionContext;
@@ -130,7 +130,7 @@ describe('a route outside a version', () => {
     }
     const contract = { description: 'List notes.' } as never;
     await expect(request({ '/notes': { GET: contract } }, '/')).rejects.toThrow(
-      'GET /notes is outside a version, so its file default-exports a function of the request'
+      'GET /notes is outside a version, so its file default-exports a function of the request',
     );
   });
 });

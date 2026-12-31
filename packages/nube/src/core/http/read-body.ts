@@ -1,6 +1,6 @@
 /**
- * Bounded readers of Web bodies: bytes or UTF-8 text up to a byte limit, chunked bodies included, with
- * every expected failure returned as a Result.
+ * Bounded readers of Web bodies: bytes or UTF-8 text up to a byte limit, chunked bodies included, with every
+ * expected failure returned as a Result.
  */
 import type { Failure } from '../errors/errors';
 import type { Result } from '../errors/result';
@@ -66,7 +66,7 @@ const refusedUnread = (source: BodySource, options: BodyReadOptions): HttpBodyFa
 /** A body's chunks, or why the read stopped. */
 const readChunks = async (
   reader: ReadableStreamDefaultReader<Uint8Array>,
-  { maxBytes, signal }: BodyReadOptions
+  { maxBytes, signal }: BodyReadOptions,
 ): Promise<Uint8Array[] | HttpBodyFailureReason> => {
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -95,7 +95,7 @@ export const readBodyBytes = async (
   /** A request or a response. */
   source: BodySource,
   /** How much to read, and until when. */
-  options: BodyReadOptions
+  options: BodyReadOptions,
 ): Promise<Result<Uint8Array<ArrayBuffer>, HttpBodyFailure>> => {
   const { maxBytes, signal } = options;
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) {
@@ -146,7 +146,7 @@ export const readBodyText = async (
      * @default true
      */
     fatalUtf8?: boolean;
-  }
+  },
 ): Promise<Result<string, HttpBodyFailure>> => {
   const bytes = await readBodyBytes(source, options);
   if (!bytes.ok) {

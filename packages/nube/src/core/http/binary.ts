@@ -21,8 +21,8 @@ export type BodyFailure = Failure & {
 /** The raw body of an operation declared with `http.body: 'bytes'`, read on demand. */
 export interface BinaryBody {
   /**
-   * Reads the body once, within the operation's limit: every call answers the first read. Call it once the handler has
-   * admitted the resource the body is for.
+   * Reads the body once, within the operation's limit: every call answers the first read. Call it once the
+   * handler has admitted the resource the body is for.
    */
   read: () => Promise<Result<Uint8Array<ArrayBuffer>, BodyFailure>>;
 }
@@ -104,12 +104,15 @@ export const attachmentProblem = (output: unknown, maxBytes: number): string | u
     : "An attachment's filename has 1 to 512 characters, with no slash or control character.";
 };
 
-/** The response that serves an attachment, never cached and in a sandbox. A stream sends exactly `byteLength` bytes. */
+/**
+ * The response that serves an attachment, never cached and in a sandbox. A stream sends exactly `byteLength`
+ * bytes.
+ */
 export const attachmentResponse = (file: Attachment, status = 200): Response => {
   // RFC 8187 excludes these characters even though encodeURIComponent leaves them unchanged.
   const encodedFilename = encodeURIComponent(file.filename).replaceAll(
     /[!'()*]/gu,
-    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
   );
   const body: BodyInit =
     file.body instanceof Uint8Array
@@ -130,12 +133,12 @@ export const attachmentResponse = (file: Attachment, status = 200): Response => 
 };
 
 /**
- * The body held to its declared length by Workers' `FixedLengthStream`. Node has none, so there the header says it.
- * https://developers.cloudflare.com/workers/runtime-apis/streams/transformstream/#fixedlengthstream
+ * The body held to its declared length by Workers' `FixedLengthStream`. Node has none, so there the header
+ * says it. https://developers.cloudflare.com/workers/runtime-apis/streams/transformstream/#fixedlengthstream
  */
 const attachmentStream = (
   body: ReadableStream<Uint8Array>,
-  byteLength: number
+  byteLength: number,
 ): ReadableStream<Uint8Array> => {
   if (typeof FixedLengthStream !== 'function') {
     return body;

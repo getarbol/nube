@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 
 /**
- * What `/fhir` admits: codes written as WHO and Colombia write them, and a diagnosis in one classification or in both, in
- * the shape a FHIR `Condition` takes. The codes are public ones, of nobody's record.
+ * What `/fhir` admits: codes written as WHO and Colombia write them, and a diagnosis in one classification or
+ * in both, in the shape a FHIR `Condition` takes. The codes are public ones, of nobody's record.
  */
 import { Value } from 'typebox/value';
 
@@ -164,12 +164,12 @@ describe('an operation that publishes a diagnosis', () => {
         input: t.Object({ diagnosis: Diagnosis }, { additionalProperties: false }),
         output: t.Object(
           { diagnosis: Diagnosis, reason: CodeableConcept },
-          { $id: 'ChartCondition', additionalProperties: false }
+          { $id: 'ChartCondition', additionalProperties: false },
         ),
         http: { method: 'POST', path: '/v1/conditions' },
         openapi: true,
       },
-      async () => ok({ diagnosis: { coding: [GASTROENTERITIS] }, reason: { text: 'Fiebre' } })
+      async () => ok({ diagnosis: { coding: [GASTROENTERITIS] }, reason: { text: 'Fiebre' } }),
     ).build();
     const { components } = createOpenApi(app) as {
       components: { schemas: Record<string, unknown> };
@@ -183,7 +183,7 @@ describe('an operation that publishes a diagnosis', () => {
         'Icd10CmCoding',
         'Icd10Coding',
         'Icd11Coding',
-      ])
+      ]),
     );
   });
 });

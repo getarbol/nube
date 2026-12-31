@@ -1,6 +1,6 @@
 /**
- * Schemas as a caller sends them against what a handler reads: TypeBox's own codecs and refinements run wherever a schema
- * is decoded, and a field with a default may be left out.
+ * Schemas as a caller sends them against what a handler reads: TypeBox's own codecs and refinements run
+ * wherever a schema is decoded, and a field with a default may be left out.
  */
 import { describe, expect, expectTypeOf, it } from 'bun:test';
 
@@ -19,7 +19,7 @@ describe('schemas read', () => {
     const Period = t.Refine(
       t.Object({ from: t.Integer(), to: t.Integer() }),
       ({ from, to }) => from <= to,
-      () => 'must end after it starts'
+      () => 'must end after it starts',
     );
     const refused = checkSchema(t.Object({ period: Period }), { period: { from: 5, to: 1 } });
     expect(refused.error?.issues).toStrictEqual([
@@ -34,7 +34,7 @@ describe('schemas read', () => {
         expectTypeOf(from).toEqualTypeOf<string>();
         return from <= to;
       },
-      () => 'must end on the day it starts or later'
+      () => 'must end on the day it starts or later',
     );
     const { from, to } = readSchema(Stay, { from: '2026-02-01', to: '2026-02-03' });
     expect(from.until(to).days).toBe(2);
@@ -80,7 +80,7 @@ describe('schemas read', () => {
         pair: [1, {}],
         either: {},
         both: { tall: 2 },
-      }).value
+      }).value,
     ).toStrictEqual({
       owners: { ana: full },
       byNote: { note_1: full },
@@ -214,7 +214,7 @@ describe('the issues of a refused value', () => {
     const many = Array.from({ length: 2000 }, (_unused, index) => [`field${index}`, index]);
     expect(issuesOf(LabReport, { results: many.map(() => 'one') })).toHaveLength(10);
     expect(issuesOf(LabReport, { results: [], ...Object.fromEntries(many) })).toStrictEqual(
-      Array.from({ length: 10 }, (_unused, index) => `/field${index} must not be present`)
+      Array.from({ length: 10 }, (_unused, index) => `/field${index} must not be present`),
     );
   });
 });

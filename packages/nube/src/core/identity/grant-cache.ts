@@ -21,7 +21,7 @@ const LOOK_MS = 10;
 export const checkCacheTtl = (owner: string, cacheTtlMs: number): void => {
   refuseMistake(
     !Number.isSafeInteger(cacheTtlMs) || cacheTtlMs < 0 || cacheTtlMs > MAX_TTL_MS,
-    `${owner}: cacheTtlMs takes whole milliseconds, from 0 to ${MAX_TTL_MS}.`
+    `${owner}: cacheTtlMs takes whole milliseconds, from 0 to ${MAX_TTL_MS}.`,
   );
 };
 
@@ -52,8 +52,8 @@ const keptGrant = ({ kept }: Grants, digest: string): Admitted | undefined => {
 };
 
 /**
- * The answer another request is waiting for about the same credential, or nothing. It has a timer of its own, since
- * the promise of a cancelled request never settles.
+ * The answer another request is waiting for about the same credential, or nothing. It has a timer of its own,
+ * since the promise of a cancelled request never settles.
  */
 const answerUnderWay = async (grants: Grants, digest: string): Promise<Admitted | undefined> => {
   while ((grants.asking.get(digest) ?? 0) > nowMs()) {
@@ -64,8 +64,8 @@ const answerUnderWay = async (grants: Grants, digest: string): Promise<Admitted 
 };
 
 /**
- * Asks once for each credential, also when many requests bring it at once. It keeps only a grant, never a refusal,
- * under a digest and never past its `exp`, and each caller gets a copy.
+ * Asks once for each credential, also when many requests bring it at once. It keeps only a grant, never a
+ * refusal, under a digest and never past its `exp`, and each caller gets a copy.
  */
 export const createGrantCache = () => {
   const environments = new WeakMap<object, Grants>();
@@ -81,7 +81,7 @@ export const createGrantCache = () => {
 
   return async (
     { credential, env, cacheTtlMs }: GrantLookup,
-    ask: () => Admitted | Refused | null | Promise<Admitted | Refused | null>
+    ask: () => Admitted | Refused | null | Promise<Admitted | Refused | null>,
   ): Promise<Admitted | Refused | null> => {
     if (!cacheTtlMs || typeof env !== 'object' || !env) {
       return await ask();

@@ -24,7 +24,7 @@ describe('encrypt and decrypt', () => {
   it('opens for its owner alone', async () => {
     const encrypted = await encrypt(TOKEN, { key: KEY, owner });
     await expect(decrypt(encrypted, { key: KEY, owner: 'org_2' })).rejects.toThrow(
-      'No key of encryption opens this text'
+      'No key of encryption opens this text',
     );
   });
 

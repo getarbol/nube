@@ -1,4 +1,7 @@
-/** A consultation as a service keeps it: FHIR as HL7 writes it, for no guide in particular. Everything is invented. */
+/**
+ * A consultation as a service keeps it: FHIR as HL7 writes it, for no guide in particular. Everything is
+ * invented.
+ */
 import {
   Cups,
   documentIdentifier,
@@ -41,7 +44,7 @@ const organizationIdentifier = (
   type: string,
   code: string,
   registry: string,
-  number: string
+  number: string,
 ): Identifier => ({
   type: {
     coding: [

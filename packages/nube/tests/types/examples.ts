@@ -1,9 +1,9 @@
 import type { vi as vitest } from 'bun:test';
 
 /**
- * The project that the examples of the doc comments are part of: each finds the names below as a file of it does. They are
- * what `scripts/check-comments.ts` has the type check compile them with, so an example that needs another name of the
- * project declares it here.
+ * The project that the examples of the doc comments are part of: each finds the names below as a file of it
+ * does. They are what `scripts/check-comments.ts` has the type check compile them with, so an example that
+ * needs another name of the project declares it here.
  */
 import type { MutationCache as QueryMutationCache } from '@tanstack/react-query';
 import type { bindings as cloudflare } from 'cf/config';
@@ -33,13 +33,13 @@ import type { WorkerOptions } from '../../src/workers/runtime';
 const noteId = defineId('note');
 const noteSchema = t.Object(
   { id: noteId.schema, object: noteId.object, title: t.String(), fileKey: t.String() },
-  { $id: 'Note' }
+  { $id: 'Note' },
 );
 const noteStatus = t.Enum(['open', 'closed']);
 const userIdKind = defineId('user');
 const userSchema = t.Object(
   { id: userIdKind.schema, object: userIdKind.object, fullName: t.String() },
-  { $id: 'User' }
+  { $id: 'User' },
 );
 const claims = t.Object({ claims: t.Array(t.String()) });
 const login = t.Object({ username: t.String(), password: t.String() });
@@ -117,7 +117,7 @@ declare global {
   const searchNotes: (
     db: Database,
     asked: SearchConditions,
-    range: { after: string | undefined; limit: number }
+    range: { after: string | undefined; limit: number },
   ) => Promise<Row[]>;
   const findKey: (binding: Hyperdrive, key: string) => Promise<TokenPrincipal | null>;
   const acceptDelivery: (env: ExampleEnv, id: string | null, event: object) => Promise<void>;

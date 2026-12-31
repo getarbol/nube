@@ -1,4 +1,7 @@
-/** A schema in the form TypeBox checks fastest: names, `$id`s and `$ref`s are resolved once, not for every value. */
+/**
+ * A schema in the form TypeBox checks fastest: names, `$id`s and `$ref`s are resolved once, not for every
+ * value.
+ */
 import type { TSchema } from 'typebox';
 
 import { isRecord } from '../internal/checks';
@@ -30,7 +33,7 @@ interface Survey {
 const sameRules = (one: JsonSchema, other: JsonSchema): boolean =>
   one['~refine'] === other['~refine'] &&
   [...new Set([...Object.keys(one), ...Object.keys(other)])].every(
-    (keyword) => ANNOTATIONS.has(keyword) || one[keyword] === other[keyword]
+    (keyword) => ANNOTATIONS.has(keyword) || one[keyword] === other[keyword],
   );
 
 /** Every object a schema is made of, once: the schemas, and the maps and lists that hold them. */
@@ -87,11 +90,14 @@ const onlyKeys = (properties: JsonSchema) => {
   };
 };
 
-/** Copies a schema with every reference replaced by the copy of what it names, and its patterns and closed objects read once. */
+/**
+ * Copies a schema with every reference replaced by the copy of what it names, and its patterns and closed
+ * objects read once.
+ */
 const copyOf = (
   schema: unknown,
   named: ReadonlyMap<string, JsonSchema>,
-  copies: WeakMap<object, unknown>
+  copies: WeakMap<object, unknown>,
 ): unknown => {
   if (!isRecord(schema)) {
     return schema;
@@ -109,7 +115,7 @@ const copyOf = (
   Object.assign(
     copy,
     rules,
-    schemasIn(rules, (below) => copyOf(below, named, copies))
+    schemasIn(rules, (below) => copyOf(below, named, copies)),
   );
   if (typeof reference === 'string') {
     const choices = (copy.allOf as unknown[] | undefined) ?? [];

@@ -1,6 +1,6 @@
 /**
- * An operation's input from its HTTP request. Each field comes from one place: the path, the query, the headers of a
- * byte body or a JSON body.
+ * An operation's input from its HTTP request. Each field comes from one place: the path, the query, the
+ * headers of a byte body or a JSON body.
  */
 import type { OperationShape } from '../application/manifest';
 import { standardErrors } from '../errors/errors';
@@ -15,7 +15,10 @@ import type { HttpRouteMatch } from './paths';
 import { fieldOfKey, queryInput, readsSingleFields } from './query';
 import type { QueryKey, RefusedField } from './query';
 
-/** An operation the origin serves over REST: its name, declaration, exposure and how each key of its query is read. */
+/**
+ * An operation the origin serves over REST: its name, declaration, exposure and how each key of its query is
+ * read.
+ */
 export interface ServedRoute {
   name: string;
   op: OperationShape;
@@ -40,7 +43,7 @@ const declaresField = ({ properties = {}, anyOf = [] }: SchemaKeywords, field: s
 /** Where a field sent in the query string goes instead, or undefined when the query is its place or nobody's. */
 const properPlace = (
   { definition: { op }, parameters }: HttpRouteMatch<ServedRoute>,
-  field: string
+  field: string,
 ): string | undefined => {
   if (Object.hasOwn(parameters, field)) {
     return 'the path';
@@ -92,7 +95,7 @@ const requestInput = (
   route: ServedRoute,
   request: Request,
   params: URLSearchParams,
-  bodyText: string
+  bodyText: string,
 ): Result<unknown, Failure> => {
   if (!readsSingleFields(route.http)) {
     return jsonBodyInput(request, bodyText);
@@ -107,14 +110,14 @@ const requestInput = (
 };
 
 /**
- * An operation's input, with the path parameters. A field in the wrong place is refused, never ignored; a query key
- * that is no field, such as `utm_source`, passes.
+ * An operation's input, with the path parameters. A field in the wrong place is refused, never ignored; a
+ * query key that is no field, such as `utm_source`, passes.
  */
 export const operationInput = (
   route: HttpRouteMatch<ServedRoute>,
   request: Request,
   params: URLSearchParams,
-  bodyText: string
+  bodyText: string,
 ): Result<unknown, Failure> => {
   for (const key of params.keys()) {
     const field = fieldOfKey(key);

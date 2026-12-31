@@ -26,7 +26,7 @@ export const buildsPreview = (): boolean => process.env[PREVIEW_BUILD] === 'true
 export const checkPreviewMode = (mode: string, preview: boolean): void => {
   if (preview && mode === 'production') {
     throw new TypeError(
-      'nube.config.ts: this Preview would be built with the bindings, the secrets and the issuer of production. Declare environments: { preview: {} }, which refuses what reaches production until you say what Previews use, and build with no --mode or with --mode preview.'
+      'nube.config.ts: this Preview would be built with the bindings, the secrets and the issuer of production. Declare environments: { preview: {} }, which refuses what reaches production until you say what Previews use, and build with no --mode or with --mode preview.',
     );
   }
 };
@@ -37,8 +37,8 @@ export const buildAsPreview = (): void => {
 };
 
 /**
- * The mode of a command that names none: `preview` when it builds a Worker Preview of a project that declares that
- * environment, and `production` otherwise.
+ * The mode of a command that names none: `preview` when it builds a Worker Preview of a project that declares
+ * that environment, and `production` otherwise.
  */
 export const defaultMode = ({ environments }: NubeOptions): string =>
   buildsPreview() && environments?.preview ? 'preview' : 'production';
@@ -47,7 +47,7 @@ export const defaultMode = ({ environments }: NubeOptions): string =>
 export const loadOptions = async (root: string, mode = 'production'): Promise<NubeOptions> => {
   if (!existsSync(join(root, NUBE_CONFIG))) {
     throw new TypeError(
-      `Found no ${NUBE_CONFIG} in ${root}. Configure the project there: export default defineConfig({ origin, compatibilityDate }), with defineConfig from @arbol-ai/nube/config.`
+      `Found no ${NUBE_CONFIG} in ${root}. Configure the project there: export default defineConfig({ origin, compatibilityDate }), with defineConfig from @arbol-ai/nube/config.`,
     );
   }
   const { loadUserConfig } = await import('vite-plus/config');

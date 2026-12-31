@@ -1,6 +1,4 @@
-/**
- * Bounded JSON readers for request and response bodies, media type parsing, and a bounded Retry-After hint.
- */
+/** Bounded JSON readers for request and response bodies, media type parsing, and a bounded Retry-After hint. */
 import type { Result } from '../errors/result';
 import { httpBodyFailure, readBodyText } from './read-body';
 import type { BodyReadOptions, HttpBodyFailure } from './read-body';
@@ -25,12 +23,13 @@ export const readJsonBody = async (
   /** How much to read, and until when. */
   options: BodyReadOptions & {
     /**
-     * Whether a `+json` type is read too, such as `application/fhir+json`. Any other fails as `unexpected_content_type`.
+     * Whether a `+json` type is read too, such as `application/fhir+json`. Any other fails as
+     * `unexpected_content_type`.
      *
      * @default false
      */
     allowJsonSuffix?: boolean;
-  }
+  },
 ): Promise<Result<unknown, HttpBodyFailure>> => {
   const contentType = source.headers.get('content-type');
   const accepted = options.allowJsonSuffix
@@ -62,7 +61,7 @@ export const readJsonResponse = async (
   /** The answer of another service. */
   response: Response,
   /** How much to read, and until when. */
-  options: BodyReadOptions & Required<Pick<BodyReadOptions, 'signal'>>
+  options: BodyReadOptions & Required<Pick<BodyReadOptions, 'signal'>>,
 ): Promise<Result<unknown, HttpBodyFailure>> => {
   if (options.signal.aborted) {
     void response.body?.cancel().catch(() => {});
@@ -76,8 +75,8 @@ export const readJsonResponse = async (
 };
 
 /**
- * The seconds a `Retry-After` asks to wait, a number or an HTTP date, between 0 and `maximum`; undefined when it is
- * unreadable. It never makes repeating a write safe.
+ * The seconds a `Retry-After` asks to wait, a number or an HTTP date, between 0 and `maximum`; undefined when
+ * it is unreadable. It never makes repeating a write safe.
  */
 export const readRetryAfter = (header: string | null, nowMs: number, maximum = 3600): number | undefined => {
   if (!header || !Number.isFinite(nowMs) || !Number.isSafeInteger(maximum) || maximum < 0) {

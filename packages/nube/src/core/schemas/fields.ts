@@ -1,4 +1,7 @@
-/** Values that services publish alike. Each is a schema and a type of one name, which is also its `$id` in OpenAPI. */
+/**
+ * Values that services publish alike. Each is a schema and a type of one name, which is also its `$id` in
+ * OpenAPI.
+ */
 import { Type } from 'typebox';
 import type { Static, StaticDecode, TLiteral, TNull, TObject, TSchema, TString, TUnion } from 'typebox';
 
@@ -12,14 +15,15 @@ export const EmptyInput = Type.Object({}, { additionalProperties: false });
 /** The input of an operation that takes none. */
 export type EmptyInput = Static<typeof EmptyInput>;
 /**
- * An organization id as identity providers issue them, such as `org_…`: safe in a storage key, a path or a log line.
+ * An organization id as identity providers issue them, such as `org_…`: safe in a storage key, a path or a
+ * log line.
  */
 export const OrganizationId = named(
   Type.String({
     $id: 'OrganizationId',
     pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$',
     description: 'Verified organization identifier.',
-  })
+  }),
 );
 /** An organization id as identity providers issue them. */
 export type OrganizationId = Static<typeof OrganizationId>;
@@ -30,7 +34,7 @@ export const Uuid = named(
     format: 'uuid',
     pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
     description: 'A UUID, in lowercase.',
-  })
+  }),
 );
 /** A lowercase RFC 9562 UUID. */
 export type Uuid = Static<typeof Uuid>;
@@ -42,7 +46,7 @@ export const EmailAddress = named(
     format: 'email',
     maxLength: 254,
     description: 'Email address.',
-  })
+  }),
 );
 /** An email address. */
 export type EmailAddress = Static<typeof EmailAddress>;
@@ -53,7 +57,7 @@ export const PhoneNumber = named(
     $id: 'PhoneNumber',
     pattern: '^\\+[1-9][0-9]{1,14}$',
     description: 'Phone number in E.164 format.',
-  })
+  }),
 );
 /** A phone number in E.164 format. */
 export type PhoneNumber = Static<typeof PhoneNumber>;
@@ -66,7 +70,7 @@ export const HttpsUrl = named(
     pattern: '^https://',
     maxLength: 2048,
     description: 'An HTTPS URL.',
-  })
+  }),
 );
 /** An HTTPS URL. */
 export type HttpsUrl = Static<typeof HttpsUrl>;
@@ -77,7 +81,7 @@ export const HexColor = named(
     $id: 'HexColor',
     pattern: '^#[0-9a-fA-F]{6}$',
     description: 'A color, as #rrggbb.',
-  })
+  }),
 );
 /** A `#rrggbb` color. */
 export type HexColor = Static<typeof HexColor>;
@@ -89,7 +93,7 @@ export const LanguageTag = named(
     pattern: '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$',
     description: 'A BCP 47 language tag.',
     examples: ['es-CO'],
-  })
+  }),
 );
 /** A BCP 47 language tag. */
 export type LanguageTag = Static<typeof LanguageTag>;
@@ -113,15 +117,15 @@ export const TimeZone = named(
       examples: ['America/Bogota'],
     }),
     isTimeZone,
-    () => 'No time zone has this name.'
-  )
+    () => 'No time zone has this name.',
+  ),
 );
 /** An IANA time zone name. */
 export type TimeZone = Static<typeof TimeZone>;
 
 /**
- * The caller's own keys and values on a resource, which the service stores and never reads, as Stripe's: up to 50 keys of
- * 40 characters, with values of up to 500, named `Metadata`.
+ * The caller's own keys and values on a resource, which the service stores and never reads, as Stripe's: up
+ * to 50 keys of 40 characters, with values of up to 500, named `Metadata`.
  */
 export const Metadata = named(
   Type.Record(Type.String({ pattern: '^[A-Za-z0-9_.-]{1,40}$' }), Type.String({ maxLength: 500 }), {
@@ -129,14 +133,14 @@ export const Metadata = named(
     additionalProperties: false,
     maxProperties: 50,
     description: 'Your own keys and values for this resource. The service never interprets them.',
-  })
+  }),
 );
 /** The caller's own keys and values on a resource. */
 export type Metadata = Static<typeof Metadata>;
 
 /**
- * A schema that also admits `null`, for a field that is always answered and may hold nothing. What the schema says of itself
- * describes the field too.
+ * A schema that also admits `null`, for a field that is always answered and may hold nothing. What the schema
+ * says of itself describes the field too.
  */
 export const Nullable = <S extends TSchema>(schema: S): TUnion<[S, TNull]> => {
   const { description } = schema as { description?: string };
@@ -160,13 +164,13 @@ const pascalName = (prefix: string): string => {
 };
 
 /**
- * What a delete answers: `Deleted(NoteId)` is `DeletedNote`, `{ id: 'note_…', object: 'note', deleted: true }`. `{
- * $id }` names it otherwise.
+ * What a delete answers: `Deleted(NoteId)` is `DeletedNote`, `{ id: 'note_…', object: 'note', deleted: true
+ * }`. `{ $id }` names it otherwise.
  */
 export const Deleted = <Prefix extends string>(
   /** What `defineId` made for the resource. */
   id: IdKind<Prefix>,
-  options: SchemaName = {}
+  options: SchemaName = {},
 ): TDeleted<Prefix> => {
   const name = options.$id ?? `Deleted${pascalName(id.prefix)}`;
   const deleted = Type.Object(
@@ -175,7 +179,7 @@ export const Deleted = <Prefix extends string>(
       object: id.object,
       deleted: Type.Literal(true, { description: 'Always true: the resource no longer exists.' }),
     },
-    { $id: name, additionalProperties: false }
+    { $id: name, additionalProperties: false },
   ) as TDeleted<Prefix>;
   return deleted;
 };
@@ -194,8 +198,8 @@ export const SignedUrl = named(
       url: SignedUrlField,
       expiresAt: Type.With(Timestamp, { description: 'When the URL stops working.' }),
     },
-    { $id: 'SignedUrl', additionalProperties: false }
-  )
+    { $id: 'SignedUrl', additionalProperties: false },
+  ),
 );
 /** A URL that grants access by itself, and when it expires. */
 export type SignedUrl = StaticDecode<typeof SignedUrl>;
@@ -207,8 +211,8 @@ export const NamedReference = named(
       id: Type.String({ description: 'The id of the referenced resource.' }),
       name: Type.String({ description: 'Its name.' }),
     },
-    { $id: 'NamedReference', additionalProperties: false }
-  )
+    { $id: 'NamedReference', additionalProperties: false },
+  ),
 );
 /** Another resource, by id and name. */
 export type NamedReference = Static<typeof NamedReference>;
@@ -226,18 +230,18 @@ export const PostalAddress = named(
         Type.Array(Type.String({ maxLength: 200 }), {
           maxItems: 4,
           description: 'The street name, number, unit and the like, one line each.',
-        })
+        }),
       ),
       postalCode: Type.Optional(Type.String({ maxLength: 20, description: 'The postal code.' })),
       state: Type.Optional(Type.String({ maxLength: 120, description: 'The state, province or region.' })),
       use: Type.Optional(
         Type.Union([Type.Literal('home'), Type.Literal('work')], {
           description: 'Whether it is a home or a work address.',
-        })
+        }),
       ),
     },
-    { $id: 'PostalAddress', additionalProperties: false }
-  )
+    { $id: 'PostalAddress', additionalProperties: false },
+  ),
 );
 /** A postal address, shaped as FHIR `Address`. */
 export type PostalAddress = Static<typeof PostalAddress>;

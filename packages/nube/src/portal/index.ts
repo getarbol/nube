@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/portal`: a session with a website that has no API. It keeps the site's cookies as a browser does,
- * and goes only where the project admits.
+ * `@arbol-ai/nube/portal`: a session with a website that has no API. It keeps the site's cookies as a browser
+ * does, and goes only where the project admits.
  */
 import { CookieJar } from 'tough-cookie';
 import type { SerializedCookieJar } from 'tough-cookie';
@@ -20,8 +20,8 @@ export interface PortalOptions {
   /** Where it answers, `https://portal.acme.example`. The path of a visit is read against it. */
   origin: string;
   /**
-   * Whether a visit may reach an address: only those of `origin` by default. It is asked before anything is sent, so
-   * no cookie or password leaves for another site.
+   * Whether a visit may reach an address: only those of `origin` by default. It is asked before anything is
+   * sent, so no cookie or password leaves for another site.
    */
   admits?: (url: URL) => boolean;
   /** What every request sends, such as its `user-agent`. */
@@ -83,7 +83,10 @@ export interface PortalSession {
    * `isOutcomeUnknown` says that the website may have taken the form.
    */
   readonly visit: (path: string, options?: VisitOptions) => Promise<Page>;
-  /** The cookies it keeps, for a later session to go on with. They open the account: guard them as its password. */
+  /**
+   * The cookies it keeps, for a later session to go on with. They open the account: guard them as its
+   * password.
+   */
   readonly cookies: () => SerializedCookieJar | undefined;
 }
 
@@ -100,14 +103,18 @@ const textOf = (bytes: Uint8Array, contentType: string | null): string => {
 /**
  * Opens a session with a website. Nothing is sent until its first visit.
  *
- * @see [docs/guides/provider-integrations.md](https://github.com/getarbol/nube/blob/main/docs/guides/provider-integrations.md)
  * @example
- * const { visit } = portalSession({ origin: 'https://portal.acme.example', signal: AbortSignal.timeout(45_000) });
- * await visit('/login');
- * const home = await visit('/login', { body: new URLSearchParams({ user, password }) });
- * if (home.redirect?.pathname !== '/home') {
- *   throw errors.CREDENTIALS_REJECTED();
- * }
+ *   const { visit } = portalSession({
+ *     origin: 'https://portal.acme.example',
+ *     signal: AbortSignal.timeout(45_000),
+ *   });
+ *   await visit('/login');
+ *   const home = await visit('/login', { body: new URLSearchParams({ user, password }) });
+ *   if (home.redirect?.pathname !== '/home') {
+ *     throw errors.CREDENTIALS_REJECTED();
+ *   }
+ *
+ * @see [docs/guides/provider-integrations.md](https://github.com/getarbol/nube/blob/main/docs/guides/provider-integrations.md)
  */
 export const portalSession = (portal: PortalOptions): PortalSession => {
   const jar = portal.cookies ? CookieJar.deserializeSync(portal.cookies) : new CookieJar();
@@ -123,7 +130,10 @@ export const portalSession = (portal: PortalOptions): PortalSession => {
     return url;
   };
 
-  /** What every request to an address sends: the session's headers, the visit's over them and the cookies it is owed. */
+  /**
+   * What every request to an address sends: the session's headers, the visit's over them and the cookies it
+   * is owed.
+   */
   const headersFor = (url: URL, own?: HeadersInit): Headers => {
     const headers = new Headers(portal.headers);
     for (const [name, value] of new Headers(own)) {

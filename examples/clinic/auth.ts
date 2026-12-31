@@ -8,7 +8,10 @@ export const Scope = defineScopes('clinic', {
   usage: ['read'],
 });
 
-/** Admits the clinic's own key, on the API and on MCP. A key works at any address, so a branch's Preview takes it too. */
+/**
+ * Admits the clinic's own key, on the API and on MCP. A key works at any address, so a branch's Preview takes
+ * it too.
+ */
 export default defineAuth({
   apiKey: apiKey({
     prefix: 'clinic_',

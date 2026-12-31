@@ -5,8 +5,9 @@ import { readDocuments } from '@arbol-ai/nube/fhir';
 import type { ClinicPatient } from '#lib/records';
 
 /**
- * Asks the payer's API about a patient, or answers undefined for one without a Colombian document. The call goes through the
- * Service Binding, so it never leaves Cloudflare, and it is the same HTTP API that anybody with a key calls.
+ * Asks the payer's API about a patient, or answers undefined for one without a Colombian document. The call
+ * goes through the Service Binding, so it never leaves Cloudflare, and it is the same HTTP API that anybody
+ * with a key calls.
  */
 export const readAffiliation = async (env: Env, { identifier }: ClinicPatient) => {
   const [document] = readDocuments(identifier, 'CO');

@@ -1,6 +1,6 @@
 /**
- * What a Worker shows of what it runs: a span for each step, in Workers Traces, and under `vp dev` a line for each
- * thing that finishes and each error whole. A deployed Worker prints neither.
+ * What a Worker shows of what it runs: a span for each step, in Workers Traces, and under `vp dev` a line for
+ * each thing that finishes and each error whole. A deployed Worker prints neither.
  */
 import { afterEach, describe, expect, it, vi } from 'bun:test';
 
@@ -45,7 +45,7 @@ const base = nube({
 const app = bindRoute(
   bindContext(
     base,
-    defineContext(() => ({ site: 'north' }))
+    defineContext(() => ({ site: 'north' })),
   ),
   defineHandler({
     description: 'Read a patient.',
@@ -60,7 +60,7 @@ const app = bindRoute(
       return { patientId: input.patientId };
     },
   }),
-  { method: 'GET', path: '/v1/patients/{patientId}', name: 'getPatient' }
+  { method: 'GET', path: '/v1/patients/{patientId}', name: 'getPatient' },
 ).build();
 
 const observed = (development: boolean) => {
@@ -80,7 +80,7 @@ const observed = (development: boolean) => {
   const worker = createProjectWorker(
     app,
     { crons, plainRoutes: { '/hooks/{provider}': { POST: hook } } },
-    { development, http: { basePath: '/api' }, transports: [mcp()] }
+    { development, http: { basePath: '/api' }, transports: [mcp()] },
   );
   const context = { waitUntil: () => {} } as unknown as ExecutionContext;
   const send = async (path: string, init: RequestInit = {}) => {
@@ -173,7 +173,7 @@ describe('what a Worker shows', () => {
     expect(warnings).toHaveBeenCalledTimes(2);
     const logged = [...errors.mock.calls, ...warnings.mock.calls].flat();
     expect(logged.map((entry) => (entry instanceof Error ? entry.stack : entry)).join('\n')).not.toContain(
-      'ana@'
+      'ana@',
     );
   });
 });

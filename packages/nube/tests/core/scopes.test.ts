@@ -16,7 +16,7 @@ describe('isScopeName', () => {
     'admits %s',
     (scope) => {
       expect(isScopeName(scope)).toBe(true);
-    }
+    },
   );
 
   it.each([
@@ -169,7 +169,7 @@ describe('defineScopes', () => {
     >();
     // @ts-expect-error a resource lists its actions
     expect(() => defineScopes('notebook', { notes: 'read' })).toThrow(
-      `defineScopes: notes is "read"; list what a caller may do, notes: ['read', 'write'].`
+      `defineScopes: notes is "read"; list what a caller may do, notes: ['read', 'write'].`,
     );
   });
 
@@ -184,7 +184,7 @@ describe('defineScopes', () => {
   it('refuses a bad namespace, a repeated scope and an empty list', () => {
     expect(() => defineScopes('Notebook', { NOTES_READ: 'notes:read' })).toThrow(/namespace/);
     expect(() => defineScopes('notebook', { NOTES_READ: 'notes:read', READ_NOTES: 'notes:read' })).toThrow(
-      /repeats notebook:notes:read/
+      /repeats notebook:notes:read/,
     );
     expect(() => defineScopes('notebook', {})).toThrow(/at least one/);
   });
@@ -269,7 +269,7 @@ describe('defineScopes', () => {
     expect(() => defineScopes('notebook', { notes: ['Read'] })).toThrow(/one lowercase word/);
     expect(() => defineScopes('notebook', { notes: ['read:own'] })).toThrow(/one lowercase word/);
     expect(() => defineScopes('notebook', { notes: ['read'], NOTES_READ: 'notes:view' })).toThrow(
-      /NOTES_READ is named twice/
+      /NOTES_READ is named twice/,
     );
   });
 });

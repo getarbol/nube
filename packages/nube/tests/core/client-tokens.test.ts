@@ -69,7 +69,7 @@ const app = base
     bindRoute(base, routes.create, { method: 'POST', path: '/v1/notes', name: 'createNote' }),
     bindRoute(base, routes.share, { method: 'POST', path: '/v1/notes/share', name: 'shareNotes' }),
     bindRoute(base, routes.bring, { method: 'POST', path: '/v1/notes/import', name: 'importNotes' }),
-    bindRoute(base, routes.put, { method: 'PUT', path: '/v1/file', name: 'putFile' })
+    bindRoute(base, routes.put, { method: 'PUT', path: '/v1/file', name: 'putFile' }),
   )
   .build();
 
@@ -83,7 +83,7 @@ const problems = Object.fromEntries(
   Object.values(app.errors.definitions).map(({ code, status, retryable = false }) => [
     code,
     { type: problemType(app, code), status, retryable },
-  ])
+  ]),
 );
 const contract = {
   base: '/api',
@@ -105,8 +105,8 @@ interface Api {
 }
 
 /**
- * A page of this service, whose API admits the token `new` alone. Its session answers the token it holds, `old` at
- * first, and what `renew` answers when it is asked for another.
+ * A page of this service, whose API admits the token `new` alone. Its session answers the token it holds,
+ * `old` at first, and what `renew` answers when it is asked for another.
  */
 const openPage = ({
   held = 'old',
@@ -245,7 +245,7 @@ describe('a token the API refuses', () => {
     const progress: number[] = [];
     const answer = await api.notes.put(
       {},
-      { body: new Blob(['Milk']), onUploadProgress: (share) => progress.push(share) }
+      { body: new Blob(['Milk']), onUploadProgress: (share) => progress.push(share) },
     );
     expect(answer).toEqual({ text: 'Milk' });
     expect(hooks).toEqual(['before PUT', 'after 401', 'before PUT', 'after 200']);

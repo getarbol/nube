@@ -7,8 +7,8 @@ const capitalized = (word: string): string =>
   word.toLowerCase().replaceAll(/(?<=^|[-'’(])\p{L}/gu, (letter) => letter.toUpperCase());
 
 /**
- * Reads the name of a person or a place that a system writes all in capitals: `ANA DE LA CRUZ` is `Ana de la Cruz`. One that already
- * has capitals and small letters stays as it is, and no accent is added.
+ * Reads the name of a person or a place that a system writes all in capitals: `ANA DE LA CRUZ` is `Ana de la
+ * Cruz`. One that already has capitals and small letters stays as it is, and no accent is added.
  */
 export const readName = (text: string): string => {
   const name = text.replaceAll(/[\s_]+/gu, ' ').trim();

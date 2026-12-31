@@ -1,4 +1,7 @@
-/** The two kinds of a type that is part of a resource: an element, and one whose extensions may change what it means. */
+/**
+ * The two kinds of a type that is part of a resource: an element, and one whose extensions may change what it
+ * means.
+ */
 import { Element, Extension } from './extension';
 import { fhirObject } from './fhir-object';
 import type { FhirSchema, Fields, Rules } from './fhir-object';
@@ -25,7 +28,7 @@ export const element = <T>(
   name: string,
   description: string,
   fields: Fields,
-  rules: Rules = {}
+  rules: Rules = {},
 ): FhirSchema<T> => fhirObject(name, description, { common: elementFields, fields, element: Element, rules });
 
 /** A part of a resource, such as `EncounterParticipant`. */
@@ -33,6 +36,6 @@ export const backbone = <T>(
   name: string,
   description: string,
   fields: Fields,
-  rules: Rules = {}
+  rules: Rules = {},
 ): FhirSchema<T> =>
   fhirObject(name, description, { common: backboneFields, fields, element: Element, rules });

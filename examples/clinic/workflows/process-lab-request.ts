@@ -17,8 +17,8 @@ export interface LabResultReceived {
 }
 
 /**
- * Takes a request from the payer to the report. A run lasts as long as it takes: each step is retried until it succeeds and
- * never runs again after that, whatever is deployed or fails in between.
+ * Takes a request from the payer to the report. A run lasts as long as it takes: each step is retried until
+ * it succeeds and never runs again after that, whatever is deployed or fails in between.
  */
 export default class ProcessLabRequest extends WorkflowEntrypoint<Env, LabRequestParams> {
   override async run({ payload }: Readonly<WorkflowEvent<LabRequestParams>>, step: WorkflowStep) {
@@ -32,7 +32,7 @@ export default class ProcessLabRequest extends WorkflowEntrypoint<Env, LabReques
         const affiliation = patient && (await readAffiliation(this.env, patient));
         // A step's answer is stored: keep what later steps read, and no more.
         return { status: affiliation?.status ?? 'not_found', payerName: affiliation?.payerName ?? 'nobody' };
-      }
+      },
     );
     if (coverage.status !== 'active') {
       await step.do('revoke it', async () => {

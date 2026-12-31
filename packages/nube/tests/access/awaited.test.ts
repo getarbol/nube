@@ -69,7 +69,7 @@ it('fails a call that never awaited a decision, and names it in the log without 
   expect(move).toHaveBeenCalledOnce();
   const log = logged.mock.calls.flat().map((entry) => (entry instanceof Error ? entry.stack : String(entry)));
   expect(log.join('\n')).toContain(
-    "access.check('edit', 'project', …) was never awaited, so its answer decided nothing. Write await before it."
+    "access.check('edit', 'project', …) was never awaited, so its answer decided nothing. Write await before it.",
   );
   expect(log.join('\n')).toContain('awaited.test.ts');
   expect(log.join('\n')).not.toContain(known.project(7));

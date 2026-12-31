@@ -99,7 +99,7 @@ const folded = (written: string): string =>
 /** The code of each way of writing a unit. */
 const byName = (units: Readonly<Record<string, string>>): [string, string][] =>
   Object.entries(units).flatMap(([code, others]) =>
-    [code, ...others.split('|')].filter(Boolean).map((name): [string, string] => [folded(name), code])
+    [code, ...others.split('|')].filter(Boolean).map((name): [string, string] => [folded(name), code]),
   );
 
 let known: { codes: ReadonlySet<string>; names: ReadonlyMap<string, string> } | undefined;
@@ -132,7 +132,10 @@ const codeOfPart = (written: string): string | undefined => {
   return part.startsWith('M') && MILLI.has(code) ? undefined : code;
 };
 
-/** The code of UCUM for a unit as people write it: `readUnit('MG/DL')` is `mg/dL`. Undefined when Nube knows none like it. */
+/**
+ * The code of UCUM for a unit as people write it: `readUnit('MG/DL')` is `mg/dL`. Undefined when Nube knows
+ * none like it.
+ */
 export const readUnit = (written: string): string | undefined => {
   const whole = knownUnits().names.get(folded(written));
   if (whole?.includes('/')) {
@@ -144,7 +147,8 @@ export const readUnit = (written: string): string | undefined => {
 };
 
 /**
- * An amount: `quantity(95, 'mg/dL')`, with its UCUM code, or `quantity(2, 'tablets')`, a unit of your own, with none.
+ * An amount: `quantity(95, 'mg/dL')`, with its UCUM code, or `quantity(2, 'tablets')`, a unit of your own,
+ * with none.
  */
 export const quantity = (amount: number, unit?: Unit | (string & Record<never, never>)): Quantity => {
   const code = unit && readUnit(unit);

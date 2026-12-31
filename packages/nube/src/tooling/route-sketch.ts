@@ -1,6 +1,6 @@
 /**
- * What `nube gen route` writes: the contract of a route on the resource its path is about, and a handler to fill in.
- * The routes of one resource share its id and its schema.
+ * What `nube gen route` writes: the contract of a route on the resource its path is about, and a handler to
+ * fill in. The routes of one resource share its id and its schema.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,7 +38,10 @@ interface Resource {
 /** A path parameter that names what the resource is under: `projectId`, of `projects/$projectId/notes`. */
 interface Parent {
   key: string;
-  /** The module of `lib/` that has its ids, and their name there. None when the project says nothing about them. */
+  /**
+   * The module of `lib/` that has its ids, and their name there. None when the project says nothing about
+   * them.
+   */
   kind?: { module: string; name: string };
 }
 
@@ -62,7 +65,10 @@ const pascalCase = (words: readonly string[]): string =>
 const parameterOf = (segment = ''): string | undefined =>
   segment.startsWith('$') ? segment.slice(1) : undefined;
 
-/** Whether a path ends in what one member does or has, `$noteId/archive`, rather than in a collection of its own. */
+/**
+ * Whether a path ends in what one member does or has, `$noteId/archive`, rather than in a collection of its
+ * own.
+ */
 export const isUnderMember = (segments: readonly string[]): boolean => {
   const last = segmentWords(segments.at(-1) ?? '').at(-1) ?? '';
   return !parameterOf(segments.at(-1)) && Boolean(parameterOf(segments.at(-2))) && singular(last) === last;
@@ -74,7 +80,10 @@ const importsLibrary = (root: string): boolean => {
   return existsSync(manifest) && readFileSync(manifest, 'utf-8').includes('"#lib/*"');
 };
 
-/** What a collection holds, by its segment: `task-lists` holds a `TaskList`. Undefined for a segment that is no collection. */
+/**
+ * What a collection holds, by its segment: `task-lists` holds a `TaskList`. Undefined for a segment that is
+ * no collection.
+ */
 const kindOf = (collection: string): Pick<Resource, 'module' | 'prefix' | 'schema'> | undefined => {
   const words = segmentWords(collection);
   const last = words.at(-1) ?? '';
@@ -145,7 +154,7 @@ const importsOf = (parents: readonly Parent[]) =>
   [
     ...Map.groupBy(
       parents.flatMap(({ kind }) => kind ?? []),
-      ({ module }) => module
+      ({ module }) => module,
     ),
   ].map(([module, kinds]) => ({
     module,
@@ -216,8 +225,8 @@ const plainSketch = (root: string, segments: readonly string[]): RouteSketch => 
 };
 
 /**
- * The route a new file starts from, for its method and its path as file segments. A resource whose module in `lib/`
- * holds something else is its author's: its route is a plain one.
+ * The route a new file starts from, for its method and its path as file segments. A resource whose module in
+ * `lib/` holds something else is its author's: its route is a plain one.
  */
 export const sketchRoute = (root: string, segments: readonly string[], method: string): RouteSketch => {
   // `POST /v1/notes/{noteId}/archive` changes the note and answers it.
@@ -231,7 +240,7 @@ export const sketchRoute = (root: string, segments: readonly string[], method: s
   }
   const { module, schema, parents } = resource;
   const names = [schema, `${schema}Id`].filter((name) =>
-    sketch.lines.some((line) => new RegExp(`\\b${name}\\b`).test(line))
+    sketch.lines.some((line) => new RegExp(`\\b${name}\\b`).test(line)),
   );
   const route: RouteSketch = {
     ...sketch,

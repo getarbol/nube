@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 
-/** A FHIR resource out of what a source writes its own way: what fits is in its field and the rest is kept. Everything is invented. */
+/**
+ * A FHIR resource out of what a source writes its own way: what fits is in its field and the rest is kept.
+ * Everything is invented.
+ */
 import { Value } from 'typebox/value';
 
 import {
@@ -83,7 +86,7 @@ describe('the facts of a source as a resource', () => {
         note: 'Taken fasting',
         identifier: [{ value: 118 }],
       },
-      FROM
+      FROM,
     );
     expect(observation).toStrictEqual({
       resourceType: 'Observation',
@@ -130,7 +133,7 @@ describe('the facts of a source as a resource', () => {
         contract: { name: 'EVENTO', year: 2026 },
         area: { code: '04', display: 'Imaging' },
       },
-      FROM
+      FROM,
     );
     expect(extension).toStrictEqual([
       { url: 'https://acme.example/fhir/status', valueString: 'Activo' },
@@ -155,7 +158,7 @@ describe('the facts of a source as a resource', () => {
     const observation = readResource(
       Observation,
       { status: 'final', code: 'Glucose', valueQuantity: { value: 90 }, valueString: '90', value: 'high' },
-      FROM
+      FROM,
     );
     expect(observation).toStrictEqual({
       resourceType: 'Observation',
@@ -180,7 +183,7 @@ describe('the facts of a source as a resource', () => {
         requester: [{ reference: 'Practitioner/1' }, { reference: 'Practitioner/2' }],
         note: ['Fasting', { author: 'Dr. Ruiz' }],
       },
-      FROM
+      FROM,
     );
     expect(request).toMatchObject({
       requester: { reference: 'Practitioner/1' },
@@ -212,7 +215,7 @@ describe('the facts of a source as a resource', () => {
     const appointment = readResource(
       Appointment,
       { status: 'booked', participant: [{ actor: subject }, { actor: 'Dr. Ruiz', status: 'accepted' }] },
-      FROM
+      FROM,
     );
     expect(appointment).toStrictEqual<unknown>({
       resourceType: 'Appointment',
@@ -245,7 +248,7 @@ describe('the facts of a source as a resource', () => {
         extension: [{ url: 'https://acme.example/fhir/ward', valueString: '3' }],
         room: '12',
       },
-      FROM
+      FROM,
     );
     expect(encounter).toStrictEqual({
       resourceType: 'Encounter',

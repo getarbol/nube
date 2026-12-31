@@ -98,9 +98,9 @@ const show = async () => {
       createRoot(place).render(
         <Authenticated>
           <Page />
-        </Authenticated>
-      )
-    )
+        </Authenticated>,
+      ),
+    ),
   );
 };
 
@@ -158,7 +158,7 @@ describe('auth0Session', () => {
       expect(document.body.textContent).toContain('Try again');
       await act(() => Promise.resolve(document.querySelector('button')?.click()));
       expect(auth0.loginWithRedirect).toHaveBeenCalledExactlyOnceWith({ appState: PAGE });
-    }
+    },
   );
 
   it('starts at the first page after a sign-in that began at none, such as an invitation', async () => {
@@ -190,7 +190,7 @@ describe('auth0Session', () => {
       await getAccessToken();
       auth0.state.refusal = new GenericError(code, 'Only the person can go on.');
       expect(await getAccessToken()).toBeNull();
-    }
+    },
   );
 
   it.each([new GenericError('timeout', 'Timeout'), new TypeError('Failed to fetch')])(
@@ -200,7 +200,7 @@ describe('auth0Session', () => {
       await getAccessToken();
       auth0.state.refusal = refusal;
       await expect(getAccessToken()).rejects.toBe(refusal);
-    }
+    },
   );
 
   it('reads whose a token is after it arrives, so one of another person starts the app again', async () => {

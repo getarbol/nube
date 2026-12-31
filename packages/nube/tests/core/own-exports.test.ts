@@ -67,7 +67,7 @@ describe('own exports', () => {
   it('names an export the Worker does not have', async () => {
     const own = { exports, bindings: { ROOMS: { exportName: 'Rooms' } } };
     await expect(received({ own }, [{ NAME: 'preview' }])).rejects.toThrow(
-      'ROOMS: the Worker exports no Rooms.'
+      'ROOMS: the Worker exports no Rooms.',
     );
   });
 

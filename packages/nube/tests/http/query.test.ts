@@ -1,4 +1,7 @@
-/** A query string as an operation's declared fields: each read as its kind, and a refusal that names the field and no value. */
+/**
+ * A query string as an operation's declared fields: each read as its kind, and a refusal that names the field
+ * and no value.
+ */
 import { describe, expect, it } from 'bun:test';
 
 import { Bounds, Day, Moment, t } from '../../src';
@@ -27,7 +30,7 @@ const declared = queryKeys(
     anything: t.Unknown(),
     createdAt: t.Optional(Bounds(Moment)),
     size_bytes: Bounds(t.Integer()),
-  })
+  }),
 );
 const queried = (query: string) => queryInput(declared, new URLSearchParams(query));
 
@@ -35,8 +38,8 @@ describe('a query string', () => {
   it('reads each field, and each entry of a list, as its kind', () => {
     expect(
       queried(
-        'active=true&limit=2&ratio=0.5&tags=a,b&years=2025,2026&size=1&owner=ana&page=3&states=open&anything=1&note=x'
-      )
+        'active=true&limit=2&ratio=0.5&tags=a,b&years=2025,2026&size=1&owner=ana&page=3&states=open&anything=1&note=x',
+      ),
     ).toEqual({
       ok: true,
       value: {
@@ -132,7 +135,7 @@ describe('a build', () => {
         filter: t.Optional(t.Object({ status: t.String() })),
         points: t.Array(t.Object({ x: t.Integer() })),
         when: t.Union([t.Integer(), t.Boolean()]),
-      })
+      }),
     ).toBe(
       [
         'Operation "listNotes": a GET reads its input from the query string, which carries text, numbers, booleans, and lists and ranges of them.',
@@ -141,7 +144,7 @@ describe('a build', () => {
         '  input.when: no single kind of value. Write the one kind it takes, such as t.Integer(), or t.String().',
         "Or take the input as a JSON body: a POST, with effect: 'read' when it changes nothing.",
         'The API conventions cover this under "Query".',
-      ].join('\n')
+      ].join('\n'),
     );
   });
 
@@ -152,7 +155,7 @@ describe('a build', () => {
         'Operation "listNotes": a byte body reads its other fields from the query string, which carries text, numbers, booleans, and lists and ranges of them.',
         '  input.options: an object. Write one flat field for each thing it compares, such as status or ownerId, and Bounds(Day) for a range.',
         'The API conventions cover this under "Query".',
-      ].join('\n')
+      ].join('\n'),
     );
     expect(refusal(fields, { method: 'POST' })).toBeUndefined();
   });
@@ -166,7 +169,7 @@ describe('a build', () => {
         mixed: t.Unsafe({ enum: ['all', 1] }),
         elsewhere: t.Unsafe({ $ref: 'Elsewhere' }),
         years: t.Array(t.Integer()),
-      })
+      }),
     ).toBeUndefined();
   });
 });

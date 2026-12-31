@@ -101,7 +101,7 @@ const collectLeaves = (
   schema: unknown,
   tree: SchemaTree,
   leaves: SchemaNode[],
-  seen: Set<unknown>
+  seen: Set<unknown>,
 ): boolean => {
   if (seen.has(schema) || !isRecord(schema)) {
     return true;
@@ -181,7 +181,7 @@ const itemSchemas = (leaf: SchemaNode, position: number): readonly unknown[] => 
 const visitArray = (
   leaves: readonly SchemaNode[],
   elements: readonly unknown[],
-  tree: SchemaTree
+  tree: SchemaTree,
 ): unknown[] => {
   const isTuple = leaves.some((leaf) => Array.isArray(leaf.items));
   return elements
@@ -227,7 +227,7 @@ const compiled = (pattern: string): RegExp => {
 const visitObject = (
   leaves: readonly SchemaNode[],
   fields: Readonly<Record<string, unknown>>,
-  tree: SchemaTree
+  tree: SchemaTree,
 ): Record<string, unknown> => {
   const visited = Object.entries(fields).map(([key, field]) => {
     const schemas = leaves.flatMap((leaf) => fieldSchemas(leaf, key));
@@ -270,7 +270,7 @@ export const withoutSecrets = (
   /** Whose fields with `secret: true` are left out. */
   schema: TSchema,
   /** What the schema describes. It is copied, never changed. */
-  value: unknown
+  value: unknown,
 ): unknown => {
   const kept = visit([schema], value, treeOf(schema));
   return kept === REMOVED ? undefined : kept;

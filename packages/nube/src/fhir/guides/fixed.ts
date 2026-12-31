@@ -8,7 +8,10 @@ const NAMING = new Set(['system', 'display', 'reference']);
 /** Those that are the whole of what holds them. */
 const HOLDERS = new Set(['coding', 'reference']);
 
-/** The value of an element for which a guide leaves one alone, such as the type of a document, and `undefined` otherwise. */
+/**
+ * The value of an element for which a guide leaves one alone, such as the type of a document, and `undefined`
+ * otherwise.
+ */
 export const fixedValue = (rule: ElementRule): unknown => {
   const { only, parts } = rule;
   if (only !== undefined) {
@@ -16,7 +19,7 @@ export const fixedValue = (rule: ElementRule): unknown => {
   }
   // A code goes with its system and its name, also when the guide only says which they are.
   const asked = partsOf(rule).filter(
-    ([name, { min, only: one }]) => min || name === 'coding' || (NAMING.has(name) && one !== undefined)
+    ([name, { min, only: one }]) => min || name === 'coding' || (NAMING.has(name) && one !== undefined),
   );
   // A section is what it holds, and not its title.
   if (parts?.['entry'] || asked.every(([name, { min }]) => !min && !HOLDERS.has(name))) {

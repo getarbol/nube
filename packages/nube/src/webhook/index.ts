@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/webhook`: a POST route that verifies the exact bytes of a delivery before your code reads them, by
- * Standard Webhooks or by a `verify` of your own.
+ * `@arbol-ai/nube/webhook`: a POST route that verifies the exact bytes of a delivery before your code reads
+ * them, by Standard Webhooks or by a `verify` of your own.
  */
 import type { TSchema } from 'typebox';
 
@@ -40,13 +40,19 @@ export interface SignedDelivery {
 export interface VerifiedWebhook<Event = unknown> extends SignedDelivery {
   /** The sender's id for the delivery, the same when it is sent again: Standard Webhooks' `webhook-id`. */
   readonly id: string | null;
-  /** What the body says: what `event` describes, or without it any JSON, `undefined` for a body that holds none. */
+  /**
+   * What the body says: what `event` describes, or without it any JSON, `undefined` for a body that holds
+   * none.
+   */
   readonly event: Event;
 }
 
 /** What a webhook is made of. */
 interface WebhookBase<E, S extends TSchema> {
-  /** What an event is. A body that is not one answers 400 and never reaches `handle`; other fields are dropped. */
+  /**
+   * What an event is. A body that is not one answers 400 and never reaches `handle`; other fields are
+   * dropped.
+   */
   event?: S;
   /**
    * The largest body it reads, in bytes: 1 MiB.
@@ -58,7 +64,7 @@ interface WebhookBase<E, S extends TSchema> {
   handle: (
     delivery: VerifiedWebhook<StaticDecode<S>>,
     env: E,
-    context: RouteContext
+    context: RouteContext,
   ) => Response | Promise<Response>;
 }
 
@@ -66,10 +72,13 @@ interface WebhookBase<E, S extends TSchema> {
 export type WebhookOptions<E, S extends TSchema = TSchema> = WebhookBase<E, S> &
   (
     | {
-        /** The signing secret, `whsec_…`, or every active one during a rotation; `context.params` has the path's values. */
+        /**
+         * The signing secret, `whsec_…`, or every active one during a rotation; `context.params` has the
+         * path's values.
+         */
         secret: (
           env: E,
-          context: RouteContext
+          context: RouteContext,
         ) => string | readonly string[] | Promise<string | readonly string[]>;
         verify?: never;
       }
@@ -83,7 +92,7 @@ export type WebhookOptions<E, S extends TSchema = TSchema> = WebhookBase<E, S> &
 /** Why no active Standard Webhooks secret signed the delivery, or undefined when one did. */
 const standardRefusal = async (
   delivery: SignedDelivery,
-  given: string | readonly string[]
+  given: string | readonly string[],
 ): Promise<WebhookSignatureFailureReason | undefined> => {
   const secrets = typeof given === 'string' ? [given] : given;
   if (!secrets.length || secrets.some((key) => !key)) {
@@ -105,20 +114,21 @@ const jsonOf = (body: Uint8Array): unknown => {
 
 /**
  * Receives the events of another service, as the default export of a route outside a version:
- * `routes/hooks/notes.post.ts` answers `/hooks/notes`. The sender has no token of yours, and signs what it sends
- * instead.
+ * `routes/hooks/notes.post.ts` answers `/hooks/notes`. The sender has no token of yours, and signs what it
+ * sends instead.
+ *
+ * @example
+ *   // routes/hooks/notes.post.ts
+ *   export default webhook({
+ *     secret: (env) => env.NOTES_WEBHOOK_SECRET,
+ *     event: t.Object({ type: t.String(), noteId: NoteId.schema }),
+ *     async handle({ event, id }, env) {
+ *       await acceptDelivery(env, id, event);
+ *       return new Response(null, { status: 204 });
+ *     },
+ *   });
  *
  * @see [docs/guides/webhooks.md](https://github.com/getarbol/nube/blob/main/docs/guides/webhooks.md)
- * @example
- * // routes/hooks/notes.post.ts
- * export default webhook({
- *   secret: (env) => env.NOTES_WEBHOOK_SECRET,
- *   event: t.Object({ type: t.String(), noteId: NoteId.schema }),
- *   async handle({ event, id }, env) {
- *     await acceptDelivery(env, id, event);
- *     return new Response(null, { status: 204 });
- *   },
- * });
  */
 export const webhook =
   <E = RegisteredEnv, S extends TSchema = TSchema>(options: WebhookOptions<E, S>) =>
@@ -154,7 +164,7 @@ export const webhook =
       const fault = schemaMistake(
         'A webhook was sent what its event does not declare',
         options.event,
-        checked.error.issues
+        checked.error.issues,
       );
       logFailure('nube.webhook.rejected', { requestId, reason: 'event' }, fault);
       return new Response(null, { status: 400 });

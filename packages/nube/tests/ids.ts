@@ -1,4 +1,7 @@
-/** The ids of what the tests talk about, made as a service makes its own. `known.note(1)` is always the same one. */
+/**
+ * The ids of what the tests talk about, made as a service makes its own. `known.note(1)` is always the same
+ * one.
+ */
 import { defineId } from '../src/index';
 import type { IdKind } from '../src/index';
 

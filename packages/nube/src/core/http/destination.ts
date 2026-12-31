@@ -40,8 +40,8 @@ const PLATFORM_DOMAINS = [
 const DNS_NAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
 /**
- * The URL, when a Worker may call it for someone it does not control: https to a public name, never an IP address, a
- * private name or one of Cloudflare's own hosts.
+ * The URL, when a Worker may call it for someone it does not control: https to a public name, never an IP
+ * address, a private name or one of Cloudflare's own hosts.
  */
 export const publicDestination = (address: string | URL): URL | undefined => {
   let url: URL;

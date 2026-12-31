@@ -1,6 +1,6 @@
 /**
- * The span of each query to Postgres: what it is named, what it says of the answer, and that nothing a query holds of a person
- * reaches it.
+ * The span of each query to Postgres: what it is named, what it says of the answer, and that nothing a query
+ * holds of a person reaches it.
  */
 import { afterEach, describe, expect, it, vi } from 'bun:test';
 
@@ -115,7 +115,7 @@ describe('tracePostgres', () => {
     const spans = traced();
     const written = { rows: [], fields: [] };
     await clientOf(() => [written, found, found]).client.query(
-      'BEGIN; SELECT id FROM notes; SELECT id FROM notes'
+      'BEGIN; SELECT id FROM notes; SELECT id FROM notes',
     );
     await clientOf(() => written).client.query('update notes set title = $1', [PERSON]);
     expect(spans.map(({ attributes }) => attributes['db.response.returned_rows'])).toEqual([4, undefined]);

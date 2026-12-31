@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 
 /**
- * What the build refuses of the rules a schema states: one that nothing reads, a format nothing checks, a pattern that does
- * not compile and a default the schema itself refuses. Each refusal names the operation and the field.
+ * What the build refuses of the rules a schema states: one that nothing reads, a format nothing checks, a
+ * pattern that does not compile and a default the schema itself refuses. Each refusal names the operation and
+ * the field.
  */
 import { Format } from 'typebox/format';
 
@@ -39,19 +40,19 @@ describe('a rule nothing keeps', () => {
     ],
   ])('refuses %s, and says what there is', (_, field, sentence) => {
     expect(checkField(field)).toThrow(
-      new TypeError(`${OPERATION}: input.field: ${sentence}. A note of yours starts with x-.`)
+      new TypeError(`${OPERATION}: input.field: ${sentence}. A note of yours starts with x-.`),
     );
   });
 
   it('refuses a format nothing checks, and lists those that something does', () => {
     expect(checkField(t.String({ format: 'emial' }))).toThrow(
-      /input\.field: no format is called "emial", so any value passes\. Write date-time, date, .*uuid, password, .*, or a rule of yours with t\.Refine\.$/
+      /input\.field: no format is called "emial", so any value passes\. Write date-time, date, .*uuid, password, .*, or a rule of yours with t\.Refine\.$/,
     );
   });
 
   it('refuses a pattern no call could compile, and a mark that hides nothing', () => {
     expect(checkField(t.String({ pattern: '[' }))).toThrow(
-      /input\.field: its pattern does not compile: Invalid /
+      /input\.field: its pattern does not compile: Invalid /,
     );
     expect(checkField(t.String({ secret: 'yes' }))).toThrow('input.field: secret takes true, or nothing.');
   });
@@ -107,7 +108,7 @@ describe('a rule nothing keeps', () => {
   it('names every field at once, one on each line', () => {
     const input = t.Object({ tags: t.Array(t.String({ max: 3 })), done: t.Boolean({ min: 1 }) });
     expect(() => refuseWrongRules(OPERATION, { input })).toThrow(
-      /^Operation "createNote": input\.tags\[\]: max is .*\.\nOperation "createNote": input\.done: min is .*\.$/
+      /^Operation "createNote": input\.tags\[\]: max is .*\.\nOperation "createNote": input\.done: min is .*\.$/,
     );
   });
 
@@ -129,18 +130,21 @@ describe('a rule nothing keeps', () => {
       handler: () => ({}),
     });
     const service = base.mount(
-      bindRoute(base, route, { method: 'POST', path: '/v1/notes', name: 'createNote' })
+      bindRoute(base, route, { method: 'POST', path: '/v1/notes', name: 'createNote' }),
     );
     expect(() => service.build()).toThrow(`${OPERATION}: input.title: maxLenght is no rule of a string`);
     const dataSchema = { by: t.String({ maxLenght: 80 }) };
     expect(() => defineErrors({ NOTE_LOCKED: { status: 409, dataSchema } })).toThrow(
-      'NOTE_LOCKED: dataSchema.by: maxLenght is no rule of a string'
+      'NOTE_LOCKED: dataSchema.by: maxLenght is no rule of a string',
     );
   });
 });
 
 describe('a rule something keeps', () => {
-  /** The keywords of https://json-schema.org/draft/2020-12/schema and https://spec.openapis.org/oas/3.1/meta/base. */
+  /**
+   * The keywords of https://json-schema.org/draft/2020-12/schema and
+   * https://spec.openapis.org/oas/3.1/meta/base.
+   */
   const KEYWORDS = [
     '$id $schema $ref $anchor $dynamicRef $dynamicAnchor $vocabulary $comment $defs',
     'prefixItems items contains additionalProperties properties patternProperties dependentSchemas propertyNames',
@@ -214,7 +218,7 @@ describe('a default', () => {
 
   const Folder = t.Cyclic(
     { Folder: t.Object({ name: t.String(), folders: t.Array(t.Ref('Folder'), { default: [] }) }) },
-    'Folder'
+    'Folder',
   );
   it.each([
     ['one the schema takes', withDefault(Status, 'open')],

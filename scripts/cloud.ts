@@ -1,7 +1,8 @@
 /**
- * Puts what this commit makes on Cloudflare, for Workers Builds to deploy from `main` and to preview from every other branch:
- * the project `create-nube` creates, and each example. `build` makes one in the temporary directory, with the package of this
- * commit; `deploy` and `preview` upload it, then check that it answers there. CONTRIBUTING.md has the settings.
+ * Puts what this commit makes on Cloudflare, for Workers Builds to deploy from `main` and to preview from
+ * every other branch: the project `create-nube` creates, and each example. `build` makes one in the temporary
+ * directory, with the package of this commit; `deploy` and `preview` upload it, then check that it answers
+ * there. CONTRIBUTING.md has the settings.
  */
 import { strict as assert } from 'node:assert';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -36,7 +37,10 @@ const rewrite = (file: string, replacements: Readonly<Record<string, string>>): 
   writeFileSync(file, text);
 };
 
-/** A `workers.dev` origin, which needs no zone. Nobody signs in here, so the account's subdomain does not matter. */
+/**
+ * A `workers.dev` origin, which needs no zone. Nobody signs in here, so the account's subdomain does not
+ * matter.
+ */
 const originOf = (worker: string) => `${worker}.example.workers.dev`;
 
 const buildStarter = (): void => {
@@ -50,7 +54,7 @@ const buildStarter = (): void => {
       '--yes',
       '--no-monorepo',
     ],
-    resolve('.')
+    resolve('.'),
   );
   const file = join(STARTER, 'package.json');
   const manifest = JSON.parse(readFileSync(file, 'utf-8'));
@@ -61,7 +65,10 @@ const buildStarter = (): void => {
   inherit('bun', ['run', 'verify'], STARTER);
 };
 
-/** Copies both examples, since one calls the other, under names that say in the account what they are, and builds one. */
+/**
+ * Copies both examples, since one calls the other, under names that say in the account what they are, and
+ * builds one.
+ */
 const buildExample = (example: string): void => {
   const unwanted = new Set(['node_modules', '.cloudflare', '.nube', '.dev.vars', 'email']);
   for (const name of ['clinic', 'payer']) {
@@ -87,7 +94,7 @@ const buildExample = (example: string): void => {
   const { devDependencies } = JSON.parse(readFileSync(resolve('package.json'), 'utf-8'));
   writeFileSync(
     join(EXAMPLES, 'package.json'),
-    JSON.stringify({ name: 'examples', private: true, workspaces: ['clinic', 'payer'], devDependencies })
+    JSON.stringify({ name: 'examples', private: true, workspaces: ['clinic', 'payer'], devDependencies }),
   );
   const secrets = {
     CLINIC_API_KEY: `clinic_${randomBytes(32).toString('hex')}`,
@@ -113,7 +120,7 @@ const upload = (cwd: string, command: string, args: readonly string[]): string =
   const [url] = /https:\/\/[\w.-]+\.workers\.dev/.exec(printed) ?? [];
   if (!url) {
     throw new Error(
-      'cf named no workers.dev address: turn on the Preview URLs of the Worker in its settings.'
+      'cf named no workers.dev address: turn on the Preview URLs of the Worker in its settings.',
     );
   }
   return url;
@@ -193,7 +200,7 @@ const [command, name = ''] = process.argv.slice(2);
 const project = PROJECTS[name];
 if (!project || (command !== 'build' && command !== 'deploy' && command !== 'preview')) {
   throw new Error(
-    `Use bun scripts/cloud.ts build, deploy or preview, and ${Object.keys(PROJECTS).join(', ')}.`
+    `Use bun scripts/cloud.ts build, deploy or preview, and ${Object.keys(PROJECTS).join(', ')}.`,
   );
 }
 if (command === 'build') {

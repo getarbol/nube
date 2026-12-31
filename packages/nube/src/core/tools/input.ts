@@ -38,7 +38,10 @@ const SHAPES = ['type', 'enum', 'const', '$ref', 'anyOf', 'oneOf', 'allOf', 'not
 /** Each operation input's listing, built once: an application's operations never change. */
 const listings = new WeakMap<TSchema, ToolInputSchema>();
 
-/** A node as hosts read it best, admitting the same values: one literal is a list of one, and an object names its fields. */
+/**
+ * A node as hosts read it best, admitting the same values: one literal is a list of one, and an object names
+ * its fields.
+ */
 const listedNode = (node: JsonSchema): JsonSchema => {
   const { const: literal, ...own } = node;
   if ('const' in node && node.enum === undefined && sharedType([literal]) !== undefined) {
@@ -63,18 +66,18 @@ const fields = (member: JsonSchema): Record<string, JsonSchema> =>
   (member.properties ?? {}) as Record<string, JsonSchema>;
 
 /**
- * A union of objects as one object, for a tool: every member's fields, required when every member requires them. A
- * field the members declare differently is a choice.
+ * A union of objects as one object, for a tool: every member's fields, required when every member requires
+ * them. A field the members declare differently is a choice.
  */
 const mergedMembers = (root: JsonSchema, members: readonly JsonSchema[]): JsonSchema => {
   const names = [...new Set(members.flatMap((member) => Object.keys(fields(member))))];
   const required = names.filter((name) =>
-    members.every((member) => Array.isArray(member.required) && member.required.includes(name))
+    members.every((member) => Array.isArray(member.required) && member.required.includes(name)),
   );
   const others = members.flatMap(({ patternProperties, additionalProperties }) =>
     [...Object.values(isRecord(patternProperties) ? patternProperties : {}), additionalProperties].filter(
-      isRecord
-    )
+      isRecord,
+    ),
   );
   const isClosed = members.every((member) => member.additionalProperties === false);
   return {
@@ -84,9 +87,9 @@ const mergedMembers = (root: JsonSchema, members: readonly JsonSchema[]): JsonSc
       names.map((name) => [
         name,
         fieldChoices(
-          members.flatMap((member) => (name in fields(member) ? [fields(member)[name] ?? {}] : []))
+          members.flatMap((member) => (name in fields(member) ? [fields(member)[name] ?? {}] : [])),
         ),
-      ])
+      ]),
     ),
     ...(required.length ? { required } : {}),
     ...(isClosed ? { additionalProperties: false } : {}),
@@ -143,7 +146,7 @@ const listFault = (node: JsonSchema): Omit<ToolInputFault, 'path'> | undefined =
 const faultsOf = (node: JsonSchema, path: string, listing: JsonSchema): ToolInputFault[] => {
   const list = listFault(node);
   const misnamed = Object.keys(isRecord(node.properties) ? node.properties : {}).filter(
-    (name) => !FIELD_NAME.test(name)
+    (name) => !FIELD_NAME.test(name),
   );
   return [
     ...(SHAPES.some((keyword) => keyword in node) ? [] : [untyped(path)]),
@@ -183,9 +186,7 @@ export const toolInputFaults = (listing: JsonSchema): ToolInputFault[] => [
   }),
 ];
 
-/**
- * Refuses a tool whose listed input a host would refuse, naming every such field and what to write instead.
- */
+/** Refuses a tool whose listed input a host would refuse, naming every such field and what to write instead. */
 export const checkToolInput = (operation: string, tool: string, input: TSchema): void => {
   const faults = toolInputFaults(toolInputSchema(input));
   if (!faults.length) {
@@ -203,6 +204,6 @@ export const checkToolInput = (operation: string, tool: string, input: TSchema):
       ...[...lines].map(([line, paths]) => `  ${paths.join(', ')}: ${line}`),
       'Or keep the route on HTTP (omit mcp) and give agents their own tool in mcp/tools/ that calls the same function: vp exec nube gen tool <name>.',
       'The MCP guide lists what a tool input may hold under "Write an input every host reads".',
-    ].join('\n')
+    ].join('\n'),
   );
 };

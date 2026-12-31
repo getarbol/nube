@@ -1,6 +1,6 @@
 /**
- * An operation's output as an MCP tool lists it. A client compiles its `outputSchema`, so one that does not compile
- * fails every call of the tool.
+ * An operation's output as an MCP tool lists it. A client compiles its `outputSchema`, so one that does not
+ * compile fails every call of the tool.
  */
 import type { TSchema } from 'typebox';
 
@@ -59,7 +59,10 @@ const pageOf = (node: JsonSchema): Page | undefined => {
     : Object.entries(PAGES).find(([object]) => admitsOnly(fields.object, object))?.[1];
 };
 
-/** Whether a tool's input asks for pages: a bounded `limit`, and the field that says where the next one starts. */
+/**
+ * Whether a tool's input asks for pages: a bounded `limit`, and the field that says where the next one
+ * starts.
+ */
 const takesPages = (input: JsonSchema, { cursor }: Page): boolean => {
   const fields = isRecord(input.properties) ? input.properties : {};
   const { limit } = fields;
@@ -77,7 +80,7 @@ const compileFaults = (listing: JsonSchema): ToolOutputFault[] =>
             fix: 'the schema itself, or a t.Cyclic definition, which lists under $defs',
           },
         ]
-      : []
+      : [],
   );
 
 /** Why an agent cannot page or bound one list at the root of an output, or undefined when it can. */
@@ -101,8 +104,8 @@ const listFault = (name: string, page: Page | undefined, input: JsonSchema): Too
 };
 
 /**
- * The names of an object's fields that hold a list with no `maxItems`. One that FHIR leaves open, such as the names of a patient,
- * is a part of what the resource says and no collection to page.
+ * The names of an object's fields that hold a list with no `maxItems`. One that FHIR leaves open, such as the
+ * names of a patient, is a part of what the resource says and no collection to page.
  */
 const unboundedLists = (member: JsonSchema, listing: JsonSchema): string[] => {
   const fields = Object.entries(isRecord(member.properties) ? member.properties : {});
@@ -153,6 +156,6 @@ export const checkToolOutput = (operation: string, tool: string, input: TSchema,
       ...faults.map(({ path, problem, fix }) => `  ${path}: ${problem}. Write ${fix}.`),
       'Or keep the route on HTTP (omit mcp) and give agents their own tool in mcp/tools/ that calls the same function: vp exec nube gen tool <name>.',
       'The MCP guide covers this under "Answer what an agent can use".',
-    ].join('\n')
+    ].join('\n'),
   );
 };

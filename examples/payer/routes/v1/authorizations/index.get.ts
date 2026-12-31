@@ -14,7 +14,7 @@ export default defineHandler({
   output: List(authorization.schema, { $id: 'PayerAuthorizationList' }),
   handler({ input }) {
     const found = readAuthorizations(input).map(({ sheet, services }) =>
-      authorization.read(sheet, { ...payer(), services: services.map(readService) })
+      authorization.read(sheet, { ...payer(), services: services.map(readService) }),
     );
     return sliceList(found, input);
   },

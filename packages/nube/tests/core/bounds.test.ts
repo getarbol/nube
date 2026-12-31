@@ -53,7 +53,7 @@ describe('Moment', () => {
           message: 'must be a day, as 2026-01-31, or an instant, as 2026-01-31T15:04:05Z',
         }),
       ]);
-    }
+    },
   );
 });
 
@@ -75,7 +75,7 @@ describe('isInBounds', () => {
 describe('instantBounds', () => {
   const bogota = (bounds: Bounds<Day | Timestamp> | undefined) =>
     Object.fromEntries(
-      Object.entries(instantBounds(bounds, 'America/Bogota')).map(([bound, edge]) => [bound, String(edge)])
+      Object.entries(instantBounds(bounds, 'America/Bogota')).map(([bound, edge]) => [bound, String(edge)]),
     );
 
   it('covers whole days of the time zone', () => {

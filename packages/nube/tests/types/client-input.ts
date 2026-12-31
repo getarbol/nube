@@ -1,4 +1,7 @@
-/** What a page may send: a field with a default may be left out wherever it is, as the published contract and the Worker have it. */
+/**
+ * What a page may send: a field with a default may be left out wherever it is, as the published contract and
+ * the Worker have it.
+ */
 import { expectTypeOf } from 'bun:test';
 
 import { defineHandler, t } from '../../src';

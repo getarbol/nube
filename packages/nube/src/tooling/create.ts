@@ -1,6 +1,6 @@
 /**
- * `nube init`: a new app from the starter template, with the MCP server and the web app unless asked not to. It starts
- * a monorepo, joins the workspace it is created in or stands alone.
+ * `nube init`: a new app from the starter template, with the MCP server and the web app unless asked not to.
+ * It starts a monorepo, joins the workspace it is created in or stands alone.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -28,8 +28,8 @@ export interface ScaffoldOptions {
    */
   monorepo?: boolean;
   /**
-   * The package manager that installs the project; Bun by default. pnpm gets a `pnpm-workspace.yaml` that decides
-   * the dependencies' build scripts, without which pnpm 11 and later stop the install.
+   * The package manager that installs the project; Bun by default. pnpm gets a `pnpm-workspace.yaml` that
+   * decides the dependencies' build scripts, without which pnpm 11 and later stop the install.
    */
   packageManager?: PackageManager;
 }
@@ -80,7 +80,10 @@ const manifestOf = (directory: string): Manifest | undefined => {
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf-8')) as Manifest) : undefined;
 };
 
-/** The globs of a workspace's packages, as its package.json or `pnpm-workspace.yaml` lists them; none for no workspace. */
+/**
+ * The globs of a workspace's packages, as its package.json or `pnpm-workspace.yaml` lists them; none for no
+ * workspace.
+ */
 const workspaceGlobs = (directory: string): readonly string[] => {
   const workspaces = manifestOf(directory)?.workspaces;
   const pnpm = join(directory, 'pnpm-workspace.yaml');
@@ -110,7 +113,7 @@ const checkMembership = (workspace: string, directory: string): void => {
   });
   if (!named) {
     throw new TypeError(
-      `${path} is in none of the workspace's folders, ${globs.join(', ')}: create it in one of them.`
+      `${path} is in none of the workspace's folders, ${globs.join(', ')}: create it in one of them.`,
     );
   }
 };
@@ -127,7 +130,7 @@ const without = (fields: Record<string, string> = {}, kept: Record<string, strin
 const memberManifest = (
   app: Manifest,
   tools: Record<string, string>,
-  workspaceManager?: string
+  workspaceManager?: string,
 ): Manifest => {
   const own = without(app.devDependencies, tools);
   const member: Manifest = {
@@ -179,7 +182,7 @@ const ABOUT = {
 const starterFiles = (
   name: string,
   options: ScaffoldOptions,
-  { monorepo, root }: { monorepo: boolean; root: string }
+  { monorepo, root }: { monorepo: boolean; root: string },
 ) => {
   const own = packageDirectory();
   const packageManager = options.packageManager ?? 'bun';
@@ -229,12 +232,15 @@ const starterFiles = (
   return { app, repository, version };
 };
 
-/** Moves what every app shares from the app's package.json to the workspace's, which the workspace then installs once. */
+/**
+ * Moves what every app shares from the app's package.json to the workspace's, which the workspace then
+ * installs once.
+ */
 const shareTools = (app: Map<string, string>, repository: Map<string, string>, version: string): void => {
   const manifest = JSON.parse(app.get('package.json') ?? '{}') as Manifest;
   const root = JSON.parse(repository.get('package.json') ?? '{}') as Manifest;
   const webApp = Object.keys(manifest.devDependencies ?? {}).filter((tool) =>
-    tool.startsWith('@types/react')
+    tool.startsWith('@types/react'),
   );
   const tools = without(manifest.devDependencies, Object.fromEntries(webApp.map((tool) => [tool, ''])));
   const workspace = {
@@ -258,8 +264,8 @@ const nextSteps = (packageManager: PackageManager, app: string): string =>
   `Run ${packageManager} install, then ${packageManager} run verify and ${packageManager} run dev. Set origin and tokens.issuer in ${join(app, 'nube.config.ts')} before deploying.`;
 
 /**
- * Writes a new app into a directory that does not exist yet. `mcp`, `web` and `monorepo` leave out a part when they
- * are false. Inside a workspace it writes the app alone.
+ * Writes a new app into a directory that does not exist yet. `mcp`, `web` and `monorepo` leave out a part
+ * when they are false. Inside a workspace it writes the app alone.
  */
 export const scaffold = (directory: string, name: string, options: ScaffoldOptions = {}) => {
   // One kebab-case name serves as the package, the Worker and the scope namespace.

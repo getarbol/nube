@@ -1,6 +1,6 @@
 /**
- * Template files as `nube init` lays them out: read by layer, filled in, and joined over the layers below, JSON
- * field by field and in the form the project's formatter writes.
+ * Template files as `nube init` lays them out: read by layer, filled in, and joined over the layers below,
+ * JSON field by field and in the form the project's formatter writes.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
@@ -49,7 +49,7 @@ export const formatJson = (value: unknown, indent = '', key = ''): string => {
       return '{}';
     }
     const fields = entries.map(
-      ([name, child]) => `${indent}  ${JSON.stringify(name)}: ${formatJson(child, `${indent}  `, name)}`
+      ([name, child]) => `${indent}  ${JSON.stringify(name)}: ${formatJson(child, `${indent}  `, name)}`,
     );
     const fieldLines = fields.join(',\n');
     return `{\n${fieldLines}\n${indent}}`;
@@ -85,7 +85,7 @@ const layered = (path: string, below: string | undefined, text: string): string 
 export const layTemplate = (
   files: Map<string, string>,
   template: string,
-  placeholders: Readonly<Record<string, string>>
+  placeholders: Readonly<Record<string, string>>,
 ): void => {
   for (const [path, source] of templateFiles(template)) {
     const text = filledTemplate(readFileSync(source, 'utf-8'), placeholders);
