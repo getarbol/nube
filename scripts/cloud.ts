@@ -11,7 +11,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
-import { callTool, checkApp, checkService, eventually } from './check-app';
+import { callTool, checkApp, checkService, eventually, isBehindAccess } from './check-app';
 
 /** Outside this repository, whose workspace a project of its own cannot be in. */
 const DIRECTORY = join(tmpdir(), 'nube-cloud');
@@ -209,5 +209,13 @@ if (command === 'build') {
   inherit('bun', ['pm', 'pack', '--quiet', '--filename', ARCHIVE], resolve('packages/nube'));
   project.build();
 } else {
-  await project.check(project[command]());
+  const url = project[command]();
+  // Only the team opens a Preview of an account that keeps them behind Access. What `main` deploys is always checked.
+  if (command === 'preview' && (await isBehindAccess(url))) {
+    console.info(
+      `${url} was deployed and asks to sign in with Cloudflare Access, so nothing else was checked there.`,
+    );
+  } else {
+    await project.check(url);
+  }
 }

@@ -33,7 +33,7 @@
     },
     "packages/create-nube": {
       "name": "create-nube",
-      "version": "4.2.0",
+      "version": "4.3.0",
       "bin": {
         "create-nube": "dist/index.js",
       },
@@ -47,7 +47,7 @@
     },
     "packages/nube": {
       "name": "@arbol-ai/nube",
-      "version": "4.2.0",
+      "version": "4.3.0",
       "bin": {
         "nube": "bin/nube.js",
       },

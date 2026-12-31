@@ -34,6 +34,20 @@ const reach = async (address: string, status = 200): Promise<Response> =>
   });
 
 /**
+ * Whether Cloudflare Access sends who opens `url`, an origin, to sign in. Its page is a `200`, so a check
+ * that followed the redirect would take it for the answer of the app.
+ */
+export const isBehindAccess = async (url: string): Promise<boolean> =>
+  await eventually(async () => {
+    const answer = await fetch(`${url}/health`, { redirect: 'manual' });
+    const signIn = URL.parse(answer.headers.get('location') ?? '')?.hostname.endsWith(
+      '.cloudflareaccess.com',
+    );
+    assert.ok(signIn || answer.ok, `${url}/health answered ${answer.status}`);
+    return signIn === true;
+  });
+
+/**
  * Checks the API and the MCP server at `url`, an origin: they refuse who has no token, and say where to sign
  * in.
  */
