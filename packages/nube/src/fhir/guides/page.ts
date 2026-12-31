@@ -3,11 +3,12 @@ import type { FhirResource } from 'fhir/r4';
 
 import { isObject } from './rules';
 
-/** A resource in the document, with the name of the profile it was written by. */
+/** A resource in the document, and where the visit has it: `/allergies/0`. */
 export interface Page {
-  readonly address: string;
-  readonly profile: string;
+  readonly at: string;
   readonly resource: FhirResource;
+  /** The name of the profile it was written by. */
+  readonly profile: string;
 }
 
 /** Where a resource is, from the address of the rest: `Patient/1`. */
@@ -23,4 +24,18 @@ export const referencesIn = (said: unknown): string[] => {
         name === 'reference' && typeof held === 'string' ? [held] : referencesIn(held),
       )
     : [];
+};
+
+/** A copy of a value whose references are written another way: `#1`, for `Patient/1`. */
+export const withLinks = <Said>(said: Said, links: ReadonlyMap<string, string>): Said => {
+  const relink = (held: unknown, name = ''): unknown => {
+    if (Array.isArray(held)) {
+      return held.map((one) => relink(one));
+    }
+    if (isObject(held)) {
+      return Object.fromEntries(Object.entries(held).map(([field, one]) => [field, relink(one, field)]));
+    }
+    return name === 'reference' && typeof held === 'string' ? (links.get(held) ?? held) : held;
+  };
+  return relink(said) as Said;
 };

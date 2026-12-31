@@ -12,7 +12,8 @@ import { defineErrors } from '../../src/core/errors/errors';
 import { defineFeatures } from '../../src/core/execution/features';
 import { definePolicy } from '../../src/core/execution/policy';
 import type { HttpMethod } from '../../src/core/http/names';
-import { Resource } from '../../src/fhir';
+import { Patient, Resource } from '../../src/fhir';
+import { AmbulatoryRDA, EmergencyRDA, PatientRDA } from '../../src/fhir/guides/colombia';
 import { NoteId } from '../ids';
 
 type Fields = Record<string, unknown>;
@@ -265,6 +266,21 @@ describe('the schemas of an operation', () => {
     expect(() => buildRoute({ output: List(Note) })).not.toThrow();
     expect(() => buildRoute({ output: Attachment })).not.toThrow();
     expect(() => buildRoute({ output: Attachment, http: { response: 'attachment' } })).not.toThrow();
+  });
+
+  it('refuses a guide where a value does not say which one it is', () => {
+    const sentence = (place: string) =>
+      refusal(
+        `${place} holds a guide, such as AmbulatoryRDA, in a union or a map, where a value does not say which guide writes it. Give each guide a field or a route of its own, or answer Bundle and write it yourself: Value.Encode(AmbulatoryRDA, visit).`,
+      );
+    const either = t.Union([AmbulatoryRDA, EmergencyRDA]);
+    expect(() => buildRoute({ output: either })).toThrow(sentence('output'));
+    expect(() => buildRoute({ output: { summary: either } })).toThrow(sentence('output.summary'));
+    expect(() => buildRoute({ output: { patients: t.Record(t.String(), PatientRDA) } })).toThrow(
+      sentence('output.patients'),
+    );
+    const output = { patient: t.Optional(PatientRDA), visits: t.Array(AmbulatoryRDA), other: Patient };
+    expect(() => buildRoute({ output })).not.toThrow();
   });
 
   it('refuses an object that two places say whole, and asks for its name', () => {

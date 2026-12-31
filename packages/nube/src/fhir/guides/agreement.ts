@@ -1,8 +1,6 @@
 /** How well what was said agrees with what a guide asks for: which of its rules a value is of. */
-import type { FhirResource } from 'fhir/r4';
-
 import { isObject, kindsOf, partsOf, WORDING } from './rules';
-import type { Codes, ElementRule, Fields, Named, ProfileRules } from './rules';
+import type { Codes, ElementRule, Fields, Named } from './rules';
 
 /** Whether a value has all that a guide fixes for it, but for how it words it. */
 export const holds = (said: unknown, only: unknown): boolean => {
@@ -57,16 +55,20 @@ const listAgreement = (rule: ElementRule, said: unknown): number => {
   const takesOthers = agreed.length === 0 || (rule.slices !== undefined && !rule.closed);
   return Math.max(...agreed, takesOthers ? 0 : DISAGREES);
 };
-/** How much of what a profile fixes a resource says too, or -1 when it says another thing. */
-export const agreementWith = (profile: ProfileRules, resource: FhirResource): number =>
-  agreement(profile, resource);
-
-/** Those a value says most of, and none that it contradicts. */
-export const bestOf = <Kind>(kinds: readonly Kind[], agreed: (kind: Kind) => number): Kind[] => {
-  const scores = kinds.map(agreed);
-  const most = Math.max(...scores);
-  return most === DISAGREES ? [] : kinds.filter((_, index) => scores[index] === most);
+/** The kinds a value says most of, none that it contradicts, and how much it says. */
+export const bestOf = <Kind extends ElementRule>(
+  kinds: readonly Kind[],
+  said: unknown,
+): { readonly best: readonly Kind[]; readonly most: number } => {
+  const scores = kinds.map((kind) => agreement(kind, said));
+  const most = Math.max(DISAGREES, ...scores);
+  return { most, best: most === DISAGREES ? [] : kinds.filter((_, index) => scores[index] === most) };
 };
 /** The kind of a list that a value is of. */
-export const sliceFor = (slices: readonly Named[], said: unknown): Named | undefined =>
-  bestOf(slices, ([, slice]) => agreement(slice, said))[0];
+export const sliceFor = (slices: readonly Named[], said: unknown): Named | undefined => {
+  const [slice] = bestOf(
+    slices.map(([, rule]) => rule),
+    said,
+  ).best;
+  return slices.find(([, rule]) => rule === slice);
+};

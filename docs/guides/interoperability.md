@@ -1,17 +1,32 @@
 # Exchange records with other systems
 
-Keep one record, in [FHIR](fhir.md), and `write` it as each country asks for it:
+Keep one record, in [FHIR](fhir.md). What a country asks for is a schema: name it in the contract, and answer the record.
 
 ```ts
-import { AmbulatoryRDA, PatientRDA } from '@arbol-ai/nube/fhir/colombia';
-import { SummaryIPS } from '@arbol-ai/nube/fhir/international';
-import { UsCorePatient } from '@arbol-ai/nube/fhir/united-states';
+// routes/v1/encounters/$encounterId/summary.get.ts
+import { defineHandler } from '@arbol-ai/nube';
+import { AmbulatoryRDA } from '@arbol-ai/nube/fhir/colombia';
 
-PatientRDA.write(patient); //    one resource, for Colombia
-UsCorePatient.write(patient); // the same one, for the United States
-AmbulatoryRDA.write(visit); //   a whole document, for Colombia's Ministry of Health
-SummaryIPS.write(visit); //      the same visit, for any other country
+import { Scope } from '#auth';
+import { EncounterId, getVisit } from '#lib/visits';
+
+export default defineHandler({
+  description: 'Read the summary of a visit as Colombia’s Ministry of Health asks for it.',
+  permissions: [Scope.ENCOUNTERS_READ],
+  openapi: true,
+  input: { encounterId: EncounterId.schema },
+  output: AmbulatoryRDA,
+  handler: ({ input, auth }) => getVisit(auth.organizationId, input.encounterId),
+});
 ```
+
+It is a schema and a type of the same name, as `Timestamp` is: one thing in your code and its JSON outside.
+
+| Name                          | In your code                          | In JSON                                                      |
+| ----------------------------- | ------------------------------------- | ------------------------------------------------------------ |
+| `Timestamp`                   | A `Temporal.Instant`                  | Its text                                                     |
+| `PatientRDA`, `UsCorePatient` | A `Patient`                           | That `Patient`, with what the guide fixes                    |
+| `AmbulatoryRDA`, `SummaryIPS` | The visit, each resource in its field | The `Bundle`: its first page, its sections and its resources |
 
 | Who asks                          | Import from                         | Documents                                                                       |
 | --------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------- |
@@ -19,77 +34,127 @@ SummaryIPS.write(visit); //      the same visit, for any other country
 | The United States, [US Core][us]  | `@arbol-ai/nube/fhir/united-states` | None: a system reads one resource at a time                                     |
 | Any other country, the [IPS][ips] | `@arbol-ai/nube/fhir/international` | `SummaryIPS`                                                                    |
 
+Each format has an address of whoever publishes it, such as `https://fhir.minsalud.gov.co/rda/StructureDefinition/PatientRDA`. It is a name and not a page, and whoever receives a
+document knows the format by it. Nube writes it: you never do.
+
 [rda]: https://vulcano.ihcecol.gov.co/
 [us]: https://hl7.org/fhir/us/core/
 [ips]: https://hl7.org/fhir/uv/ips/
 
-`write` leaves your record as it was and answers three things:
+## The visit
 
-| Field      | What it has                                                    | An example              |
-| ---------- | -------------------------------------------------------------- | ----------------------- |
-| `resource` | What you send, with the guide's address in `meta.profile`      |                         |
-| `missing`  | What the guide asks for and nobody said. Ask the clinic for it | `['Patient.birthDate']` |
-| `leftOut`  | What the guide has no place for. You still have it             | `['Patient.telecom']`   |
-
-It fills in what the guide fixes, such as an address or a title. It never makes up what the clinic did not say.
-
-## A document
-
-Give it everything you have of the visit. Each resource goes in its section:
+The fields are FHIR's own, those of [`Composition`](https://hl7.org/fhir/R4/composition.html), with each resource in place of its reference:
 
 ```ts
-// routes/v1/encounters/$encounterId/summary.get.ts
-import { defineHandler } from '@arbol-ai/nube';
-import { Bundle } from '@arbol-ai/nube/fhir';
-import { AmbulatoryRDA } from '@arbol-ai/nube/fhir/colombia';
+// lib/visits.ts
+import type { AmbulatoryRDA } from '@arbol-ai/nube/fhir/colombia';
 
-import { Scope } from '#auth';
-import { EncounterId, visitOf } from '#lib/visits';
-
-export default defineHandler({
-  description: 'Read the summary of a visit as Colombia’s Ministry of Health asks for it.',
-  permissions: [Scope.ENCOUNTERS_READ],
-  input: { encounterId: EncounterId.schema },
-  output: Bundle,
-  errors: ['RECORD_INCOMPLETE'],
-  async handler({ input, auth, errors }) {
-    const visit = await visitOf(auth.organizationId, input.encounterId);
-    const { resource, missing } = AmbulatoryRDA.write({
-      id: visit.documentId,
-      url: 'https://api.acme.example/fhir',
-      composition: { status: 'final', date: visit.signedAt, title: 'Consulta', author: [visit.author] },
-      resources: visit.resources,
-      empty: { sectionAllergies: 'nilknown' },
-    });
-    if (missing.length > 0) {
-      throw errors.RECORD_INCOMPLETE({ missing });
-    }
-    return resource;
-  },
-});
+export const getVisit = async (organizationId: string, encounterId: string): Promise<AmbulatoryRDA> => {
+  // … read them from your database
+  return {
+    id: documentId,
+    status: 'final',
+    date: signedAt,
+    author: [practitioner],
+    custodian: clinic,
+    patient,
+    encounter,
+    payers: [insurer],
+    problems: [gastroenteritis],
+    allergies: [penicillin],
+    medications: [], // nothing to report
+    // … the other sections
+    included: [office], // what those resources point to
+  };
+};
 ```
+
+- **A section is a list**, empty when there is nothing to report. In the RDA an empty one goes out as the Ministry's manual fixes it: the code `nilknown`, and a text that says
+  that there is none or that the patient declared nothing. The RDA has no other code for what nobody asked.
+- **TypeScript asks for each section** that the guide asks for, so none goes out empty because somebody forgot it, and takes in each only the resources that go there.
+- **`included`** holds what the others point to and has no section, such as the place. It never goes out if nothing points to it.
+
+One visit serves every guide. The IPS asks for two things more: the address of your FHIR, and why a section is empty. HL7 takes `nilknown` only from who asked the patient, so
+Nube does not say it for you:
 
 ```ts
-// errors.ts
-export default defineErrors({
-  RECORD_INCOMPLETE: {
-    status: 409,
-    dataSchema: { missing: t.Array(t.String(), { maxItems: 1000 }) },
-  },
-});
+const abroad: SummaryIPS = {
+  ...visit,
+  url: 'https://api.acme.example/fhir',
+  medications: 'notasked', // or 'nilknown', when they asked and there is none
+};
 ```
 
-- **An empty section says why**, in `empty`: `nilknown` when they asked and there is none, `notasked` when nobody asked. Colombia takes `nilknown` alone.
-- **A resource that fits several sections** goes in none, and is in `leftOut`: name its section in `composition.section`.
+## When something is missing
+
+The document does not go out. The route answers 409 `RECORD_INCOMPLETE`, which no `errors.ts` declares, with each field to correct where the visit has it:
+
+```json
+{
+  "code": "RECORD_INCOMPLETE",
+  "errors": [
+    { "pointer": "/addendumDocuments", "code": "MISSING", "detail": "must have at least one" },
+    { "pointer": "/patient/birthDate", "code": "MISSING", "detail": "must be present" }
+  ]
+}
+```
+
+To ask before, on a screen or in an agent's tool, `guideIssues` answers the same list and throws nothing:
+
+```ts
+import { FieldIssues } from '@arbol-ai/nube';
+import { guideIssues } from '@arbol-ai/nube/fhir';
+
+output: { issues: FieldIssues },
+mcp: { name: 'check_visit_summary', idempotent: true },
+async handler({ input, auth }) {
+  return { issues: guideIssues(AmbulatoryRDA, await getVisit(auth.organizationId, input.encounterId)) };
+},
+```
+
+| `code`    | What it says                                                    |
+| --------- | --------------------------------------------------------------- |
+| `MISSING` | The guide asks for it and nobody said it. Ask the clinic for it |
+| `INVALID` | FHIR or the guide does not take what was said                   |
+
+With no issues the document can go out. Nube fills in what the guide fixes, such as an address, a title or the words of an empty section. It never makes up what the clinic did
+not say.
+
+What the guide has no place for, such as a phone, stays with you and stops nothing. `leftOutOf(AmbulatoryRDA, visit)` says what it is: `['/patient/telecom']`.
+
+## Where it goes
+
+In any `output`. No answer needs another one around it:
+
+```ts
+output: AmbulatoryRDA, //                                         one document
+output: { visit: AmbulatoryRDA, patient: PatientStatementRDA }, // two
+output: List(PatientRDA), //                                      a page of patients
+```
+
+In a list, one patient that lacks something stops the whole page. To answer the rest, leave it out first: `patients.filter((one) => guideIssues(PatientRDA, one).length === 0)`.
+
+A union or a map does not say which guide a value is of, and the build refuses it: give each a field or a route. It refuses a guide in an `input` too, since it only says how a
+record goes out: take what another system sends as `Bundle`.
+
+In the OpenAPI document it is FHIR's own `Bundle` or `Patient`, once, however many guides you use.
+
+Outside a route, such as in the task that sends it, `Value.Encode` of TypeBox writes it and throws the same `RECORD_INCOMPLETE`:
+
+```ts
+import { Value } from '@arbol-ai/nube';
+
+const bundle = Value.Encode(AmbulatoryRDA, visit);
+```
 
 ## What only one country asks for
 
-It is an extension of the guide, with the same verb, and it goes in the record you keep:
+It is an extension of the guide, in the record you keep. Its function takes the value, and TypeScript knows the codes:
 
 ```ts
 export const ana: Patient = {
   resourceType: 'Patient',
-  extension: [ExtensionPatientNationality.write('170', 'Colombia'), ExtensionPatientDisability.write('08')],
+  extension: [extensionPatientNationality('170', 'Colombia'), extensionPatientDisability('08')],
 };
 ```
 

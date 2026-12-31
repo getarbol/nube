@@ -1,5 +1,5 @@
 /** What a guide asks for, as data that scripts/generate-guides.ts writes out of the guide. */
-import type { Composition, FhirResource } from 'fhir/r4';
+import type { TSchema } from 'typebox';
 
 import type { ResourceType } from '../resource';
 
@@ -38,11 +38,9 @@ export interface ElementRule {
 }
 
 /** What a guide asks of one type of resource. */
-export interface ProfileRules<R extends FhirResource = FhirResource> {
+export interface ProfileRules {
   /** The name the guide gives it. */
   readonly name: string;
-  /** The type of resource it is about. */
-  readonly resourceType: R['resourceType'];
   /** Its address, which a resource says in `meta.profile`. */
   readonly url: string;
   /** What the guide names in another way than HL7 and WHO do. */
@@ -51,22 +49,34 @@ export interface ProfileRules<R extends FhirResource = FhirResource> {
   readonly parts: Readonly<Record<string, ElementRule>>;
 }
 
+/** What a guide asks of one type of resource, and the schema of that type. */
+export interface ProfileGuide extends ProfileRules {
+  readonly resourceType: ResourceType;
+  readonly schema: TSchema;
+}
+
 /** What a guide asks of a document. */
 export interface DocumentRules {
   /** The name of the document. */
   readonly name: string;
+  /** Its address in the guide. */
+  readonly url: string;
+  /** The title that the guide gives it, which goes when the visit says none. */
+  readonly title?: string;
   /** How it writes its first page: who, when, and its sections. */
-  readonly composition: ProfileRules<Composition>;
-  /** How it writes each resource, or the types it takes as they are. */
-  readonly profiles: readonly (ProfileRules | ResourceType)[];
+  readonly composition: TSchema;
+  /** How it writes each resource: a profile of the guide, or the resource as FHIR has it. */
+  readonly profiles: readonly TSchema[];
   /** The profiles of which it always has a resource. */
   readonly required: readonly string[];
   /** Whether it takes no other resource. */
   readonly closed?: true;
-  /** The section of the conditions that are over, when it has one. */
-  readonly past?: string;
+  /** Whether its resources point to one another by their id alone, `#patient-1`, with no address of their own. */
+  readonly linksById?: true;
   /** Where its number is from, in `Bundle.identifier.system`. */
   readonly identifierSystem?: string;
+  /** What a section with nothing tells who reads it, when the guide has its own words for that. */
+  readonly emptyText?: string;
 }
 
 /** An object of a resource. */

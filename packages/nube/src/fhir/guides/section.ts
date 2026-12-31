@@ -1,20 +1,11 @@
 /** The sections of the first page of a document: what each holds, or why it holds nothing. */
-import type {
-  CodeableConcept,
-  Composition,
-  CompositionSection,
-  FhirResource,
-  Narrative,
-  Reference,
-} from 'fhir/r4';
+import type { CodeableConcept, CompositionSection, FhirResource, Narrative, Reference } from 'fhir/r4';
 
-import { sliceFor } from './agreement';
-import { addressOf, referencesIn } from './page';
-import type { Page } from './page';
+import { addressOf } from './page';
 import { slicesOf } from './rules';
-import type { DocumentRules, ElementRule, Named } from './rules';
+import type { ElementRule, ProfileRules } from './rules';
 
-/** Why a section has nothing, by the codes of HL7: what a clinic says, and never what Nube supposes. */
+/** Why a section has nothing, by the codes of HL7. */
 export type EmptyReason = 'nilknown' | 'notasked' | 'withheld' | 'unavailable' | 'notstarted' | 'closed';
 const EMPTY_REASONS: Record<EmptyReason, string> = {
   nilknown: 'Nil Known',
@@ -24,15 +15,58 @@ const EMPTY_REASONS: Record<EmptyReason, string> = {
   notstarted: 'Not Started',
   closed: 'Closed',
 };
+const REASONS = 'http://terminology.hl7.org/CodeSystem/list-empty-reason';
+const isReason = (said: unknown): said is EmptyReason =>
+  typeof said === 'string' && Object.hasOwn(EMPTY_REASONS, said);
 const emptyReasonOf = (reason: EmptyReason): CodeableConcept => ({
-  coding: [
-    {
-      system: 'http://terminology.hl7.org/CodeSystem/list-empty-reason',
-      code: reason,
-      display: EMPTY_REASONS[reason],
-    },
-  ],
+  coding: [{ system: REASONS, code: reason, display: EMPTY_REASONS[reason] }],
 });
+
+/** The one reason that a guide takes for a section with nothing, as the RDA does. None, when it takes several. */
+const fixedReasonOf = ({ parts }: ElementRule): EmptyReason | undefined => {
+  const only = parts?.emptyReason?.parts?.coding?.parts?.code?.only;
+  return isReason(only) ? only : undefined;
+};
+/** Why a section has nothing: what the visit says, or what the guide always says of an empty list. */
+const reasonFor = (rule: ElementRule, said: unknown): EmptyReason | undefined => {
+  if (isReason(said)) {
+    return said;
+  }
+  return Array.isArray(said) && said.length === 0 ? fixedReasonOf(rule) : undefined;
+};
+
+/** A section of a guide, by the field of a visit that has what it holds. */
+export interface Section {
+  /** The name that the guide gives it: `sectionAllergies`. */
+  readonly name: string;
+  /** The field of a visit with what it holds: `allergies`. */
+  readonly field: string;
+  readonly rule: ElementRule;
+  /** The names of the profiles and the types of the resources that it takes. */
+  readonly takes: readonly string[];
+}
+const fieldOf = (name: string): string =>
+  name.replace(/^section(?<first>.)/v, (_whole, first: string) => first.toLowerCase());
+
+const takenBy = ({ parts }: ElementRule): readonly string[] =>
+  [parts?.entry, ...Object.values(parts?.entry?.slices ?? {})].flatMap((rule) => rule?.targets ?? []);
+/** The sections of the first page of a document. */
+export const sectionsOf = ({ parts }: ProfileRules): Section[] =>
+  slicesOf(parts.section ?? {}).map(([name, rule]) => ({
+    name,
+    field: fieldOf(name),
+    rule,
+    takes: takenBy(rule),
+  }));
+/** What a section that has nothing is told. */
+export const askOf = ({ rule }: Section): string => {
+  if (rule.parts?.emptyReason?.max === 0 || rule.parts?.entry?.min) {
+    return 'must have at least one';
+  }
+  return fixedReasonOf(rule)
+    ? 'must be a list, empty when there is none'
+    : "must have at least one, or say why it has none: 'nilknown'";
+};
 
 /** What people call a resource: the text of its code, or its first coding's name. */
 const labelOf = (resource: FhirResource): string => {
@@ -43,92 +77,40 @@ const labelOf = (resource: FhirResource): string => {
 };
 const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const escaped = (text: string): string => text.replaceAll(/[&<>"]/gv, (mark) => ENTITIES[mark] ?? mark);
-/** Some lines as the text of a section, which a person can read with no program. */
-const narrativeOf = (lines: readonly string[]): Narrative => ({
+/** The text of a section, which a person can read with no program. */
+const narrativeOf = (markup: string): Narrative => ({
   status: 'generated',
-  div: `<div xmlns="http://www.w3.org/1999/xhtml"><ul>${lines.map((line) => `<li>${escaped(line)}</li>`).join('')}</ul></div>`,
+  div: `<div xmlns="http://www.w3.org/1999/xhtml">${markup}</div>`,
 });
-/**
- * `Past Illness Hx`, of `sectionPastIllnessHx`: the title of a section that neither the guide nor the clinic
- * titles.
- */
+const listOf = (lines: readonly string[]): string =>
+  `<ul>${lines.map((line) => `<li>${escaped(line)}</li>`).join('')}</ul>`;
+/** `Past Illness Hx`, of `sectionPastIllnessHx`: the title of a section that the guide does not title. */
 const titleOf = (name: string): string =>
   name.replace(/^section/v, '').replaceAll(/([a-z])([A-Z])/gv, '$1 $2');
 
-/** The names of the profiles and the types of the resources that a section takes. */
-const takenBy = (section: ElementRule): readonly string[] => {
-  const entry = section.parts?.entry;
-  return [entry, ...Object.values(entry?.slices ?? {})].flatMap((rule) => rule?.targets ?? []);
-};
-
-/** The states of a condition that is over. */
-const OVER = new Set(['inactive', 'remission', 'resolved']);
-const isOver = (resource: FhirResource): boolean =>
-  resource.resourceType === 'Condition' &&
-  resource.clinicalStatus?.coding?.some(({ code = '' }) => OVER.has(code)) === true;
-
-/** The section a resource goes in, or `undefined` when several take it and only the clinic knows which. */
-const sectionOf = (
-  guide: DocumentRules,
-  slices: readonly Named[],
-  { profile, resource }: Page,
-): string | undefined => {
-  if (guide.past !== undefined && isOver(resource)) {
-    return guide.past;
-  }
-  const taking = slices.filter(([, slice]) => takenBy(slice).includes(profile));
-  const asked = taking.filter(([, { min = 0 }]) => min > 0);
-  const [only, ...others] = taking.length === 1 ? taking : asked;
-  return others.length === 0 ? only?.[0] : undefined;
-};
-
-/** A section with what it holds, or why it holds nothing. */
-const sectionWith = (
-  [name, { parts = {} }]: Named,
-  said: CompositionSection | undefined,
-  added: readonly Page[],
-  reason: EmptyReason | undefined,
-): CompositionSection => {
-  const code = parts.code?.only as CodeableConcept | undefined;
-  const entry = [...(said?.entry ?? []), ...added.map(({ address }): Reference => ({ reference: address }))];
-  const lines = added.map(({ resource }) => labelOf(resource));
-  const isEmpty = entry.length === 0 && reason !== undefined;
-  // FHIR takes no section with nothing in it, so one that is empty says so in words too.
-  const text = isEmpty ? [EMPTY_REASONS[reason]] : parts.text?.min && lines;
-  return {
-    title: titleOf(name),
-    ...(code ? { code } : {}),
-    ...(text ? { text: narrativeOf(text) } : {}),
-    ...said,
-    ...(entry.length > 0 ? { entry } : {}),
-    ...(isEmpty ? { emptyReason: emptyReasonOf(reason) } : {}),
-  };
-};
-
-/** The sections of a document: those the clinic chose, and each other resource in the one that takes it. */
-export const sectionsOf = (
-  guide: DocumentRules,
-  composition: Partial<Composition>,
-  empty: Readonly<Record<string, EmptyReason>>,
-  pages: readonly Page[],
+/** A section with what the visit has for it, or why it has nothing. None, when nobody says why. */
+export const sectionWith = (
+  { name, rule }: Section,
+  said: unknown,
+  emptyText?: string,
 ): CompositionSection[] => {
-  const { section: chosen = [] } = composition;
-  const slices = slicesOf(guide.composition.parts.section ?? {});
-  // The patient, the author and the rest that the first page names have their place already.
-  const isNamed = new Set(referencesIn(composition));
-  const placed = Map.groupBy(
-    pages.filter(({ address }) => !isNamed.has(address)),
-    (page) => sectionOf(guide, slices, page),
-  );
-  const named = new Map(chosen.map((section) => [sliceFor(slices, section)?.[0], section]));
+  const { code, text } = rule.parts ?? {};
+  const held = Array.isArray(said) ? (said as FhirResource[]) : [];
+  const reason = reasonFor(rule, said);
+  if (held.length === 0 && !reason) {
+    return [];
+  }
+  const section = { title: titleOf(name), ...(code?.only ? { code: code.only as CodeableConcept } : {}) };
+  if (reason) {
+    // FHIR takes no section with nothing in it, so one that is empty says so in words too.
+    const words = escaped(emptyText ?? EMPTY_REASONS[reason]);
+    return [{ ...section, text: narrativeOf(words), emptyReason: emptyReasonOf(reason) }];
+  }
   return [
-    ...slices.flatMap((slice) => {
-      const [name] = slice;
-      const said = named.get(name);
-      const added = placed.get(name) ?? [];
-      const isHeld = said !== undefined || added.length > 0 || empty[name] !== undefined;
-      return isHeld ? [sectionWith(slice, said, added, empty[name])] : [];
-    }),
-    ...chosen.filter((section) => !sliceFor(slices, section)),
+    {
+      ...section,
+      ...(text?.min ? { text: narrativeOf(listOf(held.map(labelOf))) } : {}),
+      entry: held.map((resource): Reference => ({ reference: addressOf(resource) })),
+    },
   ];
 };

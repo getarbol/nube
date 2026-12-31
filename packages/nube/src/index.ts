@@ -27,8 +27,8 @@ export {
   defineHandler,
   defineMiddleware,
   defineTool,
-  OperationError,
 } from './core/application/handler';
+export { OperationError } from './core/errors/operation-error';
 export type {
   AuthOptions,
   ContextArguments,
@@ -50,6 +50,7 @@ export type {
 
 // Schemas: TypeBox as `t`, the validators and the schemas services share.
 export { Type, Type as t } from 'typebox';
+export { Value } from './core/schemas/typebox';
 export type { TSchema } from 'typebox';
 export type { StaticDecode as Static, StaticEncode } from './core/schemas/json-schema';
 export type { SchemaOf, SchemaOrFields } from './core/schemas/contract';

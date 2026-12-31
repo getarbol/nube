@@ -94,8 +94,13 @@ export const FieldIssues = Type.Array(
     },
     { $id: 'ValidationIssue', additionalProperties: false },
   ),
-  { $id: 'FieldIssues', maxItems: MAX_FIELD_ISSUES },
+  {
+    $id: 'FieldIssues',
+    maxItems: MAX_FIELD_ISSUES,
+    description: 'The fields to correct: where each one is and what was expected.',
+  },
 );
+export type FieldIssues = Static<typeof FieldIssues>;
 /** Whether an error says which fields to correct, as `FieldIssues` holds them. */
 export const correctsFields = ({ dataSchema }: ErrorDefinition): boolean =>
   (dataSchema?.properties.issues as SchemaKeywords | undefined)?.$id === 'FieldIssues';
@@ -131,6 +136,14 @@ const STANDARD = {
   ...STANDARD_ERRORS,
   invalidInput: { ...STANDARD_ERRORS.invalidInput, dataSchema: InputIssues },
   featureNotEnabled: { ...STANDARD_ERRORS.featureNotEnabled, dataSchema: MissingFeatures },
+} as const satisfies Record<string, ErrorDefinition>;
+/** Those that several services share, as a catalog defines them. */
+const SHARED_ERRORS = {
+  ...INTEGRATION_ERRORS,
+  RECORD_INCOMPLETE: {
+    ...INTEGRATION_ERRORS.RECORD_INCOMPLETE,
+    dataSchema: Type.Object({ issues: FieldIssues }, { additionalProperties: false }),
+  },
 } as const satisfies Record<string, ErrorDefinition>;
 /** The definitions every catalog holds beside an application's own, by name. */
 export type StandardDefinitions = typeof STANDARD;
@@ -229,7 +242,7 @@ type Catalog<Definitions extends Record<string, ErrorDefinition>> = Factories<De
  * its own.
  */
 export type DefinedErrors<D extends Record<string, ErrorDefinition>> = Catalog<
-  typeof STANDARD & Omit<typeof INTEGRATION_ERRORS, keyof D> & D
+  typeof STANDARD & Omit<typeof SHARED_ERRORS, keyof D> & D
 >;
 /**
  * The names a domain error cannot take: the standard errors' (every catalog has them) and the catalog's own
@@ -394,7 +407,7 @@ export const catalog = <const D extends Record<string, ErrorDefinition>>(
   );
   const taken = new Set(own.map(([, { code }]) => code));
   // One that the application defines itself takes the place of the shared one.
-  const ofIntegrations = Object.entries(INTEGRATION_ERRORS).filter(([code]) => !taken.has(code));
+  const ofIntegrations = Object.entries(SHARED_ERRORS).filter(([code]) => !taken.has(code));
   const definitions = {
     ...standard,
     ...Object.fromEntries(ofIntegrations),
@@ -442,5 +455,5 @@ export { INTEGRATION_ERRORS, STANDARD_ERRORS } from './standard';
  * it.
  */
 export const isIntegrationError = (definition: ErrorDefinition): boolean =>
-  (INTEGRATION_ERRORS as Record<string, ErrorDefinition>)[definition.code] === definition;
+  (SHARED_ERRORS as Record<string, ErrorDefinition>)[definition.code] === definition;
 export type { StandardCode, StandardError } from './standard';

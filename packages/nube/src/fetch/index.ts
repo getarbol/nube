@@ -4,8 +4,8 @@
  */
 import type { TSchema } from 'typebox';
 
-import { OperationError } from '../core/application/handler';
 import { standardErrors } from '../core/errors/errors';
+import { OperationError } from '../core/errors/operation-error';
 import { mediaType, readJsonResponse, readRetryAfter } from '../core/http/json';
 import { readBodyBytes } from '../core/http/read-body';
 import type { HttpBodyFailure } from '../core/http/read-body';

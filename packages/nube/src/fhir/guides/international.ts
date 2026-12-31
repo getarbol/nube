@@ -1,51 +1,47 @@
 /**
  * The International Patient Summary (IPS), the document a person takes to another country, as HL7 asks for it, and its profiles.
  *
- * Written by scripts/generate-guides.ts from version 2.0.1 (HL7, CC0 1.0): its rules, codes and addresses, and none of its texts. Edit the script, not this file.
+ * Written by scripts/generate-guides.ts from version 2.0.1 (HL7, CC0 1.0): its rules, codes, addresses and titles, and none of its descriptions. Edit the script, not this file.
  */
-import type {
-  AllergyIntolerance,
-  Composition,
-  Condition,
-  DeviceUseStatement,
-  DiagnosticReport,
-  Flag,
-  ImagingStudy,
-  Immunization,
-  Medication,
-  MedicationRequest,
-  MedicationStatement,
-  Observation,
-  Organization,
-  Patient,
-  Practitioner,
-  PractitionerRole,
-  Procedure,
-  Specimen,
-} from 'fhir/r4';
+import type { FhirResource, RelatedPerson } from 'fhir/r4';
 
+import type { FhirSchema } from '../fhir-object';
+import { AllergyIntolerance } from '../r4/allergy-intolerance';
+import { CarePlan } from '../r4/care-plan';
+import { ClinicalImpression } from '../r4/clinical-impression';
+import { Composition } from '../r4/composition';
+import { Condition } from '../r4/condition';
+import { Consent } from '../r4/consent';
+import { Device } from '../r4/device';
+import { DeviceUseStatement } from '../r4/device-use-statement';
+import { DiagnosticReport } from '../r4/diagnostic-report';
+import { DocumentReference } from '../r4/document-reference';
+import { Flag } from '../r4/flag';
+import { ImagingStudy } from '../r4/imaging-study';
+import { Immunization } from '../r4/immunization';
+import { ImmunizationRecommendation } from '../r4/immunization-recommendation';
+import { Medication } from '../r4/medication';
+import { MedicationRequest } from '../r4/medication-request';
+import { MedicationStatement } from '../r4/medication-statement';
+import { Observation } from '../r4/observation';
+import { Organization } from '../r4/organization';
+import { Patient } from '../r4/patient';
+import { Practitioner } from '../r4/practitioner';
+import { PractitionerRole } from '../r4/practitioner-role';
+import { Procedure } from '../r4/procedure';
+import { Specimen } from '../r4/specimen';
 import { defineDocument } from './document';
-import type { DocumentGuide } from './document';
-import { defineExtension } from './extension';
-import type { ExtensionProfile } from './extension';
-import { defineProfile, VitalSigns } from './profile';
-import type { Profile } from './profile';
+import type { DocumentParts, DocumentSchema } from './document';
+import { defineProfile } from './profile';
 import type { Codes, ElementRule } from './rules';
+import type { EmptyReason } from './section';
+import { VitalSigns } from './vital-signs';
 
-/** The extension `note`: http://hl7.org/fhir/StructureDefinition/note. */
-export const ExtensionNote: ExtensionProfile = defineExtension({ parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/note' } } });
-/** The extension `individual-genderIdentity`: http://hl7.org/fhir/StructureDefinition/individual-genderIdentity. */
-export const ExtensionIndividualGenderIdentity: ExtensionProfile = defineExtension({
-  parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/individual-genderIdentity' } },
-});
-/** The extension `individual-pronouns`: http://hl7.org/fhir/StructureDefinition/individual-pronouns. */
-export const ExtensionIndividualPronouns: ExtensionProfile = defineExtension({ parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/individual-pronouns' } } });
-/** The extension `allergyintolerance-abatement`: http://hl7.org/fhir/StructureDefinition/allergyintolerance-abatement. */
-export const ExtensionAllergyintoleranceAbatement: ExtensionProfile = defineExtension({
-  parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/allergyintolerance-abatement' } },
-});
-/** The extension `flag-priority`: http://hl7.org/fhir/StructureDefinition/flag-priority. */
-export const ExtensionFlagPriority: ExtensionProfile = defineExtension({ parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/flag-priority' } } });
+const extensionNoteRule: ElementRule = { parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/note' } } };
+const extensionIndividualGenderIdentityRule: ElementRule = { parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/individual-genderIdentity' } } };
+const extensionIndividualPronounsRule: ElementRule = { parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/individual-pronouns' } } };
+const extensionAllergyintoleranceAbatementRule: ElementRule = { parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/allergyintolerance-abatement' } } };
+const extensionFlagPriorityRule: ElementRule = { parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/flag-priority' } } };
 const codesEddMethodUvIps: Codes = [
   ['11778-8', 'Delivery date Estimated'],
   ['11779-6', 'Delivery date Estimated from last menstrual period'],
@@ -63,22 +59,24 @@ const codesPregnanciesSummaryUvIps: Codes = [
   ['33065-4', '[#] Ectopic pregnancy'],
 ];
 const subjectRule: ElementRule = { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } };
-const extensionRule: ElementRule = { list: true, slices: { 'section-note': { from: ExtensionNote } } };
+const extensionRule: ElementRule = { list: true, slices: { 'section-note': { from: extensionNoteRule } } };
 const authorRule: ElementRule = { list: true, targets: ['Practitioner', 'PractitionerRole', 'Device', 'Patient', 'RelatedPerson', 'Organization'] };
 /** `Composition` as `Composition-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Composition-uv-ips. */
-export const CompositionIPS: Profile<Composition> = defineProfile({
+export type CompositionIPS = Composition;
+export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composition, {
   name: 'CompositionIPS',
-  resourceType: 'Composition',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Composition-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
     type: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '60591-5' }] } },
     subject: subjectRule,
+    encounter: { targets: ['Encounter'] },
     date: { min: 1 },
-    author: { list: true, min: 1 },
+    author: { list: true, min: 1, targets: ['Practitioner', 'PractitionerRole', 'Device', 'Patient', 'RelatedPerson', 'Organization'] },
     title: { min: 1 },
-    attester: { list: true, parts: { mode: { min: 1 } } },
-    relatesTo: { list: true, parts: { code: { min: 1 }, 'target[x]': { min: 1, targets: ['CompositionIPS'] } } },
+    attester: { list: true, parts: { mode: { min: 1 }, party: { targets: ['Patient', 'RelatedPerson', 'Practitioner', 'PractitionerRole', 'Organization'] } } },
+    custodian: { targets: ['Organization'] },
+    relatesTo: { list: true, parts: { code: { min: 1 }, 'target[x]': { min: 1, targets: ['Composition', 'CompositionIPS'] } } },
     event: {
       list: true,
       slices: {
@@ -320,12 +318,12 @@ export const CompositionIPS: Profile<Composition> = defineProfile({
   },
 });
 /** `Patient` as `Patient-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Patient-uv-ips. */
-export const PatientIPS: Profile<Patient> = defineProfile({
+export type PatientIPS = Patient;
+export const PatientIPS: FhirSchema<PatientIPS> = defineProfile(Patient, {
   name: 'PatientIPS',
-  resourceType: 'Patient',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Patient-uv-ips',
   parts: {
-    extension: { list: true, slices: { genderIdentity: { from: ExtensionIndividualGenderIdentity }, personalPronouns: { from: ExtensionIndividualPronouns } } },
+    extension: { list: true, slices: { genderIdentity: { from: extensionIndividualGenderIdentityRule }, personalPronouns: { from: extensionIndividualPronounsRule } } },
     name: { list: true, min: 1 },
     birthDate: { min: 1 },
     communication: { list: true, parts: { language: { min: 1 } } },
@@ -333,35 +331,35 @@ export const PatientIPS: Profile<Patient> = defineProfile({
   },
 });
 /** `AllergyIntolerance` as `AllergyIntolerance-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/AllergyIntolerance-uv-ips. */
-export const AllergyIntoleranceIPS: Profile<AllergyIntolerance> = defineProfile({
+export type AllergyIntoleranceIPS = AllergyIntolerance;
+export const AllergyIntoleranceIPS: FhirSchema<AllergyIntoleranceIPS> = defineProfile(AllergyIntolerance, {
   name: 'AllergyIntoleranceIPS',
-  resourceType: 'AllergyIntolerance',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/AllergyIntolerance-uv-ips',
   parts: {
-    extension: { list: true, slices: { abatement: { from: ExtensionAllergyintoleranceAbatement, max: 1 } } },
+    extension: { list: true, slices: { abatement: { from: extensionAllergyintoleranceAbatementRule, max: 1 } } },
     code: { min: 1 },
     patient: subjectRule,
     reaction: { list: true, parts: { manifestation: { list: true, min: 1 } } },
   },
 });
 /** `Condition` as `Condition-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Condition-uv-ips. */
-export const ConditionIPS: Profile<Condition> = defineProfile({
+export type ConditionIPS = Condition;
+export const ConditionIPS: FhirSchema<ConditionIPS> = defineProfile(Condition, {
   name: 'ConditionIPS',
-  resourceType: 'Condition',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Condition-uv-ips',
   parts: { code: { min: 1 }, subject: subjectRule },
 });
 /** `DeviceUseStatement` as `DeviceUseStatement-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/DeviceUseStatement-uv-ips. */
-export const DeviceUseStatementIPS: Profile<DeviceUseStatement> = defineProfile({
+export type DeviceUseStatementIPS = DeviceUseStatement;
+export const DeviceUseStatementIPS: FhirSchema<DeviceUseStatementIPS> = defineProfile(DeviceUseStatement, {
   name: 'DeviceUseStatementIPS',
-  resourceType: 'DeviceUseStatement',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/DeviceUseStatement-uv-ips',
   parts: { status: { min: 1, modifies: true }, subject: subjectRule, 'timing[x]': { min: 1, types: ['Period', 'DateTime'] }, device: { min: 1, targets: ['DeviceIPS'] } },
 });
 /** `DiagnosticReport` as `DiagnosticReport-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/DiagnosticReport-uv-ips. */
-export const DiagnosticReportIPS: Profile<DiagnosticReport> = defineProfile({
+export type DiagnosticReportIPS = DiagnosticReport;
+export const DiagnosticReportIPS: FhirSchema<DiagnosticReportIPS> = defineProfile(DiagnosticReport, {
   name: 'DiagnosticReportIPS',
-  resourceType: 'DiagnosticReport',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/DiagnosticReport-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
@@ -375,21 +373,21 @@ export const DiagnosticReportIPS: Profile<DiagnosticReport> = defineProfile({
   },
 });
 /** `Flag` as `Flag-alert-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Flag-alert-uv-ips. */
-export const FlagAlertIPS: Profile<Flag> = defineProfile({
+export type FlagAlertIPS = Flag;
+export const FlagAlertIPS: FhirSchema<FlagAlertIPS> = defineProfile(Flag, {
   name: 'FlagAlertIPS',
-  resourceType: 'Flag',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Flag-alert-uv-ips',
   parts: {
-    extension: { list: true, slices: { 'flag-priority': { from: ExtensionFlagPriority, max: 1 } } },
+    extension: { list: true, slices: { 'flag-priority': { from: extensionFlagPriorityRule, max: 1 } } },
     status: { min: 1, only: 'active', modifies: true },
     code: { min: 1 },
     subject: { min: 1, parts: { reference: { min: 1 } } },
   },
 });
 /** `ImagingStudy` as `ImagingStudy-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/ImagingStudy-uv-ips. */
-export const ImagingStudyIPS: Profile<ImagingStudy> = defineProfile({
+export type ImagingStudyIPS = ImagingStudy;
+export const ImagingStudyIPS: FhirSchema<ImagingStudyIPS> = defineProfile(ImagingStudy, {
   name: 'ImagingStudyIPS',
-  resourceType: 'ImagingStudy',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/ImagingStudy-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
@@ -406,9 +404,9 @@ export const ImagingStudyIPS: Profile<ImagingStudy> = defineProfile({
   },
 });
 /** `Immunization` as `Immunization-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Immunization-uv-ips. */
-export const ImmunizationIPS: Profile<Immunization> = defineProfile({
+export type ImmunizationIPS = Immunization;
+export const ImmunizationIPS: FhirSchema<ImmunizationIPS> = defineProfile(Immunization, {
   name: 'ImmunizationIPS',
-  resourceType: 'Immunization',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Immunization-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
@@ -420,16 +418,16 @@ export const ImmunizationIPS: Profile<Immunization> = defineProfile({
   },
 });
 /** `Medication` as `Medication-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Medication-uv-ips. */
-export const MedicationIPS: Profile<Medication> = defineProfile({
+export type MedicationIPS = Medication;
+export const MedicationIPS: FhirSchema<MedicationIPS> = defineProfile(Medication, {
   name: 'MedicationIPS',
-  resourceType: 'Medication',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Medication-uv-ips',
   parts: { code: { min: 1 }, ingredient: { list: true, parts: { 'item[x]': { min: 1 } } } },
 });
 /** `MedicationRequest` as `MedicationRequest-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/MedicationRequest-uv-ips. */
-export const MedicationRequestIPS: Profile<MedicationRequest> = defineProfile({
+export type MedicationRequestIPS = MedicationRequest;
+export const MedicationRequestIPS: FhirSchema<MedicationRequestIPS> = defineProfile(MedicationRequest, {
   name: 'MedicationRequestIPS',
-  resourceType: 'MedicationRequest',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/MedicationRequest-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
@@ -441,30 +439,30 @@ export const MedicationRequestIPS: Profile<MedicationRequest> = defineProfile({
   },
 });
 /** `MedicationStatement` as `MedicationStatement-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/MedicationStatement-uv-ips. */
-export const MedicationStatementIPS: Profile<MedicationStatement> = defineProfile({
+export type MedicationStatementIPS = MedicationStatement;
+export const MedicationStatementIPS: FhirSchema<MedicationStatementIPS> = defineProfile(MedicationStatement, {
   name: 'MedicationStatementIPS',
-  resourceType: 'MedicationStatement',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/MedicationStatement-uv-ips',
   parts: { status: { min: 1, modifies: true }, 'medication[x]': { min: 1, targets: ['MedicationIPS'] }, subject: subjectRule, 'effective[x]': { min: 1 } },
 });
 /** `Practitioner` as `Practitioner-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Practitioner-uv-ips. */
-export const PractitionerIPS: Profile<Practitioner> = defineProfile({
+export type PractitionerIPS = Practitioner;
+export const PractitionerIPS: FhirSchema<PractitionerIPS> = defineProfile(Practitioner, {
   name: 'PractitionerIPS',
-  resourceType: 'Practitioner',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Practitioner-uv-ips',
   parts: { name: { list: true, min: 1 }, qualification: { list: true, parts: { code: { min: 1 } } } },
 });
 /** `PractitionerRole` as `PractitionerRole-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/PractitionerRole-uv-ips. */
-export const PractitionerRoleIPS: Profile<PractitionerRole> = defineProfile({
+export type PractitionerRoleIPS = PractitionerRole;
+export const PractitionerRoleIPS: FhirSchema<PractitionerRoleIPS> = defineProfile(PractitionerRole, {
   name: 'PractitionerRoleIPS',
-  resourceType: 'PractitionerRole',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/PractitionerRole-uv-ips',
   parts: { practitioner: { targets: ['PractitionerIPS'] }, organization: { targets: ['OrganizationIPS'] }, notAvailable: { list: true, parts: { description: { min: 1 } } } },
 });
 /** `Procedure` as `Procedure-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Procedure-uv-ips. */
-export const ProcedureIPS: Profile<Procedure> = defineProfile({
+export type ProcedureIPS = Procedure;
+export const ProcedureIPS: FhirSchema<ProcedureIPS> = defineProfile(Procedure, {
   name: 'ProcedureIPS',
-  resourceType: 'Procedure',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Procedure-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
@@ -482,9 +480,9 @@ export const ProcedureIPS: Profile<Procedure> = defineProfile({
   },
 });
 /** `Observation` as `Observation-pregnancy-edd-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-pregnancy-edd-uv-ips. */
-export const ObservationPregnancyEddIPS: Profile<Observation> = defineProfile({
+export type ObservationPregnancyEddIPS = Observation;
+export const ObservationPregnancyEddIPS: FhirSchema<ObservationPregnancyEddIPS> = defineProfile(Observation, {
   name: 'ObservationPregnancyEddIPS',
-  resourceType: 'Observation',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-pregnancy-edd-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
@@ -500,9 +498,9 @@ export const ObservationPregnancyEddIPS: Profile<Observation> = defineProfile({
   },
 });
 /** `Observation` as `Observation-pregnancy-outcome-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-pregnancy-outcome-uv-ips. */
-export const ObservationPregnancyOutcomeIPS: Profile<Observation> = defineProfile({
+export type ObservationPregnancyOutcomeIPS = Observation;
+export const ObservationPregnancyOutcomeIPS: FhirSchema<ObservationPregnancyOutcomeIPS> = defineProfile(Observation, {
   name: 'ObservationPregnancyOutcomeIPS',
-  resourceType: 'Observation',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-pregnancy-outcome-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
@@ -517,9 +515,9 @@ export const ObservationPregnancyOutcomeIPS: Profile<Observation> = defineProfil
   },
 });
 /** `Observation` as `Observation-pregnancy-status-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-pregnancy-status-uv-ips. */
-export const ObservationPregnancyStatusIPS: Profile<Observation> = defineProfile({
+export type ObservationPregnancyStatusIPS = Observation;
+export const ObservationPregnancyStatusIPS: FhirSchema<ObservationPregnancyStatusIPS> = defineProfile(Observation, {
   name: 'ObservationPregnancyStatusIPS',
-  resourceType: 'Observation',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-pregnancy-status-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
@@ -535,9 +533,9 @@ export const ObservationPregnancyStatusIPS: Profile<Observation> = defineProfile
   },
 });
 /** `Observation` as `Observation-alcoholuse-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-alcoholuse-uv-ips. */
-export const ObservationAlcoholUseIPS: Profile<Observation> = defineProfile({
+export type ObservationAlcoholUseIPS = Observation;
+export const ObservationAlcoholUseIPS: FhirSchema<ObservationAlcoholUseIPS> = defineProfile(Observation, {
   name: 'ObservationAlcoholUseIPS',
-  resourceType: 'Observation',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-alcoholuse-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
@@ -548,9 +546,9 @@ export const ObservationAlcoholUseIPS: Profile<Observation> = defineProfile({
   },
 });
 /** `Observation` as `Observation-tobaccouse-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-tobaccouse-uv-ips. */
-export const ObservationTobaccoUseIPS: Profile<Observation> = defineProfile({
+export type ObservationTobaccoUseIPS = Observation;
+export const ObservationTobaccoUseIPS: FhirSchema<ObservationTobaccoUseIPS> = defineProfile(Observation, {
   name: 'ObservationTobaccoUseIPS',
-  resourceType: 'Observation',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-tobaccouse-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
@@ -562,9 +560,9 @@ export const ObservationTobaccoUseIPS: Profile<Observation> = defineProfile({
 });
 const performerRule: ElementRule = { list: true, min: 1, targets: ['PractitionerIPS', 'PractitionerRoleIPS', 'OrganizationIPS', 'PatientIPS'] };
 /** `Observation` as `Observation-results-laboratory-pathology-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-results-laboratory-pathology-uv-ips. */
-export const ObservationResultsLaboratoryPathologyIPS: Profile<Observation> = defineProfile({
+export type ObservationResultsLaboratoryPathologyIPS = Observation;
+export const ObservationResultsLaboratoryPathologyIPS: FhirSchema<ObservationResultsLaboratoryPathologyIPS> = defineProfile(Observation, {
   name: 'ObservationResultsLaboratoryPathologyIPS',
-  resourceType: 'Observation',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-results-laboratory-pathology-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
@@ -583,9 +581,9 @@ export const ObservationResultsLaboratoryPathologyIPS: Profile<Observation> = de
   },
 });
 /** `Observation` as `Observation-results-radiology-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-results-radiology-uv-ips. */
-export const ObservationResultsRadiologyIPS: Profile<Observation> = defineProfile({
+export type ObservationResultsRadiologyIPS = Observation;
+export const ObservationResultsRadiologyIPS: FhirSchema<ObservationResultsRadiologyIPS> = defineProfile(Observation, {
   name: 'ObservationResultsRadiologyIPS',
-  resourceType: 'Observation',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-results-radiology-uv-ips',
   parts: {
     partOf: { list: true, targets: ['ImagingStudyIPS'] },
@@ -605,38 +603,78 @@ export const ObservationResultsRadiologyIPS: Profile<Observation> = defineProfil
   },
 });
 /** `Organization` as `Organization-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Organization-uv-ips. */
-export const OrganizationIPS: Profile<Organization> = defineProfile({
+export type OrganizationIPS = Organization;
+export const OrganizationIPS: FhirSchema<OrganizationIPS> = defineProfile(Organization, {
   name: 'OrganizationIPS',
-  resourceType: 'Organization',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Organization-uv-ips',
   parts: { name: { min: 1 } },
 });
 /** `Specimen` as `Specimen-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Specimen-uv-ips. */
-export const SpecimenIPS: Profile<Specimen> = defineProfile({
+export type SpecimenIPS = Specimen;
+export const SpecimenIPS: FhirSchema<SpecimenIPS> = defineProfile(Specimen, {
   name: 'SpecimenIPS',
-  resourceType: 'Specimen',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Specimen-uv-ips',
   parts: { type: { min: 1 }, subject: { targets: ['PatientIPS'], parts: { reference: { min: 1 } } } },
 });
-/** The document `Bundle-uv-ips`, with the profile of each resource it takes. */
-export const SummaryIPS: DocumentGuide = defineDocument({
+/** What the document `Bundle-uv-ips` is written of: http://hl7.org/fhir/uv/ips/StructureDefinition/Bundle-uv-ips. */
+export interface SummaryIPS extends DocumentParts {
+  /** Where your FHIR resources are, such as `https://api.acme.example/fhir`: the document names each by its address. */
+  url: string;
+  /** Who wrote it. */
+  author: (Device | Organization | Patient | Practitioner | PractitionerRole | RelatedPerson)[];
+  /** Problems: LOINC `11450-4`. */
+  problems: Condition[] | EmptyReason;
+  /** Allergies: LOINC `48765-2`. */
+  allergies: AllergyIntolerance[] | EmptyReason;
+  /** Medications: LOINC `10160-0`. */
+  medications: (MedicationRequest | MedicationStatement)[] | EmptyReason;
+  /** Immunizations: LOINC `11369-6`. */
+  immunizations?: Immunization[] | EmptyReason;
+  /** Results: LOINC `30954-2`. */
+  results?: (DiagnosticReport | DocumentReference | Observation)[] | EmptyReason;
+  /** ProceduresHx: LOINC `47519-4`. */
+  proceduresHx?: Procedure[] | EmptyReason;
+  /** MedicalDevices: LOINC `46264-8`. */
+  medicalDevices?: DeviceUseStatement[] | EmptyReason;
+  /** AdvanceDirectives: LOINC `42348-3`. */
+  advanceDirectives?: Consent[] | EmptyReason;
+  /** Alerts: LOINC `104605-1`. */
+  alerts?: Flag[] | EmptyReason;
+  /** FunctionalStatus: LOINC `47420-5`. */
+  functionalStatus?: (ClinicalImpression | Condition)[] | EmptyReason;
+  /** PastProblems: LOINC `11348-0`. */
+  pastProblems?: Condition[] | EmptyReason;
+  /** PregnancyHx: LOINC `10162-6`. */
+  pregnancyHx?: Observation[] | EmptyReason;
+  /** PatientStory: LOINC `81338-6`. */
+  patientStory?: FhirResource[] | EmptyReason;
+  /** PlanOfCare: LOINC `18776-5`. */
+  planOfCare?: (CarePlan | ImmunizationRecommendation)[] | EmptyReason;
+  /** SocialHistory: LOINC `29762-2`. */
+  socialHistory?: Observation[] | EmptyReason;
+  /** VitalSigns: LOINC `8716-3`. */
+  vitalSigns?: Observation[] | EmptyReason;
+}
+export const SummaryIPS: DocumentSchema<SummaryIPS> = defineDocument({
   name: 'SummaryIPS',
+  url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Bundle-uv-ips',
+  title: 'International Patient Summary',
   composition: CompositionIPS,
   profiles: [
     PatientIPS,
     AllergyIntoleranceIPS,
-    'CarePlan',
-    'ClinicalImpression',
+    CarePlan,
+    ClinicalImpression,
     ConditionIPS,
-    'Consent',
-    'Device',
+    Consent,
+    Device,
     DeviceUseStatementIPS,
     DiagnosticReportIPS,
-    'DocumentReference',
+    DocumentReference,
     FlagAlertIPS,
     ImagingStudyIPS,
     ImmunizationIPS,
-    'ImmunizationRecommendation',
+    ImmunizationRecommendation,
     MedicationIPS,
     MedicationRequestIPS,
     MedicationStatementIPS,
@@ -655,5 +693,4 @@ export const SummaryIPS: DocumentGuide = defineDocument({
     SpecimenIPS,
   ],
   required: ['PatientIPS'],
-  past: 'sectionPastProblems',
 });

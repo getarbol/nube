@@ -1,127 +1,238 @@
 /**
- * Writes the resources of one patient as a document that a guide asks for: Colombia's RDA, or the
- * International Patient Summary.
+ * A document that a guide asks for, such as Colombia's RDA or the International Patient Summary: what was
+ * written of a visit in your code, and the `Bundle` of the guide in JSON.
  */
-import type { Composition, FhirResource, Reference } from 'fhir/r4';
+import type {
+  Composition,
+  CompositionAttester,
+  Encounter,
+  FhirResource,
+  Organization,
+  Patient,
+  Reference,
+} from 'fhir/r4';
+import type { TSchema, Type } from 'typebox';
 
-import type { Bundle } from '../r4/bundle';
-import type { ResourceType } from '../resource';
-import { agreementWith, bestOf } from './agreement';
-import { addressOf, referencesIn } from './page';
+import type { GuideIssue, GuideNote, Written } from '../../core/schemas/writer';
+import type { FhirSchema } from '../fhir-object';
+import { Bundle } from '../r4/bundle';
+import { bestOf } from './agreement';
+import { issuesOfSchema, leftOut, missing, refused } from './issues';
+import { addressOf, referencesIn, withLinks } from './page';
 import type { Page } from './page';
-import { inWordsOf, writeWith } from './profile';
-import type { Written } from './profile';
-import type { DocumentRules, ProfileRules } from './rules';
-import { sectionsOf } from './section';
-import type { EmptyReason } from './section';
-import { pathsOf } from './step';
-import type { Note } from './step';
-
-/** What a document is written of. */
-export interface DocumentParts {
-  /** The id of the document, a UUID of yours: the same document has the same one. */
-  id: string;
-  /** Where your FHIR resources are, such as `https://api.acme.example/fhir`. The address of each starts so. */
-  url: string;
-  /**
-   * What the document says of itself: its `status`, `date`, `title` and `author`. A section goes here only to
-   * choose what it has.
-   */
-  composition: Partial<Omit<Composition, 'resourceType' | 'id'>>;
-  /** Everything it has, as you keep it: the patient, the encounter, who attended, and the record. */
-  resources: readonly FhirResource[];
-  /**
-   * Why each section with nothing has nothing, by the name the guide gives it: `{ sectionAllergies:
-   * 'nilknown' }`.
-   */
-  empty?: Readonly<Record<string, EmptyReason>>;
-  /** When it was put together. By default, now. */
-  timestamp?: string;
-}
-/** A document as a guide asks for it, such as `AmbulatoryRDA`. */
-export interface DocumentGuide extends DocumentRules {
-  /**
-   * Writes the resources of a visit as the document, each in its section: `AmbulatoryRDA.write({ id, url,
-   * composition, resources })`.
-   *
-   * A section with nothing is in `missing` until `empty` says why.
-   */
-  readonly write: (parts: DocumentParts) => Written<Bundle>;
-}
+import { inWordsOf, writeChecked, writeWith } from './profile';
+import { partsOf, slicesOf } from './rules';
+import type { DocumentRules, ElementRule, ProfileGuide } from './rules';
+import { guideSchema, rulesOf } from './schema';
+import { askOf, sectionsOf, sectionWith } from './section';
+import type { Section } from './section';
 
 /**
- * The profiles by which a guide may write a resource: the one it names in `meta.profile`, or those it says
- * most of.
+ * What every document is written of. Its fields are those of FHIR's `Composition`, with each resource in the
+ * place of its reference. Each guide adds its sections: `allergies`, `medications` and the rest.
  */
-const profilesFor = (
-  { profiles, closed }: DocumentRules,
-  resource: FhirResource,
-): (ProfileRules | ResourceType)[] => {
+export interface DocumentParts extends Pick<
+  Composition,
+  'status' | 'confidentiality' | 'event' | 'relatesTo'
+> {
+  /** The id of the document, a UUID of yours: the same document has the same one. */
+  id: string;
+  /** What whoever opens it reads first. By default, the title that the guide gives it. */
+  title?: string;
+  /** When it was signed: a `Temporal.Instant`, or the text of FHIR. */
+  date: Temporal.Instant | string;
+  /** When it was put together. By default, now. */
+  timestamp?: Temporal.Instant | string;
+  /** Who it is about. */
+  patient: Patient;
+  /** The visit it tells of. */
+  encounter?: Encounter;
+  /** Who wrote it. */
+  author: FhirResource[];
+  /** The clinic that keeps it. */
+  custodian?: Organization;
+  /** Who answers for what it says, and as what. */
+  attester?: (Omit<CompositionAttester, 'party'> & {
+    /** The person or the clinic. */
+    party?: FhirResource;
+  })[];
+  /** What the rest point to and no other field has, such as the `Location` of the encounter. */
+  included?: FhirResource[];
+}
+/** A document as a guide asks for it, such as `AmbulatoryRDA`: `Parts` in your code, and a `Bundle` in JSON. */
+export type DocumentSchema<Parts extends DocumentParts> = Type.TCodec<FhirSchema<Bundle>, Parts>;
+
+/** The fields of a document with a resource that the first page names, and what each is there. */
+const NAMED = { patient: 'subject', encounter: 'encounter', author: 'author', custodian: 'custodian' };
+/** The others that every document may have. */
+const FIELDS = [
+  'id',
+  'status',
+  'title',
+  'date',
+  'timestamp',
+  'confidentiality',
+  'attester',
+  'event',
+  'relatesTo',
+  'included',
+];
+
+type Said = DocumentParts & { readonly url?: string } & Readonly<Record<string, unknown>>;
+
+/** The rules of a document as writing one needs them, which are read once. */
+interface Plan extends DocumentRules {
+  /** The rules of the first page. */
+  readonly page: ProfileGuide;
+  readonly sections: readonly Section[];
+  /** The rules of each resource. */
+  readonly ways: readonly ProfileGuide[];
+  /** The types of the resources that go as FHIR has them. */
+  readonly plain: ReadonlySet<string>;
+  /** The names of the profiles that each field takes. */
+  readonly takes: Readonly<Record<string, readonly string[]>>;
+  /** What the guide itself points to, such as the Ministry, which whoever receives it knows. */
+  readonly known: ReadonlySet<string>;
+}
+/** The references that a rule writes itself. */
+const fixedReferences = (rule: ElementRule): string[] => [
+  ...referencesIn(rule.only),
+  ...[...partsOf(rule), ...slicesOf(rule)].flatMap(([name, part]) =>
+    name === 'reference' && typeof part.only === 'string' ? [part.only] : fixedReferences(part),
+  ),
+];
+const planOf = (rules: DocumentRules): Plan => {
+  const page = rulesOf(rules.composition);
+  if (!page) {
+    throw new TypeError(`${rules.name} needs the profile of its Composition.`);
+  }
+  const sections = sectionsOf(page);
+  const ways = rules.profiles.flatMap((profile) => rulesOf(profile) ?? []);
+  const named = Object.entries(NAMED).map(
+    ([field, name]) => [field, page.parts[name]?.targets ?? []] as const,
+  );
+  return {
+    ...rules,
+    page,
+    sections,
+    ways,
+    plain: new Set(
+      rules.profiles.flatMap((held) => (rulesOf(held) ? [] : [(held as { $id?: string }).$id ?? ''])),
+    ),
+    takes: Object.fromEntries([...named, ...sections.map(({ field, takes }) => [field, takes] as const)]),
+    known: new Set(ways.flatMap(fixedReferences)),
+  };
+};
+
+/** A resource where a visit has it, with the profiles that its place takes, or any. */
+interface Given extends Pick<Page, 'at' | 'resource'> {
+  readonly takes?: readonly string[] | undefined;
+}
+const givenIn = (at: string, held: unknown, takes?: readonly string[]): Given[] => {
+  if (Array.isArray(held)) {
+    return held.flatMap((one, index) => givenIn(`${at}/${index}`, one, takes));
+  }
+  return typeof held === 'object' && held !== null ? [{ at, resource: held as FhirResource, takes }] : [];
+};
+/** Every resource of a visit, in the order of the document. One may be in several places. */
+const givenOf = ({ page, sections, takes }: Plan, said: Said): Given[] => {
+  const party = page.parts.attester?.parts?.party?.targets;
+  const inField = (field: string) => givenIn(`/${field}`, said[field], takes[field]);
+  return [
+    ...Object.keys(NAMED).flatMap(inField),
+    ...(said.attester ?? []).flatMap((one, index) => givenIn(`/attester/${index}/party`, one.party, party)),
+    ...sections.flatMap(({ field }) => inField(field)),
+    ...givenIn('/included', said.included),
+  ];
+};
+
+/**
+ * The rules by which a guide may write a resource: those it names in `meta.profile`, or those it says most
+ * of. The name of its type, when the guide takes it as FHIR has it.
+ */
+const waysFor = (
+  { ways, plain, closed }: Plan,
+  { resource, takes }: Given,
+): readonly (ProfileGuide | string)[] => {
   const { resourceType, meta } = resource;
-  const candidates = profiles.filter(
-    (held): held is ProfileRules => typeof held !== 'string' && held.resourceType === resourceType,
+  const candidates = ways.filter(
+    (way) => way.resourceType === resourceType && takes?.includes(way.name) !== false,
   );
   const said = meta?.profile?.map((address) => address.split('|')[0]);
   const named = candidates.find(({ url }) => said?.includes(url));
   if (named || candidates.length === 1) {
     return named ? [named] : candidates;
   }
-  const best = bestOf(candidates, (candidate) => agreementWith(candidate, resource));
-  const isSure = best.some((candidate) => agreementWith(candidate, resource) > 0);
-  const isTaken = profiles.includes(resourceType) || (candidates.length === 0 && !closed);
-  return isTaken && !isSure ? [resourceType] : best;
+  const { best, most } = bestOf(candidates, resource);
+  const goesPlain =
+    takes?.includes(resourceType) ?? (plain.has(resourceType) || (candidates.length === 0 && !closed));
+  return goesPlain && most <= 0 ? [resourceType] : best;
 };
 
-/** A resource as a document has it, or none when the document has no place for it, with its notes. */
-interface PageStep {
+/** A resource as the guide writes it, or none when its place does not take it. */
+interface Placed {
   readonly page?: Page;
-  readonly notes: readonly Note[];
+  readonly notes: readonly GuideNote[];
 }
-/**
- * A resource as the guide writes it. One that would mean another thing without what the guide does not take
- * is left out whole.
- */
-const writePage = (guide: DocumentRules, resource: FhirResource): PageStep => {
-  const address = addressOf(resource);
-  const [profile, ...others] = profilesFor(guide, resource);
+const placedOf = (plan: Plan, given: Given): Placed => {
+  const { at, resource, takes = [] } = given;
+  const [way, ...others] = waysFor(plan, given);
+  if (way === undefined) {
+    return { notes: [refused(at, `must be ${takes.join(' or ')}`)] };
+  }
   if (others.length > 0) {
     // The guide writes it in several ways, and nothing in it says which.
-    return { notes: [['missing', `${address}.meta.profile`]] };
+    const urls = [way, ...others].map((held) => (typeof held === 'string' ? held : held.url));
+    return { notes: [missing(`${at}/meta/profile`, `must say which it is: ${urls.join(' or ')}`)] };
   }
-  if (!profile) {
-    return { notes: [['leftOut', address]] };
-  }
-  if (typeof profile === 'string') {
-    const { said, notes } = inWordsOf(guide.composition, resource, address);
-    return { page: { address, profile, resource: said as FhirResource }, notes };
-  }
-  const { said, notes } = writeWith(profile, resource);
-  const placed = notes.map(([what, path]): Note => [what, path.replace(resource.resourceType, address)]);
-  const changed = pathsOf(placed, 'changed');
-  return changed.length > 0
-    ? { notes: [address, ...changed].map((path) => ['leftOut', path]) }
-    : { page: { address, profile: profile.name, resource: said }, notes: placed };
+  const isPlain = typeof way === 'string';
+  const { json, notes } = isPlain ? inWordsOf(plan.page, resource, at) : writeChecked(way, resource, at);
+  return { page: { at, profile: isPlain ? way : way.name, resource: json as FhirResource }, notes };
 };
 
-/**
- * The references a guide asks a document for and the clinic did not say, when one resource alone can be
- * there.
- */
-const onlyReferences = (
-  { composition: { parts } }: DocumentRules,
-  said: DocumentParts['composition'],
-  pages: readonly Page[],
-): Record<string, Reference | Reference[]> =>
-  Object.fromEntries(
-    Object.entries(parts).flatMap(([name, { min = 0, targets = [], list }]) => {
-      const [page, ...others] = pages.filter(({ profile }) => targets.includes(profile));
-      if (min === 0 || name in said || !page || others.length > 0) {
-        return [];
-      }
-      const reference = { reference: page.address };
-      return [[name, list ? [reference] : reference]];
-    }),
-  );
+const linkTo = (resource: FhirResource): Reference => ({ reference: addressOf(resource) });
+const textOf = (date: Temporal.Instant | string | undefined): string | undefined =>
+  date === undefined ? undefined : String(date);
+
+/** The first page of a document: who and when, and what each section has. */
+const firstPageOf = ({ title: own, sections, emptyText }: Plan, said: Said): FhirResource => {
+  const { id, status, title = own, date, confidentiality, event, relatesTo, attester } = said;
+  const named = Object.entries(NAMED).map(([field, name]) => {
+    const held = said[field] as FhirResource | FhirResource[] | undefined;
+    return [name, Array.isArray(held) ? held.map(linkTo) : held && linkTo(held)] as const;
+  });
+  return {
+    resourceType: 'Composition',
+    id,
+    status,
+    title,
+    date: textOf(date),
+    confidentiality,
+    event,
+    relatesTo,
+    ...Object.fromEntries(named),
+    attester: attester?.map(({ party, ...one }) => ({ ...one, ...(party && { party: linkTo(party) }) })),
+    section: sections.flatMap((section) => sectionWith(section, said[section.field], emptyText)),
+  } as unknown as FhirResource;
+};
+
+const IN_SECTION = /^\/section(?:\/(?<index>\d+)(?:\/entry\/(?<entry>\d+))?|$)/v;
+/** A note of the first page, by the field of the visit it is of. */
+const noteOfFirst = ({ sections }: Plan, said: Said, note: GuideNote): GuideNote => {
+  const { index, entry } = IN_SECTION.exec(note.path)?.groups ?? {};
+  const written = sections.filter((section) => sectionWith(section, said[section.field]).length > 0);
+  const section =
+    index === undefined
+      ? sections.find(({ name }) => note.message === `must have ${name}`)
+      : written[Number(index)];
+  if (!section) {
+    return { ...note, path: note.path.replace(/^\/subject/v, '/patient') };
+  }
+  const at = `/${section.field}`;
+  return note.code === 'MISSING'
+    ? missing(at, askOf(section))
+    : refused(entry === undefined ? at : `${at}/${entry}`);
+};
 
 /** The addresses a document reaches from some of its own, one step at a time. A reader finds no other. */
 const reachedFrom = (
@@ -139,73 +250,103 @@ const reachedFrom = (
       );
 };
 
-const writeDocument = (guide: DocumentRules, parts: DocumentParts): Written<Bundle> => {
-  const {
-    id,
-    url,
-    composition,
-    resources,
-    empty = {},
-    timestamp = Temporal.Now.instant().toString(),
-  } = parts;
-  const steps = resources.map((resource) => writePage(guide, resource));
-  const pages = steps.flatMap(({ page }) => page ?? []);
-  const heading = { ...onlyReferences(guide, composition, pages), ...composition };
-  const section = sectionsOf(guide, heading, empty, pages);
-  const first = writeWith(guide.composition, {
-    ...heading,
-    section,
-    resourceType: 'Composition',
-    id,
-  } as Composition);
+/** What keeps the resources of a document from finding one another. */
+const issuesOfLinks = (plan: Plan, said: Said, given: readonly Given[], held: readonly Page[]) => {
+  const unnamed = held.filter(({ resource }) => resource.id === undefined);
+  const nameless = unnamed.map(({ at }) => missing(`${at}/id`));
+  if (!plan.linksById) {
+    return nameless;
+  }
+  // What clarifies the document points to its first page.
+  const own = [`Composition/${said.id}`, ...given.map(({ resource }) => addressOf(resource))];
+  const asked = referencesIn([held.map(({ resource }) => resource), said.event]);
+  const lost = new Set(asked.filter((address) => /^[A-Z][A-Za-z]+\/./v.test(address)))
+    .difference(new Set(own))
+    .difference(plan.known);
+  const twice = held.filter(
+    ({ resource: { id } }, index) =>
+      id !== undefined && held.findIndex((other) => other.resource.id === id) < index,
+  );
+  return [
+    ...nameless,
+    ...twice.map(({ at }) => refused(`${at}/id`, 'must be of one resource alone')),
+    ...[...lost].map((address) => missing('/included', `must have ${address}`)),
+  ];
+};
+/** What a guide always has, and nothing of the visit is. An empty field is told where it is, and not here. */
+const issuesOfRequired = (
+  { required, takes }: Plan,
+  said: Said,
+  held: readonly Page[],
+): readonly GuideIssue[] =>
+  required
+    .filter((name) => !held.some(({ profile }) => profile === name))
+    .filter(
+      (name) =>
+        !Object.entries(takes).some(
+          ([field, taken]) => taken.includes(name) && givenIn(field, said[field]).length === 0,
+        ),
+    )
+    .map((name) => missing('/included', `must have a ${name}`));
 
-  const named = referencesIn(first.said);
-  const reached = reachedFrom(named, new Map(pages.map((page) => [page.address, page])));
-  const held = pages.filter(({ address }) => reached.has(address));
-  // What the first page names is in the document, and so is what another resource names and the clinic gave.
-  const given = new Set(resources.map(addressOf));
-  const asked = held
-    .flatMap(({ resource }) => referencesIn(resource))
-    .filter((address) => given.has(address));
-  const lost = new Set([...named, ...asked].filter((address) => !reached.has(address)));
-  const profiles = new Set(held.map(({ profile }) => profile));
+/** A visit as the document that a guide asks for. */
+const writeDocument = (plan: Plan, said: Said): Written => {
+  const { page, takes, linksById, identifierSystem: system } = plan;
+  const { id, url, timestamp = Temporal.Now.instant() } = said;
+  const given = givenOf(plan, said);
+  const placed = given.map((one) => ({ address: addressOf(one.resource), ...placedOf(plan, one) }));
+  // What is in several places goes once, as the first of them asks for it.
+  const once = placed.filter(
+    ({ address, page: one }, index) =>
+      !one || placed.findIndex((other) => other.address === address) === index,
+  );
+  const pages = new Map(once.flatMap(({ address, page: one }) => (one ? [[address, one] as const] : [])));
+  const first = writeWith(page, firstPageOf(plan, said));
+  const reached = reachedFrom(referencesIn(first.json), pages);
+  const held = [...pages].flatMap(([address, one]) => (reached.has(address) ? [one] : []));
+  const unread = [...pages].flatMap(([address, { at }]) => (reached.has(address) ? [] : [at]));
+  const own = new Set([...FIELDS, ...Object.keys(takes), ...(linksById ? [] : ['url'])]);
+  const others = Object.keys(said).filter((name) => !own.has(name));
 
-  const notes = steps.flatMap((step) => step.notes);
-  const system = guide.identifierSystem;
+  const resources = [first.json, ...held.map(({ resource }) => resource)];
+  const links = new Map(linksById && resources.map((one) => [addressOf(one), `#${one.id}`] as const));
   return {
-    resource: {
+    json: {
       resourceType: 'Bundle',
       id,
       identifier: { system: system ?? 'urn:ietf:rfc:3986', value: system ? id : `urn:uuid:${id}` },
       type: 'document',
-      timestamp,
-      entry: [first.said, ...held.map(({ resource }) => resource)].map((resource) => ({
-        fullUrl: `${url}/${addressOf(resource)}`,
-        resource,
+      timestamp: textOf(timestamp),
+      entry: resources.map((resource) => ({
+        ...(linksById ? {} : { fullUrl: `${url}/${addressOf(resource)}` }),
+        resource: withLinks(resource, links),
       })),
     },
-    missing: [
-      ...pathsOf(first.notes, 'missing'),
-      ...pathsOf(first.notes, 'changed'),
-      ...lost,
-      ...guide.required.filter((name) => !profiles.has(name)),
-      ...pathsOf(notes, 'missing'),
-    ],
-    leftOut: [
-      ...pathsOf(first.notes, 'leftOut'),
-      ...pathsOf(notes, 'leftOut'),
-      ...pages.flatMap(({ address }) => (reached.has(address) ? [] : [address])),
+    notes: [
+      ...(linksById || url !== undefined ? [] : [missing('/url')]),
+      ...first.notes.map((note) => noteOfFirst(plan, said, note)),
+      ...issuesOfSchema(page.schema, first.json).filter(({ path }) => !path.startsWith('/section')),
+      ...once.flatMap(({ notes }) => notes),
+      ...issuesOfLinks(plan, said, given, held),
+      ...issuesOfRequired(plan, said, held),
+      ...[...others.map((name) => `/${name}`), ...unread].map(leftOut),
     ],
   };
 };
 
 /**
- * A document as a guide asks for it, out of its rules. The guides that Nube has are made of it, and so is one
- * of your own.
+ * A document as a guide asks for it, out of its rules: a schema whose JSON is a `Bundle`, and in your code
+ * the fields that write it. The guides that Nube has are made of it, and so is one of your own.
  *
  * @see [docs/guides/interoperability.md](https://github.com/getarbol/nube/blob/main/docs/guides/interoperability.md)
  */
-export const defineDocument = (
+export const defineDocument = <Parts extends DocumentParts>(
   /** What the guide asks for. */
   rules: DocumentRules,
-): DocumentGuide => ({ ...rules, write: (parts) => writeDocument(rules, parts) });
+): DocumentSchema<Parts> => {
+  let plan: Plan | undefined;
+  return guideSchema(Bundle as TSchema, rules, (said: Said) => {
+    plan ??= planOf(rules);
+    return writeDocument(plan, said);
+  }) as unknown as DocumentSchema<Parts>;
+};

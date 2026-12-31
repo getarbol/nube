@@ -7,7 +7,7 @@ import {
   STANDARD_CODES,
 } from '../application/manifest';
 import type { AppManifest, InvocationAuthority, OperationShape } from '../application/manifest';
-import { standardErrors } from '../errors/errors';
+import { MAX_FIELD_ISSUES, standardErrors } from '../errors/errors';
 import type { ErrorCatalog, Failure } from '../errors/errors';
 import { err, ok } from '../errors/result';
 import type { Result } from '../errors/result';
@@ -24,7 +24,7 @@ import type { BackgroundContext } from '../observability/telemetry';
 import { askedScopes } from '../schemas/expand';
 import { refuseMismatch } from '../schemas/issues';
 import { saysUrl } from '../schemas/pagination';
-import { inJson } from '../schemas/typebox';
+import { writtenIn } from '../schemas/typebox';
 import { admitInput } from '../schemas/validation';
 import { awaitedAccess } from './access-answers';
 import { accessOf, hasAccess } from './access-check';
@@ -315,7 +315,11 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
     return err(declaredFailure(manifest.errors, called, answer.error));
   }
   refuseUnawaited();
-  const output = withUrl(operation.output, inJson(operation.output, answer.value), call?.path);
+  const { json, issues } = writtenIn(operation.output, answer.value);
+  if (issues.length > 0) {
+    return err(standardErrors.RECORD_INCOMPLETE.create({ issues: issues.slice(0, MAX_FIELD_ISSUES) }));
+  }
+  const output = withUrl(operation.output, json, call?.path);
   checkOutput(called, output, operationOutputLimit(manifest, operation));
   return ok(output);
 };

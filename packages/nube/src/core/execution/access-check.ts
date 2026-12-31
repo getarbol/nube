@@ -2,8 +2,8 @@
  * Access to one resource, asked before a route's handler runs and inside it. A denial is `FORBIDDEN`, and no
  * answer is never a grant.
  */
-import { OperationError } from '../application/handler';
 import { standardErrors } from '../errors/errors';
+import { OperationError } from '../errors/operation-error';
 import { isRecord, ProjectError, refuseMistake } from '../internal/checks';
 import { inLanes } from '../internal/wait';
 import { answerTo } from './ask';

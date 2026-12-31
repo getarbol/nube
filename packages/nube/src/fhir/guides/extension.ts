@@ -2,32 +2,43 @@
  * An extension of a guide: what only one country asks for, written from what the clinic knows, a code or a
  * text.
  */
+import type { Coding } from 'fhir/r4';
+
 import type { Extension } from '../extension';
 import type { ElementRule } from './rules';
 
-/** An extension as a guide asks for it, such as `ExtensionPatientNationality`. */
-export interface ExtensionProfile extends ElementRule {
-  /**
-   * The extension with its value: `ExtensionPatientNationality.write('170', 'Colombia')`. The second is the
-   * name of a code that the guide does not list.
-   */
-  readonly write: (said: string, display?: string) => Extension;
-}
+/**
+ * Makes an extension of a guide with its value: one of the codes the guide lists, a value of FHIR, or the
+ * parts of one that has several, each by its name.
+ */
+export type GuideExtension<Value> = (value: Value) => Extension;
+/** Makes an extension of a guide with a code of a longer list, and the name that list gives it. */
+export type CodeExtension = (code: string, display?: string) => Extension;
 
-const writeExtension = (rule: ElementRule, said: string, display?: string): Extension => {
-  const { url, ...parts } = rule.parts ?? {};
-  const [field = 'valueString', held] =
-    Object.entries(parts).find(([name]) => /^value[A-Z]/v.test(name)) ?? [];
-  const inner = field === 'valueCodeableConcept' ? held?.parts?.coding : held;
-  const codes = held?.codes ?? inner?.codes ?? [];
-  const name = codes.find(([code]) => code === said)?.[1] ?? display;
-  const coding = {
-    system: inner?.parts?.system?.only,
-    code: said,
-    ...(name === undefined ? {} : { display: name }),
-  };
-  const shapes: Record<string, unknown> = { valueCoding: coding, valueCodeableConcept: { coding: [coding] } };
-  return { url: url?.only as string, [field]: shapes[field] ?? said };
+/** A code with the system and the name that the guide gives it. */
+const codingOf = (rule: ElementRule | undefined, said: unknown, display?: string): Coding => {
+  const { code, ...own } = typeof said === 'string' ? { code: said, display } : (said as Coding);
+  const name = rule?.codes?.find(([known]) => known === code)?.[1] ?? own.display;
+  const system = (rule?.parts?.system?.only as string | undefined) ?? (own as Coding).system;
+  return { ...own, ...(system && { system }), code, ...(name && { display: name }) } as Coding;
+};
+const writeExtension = (rule: ElementRule, said: unknown, display?: string): Extension => {
+  const { url: { only: url } = {}, extension, 'value[x]': taken, ...parts } = rule.parts ?? {};
+  const inner = Object.entries(extension?.slices ?? {});
+  if (inner.length > 0) {
+    const byName = said as Record<string, unknown>;
+    const written = inner.flatMap(([name, part]) =>
+      [byName[name] ?? []].flat().map((one) => writeExtension(part, one)),
+    );
+    return { url: url as string, extension: written };
+  }
+  const field = `value${taken?.types?.[0] ?? 'String'}`;
+  const held = parts[field];
+  if (field === 'valueCodeableConcept') {
+    const rules = { ...held?.parts?.coding, ...(held?.codes && { codes: held.codes }) };
+    return { url: url as string, valueCodeableConcept: { coding: [codingOf(rules, said, display)] } };
+  }
+  return { url: url as string, [field]: field === 'valueCoding' ? codingOf(held, said, display) : said };
 };
 
 /**
@@ -36,7 +47,10 @@ const writeExtension = (rule: ElementRule, said: string, display?: string): Exte
  *
  * @see [docs/guides/interoperability.md](https://github.com/getarbol/nube/blob/main/docs/guides/interoperability.md#what-only-one-country-asks-for)
  */
-export const defineExtension = (
-  /** What the guide asks for. */
-  rule: ElementRule,
-): ExtensionProfile => ({ ...rule, write: (said, display) => writeExtension(rule, said, display) });
+export const defineExtension =
+  (
+    /** What the guide asks for. */
+    rule: ElementRule,
+  ): ((value: unknown, display?: string) => Extension) =>
+  (said, display) =>
+    writeExtension(rule, said, display);

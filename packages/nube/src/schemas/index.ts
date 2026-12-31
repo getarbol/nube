@@ -4,6 +4,7 @@
  */
 export { Type, Type as t } from 'typebox';
 export type { TSchema } from 'typebox';
+export { Value } from '../core/schemas/typebox';
 export type {
   SchemaKeywords,
   StaticDecode,

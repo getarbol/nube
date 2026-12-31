@@ -31,13 +31,14 @@ const sizeOf = async (entry: string, name: string): Promise<number> => {
   return built.output[0].code.length;
 };
 
+// A guide checks what it writes, so alone it carries TypeBox's checks, which every application has.
 it.each([
   ['fhir/index', 'Cups', 5000],
   ['fhir/index', 'readResource', 65_000],
-  ['fhir/colombia', 'PatientRDA', 16_000],
-  ['fhir/colombia', 'AmbulatoryRDA', 80_000],
-  ['fhir/international', 'SummaryIPS', 33_000],
-  ['fhir/united-states', 'UsCorePatient', 10_000],
+  ['fhir/colombia', 'PatientRDA', 150_000],
+  ['fhir/colombia', 'AmbulatoryRDA', 255_000],
+  ['fhir/international', 'SummaryIPS', 240_000],
+  ['fhir/united-states', 'UsCorePatient', 145_000],
   ['fhir/index', 'ColombianDocument', 6000],
   ['fhir/index', 'UsDocument', 8000],
   ['fhir/index', 'Diagnosis', 10_000],

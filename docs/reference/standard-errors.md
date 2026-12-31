@@ -48,6 +48,7 @@ those it may answer, `errors: ['CONNECTION_NOT_FOUND']`, and only then are they 
 | `PROVIDER_PROTOCOL_CHANGED` | 502    | No         | The portal answered something the service does not know how to read                             |
 | `AFFILIATION_UNRESOLVED`    | 502    | Yes        | The answer could not be confirmed as this person's. It never means that they are not affiliated |
 | `AUTHORIZATIONS_UNRESOLVED` | 502    | No         | The same of a list of authorizations: a part of it is never given as the whole                  |
+| `RECORD_INCOMPLETE`         | 409    | No         | The record lacks what a country's guide asks for: `errors` says each field. No route lists it   |
 
 A portal that does not answer is `UPSTREAM_UNAVAILABLE`, and one that takes too long `UPSTREAM_TIMEOUT`. An integration that needs another
 status or data of its own declares the code in `errors.ts`, and its own takes the place of this one.

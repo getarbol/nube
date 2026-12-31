@@ -6,12 +6,7 @@ import type { TSchema } from 'typebox';
 
 import { registerOperation } from '../core/application/builder';
 import type { ApplicationBuilder, KnownOperationFields } from '../core/application/builder';
-import {
-  isContextDeclaration,
-  isHandlerDeclaration,
-  isToolDeclaration,
-  OperationError,
-} from '../core/application/handler';
+import { isContextDeclaration, isHandlerDeclaration, isToolDeclaration } from '../core/application/handler';
 import type {
   ContextDeclaration,
   FolderMiddleware,
@@ -29,6 +24,7 @@ import type {
   OperationShape,
 } from '../core/application/manifest';
 import type { ErrorCatalog, Failure } from '../core/errors/errors';
+import { OperationError } from '../core/errors/operation-error';
 import { err, ok } from '../core/errors/result';
 import type { Attachment } from '../core/http/attachment';
 import { isAttachmentSchema } from '../core/http/binary';

@@ -12,6 +12,8 @@ import { HasCodec, Value } from 'typebox/value';
 import { isRecord } from '../internal/checks';
 import { mapOf, schemasIn } from './bundle';
 import { declaresDefault, preparedSchema } from './prepared';
+import { stops, throughWriters } from './writer';
+import type { GuideIssue } from './writer';
 
 export { Value } from 'typebox/value';
 
@@ -121,6 +123,11 @@ export const datesAsText = (held: unknown): unknown => {
 /** A value of the project's code as JSON carries it: each `Temporal` date as its text. */
 export const inJson = (schema: TSchema, value: unknown): unknown =>
   hasCodec(schema) ? datesAsText(value) : value;
+/** The same of an answer, with each part that a guide writes as the guide asks for it, and what it lacks. */
+export const writtenIn = (schema: TSchema, value: unknown): { json: unknown; issues: GuideIssue[] } => {
+  const { json, notes } = throughWriters(schema, value);
+  return { json: inJson(schema, json), issues: notes.filter(stops) };
+};
 
 /**
  * Whether a schema admits a value, as `Value.Check` answers and sooner. `Value.Errors` says why one is

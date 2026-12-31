@@ -28,6 +28,7 @@ interface ElementType {
 }
 interface Element {
   id: string;
+  short?: string;
   min: number;
   max: string;
   base?: { path: string; min: number; max: string };
@@ -109,8 +110,14 @@ interface Guide {
   nameOf: (definition: Definition) => string;
   /** The profiles it writes on their own, beside those of its documents. */
   profiles: (definition: Definition) => boolean;
-  /** Its documents: the name each is exported by, its Bundle, and the section of the conditions that are over. */
-  documents: Record<string, { bundle: string; past?: string }>;
+  /** Its documents: the name each is exported by, and its Bundle. */
+  documents: Record<string, string>;
+  /** The title of a document, out of what its guide says of the title in short. */
+  titleOf: (short: string) => string;
+  /** Whether its resources point to one another by their id alone, as the Ministry's manual says. */
+  linksById?: true;
+  /** What a section with nothing says in words, as the Ministry's manual fixes it. */
+  emptyText?: string;
   /** The names the guide gives to what Nube names as HL7 or WHO do. */
   renames?: Record<string, string>;
 }
@@ -137,11 +144,16 @@ const GUIDES: Record<string, Guide> = {
     nameOf: ({ id }) => id,
     profiles: () => false,
     documents: {
-      AmbulatoryRDA: { bundle: 'BundleAmbulatoryRDA' },
-      EmergencyRDA: { bundle: 'BundleEmergencyRDA' },
-      HospitalizationRDA: { bundle: 'BundleHospitalizationRDA' },
-      PatientStatementRDA: { bundle: 'BundlePatientStatementRDA' },
+      AmbulatoryRDA: 'BundleAmbulatoryRDA',
+      EmergencyRDA: 'BundleEmergencyRDA',
+      HospitalizationRDA: 'BundleHospitalizationRDA',
+      PatientStatementRDA: 'BundlePatientStatementRDA',
     },
+    // `RDA Consulta`, or `Fixed Value: '…'`.
+    titleOf: (short) => short.replace(/^Fixed Value: '(?<title>.+)'$/v, '$<title>'),
+    linksById: true,
+    // Rule 5.4 of its operations manual, version 1.5: no file of the guide has it.
+    emptyText: 'No existen elementos conocidos para esta lista y/o el paciente no declara información',
     renames: {
       'http://id.who.int/icd/release/11/mms': 'http://hl7.org/fhir/sid/icd-11',
       'http://hl7.org/fhir/StructureDefinition/humanname-fathers-family': `${RDA}/ExtensionFathersFamilyName`,
@@ -157,7 +169,8 @@ const GUIDES: Record<string, Guide> = {
     license: 'HL7, CC0 1.0',
     nameOf: ({ id, name, type }) => `${casedAs(pascal(id.replace('-uv-ips', '')), name, type)}IPS`,
     profiles: () => false,
-    documents: { SummaryIPS: { bundle: 'Bundle-uv-ips', past: 'sectionPastProblems' } },
+    documents: { SummaryIPS: 'Bundle-uv-ips' },
+    titleOf: () => 'International Patient Summary',
   },
   'united-states': {
     file: 'united-states.ts',
@@ -168,6 +181,7 @@ const GUIDES: Record<string, Guide> = {
     nameOf: ({ id, name, type }) => `UsCore${casedAs(pascal(id.replace('us-core-', '')), name, type)}`,
     profiles: ({ type }) => type !== 'Extension',
     documents: {},
+    titleOf: (short) => short,
   },
 };
 
@@ -184,6 +198,15 @@ const readFolder = (folder: string): Resource[] =>
     .map(
       (file) => JSON.parse(readFileSync(join(folder, file), 'utf-8').replace(/^\u{FEFF}/v, '')) as Resource,
     );
+
+/** The types of FHIR's values that are one of JSON's and not a text. */
+const PRIMITIVES: Record<string, string> = {
+  boolean: 'boolean',
+  decimal: 'number',
+  integer: 'number',
+  positiveInt: 'number',
+  unsignedInt: 'number',
+};
 
 const PARALLEL = 4;
 /** Downloads files of a site into a folder, a few at a time. */
@@ -241,6 +264,14 @@ const choicesAt = (path: string): string[] => {
   return Object.keys(held?.properties ?? {}).flatMap((name) =>
     new RegExp(`^${choice}[A-Z]`, 'v').test(name) ? [name.slice(choice.length)] : [],
   );
+};
+
+/** The types a guide takes of a choice, when they are not all that FHIR takes. */
+const typesTaken = ({ id, max, base, type = [] }: Element): string[] => {
+  const taken = id.endsWith('[x]') && max !== '0' ? type.map(({ code }) => pascal(lastOf(code))) : [];
+  const all = choicesAt(base?.path ?? '');
+  // The value of an extension is of any type, and FHIR lists none.
+  return all.length > 0 && taken.length >= all.length ? [] : taken;
 };
 
 /** What the elements of a list have in common, given to a slice that does not say it again. */
@@ -461,6 +492,12 @@ const moduleOf = (guide: Guide, resources: Resource[]): string => {
   /** The constants of the module that its profiles name, each after those it names itself. */
   const constants = new Map<string, string>();
 
+  /** The codes of each constant that has them. */
+  const codesIn = new Map<string, [code: string, display: string][]>();
+  /** The types of FHIR that the module names, and those whose schema it needs. */
+  const types = new Set<string>();
+  const schemas = new Set<string>();
+
   /** The constant with the codes of a short list that the guide closes, each with its name. */
   const codesOf = ({ binding }: Element): Name | undefined => {
     const url = binding?.strength === 'required' ? binding.valueSet?.split('|')[0] : undefined;
@@ -480,13 +517,14 @@ const moduleOf = (guide: Guide, resources: Resource[]): string => {
       return undefined;
     }
     const name = `codes${pascal(lastOf(url))}`;
+    codesIn.set(name, codes as [string, string][]);
     constants.set(name, `const ${name}: Codes = ${JSON.stringify(codes)};`);
     return { [CONSTANT]: name };
   };
 
   /**
-   * The names of the profiles an element may point to. A section also says the types it takes for which the
-   * guide has none.
+   * The names of the profiles an element may point to. The first page of a document also says the types it
+   * takes for which the guide has none.
    */
   const targetsOf = ({ id, type = [] }: Element): string[] => {
     const named = type
@@ -497,8 +535,8 @@ const moduleOf = (guide: Guide, resources: Resource[]): string => {
           return [guide.nameOf(definition)];
         }
         const name = HL7_PROFILES[target.split('|')[0] ?? ''] ?? lastOf(target);
-        const isOfSection = id.includes('.section') && name !== 'Resource';
-        return isOfSection && (name in fhir || name === 'VitalSigns') ? [name] : [];
+        const isOfFirstPage = id.startsWith('Composition.') && name !== 'Resource';
+        return isOfFirstPage && (name in fhir || name === 'VitalSigns') ? [name] : [];
       });
     return [...new Set(named)];
   };
@@ -511,7 +549,7 @@ const moduleOf = (guide: Guide, resources: Resource[]): string => {
     const targets = targetsOf(element);
     const codes = codesOf(element);
     const from = extension ? extensionOf(extension) : undefined;
-    const types = id.endsWith('[x]') && max !== '0' ? type.map(({ code }) => pascal(lastOf(code))) : [];
+    const taken = typesTaken(element);
     return {
       ...(from ? { from } : {}),
       ...(min > 0 ? { min } : {}),
@@ -519,30 +557,75 @@ const moduleOf = (guide: Guide, resources: Resource[]): string => {
       ...(only === undefined ? {} : { only }),
       ...(codes ? { codes } : {}),
       ...(targets.length > 0 ? { targets } : {}),
-      ...(types.length > 0 && types.length < choicesAt(base?.path ?? '').length ? { types } : {}),
+      ...(taken.length > 0 ? { types: taken } : {}),
       ...(slicing?.rules === 'closed' ? { closed: true } : {}),
       ...(isModifier && id.split('.').length === 2 ? { modifies: true } : {}),
     };
+  };
+
+  /** The type of the value at a place of an extension, and whether it is a code of a list that is not here. */
+  const valueType = (
+    elements: Element[],
+    place: string,
+    { parts = {} }: Rule,
+  ): [string, boolean?] | undefined => {
+    const held = elements.find(({ id }) => id === `${place}.value[x]`);
+    const [type, another] = held?.type ?? [];
+    if (!type || another || held?.max === '0') {
+      return undefined;
+    }
+    const rule = parts[`value${pascal(type.code)}`];
+    if (type.code === 'Coding' || type.code === 'CodeableConcept') {
+      const codes = rule?.codes ?? rule?.parts?.coding?.codes;
+      const listed = codes && codesIn.get(codes[CONSTANT]);
+      return listed ? [listed.map(([code]) => `'${code}'`).join(' | ')] : ['Coding', true];
+    }
+    const primitive = PRIMITIVES[type.code] ?? (/^[a-z]/v.test(type.code) ? 'string' : undefined);
+    if (!primitive) {
+      types.add(type.code);
+    }
+    return [primitive ?? type.code];
+  };
+  /** The type of what makes an extension: its value, or each of its parts by its name. */
+  const extensionType = ({ snapshot: { element } }: Definition, rule: Rule): string | undefined => {
+    const [own, isLong] = valueType(element, 'Extension', rule) ?? [];
+    if (own) {
+      return isLong ? 'CodeExtension' : `GuideExtension<${own}>`;
+    }
+    const parts = Object.entries(rule.parts?.extension?.slices ?? {}).flatMap(([name, part]) => {
+      const place = `Extension.extension:${name}`;
+      const { min = 0, max = '*' } = element.find(({ id }) => id === place) ?? {};
+      const [type, isCoding] = valueType(element, place, part) ?? [];
+      if (isCoding) {
+        types.add('Coding');
+      }
+      const list = max === '1' ? type : `(${type})[]`;
+      return type ? [`${name}${min > 0 ? '' : '?'}: ${list};`] : [];
+    });
+    return parts.length > 0 ? `GuideExtension<{ ${parts.join(' ')} }>` : undefined;
   };
 
   /** The constant with the rule of an extension of the guide, or one that knows its address alone. */
   const extensionOf = (address: string): Name => {
     const url = address.split('|')[0] ?? '';
     const definition = definitionOf(url);
-    const name = `Extension${pascal(lastOf(url)).replace(/^Extension/v, '')}`;
+    const name = `extension${pascal(lastOf(url)).replace(/^Extension/v, '')}`;
     if (!constants.has(name)) {
       constants.set(name, '');
       const rule = definition ? ruleOf(definition) : {};
       const parts = { ...rule.parts, url: { min: 1, only: url } };
       // It goes after those it names.
       constants.delete(name);
+      const type = definition && extensionType(definition, rule);
+      const maker = `
+/** The extension \`${lastOf(url)}\`: ${url}. */
+export const ${name}: ${type} = defineExtension(${name}Rule);`;
       constants.set(
         name,
-        `/** The extension \`${lastOf(url)}\`: ${url}. */
-export const ${name}: ExtensionProfile = defineExtension(${rules.textOf({ ...rule, parts })});`,
+        `const ${name}Rule: ElementRule = ${rules.textOf({ ...rule, parts })};${type ? maker : ''}`,
       );
     }
-    return { [CONSTANT]: name };
+    return { [CONSTANT]: `${name}Rule` };
   };
 
   /** The rule of a whole profile. */
@@ -556,18 +639,18 @@ export const ${name}: ExtensionProfile = defineExtension(${rules.textOf({ ...rul
   };
 
   const exported: string[] = [];
-  const types = new Set<string>();
   const profileNames = new Set<string>();
   const writeProfile = (definition: Definition): string => {
     const { id, type, url } = definition;
     const name = guide.nameOf(definition);
     if (!profileNames.has(name)) {
       profileNames.add(name);
-      types.add(type);
+      schemas.add(type);
       const { parts = {} } = ruleOf(definition);
       exported.push(
         `/** \`${type}\` as \`${id}\` asks for it: ${url}. */
-export const ${name}: Profile<${type}> = defineProfile({ name: '${name}', resourceType: '${type}', url: '${url}'${guide.renames ? ', renames' : ''}, parts: ${rules.fieldsOf(parts)} });`,
+export type ${name} = ${type};
+export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${name}', url: '${url}'${guide.renames ? ', renames' : ''}, parts: ${rules.fieldsOf(parts)} });`,
       );
     }
     return name;
@@ -580,8 +663,95 @@ export const ${name}: Profile<${type}> = defineProfile({ name: '${name}', resour
       .flatMap((address) => definitionOf(address) ?? [])
       .filter(({ type }) => type !== 'Composition');
 
-  const writeDocument = (name: string, id: string, past?: string): void => {
-    const elements = [...definitions.values()].find((held) => held.id === id)?.snapshot.element ?? [];
+  /** The types of resource that some elements point to, as a type of TypeScript. */
+  const pointedTypes = (elements: Element[]): string => {
+    const names = elements
+      .flatMap(({ type = [] }) => type.flatMap(({ targetProfile = [] }) => targetProfile))
+      .map(
+        (address) =>
+          definitionOf(address)?.type ??
+          (HL7_PROFILES[address.split('|')[0] ?? ''] ? 'Observation' : lastOf(address)),
+      )
+      .map((type) => (type === 'Resource' ? 'FhirResource' : type));
+    const all = names.includes('FhirResource') ? ['FhirResource'] : [...new Set(names)].toSorted();
+    for (const type of all) {
+      types.add(type);
+    }
+    return all.join(' | ');
+  };
+  /** The fields of a document, as an interface: what its first page names, and each of its sections. */
+  const fieldsOfDocument = ({ snapshot }: Definition): string[] => {
+    const elementAt = (id: string): Element | undefined =>
+      snapshot.element.find((held) => held.id === `Composition.${id}`);
+    const isAsked = (id: string): boolean => (elementAt(id)?.min ?? 0) > 0;
+    const listOf = (type: string): string => (type.includes(' | ') ? `(${type})[]` : `${type}[]`);
+    /** A field with what an editor says of it. */
+    const said = (words: string, field: string): string => `/** ${words} */\n${field}`;
+    const only = fixedOf(elementAt('status') ?? ({} as Element));
+    const author = pointedTypes([elementAt('author')].flatMap((held) => held ?? []));
+    const refused = ['encounter', 'relatesTo'].filter((id) => elementAt(id)?.max === '0');
+    if (isAsked('encounter')) {
+      types.add('Encounter');
+    }
+    if (isAsked('custodian')) {
+      types.add('Organization');
+    }
+    if (isAsked('event')) {
+      types.add('CompositionEvent');
+    }
+    const heading = [
+      ...(guide.linksById
+        ? []
+        : [
+            said(
+              'Where your FHIR resources are, such as `https://api.acme.example/fhir`: the document names each by its address.',
+              'url: string;',
+            ),
+          ]),
+      ...(typeof only === 'string' ? [said('The one that the guide takes.', `status: '${only}';`)] : []),
+      ...refused.map((id) => said('The guide has no place for it.', `${id}?: never;`)),
+      ...(isAsked('encounter') ? [said('The visit it tells of.', 'encounter: Encounter;')] : []),
+      said('Who wrote it.', `author: ${listOf(author)};`),
+      ...(isAsked('custodian') ? [said('The clinic that keeps it.', 'custodian: Organization;')] : []),
+      ...(isAsked('event')
+        ? [said('The care it tells of, and when it was.', 'event: CompositionEvent[];')]
+        : []),
+    ];
+    const sections = snapshot.element.filter(
+      ({ id, max }) => /^Composition\.section:\w+$/v.test(id) && max !== '0',
+    );
+    return [
+      ...heading,
+      ...sections.map(({ id, min }) => {
+        const name = id.slice('Composition.'.length);
+        const field = lastOf(
+          name.replace(/^section:section(.)/v, (_whole, first: string) => first.toLowerCase()),
+        );
+        const entry = elementAt(`${name}.entry`);
+        const entries = snapshot.element.filter(
+          (held) =>
+            held.id === `Composition.${name}.entry` ||
+            new RegExp(`^Composition\\.${name}\\.entry:\\w+$`, 'v').test(held.id),
+        );
+        const sliced = entries.filter((held) => held.id !== entry?.id);
+        const type = listOf(pointedTypes(sliced.length > 0 ? sliced : entries));
+        // When the guide fixes the reason, an empty list says it.
+        const fixedReason = fixedOf(elementAt(`${name}.emptyReason.coding.code`) ?? ({} as Element));
+        const takesReason =
+          elementAt(`${name}.emptyReason`)?.max !== '0' && entry?.min === 0 && fixedReason === undefined;
+        const code = fixedOf(elementAt(`${name}.code`) ?? ({} as Element)) as
+          | { coding?: Concept[] }
+          | undefined;
+        const [coding] = code?.coding ?? [];
+        const words = coding ? `/** ${coding.display ?? pascal(field)}: LOINC \`${coding.code}\`. */\n` : '';
+        return `${words}${field}${min > 0 ? '' : '?'}: ${type}${takesReason ? ' | EmptyReason' : ''};`;
+      }),
+    ];
+  };
+
+  const writeDocument = (name: string, id: string): void => {
+    const bundle = [...definitions.values()].find((held) => held.id === id);
+    const elements = bundle?.snapshot.element ?? [];
     const definitionsAt = (addresses: string[]): Definition[] =>
       addresses.flatMap((address) => definitionOf(address) ?? []);
     const entries = entriesOf(elements);
@@ -589,15 +759,20 @@ export const ${name}: Profile<${type}> = defineProfile({ name: '${name}', resour
     const [first] = entries.flatMap(({ code, profile }) =>
       code === 'Composition' ? definitionsAt(profile) : [],
     );
-    if (!first) {
+    if (!first || !bundle) {
       throw new Error(`${id} has no Composition.`);
     }
     const composition = writeProfile(first);
+    const { url } = bundle;
+    const { short = '' } = first.snapshot.element.find((held) => held.id === 'Composition.title') ?? {};
     const listed = others.flatMap(({ code, profile }): (Definition | string)[] => {
       const known = definitionsAt(profile);
       const ofHl7 = profile.flatMap((address) => HL7_PROFILES[address.split('|')[0] ?? ''] ?? []);
       const isBare = known.length + ofHl7.length === 0 && code !== 'Resource';
-      return isBare ? [`'${code}'`] : [...known, ...ofHl7];
+      if (isBare) {
+        schemas.add(code);
+      }
+      return isBare ? [code] : [...known, ...ofHl7];
     });
     const required = others.flatMap(({ profile, isAsked }) =>
       isAsked ? definitionsAt(profile).slice(0, 1).map(guide.nameOf) : [],
@@ -612,13 +787,16 @@ export const ${name}: Profile<${type}> = defineProfile({ name: '${name}', resour
     const identifier = elements.find((held) => held.id === 'Bundle.identifier.system');
     const system = identifier && fixedOf(identifier);
     exported.push(
-      `/** The document \`${id}\`, with the profile of each resource it takes. */
-export const ${name}: DocumentGuide = defineDocument({ name: '${name}', composition: ${composition}, profiles: [${[...new Set(profiles)].join(', ')}], required: ${JSON.stringify(required)}${isClosed ? ', closed: true' : ''}${past ? `, past: '${past}'` : ''}${system ? `, identifierSystem: ${JSON.stringify(system)}` : ''} });`,
+      `/** What the document \`${id}\` is written of: ${url}. */
+export interface ${name} extends DocumentParts {
+${fieldsOfDocument(first).join('\n')}
+}
+export const ${name}: DocumentSchema<${name}> = defineDocument({ name: '${name}', url: '${url}', title: ${JSON.stringify(guide.titleOf(short))}, composition: ${composition}, profiles: [${[...new Set(profiles)].join(', ')}], required: ${JSON.stringify(required)}${isClosed ? ', closed: true' : ''}${guide.linksById ? ', linksById: true' : ''}${system ? `, identifierSystem: ${JSON.stringify(system)}` : ''}${guide.emptyText ? `, emptyText: ${JSON.stringify(guide.emptyText)}` : ''} });`,
     );
   };
 
-  for (const [name, { bundle, past }] of Object.entries(guide.documents)) {
-    writeDocument(name, bundle, past);
+  for (const [name, bundle] of Object.entries(guide.documents)) {
+    writeDocument(name, bundle);
   }
   for (const definition of definitions.values()) {
     if (guide.profiles(definition)) {
@@ -630,22 +808,23 @@ export const ${name}: DocumentGuide = defineDocument({ name: '${name}', composit
   const isNamed = (name: string): boolean => all.some((text) => text.includes(name));
   const renames = `/** What the guide names in another way than HL7 and WHO do. */
 const renames = ${JSON.stringify(guide.renames)};`;
-  const documents = isNamed(': DocumentGuide');
-  const makers = ['defineProfile', ...(isNamed(' VitalSigns,') ? ['VitalSigns'] : [])];
+  const kinds = ['GuideExtension', 'CodeExtension'].filter((name) => isNamed(`: ${name}`));
+  const kebab = (type: string): string => type.replaceAll(/\B[A-Z]/gv, '-$&').toLowerCase();
+  const imported = [...schemas].toSorted().map((type) => `import { ${type} } from '../r4/${kebab(type)}';`);
+  const typed = [...types].filter((type) => !schemas.has(type)).toSorted();
+  const documents = Object.keys(guide.documents).length > 0;
   return `/**
  * ${guide.about}
  *
- * Written by scripts/generate-guides.ts from version ${guide.version} (${guide.license}): its rules, codes and addresses, and none
- * of its texts. Edit the script, not this file.
+ * Written by scripts/generate-guides.ts from version ${guide.version} (${guide.license}): its rules, codes, addresses and
+ * titles, and none of its descriptions. Edit the script, not this file.
  */
-import type { ${[...types].toSorted().join(', ')} } from 'fhir/r4';
-
-${documents ? `import { defineDocument } from './document';\nimport type { DocumentGuide } from './document';\n` : ''}import { defineExtension } from './extension';
-import type { ExtensionProfile } from './extension';
-import { ${makers.join(', ')} } from './profile';
-import type { Profile } from './profile';
+${typed.length > 0 ? `import type { ${typed.join(', ')} } from 'fhir/r4';\n` : ''}
+import type { FhirSchema } from '../fhir-object';
+${imported.join('\n')}
+${documents ? `import { defineDocument } from './document';\nimport type { DocumentParts, DocumentSchema } from './document';\n` : ''}${kinds.length > 0 ? `import { defineExtension } from './extension';\nimport type { ${kinds.toSorted().join(', ')} } from './extension';\n` : ''}import { defineProfile } from './profile';
 import type { ${isNamed(': Codes') ? 'Codes, ' : ''}ElementRule } from './rules';
-
+${isNamed('EmptyReason;') ? "import type { EmptyReason } from './section';\n" : ''}${isNamed(' VitalSigns,') ? "import { VitalSigns } from './vital-signs';\n" : ''}
 ${[...(guide.renames ? [renames] : []), ...all].join('\n')}
 `;
 };
@@ -661,5 +840,5 @@ for (const [name, guide] of Object.entries(GUIDES)) {
   }
   writeFileSync(join(OUTPUT, guide.file), moduleOf(guide, resources));
 }
-const formatted = spawnSync('vp', ['check', '--fix', OUTPUT], { stdio: 'inherit' });
+const formatted = spawnSync('bun', ['fmt', OUTPUT], { stdio: 'inherit' });
 process.exitCode = formatted.status ?? 1;

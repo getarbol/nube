@@ -5,9 +5,9 @@
 import { Type } from 'typebox';
 import type { Static, TObject, TSchema } from 'typebox';
 
-import { OperationError } from '../core/application/handler';
 import type { RegisteredEnv } from '../core/application/handler';
 import { standardErrors } from '../core/errors/errors';
+import { OperationError } from '../core/errors/operation-error';
 import { isRecord, ProjectError } from '../core/internal/checks';
 import { sha256Hex } from '../core/internal/identifiers';
 import { secretText } from '../core/internal/secrets';

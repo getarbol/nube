@@ -23,6 +23,7 @@ import type { SchemaKeywords } from '../schemas/json-schema';
 import { refuseWrongRules } from '../schemas/rules';
 import { holdsSecrets } from '../schemas/secrets';
 import { hasCodec } from '../schemas/typebox';
+import { hidesWriter, holdsWriter } from '../schemas/writer';
 import { checkToolInput } from '../tools/input';
 import { checkToolOutput } from '../tools/output';
 import { MAX_BODY_BYTES_CEILING, occasionalScopes, operationScopes, STANDARD_CODES } from './manifest';
@@ -239,6 +240,16 @@ const checkSchemas = (name: string, op: OperationShape): void => {
   refuse(
     events !== undefined && (!http || http.response === 'attachment'),
     `Operation "${name}": only a route with a JSON answer sends events, and this is ${http ? 'a route that answers a file' : 'an MCP tool'}. Remove events.`,
+  );
+  refuse(
+    holdsWriter(input),
+    `Operation "${name}": its input holds a guide, such as AmbulatoryRDA, which says how a record goes out and reads none. Take what another system sends as FHIR has it, such as a Bundle.`,
+  );
+  const places = Object.entries(schemas).flatMap(([place, schema]) => schemaPlaces(schema, place));
+  const hidden = places.find(({ node }) => isRecord(node) && hidesWriter(node));
+  refuse(
+    hidden,
+    `Operation "${name}": ${hidden?.path} holds a guide, such as AmbulatoryRDA, in a union or a map, where a value does not say which guide writes it. Give each guide a field or a route of its own, or answer Bundle and write it yourself: Value.Encode(AmbulatoryRDA, visit).`,
   );
   // A $id names the schema's type in OpenAPI and every SDK.
   const misnamed = [...schemaIds(Object.values(schemas))].filter((id) => !/^[A-Z][A-Za-z0-9]*$/v.test(id));

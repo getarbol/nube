@@ -61,7 +61,7 @@ A small set of plain words, each with one meaning, as Google asks of its own API
 | ---------------------------------------- | --------------------------------------------------- |
 | `colombianIdentifier`, `usIdentifier`    | `documentIdentifier({ documentType: 'CC', … })`     |
 | `colombianInsurer`, `usInsurer`          | `payerReference({ country: 'US', … })`              |
-| `toDocument(AmbulatoryRDA, visit)`       | `AmbulatoryRDA.write(visit)`                        |
+| `toDocument(AmbulatoryRDA, visit)`       | `output: AmbulatoryRDA`, and the handler returns the visit |
 
 ## Fields
 

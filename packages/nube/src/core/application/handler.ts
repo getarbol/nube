@@ -4,13 +4,8 @@
  */
 import type { Static, TObject, TSchema } from 'typebox';
 
-import type {
-  CreateArguments,
-  ErrorDefinition,
-  Failure,
-  StandardDefinitions,
-  standardErrors,
-} from '../errors/errors';
+import type { CreateArguments, ErrorDefinition, StandardDefinitions, standardErrors } from '../errors/errors';
+import type { OperationError } from '../errors/operation-error';
 import type { StandardCode } from '../errors/standard';
 import type { EventSink } from '../execution/events';
 import type { FeatureName } from '../execution/features';
@@ -59,28 +54,6 @@ type ErrorArguments<Definition> = string extends CatalogCode
 /** The domain errors a contract lists. */
 type ListedErrors<X> = X extends { errors: readonly (infer C extends string)[] } ? C : never;
 
-/**
- * An error of the catalog, which ends the call with its status and code: `throw errors.NOTE_NOT_FOUND()`.
- * Thrown inside a database transaction, it rolls it back. Any other exception is unexpected:
- * `INTERNAL_ERROR`.
- */
-export class OperationError<Code extends string = string> extends Error {
-  /** The code callers branch on. */
-  readonly code: Code;
-  /** What the call answers. */
-  readonly failure: Failure;
-  constructor(
-    failure: Failure & {
-      /** The code `code` then has. */
-      code: Code;
-    },
-  ) {
-    super(failure.code);
-    this.name = 'OperationError';
-    this.code = failure.code;
-    this.failure = failure;
-  }
-}
 /**
  * The standard errors a handler, a context or middleware may answer itself, whatever its contract lists. The
  * others are answered before any of them runs, or by reading a body.

@@ -5,6 +5,27 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+### Guides are schemas
+
+- Breaking: what a country asks for is a schema and a type of one name, as `Timestamp` is, and `.write` is gone. Name it in the contract, `output: AmbulatoryRDA`, and the handler answers the visit: see
+  [Exchange records with other systems](docs/guides/interoperability.md).
+
+  | Before                                                           | Now                                                |
+  | ---------------------------------------------------------------- | -------------------------------------------------- |
+  | `output: Bundle` and `AmbulatoryRDA.write({ … })`                | `output: AmbulatoryRDA` and `return visit`         |
+  | `PatientRDA.write(patient).resource`                             | `output: PatientRDA` and `return patient`          |
+  | `resources: [...]`, `composition`, `empty: { sectionAllergies }` | One field for each section: `allergies: []`        |
+  | `missing`, and a `RECORD_INCOMPLETE` of your own in `errors.ts`  | 409 `RECORD_INCOMPLETE` by itself, with each field |
+  | `missing`, to show it                                            | `guideIssues(AmbulatoryRDA, visit)`                |
+  | `leftOut`                                                        | `leftOutOf(AmbulatoryRDA, visit)`                  |
+  | `ExtensionPatientNationality.write('170', 'Colombia')`           | `extensionPatientNationality('170', 'Colombia')`   |
+
+- A visit is typed: TypeScript asks for each section, and takes in each the resources that go there. A resource is checked as FHIR has it too, so a `birthDate` of `ayer` no longer goes out.
+- The resources of the RDA link to each other by `#id`, as the Ministry's manual asks. An empty section goes out with the code and the text that the manual fixes, and nobody writes them.
+- An extension of US Core or the RDA with several parts takes each by its name, and one with a code is a `valueCoding`. It was a text.
+- `FieldIssues` is also a type, and has a description of its own.
+- `@arbol-ai/nube` exports the `Value` of TypeBox beside `t`, so a project needs no `typebox` of its own to write a guide outside a route.
+
 ### One object, one name
 
 - Breaking: the build refuses an object of four fields or more that two places say without a `$id`, and says where. The OpenAPI document wrote it whole in each: name it once, and use it in both.
