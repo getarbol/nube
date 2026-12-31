@@ -2,7 +2,7 @@
 
 # Packages that import vite get Vite Plus's core, as overrides in package.json give npm and Bun.
 overrides:
-  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.5000
 
 # pnpm 11 and later stop an install until each dependency's build script is allowed or denied.
 allowBuilds:

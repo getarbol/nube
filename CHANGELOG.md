@@ -12,6 +12,8 @@ Existing Vite+ projects can continue to use the published format and lint preset
 
 - Generated apps run `cf dev` and `cf build` with the Worker and bindings from `nube.config.ts`.
   Existing apps can add the same [Cloudflare configuration](docs/reference/configuration.md) to use the CLI.
+- New projects start on Vite+ 1.12.0, which closes [GHSA-wjh6-3hx9-jchm](https://github.com/advisories/GHSA-wjh6-3hx9-jchm): a project's registry settings could run
+  code on the machine of who develops it. An existing project raises `vite-plus` to 1.12.0 and every `@voidzero-dev/vite-plus-core` it pins to 8.4.5000, which go together.
 
 ### Contract
 
