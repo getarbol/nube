@@ -114,8 +114,11 @@ interface Guide {
   documents: Record<string, string>;
   /** The title of a document, out of what its guide says of the title in short. */
   titleOf: (short: string) => string;
-  /** Whether its resources point to one another by their id alone, as the Ministry's manual says. */
-  linksById?: true;
+  /**
+   * The file that knows the ids of what the country has in its registries: its resources point to one another
+   * by id.
+   */
+  registeredIds?: string;
   /** What a section with nothing says in words, as the Ministry's manual fixes it. */
   emptyText?: string;
   /** The names the guide gives to what Nube names as HL7 or WHO do. */
@@ -151,7 +154,7 @@ const GUIDES: Record<string, Guide> = {
     },
     // `RDA Consulta`, or `Fixed Value: '…'`.
     titleOf: (short) => short.replace(/^Fixed Value: '(?<title>.+)'$/v, '$<title>'),
-    linksById: true,
+    registeredIds: './rda-ids',
     // Rule 5.4 of its operations manual, version 1.5: no file of the guide has it.
     emptyText: 'No existen elementos conocidos para esta lista y/o el paciente no declara información',
     renames: {
@@ -247,8 +250,10 @@ const lastOf = (address: string): string => address.split('|')[0]?.split('/').at
 /** Whether a type is one value, which has its extensions beside it: a `code` or a `date`, and not a `Coding`. */
 const isPrimitive = ({ type }: Element): boolean =>
   type?.length === 1 && /^(?:[a-z]|http:)/v.test(type[0]?.code ?? '') && type[0]?.code !== 'xhtml';
+/** What an element always says. The Ministry of Health tells the title of one document in its summary alone. */
 const fixedOf = (element: Element): unknown =>
-  Object.entries(element).find(([key]) => /^(?:fixed|pattern)[A-Z]/v.test(key))?.[1];
+  Object.entries(element).find(([key]) => /^(?:fixed|pattern)[A-Z]/v.test(key))?.[1] ??
+  /^Fixed Value: '(?<fixed>.+)'$/v.exec(element.short ?? '')?.groups?.fixed;
 const isEmpty = (rule: Rule): boolean =>
   Object.keys(rule).every((key) => key === 'list' || key === 'modifies' || (key === 'min' && rule.min === 0));
 
@@ -714,7 +719,7 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
       types.add('CompositionEvent');
     }
     const heading = [
-      ...(guide.linksById
+      ...(guide.registeredIds
         ? []
         : [
             said(
@@ -805,7 +810,7 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
 export interface ${name} extends DocumentParts {
 ${fieldsOfDocument(first).join('\n')}
 }
-export const ${name}: DocumentSchema<${name}> = defineDocument({ name: '${name}', url: '${url}', title: ${JSON.stringify(guide.titleOf(short))}, composition: ${composition}, profiles: [${[...new Set(profiles)].join(', ')}], required: ${JSON.stringify(required)}${isClosed ? ', closed: true' : ''}${guide.linksById ? ', linksById: true' : ''}${system ? `, identifierSystem: ${JSON.stringify(system)}` : ''}${guide.emptyText ? `, emptyText: ${JSON.stringify(guide.emptyText)}` : ''} });`,
+export const ${name}: DocumentSchema<${name}> = defineDocument({ name: '${name}', url: '${url}', title: ${JSON.stringify(guide.titleOf(short))}, composition: ${composition}, profiles: [${[...new Set(profiles)].join(', ')}], required: ${JSON.stringify(required)}${isClosed ? ', closed: true' : ''}${guide.registeredIds ? ', registeredId' : ''}${system ? `, identifierSystem: ${JSON.stringify(system)}` : ''}${guide.emptyText ? `, emptyText: ${JSON.stringify(guide.emptyText)}` : ''} });`,
     );
   };
 
@@ -837,7 +842,7 @@ ${typed.length > 0 ? `import type { ${typed.join(', ')} } from 'fhir/r4';\n` : '
 import type { FhirSchema } from '../fhir-object';
 ${imported.join('\n')}
 ${documents ? `import { defineDocument } from './document';\nimport type { DocumentParts, DocumentSchema } from './document';\n` : ''}${kinds.length > 0 ? `import { defineExtension } from './extension';\nimport type { ${kinds.toSorted().join(', ')} } from './extension';\n` : ''}${isNamed('defineCodeList(') ? "import { defineCodeList } from './code-list';\nimport type { CodeList } from './code-list';\n" : ''}import { defineProfile } from './profile';
-import type { ${isNamed(': Codes') ? 'Codes, ' : ''}ElementRule } from './rules';
+${guide.registeredIds ? `import { registeredId } from '${guide.registeredIds}';\n` : ''}import type { ${isNamed(': Codes') ? 'Codes, ' : ''}ElementRule } from './rules';
 ${isNamed('EmptyReason;') ? "import type { EmptyReason } from './section';\n" : ''}${isNamed(' VitalSigns,') ? "import { VitalSigns } from './vital-signs';\n" : ''}
 ${[...(guide.renames ? [renames] : []), ...all].join('\n')}
 `;

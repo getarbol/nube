@@ -100,8 +100,8 @@ const occupation: Observation = {
     coding: [
       {
         system: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CIUO88AC',
-        code: '2341',
-        display: 'Profesores de primaria',
+        code: '2',
+        display: 'PROFESIONALES UNIVERSITARIOS, CIENTÍFICOS E INTELECTUALES',
       },
     ],
   },
@@ -206,7 +206,10 @@ const bloodCount: ServiceRequest = {
   status: 'active',
   intent: 'order',
   category: [listed('ColombianHealthTechnologyCategory', '01')],
-  code: cups('902210', 'HEMOGRAMA IV'),
+  code: cups(
+    '902210',
+    'HEMOGRAMA IV (HEMOGLOBINA HEMATOCRITO RECUENTO DE ERITROCITOS INDICES ERITROCITARIOS LEUCOGRAMA RECUENTO DE PLAQUETAS INDICES PLAQUETARIOS Y MORFOLOGIA ELECTRONICA E HISTOGRAMA) AUTOMATIZADO',
+  ),
   subject,
   encounter,
   authoredOn: '2026-12-01T11:00:00-05:00',

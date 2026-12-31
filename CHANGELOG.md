@@ -21,10 +21,10 @@ together at one version. Dates are the dates of the release commits.
   | `ExtensionPatientNationality.write('170', 'Colombia')`           | `extensionPatientNationality('170', 'Colombia')`   |
 
 - A visit is typed: TypeScript asks for each section, and takes in each the resources that go there. A resource is checked as FHIR has it too, so a `birthDate` of `ayer` no longer goes out.
-- The resources of the RDA link to each other by `#id`, as the Ministry's manual asks. An empty section goes out with the code and the text that the manual fixes, and nobody writes them.
+- The resources of the RDA have the ids of the Ministry's manual, `CC-1020304050` or `Condition-0`, and link to each other by `#id`. Yours can be any, those of `defineId` too. An empty section goes out with the code and the text that the manual fixes, and nobody writes them.
 - An extension of US Core or the RDA with several parts takes each by its name, and one with a code is a `valueCoding`. It was a text.
 - `/fhir/colombia` has the short lists of codes of the RDA, such as `EntornoAtencion`: `.coding('05')` writes one with its address and its name, `.Code` is its schema and `.names` has the name of each.
-- A document of the RDA takes the ids of `defineId`, with a `-` where they have a `_`, and its `language`.
+- A document of the RDA says its `language`, when you give it.
 - `FieldIssues` is also a type, and has a description of its own.
 - `@arbol-ai/nube` exports the `Value` of TypeBox beside `t`, so a project needs no `typebox` of its own to write a guide outside a route.
 

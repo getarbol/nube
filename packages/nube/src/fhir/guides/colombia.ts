@@ -31,6 +31,7 @@ import type { DocumentParts, DocumentSchema } from './document';
 import { defineExtension } from './extension';
 import type { CodeExtension, GuideExtension } from './extension';
 import { defineProfile } from './profile';
+import { registeredId } from './rda-ids';
 import type { Codes, ElementRule } from './rules';
 
 /** What the guide names in another way than HL7 and WHO do. */
@@ -3021,7 +3022,7 @@ export const AmbulatoryRDA: DocumentSchema<AmbulatoryRDA> = defineDocument({
   ],
   required: ['PatientRDA', 'PractitionerRDA', 'DocumentReferenceEPIRDA'],
   closed: true,
-  linksById: true,
+  registeredId,
   identifierSystem: 'https://fhir.minsalud.gov.co/rda/NamingSystem/identifier-RDA',
   emptyText: 'No existen elementos conocidos para esta lista y/o el paciente no declara información',
 });
@@ -3633,7 +3634,7 @@ export const EmergencyRDA: DocumentSchema<EmergencyRDA> = defineDocument({
   ],
   required: ['PatientRDA', 'CareDeliveryOrganizationRDA', 'PractitionerRDA', 'DocumentReferenceEPIRDA'],
   closed: true,
-  linksById: true,
+  registeredId,
   identifierSystem: 'https://fhir.minsalud.gov.co/rda/NamingSystem/identifier-RDA',
   emptyText: 'No existen elementos conocidos para esta lista y/o el paciente no declara información',
 });
@@ -3822,7 +3823,7 @@ export const HospitalizationRDA: DocumentSchema<HospitalizationRDA> = defineDocu
   ],
   required: ['PatientRDA', 'CareDeliveryOrganizationRDA', 'PractitionerRDA', 'DocumentReferenceEPIRDA'],
   closed: true,
-  linksById: true,
+  registeredId,
   identifierSystem: 'https://fhir.minsalud.gov.co/rda/NamingSystem/identifier-RDA',
   emptyText: 'No existen elementos conocidos para esta lista y/o el paciente no declara información',
 });
@@ -3849,7 +3850,7 @@ export const CompositionPatientStatementRDA: FhirSchema<CompositionPatientStatem
     encounter: { max: 0, targets: ['Encounter'] },
     date: { min: 1 },
     author: performerRule,
-    title: { min: 1 },
+    title: { min: 1, only: 'Resumen Digital de Atención en Salud - RDA de antecedentes manifestados por el paciente' },
     confidentiality: { only: 'N' },
     attester: { list: true, max: 1, parts: { mode: { min: 1, only: 'legal' }, party: { targets: ['PatientRDA'], parts: { reference: { min: 1 } } } } },
     custodian: { min: 1, targets: ['CareDeliveryOrganizationRDA'] },
@@ -4114,7 +4115,7 @@ export const PatientStatementRDA: DocumentSchema<PatientStatementRDA> = defineDo
   ],
   required: ['PatientRDA', 'PractitionerRDA'],
   closed: true,
-  linksById: true,
+  registeredId,
   identifierSystem: 'https://fhir.minsalud.gov.co/rda/NamingSystem/identifier-RDA',
   emptyText: 'No existen elementos conocidos para esta lista y/o el paciente no declara información',
 });

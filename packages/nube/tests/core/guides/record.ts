@@ -122,7 +122,7 @@ export const practitioner: Practitioner = {
         },
       ],
       code: {
-        coding: [{ system: `${RDA}/CodeSystem/RETHUSqualification`, code: 'P01', display: 'MEDICINA' }],
+        coding: [{ system: `${RDA}/CodeSystem/RETHUSqualification`, code: '003', display: 'Medicina' }],
       },
     },
   ],
@@ -135,7 +135,7 @@ export const clinic: Organization = {
   name: 'Clínica Acme',
   identifier: [
     organizationIdentifier('TAX', 'NIT', 'DIAN', '900123456'),
-    organizationIdentifier('PRN', 'CodigoPrestador', 'REPS', '050010000001'),
+    organizationIdentifier('PRN', 'CodigoPrestador', 'REPS', '0500100000'),
   ],
 };
 export const insurer: Organization = {
@@ -150,7 +150,7 @@ export const office: Location = {
   id: OFFICE,
   status: 'active',
   name: 'Consultorio 201',
-  identifier: [{ system: `${RDA}/NamingSystem/REPS`, value: '050010000001-01' }],
+  identifier: [{ system: `${RDA}/NamingSystem/REPS`, value: '050010000001' }],
   managingOrganization: referenceTo('Organization', CLINIC),
 };
 

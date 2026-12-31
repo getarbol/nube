@@ -18,7 +18,7 @@ import type { FhirSchema } from '../fhir-object';
 import { Bundle } from '../r4/bundle';
 import { bestOf } from './agreement';
 import { issuesOfSchema, leftOut, missing, refused } from './issues';
-import { addressOf, plainId, referencesIn, withLinks, withPlainIds } from './page';
+import { addressOf, idsIn, plainId, referencesIn, withLinks, withPlainIds } from './page';
 import type { Page } from './page';
 import { inWordsOf, writeChecked, writeWith } from './profile';
 import { partsOf, slicesOf } from './rules';
@@ -251,12 +251,19 @@ const reachedFrom = (
       );
 };
 
-/** What keeps the resources of a document from finding one another. */
+/** The resources of a document that have no id, and those that its registry has under the id of another. */
+const issuesOfIds = (held: readonly Page[], ids: ReadonlyMap<string, string> = new Map()) => {
+  const idOf = ({ resource }: Page) => ids.get(addressOf(resource)) ?? addressOf(resource);
+  const twice = held.filter((one, index) => held.findIndex((other) => idOf(other) === idOf(one)) < index);
+  return [
+    ...held.filter(({ resource }) => resource.id === undefined).map(({ at }) => missing(`${at}/id`)),
+    ...twice.map(({ at }) => refused(`${at}/identifier`, 'must be of one resource alone')),
+  ];
+};
+/** What the resources of a document point to, and it does not have. */
 const issuesOfLinks = (plan: Plan, said: Said, given: readonly Given[], held: readonly Page[]) => {
-  const unnamed = held.filter(({ resource }) => resource.id === undefined);
-  const nameless = unnamed.map(({ at }) => missing(`${at}/id`));
-  if (!plan.linksById) {
-    return nameless;
+  if (!plan.registeredId) {
+    return [];
   }
   // What clarifies the document points to its first page.
   const own = [`Composition/${said.id}`, ...given.map(({ resource }) => addressOf(resource))];
@@ -264,15 +271,7 @@ const issuesOfLinks = (plan: Plan, said: Said, given: readonly Given[], held: re
   const lost = new Set(asked.filter((address) => /^[A-Z][A-Za-z]+\/./v.test(address)))
     .difference(new Set(own))
     .difference(plan.known);
-  const twice = held.filter(
-    ({ resource: { id } }, index) =>
-      id !== undefined && held.findIndex((other) => other.resource.id === id) < index,
-  );
-  return [
-    ...nameless,
-    ...twice.map(({ at }) => refused(`${at}/id`, 'must be of one resource alone')),
-    ...[...lost].map((address) => missing('/included', `must have ${address}`)),
-  ];
+  return [...lost].map((address) => missing('/included', `must have ${address}`));
 };
 /** What a guide always has, and nothing of the visit is. An empty field is told where it is, and not here. */
 const issuesOfRequired = (
@@ -292,9 +291,9 @@ const issuesOfRequired = (
 
 /** A visit as the document that a guide asks for. */
 const writeDocument = (plan: Plan, visit: Said): Written => {
-  const { page, takes, linksById, identifierSystem: system } = plan;
+  const { page, takes, registeredId, identifierSystem: system } = plan;
   // The ids of these are read inside the document alone, so nobody looks for one by what it was.
-  const said = linksById ? { ...(withPlainIds(visit) as Said), id: plainId(visit.id ?? '') } : visit;
+  const said = registeredId ? { ...(withPlainIds(visit) as Said), id: plainId(visit.id ?? '') } : visit;
   const { id, url, language, timestamp = Temporal.Now.instant() } = said;
   const given = givenOf(plan, said);
   const placed = given.map((one) => ({ address: addressOf(one.resource), ...placedOf(plan, one) }));
@@ -308,11 +307,12 @@ const writeDocument = (plan: Plan, visit: Said): Written => {
   const reached = reachedFrom(referencesIn(first.json), pages);
   const held = [...pages].flatMap(([address, one]) => (reached.has(address) ? [one] : []));
   const unread = [...pages].flatMap(([address, { at }]) => (reached.has(address) ? [] : [at]));
-  const own = new Set([...FIELDS, ...Object.keys(takes), ...(linksById ? [] : ['url'])]);
+  const own = new Set([...FIELDS, ...Object.keys(takes), ...(registeredId ? [] : ['url'])]);
   const others = Object.keys(said).filter((name) => !own.has(name));
 
   const resources = [first.json, ...held.map(({ resource }) => resource)];
-  const links = new Map(linksById && resources.map((one) => [addressOf(one), `#${one.id}`] as const));
+  const ids = registeredId && idsIn(resources, registeredId);
+  const links = new Map([...(ids ?? [])].map(([address, one]) => [address, `#${one}`]));
   return {
     json: {
       resourceType: 'Bundle',
@@ -321,16 +321,18 @@ const writeDocument = (plan: Plan, visit: Said): Written => {
       identifier: { system: system ?? 'urn:ietf:rfc:3986', value: system ? visit.id : `urn:uuid:${id}` },
       type: 'document',
       timestamp: textOf(timestamp),
-      entry: resources.map((resource) => ({
-        ...(linksById ? {} : { fullUrl: `${url}/${addressOf(resource)}` }),
-        resource: withLinks(resource, links),
-      })),
+      entry: resources.map((resource) =>
+        ids
+          ? { resource: { ...withLinks(resource, links), id: ids.get(addressOf(resource)) } }
+          : { fullUrl: `${url}/${addressOf(resource)}`, resource },
+      ),
     },
     notes: [
-      ...(linksById || url !== undefined ? [] : [missing('/url')]),
+      ...(ids || url !== undefined ? [] : [missing('/url')]),
       ...first.notes.map((note) => noteOfFirst(plan, said, note)),
       ...issuesOfSchema(page.schema, first.json).filter(({ path }) => !path.startsWith('/section')),
       ...once.flatMap(({ notes }) => notes),
+      ...issuesOfIds(held, ids),
       ...issuesOfLinks(plan, said, given, held),
       ...issuesOfRequired(plan, said, held),
       ...[...others.map((name) => `/${name}`), ...unread].map(leftOut),

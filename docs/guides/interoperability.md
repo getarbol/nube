@@ -73,7 +73,8 @@ export const getVisit = async (organizationId: string, encounterId: string): Pro
   that there is none or that the patient declared nothing. The RDA has no other code for what nobody asked.
 - **TypeScript asks for each section** that the guide asks for, so none goes out empty because somebody forgot it, and takes in each only the resources that go there.
 - **`included`** holds what the others point to and has no section, such as the place. It never goes out if nothing points to it.
-- **An id is one of yours.** The RDA takes those of [`defineId`](ids.md) too: `patient_01jfw8c3` goes out as `patient-01jfw8c3`, since FHIR takes no `_`, and so does each reference to it.
+- **An id is one of yours**, such as those of [`defineId`](ids.md). In the RDA each resource goes out with the id that the Ministry's manual gives it, and each reference follows it:
+  `CC-1020304050` for a person, `0500100000` and `0500100000-01` for a clinic and its site, `EPS000` for an insurer, and a number for the rest, as in `Condition-0`.
 
 One visit serves every guide. The IPS asks for two things more: the address of your FHIR, and why a section is empty. HL7 takes `nilknown` only from who asked the patient, so
 Nube does not say it for you:
@@ -184,6 +185,9 @@ export const ana: Patient = {
 
 - It sends nothing: call the other system with [`createFetch`](calling-services.md).
 - It does not check the rules a guide writes in FHIRPath, nor its lists of more than 40 codes. Use the guide's own validator before your first document.
+- The [HL7 validator](https://github.com/hapifhir/org.hl7.fhir.core/releases) reports errors in every RDA, since version 1.0.3 of the guide contradicts itself. It asks for the extension of the
+  biological sex in `gender` and forbids it there, forbids the `contentType` that FHIR asks for, and closes the list of resources without the `Encounter` that it asks for. The `#id` links of the
+  manual are not those of a FHIR document either.
 
 The versions are RDA 1.0.3, US Core 9.0.0 and IPS 2.0.1, all of FHIR R4. A Worker carries only the guides it uses.
 

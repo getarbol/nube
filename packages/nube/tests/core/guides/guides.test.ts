@@ -54,9 +54,7 @@ import {
   consultation,
   dengue,
   DOCUMENT,
-  ENCOUNTER,
   gastroenteritis,
-  INSURER,
   insurer,
   OFFICE,
   PATIENT,
@@ -278,10 +276,11 @@ describe('a document as a guide asks for it', () => {
       resource: {
         type: { coding: [{ code: '51845-6' }] },
         date: '2026-12-01T10:30:00-05:00',
-        subject: { reference: `#${PATIENT}` },
-        encounter: { reference: `#${ENCOUNTER}` },
-        author: [{ reference: `#${practitioner.id}` }],
-        custodian: { reference: `#${CLINIC}` },
+        id: 'Composition-0',
+        subject: { reference: '#CC-1020304050' },
+        encounter: { reference: '#Encounter-0' },
+        author: [{ reference: '#CC-52000111' }],
+        custodian: { reference: '#0500100000' },
       },
     });
     expect(second).not.toHaveProperty('fullUrl');
@@ -324,13 +323,7 @@ describe('a document as a guide asks for it', () => {
       language: 'es-CO',
       identifier: { value: 'care_summary_1' },
     });
-    const [first, second] = document.entry ?? [];
-    expect(first?.resource).toMatchObject({
-      id: 'care-summary-1',
-      subject: { reference: '#patient-01jfw8c3' },
-    });
-    expect(second?.resource?.id).toBe('patient-01jfw8c3');
-    expect(JSON.stringify(document)).not.toContain('patient_01jfw8c3');
+    expect(JSON.stringify(document)).not.toContain('01jfw8c3');
     // The address of the IPS is one that others ask for, so it goes as it is or not at all.
     const elsewhere: SummaryIPS = {
       ...renamed,
@@ -338,6 +331,24 @@ describe('a document as a guide asks for it', () => {
       medications: 'notasked',
     };
     expect(stopping(SummaryIPS, elsewhere)).toStrictEqual(['INVALID /patient/id']);
+  });
+
+  it('names each resource as the manual of the Ministry does, whatever its id is in your database', () => {
+    const second: Condition = { ...gastroenteritis, id: 'condition_2' };
+    const { entry = [] } = Value.Encode(AmbulatoryRDA, { ...visit, problems: [gastroenteritis, second] });
+    const idsOf = (type: string) =>
+      entry.flatMap(({ resource }) => (resource?.resourceType === type ? [resource.id] : []));
+    expect(idsOf('Composition')).toStrictEqual(['Composition-0']);
+    expect(idsOf('Patient')).toStrictEqual(['CC-1020304050']);
+    expect(idsOf('Practitioner')).toStrictEqual(['CC-52000111']);
+    expect(idsOf('Organization')).toStrictEqual(['0500100000', 'EPS000']);
+    expect(idsOf('Location')).toStrictEqual(['0500100000-01']);
+    expect(idsOf('Condition')).toStrictEqual(['Condition-0', 'Condition-1']);
+    // Two of one registry number would be one to whoever reads it.
+    const same = { ...insurer, id: 'another' };
+    expect(stopping(AmbulatoryRDA, { ...visit, payers: [insurer, same] })).toStrictEqual([
+      'INVALID /payers/1/identifier',
+    ]);
   });
 
   it('takes the date as code has it', () => {
@@ -352,7 +363,7 @@ describe('a document as a guide asks for it', () => {
   it('puts each resource in its section, and in an empty one what the manual of the Ministry fixes', () => {
     const sections = sectionsIn(Value.Encode(AmbulatoryRDA, visit));
     expect(sections).toHaveLength(9);
-    expect(sections[0]?.entry).toStrictEqual([{ reference: `#${INSURER}` }]);
+    expect(sections[0]?.entry).toStrictEqual([{ reference: '#EPS000' }]);
     expect(sections[1]).not.toHaveProperty('entry');
     expect(sections[1]).toMatchObject({
       text: {
@@ -375,6 +386,10 @@ describe('a document as a guide asks for it', () => {
     const titleOf = (document: Bundle) => (document.entry?.[0]?.resource as Composition).title;
     expect(titleOf(Value.Encode(AmbulatoryRDA, visit))).toBe('RDA Consulta');
     expect(titleOf(Value.Encode(AmbulatoryRDA, { ...visit, title: 'Control' }))).toBe('Control');
+    // The guide refuses any other title in this one.
+    expect(titleOf(Value.Encode(PatientStatementRDA, { ...statement, title: 'Antecedentes' }))).toBe(
+      'Resumen Digital de Atención en Salud - RDA de antecedentes manifestados por el paciente',
+    );
     const { title: _, ...untitled } = summary;
     expect(titleOf(Value.Encode(SummaryIPS, untitled))).toBe('International Patient Summary');
   });

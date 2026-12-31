@@ -1,4 +1,5 @@
 /** What a guide asks for, as data that scripts/generate-guides.ts writes out of the guide. */
+import type { FhirResource } from 'fhir/r4';
 import type { TSchema } from 'typebox';
 
 import type { ResourceType } from '../resource';
@@ -71,8 +72,12 @@ export interface DocumentRules {
   readonly required: readonly string[];
   /** Whether it takes no other resource. */
   readonly closed?: true;
-  /** Whether its resources point to one another by their id alone, `#patient-1`, with no address of their own. */
-  readonly linksById?: true;
+  /**
+   * The id that a resource has in a registry of the country, if it is in one. With it, the resources of the
+   * document point to one another by their id alone, `#CC-1234567890`, and Nube numbers the rest:
+   * `#Condition-0`.
+   */
+  readonly registeredId?: (resource: FhirResource) => string | undefined;
   /** Where its number is from, in `Bundle.identifier.system`. */
   readonly identifierSystem?: string;
   /** What a section with nothing tells who reads it, when the guide has its own words for that. */
