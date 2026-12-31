@@ -267,6 +267,22 @@ describe('the schemas of an operation', () => {
     expect(() => buildRoute({ output: Attachment, http: { response: 'attachment' } })).not.toThrow();
   });
 
+  it('refuses an object that two places say whole, and asks for its name', () => {
+    const address = (options = {}) =>
+      t.Object({ line: t.String(), city: t.String(), state: t.String(), country: t.String() }, options);
+    const output = { home: address(), offices: t.Array(address({ description: 'Where they work.' })) };
+    expect(() => buildRoute({ output })).toThrow(
+      'The same object is written in 2 places and has no name, so the OpenAPI document says it whole in each one: listNotes.output.home, listNotes.output.offices[]. Declare it once, with its name',
+    );
+    const Address = address({ $id: 'Address' });
+    expect(() => buildRoute({ output: { home: Address, offices: t.Array(Address) } })).not.toThrow();
+    // Three fields say themselves, and two objects that differ in one are two.
+    const small = () => t.Object({ line: t.String(), city: t.String(), country: t.String() });
+    expect(() => buildRoute({ output: { home: small(), office: small() } })).not.toThrow();
+    const other = t.Object({ ...address().properties, city: t.Optional(t.String()) });
+    expect(() => buildRoute({ output: { home: address(), office: other } })).not.toThrow();
+  });
+
   it('refuses two different schemas of one name, across operations, errors and events', () => {
     const other = t.Object({ title: t.String() }, { $id: 'Note' });
     const sentence = (places: string) =>

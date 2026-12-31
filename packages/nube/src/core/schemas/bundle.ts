@@ -162,6 +162,54 @@ export const schemaPlaces = (listing: unknown, root: string): SchemaPlace[] => {
   return placesFrom({ node: listing, path: root });
 };
 
+/** The fewest fields with which an object that two places say needs a name. A smaller one says itself. */
+const NAMED_FROM = 4;
+/** What a schema admits, as text: two that differ only in their words have the same one. */
+const shapeOf = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(shapeOf);
+  }
+  return isRecord(value)
+    ? Object.fromEntries(
+        Object.entries(value).flatMap(([key, held]) =>
+          ANNOTATIONS.has(key) && typeof held !== 'object' ? [] : [[key, shapeOf(held)]],
+        ),
+      )
+    : value;
+};
+/**
+ * The objects that have no `$id` and that several places say, each with its places. The document writes it
+ * whole in each one, and a generated client gives each a type of its own.
+ */
+export const repeatedObjects = (schemas: readonly SchemaAt[]): string[][] => {
+  const named = new Set<unknown>();
+  const places = new Map<string, string[]>();
+  const visit = ([node, path]: SchemaAt): void => {
+    if (!isRecord(node) || named.has(node.$id)) {
+      return;
+    }
+    if (typeof node.$id === 'string') {
+      named.add(node.$id);
+    } else if (Object.keys(isRecord(node.properties) ? node.properties : {}).length >= NAMED_FROM) {
+      const shape = canonical(shapeOf(node));
+      const known = places.getOrInsert(shape, []);
+      known.push(path);
+      // What is inside one that repeats, repeats with it.
+      if (known.length > 1) {
+        return;
+      }
+    }
+    for (const below of schemasBelow(node, path)) {
+      visit(below);
+    }
+  };
+  // Nube names what an operation takes and answers.
+  for (const below of schemas.flatMap(([node, path]) => (isRecord(node) ? schemasBelow(node, path) : []))) {
+    visit(below);
+  }
+  return [...places.values()].filter(({ length }) => length > 1);
+};
+
 /**
  * A map as the standard writes one, `additionalProperties` and `propertyNames`. TypeBox's `patternProperties`
  * are read by few tools.

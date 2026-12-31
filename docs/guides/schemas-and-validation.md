@@ -245,6 +245,9 @@ A route that reads one resource takes its id and `expand`, and nothing else. Wha
 A schema with a `$id` is one component of the OpenAPI document, and only those an operation uses are in it. A shared schema of Nube is the same component,
 word for word, in every service: a document that joins several can keep one `Patient`. What one field adds, such as its own description, goes beside the `$ref`.
 
+An object without a `$id` is written whole in each place that uses it, and a client gets a type for each. So the build refuses the same object of four fields or
+more in two places, and says which: declare it once, `t.Object({ … }, { $id: 'Patient' })`, and use it in both.
+
 A field that may hold nothing is `t.Optional`, and left out. When why it is missing matters, it has a code of its own, such as
 `not_reported`. `Nullable(schema)` also admits `null`, for the JSON of another system whose shape is not yours to choose.
 

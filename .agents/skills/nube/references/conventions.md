@@ -370,7 +370,8 @@ answered and what a caller does.
 - `resourceNames: true` in `nube.config.ts` names operations by resource, `notes.versions.get`, in OpenAPI and as `api.notes.versions.get()`. Choose it before an SDK is
   published: it renames every method.
 - Both documents are generated from the declarations; never write either by hand. A named schema
-  becomes one component; reuse a `$id` only for the same shape.
+  becomes one component; reuse a `$id` only for the same shape. The build refuses an object of four fields or more that two places
+  say without a `$id`: name it once and use it in both.
 - `vp exec nube prepare` regenerates the types and client; `vp exec nube check --json` lists
   the tools and permissions to review.
 

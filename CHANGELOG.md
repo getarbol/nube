@@ -3,6 +3,12 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## Unreleased
+
+### One object, one name
+
+- Breaking: the build refuses an object of four fields or more that two places say without a `$id`, and says where. The OpenAPI document wrote it whole in each: name it once, and use it in both.
+
 ## 4.3.0 - 2026-12-31
 
 It can refuse a name, though it is a minor: only lint does, never a build or a service that runs. A project that upgrades keeps the lint and the format it has: for the new ones, follow

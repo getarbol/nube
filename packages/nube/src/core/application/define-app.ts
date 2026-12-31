@@ -13,7 +13,7 @@ import { httpsIdentifier } from '../identity/oauth';
 import { isNamespacedScope, isScopeName } from '../identity/scopes';
 import { isHttpsOrigin, isToolName, refuse } from '../internal/checks';
 import type { BuiltWorker } from '../internal/checks';
-import { bundleSchemas } from '../schemas/bundle';
+import { bundleSchemas, repeatedObjects } from '../schemas/bundle';
 import { refuseWrongFields } from '../schemas/declaration';
 import { Value } from '../schemas/typebox';
 import { declaredScopes } from './manifest';
@@ -177,6 +177,15 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   bundleSchemas(
     schemas.map(([, schema]) => schema),
     schemas.map(([name]) => name),
+  );
+  const [repeated] = repeatedObjects(
+    Object.entries(operations).flatMap(([name, op]) =>
+      (['input', 'output', 'events'] as const).map((part) => [op[part], `${name}.${part}`] as const),
+    ),
+  );
+  refuse(
+    repeated,
+    `The same object is written in ${repeated?.length} places and has no name, so the OpenAPI document says it whole in each one: ${repeated?.slice(0, 5).join(', ')}. Declare it once, with its name: Type.Object({ … }, { $id: 'Patient' }).`,
   );
   checkGuidance(mcp, claimed.tools);
   checkTokenPolicy(tokens);
