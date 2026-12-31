@@ -45,13 +45,16 @@ describe('Moment', () => {
     expect(readSchema(Moment, '2026-01-31T15:04:05Z')).toEqual(instant('2026-01-31T15:04:05Z'));
   });
 
-  it.each(['2026-02-30', '2026-01-31T15:04', 'yesterday', ''])('refuses %j', (text) => {
-    expect(checkSchema(Moment, text).error?.issues).toEqual([
-      expect.objectContaining({
-        message: 'must be a day, as 2026-01-31, or an instant, as 2026-01-31T15:04:05Z',
-      }),
-    ]);
-  });
+  it.each(['2026-02-30', '2026-01-31T15:04', '9999-12-31T23:59:59-05:00', 'yesterday', ''])(
+    'refuses %j',
+    (text) => {
+      expect(checkSchema(Moment, text).error?.issues).toEqual([
+        expect.objectContaining({
+          message: 'must be a day, as 2026-01-31, or an instant, as 2026-01-31T15:04:05Z',
+        }),
+      ]);
+    }
+  );
 });
 
 describe('isInBounds', () => {

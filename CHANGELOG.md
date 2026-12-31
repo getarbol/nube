@@ -3,6 +3,15 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## Unreleased
+
+### Contract
+
+- A `Timestamp` or a `Moment` that leaves the years 0000 to 9999 once in UTC is refused with a 400. In Bogotá, `9999-12-31T23:59:59-05:00` was admitted, and the answer that carried it was a 500. For «no
+  end», leave the field out or write the instant in UTC, `9999-12-31T23:59:59Z`.
+- `readSchema` and `checkSchema` refuse a list where a map whose keys have a pattern belongs, and name the field. They threw a `TypeError`, so the answer of a service in PHP, which writes an empty map as
+  `[]`, was a 500 and not `UPSTREAM_UNAVAILABLE`.
+
 ## 4.2.0 - 2026-12-27
 
 It can refuse a build, though it is a minor: 4.0.0 came out the same day, and only the build of a Preview is refused, never one of production. What each service of an
