@@ -1,22 +1,23 @@
 /**
- * Checks that a deployed starter answers as a person, a browser and an agent use it: the page and the caching of its
- * files, the health check, the OpenAPI document, and a refusal that says where to sign in. No token is needed. An example
- * is also called with its API key, over its MCP server.
+ * Checks that a deployed starter answers as a person, a browser and an agent use it: the page and the caching
+ * of its files, the health check, the OpenAPI document, and a refusal that says where to sign in. No token is
+ * needed. An example is also called with its API key, over its MCP server.
  */
 import { strict as assert } from 'node:assert';
 import { setTimeout as delay } from 'node:timers/promises';
 
 /**
- * Tries again until `attempt` passes, for a minute. Cloudflare takes seconds to serve a new address or a new version everywhere,
- * and a Durable Object of a new Preview answers `internal error` until its storage is ready.
+ * Tries again until `attempt` passes, for a minute. Cloudflare takes seconds to serve a new address or a new
+ * version everywhere, and a Durable Object of a new Preview answers `internal error` until its storage is
+ * ready.
  */
 export const eventually = async <T>(attempt: () => Promise<T>): Promise<T> => {
-  const deadline = Date.now() + 60_000;
+  const deadline = performance.now() + 60_000;
   for (;;) {
     try {
       return await attempt();
     } catch (error) {
-      if (Date.now() > deadline) {
+      if (performance.now() > deadline) {
         throw error;
       }
     }
@@ -32,13 +33,16 @@ const reach = async (address: string, status = 200): Promise<Response> =>
     return response;
   });
 
-/** Checks the API and the MCP server at `url`, an origin: they refuse who has no token, and say where to sign in. */
+/**
+ * Checks the API and the MCP server at `url`, an origin: they refuse who has no token, and say where to sign
+ * in.
+ */
 export const checkService = async (url: string, path: string): Promise<void> => {
   await reach(`${url}/health`);
   for (const refusing of [`/api${path}`, '/mcp']) {
     const refused = await reach(`${url}${refusing}`, 401);
     assert.equal(refused.headers.get('content-type'), 'application/problem+json');
-    const metadata = /resource_metadata="([^"]+)"/.exec(refused.headers.get('www-authenticate') ?? '')?.[1];
+    const metadata = /resource_metadata="([^"]+)"/v.exec(refused.headers.get('www-authenticate') ?? '')?.[1];
     assert.ok(metadata, `${refusing} does not say where to sign in`);
     const described = await fetch(`${url}${new URL(metadata).pathname}`);
     const { resource } = (await described.json()) as { resource: string };
@@ -47,12 +51,15 @@ export const checkService = async (url: string, path: string): Promise<void> => 
   console.info(`${url} serves the API and the MCP server.`);
 };
 
-/** Calls a tool of the MCP server at `url` with an API key, as an agent does, and answers what it said, as text. */
+/**
+ * Calls a tool of the MCP server at `url` with an API key, as an agent does, and answers what it said, as
+ * text.
+ */
 export const callTool = async (
   url: string,
   key: string,
   name: string,
-  input: Readonly<Record<string, unknown>>
+  input: Readonly<Record<string, unknown>>,
 ): Promise<string> => {
   const answer = await fetch(`${url}/mcp`, {
     method: 'POST',
@@ -81,11 +88,11 @@ export const checkApp = async (url: string): Promise<void> => {
     const page = await fetch(url);
     assert.equal(page.status, 200, url);
     assert.equal(page.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
-    assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'self'/);
-    const [script] = /\/assets\/[\w.-]+\.js/.exec(await page.text()) ?? [];
+    assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'self'/v);
+    const [script] = /\/assets\/[\w.\-]+\.js/v.exec(await page.text()) ?? [];
     assert.ok(script, 'the page names no script');
     const asset = await fetch(`${url}${script}`);
-    assert.match(asset.headers.get('content-type') ?? '', /^text\/javascript/);
+    assert.match(asset.headers.get('content-type') ?? '', /^text\/javascript/v);
     assert.equal(asset.headers.get('cache-control'), 'public, max-age=31536000, immutable');
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'bun:test';
 /**
- * Capture: every operation call and every refusal becomes one record the application's `send` receives,
- * as background work. A record states the route template rather than the requested path, the verified caller
+ * Capture: every operation call and every refusal becomes one record the application's `send` receives, as
+ * background work. A record states the route template rather than the requested path, the verified caller
  * once it is verified, a digest of the token rather than the token, and under `payloads: 'all'` the input and
  * output without what their schemas mark `secret: true`.
  */
@@ -67,7 +67,7 @@ const application = (capture: CaptureConfig<Record<string, string>>) => {
       http: { method: 'GET', path: '/v1/notes/{noteId}' },
       mcp: { name: 'get_note', idempotent: true },
     },
-    async (_context, { noteId }) => ok({ noteId, title: 'Groceries' })
+    async (_context, { noteId }) => ok({ noteId, title: 'Groceries' }),
   );
   const withLockNote = registerOperation(
     withGetNote,
@@ -79,23 +79,26 @@ const application = (capture: CaptureConfig<Record<string, string>>) => {
       effect: 'write',
       input: t.Object(
         { noteId: NoteId.schema, passphrase: t.String({ secret: true, minLength: 8 }) },
-        { additionalProperties: false }
+        { additionalProperties: false },
       ),
       output: t.Object(
         { noteId: NoteId.schema, recoveryCode: t.String({ secret: true }) },
-        { additionalProperties: false }
+        { additionalProperties: false },
       ),
       http: { method: 'POST', path: '/v1/notes/{noteId}/lock' },
     },
-    async (_context, { noteId }) => ok({ noteId, recoveryCode: `recovery-${SECRET}` })
+    async (_context, { noteId }) => ok({ noteId, recoveryCode: `recovery-${SECRET}` }),
   );
   return withLockNote.build();
 };
 
-/** The handler of a captured application, whose verifier admits TOKEN with both scopes and the claims `changes` give it. */
+/**
+ * The handler of a captured application, whose verifier admits TOKEN with both scopes and the claims
+ * `changes` give it.
+ */
 const captured = (
   config: Partial<CaptureConfig<Record<string, string>>> = {},
-  changes: Record<string, unknown> = {}
+  changes: Record<string, unknown> = {},
 ) => {
   const { records, send } = memorySink();
   const dispatch = createTestHandler(application({ send, ...config }), {
@@ -184,7 +187,7 @@ describe('capture', () => {
         body: JSON.stringify({ passphrase: SECRET }),
       }),
       {},
-      background
+      background,
     );
     expect(response.status).toBe(200);
     // The caller receives its secret: only the record goes without it.
@@ -208,7 +211,7 @@ describe('capture', () => {
         body: JSON.stringify({ passphrase: 'short' }),
       }),
       {},
-      background
+      background,
     );
     expect(response.status).toBe(400);
     await settled();
@@ -293,7 +296,7 @@ describe('capture', () => {
         }),
       }),
       {},
-      background
+      background,
     );
     expect(response.status).toBe(200);
     await response.text();
@@ -408,7 +411,7 @@ describe('capture usage', () => {
       async (context, { noteId }) => {
         context.usage.track('ai_tokens', { value: 640, properties: { model: 'small' } });
         return ok({ noteId });
-      }
+      },
     ).build();
     const dispatch = createTestHandler(app, {
       verify: async (token) =>

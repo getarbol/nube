@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 /**
- * `auth0Auth`, through the admission every request takes: tokens really signed, as Auth0's two profiles write them. Each
- * refusal changes one claim of a caller that is otherwise admitted.
+ * `auth0Auth`, through the admission every request takes: tokens really signed, as Auth0's two profiles write
+ * them. Each refusal changes one claim of a caller that is otherwise admitted.
  */
 import { CompactEncrypt, generateKeyPair, SignJWT } from 'jose';
 
@@ -42,13 +42,13 @@ const admission = async (
     surface = 'http' as 'http' | 'mcp',
     changes = {} as Partial<Auth0AuthSettings>,
     scope = false as false | string,
-  } = {}
+  } = {},
 ) => {
   const settings = { sessions: { clients: [env.AUTH0_CLIENT_ID] }, connect: {}, ...changes };
   const authorize = createTokenAuthorization<Env>(
     { issuer: ISSUER, ...auth0Auth<Env>(() => settings) },
     undefined,
-    { basePath: '/api', others: [] }
+    { basePath: '/api', others: [] },
   );
   const request = new Request(surface === 'mcp' ? MCP : `${API}/v1/notes`, {
     headers: { authorization: `Bearer ${bearer}` },
@@ -56,7 +56,7 @@ const admission = async (
   const outcome = await authorize(
     request,
     { scope },
-    { env, request, surface, applicationScopes: [NOTES_READ, NOTES_WRITE] }
+    { env, request, surface, applicationScopes: [NOTES_READ, NOTES_WRITE] },
   );
   return outcome.ok ? outcome.value : `${outcome.error.code} ${refusalReason(outcome.error)}`;
 };
@@ -138,7 +138,7 @@ describe('callers', () => {
     const changes = { connect: { clients: ['tpc_OTHER'] } };
     expect(await admission(issuer.sign(consent), { changes })).toBe('UNAUTHORIZED client_id');
     expect(await admission(issuer.sign({ ...consent, aud: MCP }), { changes, surface: 'mcp' })).toMatchObject(
-      { credential: 'consent' }
+      { credential: 'consent' },
     );
   });
 
@@ -146,7 +146,7 @@ describe('callers', () => {
     const changes = { connect: undefined } as never;
     expect(await admission(issuer.sign(consent), { changes })).toBe('UNAUTHORIZED connect');
     expect(await admission(issuer.sign({ ...session, aud: MCP }), { changes, surface: 'mcp' })).toBe(
-      'UNAUTHORIZED connect'
+      'UNAUTHORIZED connect',
     );
     expect(await admission(issuer.sign(session), { changes })).toMatchObject({ credential: 'session' });
     expect(await admission(issuer.sign(machine), { changes })).toMatchObject({ credential: 'machine' });
@@ -155,10 +155,10 @@ describe('callers', () => {
   it('grants a person nothing without permissions, whatever the scope says', async () => {
     const open = { permissions: undefined, scope: `${NOTES_READ} ${NOTES_WRITE}` };
     expect(await admission(issuer.sign({ ...session, ...open }), { scope: NOTES_READ })).toBe(
-      'FORBIDDEN scope'
+      'FORBIDDEN scope',
     );
     expect(await admission(issuer.sign({ ...consent, ...open }), { scope: NOTES_READ })).toBe(
-      'FORBIDDEN scope'
+      'FORBIDDEN scope',
     );
   });
 
@@ -181,7 +181,7 @@ describe('a machine whose plan names no organization', () => {
         auth0.principal({ ...claims, org_id: claims.org_id ?? claims[SIGNED] }, context),
     },
     undefined,
-    { basePath: '/api', others: [] }
+    { basePath: '/api', others: [] },
   );
   const organizationOf = async (claims: Claims) => {
     const headers = { authorization: `Bearer ${issuer.sign({ ...machine, org_id: undefined, ...claims })}` };
@@ -189,7 +189,7 @@ describe('a machine whose plan names no organization', () => {
     const outcome = await authorize(
       request,
       { scope: false },
-      { env, request, surface: 'http', applicationScopes: [] }
+      { env, request, surface: 'http', applicationScopes: [] },
     );
     return outcome.ok ? outcome.value.organizationId : refusalReason(outcome.error);
   };
@@ -238,7 +238,7 @@ describe('refusals', () => {
   it('refuses a machine that acts for a person or says it is one', async () => {
     expect(await admission(issuer.sign({ ...machine, act: { sub: 'x' } }))).toBe('UNAUTHORIZED act');
     expect(await admission(issuer.sign({ ...machine, sub_profile: 'user' }))).toBe(
-      'UNAUTHORIZED sub_profile'
+      'UNAUTHORIZED sub_profile',
     );
   });
 

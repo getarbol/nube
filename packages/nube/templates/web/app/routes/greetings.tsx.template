@@ -4,7 +4,7 @@ import { startTransition, useState } from 'react';
 
 const Greetings = () => {
   const { api } = Route.useRouteContext();
-  const [q, search] = useState('');
+  const [q, setQ] = useState('');
   const query = useSuspenseInfiniteQuery(api.greetings.list.infiniteQueryOptions({ q }));
   return (
     <main>
@@ -14,7 +14,7 @@ const Greetings = () => {
           event.preventDefault();
           const typed = new FormData(event.currentTarget).get('q');
           // Until the answer arrives the page stays as it is, with the focus where it was.
-          startTransition(() => search(typeof typed === 'string' ? typed : ''));
+          startTransition(() => setQ(typeof typed === 'string' ? typed : ''));
         }}
       >
         <label>

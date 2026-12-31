@@ -1,6 +1,6 @@
 /**
- * What `nube.config.ts` states, and what follows from it: the application and the Worker that Cloudflare's plugin
- * builds.
+ * What `nube.config.ts` states, and what follows from it: the application and the Worker that Cloudflare's
+ * plugin builds.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,7 +22,10 @@ import { boundQueues, consumedQueue, ownExports, withFileBindings, workerExports
 /** Where the Worker runs: `development` under `vp dev`, `production` in every build. */
 export type Phase = 'development' | 'production';
 
-/** How the service's callers prove who they are. An address may come from a variable of the build that is not set. */
+/**
+ * How the service's callers prove who they are. An address may come from a variable of the build that is not
+ * set.
+ */
 export interface TokenOptions {
   /**
    * The authorization server that issues the API's access tokens, exactly as their `iss` claim names it, such
@@ -36,8 +39,8 @@ export interface TokenOptions {
   /** Where the issuer answers tokens, for the OpenAPI document: `<issuer>/token` unless stated. */
   tokenUrl?: string | undefined;
   /**
-   * The development token `vp dev` accepts, in the binding `DEVELOPMENT_TOKEN` unless this names another; `false` for
-   * none. No deployed Worker carries it.
+   * The development token `vp dev` accepts, in the binding `DEVELOPMENT_TOKEN` unless this names another;
+   * `false` for none. No deployed Worker carries it.
    */
   development?: Partial<TokenDevelopment> | false;
   /** A separate issuer for a scoped HTTP route that explicitly permits service actors. */
@@ -73,8 +76,8 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
      */
     serverCard?: boolean;
     /**
-     * The web app's OAuth Client ID Metadata Document at `/oauth/client.json`, whose URL is its `client_id`. Only a
-     * project with a web app has one.
+     * The web app's OAuth Client ID Metadata Document at `/oauth/client.json`, whose URL is its `client_id`.
+     * Only a project with a web app has one.
      *
      * @default true
      */
@@ -102,8 +105,8 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   groups?: Readonly<Record<string, string>>;
   /**
    * Names each route by its resources in OpenAPI and in the web client: `notes.versions.get` and
-   * `api.notes.versions.get()`, instead of `getNoteVersion` and `api.notes.getVersion()`. Turning it on renames the methods
-   * of every client generated from the document.
+   * `api.notes.versions.get()`, instead of `getNoteVersion` and `api.notes.getVersion()`. Turning it on
+   * renames the methods of every client generated from the document.
    *
    * @default false
    */
@@ -111,18 +114,18 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   /** The version OpenAPI, the MCP server and `/health` report; by default, the package's version. */
   version?: string;
   /**
-   * Names the service keeps to itself, such as the provider it runs on: `['acme', 'acme cloud']`. `nube check` refuses a
-   * route, a tool or an error whose contract says one.
+   * Names the service keeps to itself, such as the provider it runs on: `['acme', 'acme cloud']`. `nube
+   * check` refuses a route, a tool or an error whose contract says one.
    */
   forbiddenWords?: readonly string[];
   /**
-   * The production HTTPS origin: the custom domain, route or `workers.dev` subdomain it is served at. A Preview takes
-   * none.
+   * The production HTTPS origin: the custom domain, route or `workers.dev` subdomain it is served at. A
+   * Preview takes none.
    */
   origin: string;
   /**
-   * What the `type` of a problem starts with, before its code: `{ project: 'https://docs.example.com/problems/' }`. A
-   * URN by default.
+   * What the `type` of a problem starts with, before its code: `{ project:
+   * 'https://docs.example.com/problems/' }`. A URN by default.
    */
   problemTypes?: ProblemTypes;
   /** The issuer of the API's access tokens, and the development token of `vp dev`. */
@@ -130,7 +133,8 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   /** Where the API answers, and to whom. */
   http?: {
     /**
-     * What every operation's path starts with, before its version. It is part of the audience of an access token.
+     * What every operation's path starts with, before its version. It is part of the audience of an access
+     * token.
      *
      * @default '/api'
      */
@@ -144,8 +148,8 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
     /** The web apps at other origins that may call the API from a browser: none without it. */
     cors?: CorsOptions;
     /**
-     * What an access token may be for besides `<request origin><basePath>`, such as the origin of a proxy that serves
-     * the API too.
+     * What an access token may be for besides `<request origin><basePath>`, such as the origin of a proxy
+     * that serves the API too.
      */
     audiences?: readonly string[];
   };
@@ -175,15 +179,18 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   /** What the MCP server serves beside its tools and the Markdown of `mcp/`. */
   mcp?: {
     /**
-     * An R2 binding of `env`, `'SKILLS'`, with skills that change without a deployment: each a folder `<name>/SKILL.md`
-     * beside the files it names. Without it, the skills are those of `mcp/skills/`.
+     * An R2 binding of `env`, `'SKILLS'`, with skills that change without a deployment: each a folder
+     * `<name>/SKILL.md` beside the files it names. Without it, the skills are those of `mcp/skills/`.
      */
     skillsBucket?: string;
-    /** The name of a tool that reads the skills, `'read_skill'`, for clients that import only tools. None without it. */
+    /**
+     * The name of a tool that reads the skills, `'read_skill'`, for clients that import only tools. None
+     * without it.
+     */
     skillTool?: string;
     /**
-     * Where an MCP client registers and signs a person in, `'https://mcp.example.com'`, when it is a server in front of
-     * `tokens.issuer`, which still signs the tokens. The HTTP API keeps naming the issuer.
+     * Where an MCP client registers and signs a person in, `'https://mcp.example.com'`, when it is a server
+     * in front of `tokens.issuer`, which still signs the tokens. The HTTP API keeps naming the issuer.
      *
      * @default tokens.issuer
      */
@@ -192,8 +199,8 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   /** How usage reaches the billing provider. */
   meter?: {
     /**
-     * Whether usage waits in a Queue that Nube declares, which sends it again while the provider is down. Without it,
-     * usage is sent once, after the response.
+     * Whether usage waits in a Queue that Nube declares, which sends it again while the provider is down.
+     * Without it, usage is sent once, after the response.
      *
      * @default false
      */
@@ -204,24 +211,30 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
   /** The Worker's bindings, from `cf/config`'s `bindings`; the generated `Env` is inferred from them. */
   env?: WorkerConfig['env'];
   /**
-   * Whether `vp dev` connects the bindings that only run on Cloudflare, such as Workers AI, to the account you are
-   * logged in to. With `false` it starts without an account, and calling one fails.
+   * Whether `vp dev` connects the bindings that only run on Cloudflare, such as Workers AI, to the account
+   * you are logged in to. With `false` it starts without an account, and calling one fails.
    *
    * @default true
    */
   remoteBindings?: boolean;
-  /** The port of the debugger of `vp dev`: a free one by default, one of yours, such as 9229, or `false` for none. */
+  /**
+   * The port of the debugger of `vp dev`: a free one by default, one of yours, such as 9229, or `false` for
+   * none.
+   */
   inspectorPort?: number | false;
   /** The account's Secrets Store the Worker reads. */
   secretsStore?: {
     /** The store's id, as the Cloudflare dashboard shows it. It is no secret. */
     id: string;
-    /** The names of the secrets. Each is a binding of that name, whose value `await env.LABORATORY_KEY.get()` reads. */
+    /**
+     * The names of the secrets. Each is a binding of that name, whose value `await env.LABORATORY_KEY.get()`
+     * reads.
+     */
     secrets: readonly string[];
   };
   /**
-   * What each environment changes over these options: `vp build --mode staging` builds `staging`, and `preview` is
-   * the Worker's Previews. A shared binding that would reach production's data is refused.
+   * What each environment changes over these options: `vp build --mode staging` builds `staging`, and
+   * `preview` is the Worker's Previews. A shared binding that would reach production's data is refused.
    */
   environments?: Readonly<Record<string, EnvironmentOptions>>;
 }
@@ -230,11 +243,12 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
 export type EnvironmentOptions = Partial<Omit<NubeOptions, 'name' | 'namespace' | 'environments'>>;
 
 /**
- * The Worker's observability, on by default: Workers Logs with invocation logs, which index Nube's `nube.*` lines,
- * Workers traces, whose spans Nube names, and Workers Issues, which groups failures; query strings are redacted.
+ * The Worker's observability, on by default: Workers Logs with invocation logs, which index Nube's `nube.*`
+ * lines, Workers traces, whose spans Nube names, and Workers Issues, which groups failures; query strings are
+ * redacted.
  */
 const observability = (
-  own: WorkerConfig['observability'] = {}
+  own: WorkerConfig['observability'] = {},
 ): NonNullable<WorkerConfig['observability']> => {
   const enabled = own.enabled ?? true;
   return {
@@ -313,8 +327,8 @@ const serviceIcon = (root: string, icon: string | false | undefined): string | u
 };
 
 /**
- * The web app's OAuth client redirect paths, or undefined when it publishes no client metadata: the Worker names
- * each at the origin a request reached, since no build knows a Worker Preview's URL.
+ * The web app's OAuth client redirect paths, or undefined when it publishes no client metadata: the Worker
+ * names each at the origin a request reached, since no build knows a Worker Preview's URL.
  */
 const oauthClientPaths = (root: string, discovery: NubeOptions['discovery']) => {
   const setting = discovery?.oauthClient ?? true;
@@ -339,7 +353,7 @@ const MAX_WORKER_FIRST = 100;
  */
 export const workerFirstPaths = (
   http: { basePath: string; healthPath: string },
-  served: { mcp: boolean; plainRoutes: readonly string[]; oauthClient?: boolean }
+  served: { mcp: boolean; plainRoutes: readonly string[]; oauthClient?: boolean },
 ): string[] => {
   // Cloudflare refuses a pattern that another one covers, as `/api/*` does every path below the API's.
   // A route with a parameter, `/webhooks/{provider}`, takes what lies below its fixed part: `/webhooks/*`.
@@ -354,7 +368,7 @@ export const workerFirstPaths = (
   ].filter(
     (path) =>
       !isBelow(path, http.basePath) &&
-      !parents.some((parent) => isBelow(path, parent) && path !== `${parent}/*`)
+      !parents.some((parent) => isBelow(path, parent) && path !== `${parent}/*`),
   );
   const paths = [
     ...new Set([
@@ -366,7 +380,7 @@ export const workerFirstPaths = (
   ];
   if (paths.length > MAX_WORKER_FIRST) {
     throw new TypeError(
-      `A web app's Worker answers at most ${MAX_WORKER_FIRST} paths before its static assets, and routes/ declares ${served.plainRoutes.length} outside a version: move them below one path, or set assets.runWorkerFirst.`
+      `A web app's Worker answers at most ${MAX_WORKER_FIRST} paths before its static assets, and routes/ declares ${served.plainRoutes.length} outside a version: move them below one path, or set assets.runWorkerFirst.`,
     );
   }
   return paths;
@@ -389,10 +403,10 @@ const usesPostgres = (root: string): boolean => {
 const identity = (root: string, options: NubeOptions): { name: string; version: string } => {
   const { name: packageName, version: packageVersion } = manifestOf(root);
   const name =
-    options.name ?? (typeof packageName === 'string' ? packageName.replace(/^@[^/]+\//, '') : undefined);
+    options.name ?? (typeof packageName === 'string' ? packageName.replace(/^@[^\/]+\//v, '') : undefined);
   if (name === undefined || !isKebabCase(name, SERVICE_NAME)) {
     throw new TypeError(
-      'Name the service with name in nube.config.ts, or in package.json: lowercase letters, digits and single hyphens.'
+      'Name the service with name in nube.config.ts, or in package.json: lowercase letters, digits and single hyphens.',
     );
   }
   return {
@@ -417,7 +431,7 @@ const workerEnv = (options: NubeOptions, phase: Phase): Record<string, unknown> 
   const development = developmentToken(options);
   if (development && Object.hasOwn(declared, development.binding)) {
     throw new TypeError(
-      `${development.binding} is the development token: Nube declares it under vp dev alone, so no deployed Worker carries it.`
+      `${development.binding} is the development token: Nube declares it under vp dev alone, so no deployed Worker carries it.`,
     );
   }
   const env = {
@@ -437,16 +451,16 @@ const USAGE_BINDING = 'NUBE_USAGE';
 const usageQueue = (
   options: NubeOptions,
   name: string,
-  environment: Environment
+  environment: Environment,
 ): { binding: string; name: string } | undefined => {
   const { meter } = options;
   if (meter === undefined) {
     return undefined;
   }
   const stated = Object.keys(meter).filter((key) => key !== 'queue');
-  if (stated.length || (meter.queue !== undefined && typeof meter.queue !== 'boolean')) {
+  if (stated.length > 0 || (meter.queue !== undefined && typeof meter.queue !== 'boolean')) {
     throw new TypeError(
-      `meter in nube.config.ts takes only queue: true. meter.ts lists the features and sends usage after the response; remove ${stated.join(', ') || 'queue'}.`
+      `meter in nube.config.ts takes only queue: true. meter.ts lists the features and sends usage after the response; remove ${stated.join(', ') || 'queue'}.`,
     );
   }
   if (meter.queue !== true || environment.apart) {
@@ -455,7 +469,7 @@ const usageQueue = (
   const queue = `${name}-usage`;
   if (queue.length > 59) {
     throw new TypeError(
-      `meter.queue: the queue ${queue}-dlq would be longer than the 63 characters a queue's name takes.`
+      `meter.queue: the queue ${queue}-dlq would be longer than the 63 characters a queue's name takes.`,
     );
   }
   return { binding: USAGE_BINDING, name: queue };
@@ -465,7 +479,7 @@ const usageQueue = (
 const nubeBindings = (
   root: string,
   options: NubeOptions,
-  environment: Environment
+  environment: Environment,
 ): Record<string, unknown> => {
   const { name } = identity(root, options);
   const queue = usageQueue(options, name, environment);
@@ -484,7 +498,10 @@ const servedPaths = ({ http }: NubeOptions) => ({
   healthPath: http?.healthPath ?? '/health',
 });
 
-/** The Worker's HTTP options: its paths, who may call it from a browser and which discovery documents it serves. */
+/**
+ * The Worker's HTTP options: its paths, who may call it from a browser and which discovery documents it
+ * serves.
+ */
 const workerHttp = (root: string, options: NubeOptions): ProjectOptions['worker']['http'] => {
   const { cors, audiences = [] } = options.http ?? {};
   const redirectPaths = oauthClientPaths(root, options.discovery);
@@ -493,9 +510,9 @@ const workerHttp = (root: string, options: NubeOptions): ProjectOptions['worker'
   return {
     ...servedPaths(options),
     ...(cors ? { cors } : {}),
-    ...(audiences.length ? { audiences } : {}),
+    ...(audiences.length > 0 ? { audiences } : {}),
     ...(redirectPaths ? { oauthClient: { redirectPaths } } : {}),
-    ...(Object.keys(discovery).length ? { discovery } : {}),
+    ...(Object.keys(discovery).length > 0 ? { discovery } : {}),
   };
 };
 
@@ -507,7 +524,7 @@ export const projectOptions = (
   root: string,
   stated: NubeOptions,
   phase: Phase = 'production',
-  environment: string = phase
+  environment: string = phase,
 ): ProjectOptions => {
   const { name } = identity(root, stated);
   const built = { root, service: name, phase };
@@ -544,7 +561,7 @@ export const projectOptions = (
       tokens: defined({
         // An empty value, such as an unset variable of the build, states nothing.
         issuer: options.tokens?.issuer || undefined,
-        machine: options.tokens?.machine || undefined,
+        machine: options.tokens?.machine,
         jwksUri: options.tokens?.jwksUri || undefined,
         authorizationUrl: options.tokens?.authorizationUrl || undefined,
         tokenUrl: options.tokens?.tokenUrl || undefined,
@@ -578,7 +595,7 @@ const hosting = (
   options: NubeOptions,
   worker: Omit<WorkerConfig, 'name' | 'entrypoint' | 'env'>,
   environment: Environment,
-  declaresPreviews: boolean
+  declaresPreviews: boolean,
 ) => {
   if (isPreview(environment)) {
     return { workersDev: false, previewUrls: true };
@@ -597,13 +614,16 @@ const hosting = (
 };
 
 /**
- * Whether a phase and environment name the origin each request reached instead of the configured one: `vp dev`,
- * and an environment apart without an origin of its own, which the `preview` environment never states.
+ * Whether a phase and environment name the origin each request reached instead of the configured one: `vp
+ * dev`, and an environment apart without an origin of its own, which the `preview` environment never states.
  */
 const namesRequestOrigin = (phase: Phase, environment: Environment): boolean =>
   phase === 'development' || (environment.apart && !environment.ownOrigin);
 
-/** The Worker an environment deploys to: the service's own for `preview`, and `<name>-<environment>` for any other. */
+/**
+ * The Worker an environment deploys to: the service's own for `preview`, and `<name>-<environment>` for any
+ * other.
+ */
 const workerName = (root: string, options: NubeOptions, environment: Environment): string => {
   const { name } = identity(root, options);
   if (!environment.apart || environment.name === PREVIEWS) {
@@ -612,28 +632,28 @@ const workerName = (root: string, options: NubeOptions, environment: Environment
   const own = `${name}-${environment.name}`;
   if (!isKebabCase(own, SERVICE_NAME)) {
     throw new TypeError(
-      `environments.${environment.name}: its Worker would be ${own}, longer than the 63 characters a Worker's name takes.`
+      `environments.${environment.name}: its Worker would be ${own}, longer than the 63 characters a Worker's name takes.`,
     );
   }
   return own;
 };
 
 /**
- * The bindings as they are deployed: one to the Worker's own exports names the Worker of its environment, and a
- * Worker Preview states only those it shares with production, since it reads its own from `exports`.
+ * The bindings as they are deployed: one to the Worker's own exports names the Worker of its environment, and
+ * a Worker Preview states only those it shares with production, since it reads its own from `exports`.
  */
 const deployedBindings = (
   env: Record<string, unknown>,
   service: string,
   worker: string,
-  environment: Environment
+  environment: Environment,
 ): Record<string, unknown> => {
   const deployed = Object.entries(env)
     .filter((entry) => !readsOwnExport(entry, service, environment))
-    .map(([key, binding]) => [
-      key,
-      reachesOwnExport(binding, service) ? { ...(binding as object), worker } : binding,
-    ]);
+    .map(
+      ([key, binding]) =>
+        [key, reachesOwnExport(binding, service) ? { ...(binding as object), worker } : binding] as const,
+    );
   return Object.fromEntries(deployed);
 };
 
@@ -659,26 +679,26 @@ export interface DiscoveredWorker {
 export const containerConfigs = (
   root: string,
   stated: NubeOptions,
-  environmentName: string
+  environmentName: string,
 ): ContainerConfig[] => {
   const { name } = identity(root, stated);
   return resolveEnvironment(stated, environmentName, name).options.containers ?? [];
 };
 
 /**
- * The triggers of an environment's Worker. One apart from production runs only its own, or it would take production's
- * messages.
+ * The triggers of an environment's Worker. One apart from production runs only its own, or it would take
+ * production's messages.
  */
 const workerTriggers = (
   stated: NonNullable<WorkerConfig['triggers']>,
   { crons, queues, email = [] }: Pick<DiscoveredWorker, 'crons' | 'queues' | 'email'>,
   usage: string | undefined,
-  environment: Environment
+  environment: Environment,
 ): NonNullable<WorkerConfig['triggers']> => {
   // The options' own trigger for a queue (its batch size, its dead letter queue) or a schedule is kept as it is.
   const subscribed = new Set(stated.flatMap((trigger) => (trigger.type === 'queue' ? [trigger.name] : [])));
   const declared = new Set(
-    stated.flatMap((trigger) => (trigger.type === 'scheduled' ? [trigger.schedule] : []))
+    stated.flatMap((trigger) => (trigger.type === 'scheduled' ? [trigger.schedule] : [])),
   );
   const schedules = crons.map(({ file, cron }) => {
     if (cron === undefined) {
@@ -727,7 +747,7 @@ const webAppAssets = (
   root: string,
   options: NubeOptions,
   stated: WorkerConfig['assets'],
-  { mcp, plainRoutes }: Pick<DiscoveredWorker, 'mcp' | 'plainRoutes'>
+  { mcp, plainRoutes }: Pick<DiscoveredWorker, 'mcp' | 'plainRoutes'>,
 ): Pick<WorkerConfig, 'assets'> => {
   if (!servesWebApp(root)) {
     return {};
@@ -752,7 +772,7 @@ export const workerConfig = (
   root: string,
   stated: NubeOptions,
   discovered: DiscoveredWorker,
-  built: { phase?: Phase; environment?: string } = {}
+  built: { phase?: Phase; environment?: string } = {},
 ): WorkerConfig => {
   const { phase = 'production' } = built;
   const service = identity(root, stated).name;
@@ -789,7 +809,7 @@ export const deploymentOf = (
   root: string,
   options: NubeOptions,
   discovered: DiscoveredWorker,
-  built: { phase: Phase; environment: string }
+  built: { phase: Phase; environment: string },
 ) => ({
   worker: workerConfig(root, options, discovered, built),
   containers: containerConfigs(root, options, built.environment),

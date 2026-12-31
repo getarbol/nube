@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/clerk/react`: Clerk for `app/auth.tsx`. The page loads Clerk's SDK from the instance, so the app's
- * bundle does not carry it.
+ * `@arbol-ai/nube/clerk/react`: Clerk for `app/auth.tsx`. The page loads Clerk's SDK from the instance, so
+ * the app's bundle does not carry it.
  */
 import { loadClerkJSScript } from '@clerk/shared/loadClerkJsScript';
 import type { HeadlessBrowserClerk } from '@clerk/shared/types';
@@ -11,23 +11,29 @@ import type { DefinedSession, SessionOptions, SessionProvider } from '../react';
 
 /** Where Clerk sends the browser back, with the page the person was on. */
 const CALLBACK = '/callback';
-/** How long Clerk has to answer its SDK or a token. By itself, the SDK would ask for a token again for three minutes. */
+/**
+ * How long Clerk has to answer its SDK or a token. By itself, the SDK would ask for a token again for three
+ * minutes.
+ */
 const TIMEOUT_MS = 10_000;
 
 /** The Clerk instance that signs people in, and what `defineSession` takes. */
 export interface ClerkSessionOptions extends Omit<SessionOptions, 'provider'> {
   /**
-   * The publishable key of the instance, `pk_…`, which is no secret. It is the instance that `tokens.issuer` of
-   * `nube.config.ts` names.
+   * The publishable key of the instance, `pk_…`, which is no secret. It is the instance that `tokens.issuer`
+   * of `nube.config.ts` names.
    */
   publishableKey: string;
 }
 
-/** Loads Clerk's SDK into the page and signs in with it whoever has a session, or throws when Clerk does not answer. */
+/**
+ * Loads Clerk's SDK into the page and signs in with it whoever has a session, or throws when Clerk does not
+ * answer.
+ */
 const loadClerk = async (publishableKey: string): Promise<HeadlessBrowserClerk> => {
   await loadClerkJSScript({ publishableKey, scriptLoadTimeout: TIMEOUT_MS });
   // Where Clerk's script leaves the SDK, made for this key.
-  const { Clerk: clerk } = window as Window & { Clerk?: HeadlessBrowserClerk };
+  const { Clerk: clerk } = globalThis as typeof globalThis & { Clerk?: HeadlessBrowserClerk };
   if (!clerk) {
     throw new TypeError('Clerk answered no SDK.');
   }
@@ -40,16 +46,17 @@ const loadClerk = async (publishableKey: string): Promise<HeadlessBrowserClerk> 
 };
 
 /**
- * Signs people in at Clerk, for `app/auth.tsx`, on the pages that Clerk hosts for the instance. Whoever still has something to
- * do there, such as choosing an organization, goes back to do it.
+ * Signs people in at Clerk, for `app/auth.tsx`, on the pages that Clerk hosts for the instance. Whoever still
+ * has something to do there, such as choosing an organization, goes back to do it.
+ *
+ * @example
+ *   export const { Authenticated, getAccessToken, useSession } = clerkSession({
+ *     publishableKey: import.meta.env.MODE === 'production' ? 'pk_live_YOUR_KEY' : 'pk_test_YOUR_KEY',
+ *     // Under `vp dev` everybody is the local developer. No build carries the token.
+ *     developmentToken: import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN,
+ *   });
  *
  * @see [docs/guides/clerk.md](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md)
- * @example
- * export const { Authenticated, getAccessToken, useSession } = clerkSession({
- *   publishableKey: import.meta.env.MODE === 'production' ? 'pk_live_YOUR_KEY' : 'pk_test_YOUR_KEY',
- *   // Under `vp dev` everybody is the local developer. No build carries the token.
- *   developmentToken: import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN,
- * });
  */
 export const clerkSession = ({ publishableKey, ...options }: ClerkSessionOptions): DefinedSession => {
   const provider = (): SessionProvider => {

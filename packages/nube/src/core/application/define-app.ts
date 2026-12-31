@@ -1,6 +1,6 @@
 /**
- * What `.build()` refuses of an application. Each rule is checked once, so a service that breaks one never starts, and
- * the error says what to write.
+ * What `.build()` refuses of an application. Each rule is checked once, so a service that breaks one never
+ * starts, and the error says what to write.
  */
 import { Type as t } from 'typebox';
 import type { TSchema } from 'typebox';
@@ -41,8 +41,8 @@ const problemStart = () =>
         description:
           'an address or a URN that a code can follow, ending in /, # or :, such as https://docs.example.com/problems/',
       }),
-      (start) => /^\S+[/#:]$/.test(start) && URL.canParse(start)
-    )
+      (start) => /^\S+[\/#:]$/v.test(start) && URL.canParse(start),
+    ),
   );
 
 /** What `nube.config.ts` states of an application, besides its tokens. */
@@ -61,25 +61,28 @@ const configurationFields = () => ({
       description:
         'the HTTPS address the service answers at, with no path or trailing slash, such as https://notes.example.com',
     }),
-    isHttpsOrigin
+    isHttpsOrigin,
   ),
   icon: t.Optional(
-    t.Refine(t.String({ description: 'a path on the origin, such as /favicon.svg, or an HTTPS URL' }), isIcon)
+    t.Refine(
+      t.String({ description: 'a path on the origin, such as /favicon.svg, or an HTTPS URL' }),
+      isIcon,
+    ),
   ),
   externalScopes: t.Optional(
     t.Array(t.Refine(t.String(), isScopeName), {
       uniqueItems: true,
       description: "a list of other services' scopes, each once, such as ['directory:members:read']",
-    })
+    }),
   ),
   problemTypes: t.Optional(
     t.Object(
       { standard: problemStart(), project: problemStart() },
-      { description: "an object such as { project: 'https://docs.example.com/problems/' }" }
-    )
+      { description: "an object such as { project: 'https://docs.example.com/problems/' }" },
+    ),
   ),
   resourceNames: t.Optional(
-    t.Boolean({ description: 'true to name routes by resource, such as notes.versions.get' })
+    t.Boolean({ description: 'true to name routes by resource, such as notes.versions.get' }),
   ),
   maxBodyBytes: byteLimit(),
   maxOutputBytes: byteLimit(),
@@ -106,7 +109,7 @@ const Meter = t.Object(
     onCheckError: t.Optional(t.Union([t.Literal('allow'), t.Literal('deny')])),
     queue: t.Optional(t.Object({ binding: Filled, name: Filled })),
   },
-  { additionalProperties: false }
+  { additionalProperties: false },
 );
 const Guide = t.Object({ name: t.String({ pattern: '^[a-z][a-z0-9-]{0,63}$' }) });
 const Skill = t.Object({
@@ -121,8 +124,9 @@ const admits = (schema: TSchema, value: unknown) => value === undefined || Value
 const distinct = (list: readonly unknown[]) => new Set(list).size === list.length;
 
 /**
- * Checks an application against every rule `.build()` enforces, then hands it back unchanged. A built Worker carries
- * no checks: its build made them on this very application, and Cloudflare gives it one second of CPU to start.
+ * Checks an application against every rule `.build()` enforces, then hands it back unchanged. A built Worker
+ * carries no checks: its build made them on this very application, and Cloudflare gives it one second of CPU
+ * to start.
  */
 export const defineApp =
   <Env, C>() =>
@@ -135,7 +139,7 @@ export const defineApp =
 
 /** Every rule, in a fixed order, so an application that breaks several always meets the same refusal first. */
 const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
-  manifest: AppManifest<Env, C, Ops>
+  manifest: AppManifest<Env, C, Ops>,
 ): void => {
   const { namespace, operations, errors, policy, meter, mcp, tokens } = manifest;
   checkConfiguration(manifest);
@@ -164,15 +168,15 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   // A schema reference (TypeBox `Ref` or `Cyclic`) resolves, when the document bundles them, to one definition.
   const schemas = [
     ...Object.entries(operations).flatMap(([name, op]) =>
-      (['input', 'output', 'events'] as const).map((part) => [`the ${part} of "${name}"`, op[part]] as const)
+      (['input', 'output', 'events'] as const).map((part) => [`the ${part} of "${name}"`, op[part]] as const),
     ),
     ...Object.values(errors.definitions).map(
-      (error) => [`the data of ${error.code}`, error.dataSchema] as const
+      (error) => [`the data of ${error.code}`, error.dataSchema] as const,
     ),
   ];
   bundleSchemas(
     schemas.map(([, schema]) => schema),
-    schemas.map(([name]) => name)
+    schemas.map(([name]) => name),
   );
   checkGuidance(mcp, claimed.tools);
   checkTokenPolicy(tokens);
@@ -180,21 +184,21 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   tokens.checkScopes?.(declaredScopes(Object.values(operations)));
   refuse(
     !admits(Telemetry, manifest.telemetry),
-    'Telemetry takes traceId as a function. To keep or drop log lines and traces, set observability in nube.config.ts: Workers Logs and traces observe every call.'
+    'Telemetry takes traceId as a function. To keep or drop log lines and traces, set observability in nube.config.ts: Workers Logs and traces observe every call.',
   );
   refuse(
     !admits(Capture, manifest.capture),
-    'Capture takes enabled as true, false or a function of env, send as a function of the records and env, payloads as all or none, and dimensions as a function.'
+    'Capture takes enabled as true, false or a function of env, send as a function of the records and env, payloads as all or none, and dimensions as a function.',
   );
   refuse(
     !admits(Meter, meter),
-    'Meter takes send as a function, features as names, enabled as a boolean or a function, onEvent and check as functions, onCheckError as allow or deny, and queue as { binding, name }.'
+    'Meter takes send as a function, features as names, enabled as a boolean or a function, onEvent and check as functions, onCheckError as allow or deny, and queue as { binding, name }.',
   );
   // The default discovery document is not served once distinct resources are configured, so a 401
   // challenge would otherwise point clients at a 404.
   refuse(
     Object.keys(tokens.resources ?? {}).length > 0 && tokens.resourceMetadataUrl === undefined,
-    'tokens.resources requires tokens.resourceMetadataUrl: name the metadata a 401 challenge points at.'
+    'tokens.resources requires tokens.resourceMetadataUrl: name the metadata a 401 challenge points at.',
   );
 };
 
@@ -210,7 +214,7 @@ const declaredFeatures = (features: unknown): readonly string[] | undefined => {
   const definition = features === undefined ? undefined : featureDefinition(features);
   refuse(
     features !== undefined && !definition,
-    'features takes the object defineFeatures returns: export const Feature = defineFeatures({ features, resolve }) in features.ts.'
+    'features takes the object defineFeatures returns: export const Feature = defineFeatures({ features, resolve }) in features.ts.',
   );
   return definition?.features;
 };
@@ -218,26 +222,26 @@ const declaredFeatures = (features: unknown): readonly string[] | undefined => {
 /** The guides and skills the MCP server lists beside its tools, and the tool that reads the skills. */
 const checkGuidance = (
   mcp: McpConfiguration<never> | undefined,
-  tools: ReadonlyMap<string, unknown>
+  tools: ReadonlyMap<string, unknown>,
 ): void => {
   const { guides = [], skills = [], skillsBucket, skillTool } = mcp ?? {};
   refuse(
     !distinct(guides.map((guide) => guide.name)) || !guides.every((guide) => Value.Check(Guide, guide)),
-    'Guides require unique safe names.'
+    'Guides require unique safe names.',
   );
   refuse(
     !distinct(skills.map((skill) => skill.name)) || !skills.every((skill) => Value.Check(Skill, skill)),
-    'Skills require unique Agent Skills names, a one-line description and instructions.'
+    'Skills require unique Agent Skills names, a one-line description and instructions.',
   );
   checkMcpResourceNames(mcp);
   refuse(
     !admits(Filled, skillsBucket),
-    "mcp.skillsBucket takes the name of an R2 binding of env, such as 'SKILLS'."
+    "mcp.skillsBucket takes the name of an R2 binding of env, such as 'SKILLS'.",
   );
   const hasSkills = skills.length > 0 || skillsBucket !== undefined;
   refuse(
     skillTool !== undefined && (!hasSkills || !isToolName(skillTool) || tools.has(skillTool)),
-    'A skill tool requires skills, of mcp/skills/ or of mcp.skillsBucket, and a safe name no operation uses.'
+    'A skill tool requires skills, of mcp/skills/ or of mcp.skillsBucket, and a safe name no operation uses.',
   );
 };
 
@@ -245,11 +249,11 @@ const checkGuidance = (
 const checkMcpSignIn = (server: string | undefined, { resources }: { resources?: unknown }): void => {
   refuse(
     server !== undefined && !(typeof server === 'string' && httpsIdentifier(server, true)),
-    'mcp.authorizationServer takes the HTTPS address where an MCP client signs a person in, such as https://mcp.example.com.'
+    'mcp.authorizationServer takes the HTTPS address where an MCP client signs a person in, such as https://mcp.example.com.',
   );
   refuse(
     server !== undefined && resources !== undefined,
-    'mcp.authorizationServer goes unread beside resources: name it in the authorizationServers of the MCP one.'
+    'mcp.authorizationServer goes unread beside resources: name it in the authorizationServers of the MCP one.',
   );
 };
 
@@ -262,7 +266,7 @@ export const checkMcpResourceNames = (mcp: Pick<McpConfiguration, 'guides' | 'sk
   for (const { name } of [...(mcp?.guides ?? []), ...(mcp?.skills ?? [])]) {
     refuse(
       taken.has(name),
-      `MCP resource name ${name} is taken: guides and skills need names of their own, and openapi-json and openapi-yaml name the OpenAPI document.`
+      `MCP resource name ${name} is taken: guides and skills need names of their own, and openapi-json and openapi-yaml name the OpenAPI document.`,
     );
     taken.add(name);
   }

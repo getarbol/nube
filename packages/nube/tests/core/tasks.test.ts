@@ -1,10 +1,3 @@
-/**
- * Operations that declare `task`: without a `NUBE_TASKS` binding they always run inline; with one, a call
- * that prefers `respond-async` and outlasts the wait answers a task, which only its caller reads or cancels
- * through the task routes. The task store is the Durable Object class `tasksObject` builds, run here over an
- * in-memory storage: it runs a task at most once, settles one a restart interrupted as OUTCOME_UNKNOWN and
- * deletes its state once the task's TTL has passed.
- */
 import { afterEach, describe, expect, it, vi } from 'bun:test';
 
 import { createOpenApi, t } from '../../src';
@@ -16,6 +9,14 @@ import type { DefinedFeatures } from '../../src/core/execution/features';
 import { taskAccess } from '../../src/core/execution/tasks';
 import type { TaskRecord, TaskStore } from '../../src/core/execution/tasks';
 import type { Credential, Principal } from '../../src/core/identity/principal';
+/**
+ * Operations that declare `task`: without a `NUBE_TASKS` binding they always run inline; with one, a call
+ * that prefers `respond-async` and outlasts the wait answers a task, which only its caller reads or cancels
+ * through the task routes. The task store is the Durable Object class `tasksObject` builds, run here over an
+ * in-memory storage: it runs a task at most once, settles one a restart interrupted as OUTCOME_UNKNOWN and
+ * deletes its state once the task's TTL has passed.
+ */
+import { nowMs } from '../../src/core/internal/clock';
 import { observeThrough } from '../../src/core/observability/telemetry';
 import { createTestHandler } from '../../src/testing';
 import { tasksObject } from '../../src/workers/tasks';
@@ -26,7 +27,7 @@ vi.mock('cloudflare:workers', () => import('../../src/config/cloudflare-workers'
 
 const ORIGIN = 'https://notes.example.test';
 const WRITE = 'notes:notes:write';
-const TASK_ID = /^notes\.[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const TASK_ID = /^notes\.[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/v;
 
 /** A promise a test settles itself: what keeps a slow operation working until the test lets it finish. */
 const gate = () => {
@@ -86,7 +87,7 @@ const application = (stated: Stated = {}) =>
       ...(stated.openapi ? { openapi: true } : {}),
       input: t.Object(
         { format: t.Union([t.Literal('csv'), t.Literal('json')]) },
-        { additionalProperties: false }
+        { additionalProperties: false },
       ),
       output: t.Object({ rows: t.Integer(), organization: t.String() }, { additionalProperties: false }),
       http: { method: 'POST', path: '/v1/exports' },
@@ -95,7 +96,7 @@ const application = (stated: Stated = {}) =>
       exports.runs(claims);
       await exports.waitFor;
       return ok({ rows: 3, organization: principal.organizationId });
-    }
+    },
   ).build();
 
 /** A Durable Object's storage, in memory, which serializes what it keeps as the platform's does. */
@@ -122,7 +123,7 @@ class MemoryStorage {
   /** Sets the alarm; one already due fires on the next turn, as the platform runs it at once. */
   async setAlarm(at: number): Promise<void> {
     this.alarm = at;
-    if (at <= Date.now()) {
+    if (at <= nowMs()) {
       setTimeout(() => this.wake(), 0);
     }
   }
@@ -191,7 +192,7 @@ const codeOf = async (response: Response) => ((await response.json()) as { code:
 
 /** A task record as the Worker hands it to the store, started by `principal` at `createdAt`. */
 const taskRecord = (principal: Principal, overrides: Partial<TaskRecord> = {}): TaskRecord => {
-  const now = Date.now();
+  const now = nowMs();
   return {
     taskId: `notes.${crypto.randomUUID()}`,
     operation: 'exportNotes',
@@ -240,7 +241,7 @@ describe('tasks without a store', () => {
   it('knows no task', async () => {
     const response = await handlerOf()(
       request(`/v1/operation-tasks/notes.${crypto.randomUUID()}`, 'ana-token'),
-      {}
+      {},
     );
     expect(response.status).toBe(400);
     expect(await codeOf(response)).toBe('INVALID_INPUT');
@@ -387,7 +388,7 @@ describe('the task store object', () => {
       result: { ok: true, value: { rows: 3, organization: 'org_acme' } },
     });
     // The input and the claims stayed in memory: the store keeps the task alone.
-    expect(JSON.stringify([...storage.data.values()])).not.toMatch(/json|entitlements/);
+    expect(JSON.stringify([...storage.data.values()])).not.toMatch(/json|entitlements/v);
     // A settled task wakes once more, to be deleted when it expires.
     expect(storage.alarm).toBe(task.createdAt + task.ttlMs);
     await alarm();
@@ -423,7 +424,7 @@ describe('the task store object', () => {
       'nube.outcome': 'success',
     });
     expect(printed).toHaveBeenCalledExactlyOnceWith(
-      expect.stringMatching(/^task exportNotes {2}ok {2}\d+ ms$/)
+      expect.stringMatching(/^task exportNotes {2}ok {2}\d+ ms$/v),
     );
   });
 
@@ -478,8 +479,8 @@ describe('the task store object', () => {
     expect(reasons).toEqual(['credential', 'credential', 'credential']);
     expect(printed.mock.calls.flat()).toEqual(
       [1, 2, 3].map(() =>
-        expect.stringMatching(/^task exportNotes {2}403 FORBIDDEN \(credential\) {2}\d+ ms$/)
-      )
+        expect.stringMatching(/^task exportNotes {2}403 FORBIDDEN \(credential\) {2}\d+ ms$/v),
+      ),
     );
   });
 

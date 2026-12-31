@@ -76,14 +76,14 @@ describe('prepareProject modules', () => {
       "import { defineHandler } from '@arbol-ai/nube';\nexport default defineHandler(async () => ({}), {});\n";
     const root = project({ 'routes/v1/notes/index.get.ts': before });
     expect(() => prepareProject(root, 'production', options())).toThrow(
-      'routes/v1/notes/index.get.ts writes its handler before its contract. The handler is a field of the contract'
+      'routes/v1/notes/index.get.ts writes its handler before its contract. The handler is a field of the contract',
     );
   });
 
   it('says the line and the column of a syntax error', () => {
     const root = project({ 'routes/v1/notes/index.get.ts': '// Lists the notes.\nconst é = ;\n' });
     expect(() => prepareProject(root, 'production', options())).toThrow(
-      'routes/v1/notes/index.get.ts:2:11: Unexpected token'
+      'routes/v1/notes/index.get.ts:2:11: Unexpected token',
     );
   });
 
@@ -122,7 +122,7 @@ describe('prepareProject modules', () => {
     expect(modules(root)).toMatchSnapshot();
     expect([...generated].filter(([file, text]) => readFileSync(file, 'utf-8') !== text)).toEqual([]);
     const shown = JSON.parse(
-      JSON.stringify({ ...prepared, files: prepared.files.length }).replaceAll(root, '<root>')
+      JSON.stringify({ ...prepared, files: prepared.files.length }).replaceAll(root, '<root>'),
     );
     expect(shown).toMatchSnapshot();
   });

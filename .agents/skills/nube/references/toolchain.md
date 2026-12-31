@@ -86,7 +86,7 @@ workflow commands, package consumers, documentation and scheduled jobs for its c
 ## Install the staged-file hook
 
 1. In the Vite configuration, set `staged: { '*': ['bun lint --fix', 'bun fmt'] }`.
-   Keep the project's `bunfig.toml` and the local export of the Nube lint policy.
+   Keep the project's `bunfig.toml`, which holds the format and the lint rules.
 2. Use the [packaged hook](../hooks/pre-commit) as the executable `.vite-hooks/pre-commit`.
    New projects already receive this file. For an existing project, review its hooks
    first. If no existing hook owns the path, copy the file and set its executable bit.

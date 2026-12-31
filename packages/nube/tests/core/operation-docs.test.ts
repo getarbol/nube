@@ -1,6 +1,6 @@
 /**
- * What the pages an agent reads say of who may call an operation, beside its scopes: in words, wherever the scopes are
- * listed, and only when its contract states `credentials` or `actorKinds`.
+ * What the pages an agent reads say of who may call an operation, beside its scopes: in words, wherever the
+ * scopes are listed, and only when its contract states `credentials` or `actorKinds`.
  */
 import { describe, expect, it } from 'bun:test';
 
@@ -61,7 +61,7 @@ describe('who may call, in the pages an agent reads', () => {
   ])('says of %j that only %s may call', (patch, who) => {
     const pages = pagesOf(patch);
     expect(pages['/operations/connectAccount.md']).toContain(
-      `Permissions required\nnotes:accounts:write\n\nCaller required\nOnly ${who}. Any other is answered FORBIDDEN, whatever its scopes.\n\n## Input`
+      `Permissions required\nnotes:accounts:write\n\nCaller required\nOnly ${who}. Any other is answered FORBIDDEN, whatever its scopes.\n\n## Input`,
     );
     expect(pages['/llms.txt']).toContain(`Connect an account. Only ${who} may call it.\n`);
     expect(pages['/permissions.md']).toContain(`| connectAccount | notes:accounts:write; only ${who} |\n`);
@@ -77,7 +77,7 @@ describe('who may call, in the pages an agent reads', () => {
   it('says it of an operation that asks for no scope too', () => {
     const pages = pagesOf({ permissions: false, credentials: ['session'] });
     expect(pages['/permissions.md']).toContain(
-      "| connectAccount | Authenticated caller; only a person signed in to this service's own app |"
+      "| connectAccount | Authenticated caller; only a person signed in to this service's own app |",
     );
   });
 });

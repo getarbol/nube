@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from 'bun:test';
 
 /**
- * The Worker's bundle says that its application is checked, so it starts without checking it again. Only a build says
- * so, and only of the Worker: `vp dev` and the browser's code keep every check they have.
+ * The Worker's bundle says that its application is checked, so it starts without checking it again. Only a
+ * build says so, and only of the Worker: `vp dev` and the browser's code keep every check they have.
  */
 import { build as bundle } from 'vite';
-import type { Plugin, Rollup } from 'vite';
+import type { Plugin, Rolldown } from 'vite';
 
 import { nubePlugins } from '../../src/config/plugins';
 
@@ -21,7 +21,7 @@ const environment = async (name: string, command: 'build' | 'serve', build: obje
   const configure = plugin?.configEnvironment as unknown as (
     name: string,
     config: object,
-    context: { command: string }
+    context: { command: string },
   ) => { define?: object; build?: { minify?: unknown } } | undefined;
   return configure(name, { build }, { command });
 };
@@ -43,7 +43,7 @@ it('leaves out of the bundle of a built Worker what only refuses a declaration',
       ssr: { noExternal: true },
       build: { write: false, minify: true, ssr: 'src/index.ts' },
     });
-    const { output: files } = output as Rollup.RollupOutput;
+    const { output: files } = output as Rolldown.RolldownOutput;
     return files.map((file) => (file.type === 'chunk' ? file.code : '')).join('\n');
   };
   const [built, served] = await Promise.all([bundled('build'), bundled('serve')]);

@@ -1,13 +1,14 @@
 # Lint a change while an agent works
 
-Run `bun lint` in the Worker directory. The generated project loads the Nube lint preset, which adds rules for what only the source shows. Each message says what to write instead.
-An error sets a non-zero exit code; warnings call for judgment and leave it at zero.
+Run `bun lint` in the Worker directory. The project's `bunfig.toml` holds its rules, Bun's and Nube's, and each message says what to write instead.
+Every rule is an error, and an error sets a non-zero exit code.
 
 The `nube/*` rules report an `errors.X()` that is not thrown (`throw-error`, error), an answer of `access` that
 nothing awaits (`await-access`, error), a query of a table with an `organizationId` column that never filters on it (`tenant-filter`, error), a tenant
 predicate that reads `input.organizationId` instead of `auth.organizationId` (`tenant-input`,
-warning) and the description `nube gen` writes, left in place (`no-generated-description`,
-warning). The tenant rules read Drizzle's fluent and relational queries; a join, raw SQL, a wrapper
+error) and the description `nube gen` writes, left in place (`no-generated-description`,
+error). `no-legacy-syntax`, `no-legacy-api` and `no-unknown-cast` report what newer JavaScript replaced, and a type forced
+through `unknown`. The tenant rules read Drizzle's fluent and relational queries; a join, raw SQL, a wrapper
 or a dynamic table needs a person. The
 [lint guide](https://github.com/getarbol/nube/blob/main/docs/guides/lint-and-format.md#the-guardrails)
 lists every guardrail, how the tenant tables are found (`settings: { nube: { tenantTables } }`)

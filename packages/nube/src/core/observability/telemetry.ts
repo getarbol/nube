@@ -1,6 +1,6 @@
 /**
- * Telemetry on Cloudflare's own observability: `nube.*` lines for Workers Logs, errors for Workers Issues, and traces.
- * The Worker's `observability` settings decide what is kept.
+ * Telemetry on Cloudflare's own observability: `nube.*` lines for Workers Logs, errors for Workers Issues,
+ * and traces. The Worker's `observability` settings decide what is kept.
  */
 import { nowMs } from '../internal/clock';
 import { isRequestId } from '../internal/identifiers';
@@ -8,14 +8,18 @@ import { describeError, reportableError } from './diagnostics';
 
 /** Where background work goes: the runtime's `waitUntil`, such as a Worker's ExecutionContext. */
 export interface BackgroundContext {
-  /** Keeps `promise` running after the response, as a Worker's `ctx.waitUntil` does. Best effort: never durable. */
+  /**
+   * Keeps `promise` running after the response, as a Worker's `ctx.waitUntil` does. Best effort: never
+   * durable.
+   */
   waitUntil: (promise: Promise<unknown>) => void;
 }
 /** Where the trace id of Nube's log lines comes from. */
 export interface TelemetryConfig {
   /**
-   * Returns the trace id of the active span. `createWorker` sets it to the span Workers traces, so a project never
-   * sets it; a runtime of its own reads its active span, never a request header, and never generates one.
+   * Returns the trace id of the active span. `createWorker` sets it to the span Workers traces, so a project
+   * never sets it; a runtime of its own reads its active span, never a request header, and never generates
+   * one.
    */
   traceId?: () => string | null;
 }
@@ -47,7 +51,10 @@ export interface NativeRuntime {
   development: boolean;
 }
 
-/** The isolate's runtime, or none, as in a test or another host. An isolate serves one Worker, so it is said once. */
+/**
+ * The isolate's runtime, or none, as in a test or another host. An isolate serves one Worker, so it is said
+ * once.
+ */
 let current: NativeRuntime | undefined;
 
 /** Observes through this runtime from now on; undefined observes nothing. */
@@ -77,8 +84,8 @@ export const elapsedMicros = (started: number, until = performance.now()): numbe
   Math.max(0, Math.round((until - started) * 1000));
 
 /**
- * Writes one structured line, which Workers Logs indexes field by field: `event = "nube.unexpected"`. It is a warning,
- * since an error line would open an issue for each request. Never throws.
+ * Writes one structured line, which Workers Logs indexes field by field: `event = "nube.unexpected"`. It is a
+ * warning, since an error line would open an issue for each request. Never throws.
  */
 export const logEvent = (event: string, fields: LogFields = {}): void => {
   try {
@@ -89,8 +96,8 @@ export const logEvent = (event: string, fields: LogFields = {}): void => {
 };
 
 /**
- * Under `vp dev`, one line for what just finished: `POST /api/v1/notes  ok  12 ms`, `cron sweep  failed  3 ms`. It
- * writes nothing anywhere else, where Workers Logs keeps a line for each invocation of its own.
+ * Under `vp dev`, one line for what just finished: `POST /api/v1/notes ok 12 ms`, `cron sweep failed 3 ms`.
+ * It writes nothing anywhere else, where Workers Logs keeps a line for each invocation of its own.
  */
 export const showFinished = (name: string, outcome: string, startedAt: number): void => {
   if (inDevelopment()) {
@@ -100,8 +107,8 @@ export const showFinished = (name: string, outcome: string, startedAt: number): 
 };
 
 /**
- * Logs a failure the call survives or answers: the error, which Workers Issues groups, then the line with its fields.
- * Anywhere but `vp dev`, a message that may hold data is withheld.
+ * Logs a failure the call survives or answers: the error, which Workers Issues groups, then the line with its
+ * fields. Anywhere but `vp dev`, a message that may hold data is withheld.
  */
 export const logFailure = (event: string, fields: LogFields = {}, error?: unknown): void => {
   try {
@@ -124,7 +131,7 @@ export const logFailure = (event: string, fields: LogFields = {}, error?: unknow
 export const activeTraceId = (config?: TelemetryConfig): string | null => {
   try {
     const id = config?.traceId?.();
-    if (!id || !/^[0-9a-f]{32}$/.test(id) || /^0+$/.test(id)) {
+    if (!id || !/^[0-9a-f]{32}$/v.test(id) || /^0+$/v.test(id)) {
       return null;
     }
     return id;
@@ -137,7 +144,7 @@ export const activeTraceId = (config?: TelemetryConfig): string | null => {
 export const switchedOn = <E>(
   enabled: boolean | ((env: E) => boolean) | undefined,
   env: E,
-  failedEvent: string
+  failedEvent: string,
 ) => {
   if (typeof enabled !== 'function') {
     return enabled !== false;
@@ -150,15 +157,18 @@ export const switchedOn = <E>(
   }
 };
 
-/** Logs an unexpected error with what is known of the call it broke: its `surface`, its request's id, its operation. */
+/**
+ * Logs an unexpected error with what is known of the call it broke: its `surface`, its request's id, its
+ * operation.
+ */
 export const logUnexpected = (error: unknown, call: LogFields & { surface: string }): void => {
   const thrown = error ?? new Error('Nothing was thrown.');
   logFailure('nube.unexpected', { ...call, ...describeError(error) }, thrown);
 };
 
 /**
- * Logs an unexpected error, `nube.unexpected`: the error with its stack, which opens or joins an issue in Workers
- * Issues, and a line with its surface, the request's id and the error's safe description.
+ * Logs an unexpected error, `nube.unexpected`: the error with its stack, which opens or joins an issue in
+ * Workers Issues, and a line with its surface, the request's id and the error's safe description.
  */
 export const reportUnexpected = (
   /** What was caught. Its message is withheld, since it may quote data. */
@@ -166,14 +176,14 @@ export const reportUnexpected = (
   /** Where it happened, a constant name such as `laboratory-sync`. */
   surface = 'application',
   /** The call it belongs to, `principal.requestId` in a handler. */
-  requestId?: string
+  requestId?: string,
 ): void => {
   logUnexpected(error, { surface, requestId });
 };
 
 /**
- * Describes an error an event handler threw. The platform records the error itself when it is thrown on, so an error
- * line here would count it twice.
+ * Describes an error an event handler threw. The platform records the error itself when it is thrown on, so
+ * an error line here would count it twice.
  */
 export const reportThrown = (error: unknown, surface: string): void => {
   if (inDevelopment()) {
@@ -184,8 +194,8 @@ export const reportThrown = (error: unknown, surface: string): void => {
 };
 
 /**
- * Logs a request refused before any operation ran, `nube.admission.rejected`, with why. Never a path, a header or a
- * body.
+ * Logs a request refused before any operation ran, `nube.admission.rejected`, with why. Never a path, a
+ * header or a body.
  */
 export const logAdmission = (
   manifest: { name: string; telemetry?: TelemetryConfig },
@@ -196,7 +206,7 @@ export const logAdmission = (
     started: number;
     errorCode: string;
     reason?: string | undefined;
-  }
+  },
 ): void => {
   if (inDevelopment()) {
     return;
@@ -216,13 +226,13 @@ export const logAdmission = (
 
 /** Whether a W3C `traceparent` header of version 00 parses: not malformed, and neither id all zeros. */
 const validTraceParent = (header: string | undefined): boolean => {
-  const match = header && /^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/.exec(header);
-  return Boolean(match?.[1] && match[2] && !/^0+$/.test(match[1]) && !/^0+$/.test(match[2]));
+  const match = header && /^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/v.exec(header);
+  return Boolean(match?.[1] && match[2] && !/^0+$/v.test(match[1]) && !/^0+$/v.test(match[2]));
 };
 
 /**
- * What durable work keeps with its data to tie each later attempt to the request that started it. No principal, token,
- * argument or customer id belongs in it.
+ * What durable work keeps with its data to tie each later attempt to the request that started it. No
+ * principal, token, argument or customer id belongs in it.
  */
 export interface DurableCorrelation {
   /** The id of the request that started the work: a UUID or a Cloudflare ray id. */
@@ -241,7 +251,7 @@ export const durableCorrelation = (
   /** The call that starts the work, `principal.requestId` in a handler. */
   requestId: string,
   /** Its `traceparent`, which ties the later trace to this one. */
-  originTraceParent?: string
+  originTraceParent?: string,
 ): DurableCorrelation => {
   if (!isRequestId(requestId)) {
     throw new TypeError('Invalid correlation id');

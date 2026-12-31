@@ -28,10 +28,11 @@ Name a helper by what it returns or decides, so a reader never opens it to find 
 | Projects public fields            | `presentNote(row)`                    | `formatNote`, `mapNote`, `toDto`       |
 
 `bun lint` refuses a declared name made only of such words (`nube/no-generic-name`).
-Never use a verb that fits every function: `read`, `load`, `fetch`, `handle`, `process`, `manage`,
-`do`, `run` or `execute` on their own, and never a noun such as `data`, `info`, `item`, `object` or
-`result` as the whole name. A filename such as `lib/notes/visibility.ts` already supplies context:
-avoid both `processData` and `processOrganizationNoteVisibilityDataForCurrentUser`. Keep `id`
+Never use a verb that fits every function: `get`, `set`, `read`, `load`, `fetch`, `check`, `handle`,
+`process`, `manage`, `do`, `run`, `execute` or `perform` on their own, and never a noun such as `data`,
+`info`, `item`, `object` or `result` as the whole name. Only what stands in for the platform's `fetch` is
+called `fetch`. A filename such as `lib/notes/visibility.ts` already supplies context: avoid both
+`processData` and `processOrganizationNoteVisibilityDataForCurrentUser`. Keep `id`
 local to an unambiguous object. Use `noteId` across a boundary with several IDs.
 
 In a database module, each function says which rows it touches and what it answers:
@@ -92,10 +93,49 @@ const isSlotHeld = (bookings: Booking[], slot: Slot) => bookings.some((booking) 
 - Name a step when the name tells the reader something the call does not: `note`, `page`, `delay`, `response`; never
   `result`, `data`, `value`, `res` or `tmp`, and never only to return it on the next line.
 - Refuse where the reason is known, `if (!note) { throw errors.NOTE_NOT_FOUND(); }`, then answer.
-- Classes are for what Cloudflare constructs: Durable Objects, Workflows and entrypoints. `function` stays for a
-  generator, an overload or a function that reads `this`.
+- Classes are for what Cloudflare constructs: Durable Objects, Workflows and entrypoints.
+- Only a generator is written with `function`: `const pages = async function* () { … }`. What reads `this` is a method,
+  and what has overloads is a `const` with a type.
 - Do not write a type a schema or a definition already gives. A route infers its input and output, and
   `ScopeName`, `FeatureName` and `ResourceName` from `@arbol-ai/nube` are the names a project defined.
+
+## Write for the runtime you deploy to
+
+Workers run the V8 of current Chrome, and Nube compiles to ES2026, so this syntax reaches production as you wrote it.
+Bun has the same functions, so tests run them too. `bun lint` refuses most of the right column:
+
+| Write | Instead of |
+| --- | --- |
+| `Temporal.Now.instant()`, `Temporal.PlainDate.from(day)` | `new Date()`, `Date.now()` |
+| `Object.groupBy(notes, ({ status }) => status)`, `Map.groupBy` | A `reduce` that fills an object |
+| `notes.toSorted(byDate)`, `toReversed()`, `with(index, note)` | `[...notes].sort(byDate)`, or changing the list |
+| `asked.intersection(granted)`, `union`, `difference` | A `filter` with `has` |
+| `rows.values().filter(isOpen).take(10).toArray()` | Building the whole list to keep ten |
+| `pages.getOrInsertComputed(key, createPage)` | `has`, then `set`, then `get` |
+| `await using lock = await takeLock()` | A `finally` that only closes |
+| `AbortSignal.timeout(5000)`, `AbortSignal.any([…])` | An `AbortController` with `setTimeout` |
+| `Promise.withResolvers()` | A `resolve` taken out of `new Promise` |
+| `bytes.toBase64()`, `Uint8Array.fromBase64(text)` | `btoa(String.fromCharCode(…))` |
+| `RegExp.escape(name)` | Escaping by hand |
+| `/^[a-z]+$/v` | An expression without a flag, or with `u` |
+| `for (const [key, value] of Object.entries(note))` | `for (const key in note)` |
+| `#notes` | `private notes` |
+| A union, `'open' \| 'done'`, or an object `as const` | `enum` |
+| `use(NotesContext)`, and `ref` as a prop | `useContext`, `forwardRef` |
+| `new Date(instant.epochMilliseconds)`, for a library that asks for it | A `Date` anywhere else |
+| `structuredClone(note)` | `JSON.parse(JSON.stringify(note))` |
+
+A browser is another runtime: Vite rewrites syntax for older ones and adds no function they lack. `Date` is allowed in `app/`
+for that reason.
+
+## Let the types find the mistake
+
+- Await a promise, return it or give it to `ctx.waitUntil`. One that nobody waits for is cut off when the response leaves.
+- Handle every case of a union in a `switch`, without `default`, so a new case is an error where it is missing.
+- Check what comes from outside with a schema. `as unknown as Note` checks nothing, and `JSON.parse(text)`
+  answers `any`, which spreads until a schema reads it.
+- Correct the code, not the report: never turn off a rule, loosen `tsconfig.json` or skip a test to pass. When a rule is
+  wrong for one line, disable it on that line and say why.
 
 ## Read in execution order
 

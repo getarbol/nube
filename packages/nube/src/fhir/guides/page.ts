@@ -20,7 +20,7 @@ export const referencesIn = (said: unknown): string[] => {
   }
   return isObject(said)
     ? Object.entries(said).flatMap(([name, held]) =>
-        name === 'reference' && typeof held === 'string' ? [held] : referencesIn(held)
+        name === 'reference' && typeof held === 'string' ? [held] : referencesIn(held),
       )
     : [];
 };

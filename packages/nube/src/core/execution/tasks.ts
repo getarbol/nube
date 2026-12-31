@@ -1,6 +1,6 @@
 /**
- * Tasks: a call that outlasts a short wait answers a task, as MCP Tasks and `Prefer: respond-async` (RFC 7240) define
- * it, and the `NUBE_TASKS` Durable Object goes on. A task runs once at most.
+ * Tasks: a call that outlasts a short wait answers a task, as MCP Tasks and `Prefer: respond-async` (RFC 7240)
+ * define it, and the `NUBE_TASKS` Durable Object goes on. A task runs once at most.
  */
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { Type as t } from 'typebox';
@@ -99,8 +99,8 @@ export interface TaskAccess {
   /** Starts the operation in the task store and answers its task once it settles or after a short wait. */
   start: (operation: string, input: unknown) => Promise<TaskState>;
   /**
-   * The caller's task, or undefined for one it did not start, one whose operation its credential does not admit, an
-   * unknown one or an expired one.
+   * The caller's task, or undefined for one it did not start, one whose operation its credential does not
+   * admit, an unknown one or an expired one.
    */
   get: (taskId: string) => Promise<TaskState | undefined>;
   /** Cancels a task the caller started that has not started running; one that has runs to its end. */
@@ -132,8 +132,8 @@ const taskTtl = (operation: Pick<OperationShape, 'task'> | undefined): number =>
 const SETTLE_WAIT_MS = 25_000;
 
 /**
- * The caller's tasks in `NUBE_TASKS`, or undefined without that binding: a call then runs as usual. Each task has an
- * object of its own.
+ * The caller's tasks in `NUBE_TASKS`, or undefined without that binding: a call then runs as usual. Each task
+ * has an object of its own.
  */
 export const taskAccess = (application: TaskApplication, caller: TaskCaller): TaskAccess | undefined => {
   const binding = (
@@ -150,7 +150,10 @@ export const taskAccess = (application: TaskApplication, caller: TaskCaller): Ta
   /** Whether the id is one this application issues: its namespace, a dot and a UUID. */
   const issued = (taskId: string) =>
     taskId.startsWith(prefix) && Value.Check(Uuid, taskId.slice(prefix.length));
-  /** The task, unless the caller's token does not grant the operation whose result it holds, or is no credential of it. */
+  /**
+   * The task, unless the caller's token does not grant the operation whose result it holds, or is no
+   * credential of it.
+   */
   const readable = (task: TaskRecord | undefined) => {
     const operation = task && application.operations[task.operation];
     const granted = !authority || (operation && operationMatchesScopes(operation, authority.scopes));
@@ -180,7 +183,7 @@ export const taskAccess = (application: TaskApplication, caller: TaskCaller): Ta
           ttlMs: taskTtl(application.operations[operation]),
         },
         { input, claims },
-        TASK_WAIT_MS
+        TASK_WAIT_MS,
       );
       return started;
     },
@@ -203,7 +206,7 @@ export const Task = named(
       taskId: t.String({ description: 'The id to read or cancel the task by.' }),
       status: t.Union(
         [t.Literal('working'), t.Literal('completed'), t.Literal('failed'), t.Literal('cancelled')],
-        { description: 'Where the task is. Only `working` changes.' }
+        { description: 'Where the task is. Only `working` changes.' },
       ),
       createdAt: t.With(Timestamp, { description: 'When the call started it.' }),
       lastUpdatedAt: t.With(Timestamp, { description: 'When its status last changed.' }),
@@ -218,8 +221,8 @@ export const Task = named(
       $id: 'OperationTask',
       additionalProperties: false,
       description: 'A call that goes on after it was answered.',
-    }
-  )
+    },
+  ),
 );
 /** A task as REST answers it. */
 export const taskView = (task: TaskState): Static<typeof Task> => {
@@ -238,8 +241,8 @@ export const taskView = (task: TaskState): Static<typeof Task> => {
 };
 
 /**
- * `getOperationTask` reads a task the caller started, and `cancelOperationTask` cancels one that has not started.
- * Someone else's task and an unknown one are both `INVALID_INPUT` at `/taskId`.
+ * `getOperationTask` reads a task the caller started, and `cancelOperationTask` cancels one that has not
+ * started. Someone else's task and an unknown one are both `INVALID_INPUT` at `/taskId`.
  */
 const taskOperations = (scope: readonly [string, ...string[]], application: TaskApplication) => {
   const answer =
@@ -269,7 +272,7 @@ const taskOperations = (scope: readonly [string, ...string[]], application: Task
           description: 'The id of a task you started.',
         }),
       },
-      { additionalProperties: false }
+      { additionalProperties: false },
     ),
     output: Task,
     // The handler reads the store as the verified caller, without the application's own context.
@@ -296,7 +299,10 @@ const taskOperations = (scope: readonly [string, ...string[]], application: Task
     },
   };
 };
-/** The operations `.build()` adds once an operation declares `task`: `getOperationTask` and `cancelOperationTask`. */
+/**
+ * The operations `.build()` adds once an operation declares `task`: `getOperationTask` and
+ * `cancelOperationTask`.
+ */
 export type TaskOperations = ReturnType<typeof taskOperations>;
 /** An application's operations, with the task operations when one of them declares `task`. */
 export type WithTaskOperations<Ops> = true extends {
@@ -308,17 +314,17 @@ export type WithTaskOperations<Ops> = true extends {
 /** The application's operations and, when one of them declares `task`, the task operations. */
 export const withTaskOperations = <Ops extends Record<string, OperationShape>>(
   operations: Ops,
-  namespace: string
+  namespace: string,
 ): WithTaskOperations<Ops> => {
   const [first, ...rest] = new Set(
-    Object.values(operations).flatMap((op) => (op.task ? operationScopes(op) : []))
+    Object.values(operations).flatMap((op) => (op.task ? operationScopes(op) : [])),
   );
   if (first === undefined) {
     return operations as WithTaskOperations<Ops>;
   }
   const withTasks = composeOperations(
     operations,
-    taskOperations([first, ...rest], { namespace, operations })
+    taskOperations([first, ...rest], { namespace, operations }),
   ) as WithTaskOperations<Ops>;
   return withTasks;
 };
@@ -329,7 +335,10 @@ const TASK_POLL_MS = 2000;
 /** The Tasks extension's id, which a client declares on each request and a server among its capabilities. */
 export const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks';
 
-/** A task as an MCP client reads it, a JSON-RPC result. A failed operation completes the task with a tool error. */
+/**
+ * A task as an MCP client reads it, a JSON-RPC result. A failed operation completes the task with a tool
+ * error.
+ */
 export type McpTask = {
   /** What `tasks/get` and `tasks/cancel` name it by. */
   taskId: string;

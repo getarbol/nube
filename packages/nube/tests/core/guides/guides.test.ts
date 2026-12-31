@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 
-/** One record, written as Colombia, the United States and any other country ask for it. Everything is invented. */
+/**
+ * One record, written as Colombia, the United States and any other country ask for it. Everything is
+ * invented.
+ */
 import { Value } from 'typebox/value';
 
 import { Bundle, Icd11, Patient, payerReference, readResource, referenceTo } from '../../../src/fhir';
@@ -370,7 +373,7 @@ describe('a document as a guide asks for it', () => {
         'PatientRDA',
         'PractitionerRDA',
         'DocumentReferenceEPIRDA',
-      ])
+      ]),
     );
     expect(epicrisis.resourceType).toBe('DocumentReference');
     expect(payerReference({ country: 'CO', name: 'EPS Ejemplo' }).display).toBe('EPS Ejemplo');

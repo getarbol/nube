@@ -6,6 +6,7 @@ import { act, StrictMode } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { unheard } from '../../src/core/internal/wait';
 import { defineSession } from '../../src/react';
 import type { DefinedSession, SessionProvider, SessionToken } from '../../src/react';
 import { stubTabs } from './tabs';
@@ -36,8 +37,8 @@ const show = async ({ Authenticated }: DefinedSession, page: ReactNode = 'The no
     rendered.render(
       <StrictMode>
         <Authenticated>{page}</Authenticated>
-      </StrictMode>
-    )
+      </StrictMode>,
+    ),
   );
 };
 /** What a person reads: nothing while the page is hidden. */
@@ -47,7 +48,7 @@ const address = () => location.pathname + location.search + location.hash;
 
 const reload = vi.fn<() => void>();
 const logged = vi.spyOn(console, 'error');
-const listen = vi.spyOn(window, 'addEventListener');
+const listen = vi.spyOn(globalThis, 'addEventListener');
 /** The other tabs of the app. */
 let tabs: ReturnType<typeof stubTabs>;
 
@@ -62,7 +63,7 @@ afterEach(async () => {
   await settle(root.unmount);
   // A session listens for as long as its page lives, which here is one test.
   for (const [type, listener, options] of listen.mock.calls) {
-    window.removeEventListener(type, listener, options);
+    globalThis.removeEventListener(type, listener, options);
   }
   document.documentElement.style.display = '';
   document.body.replaceChildren();
@@ -126,7 +127,7 @@ describe('whom the app is shown to', () => {
     const provider = fakeProvider(null);
     provider.start.mockRejectedValue(new Error('access_denied'));
     await show(defineSession({ provider: () => provider }));
-    expect(readPage()).toMatch(/^We could not sign you in.*Try again$/);
+    expect(readPage()).toMatch(/^We could not sign you in.*Try again$/v);
     // The provider's answer is good once, so neither a reload nor the button sends it again.
     expect(address()).toBe('/');
     expect(provider.signIn).not.toHaveBeenCalled();
@@ -207,7 +208,7 @@ describe('whom the app is shown to', () => {
     const Page = () => useSession().userId;
     const outside = createRoot(document.createElement('div'), { onUncaughtError: () => {} });
     expect(() => act(() => outside.render(<Page />))).toThrow(
-      'useSession is for what is inside Authenticated.'
+      'useSession is for what is inside Authenticated.',
     );
   });
 });
@@ -263,15 +264,18 @@ describe('the token of a call', () => {
 describe('a page the browser keeps for Back', () => {
   /** The browser leaves the page, and says whether it may keep it. */
   const leave = (persisted: boolean) =>
-    settle(() => window.dispatchEvent(Object.assign(new Event('pagehide'), { persisted })));
+    settle(() => globalThis.dispatchEvent(Object.assign(new Event('pagehide'), { persisted })));
   const comeBack = () =>
-    settle(() => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true })));
-  const unload = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    settle(() => globalThis.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true })));
+  const unload = () => globalThis.dispatchEvent(new Event('beforeunload', { cancelable: true }));
   const ask = vi.fn<(event: Event) => void>();
-  /** The session of an app that asks before it is left as a router does: for the capture phase, since its module made it. */
+  /**
+   * The session of an app that asks before it is left as a router does: for the capture phase, since its
+   * module made it.
+   */
   const defineAsking = (provider: SessionProvider) => {
     const session = defineSession({ provider: () => provider });
-    window.addEventListener('beforeunload', ask, { capture: true });
+    globalThis.addEventListener('beforeunload', ask, { capture: true });
     return session;
   };
 
@@ -280,19 +284,19 @@ describe('a page the browser keeps for Back', () => {
     await show(defineSession({ provider: () => provider }), <input defaultValue="Half a letter" />);
     const letter = document.querySelector('input');
     letter?.focus();
-    window.scrollTo(0, 400);
+    globalThis.scrollTo(0, 400);
 
     await leave(true);
     expect(readPage()).toBeNull();
     // What a browser does to a hidden page.
     letter?.blur();
-    window.scrollTo(0, 0);
+    globalThis.scrollTo(0, 0);
 
     await comeBack();
     expect(provider.getToken).toHaveBeenLastCalledWith({ forceRefresh: true });
     expect(readPage()).toBe('');
     expect(document.activeElement).toBe(letter);
-    expect(window.scrollY).toBe(400);
+    expect(globalThis.scrollY).toBe(400);
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -362,7 +366,7 @@ describe('a page the browser keeps for Back', () => {
       const Page = () => {
         const { signOut: leaveForGood } = session.useSession();
         return (
-          <button type="button" onClick={() => leaveForGood().catch(() => {})}>
+          <button type="button" onClick={() => unheard(leaveForGood())}>
             Sign out
           </button>
         );
@@ -464,7 +468,7 @@ describe('another tab of the app', () => {
     const provider = fakeProvider(ANA);
     await show(defineSession({ provider: () => provider }));
     const goes = (type: string) =>
-      settle(() => window.dispatchEvent(Object.assign(new Event(type), { persisted: true })));
+      settle(() => globalThis.dispatchEvent(Object.assign(new Event(type), { persisted: true })));
     await goes('pagehide');
     await say(OF_LUIS);
     expect(provider.getToken).toHaveBeenCalledOnce();

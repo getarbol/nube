@@ -1,9 +1,10 @@
-/**
- * Schema validation: the decoder of an operation's input, the guard that admits only bounded plain JSON, and the
- * reader of untrusted data such as a stored record or a provider's or a model's answer.
- */
 import type { TSchema } from 'typebox';
 
+/**
+ * Schema validation: the decoder of an operation's input, the guard that admits only bounded plain JSON, and
+ * the reader of untrusted data such as a stored record or a provider's or a model's answer.
+ */
+import { isPlain } from '../internal/checks';
 import { SchemaValidationError } from './input';
 import { decodeIssues, jsonPointer } from './issues';
 import type { StaticDecode } from './json-schema';
@@ -11,7 +12,8 @@ import { admitsValue, DecodeUnsafe, fillDefaults, hasCodec, Value, withoutUnknow
 
 /**
  * Whether a value is a bounded plain JSON tree, which TypeBox's traversals expect and every transport admits:
- * no cycles, class instances, functions, non-finite numbers, nesting beyond 100 levels or own `__proto__` key.
+ * no cycles, class instances, functions, non-finite numbers, nesting beyond 100 levels or own `__proto__`
+ * key.
  */
 const boundedInput = (value: unknown, depth = 0, parents = new Set<object>()): boolean => {
   if (depth > 100) {
@@ -26,11 +28,7 @@ const boundedInput = (value: unknown, depth = 0, parents = new Set<object>()): b
   if (typeof value !== 'object' || parents.has(value)) {
     return false;
   }
-  if (
-    !Array.isArray(value) &&
-    Object.getPrototypeOf(value) !== Object.prototype &&
-    Object.getPrototypeOf(value) !== null
-  ) {
+  if (!Array.isArray(value) && !isPlain(value)) {
     return false;
   }
   // JSON.parse keeps "__proto__" as an own key, and copying it by assignment would make it the copy's
@@ -45,13 +43,13 @@ const boundedInput = (value: unknown, depth = 0, parents = new Set<object>()): b
 };
 
 /**
- * Decodes input: a bounded JSON tree, its defaults, its rules and its codecs. Throws a `SchemaValidationError` when
- * refused, and what a codec of the owner throws.
+ * Decodes input: a bounded JSON tree, its defaults, its rules and its codecs. Throws a
+ * `SchemaValidationError` when refused, and what a codec of the owner throws.
  */
 const admitSchema = <Schema extends TSchema>(
   schema: Schema,
   input: unknown,
-  dropUnknown = false
+  dropUnknown = false,
 ): { value: StaticDecode<Schema>; checked: unknown } => {
   if (!boundedInput(input)) {
     throw new SchemaValidationError([
@@ -92,8 +90,8 @@ export const decodeInput = <Schema extends TSchema>(schema: Schema, input: unkno
 };
 
 /**
- * `decodeInput`, also answering, for an admitted input, `checked`: the plain JSON its schema checked before any
- * codec ran, the one shape the schema's own keywords describe.
+ * `decodeInput`, also answering, for an admitted input, `checked`: the plain JSON its schema checked before
+ * any codec ran, the one shape the schema's own keywords describe.
  */
 export const admitInput = <Schema extends TSchema>(schema: Schema, input: unknown) => {
   let admitted: { value: StaticDecode<Schema>; checked: unknown };
@@ -142,14 +140,14 @@ export type Checked<S extends TSchema> =
     };
 
 /**
- * Reads what you did not write, such as a stored record or a provider's answer: drops unknown keys, applies defaults
- * and runs codecs.
+ * Reads what you did not write, such as a stored record or a provider's answer: drops unknown keys, applies
+ * defaults and runs codecs.
  */
 export const checkSchema = <S extends TSchema>(
   /** What it should be. */
   schema: S,
   /** What came, of any type. */
-  input: unknown
+  input: unknown,
 ): Checked<S> => {
   try {
     const { value } = admitSchema(schema, input, true);
@@ -169,7 +167,7 @@ export const readSchema = <S extends TSchema>(
   /** What it should be. */
   schema: S,
   /** What came, of any type. */
-  input: unknown
+  input: unknown,
 ): StaticDecode<S> => {
   const checked = checkSchema(schema, input);
   if (!checked.success) {

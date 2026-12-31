@@ -37,7 +37,7 @@ describe('createFetch', () => {
     expect(await payer('/claims', { answer: Claims })).toEqual({ claims: [{ id: 'claim_1' }] });
     expect(fetcher.fetch).toHaveBeenCalledWith(
       'https://payer.example.test/api/v1/claims',
-      expect.objectContaining({ method: 'GET', redirect: 'manual' })
+      expect.objectContaining({ method: 'GET', redirect: 'manual' }),
     );
     expect(send).not.toHaveBeenCalled();
   });
@@ -64,8 +64,8 @@ describe('createFetch', () => {
       '/claims/..?full=1',
       '/claims/.#lines',
       '/claims/%2E%2e?full=1',
-      '/claims/..\\admin',
-      '/..\\admin',
+      String.raw`/claims/..\admin`,
+      String.raw`/..\admin`,
     ];
     for (const path of [...leaves, ...endsEarly]) {
       await expect(acme(path), path).rejects.toThrow(TypeError);
@@ -94,7 +94,7 @@ describe('createFetch', () => {
   it('says how a call failed, and answers a standard error that names nobody', async () => {
     const refusal = Response.json(
       { detail: { code: 'quota' } },
-      { status: 429, headers: { 'retry-after': '7' } }
+      { status: 429, headers: { 'retry-after': '7' } },
     );
     send.mockResolvedValueOnce(refusal);
     expect(await failureOf(acme('/claims', { answer: Claims }))).toMatchObject({
@@ -127,7 +127,7 @@ describe('createFetch', () => {
           { id: 'ana', note: 'x' },
           { id: 7, note: 'x' },
         ],
-      })
+      }),
     );
     expect(await failureOf(acme('/claims', { answer: Claims }))).toMatchObject({
       code: 'UPSTREAM_UNAVAILABLE',

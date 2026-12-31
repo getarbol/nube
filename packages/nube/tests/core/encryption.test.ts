@@ -16,15 +16,17 @@ describe('encrypt and decrypt', () => {
     ]);
     expect(await decrypt(first, { key: KEY, owner })).toBe(TOKEN);
     expect(second).not.toBe(first);
-    const parts = first.split('.').map((part) => atob(part.replaceAll('-', '+').replaceAll('_', '/')));
-    expect(parts.join('\n')).not.toMatch(/token-of-a-customer|org_1/);
+    const parts = first
+      .split('.')
+      .map((part) => new TextDecoder().decode(Uint8Array.fromBase64(part, { alphabet: 'base64url' })));
+    expect(parts.join('\n')).not.toMatch(/token-of-a-customer|org_1/v);
     expect(JSON.parse(parts[0] ?? '')).toEqual({ alg: 'dir', enc: 'A256GCM' });
   });
 
   it('opens for its owner alone', async () => {
     const encrypted = await encrypt(TOKEN, { key: KEY, owner });
     await expect(decrypt(encrypted, { key: KEY, owner: 'org_2' })).rejects.toThrow(
-      'No key of encryption opens this text'
+      'No key of encryption opens this text',
     );
   });
 

@@ -8,6 +8,7 @@ open the one your task names, below `.agents/skills/nube/`, before writing code.
 
 | Your task | Read |
 | --- | --- |
+| Any code: names, modern JavaScript, what lint asks | `references/code.md` |
 | A route or a tool, its names, lists and errors | `references/conventions.md`, then `references/routes.md` |
 | Where to keep data, and a binding | `docs/guides/bindings.md` |
 | Who may call, and scopes | `docs/guides/authentication-and-scopes.md` |
@@ -51,7 +52,8 @@ anything else running as it is. The file is the declaration: never add its trigg
 3. **Try it.** `vp dev` serves the route at `/api/v1/…` and the tool at `/mcp`, for the `DEVELOPMENT_TOKEN` of
    `.dev.vars` as the bearer. It prints a line for everything that runs and the
    address of the Local Explorer, with its traces and logs.
-4. **Finish.** `__RUN__ verify` runs the contract, format, lint, tests, types and build.
+4. **Finish.** `__RUN__ verify` runs the contract, format, lint, tests, types and build. Correct the code, not the report:
+   never turn off a rule, loosen `tsconfig.json` or skip a test to pass.
 
 Clean checks do not prove access. Every query filters by `auth.organizationId`, never by a field of the input. Prove it
 with a test: one organization's record, asked for with another's token, answers as if it never existed.

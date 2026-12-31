@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'bun:test';
 /**
- * Loading a project's application: as one module, the file and the line a refusal or an exception names, the names its rules
- * compare, what its errors say to people, and the rules of an input the browser takes.
+ * Loading a project's application: as one module, the file and the line a refusal or an exception names, the
+ * names its rules compare, what its errors say to people, and the rules of an input the browser takes.
  */
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,7 +37,10 @@ const project = (files: Record<string, string>) => {
 
 const SOURCE = join(import.meta.dirname, '../../src');
 
-/** A project with one route: the lines of its file before the contract, and the fields of the contract besides the usual. */
+/**
+ * A project with one route: the lines of its file before the contract, and the fields of the contract besides
+ * the usual.
+ */
 const notes = (lines = '', fields = ''): Record<string, string> => ({
   'package.json': '{"type":"module","imports":{"#lib/*":"./lib/*.ts"}}',
   '.nube/app.ts': `import { nube, standardErrors } from ${JSON.stringify(join(SOURCE, 'index.ts'))};
@@ -87,7 +90,7 @@ it('names the file whose own code throws, and keeps the original error for NUBE_
   };
   const error = await refusal(files);
   expect(error.message).toMatch(
-    /^routes\/v1\/notes\/\$noteId\.get\.ts:\d+:\d+: settings\.limit is not a function\b/
+    /^routes\/v1\/notes\/\$noteId\.get\.ts:\d+:\d+: settings\.limit is not a function\b/v,
   );
   expect(error.stack).toContain('routes/v1/notes/$noteId.get.ts:');
   expect(error.stack).not.toContain('.nube/app.ts');
@@ -109,18 +112,18 @@ it.each([
   [
     'a contract that is wrong',
     notes('', "\n  errors: ['NOTE_LOCKED'],"),
-    /^routes\/v1\/notes\/\$noteId\.get\.ts: Operation "getNote": NOTE_LOCKED/,
+    /^routes\/v1\/notes\/\$noteId\.get\.ts: Operation "getNote": NOTE_LOCKED/v,
   ],
   [
     'a module that throws',
     notes("throw new Error('No titles.');"),
-    /^routes\/v1\/notes\/\$noteId\.get\.ts:\d+:\d+: No titles\.$/,
+    /^routes\/v1\/notes\/\$noteId\.get\.ts:\d+:\d+: No titles\.$/v,
   ],
   ['a syntax error', notes('const title = ;'), `${ROUTE}:2:15: Unexpected token`],
   [
     'a JSON file that is broken',
     { ...notes("import '../../../lib/limits.json';"), 'lib/limits.json': '{ "title": }' },
-    /^lib\/limits\.json: SyntaxError: .*JSON/,
+    /^lib\/limits\.json: SyntaxError: .*JSON/v,
   ],
   ['a file that does not exist', notes("import './missing';"), `${ROUTE}:2:8: Could not resolve './missing'`],
   [
@@ -163,7 +166,7 @@ import '../../../lib/terms.md?raw';`;
   const { app, files } = await loadProject(prepared);
   expect(app.operations.getNote?.title).toBe('Blood');
   expect(files).toEqual(
-    expect.arrayContaining([ROUTE, 'lib/terms.md'].map((file) => join(prepared.directory, file)))
+    expect.arrayContaining([ROUTE, 'lib/terms.md'].map((file) => join(prepared.directory, file))),
   );
   expect(warn).not.toHaveBeenCalled();
 });
@@ -210,7 +213,7 @@ const terms = readFileSync(new URL('terms.md', import.meta.url), 'utf-8');`;
   expect(app.operations.getNote?.title).toBe('Terms');
   expect(files).toContain(join(prepared.directory, ROUTE));
   expect(warn).toHaveBeenCalledExactlyOnceWith(
-    expect.stringMatching(/module by module, because as one it throws: ENOENT.*terms\.md/s)
+    expect.stringMatching(/module by module, because as one it throws: ENOENT.*terms\.md/sv),
   );
 });
 

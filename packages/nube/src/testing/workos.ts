@@ -1,7 +1,8 @@
 import type { AccessHolder } from '../core/execution/access-check';
 /**
- * WorkOS for a project's tests: an organization, its callers, its accounts and what Fine-Grained Authorization
- * decides. The project's own `auth.ts` and `policy.ts` read signed tokens; only what WorkOS holds is invented.
+ * WorkOS for a project's tests: an organization, its callers, its accounts and what Fine-Grained
+ * Authorization decides. The project's own `auth.ts` and `policy.ts` read signed tokens; only what WorkOS
+ * holds is invented.
  */
 import type { ResourceName } from '../core/execution/policy';
 import type { Claims } from '../core/identity/principal';
@@ -15,7 +16,10 @@ import type { TestRoutes } from './workos-access';
 
 /** Where `/workos` asks. */
 const API = 'https://api.workos.com';
-/** The person at the web app, who allowed an application and has a key of their own, and a machine of the organization. */
+/**
+ * The person at the web app, who allowed an application and has a key of their own, and a machine of the
+ * organization.
+ */
 const PERSON = 'user_TEST';
 const MACHINE = 'client_ROBOT';
 /** The web app they sign in to, for an `auth.ts` that reads which one of the environment. */
@@ -25,8 +29,8 @@ const WEB_APP = 'client_APP';
 const DEFAULT_LIMIT = 10;
 
 /**
- * One page of a list, the newest first. The next page is in `after` when `order` is `desc`, and in `before` when the
- * question states none (https://workos.com/docs/reference/fga/access-check/list-resources).
+ * One page of a list, the newest first. The next page is in `after` when `order` is `desc`, and in `before`
+ * when the question states none (https://workos.com/docs/reference/fga/access-check/list-resources).
  */
 export const pageOf = (records: readonly { id: string }[], query: URLSearchParams): object => {
   const next = (query.get('order') ?? 'normal') === 'normal' ? 'before' : 'after';
@@ -39,18 +43,21 @@ export const pageOf = (records: readonly { id: string }[], query: URLSearchParam
 /** What a test says of the project, and of the organization whose callers reach it. */
 export interface TestWorkosOptions {
   /**
-   * The scopes everyone has: what the role `member` grants, which every person has until the test says another, what they
-   * allowed the application, and what the machine and the keys were given.
+   * The scopes everyone has: what the role `member` grants, which every person has until the test says
+   * another, what they allowed the application, and what the machine and the keys were given.
    */
   permissions: readonly string[];
   /**
-   * `tokens.issuer` of `nube.config.ts`, the AuthKit domain, which signs the tokens of applications and machines: the
-   * project admits those of no other. A test of sessions and API keys alone may leave it out.
+   * `tokens.issuer` of `nube.config.ts`, the AuthKit domain, which signs the tokens of applications and
+   * machines: the project admits those of no other. A test of sessions and API keys alone may leave it out.
    *
    * @default 'https://auth.example.test'
    */
   issuer?: string;
-  /** Where the test calls the project: `origin` of `nube.config.ts`. State it with `issuer`: a consent is for a resource of it. */
+  /**
+   * Where the test calls the project: `origin` of `nube.config.ts`. State it with `issuer`: a consent is for
+   * a resource of it.
+   */
   origin?: string;
   /**
    * The organization every caller acts in, unless the test says another.
@@ -59,26 +66,26 @@ export interface TestWorkosOptions {
    */
   organizationId?: string;
   /**
-   * The application the person allowed, for an `auth.ts` that lists some in `connect.clients`, or in `introspection` with
-   * the secret of `env`.
+   * The application the person allowed, for an `auth.ts` that lists some in `connect.clients`, or in
+   * `introspection` with the secret of `env`.
    *
    * @default 'client_TEST'
    */
   clientId?: string;
   /**
-   * What that application may call. WorkOS signs each token for one resource, so name `${origin}/mcp` to call the MCP server
-   * with it. Left out, the HTTP API below `/api` of `origin`.
+   * What that application may call. WorkOS signs each token for one resource, so name `${origin}/mcp` to call
+   * the MCP server with it. Left out, the HTTP API below `/api` of `origin`.
    */
   audience?: string;
   /**
-   * The `sessions` of an `auth.ts` that writes them itself. Left out, those that `env` names, for one that reads them
-   * there. People sign in to the first of `clients`.
+   * The `sessions` of an `auth.ts` that writes them itself. Left out, those that `env` names, for one that
+   * reads them there. People sign in to the first of `clients`.
    */
   sessions?: NonNullable<WorkosAuthSettings['sessions']>;
   /**
-   * The permissions of each role, as your WorkOS Dashboard has them:
-   * `{ 'project-owner': ['project:read', 'project:edit'] }`. A role reaches all that is in the resource it was given
-   * on. Left out, there is only `member`.
+   * The permissions of each role, as your WorkOS Dashboard has them: `{ 'project-owner': ['project:read',
+   * 'project:edit'] }`. A role reaches all that is in the resource it was given on. Left out, there is only
+   * `member`.
    */
   roles?: Readonly<Record<string, readonly string[]>>;
 }
@@ -104,7 +111,9 @@ interface TestSecret {
 /** What answers at an address, with the parts of it that the route names, or undefined when no route is there. */
 const routeAt = (routes: TestRoutes, address: string) => {
   for (const [route, answer] of Object.entries(routes)) {
-    const named = new RegExp(`^${route.replaceAll(/\{(\w+)\}/g, '(?<$1>[^/]+)')}$`).exec(address);
+    const named = new RegExp(`^${route.replaceAll(/\{(\w+)\}/gv, String.raw`(?<$1>[^\/]+)`)}$`, 'v').exec(
+      address,
+    );
     if (named) {
       const parts = Object.entries(named.groups ?? {});
       return {
@@ -123,22 +132,23 @@ const signedIn = (userId: string) => ({ sub: userId, auth_time: Math.floor(nowMs
 const sentIn = async (request: Request): Promise<Readonly<Record<string, string>>> => {
   const text = await request.text();
   const isForm = request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded');
-  return isForm ? Object.fromEntries(new URLSearchParams(text)) : JSON.parse(text || '{}');
+  return isForm
+    ? Object.fromEntries(new URLSearchParams(text))
+    : (JSON.parse(text || '{}') as Record<string, string>);
 };
 
 /**
- * Stands in for WorkOS in a test of a project whose callers sign in there. The project's own `auth.ts` and `policy.ts`
- * decide, as in production, so its `createTestHandler` takes no `verify`.
+ * Stands in for WorkOS in a test of a project whose callers sign in there. The project's own `auth.ts` and
+ * `policy.ts` decide, as in production, so its `createTestHandler` takes no `verify`.
  *
  * @example
- * ```ts
- * const { origin, tokens } = application;
- * const workos = createTestWorkos({ issuer: tokens.issuer, origin, permissions: [Scope.NOTES_READ] });
- * vi.stubGlobal('fetch', workos.fetch());
+ *   const { origin, tokens } = application;
+ *   const workos = createTestWorkos({ issuer: tokens.issuer, origin, permissions: [Scope.NOTES_READ] });
+ *   vi.stubGlobal('fetch', workos.fetch());
  *
- * const headers = { authorization: `Bearer ${workos.tokens.session}` };
- * const response = await handler(new Request(`${origin}/api/v1/notes`, { headers }), workos.env);
- * ```
+ *   const headers = { authorization: `Bearer ${workos.tokens.session}` };
+ *   const response = await handler(new Request(`${origin}/api/v1/notes`, { headers }), workos.env);
+ *
  * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md#test-it)
  */
 export const createTestWorkos = ({
@@ -272,8 +282,8 @@ export const createTestWorkos = ({
     /** The organization every caller acts in, unless the test says another. */
     organizationId,
     /**
-     * What `auth.ts` and `policy.ts` read of the environment, by the names of the guide. WorkOS answers 401 to any other
-     * key or secret. Add the bindings the operation reads: `{ ...workos.env, DB }`.
+     * What `auth.ts` and `policy.ts` read of the environment, by the names of the guide. WorkOS answers 401
+     * to any other key or secret. Add the bindings the operation reads: `{ ...workos.env, DB }`.
      */
     env,
     /** The bearer token of each kind of caller. The first three are signed when you read them. */
@@ -302,8 +312,8 @@ export const createTestWorkos = ({
     /** Makes WorkOS stop answering, and answer again. */
     outage,
     /**
-     * The token of a session of anybody, for what one person may do and another may not. They are a member of the
-     * organization from then on, as `member` unless the test says another role.
+     * The token of a session of anybody, for what one person may do and another may not. They are a member of
+     * the organization from then on, as `member` unless the test says another role.
      */
     sessionOf: (
       /** Their id as WorkOS writes it, such as `user_ANA`: the `principal.actorId` of a handler. */
@@ -316,7 +326,7 @@ export const createTestWorkos = ({
         organizationId?: string;
         /** Their role in it: one of `roles`. Without it, the one they had there. */
         role?: string;
-      } = {}
+      } = {},
     ): string => sessionOf(userId, organization, role),
     /** Registers a resource that is there before the test starts, or moves one, as `access.register` does. */
     register: (
@@ -334,7 +344,7 @@ export const createTestWorkos = ({
         };
         /** What people call it. */
         name?: string;
-      } = {}
+      } = {},
     ): void => {
       authorization.register(resource, id, placement);
     },
@@ -348,26 +358,29 @@ export const createTestWorkos = ({
       grant: AccessHolder & {
         /** Which of `roles`. */
         role: string;
-      }
+      },
     ): void => {
       authorization.grant(resource, id, grant);
     },
-    /** Makes a group of the organization, which only WorkOS can do, and answers the id that `access.grant` takes. */
+    /**
+     * Makes a group of the organization, which only WorkOS can do, and answers the id that `access.grant`
+     * takes.
+     */
     group: (
       /** What it is called, as `access.listPeople` tells it. */
       name: string,
       /** The ids of its people, who are members of the organization from then on. */
-      people: readonly string[]
+      people: readonly string[],
     ): string => authorization.group(name, people),
     /**
-     * Connects an account as the service where a person does it, and answers the connection's id. Connecting it again seals
-     * the new login over the old one.
+     * Connects an account as the service where a person does it, and answers the connection's id. Connecting
+     * it again seals the new login over the old one.
      */
     connect: async <Login>(
       /** The project's own `workosLogins`. */
       { provider, verified }: TestLogins<Login>,
       /** The login of the account, invented. */
-      login: Login
+      login: Login,
     ): Promise<string> => {
       const proof = await verified(organizationId, login);
       const own = [...vault.values()].filter(({ name }) => name.startsWith(`${provider}-`));
@@ -388,8 +401,8 @@ export const createTestWorkos = ({
       return secret !== undefined && vault.delete(secret.name) && authorization.forget(connectionId);
     },
     /**
-     * The `fetch` of a test: WorkOS answers what `/workos` asks, and `others` everything else, what your own code asks WorkOS
-     * too. Without `others`, that fails as it does without a network.
+     * The `fetch` of a test: WorkOS answers what `/workos` asks, and `others` everything else, what your own
+     * code asks WorkOS too. Without `others`, that fails as it does without a network.
      */
     fetch: fetchOf(answer),
   };

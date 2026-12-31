@@ -1,6 +1,7 @@
 /**
- * The projects of the access guide, from the request of a person to WorkOS and back: created, shared, moved and deleted
- * through the API, with the project's own `auth.ts` and `policy.ts`. Only WorkOS and the table are invented.
+ * The projects of the access guide, from the request of a person to WorkOS and back: created, shared, moved
+ * and deleted through the API, with the project's own `auth.ts` and `policy.ts`. Only WorkOS and the table
+ * are invented.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
@@ -77,7 +78,7 @@ const listProjects = defineHandler({
   async handler({ input: { workspaceId }, principal, access: asked }) {
     const ids = await asked.list('read', 'project', { type: 'workspace', id: workspaceId });
     const own = [...rows].filter(
-      ([id, row]) => row.organizationId === principal.organizationId && ids.includes(id)
+      ([id, row]) => row.organizationId === principal.organizationId && ids.includes(id),
     );
     return { names: own.map(([, { name }]) => name) };
   },
@@ -155,7 +156,7 @@ const app = base
       method: 'DELETE',
       path: '/v1/projects/{projectId}',
       name: 'deleteProject',
-    })
+    }),
   )
   .build();
 const handler = createTestHandler(app);
@@ -234,7 +235,7 @@ describe('a project that people share', () => {
     expect(await listed(ANA)).toEqual({ names: ['Atlas'] });
     expect(await listed(LUIS)).toEqual({ names: [] });
     expect(await call(LUIS, 'POST', `/v1/workspaces/${known.workspace(1)}/projects`, { name: 'Mine' })).toBe(
-      '403 FORBIDDEN'
+      '403 FORBIDDEN',
     );
 
     expect(await share(ANA, id, LUIS, 'project-editor')).toEqual({});
@@ -246,7 +247,6 @@ describe('a project that people share', () => {
   it('leaves a person one role on it, and none when it is taken back, however often it is said', async () => {
     const id = await project();
     for (const role of ['project-editor', 'project-viewer', 'project-viewer']) {
-      // oxlint-disable-next-line no-await-in-loop -- each role takes the place of the one before it
       expect(await share(ANA, id, LUIS, role)).toEqual({});
     }
     expect(await open(LUIS, id)).toMatchObject({
@@ -254,7 +254,6 @@ describe('a project that people share', () => {
       people: ['user_ANA project-owner', 'user_LUIS project-viewer'],
     });
     for (const _again of [1, 2]) {
-      // oxlint-disable-next-line no-await-in-loop -- the second time finds nothing to take
       expect(await share(ANA, id, LUIS)).toEqual({});
     }
     expect(await open(LUIS, id)).toBe('403 FORBIDDEN');
@@ -292,7 +291,6 @@ describe('a project that people share', () => {
     const id = await project();
     workos.sessionOf('user_ZOE', { organizationId: 'org_OTHER' });
     for (const stranger of ['user_ZOE', 'user_NOBODY', 'group_none']) {
-      // oxlint-disable-next-line no-await-in-loop -- one stranger at a time, so a failure says which
       expect(await share(ANA, id, stranger, 'project-viewer')).toBe('400 INVALID_INPUT');
     }
     expect(await open(ANA, id)).toMatchObject({ people: ['user_ANA project-owner'] });
@@ -328,8 +326,8 @@ describe('a project that people share', () => {
 
 describe('a call that fails half way', () => {
   it.each([
-    ['WorkOS takes no resource', /^POST \/authorization\/resources$/],
-    ['WorkOS gives no role', /^PATCH .*role_assignments$/],
+    ['WorkOS takes no resource', /^POST \/authorization\/resources$/v],
+    ['WorkOS gives no role', /^PATCH .*role_assignments$/v],
     ['the table takes no row', undefined],
   ])('creates nothing that anybody sees when %s, and another project the next time', async (_what, step) => {
     failing = step;
@@ -343,8 +341,8 @@ describe('a call that fails half way', () => {
   });
 
   it.each([
-    ['who it is for', /organization_memberships\?user_id=user_LUIS/],
-    ['whether it took the change', /^PATCH .*role_assignments$/],
+    ['who it is for', /organization_memberships\?user_id=user_LUIS/v],
+    ['whether it took the change', /^PATCH .*role_assignments$/v],
   ])('changes no role when WorkOS does not answer %s, and changes it the next time', async (_what, step) => {
     const id = await project();
     await share(ANA, id, LUIS, 'project-viewer');
@@ -358,7 +356,7 @@ describe('a call that fails half way', () => {
 
   it('lets whoever was moving a project finish, with its row in the new place and its access in the old', async () => {
     const id = await project();
-    failing = /^PATCH \/authorization\/organizations\//;
+    failing = /^PATCH \/authorization\/organizations\//v;
     expect(await move(ANA, id, known.workspace(2))).toBe('503 UPSTREAM_UNAVAILABLE');
     failing = undefined;
     expect(await open(ANA, id)).toMatchObject({ workspaceId: known.workspace(2) });
@@ -369,13 +367,13 @@ describe('a call that fails half way', () => {
 
   it.each([
     ['the table keeps the row', undefined, 1],
-    ['WorkOS keeps the resource', /^DELETE /, 0],
+    ['WorkOS keeps the resource', /^DELETE /v, 0],
   ])('lets whoever was deleting a project finish when %s', async (_what, step, left) => {
     const id = await project();
     failing = step;
     isTableDown = !step;
     expect(await call(ANA, 'DELETE', `/v1/projects/${id}`)).toBe(
-      step ? '503 UPSTREAM_UNAVAILABLE' : '500 INTERNAL_ERROR'
+      step ? '503 UPSTREAM_UNAVAILABLE' : '500 INTERNAL_ERROR',
     );
     [failing, isTableDown] = [undefined, false];
     expect(rows.size).toBe(left);

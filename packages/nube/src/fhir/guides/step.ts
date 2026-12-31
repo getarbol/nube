@@ -1,4 +1,7 @@
-/** What writing something gives: the thing as written, and a note of each part that is missing or has no place. */
+/**
+ * What writing something gives: the thing as written, and a note of each part that is missing or has no
+ * place.
+ */
 
 /** Something of the resource that did not go as it was said, and where. */
 export type Note = readonly [

@@ -69,7 +69,7 @@ import { defineAuth } from '@arbol-ai/nube';
 import { clerkAuth } from '@arbol-ai/nube/clerk';
 
 export default defineAuth(
-  clerkAuth((env) => ({ secretKey: env.CLERK_SECRET_KEY, sessions: {}, connect: {} }))
+  clerkAuth((env) => ({ secretKey: env.CLERK_SECRET_KEY, sessions: {}, connect: {} })),
 );
 ```
 

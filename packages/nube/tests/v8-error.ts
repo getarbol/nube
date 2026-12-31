@@ -10,7 +10,7 @@ export const v8Error = (expression: string, value?: unknown): Error => {
     ['--input-type=module', '-e', program, JSON.stringify(value ?? null)],
     {
       encoding: 'utf-8',
-    }
+    },
   );
   const failure = JSON.parse(diagnostic) as {
     name: 'TypeError' | 'RangeError' | 'SyntaxError';

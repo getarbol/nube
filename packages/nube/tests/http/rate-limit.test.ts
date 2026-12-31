@@ -1,6 +1,6 @@
 /**
- * The application's rate limit: each admitted HTTP and MCP call asks the Workers rate limiting binding named by
- * `rateLimit.binding`, keyed by a digest of the verified organization and actor, and a refusal answers
+ * The application's rate limit: each admitted HTTP and MCP call asks the Workers rate limiting binding named
+ * by `rateLimit.binding`, keyed by a digest of the verified organization and actor, and a refusal answers
  * `RATE_LIMITED` with `Retry-After` before the body is read or the operation runs.
  */
 import { describe, expect, it, vi } from 'bun:test';
@@ -26,7 +26,8 @@ interface Env {
 
 /**
  * A limiter of `allowed` units, as Cloudflare's binding decides: a call succeeds while the count before it is
- * below the limit, adds its `delta` (1 by default) only when it succeeds, and each key and delta is recorded.
+ * below the limit, adds its `delta` (1 by default) only when it succeeds, and each key and delta is
+ * recorded.
  */
 const limiter = (allowed = Number.POSITIVE_INFINITY) => {
   const keys: string[] = [];
@@ -75,7 +76,7 @@ const application = (retryAfter?: number) => {
     async () => {
       runs();
       return ok({ count: 0 });
-    }
+    },
   ).build();
   return { app, runs };
 };
@@ -131,7 +132,7 @@ describe('rateLimit', () => {
     expect(response.status).toBe(429);
     expect(response.headers.get('content-type')).toBe('application/problem+json');
     expect(response.headers.get('retry-after')).toBe('60');
-    expect(response.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(response.headers.get('x-request-id')).toMatch(/^[0-9a-f\-]{36}$/v);
     expect(((await response.json()) as { code: string }).code).toBe('RATE_LIMITED');
     expect(runs).not.toHaveBeenCalled();
   });
@@ -152,7 +153,7 @@ describe('rateLimit', () => {
     }
     const [ana, again, ben, elsewhere] = keys;
     for (const key of keys) {
-      expect(key).toMatch(/^[0-9a-f]{64}$/);
+      expect(key).toMatch(/^[0-9a-f]{64}$/v);
       for (const id of ['user_ana', 'user_ben', 'org_acme', 'org_globex']) {
         expect(key).not.toContain(id);
       }
@@ -243,7 +244,7 @@ describe('rateLimit', () => {
     const apiKey = async (key: string) => (asked(key) ? { ...caller, actorId: key } : null);
     const dispatch = createTestHandler(
       { ...app, tokens: { ...app.tokens, apiKey } },
-      { transports: [mcp()] }
+      { transports: [mcp()] },
     );
     const { binding, deltas } = limiter(allowed);
     const from = async (address: string, key: string) => {
@@ -273,7 +274,6 @@ describe('rateLimit', () => {
     // The caller's own limit has another key than its address, and this limiter counts both together.
     expect(await from(address, 'sk_known_ana')).toBe(200);
     for (const key of ['sk_invented_1', 'sk_invented_2', 'sk_invented_3']) {
-      // oxlint-disable-next-line no-await-in-loop -- one after another, as one address presents them.
       expect(await from(address, key)).toBe(401);
     }
     expect(await from(address, 'sk_known_ana')).toBe(200);
@@ -312,7 +312,6 @@ describe('rateLimit', () => {
   it('never counts nor makes wait the address that Workers of other zones share', async () => {
     const { deltas, from } = keyed(1);
     for (const key of ['sk_invented_1', 'sk_invented_2', 'sk_invented_3']) {
-      // oxlint-disable-next-line no-await-in-loop -- one after another, as a gateway forwards them.
       expect(await from('2a06:98c0:3600::103', key)).toBe(401);
     }
     expect(deltas).toEqual([]);
@@ -328,7 +327,7 @@ describe('rateLimit', () => {
     };
     const dispatch = createTestHandler(
       { ...app, tokens: { ...app.tokens, apiKey } },
-      { transports: [mcp()] }
+      { transports: [mcp()] },
     );
     for (const path of ['/v1/notes', '/v1/note%73', '/mcp']) {
       await dispatch(new Request(`${ORIGIN}${path}`, { headers: { authorization: 'Bearer sk_1' } }), {

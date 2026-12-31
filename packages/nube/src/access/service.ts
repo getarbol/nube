@@ -4,7 +4,10 @@ import { LOOPBACK_HOSTS } from '../core/http/origin';
 import { isRecord, ProjectError } from '../core/internal/checks';
 import { LongListError } from './long-list';
 
-/** The largest answer read from a policy service: a page of a hundred people, each with all that it knows of them. */
+/**
+ * The largest answer read from a policy service: a page of a hundred people, each with all that it knows of
+ * them.
+ */
 const MAX_ANSWER_BYTES = 1_048_576;
 /** The most pages a search reads, so one list never becomes an unbounded number of requests. */
 const MAX_PAGES = 10;
@@ -14,12 +17,18 @@ const OUT_OF_REACH: ReadonlySet<number> = new Set([502, 503, 504]);
 /** What a service answers a request whose credential it does not take, or that lacks a permission. */
 const REFUSES_CREDENTIAL: ReadonlySet<number> = new Set([401, 403]);
 
-/** The service did not answer, which passes in a moment as often as not. Its message names nothing but the service. */
+/**
+ * The service did not answer, which passes in a moment as often as not. Its message names nothing but the
+ * service.
+ */
 class OutOfReachError extends ProjectError {
   override readonly name = 'OutOfReachError';
 }
 
-/** The base of a policy service's API, which is HTTPS unless it is on this machine: the credential travels to it. */
+/**
+ * The base of a policy service's API, which is HTTPS unless it is on this machine: the credential travels to
+ * it.
+ */
 export const serviceUrl = (url: string): string => {
   const parsed = URL.parse(url);
   const isLocal = parsed?.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname);
@@ -32,18 +41,24 @@ export const serviceUrl = (url: string): string => {
     parsed.password
   ) {
     throw new ProjectError(
-      'A policy service is reached at an HTTPS URL without credentials, a query or a fragment, or at an HTTP one on this machine.'
+      'A policy service is reached at an HTTPS URL without credentials, a query or a fragment, or at an HTTP one on this machine.',
     );
   }
-  return parsed.href.replace(/\/$/, '');
+  return parsed.href.replace(/\/$/v, '');
 };
 
 /** A request to a service and the time its answer may take. */
 type ServiceRequest = RequestInit & { signal: AbortSignal };
-/** The JSON object a service answers, empty when it has nothing to say, or `null` for what it says is not there. */
+/**
+ * The JSON object a service answers, empty when it has nothing to say, or `null` for what it says is not
+ * there.
+ */
 type ServiceAnswer = Readonly<Record<string, unknown>> | null;
 
-/** The error of a status that decides nothing, whose message a log may hold: the service, its status and what to look at. */
+/**
+ * The error of a status that decides nothing, whose message a log may hold: the service, its status and what
+ * to look at.
+ */
 const refusalOf = (host: string, status: number): Error => {
   const message = `${host} answered ${status}.`;
   if (OUT_OF_REACH.has(status)) {
@@ -58,8 +73,8 @@ interface Asking {
   /** The statuses that say there is nothing there, which answer `null`. */
   absent?: readonly number[];
   /**
-   * Whether to ask once more, within the same time, when the service is out of reach. A GET is by default. A POST says
-   * so when it changes nothing, and whoever asks again on its own says not to.
+   * Whether to ask once more, within the same time, when the service is out of reach. A GET is by default. A
+   * POST says so when it changes nothing, and whoever asks again on its own says not to.
    */
   repeat?: boolean | undefined;
   /** Told that the service does not take the credential, for whoever keeps one to let go of it. */
@@ -70,7 +85,7 @@ interface Asking {
 const askOnce = async (
   url: string,
   init: ServiceRequest,
-  { absent = [], onCredentialRefused }: Asking
+  { absent = [], onCredentialRefused }: Asking,
 ): Promise<ServiceAnswer> => {
   const { host } = new URL(url);
   const response = await fetch(url, { ...init, redirect: 'manual' }).catch((error: unknown) => {
@@ -105,13 +120,13 @@ const askOnce = async (
 };
 
 /**
- * The JSON object a service answers with a success, or `null` for a status in `absent`. Any other answer throws: the
- * service did not decide.
+ * The JSON object a service answers with a success, or `null` for a status in `absent`. Any other answer
+ * throws: the service did not decide.
  */
 export const askService = async (
   url: string,
   init: ServiceRequest,
-  { repeat = (init.method ?? 'GET') === 'GET', ...asking }: Asking = {}
+  { repeat = (init.method ?? 'GET') === 'GET', ...asking }: Asking = {},
 ): Promise<ServiceAnswer> => {
   try {
     return await askOnce(url, init, asking);
@@ -147,7 +162,7 @@ export interface Page<Found> {
 
 /** All a list holds, page by page. A list with more pages than are read throws, never answers a part. */
 export const everyPage = async <Found>(
-  pageAt: (cursor: string | undefined) => Promise<Page<Found>>
+  pageAt: (cursor: string | undefined) => Promise<Page<Found>>,
 ): Promise<Found[]> => {
   const all: Found[] = [];
   let cursor: string | undefined;

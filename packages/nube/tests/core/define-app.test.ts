@@ -1,6 +1,7 @@
 /**
- * What `.build()` refuses of an application: every rule its options keep, each a TypeError that says what to write. One
- * valid notes service is changed one option at a time. `operation-rules.test.ts` holds the rules of one operation.
+ * What `.build()` refuses of an application: every rule its options keep, each a TypeError that says what to
+ * write. One valid notes service is changed one option at a time. `operation-rules.test.ts` holds the rules
+ * of one operation.
  */
 import { afterEach, describe, expect, it, vi } from 'bun:test';
 
@@ -52,7 +53,7 @@ const build = (app: Record<string, unknown> = {}, op: Record<string, unknown> = 
     nube(configuration(app)),
     'listNotes' as never,
     readNotes(op),
-    async () => ok({ count: 0 }) as never
+    async () => ok({ count: 0 }) as never,
   ).build();
 
 const features = defineFeatures({ features: { SYNC: 'sync' }, resolve: () => ['sync'] });
@@ -80,7 +81,7 @@ describe('defineApp', () => {
         task: { ttlMs: 60_000 },
         mcp: { name: 'list_notes' },
         errors: ['NOTE_LOCKED'],
-      }
+      },
     );
     expect(Object.keys(built.operations)).toContain('getOperationTask');
   });
@@ -114,48 +115,48 @@ describe('defineApp', () => {
     (origin) => {
       expect(() => build({ origin })).toThrow(
         new TypeError(
-          'nube.config.ts: origin takes the HTTPS address the service answers at, with no path or trailing slash, such as https://notes.example.com.'
-        )
+          'nube.config.ts: origin takes the HTTPS address the service answers at, with no path or trailing slash, such as https://notes.example.com.',
+        ),
       );
-    }
+    },
   );
 
   it.each([
-    [{ telemetry: { enabled: false } }, /Telemetry takes traceId/],
-    [{ telemetry: { traceId: 'x' } }, /Telemetry takes traceId/],
-    [{ capture: { send: 1 } }, /Capture takes enabled/],
-    [{ capture: { send, payloads: 'some' } }, /Capture takes enabled/],
-    [{ capture: { send, dimensions: {} } }, /Capture takes enabled/],
-    [{ meter: { send, extra: 1 } }, /Meter takes send/],
-    [{ meter: { features: [] } }, /Meter takes send/],
-    [{ meter: { send, features: ['1bad'] } }, /Meter takes send/],
-    [{ meter: { send, onCheckError: 'retry' } }, /Meter takes send/],
-    [{ meter: { send, enabled: 'on' } }, /Meter takes send/],
-    [{ meter: { send, queue: { binding: '', name: 'usage' } } }, /Meter takes send/],
-    [{ meter: { send, queue: { binding: 'USAGE' } } }, /Meter takes send/],
+    [{ telemetry: { enabled: false } }, /Telemetry takes traceId/v],
+    [{ telemetry: { traceId: 'x' } }, /Telemetry takes traceId/v],
+    [{ capture: { send: 1 } }, /Capture takes enabled/v],
+    [{ capture: { send, payloads: 'some' } }, /Capture takes enabled/v],
+    [{ capture: { send, dimensions: {} } }, /Capture takes enabled/v],
+    [{ meter: { send, extra: 1 } }, /Meter takes send/v],
+    [{ meter: { features: [] } }, /Meter takes send/v],
+    [{ meter: { send, features: ['1bad'] } }, /Meter takes send/v],
+    [{ meter: { send, onCheckError: 'retry' } }, /Meter takes send/v],
+    [{ meter: { send, enabled: 'on' } }, /Meter takes send/v],
+    [{ meter: { send, queue: { binding: '', name: 'usage' } } }, /Meter takes send/v],
+    [{ meter: { send, queue: { binding: 'USAGE' } } }, /Meter takes send/v],
     [
       { tokens: { audience: `${ORIGIN}/mcp`, resources: { '/v1': { audience: ORIGIN } } } },
-      /tokens.resources requires tokens.resourceMetadataUrl/,
+      /tokens.resources requires tokens.resourceMetadataUrl/v,
     ],
-    [{ features: { SYNC: 'sync' } }, /features takes the object defineFeatures returns/],
-    [{ mcp: { guides: [{ name: 'Start', title: 'S', text: 'x' }] } }, /Guides require unique safe names/],
+    [{ features: { SYNC: 'sync' } }, /features takes the object defineFeatures returns/v],
+    [{ mcp: { guides: [{ name: 'Start', title: 'S', text: 'x' }] } }, /Guides require unique safe names/v],
     [
       { mcp: { skills: [{ name: 'triage', description: 'Two\nlines', text: 'x' }] } },
-      /Skills require unique Agent Skills names/,
+      /Skills require unique Agent Skills names/v,
     ],
     [
       { mcp: { guides: [{ name: 'openapi-json', title: 'S', text: 'x' }] } },
-      /MCP resource name openapi-json is taken/,
+      /MCP resource name openapi-json is taken/v,
     ],
-    [{ mcp: { skillTool: 'skills' } }, /A skill tool requires skills/],
-    [{ mcp: { authorizationServer: 'mcp.example.test' } }, /authorizationServer takes the HTTPS address/],
-    [{ mcp: { authorizationServer: 'https://mcp.example.test?a=1' } }, /takes the HTTPS address/],
+    [{ mcp: { skillTool: 'skills' } }, /A skill tool requires skills/v],
+    [{ mcp: { authorizationServer: 'mcp.example.test' } }, /authorizationServer takes the HTTPS address/v],
+    [{ mcp: { authorizationServer: 'https://mcp.example.test?a=1' } }, /takes the HTTPS address/v],
     [
       {
         mcp: { authorizationServer: 'https://mcp.example.test' },
         tokens: { audience: `${ORIGIN}/mcp`, resourceMetadataUrl: null, resources: {} },
       },
-      /authorizationServer goes unread beside resources/,
+      /authorizationServer goes unread beside resources/v,
     ],
   ])('refuses the application option %j', (app, message) => {
     expect(() => build(app)).toThrow(message);

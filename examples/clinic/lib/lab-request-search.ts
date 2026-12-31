@@ -37,7 +37,7 @@ const meets = (request: LabRequest, condition: SearchCondition<typeof LabRequest
 /** The requests a search finds, in the order they are given. */
 export const findLabRequests = (
   requests: readonly LabRequest[],
-  { match, conditions }: SearchConditions<typeof LabRequestFields>
+  { match, conditions }: SearchConditions<typeof LabRequestFields>,
 ): LabRequest[] =>
   requests.filter((request) => {
     const isMet = (condition: (typeof conditions)[number]) => meets(request, condition) !== condition.negated;

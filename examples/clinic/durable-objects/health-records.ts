@@ -11,8 +11,8 @@ interface Kept {
 }
 
 /**
- * One organization's records, in a SQLite database of its own beside the code that reads it. Calls to it run one at a
- * time, so two changes of a record never race.
+ * One organization's records, in a SQLite database of its own beside the code that reads it. Calls to it run
+ * one at a time, so two changes of a record never race.
  */
 export default class HealthRecords extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -29,7 +29,7 @@ export default class HealthRecords extends DurableObject<Env> {
       'INSERT INTO resources (type, id, body) VALUES (?1, ?2, ?3) ON CONFLICT (type, id) DO UPDATE SET body = ?3',
       resource.resourceType,
       resource.id,
-      JSON.stringify(resource)
+      JSON.stringify(resource),
     );
   }
 
@@ -39,7 +39,7 @@ export default class HealthRecords extends DurableObject<Env> {
       .exec<{ body: string }>(
         'SELECT body FROM resources WHERE type = ?1 AND id = coalesce(?2, id) ORDER BY id DESC',
         type,
-        id ?? null
+        id ?? null,
       )
       .toArray()
       .map(({ body }) => JSON.parse(body) as Kept[Type]);
@@ -82,7 +82,7 @@ export default class HealthRecords extends DurableObject<Env> {
         'INSERT INTO usage (id, feature, value) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING',
         id,
         type,
-        data.value
+        data.value,
       );
     }
   }
@@ -92,7 +92,7 @@ export default class HealthRecords extends DurableObject<Env> {
     return this.ctx.storage.sql
       .exec<{ units: number }>(
         'SELECT coalesce(sum(value), 0) AS units FROM usage WHERE feature = ?',
-        feature
+        feature,
       )
       .one().units;
   }

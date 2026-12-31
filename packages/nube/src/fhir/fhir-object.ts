@@ -1,6 +1,6 @@
 /**
- * A FHIR type as a TypeBox object: closed, named as FHIR names it, with its choices and with the `_name` beside each
- * primitive. It knows of no type in particular.
+ * A FHIR type as a TypeBox object: closed, named as FHIR names it, with its choices and with the `_name`
+ * beside each primitive. It knows of no type in particular.
  */
 import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
@@ -62,7 +62,7 @@ const besides = (fields: Record<string, TSchema>, element: TSchema): Record<stri
         [name, list],
         [`_${name}`, ofEach],
       ];
-    })
+    }),
   );
 };
 
@@ -72,7 +72,7 @@ const positionsMatch = (list: unknown, other: unknown) =>
   (list.some((part) => part !== null) &&
     list.every(
       (part, index) =>
-        part !== null || (Array.isArray(other) && other[index] !== undefined && other[index] !== null)
+        part !== null || (Array.isArray(other) && other[index] !== undefined && other[index] !== null),
     ));
 
 const aligned = (written: Record<string, unknown>, name: string): boolean => {
@@ -89,12 +89,12 @@ const countOf = (written: object, names: readonly string[]): number =>
 const choiceMessage = (choices: Choices, amount: string): string[] =>
   Object.entries(choices).map(
     ([choice, names]) =>
-      `must have ${amount} ${choice}${names.length > LISTED ? '' : `: ${names.join(', ')}`}`
+      `must have ${amount} ${choice}${names.length > LISTED ? '' : `: ${names.join(', ')}`}`,
   );
 
 /**
- * The fields of a type, by name. A function says them, so a bundler leaves out a type that nothing uses with all it holds: a Worker
- * that keeps patients carries no `Questionnaire`.
+ * The fields of a type, by name. A function says them, so a bundler leaves out a type that nothing uses with
+ * all it holds: a Worker that keeps patients carries no `Questionnaire`.
  */
 export type Fields = () => Record<string, TSchema>;
 
@@ -113,7 +113,7 @@ interface Declaration {
 export const fhirObject = <T>(
   name: string,
   description: string,
-  { common, fields, element, rules = {} }: Declaration
+  { common, fields, element, rules = {} }: Declaration,
 ): FhirSchema<T> => {
   const { choices = {}, requiredChoices = {} } = rules;
   const required = new Set(rules.required);
@@ -124,9 +124,9 @@ export const fhirObject = <T>(
     .map(([field]) => field);
   const schema = Type.Object(
     Object.fromEntries(
-      Object.entries(all).map(([field, held]) => [field, required.has(field) ? held : Type.Optional(held)])
+      Object.entries(all).map(([field, held]) => [field, required.has(field) ? held : Type.Optional(held)]),
     ),
-    { $id: name, additionalProperties: false, description }
+    { $id: name, additionalProperties: false, description },
   );
   const atMostOne = Object.values(choices);
   const exactlyOne = Object.values(requiredChoices);
@@ -139,7 +139,7 @@ export const fhirObject = <T>(
             atMostOne.every((names) => countOf(written, names) <= 1) &&
             exactlyOne.every((names) => countOf(written, names) === 1),
           () =>
-            [...choiceMessage(requiredChoices, 'one'), ...choiceMessage(choices, 'at most one')].join('; ')
+            [...choiceMessage(requiredChoices, 'one'), ...choiceMessage(choices, 'at most one')].join('; '),
         );
   const checked =
     repeated.length === 0
@@ -147,7 +147,7 @@ export const fhirObject = <T>(
       : Type.Refine(
           ruled,
           (written) => repeated.every((field) => aligned(written, field)),
-          () => 'a null in a repeated primitive needs an element in the same position in its companion list'
+          () => 'a null in a repeated primitive needs an element in the same position in its companion list',
         );
   choicesOf.set(checked, [...atMostOne, ...exactlyOne]);
   return named(checked) as unknown as FhirSchema<T>;

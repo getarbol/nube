@@ -1,6 +1,7 @@
 /**
- * `@arbol-ai/nube/mcp/oauth`: a connection to an external MCP server that asks for OAuth. The official SDK does the
- * protocol, and this keeps it safe for many tenants. Its storage must encrypt, since it holds secrets.
+ * `@arbol-ai/nube/mcp/oauth`: a connection to an external MCP server that asks for OAuth. The official SDK
+ * does the protocol, and this keeps it safe for many tenants. Its storage must encrypt, since it holds
+ * secrets.
  */
 import {
   checkResourceAllowed,
@@ -49,7 +50,10 @@ export type McpOAuthErrorCode =
 
 /** A refusal or failure, described by its code alone. */
 export class McpOAuthError extends Error {
-  /** What to branch on: `AUTHORIZATION_REQUIRED` asks the person to connect again, `SERVER_UNAVAILABLE` to wait. */
+  /**
+   * What to branch on: `AUTHORIZATION_REQUIRED` asks the person to connect again, `SERVER_UNAVAILABLE` to
+   * wait.
+   */
   readonly code: McpOAuthErrorCode;
   /** The OAuth error code the authorization server answered, such as `access_denied`, when it is one. */
   readonly reason?: string;
@@ -59,7 +63,7 @@ export class McpOAuthError extends Error {
     this.name = 'McpOAuthError';
     this.code = code;
     // An error code is a short token; anything else a server sends in its place is not repeated.
-    if (reason && /^[a-z0-9_.:-]{1,64}$/i.test(reason)) {
+    if (reason && /^[a-z0-9_.:\-]{1,64}$/iv.test(reason)) {
       this.reason = reason;
     }
   }
@@ -68,7 +72,10 @@ export class McpOAuthError extends Error {
 /** This service as one authorization server knows it. It may hold a client secret. */
 export type McpOAuthClientInformation = OAuthClientInformationMixed;
 
-/** The server, resource, issuer and client of a connection: an authorization in progress and a grant hold them. */
+/**
+ * The server, resource, issuer and client of a connection: an authorization in progress and a grant hold
+ * them.
+ */
 export interface McpOAuthConnection {
   /** The MCP server's address, as `authorize` was given it. */
   serverUrl: string;
@@ -101,7 +108,8 @@ export interface McpOAuthGrant extends McpOAuthConnection {
   /** What the server is called with. Ask `accessToken()` for it, which refreshes it first. */
   accessToken: string;
   /**
-   * What gets the next one. Absent when the server gives none: the person then authorizes again once it expires.
+   * What gets the next one. Absent when the server gives none: the person then authorizes again once it
+   * expires.
    */
   refreshToken?: string;
   /** When the access token expires, in Unix milliseconds; absent when the server does not say. */
@@ -164,8 +172,8 @@ export interface McpAuthorizeRequest {
   /** The caller's own id for the connection, which its grant is stored under. */
   connection: string;
   /**
-   * The verified actor id of the person who starts the authorization. `complete` takes that of whoever brings the callback,
-   * and refuses another one, so nobody else's account is connected in their name.
+   * The verified actor id of the person who starts the authorization. `complete` takes that of whoever brings
+   * the callback, and refuses another one, so nobody else's account is connected in their name.
    */
   initiator: string;
   /** The MCP server's HTTPS address, the one its requests are sent to. */
@@ -182,7 +190,7 @@ export interface McpAuthorizeRequest {
 export interface McpOAuth {
   /** Finds and checks the resource and the authorization server of an MCP server. */
   discover: (
-    request: Pick<McpAuthorizeRequest, 'serverUrl' | 'challenge' | 'scope' | 'issuer'>
+    request: Pick<McpAuthorizeRequest, 'serverUrl' | 'challenge' | 'scope' | 'issuer'>,
   ) => Promise<McpAuthorizationServer>;
   /** Starts an authorization: the URL to send the person to. It is accepted back for ten minutes. */
   authorize: (request: McpAuthorizeRequest) => Promise<{
@@ -197,7 +205,7 @@ export interface McpOAuth {
    */
   complete: (
     callback: URLSearchParams,
-    initiator: string
+    initiator: string,
   ) => Promise<{
     /** The id `authorize` was given. */
     connection: string;
@@ -216,7 +224,10 @@ export interface McpOAuth {
    * grant either way.
    */
   revoke: (connection: string) => Promise<{
-    /** Whether the authorization server accepted it. With `false`, the tokens may still work there until they expire. */
+    /**
+     * Whether the authorization server accepted it. With `false`, the tokens may still work there until they
+     * expire.
+     */
     revoked: boolean;
   }>;
 }
@@ -242,7 +253,7 @@ const secureUrl = (address: string | URL, what: string): URL => {
 const attempt = async <T>(
   step: Promise<T>,
   message: string,
-  codeFor: (error: unknown) => McpOAuthErrorCode = () => 'DISCOVERY_FAILED'
+  codeFor: (error: unknown) => McpOAuthErrorCode = () => 'DISCOVERY_FAILED',
 ): Promise<T> => {
   try {
     return await step;
@@ -326,14 +337,14 @@ const authenticate = (
   client: McpOAuthClientInformation,
   methods: string[],
   headers: Headers,
-  body: URLSearchParams
+  body: URLSearchParams,
 ): void => {
   const method = selectClientAuthMethod(client, methods);
   if (method === 'client_secret_basic' && client.client_secret) {
     const encoded = [client.client_id, client.client_secret].map((part) =>
-      new URLSearchParams({ part }).toString().slice('part='.length)
+      new URLSearchParams({ part }).toString().slice('part='.length),
     );
-    headers.set('authorization', `Basic ${btoa(encoded.join(':'))}`);
+    headers.set('authorization', `Basic ${new TextEncoder().encode(encoded.join(':')).toBase64()}`);
     return;
   }
   body.set('client_id', client.client_id);
@@ -343,21 +354,22 @@ const authenticate = (
 };
 
 /**
- * The OAuth client a service connects to external MCP servers with: it finds who authorizes each server, sends the
- * person there, and renews what they allowed.
+ * The OAuth client a service connects to external MCP servers with: it finds who authorizes each server,
+ * sends the person there, and renews what they allowed.
+ *
+ * @example
+ *   const oauth = createMcpOAuth({ fetch, storage, redirectUrl, clientMetadata: { client_name: 'Notebook' } });
+ *   // In a route of the person who connects the server, which then sends their browser there:
+ *   const { authorizationUrl } = await oauth.authorize({ connection, serverUrl, initiator: principal.actorId });
+ *   // In the route that receives the redirect's query, called with that same person's token:
+ *   await oauth.complete(callback, principal.actorId);
+ *   // Before each request to that server:
+ *   const token = await oauth.accessToken(connection, serverUrl);
  *
  * @see [docs/guides/mcp.md](https://github.com/getarbol/nube/blob/main/docs/guides/mcp.md#connect-to-external-mcp-servers)
- * @example
- * const oauth = createMcpOAuth({ fetch, storage, redirectUrl, clientMetadata: { client_name: 'Notebook' } });
- * // In a route of the person who connects the server, which then sends their browser there:
- * const { authorizationUrl } = await oauth.authorize({ connection, serverUrl, initiator: principal.actorId });
- * // In the route that receives the redirect's query, called with that same person's token:
- * await oauth.complete(callback, principal.actorId);
- * // Before each request to that server:
- * const token = await oauth.accessToken(connection, serverUrl);
  */
 export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
-  const { fetch: fetchFn, storage, clientMetadata, clientMetadataUrl } = options;
+  const { fetch, storage, clientMetadata, clientMetadataUrl } = options;
   const redirectUrl = secureUrl(options.redirectUrl, 'The redirect URL').href;
   if (clientMetadataUrl !== undefined) {
     secureUrl(clientMetadataUrl, 'The client metadata document');
@@ -367,8 +379,8 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
   const authorizationServer = async (issuer: string): Promise<AuthorizationServerMetadata> => {
     secureUrl(issuer, 'The issuer');
     const metadata = await attempt(
-      discoverAuthorizationServerMetadata(issuer, { fetchFn }),
-      'The authorization server publishes no metadata'
+      discoverAuthorizationServerMetadata(issuer, { fetchFn: fetch }),
+      'The authorization server publishes no metadata',
     );
     if (!metadata) {
       throw new McpOAuthError('DISCOVERY_FAILED', 'The authorization server publishes no metadata');
@@ -391,8 +403,8 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
     }
     const metadataOptions = resourceMetadataUrl ? { resourceMetadataUrl } : {};
     const published = await attempt(
-      discoverOAuthProtectedResourceMetadata(server, metadataOptions, fetchFn),
-      'The MCP server publishes no protected-resource metadata'
+      discoverOAuthProtectedResourceMetadata(server, metadataOptions, fetch),
+      'The MCP server publishes no protected-resource metadata',
     );
     const { resource } = published;
     if (!checkResourceAllowed({ requestedResource: server, configuredResource: resource })) {
@@ -412,7 +424,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
   const clientFor = async (
     issuer: string,
     metadata: AuthorizationServerMetadata,
-    scope: string | undefined
+    scope: string | undefined,
   ): Promise<McpOAuthClientInformation> => {
     const kept = await storage.getClient(issuer);
     if (kept && usable(kept)) {
@@ -424,6 +436,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
     if (!metadata.registration_endpoint) {
       throw new McpOAuthError('REGISTRATION_FAILED', 'The authorization server takes no registrations');
     }
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- for a server that takes no metadata document.
     const registration = registerClient(issuer, {
       metadata,
       clientMetadata: {
@@ -433,12 +446,12 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
         redirect_uris: [redirectUrl],
       },
       ...(scope ? { scope } : {}),
-      fetchFn,
+      fetchFn: fetch,
     });
     const registered = await attempt(
       registration,
       'The authorization server did not register this service',
-      (error) => (error instanceof RegistrationRejectedError ? 'REGISTRATION_FAILED' : 'SERVER_UNAVAILABLE')
+      (error) => (error instanceof RegistrationRejectedError ? 'REGISTRATION_FAILED' : 'SERVER_UNAVAILABLE'),
     );
     await storage.putClient(issuer, registered);
     return registered;
@@ -493,7 +506,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
       throw new McpOAuthError(
         'AUTHORIZATION_DENIED',
         'The authorization was refused',
-        answer.get('error') ?? undefined
+        answer.get('error') ?? undefined,
       );
     }
     const { serverUrl, resource, issuer, client, scope } = pending;
@@ -507,12 +520,12 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
       codeVerifier: pending.codeVerifier,
       redirectUri: pending.redirectUrl,
       resource,
-      fetchFn,
+      fetchFn: fetch,
     });
     const tokens = await attempt(
       exchange,
       'The authorization server did not exchange the code',
-      whenEnded('AUTHORIZATION_DENIED')
+      whenEnded('AUTHORIZATION_DENIED'),
     );
     const base = { serverUrl, resource, issuer, client, ...(scope ? { scope } : {}) };
     const grant = grantOf(base, tokens);
@@ -545,12 +558,12 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
         clientInformation: grant.client,
         refreshToken: grant.refreshToken,
         resource: grant.resource,
-        fetchFn,
+        fetchFn: fetch,
       });
       const tokens = await attempt(
         refresh,
         'The authorization server did not refresh the connection',
-        whenEnded('AUTHORIZATION_REQUIRED')
+        whenEnded('AUTHORIZATION_REQUIRED'),
       );
       const renewed = grantOf(grant, tokens);
       await storage.putGrant(connection, renewed);
@@ -576,7 +589,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
     grant: McpOAuthGrant,
     metadata: AuthorizationServerMetadata,
     endpoint: string,
-    hint: 'access_token' | 'refresh_token'
+    hint: 'access_token' | 'refresh_token',
   ): Promise<boolean> => {
     const token = hint === 'access_token' ? grant.accessToken : grant.refreshToken || undefined;
     if (token === undefined) {
@@ -588,7 +601,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
       .revocation_endpoint_auth_methods_supported;
     authenticate(grant.client, own ?? metadata.token_endpoint_auth_methods_supported ?? [], headers, body);
     // A redirect is not followed: the token goes to the endpoint the metadata names, or nowhere.
-    const answer = await fetchFn(endpoint, { method: 'POST', headers, body, redirect: 'manual' });
+    const answer = await fetch(endpoint, { method: 'POST', headers, body, redirect: 'manual' });
     await answer.body?.cancel();
     return answer.ok;
   };

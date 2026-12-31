@@ -9,18 +9,18 @@
     "#lib/*": "./lib/*.ts"
   },
   "scripts": {
-    "prepare": "nube prepare && vp config --no-agent",
-    "dev": "cf dev",
     "build": "cf build",
-    "preview": "vp preview",
-    "typecheck": "nube prepare && tsc",
     "check": "nube check && bun fmt --check && bun lint",
-    "fix": "bun lint --fix && bun fmt",
-    "test": "nube prepare && bun test --isolate",
-    "verify": "nube check && bun fmt --check && bun lint && vp run --no-bail --log grouped types-and-build",
-    "deploy:check": "cf deploy --prebuilt --mode production --dry-run",
     "deploy": "vp run verify && cf deploy --prebuilt --mode production",
-    "deploy:preview": "cf build --mode preview && cf previews deploy --prebuilt"
+    "deploy:check": "cf deploy --prebuilt --mode production --dry-run",
+    "deploy:preview": "cf build --mode preview && cf previews deploy --prebuilt",
+    "dev": "cf dev",
+    "fix": "bun lint --fix && bun fmt",
+    "prepare": "nube prepare && vp config --no-agent",
+    "preview": "vp preview",
+    "test": "nube prepare && bun test --isolate",
+    "typecheck": "nube prepare && tsc",
+    "verify": "nube check && bun fmt --check && bun lint && vp run --no-bail --log grouped types-and-build"
   },
   "dependencies": {
     "@arbol-ai/nube": "__NUBE_VERSION__"
@@ -34,7 +34,6 @@
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
     "vite-plus": "1.12.0",
     "bun-types": "1.5.0",
-    "eslint-plugin-jsdoc": "65.12.0",
     "tailwindcss": "4.3.5"
   },
   "overrides": {

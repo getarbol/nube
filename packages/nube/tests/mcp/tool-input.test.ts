@@ -32,7 +32,7 @@ describe('MCP tool inputs', () => {
     });
     expect(toolInputFaults(listing)).toStrictEqual([]);
     expect(
-      toolInputSchema(strict({ kind: t.Union([t.Literal('a'), t.Literal('b')]) })).properties
+      toolInputSchema(strict({ kind: t.Union([t.Literal('a'), t.Literal('b')]) })).properties,
     ).toStrictEqual({
       kind: { type: 'string', enum: ['a', 'b'] },
     });
@@ -86,7 +86,7 @@ describe('MCP tool inputs', () => {
 
   it('names the operation, the tool, each field and the fix', () => {
     expect(() => checkToolInput('findNotes', 'find_notes', strict({ filter: t.Any() }))).toThrow(
-      /Operation "findNotes": hosts refuse the input of its MCP tool "find_notes"[\s\S]*input\.filter: no type[\s\S]*Write the shape it takes/
+      /Operation "findNotes": hosts refuse the input of its MCP tool "find_notes"[\s\S]*input\.filter: no type[\s\S]*Write the shape it takes/v,
     );
   });
 });

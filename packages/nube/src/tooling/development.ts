@@ -1,6 +1,6 @@
 /**
- * The development token `vp dev` accepts from localhost: a random text in `.dev.vars`, which Git ignores and only its
- * owner reads.
+ * The development token `vp dev` accepts from localhost: a random text in `.dev.vars`, which Git ignores and
+ * only its owner reads.
  */
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
@@ -17,11 +17,11 @@ const WEB_APP = { file: '.env.development.local', variable: 'VITE_DEVELOPMENT_TO
 const variableIn = (root: string, file: string, name: string): string | undefined => {
   const path = join(root, file);
   const lines = existsSync(path) ? readFileSync(path, 'utf-8').split('\n') : [];
-  const line = lines.find((text) => text.replace(/^export /, '').startsWith(`${name}=`));
+  const line = lines.find((text) => text.replace(/^export /v, '').startsWith(`${name}=`));
   return line
     ?.slice(line.indexOf('=') + 1)
     .trim()
-    .replaceAll(/^["']|["']$/g, '');
+    .replaceAll(/^["']|["']$/gv, '');
 };
 
 /** Adds a variable at the end of a file only its owner reads. */
@@ -32,14 +32,17 @@ const addVariable = (root: string, file: string, line: string): void => {
   appendFileSync(path, `${separator}${line}\n`, { mode: 0o600 });
 };
 
-/** What a project states for a variable on this machine: in the environment, or in the files Cloudflare's plugin reads. */
+/**
+ * What a project states for a variable on this machine: in the environment, or in the files Cloudflare's
+ * plugin reads.
+ */
 export const localVariable = (root: string, name: string): string | undefined =>
   process.env[name] ??
   [SECRETS, ...ENVIRONMENT_FILES].map((file) => variableIn(root, file, name)).find(Boolean);
 
 /**
- * Gives a project, and its web app, a development token when nothing states one. A project that keeps its secrets in
- * `.env` is left alone: a new `.dev.vars` would hide them.
+ * Gives a project, and its web app, a development token when nothing states one. A project that keeps its
+ * secrets in `.env` is left alone: a new `.dev.vars` would hide them.
  */
 export const ensureDevelopmentToken = (root: string, binding: string, webApp: boolean): string[] => {
   const written: string[] = [];

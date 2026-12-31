@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'bun:test';
 /**
- * A route that changed its method or its path: a file that only exports the route it became keeps the former address
- * answering, with that route's contract, scope and effect, and its name for every rule. No document or tool names it.
+ * A route that changed its method or its path: a file that only exports the route it became keeps the former
+ * address answering, with that route's contract, scope and effect, and its name for every rule. No document
+ * or tool names it.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -50,7 +51,7 @@ const application = () => {
         path: NOTES,
         name: 'getNotesLookup',
         became: { method: 'GET', path: NOTES },
-      })
+      }),
     )
     .build();
 };
@@ -100,7 +101,10 @@ const create = defineHandler({
   handler: ({ input, operation }) => ({ title: `${input.title} by ${operation}` }),
 });
 
-/** What the rules of a project read as the operation's name, and what its traces keep, over one call to each address. */
+/**
+ * What the rules of a project read as the operation's name, and what its traces keep, over one call to each
+ * address.
+ */
 const calledAtBoth = async (scope: string) => {
   const rules: Record<string, unknown[]> = {};
   const saw = (rule: string, operation: unknown) => {
@@ -144,7 +148,7 @@ const calledAtBoth = async (scope: string) => {
   const app = base
     .mount(
       bindRoute(base, create, { ...now, name: 'createNote' }),
-      bindRoute(base, create, { ...now, method: 'PUT', name: 'createNote', became: now })
+      bindRoute(base, create, { ...now, method: 'PUT', name: 'createNote', became: now }),
     )
     .build();
   const handler = createTestHandler(app, {
@@ -160,7 +164,7 @@ const calledAtBoth = async (scope: string) => {
         body: JSON.stringify({ title: 'Written' }),
       }),
       {},
-      { waitUntil: (promise) => pending.push(promise) }
+      { waitUntil: (promise) => pending.push(promise) },
     );
     answers.push(await response.json());
   }
@@ -239,10 +243,10 @@ describe('the file of a former address', () => {
       'notes/$noteId/remove.post.ts': "export { default } from './index.delete.ts';\n",
     });
     expect(app).toContain(
-      `{ method: "POST", path: "/v1/notes/lookup", name: "getNotesLookup", became: { method: "GET", path: "/v1/notes/lookup" } }`
+      `{ method: "POST", path: "/v1/notes/lookup", name: "getNotesLookup", became: { method: "GET", path: "/v1/notes/lookup" } }`,
     );
     expect(app).toContain(
-      `{ method: "POST", path: "/v1/notes/{noteId}/remove", name: "deleteNote", became: { method: "DELETE", path: "/v1/notes/{noteId}" } }`
+      `{ method: "POST", path: "/v1/notes/{noteId}/remove", name: "deleteNote", became: { method: "DELETE", path: "/v1/notes/{noteId}" } }`,
     );
     // A refusal names its operation, and the file is found by that name.
     expect(operations.map(({ operation, file }) => [operation, file])).toStrictEqual([
@@ -271,7 +275,7 @@ describe('the file of a former address', () => {
       'notes/lookup.post.ts': text,
     };
     expect(() => prepare(routes)).toThrow(
-      'which declares no route. A route that moved exports the one it became'
+      'which declares no route. A route that moved exports the one it became',
     );
   });
 });

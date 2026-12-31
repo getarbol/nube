@@ -1,8 +1,8 @@
 /**
- * `cloudflare:workers` for tests in Node: base classes that keep the context and the bindings a test gives them, and a
- * `tracing` whose spans keep nothing.
+ * `cloudflare:workers` for tests in Node: base classes that keep the context and the bindings a test gives
+ * them, and a `tracing` whose spans keep nothing.
  */
-/* oxlint-disable max-classes-per-file -- The module it stands in for exports each of these classes. */
+/* eslint-disable max-classes-per-file -- The module it stands in for exports each of these classes. */
 
 /** A span, as a test installs one to read back its name, attributes, status and trace id. */
 export interface RecordedSpan {
@@ -34,10 +34,13 @@ export class DurableObject<Env = unknown> {
 }
 
 /** The base of objects passed by reference over RPC: a marker, with no members of its own to stand in for. */
-// oxlint-disable-next-line typescript/no-extraneous-class -- code extends it; the runtime's has no public members.
+// eslint-disable-next-line typescript/no-extraneous-class -- code extends it; the runtime's has no public members.
 export class RpcTarget {}
 
-/** Native tracing, which keeps nothing: a test installs its own `enterSpan` or `getActiveSpan` to read a span back. */
+/**
+ * Native tracing, which keeps nothing: a test installs its own `enterSpan` or `getActiveSpan` to read a span
+ * back.
+ */
 export const tracing: {
   getActiveSpan?: () => RecordedSpan | undefined;
   enterSpan?: <T>(name: string, work: (span: RecordedSpan) => T) => T;

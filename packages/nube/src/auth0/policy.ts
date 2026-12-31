@@ -1,6 +1,6 @@
 /**
- * Access decided by Auth0 FGA, or by an OpenFGA server. A store holds every organization's resources, so each question
- * names the organization of the resource.
+ * Access decided by Auth0 FGA, or by an OpenFGA server. A store holds every organization's resources, so each
+ * question names the organization of the resource.
  */
 import type { RegisteredEnv } from '../core/application/handler';
 import type {
@@ -28,17 +28,29 @@ import {
 } from './fga';
 import type { AskFga, Tuple } from './fga';
 
-/** The store that decides, by the environment this Worker runs with. Its dashboard names each value as `FGA_…`. */
+/**
+ * The store that decides, by the environment this Worker runs with. Its dashboard names each value as
+ * `FGA_…`.
+ */
 export interface Auth0PolicySettings {
-  /** The address of the store's region, its `FGA_API_URL`: `https://api.us1.fga.dev`. Or that of an OpenFGA server of your own. */
+  /**
+   * The address of the store's region, its `FGA_API_URL`: `https://api.us1.fga.dev`. Or that of an OpenFGA
+   * server of your own.
+   */
   url: string;
   /** The store, its `FGA_STORE_ID`. */
   storeId: string;
-  /** The client this Worker is to Auth0 FGA, its `FGA_CLIENT_ID`. It needs to read, to write when handlers write, and to query. */
+  /**
+   * The client this Worker is to Auth0 FGA, its `FGA_CLIENT_ID`. It needs to read, to write when handlers
+   * write, and to query.
+   */
   clientId?: string;
   /** The secret of that client, a Worker secret or one of a Secrets Store: `env.FGA_CLIENT_SECRET`. */
   clientSecret?: Secret;
-  /** The key an OpenFGA server of your own asks for, in place of a client. Without either, nothing is sent, as one on your machine takes. */
+  /**
+   * The key an OpenFGA server of your own asks for, in place of a client. Without either, nothing is sent, as
+   * one on your machine takes.
+   */
   apiToken?: Secret;
   /** The authorization model to ask, so that a new one takes effect with a deployment. Left out, the latest. */
   modelId?: string;
@@ -54,8 +66,11 @@ const ORGANIZATION = 'organization';
 /** The relation of an organization with its people, and of a group with its own. */
 const MEMBER = 'member';
 /** An id a store can hold, never the `*` that means everyone. */
-const HELD_ID = /^(?!\*$)[^\s:#\p{Cc}]+$/u;
-/** The most characters a store holds of an object, its type among them, and of a user (https://docs.fga.dev/api/service). */
+const HELD_ID = /^(?!\*$)[^\s:#\p{Cc}]+$/v;
+/**
+ * The most characters a store holds of an object, its type among them, and of a user
+ * (https://docs.fga.dev/api/service).
+ */
 const OBJECT_LENGTH = 256;
 const USER_LENGTH = 512;
 /** That of who has a role: a group is an object too. */
@@ -80,7 +95,10 @@ const holderName = ({ type, id }: AccessGrant['subject']): string =>
 const roleTuple =
   (subject: AccessGrant['subject'], resource: Resource) =>
   (role: string): Tuple => ({ user: holderName(subject), relation: role, object: nameOf(resource) });
-/** Whether a tuple's relation is the type of its user, as in `workspace:sales` is the `workspace` of `project:atlas`. */
+/**
+ * Whether a tuple's relation is the type of its user, as in `workspace:sales` is the `workspace` of
+ * `project:atlas`.
+ */
 const isTyped = ({ user, relation }: Tuple): boolean =>
   user.startsWith(`${relation}:`) && !user.includes('#');
 /** Whether a tuple says what its object is in, and gives nobody a role that is named like a type. */
@@ -91,7 +109,7 @@ const isPlacement = (tuple: Tuple, parents: readonly string[] = []): boolean =>
 const areOwn = async (
   ask: AskFga,
   { organizationId }: Principal,
-  resources: readonly Resource[]
+  resources: readonly Resource[],
 ): Promise<boolean[]> => {
   const user = nameOf({ type: ORGANIZATION, id: organizationId });
   const asked = resources
@@ -99,13 +117,13 @@ const areOwn = async (
     .map(nameOf);
   const answers = await holds(
     ask,
-    asked.map((resource) => ({ user, relation: ORGANIZATION, object: resource }))
+    asked.map((resource) => ({ user, relation: ORGANIZATION, object: resource })),
   );
   // An organization is asked of nobody: the caller's own is its token's.
   return resources.map((resource) =>
     resource.type === ORGANIZATION
       ? resource.id === organizationId
-      : answers[asked.indexOf(nameOf(resource))] === true
+      : answers[asked.indexOf(nameOf(resource))] === true,
   );
 };
 
@@ -126,7 +144,7 @@ const isOrganization = (name: string): boolean => name.startsWith(`${ORGANIZATIO
 const lineOf = async (ask: AskFga, resource: Resource): Promise<ReadonlySet<string>> => {
   const names = new Set([nameOf(resource)]);
   for (const name of names) {
-    // oxlint-disable-next-line no-await-in-loop -- what one is in is known once it is read.
+    // What one is in is known once it is read.
     const written = isOrganization(name) ? [] : await everyTuple(ask, { object: name });
     for (const { user } of written.filter(isTyped)) {
       names.add(user);
@@ -135,8 +153,8 @@ const lineOf = async (ask: AskFga, resource: Resource): Promise<ReadonlySet<stri
   return names;
 };
 /**
- * Whether a resource has no organization, as two writes that cross can leave it. Saying again where it is, or that
- * it is gone, settles it.
+ * Whether a resource has no organization, as two writes that cross can leave it. Saying again where it is, or
+ * that it is gone, settles it.
  */
 const isNobodys = async (ask: AskFga, resource: Resource): Promise<boolean> => {
   const line = await lineOf(ask, resource);
@@ -146,13 +164,13 @@ const isNobodys = async (ask: AskFga, resource: Resource): Promise<boolean> => {
 /** What is known of someone's role on a resource. */
 type Role = Pick<AccessPerson, 'role' | 'group'>;
 /**
- * The people of the organization among those the store lists, each with their role on the resource. One given to the person
- * comes before one of a group of theirs, which they cannot lose alone.
+ * The people of the organization among those the store lists, each with their role on the resource. One given
+ * to the person comes before one of a group of theirs, which they cannot lose alone.
  */
 const peopleOfOrganization = async (
   ask: AskFga,
   { actorId, organizationId }: Principal,
-  { listed, given, relation }: { listed: readonly string[]; given: readonly Tuple[]; relation: string }
+  { listed, given, relation }: { listed: readonly string[]; given: readonly Tuple[]; relation: string },
 ): Promise<AccessPerson[]> => {
   const own = given
     .filter(({ user }) => user.startsWith('user:'))
@@ -176,20 +194,20 @@ const peopleOfOrganization = async (
       const people = await peopleOf(ask, { type: 'group', id, relation: MEMBER });
       // A store knows a group by its id alone.
       return people.map((person) => [person, { role, group: { id, name: id } }] as const);
-    })
+    }),
   );
   const roles = new Map<string, Role>([...ofGroups.flat(), ...own]);
   return listed.filter((id) => !gone.has(id)).map((id) => ({ id, ...roles.get(id) }));
 };
 
 /**
- * Forgets a resource and all that is in it, from the bottom up and a page at a time. What says where it is goes last,
- * so a repeated call finds the rest.
+ * Forgets a resource and all that is in it, from the bottom up and a page at a time. What says where it is
+ * goes last, so a repeated call finds the rest.
  */
 const forget = async (
   ask: AskFga,
   resource: Resource,
-  { parents, seen }: { parents: AccessPlacement['parents']; seen: Set<string> }
+  { parents, seen }: { parents: AccessPlacement['parents']; seen: Set<string> },
 ): Promise<void> => {
   const name = nameOf(resource);
   seen.add(name);
@@ -203,7 +221,7 @@ const forget = async (
       });
       const children = found.filter(({ object }) => !seen.has(object));
       await Promise.all(
-        children.map(async ({ object }) => await forget(ask, { type, id: idIn(object) }, { parents, seen }))
+        children.map(async ({ object }) => await forget(ask, { type, id: idIn(object) }, { parents, seen })),
       );
       // What was forgotten is in no page, so the first one holds others.
       isMore = next !== undefined && children.length > 0;
@@ -220,29 +238,32 @@ const forget = async (
 };
 
 /**
- * The provider of a `policy.ts` decided by Auth0 FGA, or by an OpenFGA server. The store's model declares each type,
- * action and role of `policy.ts`, and `organization`: a resource of another organization is always denied.
+ * The provider of a `policy.ts` decided by Auth0 FGA, or by an OpenFGA server. The store's model declares
+ * each type, action and role of `policy.ts`, and `organization`: a resource of another organization is always
+ * denied.
  *
  * @example
- * ```ts
- * export default definePolicy({
- *   resources: { workspace: ['read'], project: ['read', 'edit'] },
- *   provider: auth0Policy((env) => ({
- *     url: env.FGA_API_URL,
- *     storeId: env.FGA_STORE_ID,
- *     clientId: env.FGA_CLIENT_ID,
- *     clientSecret: env.FGA_CLIENT_SECRET,
- *   })),
- * });
- * ```
+ *   export default definePolicy({
+ *     resources: { workspace: ['read'], project: ['read', 'edit'] },
+ *     provider: auth0Policy((env) => ({
+ *       url: env.FGA_API_URL,
+ *       storeId: env.FGA_STORE_ID,
+ *       clientId: env.FGA_CLIENT_ID,
+ *       clientSecret: env.FGA_CLIENT_SECRET,
+ *     })),
+ *   });
+ *
  * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#decide-with-auth0-fga)
  */
 export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = Auth0PolicySettings>(
-  settings: (env: E) => S & OnlySettingsOf<Auth0PolicySettings, S>
+  settings: (env: E) => S & OnlySettingsOf<Auth0PolicySettings, S>,
 ): Required<PolicyProvider<E>> => {
   const clientOf = createFgaClient();
 
-  /** The store of a request's environment, asked within the request's time, and the relation each action is there. */
+  /**
+   * The store of a request's environment, asked within the request's time, and the relation each action is
+   * there.
+   */
   const storeOf = ({ env, signal }: AccessContext<E>) => {
     const stated: Auth0PolicySettings = settings(env);
     refuseUnknownSettings('auth0Policy', stated, [
@@ -262,7 +283,7 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
   const permitted = async (
     resource: Resource,
     actions: readonly string[],
-    context: AccessContext<E>
+    context: AccessContext<E>,
   ): Promise<string[]> => {
     const { principal } = context;
     const isItself = resource.type === ORGANIZATION;
@@ -333,7 +354,7 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
       const permission = relation(action.name, resource.type);
       const [listed, written] = await Promise.all([
         peopleOf(ask, { ...resource, relation: permission }),
-        roles.length ? everyTuple(ask, { object: nameOf(resource) }) : [],
+        roles.length > 0 ? everyTuple(ask, { object: nameOf(resource) }) : [],
       ]);
       const given = written.filter((tuple) => roles.includes(tuple.relation));
       return await peopleOfOrganization(ask, principal, { listed, given, relation: permission });
@@ -342,7 +363,7 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
       const resource = { type, id };
       refuseMistake(
         !isHeld(resource) || !isHeld(parent),
-        `Auth0 FGA holds no id with a space, a colon or a #, nor one of over ${OBJECT_LENGTH} characters with its type: this ${type} or its parent has one.`
+        `Auth0 FGA holds no id with a space, a colon or a #, nor one of over ${OBJECT_LENGTH} characters with its type: this ${type} or its parent has one.`,
       );
       const { ask } = storeOf(context);
       const named = { object: nameOf(resource) };
@@ -350,21 +371,21 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
         everyTuple(ask, named),
         areOwn(ask, context.principal, [resource, parent]),
       ]);
-      if (!isParentOwn || (written.length && !isOwn && !(await isNobodys(ask, resource)))) {
+      if (!isParentOwn || (written.length > 0 && !isOwn && !(await isNobodys(ask, resource)))) {
         const other = isParentOwn ? type : parent.type;
         throw new ProjectError(
-          `Auth0 FGA holds no such ${other} of this organization: register what a resource is in before it, and make each id with defineId.`
+          `Auth0 FGA holds no such ${other} of this organization: register what a resource is in before it, and make each id with defineId.`,
         );
       }
       const placed: Tuple = { user: nameOf(parent), relation: parent.type, ...named };
       const taken = written.filter(
-        (tuple) => isPlacement(tuple, parents[type]) && tuple.user !== placed.user
+        (tuple) => isPlacement(tuple, parents[type]) && tuple.user !== placed.user,
       );
       const mayHoldIt = taken.length > 0 && typesAbove(parent.type, parents).has(type);
       const line = mayHoldIt ? await lineOf(ask, parent) : undefined;
       if (line?.has(named.object)) {
         throw new ProjectError(
-          `A ${type} cannot be in a ${parent.type} that is in it: move that ${parent.type} out of it first.`
+          `A ${type} cannot be in a ${parent.type} that is in it: move that ${parent.type} out of it first.`,
         );
       }
       await writeTuples(ask, { added: [placed], taken });
@@ -404,7 +425,7 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
       const [[isOwn], isMember] = await Promise.all([areOwn(ask, principal, [resource]), isOfOrganization()]);
       if (!isOwn) {
         throw new ProjectError(
-          `Auth0 FGA holds no such ${resource.type} of this organization: register it before granting it.`
+          `Auth0 FGA holds no such ${resource.type} of this organization: register it before granting it.`,
         );
       }
       if (!isMember) {
@@ -421,7 +442,7 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
       const { ask } = storeOf(context);
       const [isOwn] = await areOwn(ask, context.principal, [resource]);
       // Somebody who is no longer of the organization keeps their roles, which are taken all the same.
-      if (isOwn && isHeld(subject, HOLDER_LENGTH[subject.type]) && roles.length) {
+      if (isOwn && isHeld(subject, HOLDER_LENGTH[subject.type]) && roles.length > 0) {
         await writeTuples(ask, { taken: roles.map(roleTuple(subject, resource)) });
       }
     },

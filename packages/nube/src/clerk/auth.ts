@@ -1,6 +1,6 @@
 /**
- * Callers Clerk signs in: a person's session, an application a person allowed and an organization's API key. A session
- * lives a minute, so its signature is enough; Clerk is asked about the other two.
+ * Callers Clerk signs in: a person's session, an application a person allowed and an organization's API key.
+ * A session lives a minute, so its signature is enough; Clerk is asked about the other two.
  */
 import { decodeProtectedHeader } from 'jose';
 
@@ -28,10 +28,10 @@ const TIMEOUT_MS = 5000;
 const MAX_SESSION_SECONDS = 300;
 /** The scope that puts the organization a person chose in an application's token. */
 const ORGANIZATION_SCOPE = 'user:org:read';
-const USER = /^user_\w+$/;
-const ORGANIZATION = /^org_\w+$/;
-const API_KEY = /^ak_[\w-]+$/;
-const OAUTH_TOKEN = /^oat_[\w-]+$/;
+const USER = /^user_\w+$/v;
+const ORGANIZATION = /^org_\w+$/v;
+const API_KEY = /^ak_[\w\-]+$/v;
+const OAUTH_TOKEN = /^oat_[\w\-]+$/v;
 /** The `typ` of an application's token (RFC 9068), which no session carries. */
 const OAUTH_TYPES: ReadonlySet<unknown> = new Set(['at+jwt', 'application/at+jwt']);
 
@@ -40,24 +40,27 @@ export interface ClerkAuthSettings {
   /** The secret key of the instance that issues the tokens, `sk_…`: a Worker secret or one of a Secrets Store. */
   secretKey: Secret;
   /**
-   * Admits people signed in to your own web app, over the HTTP API alone: a session names no resource, so it never opens
-   * MCP. Left out, they are refused.
+   * Admits people signed in to your own web app, over the HTTP API alone: a session names no resource, so it
+   * never opens MCP. Left out, they are refused.
    */
   sessions?: {
-    /** The origins whose pages may call beside this service's own, which needs no naming: `https://app.example.com`. */
+    /**
+     * The origins whose pages may call beside this service's own, which needs no naming:
+     * `https://app.example.com`.
+     */
     origins?: readonly string[];
   };
   /**
-   * Admits people who allowed an application, such as an MCP client, to call this very service for one of their
-   * organizations, never beyond what they allowed. Left out, they are refused.
+   * Admits people who allowed an application, such as an MCP client, to call this very service for one of
+   * their organizations, never beyond what they allowed. Left out, they are refused.
    */
   connect?: {
     /** The client ids of the only applications the HTTP API admits. MCP admits whichever the person allowed. */
     clients?: readonly string[];
   };
   /**
-   * How many milliseconds what Clerk answers about a caller is kept, up to 300,000: a revocation waits that long. Zero asks on
-   * every request.
+   * How many milliseconds what Clerk answers about a caller is kept, up to 300,000: a revocation waits that
+   * long. Zero asks on every request.
    *
    * @default 30_000
    */
@@ -86,8 +89,8 @@ const namesResource = (aud: unknown, audience: readonly string[]): boolean =>
   [aud].flat().some((resource) => typeof resource === 'string' && audience.includes(resource));
 
 /**
- * What makes claims a person's own session. Clerk signs several kinds of token with one key, and only a session has
- * `sid` and `v`.
+ * What makes claims a person's own session. Clerk signs several kinds of token with one key, and only a
+ * session has `sid` and `v`.
  */
 const SESSION: ClaimChecks = [
   ['sub', ({ sub }) => isId(USER, sub)],
@@ -108,7 +111,10 @@ const SESSION: ClaimChecks = [
   ],
   ['o', ({ o }) => isRecord(o) && isId(ORGANIZATION, o.id)],
 ];
-/** What makes claims the token of an application a person allowed to call this very service for one organization. */
+/**
+ * What makes claims the token of an application a person allowed to call this very service for one
+ * organization.
+ */
 const CONSENT: ClaimChecks = [
   ['sub', ({ sub }) => isId(USER, sub)],
   ['act', ({ act }) => act === undefined],
@@ -185,7 +191,7 @@ const currentPermissions = async (ask: AskClerk, { sub, org_id }: Claims): Promi
   // Clerk ignores a user it does not know, and answers the others: only a record that names both is theirs.
   const membership = recordsOf(answer ? answer.data : []).find(
     ({ organization, public_user_data: person }) =>
-      isRecord(organization) && organization.id === org_id && isRecord(person) && person.user_id === sub
+      isRecord(organization) && organization.id === org_id && isRecord(person) && person.user_id === sub,
   );
   const { banned, deprovisioned } = isRecord(membership?.public_user_data) ? membership.public_user_data : {};
   return membership && !banned && !deprovisioned ? answeredNames(membership.permissions) : null;
@@ -232,11 +238,17 @@ const isWebOrigin = (origin: string): boolean => {
   );
 };
 
-/** Where this service's own pages are: the origins of the resources it is, which a Preview and `vp dev` name as reached. */
+/**
+ * Where this service's own pages are: the origins of the resources it is, which a Preview and `vp dev` name
+ * as reached.
+ */
 const ownOrigins = (audience: readonly string[]): string[] =>
   audience.flatMap((resource) => URL.parse(resource)?.origin ?? []).filter(isWebOrigin);
 
-/** Refuses a setting it does not take, and those that would admit nobody, such as a variable the environment does not have. */
+/**
+ * Refuses a setting it does not take, and those that would admit nobody, such as a variable the environment
+ * does not have.
+ */
 const checkSettings = (stated: ClerkAuthSettings): void => {
   const { sessions, connect, cacheTtlMs = DEFAULT_CACHE_TTL_MS } = stated;
   refuseUnknownSettings('clerkAuth', stated, ['secretKey', 'sessions', 'connect', 'cacheTtlMs']);
@@ -244,12 +256,12 @@ const checkSettings = (stated: ClerkAuthSettings): void => {
   refuseUnknownSettings('clerkAuth: connect', connect, ['clients']);
   refuseMistake(
     !(sessions?.origins ?? []).every(isWebOrigin),
-    'clerkAuth: sessions.origins takes origins as a browser writes them, without a path, such as https://app.example.com.'
+    'clerkAuth: sessions.origins takes origins as a browser writes them, without a path, such as https://app.example.com.',
   );
   refuseUnsetNames(
     connect,
     'clients',
-    'clerkAuth: connect.clients takes the client ids of the applications the HTTP API admits.'
+    'clerkAuth: connect.clients takes the client ids of the applications the HTTP API admits.',
   );
   checkCacheTtl('clerkAuth', cacheTtlMs);
 };
@@ -258,28 +270,30 @@ const checkSettings = (stated: ClerkAuthSettings): void => {
 const secretKeyOf = async (secret: Secret, issuer: string): Promise<string> => {
   const key = await secretText('clerkAuth: secretKey', secret);
   refuseMistake(
-    /^(?:pk|ak)_/.test(key),
-    'clerkAuth: secretKey takes the secret key of the instance, sk_…, never its publishable key or the key of a machine.'
+    /^(?:pk|ak)_/v.test(key),
+    'clerkAuth: secretKey takes the secret key of the instance, sk_…, never its publishable key or the key of a machine.',
   );
   refuseMistake(
-    /^(?:sk_)?test_/.test(key) !== isDevelopment(issuer),
-    'clerkAuth: secretKey and tokens.issuer are of two Clerk instances, one of development and one of production.'
+    /^(?:sk_)?test_/v.test(key) !== isDevelopment(issuer),
+    'clerkAuth: secretKey and tokens.issuer are of two Clerk instances, one of development and one of production.',
   );
   return key;
 };
 
 /**
- * What `defineAuth` takes in an `auth.ts` whose callers sign in with Clerk. `tokens.issuer` in `nube.config.ts` is
- * the instance's Frontend API URL. In a shared package, name the environment in `defineAuth<E>`.
+ * What `defineAuth` takes in an `auth.ts` whose callers sign in with Clerk. `tokens.issuer` in
+ * `nube.config.ts` is the instance's Frontend API URL. In a shared package, name the environment in
+ * `defineAuth<E>`.
+ *
+ * @example
+ *   export default defineAuth(
+ *     clerkAuth((env) => ({ secretKey: env.CLERK_SECRET_KEY, sessions: {}, connect: {} })),
+ *   );
  *
  * @see [docs/guides/clerk.md](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md)
- * @example
- * export default defineAuth(
- *   clerkAuth((env) => ({ secretKey: env.CLERK_SECRET_KEY, sessions: {}, connect: {} }))
- * );
  */
 export const clerkAuth = <E = RegisteredEnv, S extends ClerkAuthSettings = ClerkAuthSettings>(
-  settings: (env: E) => S & OnlySettingsOf<ClerkAuthSettings, S>
+  settings: (env: E) => S & OnlySettingsOf<ClerkAuthSettings, S>,
 ): Required<Pick<TokenPolicy<E>, 'accessToken' | 'apiKey' | 'issuerScopes' | 'checkScopes'>> => {
   const cached = createGrantCache();
 
@@ -289,7 +303,7 @@ export const clerkAuth = <E = RegisteredEnv, S extends ClerkAuthSettings = Clerk
     checkSettings(stated);
     if (!configured) {
       throw new ProjectError(
-        'clerkAuth: tokens.issuer in nube.config.ts takes the Frontend API URL of the instance.'
+        'clerkAuth: tokens.issuer in nube.config.ts takes the Frontend API URL of the instance.',
       );
     }
     const { secretKey, sessions, connect, cacheTtlMs = DEFAULT_CACHE_TTL_MS } = stated;

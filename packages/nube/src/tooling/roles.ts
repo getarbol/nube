@@ -1,5 +1,6 @@
 /**
- * `nube roles`: what each role of `auth.ts` may call, read from the contracts, and what no role or no operation reaches.
+ * `nube roles`: what each role of `auth.ts` may call, read from the contracts, and what no role or no
+ * operation reaches.
  */
 import { prepareConfiguredProject } from '../config/project';
 import { declaredScopes, operationMatchesScopes, operationScopes } from '../core/application/manifest';
@@ -36,17 +37,20 @@ export interface DescribedAccess {
   unused: string[];
 }
 
-/** What each role may call of `operations`, and what the roles leave out. Without a role, nothing is said to be left out. */
+/**
+ * What each role may call of `operations`, and what the roles leave out. Without a role, nothing is said to
+ * be left out.
+ */
 export const describeRoles = (
   operations: Readonly<Record<string, OperationShape>>,
-  { scopes, roles }: DeclaredAccess
+  { scopes, roles }: DeclaredAccess,
 ): DescribedAccess => {
   const named = Object.entries(operations);
   const described = Object.entries(roles).map(([name, held]) => ({
     name,
     scopes: held,
     operations: named.flatMap(([operation, shape]) =>
-      operationMatchesScopes(shape, held) ? [operation] : []
+      operationMatchesScopes(shape, held) ? [operation] : [],
     ),
   }));
   const reached = new Set(described.flatMap((role) => role.operations));
@@ -54,11 +58,12 @@ export const describeRoles = (
   return {
     operations: named.length,
     roles: described,
-    unreachable: described.length
-      ? named.flatMap(([operation, shape]) =>
-          reached.has(operation) ? [] : [{ operation, permissions: operationScopes(shape) }]
-        )
-      : [],
+    unreachable:
+      described.length > 0
+        ? named.flatMap(([operation, shape]) =>
+            reached.has(operation) ? [] : [{ operation, permissions: operationScopes(shape) }],
+          )
+        : [],
     unused: scopes.filter((scope) => !asked.includes(scope)),
   };
 };
@@ -70,7 +75,7 @@ export const readAccess = async (directory: string, mode?: string) => {
   const { Scope, roles = {} } = file ? await loadModule(root, file) : {};
   if (!isRecord(Scope)) {
     throw new TypeError(
-      'auth.ts names the scopes that roles hold: export const Scope = defineScopes(…), and export const roles = defineRoles(…).'
+      'auth.ts names the scopes that roles hold: export const Scope = defineScopes(…), and export const roles = defineRoles(…).',
     );
   }
   const scopes = Object.values(Scope).map(String);
@@ -79,7 +84,8 @@ export const readAccess = async (directory: string, mode?: string) => {
   // A role may hold a scope of another service, never one of this service that `auth.ts` does not name.
   for (const [name, held] of Object.entries(declared.roles)) {
     const stray = held.find(
-      (grant) => grant.startsWith(`${namespace}:`) && !scopes.some((scope) => matchesScopes([scope], [grant]))
+      (grant) =>
+        grant.startsWith(`${namespace}:`) && !scopes.some((scope) => matchesScopes([scope], [grant])),
     );
     if (stray !== undefined) {
       throw new TypeError(`auth.ts: the role ${name} holds ${stray}, which Scope does not name.`);
@@ -93,13 +99,14 @@ export const rolesText = ({ operations, roles, unreachable, unused }: DescribedA
   const total = `${operations} operation${operations === 1 ? '' : 's'}`;
   const lines = roles.flatMap((role) => [
     `${role.name} may call ${role.operations.length} of ${total}`,
-    ...(role.operations.length ? [`  ${role.operations.join(', ')}`] : []),
+    ...(role.operations.length > 0 ? [`  ${role.operations.join(', ')}`] : []),
   ]);
   const left = unreachable.map(
-    ({ operation, permissions }) => `No role may call ${operation}, which asks for ${permissions.join(', ')}.`
+    ({ operation, permissions }) =>
+      `No role may call ${operation}, which asks for ${permissions.join(', ')}.`,
   );
   return [
-    ...(roles.length ? lines : ['auth.ts exports no roles: export const roles = defineRoles({ … }).']),
+    ...(roles.length > 0 ? lines : ['auth.ts exports no roles: export const roles = defineRoles({ … }).']),
     ...left,
     ...unused.map((scope) => `No operation asks for ${scope}.`),
   ].join('\n');

@@ -1,4 +1,7 @@
-/** What the fields of a declaration take, as one table. A schema's `description` ends the sentence that refuses it. */
+/**
+ * What the fields of a declaration take, as one table. A schema's `description` ends the sentence that
+ * refuses it.
+ */
 import { Type } from 'typebox';
 import type { TProperties } from 'typebox';
 
@@ -6,11 +9,14 @@ import { isRecord, refuse } from '../internal/checks';
 import type { SchemaKeywords } from './json-schema';
 import { Value } from './typebox';
 
-/** What is wrong with the fields of a declaration: one the table does not know, else each that holds something else. */
+/**
+ * What is wrong with the fields of a declaration: one the table does not know, else each that holds something
+ * else.
+ */
 const faultsOf = (stated: Record<string, unknown>, table: TProperties, owner = ''): string[] => {
   const fields = Object.entries<SchemaKeywords>(table);
   const unknown = Object.keys(stated).filter((name) => !Object.hasOwn(table, name));
-  if (unknown.length) {
+  if (unknown.length > 0) {
     // A field with no words is one the project does not state, such as the path its file's name gives a route.
     const known = fields.filter(([, { description }]) => description).map(([name]) => name);
     return [`${owner || 'it'} does not take ${unknown.join(', ')}. It takes ${known.join(', ')}`];

@@ -253,7 +253,7 @@ each has three seconds of its own:
 
 ```ts
 const changes = await Promise.allSettled(
-  input.people.map(({ userId, role }) => access.grant('project', input.projectId, { user: userId, role }))
+  input.people.map(({ userId, role }) => access.grant('project', input.projectId, { user: userId, role })),
 );
 const unconfirmed = input.people.filter((_, index) => changes[index]?.status === 'rejected');
 ```
@@ -283,13 +283,13 @@ const Person = t.Object({
   role: t.Optional(
     t.Enum(['project-owner', 'project-editor', 'project-viewer'], {
       description: 'Their role on the project itself. Absent when they may by one on what it is in.',
-    })
+    }),
   ),
   group: t.Optional(
     t.Object(
       { id: t.String({ description: 'Its id.' }), name: t.String({ description: 'Its name.' }) },
-      { description: 'The group that was given the role.' }
-    )
+      { description: 'The group that was given the role.' },
+    ),
   ),
   name: t.Optional(t.String({ description: 'What they are called.' })),
   email: t.Optional(t.String({ description: 'Where they get their mail.' })),

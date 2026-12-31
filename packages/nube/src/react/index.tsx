@@ -2,11 +2,19 @@
  * `@arbol-ai/nube/react`: who uses a web app, for its `app/auth.tsx`. The app is shown to one person in one
  * organization, and starts again for anybody else.
  */
-import { createContext, Suspense, use, useContext } from 'react';
+import { createContext, Suspense, use } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 
 import { localPath } from '../core/http/local-path';
 import { untilAborted } from '../core/internal/wait';
+
+declare global {
+  /** What `import.meta.env` holds, which Vite declares. */
+  interface ImportMetaEnv {
+    /** The token that `nube init` wrote for `vp dev`, in `.env.development.local`. */
+    readonly VITE_DEVELOPMENT_TOKEN?: string;
+  }
+}
 
 /** An access token, and whose it is. */
 export interface SessionToken {
@@ -14,23 +22,29 @@ export interface SessionToken {
   token: string;
   /** The person, by the id a handler reads as `auth.userId`. For another one, the app starts again. */
   userId: string;
-  /** The organization they signed in to, or null when the provider names none. For another one, the app starts again. */
+  /**
+   * The organization they signed in to, or null when the provider names none. For another one, the app starts
+   * again.
+   */
   organizationId: string | null;
 }
 
 /** An identity provider, written over its own browser SDK, which keeps the session and its tokens. */
 export interface SessionProvider {
   /**
-   * Called once, first. It ends the sign-in the browser comes back from and answers the `page` that `signIn` received,
-   * or undefined. It throws when that sign-in failed.
+   * Called once, first. It ends the sign-in the browser comes back from and answers the `page` that `signIn`
+   * received, or undefined. It throws when that sign-in failed.
    */
   start: () => Promise<string | undefined>;
   /**
-   * An access token, a new one with `forceRefresh`. Null when only the person can go on, at the provider's page. It throws
-   * when the provider does not answer, and never leaves the page.
+   * An access token, a new one with `forceRefresh`. Null when only the person can go on, at the provider's
+   * page. It throws when the provider does not answer, and never leaves the page.
    */
   getToken: (request: {
-    /** Asks for a new token though the SDK holds one: the API refused that one, or the person came back to the page. */
+    /**
+     * Asks for a new token though the SDK holds one: the API refused that one, or the person came back to the
+     * page.
+     */
     forceRefresh: boolean;
   }) => Promise<SessionToken | null>;
   /** Leaves for the provider's page, to come back to `page`, an address of this app. */
@@ -54,11 +68,14 @@ export interface SessionOptions {
   /** Makes the provider, once, when the app first needs somebody signed in. Without one, nobody can sign in. */
   provider?: () => SessionProvider;
   /**
-   * The token of the local developer, who then uses the app without signing in. Take it from the environment, under
-   * `vp dev` alone: without it, people sign in at the provider.
+   * The token of the local developer, who then uses the app without signing in. Take it from the environment,
+   * under `vp dev` alone: without it, people sign in at the provider.
    */
   developmentToken?: string | false | undefined;
-  /** What a person sees when their sign-in failed: a page that says so and a button, unless this says otherwise. */
+  /**
+   * What a person sees when their sign-in failed: a page that says so and a button, unless this says
+   * otherwise.
+   */
   failed?: ComponentType<{
     /** Tries again. Call it when the person asks: a page that did it by itself would never stop. */
     signIn: () => Promise<void>;
@@ -74,7 +91,10 @@ export interface DefinedSession {
     /** The app, which is rendered once somebody is signed in. */
     children: ReactNode;
   }>;
-  /** The access token of one call, or null when nobody is signed in. It never leaves the page: a preload calls it too. */
+  /**
+   * The access token of one call, or null when nobody is signed in. It never leaves the page: a preload calls
+   * it too.
+   */
   getAccessToken: (request?: {
     /**
      * Asks the provider for a new token, as the client does when the API refuses one.
@@ -88,24 +108,32 @@ export interface DefinedSession {
 }
 
 /**
- * Who uses the app, for `app/auth.tsx`. The entry of a provider calls it with its own, such as `auth0Session` of
- * `/auth0/react`; for any other one, write its `provider`. Nothing begins before the app asks for somebody.
+ * Who uses the app, for `app/auth.tsx`. The entry of a provider calls it with its own, such as `auth0Session`
+ * of `/auth0/react`; for any other one, write its `provider`. Nothing begins before the app asks for
+ * somebody.
+ *
+ * @example
+ *   export const { Authenticated, getAccessToken, useSession } = defineSession({
+ *     provider: () => ({
+ *       start: () => identity.finishSignIn(),
+ *       getToken: async ({ forceRefresh }) => {
+ *         const session = await identity.getSession({ renew: forceRefresh });
+ *         return (
+ *           session && {
+ *             token: session.token,
+ *             userId: session.userId,
+ *             organizationId: session.organizationId,
+ *           }
+ *         );
+ *       },
+ *       signIn: (page) => identity.signIn({ returnTo: page }),
+ *       signOut: () => identity.signOut(),
+ *     }),
+ *     // Under `vp dev` everybody is the local developer. No build carries the token.
+ *     developmentToken: import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN,
+ *   });
  *
  * @see [docs/guides/web-apps.md](https://github.com/getarbol/nube/blob/main/docs/guides/web-apps.md)
- * @example
- * export const { Authenticated, getAccessToken, useSession } = defineSession({
- *   provider: () => ({
- *     start: () => identity.finishSignIn(),
- *     getToken: async ({ forceRefresh }) => {
- *       const session = await identity.getSession({ renew: forceRefresh });
- *       return session && { token: session.token, userId: session.userId, organizationId: session.organizationId };
- *     },
- *     signIn: (page) => identity.signIn({ returnTo: page }),
- *     signOut: () => identity.signOut(),
- *   }),
- *   // Under `vp dev` everybody is the local developer. No build carries the token.
- *   developmentToken: import.meta.env.DEV && import.meta.env.VITE_DEVELOPMENT_TOKEN,
- * });
  */
 export const defineSession = ({
   provider,
@@ -147,13 +175,19 @@ export const defineSession = ({
   };
 };
 
-/** How long a page that came back stays hidden while its provider answers. Past that, a reload says more than a blank page. */
+/**
+ * How long a page that came back stays hidden while its provider answers. Past that, a reload says more than
+ * a blank page.
+ */
 const BACK_TIMEOUT_MS = 5000;
 
 /** The one session of the app: whom it started for, and the token of each call. */
 const openSession = (connect: () => SessionProvider) => {
   let provider: SessionProvider | undefined;
-  /** Leaves to sign somebody in, and comes back to the page they are on. Only a new page makes a provider that failed again. */
+  /**
+   * Leaves to sign somebody in, and comes back to the page they are on. Only a new page makes a provider that
+   * failed again.
+   */
   const signIn = async () =>
     await (provider?.signIn(location.pathname + location.search + location.hash) ?? location.reload());
 
@@ -232,7 +266,10 @@ const openSession = (connect: () => SessionProvider) => {
 interface GuardedPage {
   /** Hides it until `recheck`. */
   hide: () => void;
-  /** Shows it as they left it when `isTheirs` says that it is still the same person's. For anybody else, the app starts again. */
+  /**
+   * Shows it as they left it when `isTheirs` says that it is still the same person's. For anybody else, the
+   * app starts again.
+   */
   recheck: () => Promise<void>;
   /** Runs a sign-out, and `whenLeaving` once the browser does leave. */
   leave: (signOut: () => Promise<void>, whenLeaving: () => void) => Promise<void>;
@@ -269,6 +306,7 @@ const guardPage = (isTheirs: () => Promise<boolean>): GuardedPage => {
     recheck,
     leave: async (signOut, whenLeaving) => {
       const hideUnlessAsked = (event: BeforeUnloadEvent) => {
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- the other way in which an app asks to stay.
         if (!event.defaultPrevented && !event.returnValue) {
           hide();
           whenLeaving();
@@ -293,13 +331,13 @@ const SIGNED_OUT = 'signed out';
 /** Where the tabs of this app tell each other something. */
 const openTabs = () => new BroadcastChannel('nube.session');
 const say = (tabs: BroadcastChannel, news: string) => {
-  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a channel reaches its own origin alone.
+  // eslint-disable-next-line unicorn/require-post-message-target-origin -- a channel reaches its own origin alone.
   tabs.postMessage(news);
 };
 
 /**
- * Keeps this tab for the person the others are for: it hides when one signs out, and asks the provider when another
- * starts or somebody looks at it. Answers how to tell the others of a sign-out.
+ * Keeps this tab for the person the others are for: it hides when one signs out, and asks the provider when
+ * another starts or somebody looks at it. Answers how to tell the others of a sign-out.
  */
 const joinTabs = (whose: string, { hide, recheck }: GuardedPage) => {
   let isSignedOut = false;
@@ -342,7 +380,7 @@ const joinTabs = (whose: string, { hide, recheck }: GuardedPage) => {
 
 /** Hides the page, and answers how to show it as it was: a hidden one loses its scroll and its focus. */
 const hidePage = () => {
-  const { scrollX: left, scrollY: top } = window;
+  const { scrollX: left, scrollY: top } = globalThis;
   const focused = document.activeElement;
   document.documentElement.style.display = 'none';
   return () => {
@@ -372,7 +410,7 @@ const localDeveloper = (token: string): SessionProvider => ({
 const SessionContext = createContext<Session | null>(null);
 
 const useSession = (): Session => {
-  const session = useContext(SessionContext);
+  const session = use(SessionContext);
   if (!session) {
     throw new TypeError('useSession is for what is inside Authenticated.');
   }

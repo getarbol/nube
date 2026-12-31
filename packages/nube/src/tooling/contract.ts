@@ -1,6 +1,7 @@
 /**
- * Loads the application a project declares and writes what follows from it into `.nube/`: the names of its operations, the
- * OpenAPI document, the page of each operation, the browser's contract and the messages of its errors.
+ * Loads the application a project declares and writes what follows from it into `.nube/`: the names of its
+ * operations, the OpenAPI document, the page of each operation, the browser's contract and the messages of
+ * its errors.
  */
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
@@ -52,13 +53,13 @@ type LoadedFrom = Pick<PreparedProject, 'directory' | 'operations'>;
 
 /** Whether a stack's line is code of the project itself: neither a package nor what `.nube/` holds. */
 const isProjectFrame = (root: string, line: string): boolean =>
-  /^\s+at /.test(line) &&
+  /^\s+at /v.test(line) &&
   line.includes(`${normalizePath(root)}/`) &&
-  !/\/(?:node_modules|\.nube)\//.test(line);
+  !/\/(?:node_modules|\.nube)\//v.test(line);
 
 /**
- * A refusal, or an exception of the project's own code, by the file it comes from and the project's lines of its
- * stack. `NUBE_DEBUG=1` keeps the original as its cause.
+ * A refusal, or an exception of the project's own code, by the file it comes from and the project's lines of
+ * its stack. `NUBE_DEBUG=1` keeps the original as its cause.
  */
 const located = (error: unknown, { directory, operations }: LoadedFrom): unknown => {
   if (!(error instanceof Error)) {
@@ -66,9 +67,9 @@ const located = (error: unknown, { directory, operations }: LoadedFrom): unknown
   }
   const root = normalizePath(directory);
   const frames = (error.stack ?? '').split('\n').filter((line) => isProjectFrame(root, line));
-  const named = /^Operation "([^"]+)"/.exec(error.message)?.[1];
+  const named = /^Operation "([^"]+)"/v.exec(error.message)?.[1];
   const [, thrownIn] = frames[0]?.split(`${root}/`) ?? [];
-  const file = operations.find(({ operation }) => operation === named)?.file ?? thrownIn?.replace(/\)$/, '');
+  const file = operations.find(({ operation }) => operation === named)?.file ?? thrownIn?.replace(/\)$/v, '');
   const text = error.message.replaceAll(`${root}/`, '');
   const message = file && !text.includes(file) ? `${file}: ${text}` : text;
   // An error's cause is printed whole, with the frames this leaves out.
@@ -87,7 +88,7 @@ const bundlingRefusal = (error: unknown, directory: string): unknown => {
   const { file: path = first.id, line, column } = first.loc ?? {};
   const file = path && normalizePath(path).replace(root, '');
   // Its code comes before it and a picture of the source below, and an import that is not found repeats the file.
-  const [said = ''] = first.message.replace(/^\[[^\]]+\] /, '').split('\n   ╭');
+  const [said = ''] = first.message.replace(/^\[[^\]]+\] /v, '').split('\n   ╭');
   const text = said.trim().replace(` in ${file}`, '');
   const place = line === undefined ? file : `${file}:${line}:${(column ?? 0) + 1}`;
   const message = place ? `${place}: ${text}` : text;
@@ -96,16 +97,19 @@ const bundlingRefusal = (error: unknown, directory: string): unknown => {
   return refusal;
 };
 
-/** Leaves the packages out of the module a project is evaluated as. One whose version is not the root's goes in. */
+/**
+ * Leaves the packages out of the module a project is evaluated as. One whose version is not the root's goes
+ * in.
+ */
 const packagesOutside = (entry: string): Plugin => {
   /** The file the root has of each package. */
-  const rootFiles = new Map<string, Promise<string | undefined>>();
+  const rootFiles = new Map<string, ReturnType<Rolldown.PluginContext['resolve']>>();
   return {
     name: 'nube:packages',
     enforce: 'pre',
     resolveId: {
       // A package's name, and neither a path nor a name of the project's own `imports`.
-      filter: { id: /^(?![A-Za-z]:[\\/])[^./#\0]/ },
+      filter: { id: /^(?![A-Za-z]:[\\\/])[^.\/#\0]/v },
       async handler(source, importer) {
         if (!importer) {
           return undefined;
@@ -116,22 +120,21 @@ const packagesOutside = (entry: string): Plugin => {
         const options = { skipSelf: true };
         const found = await this.resolve(source, importer, options);
         // Node loads a package's JavaScript. Its TypeScript goes in.
-        if (!found || !/\.[cm]?js$/.test(found.id)) {
+        if (!found || !/\.[cm]?js$/v.test(found.id)) {
           return found;
         }
-        const rootFile =
-          rootFiles.get(source) ?? this.resolve(source, entry, options).then((resolved) => resolved?.id);
-        rootFiles.set(source, rootFile);
-        return (await rootFile) === found.id ? { id: source, external: true } : found;
+        const fromRoot = rootFiles.getOrInsertComputed(source, () => this.resolve(source, entry, options));
+        const rootFile = await fromRoot;
+        return rootFile?.id === found.id ? { id: source, external: true } : found;
       },
     },
     transform: {
       // Vite's own reading of a JSON file that is broken says neither its name nor its line.
-      filter: { id: /\.json$/ },
+      filter: { id: /\.json$/v },
       handler(text) {
         try {
           // As Vite reads it: some editors begin a file with a byte order mark.
-          JSON.parse(text.replace(/^\uFEFF/, ''));
+          JSON.parse(text.replace(/^\uFEFF/v, ''));
         } catch (error) {
           this.error(String(error));
         }
@@ -185,8 +188,8 @@ export const loadModule = async (root: string, file: string): Promise<Readonly<R
 };
 
 /**
- * Evaluates the application of `.nube/app.ts` in Node, as one module, which is several times faster than one by one.
- * When it throws, one by one says the file and the line.
+ * Evaluates the application of `.nube/app.ts` in Node, as one module, which is several times faster than one
+ * by one. When it throws, one by one says the file and the line.
  */
 export const loadProject = async (prepared: LoadedFrom): Promise<LoadedProject> => {
   const { directory: root } = prepared;
@@ -210,7 +213,7 @@ export const loadProject = async (prepared: LoadedFrom): Promise<LoadedProject> 
       },
     ]);
     // A module read as text, `lib/terms.md?raw`, is the file without its query.
-    return { app, files: moduleIds.map((id) => id.replace(/\?.*$/, '')) };
+    return { app, files: moduleIds.map((id) => id.replace(/\?.*$/v, '')) };
   } catch (error) {
     failure = error;
   }
@@ -221,7 +224,7 @@ export const loadProject = async (prepared: LoadedFrom): Promise<LoadedProject> 
   });
   const reason = failure instanceof Error ? failure.message : String(failure);
   console.warn(
-    `nube: the application takes longer to load, module by module, because as one it throws: ${reason}`
+    `nube: the application takes longer to load, module by module, because as one it throws: ${reason}`,
   );
   return loaded;
 };
@@ -231,7 +234,10 @@ const PROSE: ReadonlySet<string> = new Set(['description', 'examples', 'title', 
 /** The keywords whose value names schemas by key, so a field called `title` is never taken for the keyword. */
 const NAMED: ReadonlySet<string> = new Set(['properties', 'patternProperties', '$defs']);
 
-/** An input's rules without the words about them: the browser downloads every input of the API with its first page. */
+/**
+ * An input's rules without the words about them: the browser downloads every input of the API with its first
+ * page.
+ */
 export const inputRules = (schema: unknown): unknown => {
   if (Array.isArray(schema)) {
     return schema.map(inputRules);
@@ -245,12 +251,15 @@ export const inputRules = (schema: unknown): unknown => {
       .map(([keyword, value]) =>
         NAMED.has(keyword) && isRecord(value)
           ? [keyword, Object.fromEntries(Object.entries(value).map(([name, one]) => [name, inputRules(one)]))]
-          : [keyword, holdsData(keyword) ? value : inputRules(value)]
-      )
+          : [keyword, holdsData(keyword) ? value : inputRules(value)],
+      ),
   );
 };
 
-/** One route as a page calls it, `api.<group>.<method>`, and the file that declares it, which a task's own do not have. */
+/**
+ * One route as a page calls it, `api.<group>.<method>`, and the file that declares it, which a task's own do
+ * not have.
+ */
 interface CalledRoute {
   operation: string;
   /** Its group, the resources below it, if any, and its method. */
@@ -272,30 +281,34 @@ const docComment = (indent: string, lines: readonly string[]): string[] => [
   `${indent} */`,
 ];
 
-/** What a page has to know of a route before it calls it: what it does, where, with which scopes and how it is refused. */
+/**
+ * What a page has to know of a route before it calls it: what it does, where, with which scopes and how it is
+ * refused.
+ */
 const routeWords = (
   { http, description = '', errors = [], ...operation }: OperationShape,
   {
     base,
     definitions,
     source,
-  }: { base: string; definitions: readonly ErrorDefinition[]; source: string | undefined }
+  }: { base: string; definitions: readonly ErrorDefinition[]; source: string | undefined },
 ): string[] => {
   const scopes = operationScopes(operation).map((scope) => `\`${scope}\``);
-  const needed = scopes.length
-    ? `with ${scopes.join(operation.scopeMatch === 'all' ? ' and ' : ' or ')}`
-    : 'for any verified caller';
+  const needed =
+    scopes.length > 0
+      ? `with ${scopes.join(operation.scopeMatch === 'all' ? ' and ' : ' or ')}`
+      : 'for any verified caller';
   const refusals = definitions
     .filter(({ code }) => errors.includes(code))
     .map(({ code, status }) => `@throws \`${code}\` (${status})`);
   const tags = source ? [...refusals, `@see ${source}`] : refusals;
   const said = [description, '', `\`${http?.method} ${base}${http?.path}\`, ${needed}.`];
-  return tags.length ? [...said, '', ...tags] : said;
+  return tags.length > 0 ? [...said, '', ...tags] : said;
 };
 
 /** The name of the interface that holds a group: `notes` is `NotesClient`. */
 const groupType = (group: string): string =>
-  `${group.charAt(0).toUpperCase()}${group.slice(1)}Client`.replaceAll(/\W/g, '_').replace(/^\d/, '_$&');
+  `${group.charAt(0).toUpperCase()}${group.slice(1)}Client`.replaceAll(/\W/gv, '_').replace(/^\d/v, '_$&');
 
 /** The lines of a client's interface: the methods of a resource, and the resources below it with theirs. */
 const resourceLines = (routes: readonly CalledRoute[], depth: number): string[] => {
@@ -319,12 +332,12 @@ const resourceLines = (routes: readonly CalledRoute[], depth: number): string[] 
 };
 
 /**
- * `client.ts`: the contract the browser downloads, and its types. Each route's are read from its own file: read from
- * the application, the type check would grow with the square of the project.
+ * `client.ts`: the contract the browser downloads, and its types. Each route's are read from its own file:
+ * read from the application, the type check would grow with the square of the project.
  */
 const clientModule = (contract: string, routes: readonly CalledRoute[]): string => {
   const imports = routes.flatMap(({ file }, index) =>
-    file ? [`import type route_${index} from ${relativeModule(file)};`] : []
+    file ? [`import type route_${index} from ${relativeModule(file)};`] : [],
   );
   const typed = routes.map(({ operation, path, file }, index) => {
     const declared = file ? `typeof route_${index}` : `AddedRoutes[${quote(operation)}]`;
@@ -399,8 +412,8 @@ export interface GeneratedContract extends LoadedProject {
 }
 
 /**
- * Writes what follows from the application of a project, and answers what it evaluated. The emitted modules contain only
- * public contract data and type-only imports of the Worker.
+ * Writes what follows from the application of a project, and answers what it evaluated. The emitted modules
+ * contain only public contract data and type-only imports of the Worker.
  */
 export const generateContract = async (prepared: PreparedProject): Promise<GeneratedContract> => {
   const { directory: root, basePath: base, mode, webApp: web } = prepared;
@@ -417,7 +430,7 @@ export const generateContract = async (prepared: PreparedProject): Promise<Gener
   // Every route, published or not: the project's own reference, which the Worker never serves.
   writePages(
     root,
-    operationDocs(app, base, (operation) => operation.http !== undefined)
+    operationDocs(app, base, (operation) => operation.http !== undefined),
   );
   if (!web) {
     return { ...loaded, generated };
@@ -434,7 +447,7 @@ export const generateContract = async (prepared: PreparedProject): Promise<Gener
         status: definition.status,
         retryable: definition.retryable ?? false,
       },
-    ])
+    ]),
   );
   for (const [name, op] of Object.entries(app.operations)) {
     const path = clientPath(app, name, op);

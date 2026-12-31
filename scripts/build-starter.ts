@@ -1,13 +1,15 @@
 /**
- * Checks the package being released as whoever installs it: its exports and declarations, then what `create-nube`
- * creates against it, a workspace with an app and one that joined it, and a project on its own, with its Worker,
- * browser, generated contracts, the routes `nube gen` writes and what it costs when it grows. `--keep` leaves them all.
+ * Checks the package being released as whoever installs it: its exports and declarations, then what
+ * `create-nube` creates against it, a workspace with an app and one that joined it, and a project on its own,
+ * with its Worker, browser, generated contracts, the routes `nube gen` writes and what it costs when it
+ * grows. `--keep` leaves them all.
  */
 import { strict as assert } from 'node:assert';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -59,8 +61,8 @@ try {
   // Workers Builds invokes verify from the app's directory. Its format and lint checks run there too.
   const memberProbe = join(laboratory, 'lib/quality-probe.ts');
   for (const [invalid, diagnostic] of [
-    ['export const total=1;\n', /quality-probe\.ts/],
-    ['debugger;\n', /no-debugger/],
+    ['export const total=1;\n', /quality-probe\.ts/v],
+    ['debugger;\n', /no-debugger/v],
   ] as const) {
     writeFileSync(memberProbe, invalid);
     const refused = spawnSync('bun', ['run', 'verify'], { cwd: laboratory, encoding: 'utf-8', env });
@@ -73,33 +75,34 @@ try {
   const configurations = () => sources.map((file) => readFileSync(join(cwd, file), 'utf-8'));
   const original = configurations();
   verify(cwd);
-  // A listed plugin may be inactive under Vite+. Exercise the rules in a generated app.
+  // Bun takes other rules in a project with Vite+ unless `bunfig.toml` asks for its own. Exercise them in a generated app.
   const probe = join(cwd, 'lib/lint-probe.ts');
   writeFileSync(
     probe,
-    `/** @param {String} wrong */
-export function doubled(value: Number) { debugger; return parseInt(value.toString()); }
+    `export function doubled(value: Number) { debugger; return parseInt(value.toString()); }
 export let mutable = 3.14159;
-export const pending = new Promise(() => {});
-export const directory = __dirname + '/fixtures';
 export const flat = [[2]].map((x) => x).flat();
 export const request = { redirect: 'error' };
-`
+export const later = { run: function () { return 1; } };
+export const send = () => { fetch('https://example.test'); };
+`,
   );
   const lint = spawnSync('bun', ['lint', '--format', 'json', probe], { cwd, encoding: 'utf-8' });
   assert.equal(lint.status, 1, lint.stderr);
-  const { diagnostics } = JSON.parse(lint.stdout) as { diagnostics: { code: string; severity: string }[] };
-  const errors = new Set(diagnostics.filter(({ severity }) => severity === 'error').map(({ code }) => code));
+  const [report] = JSON.parse(lint.stdout) as { messages: { ruleId: string; severity: number }[] }[];
+  const errors = new Set(
+    report?.messages.filter(({ severity }) => severity === 2).map(({ ruleId }) => ruleId),
+  );
   for (const expected of [
-    'eslint(no-debugger)',
-    'typescript(no-wrapper-object-types)',
-    'unicorn(prefer-array-flat-map)',
-    'oxc(approx-constant)',
-    'import(no-mutable-exports)',
-    'node(no-path-concat)',
-    'promise(avoid-new)',
-    'documentation(require-param-description)',
-    'nube(no-fetch-redirect-error)',
+    'no-debugger',
+    'func-style',
+    '@typescript-eslint/no-wrapper-object-types',
+    'unicorn/prefer-array-flat-map',
+    'oxc/approx-constant',
+    'import/no-mutable-exports',
+    'nube/no-fetch-redirect-error',
+    'nube/no-legacy-syntax',
+    '@typescript-eslint/no-floating-promises',
   ]) {
     assert.ok(errors.has(expected), `bun lint did not report ${expected} in the starter`);
   }
@@ -109,7 +112,10 @@ export const request = { redirect: 'error' };
     assert.ok(existsSync(join(project, 'node_modules/@tanstack/react-router/skills/react-router/SKILL.md')));
   }
   const built = join(cwd, '.cloudflare/output/v1');
-  /** Reads the last build: `app/auth.tsx` is in it, and whatever its environment holds, it signs nobody in as the developer. */
+  /**
+   * Reads the last build: `app/auth.tsx` is in it, and whatever its environment holds, it signs nobody in as
+   * the developer.
+   */
   const checkSignIn = (written: string) => {
     const code = readdirSync(built, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile() && entry.name.endsWith('.js'))
@@ -132,7 +138,7 @@ export const request = { redirect: 'error' };
     const child = spawn(
       join(cwd, 'node_modules/.bin', server.cli),
       [...server.args, '--host', address, '--port', String(server.port), '--strictPort'],
-      { cwd, detached: true, stdio: 'ignore' }
+      { cwd, detached: true, stdio: 'ignore' },
     );
     assert.ok(child.pid);
     try {
@@ -142,10 +148,13 @@ export const request = { redirect: 'error' };
     }
   }
   // Nube reads a sound project as one module, and says so when it cannot. The larger example is held to the same.
-  for (const project of [join(workspace, 'apps/workspace'), laboratory, cwd, resolve('examples/clinic')]) {
+  const example = resolve('examples/clinic');
+  for (const project of [join(workspace, 'apps/workspace'), laboratory, cwd, example]) {
     const { status, stderr } = spawnSync('bun', ['x', 'nube', 'prepare'], {
       cwd: project,
       encoding: 'utf-8',
+      // This repository installs the peers of the deprecated presets, for their tests. A new project has none.
+      env: { ...process.env, ...(project === example && { NODE_OPTIONS: '--no-deprecation' }) },
     });
     assert.deepEqual({ status, stderr }, { status: 0, stderr: '' });
   }
@@ -161,15 +170,15 @@ export const request = { redirect: 'error' };
   assert.notEqual(refused.status, 0);
   assert.match(
     refused.stdout,
-    /^lib\/wrong\.ts.* error TS2322: Type 'number' is not assignable to type 'string'\.$/m
+    /^lib\/wrong\.ts.* error TS2322: Type 'number' is not assignable to type 'string'\.$/mv,
   );
-  assert.match(refused.stdout, /built in/);
+  assert.match(refused.stdout, /built in/v);
 
   // The first test the skill gives a project runs as it is, and its command generates what it imports.
   mkdirSync(join(cwd, 'tests'), { recursive: true });
   cpSync(
     resolve('.agents/skills/nube/assets/greetings.test.ts.template'),
-    join(cwd, 'tests/skill-greetings.test.ts')
+    join(cwd, 'tests/skill-greetings.test.ts'),
   );
   rmSync(join(cwd, '.nube'), { recursive: true });
   execFileSync('bun', ['run', 'test'], { cwd, stdio: 'inherit' });
@@ -197,7 +206,7 @@ export const request = { redirect: 'error' };
     assert.equal(Diagnosis.$id, 'Diagnosis');
   `,
     ],
-    { cwd, stdio: 'inherit' }
+    { cwd, stdio: 'inherit' },
   );
 
   // Exercise the packed CLI with a named build. The starter itself needs no Preview or credentials.
@@ -214,21 +223,21 @@ export default defineConfig({
   env: { BUILD_TARGET: bindings.text('production') },
   environments: { preview: { env: { BUILD_TARGET: bindings.text('preview') } } },
 });
-`
+`,
   );
   writeFileSync(
     join(cwd, 'meter.ts'),
     `import { defineMeter } from '@arbol-ai/nube/meter';
 
 export default defineMeter({ features: ['greetings'], send: async () => {} });
-`
+`,
   );
   writeFileSync(
     join(cwd, 'capture.ts'),
     `import { defineCapture } from '@arbol-ai/nube/capture';
 
 export default defineCapture({ send: async () => {} });
-`
+`,
   );
   // Both commands compile the installed project. The metering Queue belongs to production alone.
   const cf = join(cwd, 'node_modules/.bin/cf');
@@ -253,7 +262,7 @@ export default defineCapture({ send: async () => {} });
     `,
         mode,
       ],
-      { cwd, encoding: 'utf-8' }
+      { cwd, encoding: 'utf-8' },
     );
     assert.deepEqual(JSON.parse(fromFile), worker.env);
     assert.deepEqual(configurations(), original);
@@ -271,7 +280,7 @@ export default defineCapture({ send: async () => {} });
   assert.notEqual(productionPreview.status, 0);
   assert.match(
     productionPreview.stdout + productionPreview.stderr,
-    /bindings, the secrets and the issuer of production/
+    /bindings, the secrets and the issuer of production/v,
   );
   // A different Cloudflare configuration would build another Worker from the one Nube described.
   const bridge = join(cwd, 'cloudflare.config.ts');
@@ -282,11 +291,11 @@ export default defineCapture({ send: async () => {} });
 export default async (context) => {
   const config = await cloudflareConfig(import.meta.dirname)(context);
   return { ...config, worker: { ...config.worker, name: 'other' } };
-};`
+};`,
   );
   const competing = spawnSync(cf, ['build'], { cwd, encoding: 'utf-8' });
   assert.notEqual(competing.status, 0);
-  assert.match(competing.stdout + competing.stderr, /use cloudflareConfig/);
+  assert.match(competing.stdout + competing.stderr, /use cloudflareConfig/v);
   writeFileSync(bridge, generated);
   // A rule names an operation the project has. `auth.ts` is part of the application, so its names cannot come from it.
   const auth = join(cwd, 'auth.ts');
@@ -302,7 +311,7 @@ export default defineAuth({
     return isListed || isMistaken ? principalOf(claims) : null;
   },
 });
-`
+`,
   );
   // A page may ask for the scopes: it gets them alone, not the code that decides who enters.
   writeFileSync(
@@ -312,7 +321,7 @@ export default defineAuth({
 import { Scope } from '#auth';
 
 export const Route = createFileRoute('/scopes')({ component: () => <p>{Scope.GREETINGS_READ}</p> });
-`
+`,
   );
   // The published types hand the project's own Env to what an entry makes, though nothing here names it.
   writeFileSync(
@@ -322,11 +331,11 @@ import { workosLogins } from '@arbol-ai/nube/workos';
 
 export const logins = workosLogins({
   provider: 'acme',
-  apiKey: (env) => String(env satisfies Env),
+  apiKey: (env) => Object.keys(env satisfies Env).join(' '),
   login: t.Object({ username: t.String() }),
   identity: (organizationId, { username }) => ['acme', organizationId, username],
 });
-`
+`,
   );
   const cli = (...args: string[]) =>
     execFileSync('node', ['node_modules/@arbol-ai/nube/bin/nube.js', ...args], {
@@ -334,17 +343,20 @@ export const logins = workosLogins({
       encoding: 'utf-8',
       env: { ...process.env, NUBE_DEBUG: '1' },
     });
-  assert.match(cli('prepare', '--mode', 'preview'), /for preview:/);
+  assert.match(cli('prepare', '--mode', 'preview'), /for preview:/v);
   assert.equal(JSON.parse(cli('prepare', '--mode', 'preview', '--json')).mode, 'preview');
   cli('openapi', '--mode', 'preview');
   const contract = readFileSync(join(cwd, 'openapi.json'), 'utf-8');
   assert.equal(contract, readFileSync(join(cwd, '.nube/openapi.json'), 'utf-8'));
   assert.deepEqual(JSON.parse(contract).servers, [{ url: 'https://starter.example.test/api' }]);
-  /** Signs people in as the guide of an identity provider says: with the SDK it installs and the `app/auth.tsx` it shows. */
+  /**
+   * Signs people in as the guide of an identity provider says: with the SDK it installs and the
+   * `app/auth.tsx` it shows.
+   */
   const signInWith = (provider: string) => {
     const guide = readFileSync(resolve(`docs/guides/${provider}.md`), 'utf-8');
-    const [, sdk] = /^bun add (\S+)$/m.exec(guide) ?? [];
-    const [, file] = /^```tsx\n(\/\/ app\/auth\.tsx\n.+?)^```$/ms.exec(guide) ?? [];
+    const [, sdk] = /^bun add (\S+)$/mv.exec(guide) ?? [];
+    const [, file] = /^```tsx\n(\/\/ app\/auth\.tsx\n.+?)^```$/msv.exec(guide) ?? [];
     assert.ok(sdk && file, `docs/guides/${provider}.md: no "bun add" line, or no app/auth.tsx`);
     execFileSync('bun', ['add', '--ignore-scripts', sdk], { cwd, stdio: 'inherit' });
     writeFileSync(join(cwd, 'app/auth.tsx'), file);
@@ -367,8 +379,8 @@ export const logins = workosLogins({
       .filter((file) => file.startsWith(dirname(page)) && file.endsWith('.js'))
       .map((file) => readFileSync(join(built, file), 'utf-8'))
       .join('\n');
-    assert.match(pages, /starter:greetings:read|greetings:read/);
-    assert.doesNotMatch(pages, /[`'"]listGreeting[`'"]/);
+    assert.match(pages, /starter:greetings:read|greetings:read/v);
+    assert.doesNotMatch(pages, /[`'"]listGreeting[`'"]/v);
   }
   const output = JSON.parse(readFileSync(join(built, 'config.json'), 'utf-8'));
   assert.equal(output.buildContext.isPreview, true);
@@ -396,20 +408,35 @@ export const logins = workosLogins({
   writeFileSync(created, contractText.replace('  output:', "  invalidates: ['projets'],\n  output:"));
   assert.throws(
     () => cli('check'),
-    /task-lists\/index\.post\.ts: Operation "createTaskList": invalidates names/
+    /task-lists\/index\.post\.ts: Operation "createTaskList": invalidates names/v,
   );
   // What a module throws is said with its line.
   writeFileSync(
     created,
-    contractText.replace('export default', "throw new Error('No lists.');\nexport default")
+    contractText.replace('export default', "throw new Error('No lists.');\nexport default"),
   );
   const thrown = contractText.split('\n').findIndex((line) => line.startsWith('export default')) + 1;
-  assert.throws(() => cli('check'), new RegExp(`task-lists/index\\.post\\.ts:${thrown}:7`));
+  assert.throws(() => cli('check'), new RegExp(`task-lists/index\\.post\\.ts:${thrown}:7`, 'v'));
   writeFileSync(created, contractText);
   assert.equal(JSON.parse(cli('check', '--json')).routes.length, 9);
   typecheck();
   // `tsc --init` turns this on in a project that adopts Nube, whose generated modules nobody there can correct.
   typecheck('--exactOptionalPropertyTypes');
+  // The description that `nube gen` writes is the only thing it leaves for a person, and the lint says so.
+  const scaffolds = globSync('routes/v1/{me,projects,task-lists}/**/*.ts', { cwd });
+  const linted = spawnSync('bun', ['lint', '-f', 'json', ...scaffolds], { cwd, encoding: 'utf-8' });
+  const reports = JSON.parse(linted.stdout) as { messages: { ruleId: string }[] }[];
+  assert.deepEqual(
+    reports.flatMap(({ messages }) => messages.map(({ ruleId }) => ruleId)),
+    scaffolds.map(() => 'nube/no-generated-description'),
+  );
+  for (const file of scaffolds) {
+    const text = readFileSync(join(cwd, file), 'utf-8');
+    writeFileSync(
+      join(cwd, file),
+      text.replace('Write one sentence that tells callers what', 'Answers what'),
+    );
+  }
   execFileSync('bun', ['run', 'check'], { cwd, stdio: 'inherit' });
   checkGrowth(cwd);
 } finally {

@@ -12,7 +12,8 @@ export interface Attachment {
   /** The media type sent as `content-type`: `type/subtype`, at most 255 characters. */
   contentType: string;
   /**
-   * The name sent in `content-disposition`: 1 to 512 characters, without control characters, slashes or backslashes.
+   * The name sent in `content-disposition`: 1 to 512 characters, without control characters, slashes or
+   * backslashes.
    */
   filename: string;
   /**
@@ -31,6 +32,6 @@ export const Attachment = Type.Unsafe<Attachment>(
       description: 'Authenticated attachment bytes with validated media type, filename and exact length.',
     },
     { '~kind': 'HttpAttachment' },
-    {}
-  )
+    {},
+  ),
 );

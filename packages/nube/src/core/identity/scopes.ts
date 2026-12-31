@@ -1,4 +1,7 @@
-/** Scope names and matching: the namespaced form every scope takes, and whether granted scopes admit a request. */
+/**
+ * Scope names and matching: the namespaced form every scope takes, and whether granted scopes admit a
+ * request.
+ */
 import { refuse } from '../internal/checks';
 import type { Mistake } from '../internal/checks';
 
@@ -6,14 +9,14 @@ import type { Mistake } from '../internal/checks';
 export type ScopeMatch = 'any' | 'all';
 
 /** `<namespace>:<resource>:<action>`, or deeper, in lowercase kebab-case segments. */
-const SCOPE_NAME = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*){2,}$/;
+const SCOPE_NAME = /^[a-z][a-z0-9\-]*(?::[a-z][a-z0-9\-]*){2,}$/v;
 
 /** Whether a scope has the required namespaced format. */
 export const isScopeName = (scope: unknown): scope is string =>
   typeof scope === 'string' && SCOPE_NAME.test(scope);
 
 /** `<namespace>:*` or `<namespace>:<resource>:*`: a grant of every scope under what it names. */
-const SCOPE_WILDCARD = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)*:\*$/;
+const SCOPE_WILDCARD = /^[a-z][a-z0-9\-]*(?::[a-z][a-z0-9\-]*)*:\*$/v;
 
 /** Whether a value is what a caller may be granted: a scope, or a wildcard over some. */
 export const isScopeGrant = (grant: unknown): grant is string =>
@@ -28,8 +31,8 @@ export const isNamespacedScope = (scope: string, namespace: string): boolean =>
   scope.startsWith(`${namespace}:`) && isScopeName(scope);
 
 /**
- * Whether granted scopes admit a requirement: any one of the required scopes, or all of them with `all`.
- * A grant may be a wildcard, `notebook:*` or `notebook:notes:*`. An empty requirement admits nobody.
+ * Whether granted scopes admit a requirement: any one of the required scopes, or all of them with `all`. A
+ * grant may be a wildcard, `notebook:*` or `notebook:notes:*`. An empty requirement admits nobody.
  */
 export const matchesScopes = (
   /** What an operation asks. None is never met. */
@@ -37,9 +40,9 @@ export const matchesScopes = (
   /** What a token holds, wildcards included. */
   granted: readonly string[],
   /** Whether one of `required` is enough, or all are needed. */
-  match: ScopeMatch = 'any'
+  match: ScopeMatch = 'any',
 ): boolean => {
-  if (!required.length) {
+  if (required.length === 0) {
     return false;
   }
   const has = (scope: string) => granted.some((grant) => covers(grant, scope));
@@ -58,8 +61,8 @@ export const sharedGrants = (left: readonly string[], right: readonly string[]):
           return [other];
         }
         return covers(other, grant) ? [grant] : [];
-      })
-    )
+      }),
+    ),
   ),
 ];
 
@@ -81,21 +84,21 @@ export const resolveScopeGroups = (
   /** What a token holds, wildcards included. */
   granted: readonly string[],
   /** The `<group>:<namespace>` pairs, such as `integrations:notebook`. */
-  groups: readonly string[]
+  groups: readonly string[],
 ): string[] => [
   ...new Set(granted.flatMap((grant) => [grant, ...groups.flatMap((pair) => groupGrants(grant, pair))])),
 ];
 
 /** A scope's name in code: UPPER_SNAKE_CASE, such as `NOTES_READ`. */
-const SCOPE_KEY = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
+const SCOPE_KEY = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/v;
 /** A resource that lists its actions: lowercase kebab-case segments, such as `care-plans` or `notes:comments`. */
-const RESOURCE = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)*$/;
+const RESOURCE = /^[a-z][a-z0-9\-]*(?::[a-z][a-z0-9\-]*)*$/v;
 /** One action of a resource: one lowercase kebab-case segment, such as `read` or `send-reminder`. */
-const ACTION = /^[a-z][a-z0-9-]*$/;
+const ACTION = /^[a-z][a-z0-9\-]*$/v;
 
 /**
- * An entry of `defineScopes` when it is right, or the sentence that says what to write. Each condition is on a tuple,
- * which keeps a long list fast to check.
+ * An entry of `defineScopes` when it is right, or the sentence that says what to write. Each condition is on
+ * a tuple, which keeps a long list fast to check.
  */
 type CheckedEntry<Name extends string, Entry> = [Entry] extends [readonly string[]]
   ? [Name] extends [Lowercase<Name>]
@@ -112,8 +115,8 @@ type CheckedEntry<Name extends string, Entry> = [Entry] extends [readonly string
       : Mistake<`List what a caller may do: ${Name}: ['read', 'write']`>;
 
 /**
- * What `defineScopes` asks of its scopes: nothing more when all are lists in lowercase, which is asked of all at once.
- * Else, what to write in each entry.
+ * What `defineScopes` asks of its scopes: nothing more when all are lists in lowercase, which is asked of all
+ * at once. Else, what to write in each entry.
  */
 type CheckedScopes<T> = [keyof T, T[keyof T]] extends [Lowercase<string>, readonly Lowercase<string>[]]
   ? unknown
@@ -149,7 +152,7 @@ export type Scopes<N extends string, T extends Record<string, string | readonly 
 
 /** The UPPER_SNAKE_CASE name of a resource's action, as `ScopeKey` types it. */
 const scopeKey = (resource: string, action: string): string =>
-  `${resource}_${action}`.toUpperCase().replaceAll(/[-:]/g, '_');
+  `${resource}_${action}`.toUpperCase().replaceAll(/[\-:]/gv, '_');
 
 /** The name and the `<resource>:<action>` of every scope one entry of `defineScopes` declares. */
 const entryScopes = (name: string, value: unknown): (readonly [string, string])[] => {
@@ -157,20 +160,20 @@ const entryScopes = (name: string, value: unknown): (readonly [string, string])[
     const scope = String(value);
     refuse(
       !SCOPE_KEY.test(name) && !scope.includes(':'),
-      `defineScopes: ${name} is "${scope}"; list what a caller may do, ${name}: ['read', 'write'].`
+      `defineScopes: ${name} is "${scope}"; list what a caller may do, ${name}: ['read', 'write'].`,
     );
     refuse(!SCOPE_KEY.test(name), `defineScopes: ${name} is not UPPER_SNAKE_CASE; name it like NOTES_READ.`);
     return [[name, scope]];
   }
   refuse(
     !RESOURCE.test(name),
-    `defineScopes: ${name} lists actions, so it names a resource in lowercase kebab-case, such as care-plans.`
+    `defineScopes: ${name} lists actions, so it names a resource in lowercase kebab-case, such as care-plans.`,
   );
-  refuse(!value.length, `defineScopes: ${name} lists no action; list one at least, such as ['read'].`);
+  refuse(value.length === 0, `defineScopes: ${name} lists no action; list one at least, such as ['read'].`);
   const scopes = value.map((action: unknown) => {
     if (typeof action !== 'string' || !ACTION.test(action)) {
       throw new TypeError(
-        `defineScopes: ${name} lists "${String(action)}"; an action is one lowercase word, such as read.`
+        `defineScopes: ${name} lists "${String(action)}"; an action is one lowercase word, such as read.`,
       );
     }
     const key = scopeKey(name, action);
@@ -180,17 +183,18 @@ const entryScopes = (name: string, value: unknown): (readonly [string, string])[
 };
 
 /**
- * Names a service's scopes once: `notes: ['read']` gives `Scope.NOTES_READ`, which is `'notebook:notes:read'`. An
- * UPPER_SNAKE_CASE name maps one scope of its own, `NOTES_READ_OWN: 'notes:read:own'`. The namespace is added in
- * front.
+ * Names a service's scopes once: `notes: ['read']` gives `Scope.NOTES_READ`, which is
+ * `'notebook:notes:read'`. An UPPER_SNAKE_CASE name maps one scope of its own, `NOTES_READ_OWN:
+ * 'notes:read:own'`. The namespace is added in front.
+ *
+ * @example
+ *   export const Scope = defineScopes('notebook', {
+ *     notes: ['read', 'write', 'delete'],
+ *     'care-plans': ['read', 'write', 'approve'],
+ *     NOTES_READ_OWN: 'notes:read:own',
+ *   });
  *
  * @see [docs/guides/scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/scopes.md)
- * @example
- * export const Scope = defineScopes('notebook', {
- *   notes: ['read', 'write', 'delete'],
- *   'care-plans': ['read', 'write', 'approve'],
- *   NOTES_READ_OWN: 'notes:read:own',
- * });
  */
 export const defineScopes = <
   const N extends string,
@@ -199,11 +203,11 @@ export const defineScopes = <
   /** What every scope starts with: the service's name, or its `namespace`. */
   namespace: N,
   /** The actions of each resource: `{ notes: ['read', 'write'] }`. */
-  scopes: T & CheckedScopes<T>
+  scopes: T & CheckedScopes<T>,
 ): Scopes<N, T> => {
   refuse(
-    !/^[a-z][a-z0-9-]{1,63}$/.test(namespace),
-    `defineScopes: "${namespace}" is not a namespace; use the service's, such as notebook.`
+    !/^[a-z][a-z0-9\-]{1,63}$/v.test(namespace),
+    `defineScopes: "${namespace}" is not a namespace; use the service's, such as notebook.`,
   );
   const names = new Set<string>();
   const named = new Set<string>();
@@ -213,7 +217,7 @@ export const defineScopes = <
       const scope = `${namespace}:${value}`;
       refuse(
         !isNamespacedScope(scope, namespace),
-        `defineScopes: ${name} is "${value}"; a scope is <resource>:<action> in lowercase, such as notes:read.`
+        `defineScopes: ${name} is "${value}"; a scope is <resource>:<action> in lowercase, such as notes:read.`,
       );
       refuse(names.has(name), `defineScopes: ${name} is named twice; name each scope once.`);
       refuse(named.has(scope), `defineScopes: ${name} repeats ${scope}; name each scope once.`);
@@ -221,6 +225,6 @@ export const defineScopes = <
       named.add(scope);
       return [name, scope] as const;
     });
-  refuse(!entries.length, 'defineScopes: name at least one scope.');
+  refuse(entries.length === 0, 'defineScopes: name at least one scope.');
   return Object.freeze(Object.fromEntries(entries)) as Scopes<N, T>;
 };

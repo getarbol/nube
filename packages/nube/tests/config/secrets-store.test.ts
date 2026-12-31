@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 
-/** The secrets a Worker reads from the account's Secrets Store: `secretsStore` names them once, and each is a binding. */
+/**
+ * The secrets a Worker reads from the account's Secrets Store: `secretsStore` names them once, and each is a
+ * binding.
+ */
 import { bindings } from 'cf/config';
 
 import { workerConfig } from '../../src/config/options';
@@ -21,7 +24,7 @@ const deployed = (own: Partial<NubeOptions> = {}, environment = 'production') =>
       ...own,
     },
     WORKER,
-    { environment }
+    { environment },
   ).env;
 
 const stored = (storeId: string, secretName: string) => bindings.secretsStoreSecret({ storeId, secretName });
@@ -40,7 +43,7 @@ describe('secretsStore', () => {
     const refusal = (name: string) =>
       `environments.preview: ${name} is a shared secret of the account's Secrets Store, with the value production reads. Declare the environment's own ${name} in environments.preview.env, this same binding to share production's on purpose, or ${name}: false to leave it out.`;
     expect(() => deployed({ environments: { preview: {} } }, 'preview')).toThrow(
-      `${refusal('LABORATORY_KEY')}\n${refusal('EMAIL_KEY')}`
+      `${refusal('LABORATORY_KEY')}\n${refusal('EMAIL_KEY')}`,
     );
     const env = { LABORATORY_KEY: stored('store', 'LABORATORY_KEY_PREVIEW'), EMAIL_KEY: false } as const;
     expect(deployed({ environments: { preview: { env } } }, 'preview')).toEqual({
@@ -66,7 +69,7 @@ describe('secretsStore', () => {
 
   it('refuses a name that env already binds', () => {
     expect(() => deployed({ env: { EMAIL_KEY: bindings.secret() } })).toThrow(
-      'EMAIL_KEY is in env and in secretsStore.secrets of nube.config.ts: keep one of them.'
+      'EMAIL_KEY is in env and in secretsStore.secrets of nube.config.ts: keep one of them.',
     );
   });
 });

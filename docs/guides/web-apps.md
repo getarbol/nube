@@ -43,7 +43,10 @@ import { Authenticated, getAccessToken } from './auth';
 import { PageError } from './page-error';
 import { routeTree } from './routeTree.gen';
 
-/** What one person in one organization uses. It is made inside `Authenticated`, so nobody finds what another read. */
+/**
+ * What one person in one organization uses. It is made inside `Authenticated`, so nobody finds what another
+ * read.
+ */
 const createApp = () => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { staleTime: 30_000 } },
@@ -85,7 +88,7 @@ createRoot(root).render(
     <Authenticated>
       <App />
     </Authenticated>
-  </StrictMode>
+  </StrictMode>,
 );
 ```
 
@@ -534,6 +537,11 @@ diff -rq before/assets after/assets | grep '^Files'
 ```
 
 Import maps do not apply inside a web worker, so try each one you have. Safari has them from 16.4.
+
+## Browsers
+
+The client and the session of Nube run from Chrome 119, Firefox 121 and Safari 17.4, of March 2024: they use `Promise.withResolvers()` and
+expressions with the `v` flag. Vite rewrites the syntax of your own code for older ones, and adds no function they lack.
 
 ## Response headers
 

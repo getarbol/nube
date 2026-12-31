@@ -1,6 +1,6 @@
 /**
- * `createTestWorkos`: a project whose callers, access and accounts WorkOS keeps, tested as it would test itself, with its own
- * `workosAuth`, `workosPolicy` and `workosLogins` and no network.
+ * `createTestWorkos`: a project whose callers, access and accounts WorkOS keeps, tested as it would test
+ * itself, with its own `workosAuth`, `workosPolicy` and `workosLogins` and no network.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
@@ -94,7 +94,7 @@ const policy = definePolicy({
 /** The project, with the issuer its `nube.config.ts` names and the settings of its `auth.ts`. */
 const applicationOf = (
   settings: (env: Env) => WorkosAuthSettings,
-  { issuer = ISSUER, isPreview = false } = {}
+  { issuer = ISSUER, isPreview = false } = {},
 ) => {
   const base = nube({
     name: 'claims',
@@ -112,7 +112,7 @@ const applicationOf = (
     .mount(
       bindRoute(base, whoAmI, { method: 'GET', path: '/v1/me', name: 'getMe' }),
       bindRoute(base, listClaims, { method: 'GET', path: '/v1/claims', name: 'listClaims' }),
-      bindRoute(base, getProject, { method: 'GET', path: '/v1/projects/{projectId}', name: 'getProject' })
+      bindRoute(base, getProject, { method: 'GET', path: '/v1/projects/{projectId}', name: 'getProject' }),
     )
     .build();
 };
@@ -208,7 +208,7 @@ describe('the callers of createTestWorkos', () => {
       const headers = { authorization: `Bearer ${token}` };
       const response = await handlerOf(app)(
         new Request(`${origin}/api/v1/me`, { headers }),
-        workos.env as never
+        workos.env as never,
       );
       return response.ok ? await response.text() : `${response.status}`;
     };
@@ -219,7 +219,7 @@ describe('the callers of createTestWorkos', () => {
     // What a person allowed names production, whose address this is not.
     expect(await whoCalls(workos.tokens.consent)).toBe('401');
     expect(await callTool(holding({ audience: `${ORIGIN}/mcp` }).tokens.consent, { origin, app })).toBe(
-      '401'
+      '401',
     );
   });
 
@@ -233,7 +233,7 @@ describe('the callers of createTestWorkos', () => {
       applicationOf((env) => ({
         apiKey: env.WORKOS_API_KEY,
         connect: { introspection: { client_GATEWAY: 'secret_GATEWAY' }, clients: ['client_LISTED'] },
-      }))
+      })),
     );
     expect(await call(workos.tokens.consent, '/v1/me', some)).toBe('401 UNAUTHORIZED');
     expect(await call(holding({ clientId: 'client_LISTED' }).tokens.consent, '/v1/me', some)).toMatchObject({
@@ -271,7 +271,6 @@ describe('the callers of createTestWorkos', () => {
     });
     const { session, consent, machine, organizationKey } = other.tokens;
     for (const token of [session, consent, machine, organizationKey, stranger.tokens.consent, 'sk_unknown']) {
-      // oxlint-disable-next-line no-await-in-loop -- one caller at a time, so a failure says whose it is
       expect(await call(token)).toBe('401 UNAUTHORIZED');
     }
   });
@@ -282,7 +281,6 @@ describe('the callers of createTestWorkos', () => {
   ])('grants what the test says alone: %s', async (_name, permissions) => {
     const { tokens } = holding({ permissions });
     for (const kind of KINDS) {
-      // oxlint-disable-next-line no-await-in-loop -- one caller at a time, so a failure says whose it is
       expect(await call(tokens[kind])).toBe('403 FORBIDDEN');
     }
   });
@@ -335,7 +333,7 @@ describe('the callers of createTestWorkos', () => {
     const { asked, outage, tokens } = workos;
     await call(tokens.consent);
     expect(asked.toSorted()).toEqual([
-      expect.stringMatching(/^GET \/authorization\/organization_memberships\/om_\w+\/role_assignments$/),
+      expect.stringMatching(/^GET \/authorization\/organization_memberships\/om_\w+\/role_assignments$/v),
       'GET /authorization/organizations/org_TEST/roles',
       'GET /user_management/organization_memberships',
       'POST /oauth2/introspection',
@@ -353,9 +351,7 @@ describe('the callers of createTestWorkos', () => {
     const answering = workos.fetch(async (request) => new Response(`${request.url} ${await request.text()}`));
     const sent = { method: 'POST', body: 'Ana' };
     for (const url of ['https://api.workos.com/user_management/invitations', 'https://mail.example.test/']) {
-      // oxlint-disable-next-line no-await-in-loop -- one address at a time, so a failure says which
       expect(await (await answering(url, sent)).text()).toBe(`${url} Ana`);
-      // oxlint-disable-next-line no-await-in-loop -- the same address, with nobody else to answer
       await expect(workos.fetch()(url, sent)).rejects.toThrow(`Nothing answers POST ${url}`);
     }
   });
@@ -389,7 +385,7 @@ describe('the access of createTestWorkos', () => {
     const readers = 'user_EVA, user_ANA project-editor, user_LUIS project-viewer Sales';
     const seen = await openProject(ana);
     expect((seen as { readers: string }).readers.split(', ').toSorted()).toEqual(
-      readers.split(', ').toSorted()
+      readers.split(', ').toSorted(),
     );
     expect(seen).toMatchObject({ actions: 'read edit', mayInvite: false });
     expect(await openProject(luis)).toMatchObject({ actions: 'read' });

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 
 /**
- * What `meter` declares in `nube.config.ts`. `meter: { queue: true }` gives production the Queue
- * binding `NUBE_USAGE` for `<name>-usage` and, with `meter.ts`, a consumer of it with `<name>-usage-dlq` as
- * its dead letter queue; an environment apart sends after the response.
+ * What `meter` declares in `nube.config.ts`. `meter: { queue: true }` gives production the Queue binding
+ * `NUBE_USAGE` for `<name>-usage` and, with `meter.ts`, a consumer of it with `<name>-usage-dlq` as its dead
+ * letter queue; an environment apart sends after the response.
  */
 import { bindings } from 'cf/config';
 
@@ -67,14 +67,14 @@ describe('meter queue', () => {
 
   it('refuses the old binding and features with their replacement', () => {
     expect(() => projectOptions(ROOT, options({ meter: { binding: 'USAGE' } as never }))).toThrow(
-      /takes only queue: true.*remove binding/
+      /takes only queue: true.*remove binding/v,
     );
   });
 
   it('refuses an env binding of the same name', () => {
     expect(() =>
-      projectOptions(ROOT, options({ env: { NUBE_USAGE: bindings.queue({ name: 'usage' }) } }))
-    ).toThrow(/NUBE_USAGE is Nube's own binding/);
+      projectOptions(ROOT, options({ env: { NUBE_USAGE: bindings.queue({ name: 'usage' }) } })),
+    ).toThrow(/NUBE_USAGE is Nube's own binding/v);
   });
 
   it('refuses a queue module that consumes the meter queue too', () => {
@@ -83,7 +83,7 @@ describe('meter queue', () => {
         ...WORKER,
         queues: [{ name: 'lookups-usage', consumer: {} }],
         meter: true,
-      })
-    ).toThrow(/keep one of them/);
+      }),
+    ).toThrow(/keep one of them/v);
   });
 });

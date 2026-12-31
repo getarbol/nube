@@ -1,7 +1,7 @@
 /** What a caller already has: the comparison behind a `304 Not Modified`. */
 
 /** A tag without the mark of a weak one, which Cloudflare adds when it compresses an answer. */
-const opaqueTag = (tag: string): string => tag.trim().replace(/^W\//, '');
+const opaqueTag = (tag: string): string => tag.trim().replace(/^W\//v, '');
 
 /**
  * Whether a caller has the answer this tag names, so a `304` is enough. A weak tag counts as the strong one:

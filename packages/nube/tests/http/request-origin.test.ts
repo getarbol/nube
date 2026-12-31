@@ -1,10 +1,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 /**
- * The public origin a Worker names at runtime is the one each request reached, never the configured
- * `origin`: every Worker Preview has a URL of its own that no build knows. Protected-resource metadata, the
- * challenge, OpenAPI `servers`, MCP resources, the Server Card, the OAuth client document and the audience a
- * token must carry all follow the request, so a token issued for one host is refused on another.
+ * The public origin a Worker names at runtime is the one each request reached, never the configured `origin`:
+ * every Worker Preview has a URL of its own that no build knows. Protected-resource metadata, the challenge,
+ * OpenAPI `servers`, MCP resources, the Server Card, the OAuth client document and the audience a token must
+ * carry all follow the request, so a token issued for one host is refused on another.
  */
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
@@ -12,6 +12,7 @@ import { createHttpHandler, defineErrors, nube, ok, t } from '../../src';
 import type { TokenPolicy } from '../../src';
 import { registerOperation } from '../../src/core/application/builder';
 import { publicOrigin, requestOrigin } from '../../src/core/http/origin';
+import { nowMs } from '../../src/core/internal/clock';
 import { mcp } from '../../src/mcp';
 
 /** Production's configured origin, which no request in these tests reaches. */
@@ -73,7 +74,7 @@ const application = (tokens: Partial<TokenPolicy<Record<string, string>>> = {}, 
       mcp: { name: 'count_notes', idempotent: true },
       openapi: true,
     },
-    async () => ok({ count: 3 })
+    async () => ok({ count: 3 }),
   ).build();
 
 const handler = (tokens: Partial<TokenPolicy<Record<string, string>>> = {}, namesRequest = true) =>
@@ -85,7 +86,7 @@ const handler = (tokens: Partial<TokenPolicy<Record<string, string>>> = {}, name
 
 /** An access token the issuer signs for an audience. */
 const accessToken = async (aud: string | string[], scope = NOTES_READ): Promise<string> => {
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.floor(nowMs() / 1000);
   return new SignJWT({
     iss: ISSUER,
     sub: 'user_1',
@@ -120,7 +121,7 @@ describe('the origin a request reached', () => {
   it('is the origin it reached, and HTTPS for any host but a loopback one', () => {
     expect(requestOrigin(new URL(`${PREVIEW_A}/api/v1/notes`))).toBe(PREVIEW_A);
     expect(requestOrigin(new URL('https://pr-12.app.example.test:8443/mcp'))).toBe(
-      'https://pr-12.app.example.test:8443'
+      'https://pr-12.app.example.test:8443',
     );
     expect(requestOrigin(new URL('http://localhost:5173/api'))).toBe('http://localhost:5173');
     expect(requestOrigin(new URL('http://127.0.0.1:8787/mcp'))).toBe('http://127.0.0.1:8787');
@@ -138,7 +139,6 @@ describe('two Previews of one Worker', () => {
   it('name their own resource in protected-resource metadata', async () => {
     const dispatch = handler();
     for (const origin of [PREVIEW_A, PREVIEW_B]) {
-      // oxlint-disable-next-line no-await-in-loop -- one origin after the other.
       const rest = await (
         await dispatch(requestTo(origin, '/.well-known/oauth-protected-resource/api'), {})
       ).json();
@@ -146,7 +146,6 @@ describe('two Previews of one Worker', () => {
         resource: `${origin}/api`,
         resource_documentation: `${origin}/api/openapi.json`,
       });
-      // oxlint-disable-next-line no-await-in-loop -- one origin after the other.
       const root = await (
         await dispatch(requestTo(origin, '/.well-known/oauth-protected-resource'), {})
       ).json();
@@ -157,17 +156,15 @@ describe('two Previews of one Worker', () => {
   it('point their challenges at their own metadata', async () => {
     const dispatch = handler();
     for (const origin of [PREVIEW_A, PREVIEW_B]) {
-      // oxlint-disable-next-line no-await-in-loop -- one origin after the other.
       const rest = await dispatch(requestTo(origin, '/api/v1/notes/count'), {});
       expect(rest.status).toBe(401);
       expect(rest.headers.get('www-authenticate')).toBe(
-        `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/api", scope="${NOTES_READ}"`
+        `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/api", scope="${NOTES_READ}"`,
       );
-      // oxlint-disable-next-line no-await-in-loop -- one origin after the other.
       const tools = await dispatch(listTools(origin), {});
       expect(tools.status).toBe(401);
       expect(tools.headers.get('www-authenticate')).toContain(
-        `resource_metadata="${origin}/.well-known/oauth-protected-resource"`
+        `resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
       );
     }
   });
@@ -230,7 +227,7 @@ describe('two Previews of one Worker', () => {
     expect((await dispatch(listTools(PREVIEW_B, forA), {})).status).toBe(401);
     // The API's audience is not MCP's, at the same origin.
     expect((await dispatch(listTools(PREVIEW_A, await accessToken(`${PREVIEW_A}/api`)), {})).status).toBe(
-      401
+      401,
     );
   });
 
@@ -243,7 +240,7 @@ describe('two Previews of one Worker', () => {
     expect(root).toMatchObject({ resource: pinned });
     expect((await dispatch(listTools(PREVIEW_A, await accessToken(pinned)), {})).status).toBe(200);
     expect((await dispatch(listTools(PREVIEW_A, await accessToken(`${PREVIEW_A}/mcp`)), {})).status).toBe(
-      401
+      401,
     );
   });
 });
@@ -258,7 +255,7 @@ describe('a deployed Worker that a Service Binding calls', () => {
     expect(metadata).toMatchObject({ resource: `${ORIGIN}/api` });
     const denied = await dispatch(requestTo(PREVIEW_A, '/api/v1/notes/count'), {});
     expect(denied.headers.get('www-authenticate')).toContain(
-      `resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api"`
+      `resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api"`,
     );
     const document = (await (await dispatch(requestTo(PREVIEW_A, '/api/openapi.json'), {})).json()) as Record<
       string,
@@ -274,7 +271,7 @@ describe('a deployed Worker that a Service Binding calls', () => {
     const ownToken = await accessToken(`${ORIGIN}/api`);
     expect((await dispatch(requestTo(PREVIEW_A, '/api/v1/notes/count', ownToken), {})).status).toBe(200);
     expect((await dispatch(listTools(PREVIEW_A, await accessToken(`${PREVIEW_A}/mcp`)), {})).status).toBe(
-      401
+      401,
     );
     expect((await dispatch(listTools(PREVIEW_A, await accessToken(`${ORIGIN}/mcp`)), {})).status).toBe(200);
   });
@@ -311,7 +308,7 @@ describe("a Service Binding call that forwards the caller's token", () => {
   it("refuses a token for the caller's API that it does not list, and a Preview's", async () => {
     const dispatch = handler({}, false);
     expect(
-      (await dispatch(requestTo(ORIGIN, '/api/v1/notes/count', await accessToken(CALLER_API)), {})).status
+      (await dispatch(requestTo(ORIGIN, '/api/v1/notes/count', await accessToken(CALLER_API)), {})).status,
     ).toBe(401);
     const preview = await accessToken('https://feature-a-payer.acme.workers.dev/api');
     expect((await called()(requestTo(ORIGIN, '/api/v1/notes/count', preview), {})).status).toBe(401);
@@ -332,7 +329,7 @@ describe('a development server', () => {
     >;
     expect(document.servers).toStrictEqual([{ url: `${local}/api` }]);
     expect(
-      (await dispatch(requestTo(local, '/api/v1/notes/count', await accessToken(`${local}/api`)), {})).status
+      (await dispatch(requestTo(local, '/api/v1/notes/count', await accessToken(`${local}/api`)), {})).status,
     ).toBe(200);
   });
 });

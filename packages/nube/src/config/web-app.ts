@@ -1,6 +1,6 @@
 /**
- * How a web app is built: TanStack Router splits each page's code, React compiles it, and Nube decides what a browser
- * downloads again after a deployment. There is no server-side rendering.
+ * How a web app is built: TanStack Router splits each page's code, React compiles it, and Nube decides what a
+ * browser downloads again after a deployment. There is no server-side rendering.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -12,11 +12,11 @@ import { normalizePath, parseSync } from 'vite';
 import type { Plugin, PluginOption, Rolldown, Rollup } from 'vite';
 
 /** The packages every page runs on: they change with an update of the project, not with the app. */
-const FRAMEWORK = /node_modules[\\/](?:react|react-dom|scheduler|use-sync-external-store|@tanstack)[\\/]/;
+const FRAMEWORK = /node_modules[\\\/](?:react|react-dom|scheduler|use-sync-external-store|@tanstack)[\\\/]/v;
 /** Any other package, which changes with an update too. */
-const PACKAGE = /node_modules[\\/]/;
+const PACKAGE = /node_modules[\\\/]/v;
 /** The images Vite may inline, which `img-src` of the starter's content security policy admits as `data:`. */
-const INLINE_IMAGE = /\.(?:avif|gif|ico|jpe?g|png|svg|webp)$/i;
+const INLINE_IMAGE = /\.(?:avif|gif|ico|jpe?g|png|svg|webp)$/iv;
 /** The most rules Cloudflare reads from one `_headers` file. */
 const MAX_HEADER_RULES = 100;
 
@@ -25,7 +25,10 @@ type FileNames = Pick<Rollup.NormalizedOutputOptions, 'assetFileNames' | 'chunkF
 /** The options of a build's output that say how its code is split: any of them replaces Nube's own grouping. */
 const SPLITTING = ['codeSplitting', 'advancedChunks', 'manualChunks', 'inlineDynamicImports'];
 
-/** A rule of a project's `_headers`: the path it is for and the `Cache-Control` it sets, empty when it only drops one. */
+/**
+ * A rule of a project's `_headers`: the path it is for and the `Cache-Control` it sets, empty when it only
+ * drops one.
+ */
 interface StatedRule {
   path: string;
   caches?: string;
@@ -35,11 +38,11 @@ interface StatedRule {
 const statedRules = (own: string): StatedRule[] => {
   const rules: StatedRule[] = [];
   for (const line of own.split('\n').map((text) => text.trim())) {
-    if (/^(?:\/|https:\/\/)/.test(line)) {
-      rules.push({ path: line.replace(/^https:\/\/[^/]*/, '') });
+    if (/^(?:\/|https:\/\/)/v.test(line)) {
+      rules.push({ path: line.replace(/^https:\/\/[^\/]*/v, '') });
     }
     const rule = rules.at(-1);
-    const [, value] = /^!?\s*cache-control\b\s*:?(.*)$/i.exec(line) ?? [];
+    const [, value] = /^!?\s*cache-control\b\s*:?(.*)$/iv.exec(line) ?? [];
     if (rule && value !== undefined) {
       rule.caches = `${rule.caches ?? ''}${value}`;
     }
@@ -49,32 +52,35 @@ const statedRules = (own: string): StatedRule[] => {
 
 /** Whether a rule's path, up to its first wildcard or placeholder, can match a file under `/assets/`. */
 const matchesAssets = (path: string): boolean => {
-  const [fixed = ''] = path.split(/[*:]/);
+  const [fixed = ''] = path.split(/[*:]/v);
   return fixed.startsWith('/assets/') || (fixed !== path && '/assets/'.startsWith(fixed));
 };
 
-/** Whether a browser uses an answer for a time before it asks again. `s-maxage` says so to shared caches alone. */
-const KEEPS = /\bimmutable\b|\b(?:max-age|stale-while-revalidate)\s*=\s*"?0*[1-9]/i;
+/**
+ * Whether a browser uses an answer for a time before it asks again. `s-maxage` says so to shared caches
+ * alone.
+ */
+const KEEPS = /\bimmutable\b|\b(?:max-age|stale-while-revalidate)\s*=\s*"?0*[1-9]/iv;
 
 /**
- * Refuses a rule that keeps every file under `/assets/`: Cloudflare answers `index.html` for a file a version does not
- * have, and the browser would keep it.
+ * Refuses a rule that keeps every file under `/assets/`: Cloudflare answers `index.html` for a file a version
+ * does not have, and the browser would keep it.
  * https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/
  */
 const refuseKeepingEveryAsset = (stated: readonly StatedRule[]): void => {
   const kept = stated.filter(
-    ({ path, caches }) => /[*:]/.test(path) && matchesAssets(path) && KEEPS.test(caches ?? '')
+    ({ path, caches }) => /[*:]/v.test(path) && matchesAssets(path) && KEEPS.test(caches ?? ''),
   );
-  if (kept.length) {
+  if (kept.length > 0) {
     throw new TypeError(
-      `public/_headers: with the Cache-Control of ${kept.map(({ path }) => path).join(' and ')}, a browser also keeps index.html, which answers for a file this version does not have, so the app stays broken once that file is back. Delete that Cache-Control: the build writes a rule for each file.`
+      `public/_headers: with the Cache-Control of ${kept.map(({ path }) => path).join(' and ')}, a browser also keeps index.html, which answers for a file this version does not have, so the app stays broken once that file is back. Delete that Cache-Control: the build writes a rule for each file.`,
     );
   }
 };
 
 /**
- * The `_headers` rules that keep each hashed file in a browser for a year. A project that states its own caching for
- * its assets gets none of these.
+ * The `_headers` rules that keep each hashed file in a browser for a year. A project that states its own
+ * caching for its assets gets none of these.
  */
 export const immutableRules = (own: string, files: readonly string[]): string => {
   const stated = statedRules(own);
@@ -85,60 +91,64 @@ export const immutableRules = (own: string, files: readonly string[]): string =>
   const rules = files
     .slice(0, Math.max(0, MAX_HEADER_RULES - stated.length))
     .map((file) => `/${file}\n  Cache-Control: public, max-age=31536000, immutable\n`);
-  return rules.length ? `\n${rules.join('')}` : '';
+  return rules.length > 0 ? `\n${rules.join('')}` : '';
 };
 
 /** A script written in a page, such as the one that sets the color scheme before the page is painted. */
-const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script\s*>/gi;
+const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script\s*>/giv;
 /** What says which scripts of a page may run: a browser follows the first of these that a policy states. */
 const SCRIPT_DIRECTIVES = ['script-src-elem', 'script-src', 'default-src'];
-/** What makes a browser ignore `'unsafe-inline'`: a directive that names a script admits the ones it names alone. */
-const NAMES_A_SCRIPT = /'(?:nonce-|sha(?:256|384|512)-|strict-dynamic')/i;
+/**
+ * What makes a browser ignore `'unsafe-inline'`: a directive that names a script admits the ones it names
+ * alone.
+ */
+const NAMES_A_SCRIPT = /'(?:nonce-|sha(?:256|384|512)-|strict-dynamic')/iv;
 
 /** The name of a directive: `script-src` of `script-src 'self'`. */
-const directiveName = (directive: string): string => directive.replace(/\s[\s\S]*/, '').toLowerCase();
+const directiveName = (directive: string): string => directive.replace(/\s[\s\S]*/v, '').toLowerCase();
 
 /**
- * A content security policy with these scripts admitted, by https://www.w3.org/TR/CSP3/ (6.7.3.2 and 6.8.3). One that says
- * nothing of scripts, or lets every inline one run, stays as it is.
+ * A content security policy with these scripts admitted, by https://www.w3.org/TR/CSP3/ (6.7.3.2 and 6.8.3).
+ * One that says nothing of scripts, or lets every inline one run, stays as it is.
  */
 const admitScripts = (policy: string, scripts: readonly string[]): string => {
   const directives = policy.split(';').map((directive) => directive.trim());
   const [governing] = SCRIPT_DIRECTIVES.flatMap(
-    (name) => directives.find((directive) => directiveName(directive) === name) ?? []
+    (name) => directives.find((directive) => directiveName(directive) === name) ?? [],
   );
-  if (!governing || (/'unsafe-inline'/i.test(governing) && !NAMES_A_SCRIPT.test(governing))) {
+  if (!governing || (/'unsafe-inline'/iv.test(governing) && !NAMES_A_SCRIPT.test(governing))) {
     return policy;
   }
   const admitting = [governing, ...scripts].join(' ');
   // `default-src` governs styles and images too, so the scripts get a directive of their own beside it.
   const written =
     directiveName(governing) === 'default-src'
-      ? `${governing}; ${admitting.replace(/^default-src/i, 'script-src')}`
+      ? `${governing}; ${admitting.replace(/^default-src/iv, 'script-src')}`
       : admitting;
   return directives.with(directives.indexOf(governing), written).join('; ');
 };
 
 /** The hash of a script's text, which a browser takes with the line endings of HTML, whatever the file has. */
 const hashOf = (code: string): string =>
-  `'sha256-${createHash('sha256').update(code.replaceAll(/\r\n?/g, '\n')).digest('base64')}'`;
+  `'sha256-${createHash('sha256').update(code.replaceAll(/\r\n?/gv, '\n')).digest('base64')}'`;
 
 /**
- * The project's `_headers` with each script written in `index.html` admitted by its hash, in every policy that says which
- * scripts may run. Without it such a script needs `'unsafe-inline'`, which admits an attacker's.
+ * The project's `_headers` with each script written in `index.html` admitted by its hash, in every policy
+ * that says which scripts may run. Without it such a script needs `'unsafe-inline'`, which admits an
+ * attacker's.
  */
 export const admitInlineScripts = (own: string, html: string): string => {
   const scripts = [...html.matchAll(INLINE_SCRIPT)].map(([, code = '']) => hashOf(code));
   // One header may carry several policies, with a comma between them, and a page obeys them all.
-  return scripts.length
+  return scripts.length > 0
     ? own.replaceAll(
-        /^(\s*content-security-policy(?:-report-only)?:\s*)(.+)$/gim,
+        /^(\s*content-security-policy(?:-report-only)?:\s*)(.+)$/gimv,
         (_, header: string, policies: string) =>
           header +
           policies
             .split(',')
             .map((policy) => admitScripts(policy.trim(), scripts))
-            .join(', ')
+            .join(', '),
       )
     : own;
 };
@@ -159,7 +169,10 @@ const importsOf = (file: OutputFile | undefined): string[] =>
       ]
     : [];
 
-/** Everything a page asks for. A set also visits what is added while it is read, so this ends with the last import. */
+/**
+ * Everything a page asks for. A set also visits what is added while it is read, so this ends with the last
+ * import.
+ */
 const askedBy = (files: ReadonlyMap<string, OutputFile>, page: string): ReadonlySet<string> => {
   const asked = new Set([page]);
   for (const name of asked) {
@@ -170,7 +183,10 @@ const askedBy = (files: ReadonlyMap<string, OutputFile>, page: string): Readonly
   return asked;
 };
 
-/** How many of the app's pages ask for each file. The first one counts more than all the others: every visit runs it. */
+/**
+ * How many of the app's pages ask for each file. The first one counts more than all the others: every visit
+ * runs it.
+ */
 const pagesAskingFor = (bundle: Rollup.OutputBundle): ReadonlyMap<string, number> => {
   const files = new Map(Object.values(bundle).map((file) => [file.fileName, file]));
   const pages = new Map<string, number>();
@@ -185,8 +201,8 @@ const pagesAskingFor = (bundle: Rollup.OutputBundle): ReadonlyMap<string, number
 };
 
 /**
- * The files whose name holds their content's hash, the most used first: past Cloudflare's limit, a file is only asked
- * about again.
+ * The files whose name holds their content's hash, the most used first: past Cloudflare's limit, a file is
+ * only asked about again.
  */
 export const hashedFiles = (names: FileNames, bundle: Rollup.OutputBundle): string[] => {
   const pages = pagesAskingFor(bundle);
@@ -208,8 +224,8 @@ export const hashedFiles = (names: FileNames, bundle: Rollup.OutputBundle): stri
 };
 
 /**
- * What the first page runs, in one file for each time it changes: React and TanStack, the other packages, and the app.
- * Otherwise a large app starts by asking for dozens of files.
+ * What the first page runs, in one file for each time it changes: React and TanStack, the other packages, and
+ * the app. Otherwise a large app starts by asking for dozens of files.
  */
 const firstPageFiles = (entries: ReadonlySet<string>): Rolldown.CodeSplittingGroup[] => [
   { name: 'framework', test: FRAMEWORK, tags: ['$initial'], priority: 2 },
@@ -219,7 +235,10 @@ const firstPageFiles = (entries: ReadonlySet<string>): Rolldown.CodeSplittingGro
 
 /** What the browser's build adds to Vite's defaults. */
 const browserBuild = (): Plugin => {
-  /** `index.html` and the module it runs. That one may await a page, whose own imports must not wait for it in turn. */
+  /**
+   * `index.html` and the module it runs. That one may await a page, whose own imports must not wait for it in
+   * turn.
+   */
   const entries = new Set<string>();
   return {
     name: 'nube:web-app',
@@ -228,9 +247,10 @@ const browserBuild = (): Plugin => {
       if (name !== 'client') {
         return undefined;
       }
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- a project may still write `rollupOptions`.
       const outputs = [build?.rolldownOptions?.output, build?.rollupOptions?.output];
       const splits = outputs.some(
-        (output) => Array.isArray(output) || SPLITTING.some((option) => Object.hasOwn(output ?? {}, option))
+        (output) => Array.isArray(output) || SPLITTING.some((option) => Object.hasOwn(output ?? {}, option)),
       );
       return {
         build: {
@@ -276,7 +296,10 @@ const localNames = (node: ReturnType<typeof parseSync>['program']['body'][number
   return names.includes('') ? [] : names;
 };
 
-/** Every name the code of a part of a module mentions, at any depth. A word of a path, a text or a comment is not one. */
+/**
+ * Every name the code of a part of a module mentions, at any depth. A word of a path, a text or a comment is
+ * not one.
+ */
 const namesIn = (part: unknown): string[] => {
   if (typeof part !== 'object' || part === null) {
     return [];
@@ -287,8 +310,8 @@ const namesIn = (part: unknown): string[] => {
 };
 
 /**
- * `auth.ts` as a page reads it: its scopes, without its default export and what only that used. Who enters is decided
- * in the Worker, and the identity provider's code would weigh more than the page.
+ * `auth.ts` as a page reads it: its scopes, without its default export and what only that used. Who enters is
+ * decided in the Worker, and the identity provider's code would weigh more than the page.
  */
 export const scopesOnly = (text: string): string => {
   const { body } = parseSync('auth.ts', text).program;
@@ -298,7 +321,7 @@ export const scopesOnly = (text: string): string => {
   const drop = (node: (typeof body)[number]) => {
     const { start, end } = node;
     staying.delete(node);
-    kept = kept.slice(0, start) + kept.slice(start, end).replaceAll(/[^\n]/g, ' ') + kept.slice(end);
+    kept = kept.slice(0, start) + kept.slice(start, end).replaceAll(/[^\n]/gv, ' ') + kept.slice(end);
   };
   for (const node of body) {
     const passesOn =
@@ -345,8 +368,8 @@ const ROUTER = {
 } as const;
 
 /**
- * Writes `app/routeTree.gen.ts` as `vp dev` and `vp build` do, so a page just added passes the type check that runs
- * before the build. It never edits a page.
+ * Writes `app/routeTree.gen.ts` as `vp dev` and `vp build` do, so a page just added passes the type check
+ * that runs before the build. It never edits a page.
  */
 export const writeRouteTree = async (root: string): Promise<void> => {
   const { Generator, getConfig } = await import('@tanstack/router-generator');

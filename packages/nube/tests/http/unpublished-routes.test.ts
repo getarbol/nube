@@ -35,7 +35,7 @@ const application = () => {
       http: { method: 'GET', path: '/v1/notes' },
       openapi: true,
     },
-    async () => ok({})
+    async () => ok({}),
   );
   const withReindexNotes = registerOperation(
     withListNotes,
@@ -49,7 +49,7 @@ const application = () => {
       output: Empty,
       http: { method: 'POST', path: '/v1/internal/reindex' },
     },
-    async () => ok({})
+    async () => ok({}),
   );
   const withNoteStats = registerOperation(
     withReindexNotes,
@@ -63,7 +63,7 @@ const application = () => {
       output: Empty,
       http: { method: 'GET', path: '/v2/internal/notes/stats' },
     },
-    async () => ok({})
+    async () => ok({}),
   );
   return withNoteStats.build();
 };
@@ -104,7 +104,7 @@ describe('a route that is not published', () => {
           headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
           body: '{}',
         }),
-        {}
+        {},
       );
     expect((await call('admin')).status).toBe(200);
     expect((await call('reader')).status).toBe(403);

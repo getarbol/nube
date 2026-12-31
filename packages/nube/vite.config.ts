@@ -5,9 +5,12 @@
 import { defineConfig } from 'vite-plus';
 import type { Plugin } from 'vite-plus';
 
-/** What makes a schema, a kind of id or a catalog, and does nothing else. The build adds `$1` to a name that a chunk has twice. */
+/**
+ * What makes a schema, a kind of id or a catalog, and does nothing else. The build adds `$1` to a name that a
+ * chunk has twice.
+ */
 const PURE =
-  /^(?:Type(?:\$\d+)?\.\w+|Memory\.Update|define(?:Id|Errors|Profile|Document|Extension|CodeSystem)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|codesOf|documentTypes|documentOf|sayAll|text|day|one|many|itself|named|diagnosisCoding)(?:\$\d+)?$/u;
+  /^(?:Type(?:\$\d+)?\.\w+|Memory\.Update|define(?:Id|Errors|Profile|Document|Extension|CodeSystem)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|codesOf|documentTypes|documentOf|sayAll|text|day|one|many|itself|named|diagnosisCoding)(?:\$\d+)?$/v;
 
 /** The part of a syntax tree this file reads. */
 interface Node {
@@ -21,9 +24,12 @@ interface Node {
 const isNode = (value: unknown): value is Node =>
   typeof value === 'object' && value !== null && typeof (value as Node).type === 'string';
 
-/** Where a module makes something as it loads: the calls of `PURE` outside any function, which run when called. */
+/**
+ * Where a module makes something as it loads: the calls of `PURE` outside any function, which run when
+ * called.
+ */
 const pureCalls = (node: Node, code: string): number[] => {
-  if (/Function/u.test(node.type)) {
+  if (node.type.includes('Function')) {
     return [];
   }
   const isPure =
@@ -38,8 +44,9 @@ const pureCalls = (node: Node, code: string): number[] => {
 };
 
 /**
- * Marks each schema that the package makes as it loads, so a bundler leaves out those nothing uses: a page that reads one
- * schema of `/schemas` carries neither the others nor the parts of TypeBox that only they need.
+ * Marks each schema that the package makes as it loads, so a bundler leaves out those nothing uses: a page
+ * that reads one schema of `/schemas` carries neither the others nor the parts of TypeBox that only they
+ * need.
  */
 const markPure: Plugin = {
   name: 'mark-pure',
@@ -97,10 +104,10 @@ const entries = {
 };
 
 /**
- * One build of every entry, so a module shared by several entries is emitted once, in a chunk they
- * all import: its state (TypeBox's settings and formats, schema symbols) exists
- * once. Chunks are split by the entries that use them, so no entry loads code it does not use, and the
- * browser entries never load a chunk that imports node:, cloudflare:, pg or the MCP SDK.
+ * One build of every entry, so a module shared by several entries is emitted once, in a chunk they all
+ * import: its state (TypeBox's settings and formats, schema symbols) exists once. Chunks are split by the
+ * entries that use them, so no entry loads code it does not use, and the browser entries never load a chunk
+ * that imports node:, cloudflare:, pg or the MCP SDK.
  */
 export default defineConfig({
   // The package's tasks, which `vp run` caches by the files each one reads: an unchanged build replays its
@@ -133,7 +140,7 @@ export default defineConfig({
     deps: {
       // Built-ins and the Workers runtime stay imports, like the dependencies and peers, and so do the lint and
       // format presets the config entry loads by the package's own name: they ship as they are, in config/.
-      neverBundle: [/^node:/, /^cloudflare:/, /^@arbol-ai\/nube\/ox(?:lint|fmt)$/],
+      neverBundle: [/^node:/v, /^cloudflare:/v, /^@arbol-ai\/nube\/ox(?:lint|fmt)$/v],
       // Nothing from node_modules is bundled, and the output imports nothing the package does not declare.
       onlyBundle: [],
       onlyImport: [
@@ -145,18 +152,18 @@ export default defineConfig({
         'ajv-formats',
         '@tanstack/react-query',
         '@workos-inc/authkit-js',
-        /^react(?:\/|$)/,
+        /^react(?:\/|$)/v,
         'libphonenumber-js',
         'rou3',
         'standardwebhooks',
         'tough-cookie',
         'typebox',
         'vite',
-        /^vite-plus(?:\/|$)/,
+        /^vite-plus(?:\/|$)/v,
         '@vitejs/plugin-react',
         '@cloudflare/vite-plugin',
         '@tanstack/router-plugin',
-        /^@tanstack\/router-plugin\//,
+        /^@tanstack\/router-plugin\//v,
         '@tanstack/router-generator',
         'cf',
         'jose',
@@ -164,8 +171,8 @@ export default defineConfig({
         'fhir',
         // The lint and format presets, which the config entry loads by the package's own name.
         '@arbol-ai/nube',
-        /^node:/,
-        /^cloudflare:/,
+        /^node:/v,
+        /^cloudflare:/v,
       ],
     },
     dts: {
@@ -184,21 +191,21 @@ export default defineConfig({
         // Vite and cf, a third, and the browser's, which name React, a fourth: an entry that needs none of
         // those, the root among them, never loads them.
         groups: [
-          { name: 'react-types.d', test: /[\\/]react(?:[\\/].*)?\.d\.ts$/, minShareCount: 2, priority: 4 },
+          { name: 'react-types.d', test: /[\\\/]react(?:[\\\/].*)?\.d\.ts$/v, minShareCount: 2, priority: 4 },
           {
             name: 'types.d',
-            test: /^(?!.*[\\/](?:workers|project|config|tooling)[\\/.]).*\.d\.ts$/,
+            test: /^(?!.*[\\\/](?:workers|project|config|tooling)[\\\/.]).*\.d\.ts$/v,
             minShareCount: 2,
             priority: 3,
           },
           {
             name: 'workers-types.d',
-            test: /^(?!.*[\\/](?:config|tooling)[\\/]).*\.d\.ts$/,
+            test: /^(?!.*[\\\/](?:config|tooling)[\\\/]).*\.d\.ts$/v,
             minShareCount: 2,
             priority: 2,
           },
           // A group takes what its modules import with them, so the plugins' come after the ones they share.
-          { name: 'plugin-types.d', test: /\.d\.ts$/, minShareCount: 2, priority: 1 },
+          { name: 'plugin-types.d', test: /\.d\.ts$/v, minShareCount: 2, priority: 1 },
         ],
       },
     },

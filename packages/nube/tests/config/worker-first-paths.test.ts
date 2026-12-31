@@ -21,7 +21,7 @@ it('names the API, OAuth discovery and the liveness path, the first two with wha
 it('names no path below the API, which Cloudflare refuses beside /api/*', () => {
   const paths = workerFirstPaths(
     { basePath: '/api', healthPath: '/api/health' },
-    { mcp: false, plainRoutes: ['/api/webhooks/lab-results', '/apiary'] }
+    { mcp: false, plainRoutes: ['/api/webhooks/lab-results', '/apiary'] },
   );
   expect(paths).toStrictEqual(['/api', '/api/*', '/.well-known', '/.well-known/*', '/apiary']);
 });
@@ -48,6 +48,6 @@ it('adds MCP when the project serves it, and each plain route once', () => {
 
 it('refuses more paths than Cloudflare takes, and says what to do', () => {
   const plainRoutes = Array.from({ length: 100 }, (_, index) => `/hooks/${index}`);
-  expect(() => workerFirstPaths(HTTP, { mcp: false, plainRoutes })).toThrow(/assets\.runWorkerFirst/);
+  expect(() => workerFirstPaths(HTTP, { mcp: false, plainRoutes })).toThrow(/assets\.runWorkerFirst/v);
   expect(workerFirstPaths(HTTP, { mcp: false, plainRoutes: plainRoutes.slice(0, 95) })).toHaveLength(100);
 });

@@ -25,6 +25,7 @@ import { authJwt } from '../../src/auth-jwt';
 import { bindRoute } from '../../src/bind';
 import { registerOperation } from '../../src/core/application/builder';
 import { isJwtShaped } from '../../src/core/identity/access-tokens';
+import { nowMs } from '../../src/core/internal/clock';
 import { mcp } from '../../src/mcp';
 import { createTestHandler } from '../../src/testing';
 
@@ -67,7 +68,7 @@ afterEach(() => {
 const application = (
   tokens: Partial<TokenPolicy<Record<string, string>>> = { issuer: ISSUER },
   actors: readonly ('user' | 'service')[] | null = ['user', 'service'],
-  credentials?: readonly Credential[]
+  credentials?: readonly Credential[],
 ) =>
   registerOperation(
     nube<Record<string, string>>({
@@ -90,7 +91,7 @@ const application = (
       input: t.Object({}, { additionalProperties: false }),
       output: t.Object(
         { actor: t.String(), kind: t.String(), organization: t.String(), subject: t.String() },
-        { additionalProperties: false }
+        { additionalProperties: false },
       ),
       http: { method: 'GET', path: '/v1/records' },
       openapi: true,
@@ -101,12 +102,12 @@ const application = (
         kind: principal.actorKind,
         organization: auth.organizationId,
         subject: String(claims.sub),
-      })
+      }),
   ).build();
 
 /** An access token the issuer signs, with the claims a test changes. */
 const accessToken = async (claims: Record<string, unknown> = {}, signer: Keys = issuer): Promise<string> => {
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.floor(nowMs() / 1000);
   return new SignJWT({
     iss: ISSUER,
     sub: 'user_1',
@@ -131,7 +132,7 @@ it('says in the log why a credential was refused, and never in the answer', asyn
   const log = vi.spyOn(console, 'warn').mockImplementation((line: string) => {
     lines.push(JSON.parse(line) as { reason?: string });
   });
-  const past = Math.floor(Date.now() / 1000) - 3600;
+  const past = Math.floor(nowMs() / 1000) - 3600;
   const refused = [
     ['opaque', 'sk_0123456789'],
     ['aud', await accessToken({ aud: `${ORIGIN}/mcp` })],
@@ -234,7 +235,7 @@ it('runs an operation from another transport for the credential it takes alone',
     const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
     const response = await dispatch(
       new Request(`${ORIGIN}/batch`, { method: 'POST', headers, body: '{}' }),
-      {}
+      {},
     );
     return await response.json();
   };
@@ -313,7 +314,7 @@ it("names each of the application's own resources by its title, unless one has a
         [at]: resource,
         [`${at}/archive`]: { ...resource, audience: `${ORIGIN}/archive`, name: 'Records archive' },
       },
-    })
+    }),
   );
   const described = await dispatch(new Request(`${ORIGIN}${at}`), {});
   expect(await described.json()).toStrictEqual({
@@ -347,12 +348,12 @@ it("points a REST route's challenge at the REST resource", async () => {
   const refused = await rest(new Request(`${ORIGIN}/api/v1/records`), {});
   expect(refused.status).toBe(401);
   expect(refused.headers.get('www-authenticate')).toBe(
-    `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api", scope="${RECORDS_READ}"`
+    `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api", scope="${RECORDS_READ}"`,
   );
   const root = createHttpHandler(application());
   const plain = await root(new Request(`${ORIGIN}/v1/records`), {});
   expect(plain.headers.get('www-authenticate')).toBe(
-    `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource", scope="${RECORDS_READ}"`
+    `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource", scope="${RECORDS_READ}"`,
   );
 });
 
@@ -374,14 +375,14 @@ it("names the issuer's own scopes to whoever asks for a token, and asks no calle
   expect(await supported('/mcp')).toEqual(['organization']);
   const without = async (path: string) =>
     (await dispatch(new Request(`${ORIGIN}${path}`), {})).headers.get('www-authenticate');
-  expect(await without('/api/v1/records')).toMatch(/, scope="records:records:read organization"$/);
+  expect(await without('/api/v1/records')).toMatch(/, scope="records:records:read organization"$/v);
   // An MCP server that needs no scope of its own still says what its client asks the issuer for.
-  expect(await without('/mcp')).toMatch(/, scope="organization"$/);
+  expect(await without('/mcp')).toMatch(/, scope="organization"$/v);
   const presented = async (claims: Claims) => await call(await accessToken(claims), dispatch);
   const lacking = await presented({ came_by: 'consent', scope: 'openid' });
   expect(lacking.status).toBe(403);
   expect(lacking.headers.get('www-authenticate')).toMatch(
-    /^Bearer error="insufficient_scope", scope="records:records:read organization", /
+    /^Bearer error="insufficient_scope", scope="records:records:read organization", /v,
   );
   expect(await lacking.text()).not.toContain('organization');
   // No scope would admit it, so the answer names none.
@@ -392,12 +393,12 @@ it("names the issuer's own scopes to whoever asks for a token, and asks no calle
 it("refuses an issuer's scope that no challenge can name, or that is the client's own matter, or nobody's", () => {
   const stating = (issuerScopes: unknown) => () =>
     application({ issuer: ISSUER, issuerScopes: issuerScopes as string[] });
-  expect(stating(['openid profile'])).toThrow(/^issuerScopes lists scopes of who issues the tokens/);
+  expect(stating(['openid profile'])).toThrow(/^issuerScopes lists scopes of who issues the tokens/v);
   expect(stating(['a"b'])).toThrow(TypeError);
-  expect(stating('profile')).toThrow(/^issuerScopes lists scopes/);
-  expect(stating(['profile', 'offline_access'])).toThrow(/^issuerScopes takes no offline_access/);
+  expect(stating('profile')).toThrow(/^issuerScopes lists scopes/v);
+  expect(stating(['profile', 'offline_access'])).toThrow(/^issuerScopes takes no offline_access/v);
   expect(stating([])).not.toThrow();
-  expect(() => application({ issuerScopes: ['organization'] })).toThrow(/state tokens\.issuer/);
+  expect(() => application({ issuerScopes: ['organization'] })).toThrow(/state tokens\.issuer/v);
 });
 
 it('admits a token for the REST resource or a configured audience, and no other', async () => {
@@ -417,14 +418,14 @@ it('admits the MCP audience on HTTP when the API has no resource of its own', as
   const token = await accessToken({ aud: `${ORIGIN}/mcp` });
   const response = await dispatch(
     new Request(`${ORIGIN}/v1/records`, { headers: { authorization: `Bearer ${token}` } }),
-    {}
+    {},
   );
   expect(response.status).toBe(200);
 });
 
 it('refuses a token its issuer did not sign, an expired one and another issuer', async () => {
   expect((await call(await accessToken({}, stranger))).status).toBe(401);
-  expect((await call(await accessToken({ exp: Math.floor(Date.now() / 1000) - 60 }))).status).toBe(401);
+  expect((await call(await accessToken({ exp: Math.floor(nowMs() / 1000) - 60 }))).status).toBe(401);
   expect((await call(await accessToken({ iss: 'https://evil.example.test' }))).status).toBe(401);
   expect((await call(await accessToken({ sub: undefined }))).status).toBe(401);
   expect((await call(await accessToken({ client_id: undefined }))).status).toBe(401);
@@ -432,7 +433,7 @@ it('refuses a token its issuer did not sign, an expired one and another issuer',
 });
 
 it('refuses a token signed with a shared secret, whatever the secret', async () => {
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.floor(nowMs() / 1000);
   const forged = await new SignJWT({
     iss: ISSUER,
     sub: 'user_1',
@@ -461,7 +462,12 @@ it('reads the caller from the standard claims', async () => {
   });
   // A token issued to the client itself is a service, and without an organization it acts in its own.
   const machine = await call(
-    await accessToken({ sub: 'client_app', org_id: undefined, scope: undefined, permissions: [RECORDS_READ] })
+    await accessToken({
+      sub: 'client_app',
+      org_id: undefined,
+      scope: undefined,
+      permissions: [RECORDS_READ],
+    }),
   );
   expect(await machine.json()).toMatchObject({
     actor: 'client_app',
@@ -470,7 +476,7 @@ it('reads the caller from the standard claims', async () => {
   });
   // OpenID Connect names the client `azp`, and some issuers the scopes `scp`.
   const oidc = await call(
-    await accessToken({ client_id: undefined, azp: 'client_app', scope: undefined, scp: [RECORDS_READ] })
+    await accessToken({ client_id: undefined, azp: 'client_app', scope: undefined, scp: [RECORDS_READ] }),
   );
   expect(oidc.status).toBe(200);
 });
@@ -487,7 +493,7 @@ it("maps another issuer's claims with tokens.principal, checked as strictly", as
         clientId: 'client_app',
       }),
     }),
-    { basePath: '/api' }
+    { basePath: '/api' },
   );
   const token = await accessToken({ 'https://example.test/tenant': 'tenant_9', scope: undefined });
   expect(await (await call(token, mapped)).json()).toMatchObject({ organization: 'tenant_9' });
@@ -512,7 +518,7 @@ it('refuses metadata that names another issuer', async () => {
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) =>
     String(input).includes('/.well-known/')
       ? Response.json({ issuer: ISSUER, jwks_uri: `${ISSUER}/oauth2/jwks` })
-      : Response.json(jwks)
+      : Response.json(jwks),
   );
   const other = 'https://mirror.example.test';
   const dispatch = createHttpHandler(application({ issuer: other }), { basePath: '/api' });
@@ -594,7 +600,7 @@ it('verifies a JWT against the issuer, and never hands it to apiKey', async () =
 
 it('admits the caller apiKey answers for an opaque key, with the claims it returns', async () => {
   const apiKey = vi.fn((key: string, _context: unknown) =>
-    key === 'nbk_secret' ? { ...keyHolder, claims: { sub: 'key_1' } } : null
+    key === 'nbk_secret' ? { ...keyHolder, claims: { sub: 'key_1' } } : null,
   );
   const dispatch = withApiKeys(apiKey);
   const response = await call('nbk_secret', dispatch);
@@ -638,7 +644,7 @@ it('refuses an apiKey answer that is not strictly a caller, and one without the 
   const { clientId: _, ...withoutClient } = keyHolder;
   expect(
     (await call('nbk_secret', answering({ ...withoutClient, client: { id: 'key_1', class: 'machine' } })))
-      .status
+      .status,
   ).toBe(401);
   const lacking = await call('nbk_secret', answering({ ...keyHolder, scopes: ['records:records:write'] }));
   expect(lacking.status).toBe(403);
@@ -647,7 +653,7 @@ it('refuses an apiKey answer that is not strictly a caller, and one without the 
 
 it('refuses a field defineAuth does not know', () => {
   expect(() => defineAuth({ issuer: ISSUER } as never)).toThrow(
-    /^defineAuth does not take issuer\. .* The issuer, its keys/
+    /^defineAuth does not take issuer\. .* The issuer, its keys/v,
   );
 });
 
@@ -662,7 +668,7 @@ it('tells a JWT from an opaque credential by its shape alone', () => {
 
 it('refuses an issuer or an audience that is no HTTPS URL', () => {
   expect(() => createHttpHandler(application(), { audiences: ['http://gateway.example.test'] })).toThrow(
-    TypeError
+    TypeError,
   );
   expect(() => application({ issuer: 'http://auth.example.test' })).toThrow(TypeError);
   expect(() => application({ issuer: ISSUER, jwksUri: 'http://auth.example.test/jwks' })).toThrow(TypeError);
@@ -707,9 +713,9 @@ it('admits an explicitly bound machine alongside ordinary users without sharing 
     (
       await call(
         await accessToken({ ...machineClaims, scope: 'other', permissions: [RECORDS_READ] }),
-        dispatch
+        dispatch,
       )
-    ).status
+    ).status,
   ).toBe(403);
 });
 
@@ -733,7 +739,7 @@ it('keeps environment-wide tokens off implicit and user-only routes and rejects 
         scopes: [RECORDS_READ],
       }),
     }),
-    { basePath: '/api' }
+    { basePath: '/api' },
   );
   expect((await call(token, dispatch)).status).toBe(401);
   expect((await call(token)).status).toBe(401);
@@ -747,7 +753,7 @@ it('requires distinct, trusted machine configuration', () => {
     { ...machine, clients: [] },
     { ...machine, clients: [...machine.clients, ...machine.clients] },
   ]) {
-    expect(() => application({ issuer: ISSUER, machine: invalid })).toThrow(/tokens.machine/);
+    expect(() => application({ issuer: ISSUER, machine: invalid })).toThrow(/tokens.machine/v);
   }
 });
 
@@ -836,7 +842,7 @@ it('preserves a user grant across HTTP dispatchers and evaluates feature and res
     async handler({ authority }) {
       const reply = await receiver(
         new Request(`${ORIGIN}/api/v1/records`, { headers: { authorization: `Bearer ${authority?.token}` } }),
-        {}
+        {},
       );
       await reply.body?.cancel();
       return { status: reply.status };
@@ -857,7 +863,7 @@ it('preserves a user grant across HTTP dispatchers and evaluates feature and res
       new Request(`${PROXY}/api/v1/records`, {
         headers: { authorization: `Bearer ${token}`, 'x-organization-membership-id': 'om_spoof' },
       }),
-      {}
+      {},
     );
     expect(response.status).toBe(200);
     const problem = (await response.json()) as { status: number };

@@ -1,8 +1,7 @@
 /**
  * The International Patient Summary (IPS), the document a person takes to another country, as HL7 asks for it, and its profiles.
  *
- * Written by scripts/generate-guides.ts from version 2.0.1 (HL7, CC0 1.0): its rules, codes and addresses, and none
- * of its texts. Edit the script, not this file.
+ * Written by scripts/generate-guides.ts from version 2.0.1 (HL7, CC0 1.0): its rules, codes and addresses, and none of its texts. Edit the script, not this file.
  */
 import type {
   AllergyIntolerance,

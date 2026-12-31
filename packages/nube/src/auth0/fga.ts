@@ -3,7 +3,8 @@ import type { Page } from '../access/service';
 import { isRecord, ProjectError, refuseMistake } from '../core/internal/checks';
 /**
  * Auth0 FGA over its own HTTP API, which is that of OpenFGA, the open source server it runs
- * (https://docs.fga.dev/api/service). What it holds are tuples: this user has this relation with this object.
+ * (https://docs.fga.dev/api/service). What it holds are tuples: this user has this relation with this
+ * object.
  */
 import { nowMs } from '../core/internal/clock';
 import { secretText } from '../core/internal/secrets';
@@ -20,8 +21,8 @@ const MAX_WRITTEN = 40;
 /** The most relations one request asks about. */
 const MAX_CHECKED = 50;
 /**
- * How many objects a list ends at without saying that there are more: Auth0 FGA, and an OpenFGA server nobody configured
- * otherwise. Each stops after three seconds too, which is later than whoever asks here waits.
+ * How many objects a list ends at without saying that there are more: Auth0 FGA, and an OpenFGA server nobody
+ * configured otherwise. Each stops after three seconds too, which is later than whoever asks here waits.
  */
 const OBJECT_LIMITS: readonly number[] = [10_000, 1000];
 /** How many users a list ends at, of each of the two. */
@@ -54,7 +55,10 @@ const commonOf = (asked: Asked, modelId: string | undefined): object => ({
   ...(modelId && asked !== 'read' ? { authorization_model_id: modelId } : {}),
 });
 
-/** A store, asked with a token that is kept for the isolate's life. Only one that arrived is kept, never a pending request. */
+/**
+ * A store, asked with a token that is kept for the isolate's life. Only one that arrived is kept, never a
+ * pending request.
+ */
 export const createFgaClient = () => {
   const tokens = new Map<string, { token: string; renewAt: number }>();
 
@@ -62,7 +66,7 @@ export const createFgaClient = () => {
   const clientToken = async (
     base: string,
     { clientId, clientSecret }: FgaStore,
-    signal: AbortSignal
+    signal: AbortSignal,
   ): Promise<string> => {
     const known = tokens.get(`${base} ${clientId}`);
     if (known && known.renewAt > nowMs()) {
@@ -89,7 +93,7 @@ export const createFgaClient = () => {
     const isClient = Boolean(clientId && clientSecret);
     refuseMistake(
       !storeId || (isClient ? apiToken : (clientId ?? clientSecret) !== undefined),
-      'auth0Policy takes a storeId, and clientId and clientSecret for Auth0 FGA or apiToken for an OpenFGA server of your own.'
+      'auth0Policy takes a storeId, and clientId and clientSecret for Auth0 FGA or apiToken for an OpenFGA server of your own.',
     );
     const base = serviceUrl(store.url);
     /** The token this Worker is known by, or undefined for a server that asks for none. */
@@ -113,11 +117,11 @@ export const createFgaClient = () => {
         url,
         { method: 'POST', headers, body: sent, signal },
         // Any other failure says nothing of the token, which every other request asks with too.
-        { absent: [400], repeat: true, onCredentialRefused: () => tokens.delete(`${base} ${clientId}`) }
+        { absent: [400], repeat: true, onCredentialRefused: () => tokens.delete(`${base} ${clientId}`) },
       );
       if (!answer) {
         throw new ProjectError(
-          `${new URL(base).host} answered 400 to ${asked}. The authorization model declares user, or service for a machine that calls, and each type of policy.ts with organization, its actions and its roles as relations.`
+          `${new URL(base).host} answered 400 to ${asked}. The authorization model declares user, or service for a machine that calls, and each type of policy.ts with organization, its actions and its roles as relations.`,
         );
       }
       return answer;
@@ -125,9 +129,12 @@ export const createFgaClient = () => {
   };
 };
 
-/** Whether each of these tuples holds, by what is written or by what the model makes of it: one request for every fifty. */
+/**
+ * Whether each of these tuples holds, by what is written or by what the model makes of it: one request for
+ * every fifty.
+ */
 export const holds = async (ask: AskFga, tuples: readonly Tuple[]): Promise<boolean[]> => {
-  if (!tuples.length) {
+  if (tuples.length === 0) {
     return [];
   }
   const asked = tuples.slice(0, MAX_CHECKED);
@@ -142,7 +149,7 @@ export const holds = async (ask: AskFga, tuples: readonly Tuple[]): Promise<bool
     // Beside a decision there may be an error that says nothing.
     if (isRecord(error) && error.message) {
       throw new ProjectError(
-        'Auth0 FGA answered no decision about a relation: check that its authorization model declares it.'
+        'Auth0 FGA answered no decision about a relation: check that its authorization model declares it.',
       );
     }
     return decisionOf(allowed);
@@ -154,14 +161,14 @@ export const holds = async (ask: AskFga, tuples: readonly Tuple[]): Promise<bool
 const refusePart = (found: readonly unknown[], limits: readonly number[], what: string): void => {
   refuseMistake(
     limits.includes(found.length),
-    `Auth0 FGA lists ${found.length} ${what} at most, and may hold more: ask about an action that fewer may do.`
+    `Auth0 FGA lists ${found.length} ${what} at most, and may hold more: ask about an action that fewer may do.`,
   );
 };
 
 /** The ids of every object of a type a user has a relation with, whatever organization it is of. */
 export const objectsOf = async (
   ask: AskFga,
-  { user, relation, type }: { user: string; relation: string; type: string }
+  { user, relation, type }: { user: string; relation: string; type: string },
 ): Promise<string[]> => {
   const { objects } = await ask('list-objects', { user, relation, type });
   const isNamed = (reference: unknown): reference is string =>
@@ -176,7 +183,7 @@ export const objectsOf = async (
 /** The ids of every person who has a relation with an object, whichever way they came to. */
 export const peopleOf = async (
   ask: AskFga,
-  { type, id, relation }: { type: string; id: string; relation: string }
+  { type, id, relation }: { type: string; id: string; relation: string },
 ): Promise<string[]> => {
   const { users } = await ask('list-users', {
     object: { type, id },
@@ -194,11 +201,14 @@ export const peopleOf = async (
   });
 };
 
-/** One page of the tuples written about an object, or about every object of a type (`<type>:`) that a user has a relation with. */
+/**
+ * One page of the tuples written about an object, or about every object of a type (`<type>:`) that a user has
+ * a relation with.
+ */
 export const pageOfTuples = async (
   ask: AskFga,
   about: Partial<Tuple>,
-  cursor?: string
+  cursor?: string,
 ): Promise<Page<Tuple>> => {
   const { tuples, continuation_token: next } = await ask('read', {
     tuple_key: about,
@@ -215,14 +225,17 @@ export const pageOfTuples = async (
 export const everyTuple = async (ask: AskFga, about: Partial<Tuple>): Promise<Tuple[]> =>
   await everyPage(async (cursor) => await pageOfTuples(ask, about, cursor));
 
-/** Writes some tuples and takes others in one change. One that is there already, or gone already, is as it should be. */
+/**
+ * Writes some tuples and takes others in one change. One that is there already, or gone already, is as it
+ * should be.
+ */
 export const writeTuples = async (
   ask: AskFga,
-  { added = [], taken = [] }: { added?: readonly Tuple[]; taken?: readonly Tuple[] }
+  { added = [], taken = [] }: { added?: readonly Tuple[]; taken?: readonly Tuple[] },
 ): Promise<void> => {
   await ask('write', {
-    ...(added.length ? { writes: { tuple_keys: added, on_duplicate: 'ignore' } } : {}),
-    ...(taken.length ? { deletes: { tuple_keys: taken, on_missing: 'ignore' } } : {}),
+    ...(added.length > 0 ? { writes: { tuple_keys: added, on_duplicate: 'ignore' } } : {}),
+    ...(taken.length > 0 ? { deletes: { tuple_keys: taken, on_missing: 'ignore' } } : {}),
   });
 };
 /** Takes tuples in order, a write after another: whatever cuts it short leaves the last ones. */

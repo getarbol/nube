@@ -1,13 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'bun:test';
 
-/** Private files of R2: a link opens one file until it expires, and what a browser could run is only downloaded. */
+/**
+ * Private files of R2: a link opens one file until it expires, and what a browser could run is only
+ * downloaded.
+ */
 import { SignJWT } from 'jose';
 
 import { privateFiles } from '../../src/files';
 
 const SECRET = 'a-secret-of-at-least-32-characters';
 
-/** A bucket in memory. As R2 does, it says which bytes it answers, of the whole file too, and throws at a range it has none of. */
+/**
+ * A bucket in memory. As R2 does, it says which bytes it answers, of the whole file too, and throws at a
+ * range it has none of.
+ */
 const bucketOf = (stored: Record<string, { type: string; text: string; caching?: string }>) => {
   const describeFile = (key: string) => {
     const file = stored[key];
@@ -32,7 +38,7 @@ const bucketOf = (stored: Record<string, { type: string; text: string; caching?:
         return await Promise.resolve(null);
       }
       const size = file.text.length;
-      const [asked, from = '', to = ''] = /^bytes=(\d*)-(\d*)$/.exec(range.get('range') ?? '') ?? [];
+      const [asked, from = '', to = ''] = /^bytes=(\d*)-(\d*)$/v.exec(range.get('range') ?? '') ?? [];
       const offset = from ? Number(from) : Math.max(size - Number(to || size), 0);
       const end = from && to ? Math.min(Number(to) + 1, size) : size;
       if (asked && offset >= end) {
@@ -64,7 +70,7 @@ describe('privateFiles', () => {
     const { expiresAt, url } = await files.link(
       undefined,
       { bucket: 'media', key: 'org_1/photo' },
-      { expiresIn: 60 }
+      { expiresIn: 60 },
     );
     const answer = await open(url);
     expect([answer.status, await answer.text()]).toEqual([200, '0123456789']);
@@ -130,7 +136,7 @@ describe('privateFiles', () => {
     await open(url);
     expect(made).toHaveBeenLastCalledWith(
       expect.anything(),
-      expect.objectContaining({ encodeBody: 'manual' })
+      expect.objectContaining({ encodeBody: 'manual' }),
     );
     made.mockRestore();
   });

@@ -1,4 +1,7 @@
-/** What an organization connected at a provider: which account a call uses, and which login may be used for it. */
+/**
+ * What an organization connected at a provider: which account a call uses, and which login may be used for
+ * it.
+ */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import { OperationError } from '../../src';
@@ -184,7 +187,7 @@ describe('workosConnections', () => {
 describe('workosLogins', () => {
   it('names an account by what a new password keeps, in one organization', async () => {
     const { account } = await logins.verified(ACME, { username: 'ana', password: 'one' });
-    expect(account).toMatch(/^[0-9a-f]{64}$/);
+    expect(account).toMatch(/^[0-9a-f]{64}$/v);
     expect(await logins.verified(ACME, { username: 'ana', password: 'two' })).toMatchObject({ account });
     const another = await logins.verified('org_OTHER', { username: 'ana', password: 'one' });
     expect(another.account).not.toBe(account);

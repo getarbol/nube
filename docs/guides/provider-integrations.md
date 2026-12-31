@@ -66,7 +66,7 @@ export const Claim = t.Object(
     billedMinor: t.Integer({ minimum: 0, description: 'The billed amount, in cents.' }),
     submittedAt: Timestamp,
   },
-  { $id: 'Claim' }
+  { $id: 'Claim' },
 );
 export type Claim = Static<typeof Claim>;
 ```
@@ -90,7 +90,7 @@ const AcmeClaims = t.Object({
       amount_cents: t.Integer({ minimum: 0 }),
       submitted_at: Timestamp,
     }),
-    { maxItems: 1_000 }
+    { maxItems: 1_000 },
   ),
 });
 

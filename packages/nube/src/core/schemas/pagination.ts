@@ -1,8 +1,8 @@
 /**
  * Lists: `limit`, `startingAfter` and `endingBefore`, and `{ object: 'list', data, hasMore }`, newest first.
  *
- * `ListQuery` and `List` are the input and the output. `listRange` and `listOf` read a database; `sliceList` cuts
- * what is in memory.
+ * `ListQuery` and `List` are the input and the output. `listRange` and `listOf` read a database; `sliceList`
+ * cuts what is in memory.
  */
 import { Type } from 'typebox';
 import type {
@@ -23,7 +23,7 @@ import { withDefault } from './input';
 import type { SchemaKeywords } from './json-schema';
 
 /** A public schema name: an SDK type in every language generated from the document. */
-const LIST_ID = /^[A-Z][A-Za-z0-9]{0,127}$/;
+const LIST_ID = /^[A-Z][A-Za-z0-9]{0,127}$/v;
 
 /** `desc` lists the greatest id, the newest item, first; `asc` the oldest first. */
 export type ListOrder = 'asc' | 'desc';
@@ -59,7 +59,7 @@ export const ListLimit = (options: ListLimitOptions = {}): ListQueryFields['limi
   const { maximum = 100, default: fallback = Math.min(10, maximum) } = options;
   refuse(
     !(Number.isInteger(maximum) && Number.isInteger(fallback) && fallback >= 1 && fallback <= maximum),
-    'A list limit has an integer default from 1 to its integer maximum.'
+    'A list limit has an integer default from 1 to its integer maximum.',
   );
   const limit = withDefault(
     Type.Integer({
@@ -67,13 +67,13 @@ export const ListLimit = (options: ListLimitOptions = {}): ListQueryFields['limi
       maximum,
       description: `How many items to return, from 1 to ${maximum}. Defaults to ${fallback}.`,
     }),
-    fallback
+    fallback,
   );
   return limit;
 };
 
 /** The query fields every list takes, whose item ids match `Id`. */
-// oxlint-disable-next-line typescript/consistent-type-definitions -- a type alias keeps the index signature that TypeBox's TProperties asks for.
+// A type alias keeps the index signature that TypeBox's TProperties asks for.
 export type ListQueryFields<Id extends TSchema = TString> = {
   /** How many items a page holds. Its default makes it optional for the caller and a number for the handler. */
   limit: TInteger & {
@@ -104,7 +104,10 @@ export interface ListQuery<Id extends string = string> {
   endingBefore?: Id | undefined;
 }
 
-/** What a query takes besides the fields Nube gives it: fields of the project, or an object whose rule is kept. */
+/**
+ * What a query takes besides the fields Nube gives it: fields of the project, or an object whose rule is
+ * kept.
+ */
 export interface OwnFields<Fields extends TProperties> {
   /** The function that takes them, as its refusal names it. */
   owner: 'ListQuery' | 'SearchQuery';
@@ -112,17 +115,20 @@ export interface OwnFields<Fields extends TProperties> {
   own: Fields | TObject<Fields> | undefined;
 }
 
-/** One strict object of the fields Nube gives a query and the project's own, with the rules of the project's object. */
+/**
+ * One strict object of the fields Nube gives a query and the project's own, with the rules of the project's
+ * object.
+ */
 export const queryObject = <Fields extends TProperties>(
   given: TProperties,
-  { owner, own }: OwnFields<Fields>
+  { owner, own }: OwnFields<Fields>,
 ): TSchema => {
   const whole = own && Type.IsObject(own) ? own : undefined;
   const fields = (whole ? whole.properties : own) as Fields | undefined;
   const taken = Object.keys(given).find((field) => Object.hasOwn(fields ?? {}, field));
   refuse(
     taken !== undefined,
-    `${owner}: "${taken}" is a ${owner === 'ListQuery' ? 'list' : 'search'} field. Name the filter for what it filters.`
+    `${owner}: "${taken}" is a ${owner === 'ListQuery' ? 'list' : 'search'} field. Name the filter for what it filters.`,
   );
   let query: TSchema = Type.Object({ ...given, ...fields }, { additionalProperties: false });
   for (const { check, error } of whole && Type.IsRefine(whole) ? whole['~refine'] : []) {
@@ -132,12 +138,14 @@ export const queryObject = <Fields extends TProperties>(
 };
 
 /**
- * The input of a list: `limit`, `startingAfter`, `endingBefore` and its own filters. `id` is the kind of id of its
- * items. Filters that depend on each other are an object of yours, whose rule is kept: `ListQuery(VisitId, ColombianDocument)`.
+ * The input of a list: `limit`, `startingAfter`, `endingBefore` and its own filters. `id` is the kind of id
+ * of its items. Filters that depend on each other are an object of yours, whose rule is kept:
+ * `ListQuery(VisitId, ColombianDocument)`.
+ *
+ * @example
+ *   const input = ListQuery(NoteId, { status: t.Optional(NoteStatus) }, { maximum: 20 });
  *
  * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
- * @example
- * const input = ListQuery(NoteId, { status: t.Optional(NoteStatus) }, { maximum: 20 });
  */
 export const ListQuery = <
   Id extends IdKind<string, string> | TSchema,
@@ -148,7 +156,7 @@ export const ListQuery = <
   /** The list's own query fields, each optional, or an object that has them. */
   filters?: Filters | TObject<Filters>,
   /** The bounds of `limit`. */
-  options: ListLimitOptions = {}
+  options: ListLimitOptions = {},
 ): TListQuery<ListIdSchema<Id> & TSchema, Filters> => {
   const schema: TSchema = 'prefix' in id && 'schema' in id ? id.schema : (id as TSchema);
   const query = queryObject(
@@ -158,16 +166,16 @@ export const ListQuery = <
         Type.With(schema, {
           description:
             'An item id. The page starts with the item after it: send the last id of a page for the next.',
-        })
+        }),
       ),
       endingBefore: Type.Optional(
         Type.With(schema, {
           description:
             'An item id. The page ends with the item before it: send the first id of a page for the previous.',
-        })
+        }),
       ),
     },
-    { owner: 'ListQuery', own: filters }
+    { owner: 'ListQuery', own: filters },
   );
   return query as TListQuery<ListIdSchema<Id> & TSchema, Filters>;
 };
@@ -183,7 +191,7 @@ export const pageUrl = (): PageUrl['url'] =>
     Type.String({
       description: 'The path that answered this page, without its query. Absent over MCP.',
       examples: ['/api/v1/notes'],
-    })
+    }),
   );
 /** Whether a schema is a page of this kind, `list` or `search_result`. */
 export const isPageOf = (kind: 'list' | 'search_result', schema: TSchema): boolean =>
@@ -231,22 +239,24 @@ export const pageName = (page: 'List' | 'SearchResult', held: TSchema, { $id }: 
     !LIST_ID.test(name),
     name
       ? `${page} "${name}" needs a PascalCase schema name, such as Note${page}.`
-      : `${page}: name the item with a $id, such as t.Object({ … }, { $id: "Note" }), or pass { $id: "Note${page}" }.`
+      : `${page}: name the item with a $id, such as t.Object({ … }, { $id: "Note" }), or pass { $id: "Note${page}" }.`,
   );
   return name;
 };
 
 /**
- * The output of a list, named after its item: `List(Note)` is `NoteList`. An item with no `$id` needs one here.
+ * The output of a list, named after its item: `List(Note)` is `NoteList`. An item with no `$id` needs one
+ * here.
+ *
+ * @example
+ *   const output = List(Note); // NoteList
  *
  * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
- * @example
- * const output = List(Note); // NoteList
  */
 export const List = <Item extends TSchema, const Url extends boolean = false>(
   /** The schema of one item, which has a name of its own. */
   item: Item,
-  options: ListOptions<Url> = {}
+  options: ListOptions<Url> = {},
 ): TList<Item, Url> => {
   const name = pageName('List', item, options);
   const list = Type.Object(
@@ -256,7 +266,7 @@ export const List = <Item extends TSchema, const Url extends boolean = false>(
       data: Type.Array(item, { description: 'The items of this page, in the list’s order.' }),
       hasMore: Type.Boolean({ description: 'Whether more items lie beyond this page.' }),
     },
-    { $id: name, additionalProperties: false }
+    { $id: name, additionalProperties: false },
   ) as unknown as TList<Item, Url>;
   return list;
 };
@@ -284,23 +294,24 @@ const readsBackward = (query: ListQuery<string>) =>
   query.endingBefore !== undefined && query.startingAfter === undefined;
 
 /**
- * Which rows to read for a page: the bounds of the id, the order and how many. Pass them, with the same query, to
- * `listOf`.
+ * Which rows to read for a page: the bounds of the id, the order and how many. Pass them, with the same
+ * query, to `listOf`.
+ *
+ * @example
+ *   const range = listRange(query);
+ *   const rows = await db.query.notes.findMany({
+ *     where: { organizationId, id: range.id },
+ *     orderBy: { id: range.order },
+ *     limit: range.limit,
+ *   });
+ *   const page = listOf(rows, query);
  *
  * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
- * @example
- * const range = listRange(query);
- * const rows = await db.query.notes.findMany({
- *   where: { organizationId, id: range.id },
- *   orderBy: { id: range.order },
- *   limit: range.limit,
- * });
- * const page = listOf(rows, query);
  */
 export const listRange = <Id extends string>(
   /** What the caller asked, as the handler received it. */
   query: ListQuery<Id>,
-  options: ListOrderOptions = {}
+  options: ListOrderOptions = {},
 ): ListRange<Id> => {
   const order = options.order ?? 'desc';
   const id: { lt?: Id; gt?: Id } = {};
@@ -323,7 +334,7 @@ export const listOf = <Item>(
   /** What the store answered to `listRange`: up to one more than the page. */
   rows: readonly Item[],
   /** The same query `listRange` was given. */
-  query: ListQuery<string>
+  query: ListQuery<string>,
 ): List<Item> => {
   const page = rows.slice(0, query.limit);
   const ordered = readsBackward(query) ? page.toReversed() : page;
@@ -340,7 +351,7 @@ export const sliceList = <Item extends { readonly id: string }>(
   held: readonly Item[],
   /** What the caller asked, as the handler received it. */
   query: ListQuery<string>,
-  options: ListOrderOptions = {}
+  options: ListOrderOptions = {},
 ): List<Item> => {
   const { id, order, limit } = listRange(query, options);
   const sign = order === 'desc' ? -1 : 1;

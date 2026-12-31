@@ -1,6 +1,9 @@
 import { expect, it, onTestFinished } from 'bun:test';
 
-/** What a write of the browser client refreshes: the page keeps its own callbacks, and the lists it changes are asked again. */
+/**
+ * What a write of the browser client refreshes: the page keeps its own callbacks, and the lists it changes
+ * are asked again.
+ */
 import { MutationCache, MutationObserver, QueryClient, QueryObserver } from '@tanstack/react-query';
 
 import { defineHandler, t } from '../../src';
@@ -82,7 +85,7 @@ it('asks again after a failure too, and shows it without waiting for the answer'
   const problem = { type: 'about:blank', title: 'Try later.', code: 'UPSTREAM_UNAVAILABLE' };
   const { events, write } = await page(
     () => Response.json(problem, { status: 503, headers: { 'content-type': 'application/problem+json' } }),
-    () => arriving
+    () => arriving,
   );
   await expect(write.mutate({ noteId: known.note(1), label: 'Milk' })).rejects.toMatchObject({ status: 503 });
   expect(write.getCurrentResult().isError).toBe(true);

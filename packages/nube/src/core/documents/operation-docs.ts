@@ -13,7 +13,10 @@ interface DocumentedError {
   operations: string[];
 }
 
-/** A caller of one kind, in words: the one who holds an API key, and everybody an operation for that kind alone admits. */
+/**
+ * A caller of one kind, in words: the one who holds an API key, and everybody an operation for that kind
+ * alone admits.
+ */
 const KINDS = {
   user: { holder: 'a person', everybody: 'a person or an application that a person allowed' },
   service: { holder: 'a service', everybody: 'a service that acts for itself' },
@@ -38,7 +41,10 @@ const callersOf = (operation: OperationShape): string => {
     .join(' or ');
 };
 
-/** What a caller needs to run an operation: its scopes, the features its organization has enabled, and who it has to be. */
+/**
+ * What a caller needs to run an operation: its scopes, the features its organization has enabled, and who it
+ * has to be.
+ */
 const requirementsOf = (operation: OperationShape) => {
   const scopes = operationScopes(operation).join(operation.scopeMatch === 'all' ? ' and ' : ' or ');
   const features = operation.requires?.join(' and ') ?? '';
@@ -101,13 +107,13 @@ const operationPage = (operation: OperationShape, route: string, errorCodes: rea
 export const operationDocs = <E, C, O extends Record<string, OperationShape>>(
   app: AppManifest<E, C, O>,
   base: string,
-  listed: (operation: OperationShape) => boolean = isPublishedOperation
+  listed: (operation: OperationShape) => boolean = isPublishedOperation,
 ) => {
   const index = [`# ${app.title}`, '', app.description ?? '', '', '## Operations', ''];
   const permissions = ['# Permissions', '', '| Operation | Required |', '| --- | --- |'];
   const definitions = answeredErrors(app.errors, app.operations);
   const errors = new Map<string, DocumentedError>(
-    definitions.map(({ code, status }) => [code, { code, status, operations: [] }])
+    definitions.map(({ code, status }) => [code, { code, status, operations: [] }]),
   );
   const pages: Record<string, string> = {};
   for (const [name, operation] of Object.entries(app.operations)) {
@@ -118,7 +124,7 @@ export const operationDocs = <E, C, O extends Record<string, OperationShape>>(
     const path = `/operations/${name}.md`;
     const { grants, features, callers } = requirementsOf(operation);
     permissions.push(
-      `| ${name} | ${grants}${features && `; features ${features}`}${callers && `; only ${callers}`} |`
+      `| ${name} | ${grants}${features && `; features ${features}`}${callers && `; only ${callers}`} |`,
     );
     const needs = `${features && ` Requires the features ${features}.`}${callers && ` Only ${callers} may call it.`}`;
     index.push(`- [${name}](${base}${path}) — ${operation.description}${needs}`);

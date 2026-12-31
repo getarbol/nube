@@ -2,8 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 /**
- * WorkOS as the provider of a web app: what the app asks of WorkOS, and what it makes of each answer. WorkOS's own SDK runs
- * here as it is, over an invented WorkOS, so what the app relies on in it is tested too.
+ * WorkOS as the provider of a web app: what the app asks of WorkOS, and what it makes of each answer.
+ * WorkOS's own SDK runs here as it is, over an invented WorkOS, so what the app relies on in it is tested
+ * too.
  */
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -17,7 +18,7 @@ const AUTHENTICATE = '/user_management/authenticate';
 
 /** An access token as the SDK reads it: when it ends and which session it is of. The API alone verifies one. */
 const tokenOf = (id: string) => {
-  const part = (json: object) => btoa(JSON.stringify(json));
+  const part = (json: object) => new TextEncoder().encode(JSON.stringify(json)).toBase64();
   return `${part({ alg: 'RS256' })}.${part({ sub: id, sid: `session_of_${id}`, iat: 0, exp: 300 })}.signature`;
 };
 
@@ -94,7 +95,7 @@ const show = async (stated: Parameters<typeof workosSession>[0] = settings) => {
     createRoot(place).render(
       <Authenticated>
         <Page />
-      </Authenticated>
+      </Authenticated>,
     );
     await getAccessToken().catch(() => {});
   });
@@ -103,7 +104,10 @@ const show = async (stated: Parameters<typeof workosSession>[0] = settings) => {
 /** The address the app last left for. */
 const leftFor = () => new URL(String(leave.mock.lastCall?.[0]));
 
-/** Leaves to sign in from a page and comes back, with what WorkOS adds to the address: a code, unless `answer` says other. */
+/**
+ * Leaves to sign in from a page and comes back, with what WorkOS adds to the address: a code, unless `answer`
+ * says other.
+ */
 const comeBack = async (answer = 'code=good-once') => {
   workos.signedIn = undefined;
   await show();
@@ -161,7 +165,7 @@ describe('workosSession', () => {
       `https://auth-api.example.test${AUTHENTICATE}`,
       expect.objectContaining({
         body: expect.objectContaining({ grant_type: 'authorization_code', code: 'good-once' }),
-      })
+      }),
     );
     expect(location.href).toBe(`${location.origin}${PAGE}`);
     expect(document.body.textContent).toBe('user_ANA of org_ACME');
@@ -250,10 +254,8 @@ describe('workosSession', () => {
       workos.signedIn = ANA;
       reload.mockClear();
       const { getAccessToken } = workosSession(settings);
-      // oxlint-disable-next-line no-await-in-loop -- one app after the other, as one person has one.
       await getAccessToken();
       workos.signedIn = other;
-      // oxlint-disable-next-line no-await-in-loop -- as above.
       expect(await getAccessToken({ forceRefresh: true })).toBeNull();
       expect(reload).toHaveBeenCalled();
     }

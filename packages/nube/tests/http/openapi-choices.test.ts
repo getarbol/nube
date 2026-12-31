@@ -38,7 +38,7 @@ const documentOf = (output: TSchema) => {
     handler: () => ({}) as never,
   });
   return createOpenApi(
-    base.mount(bindRoute(base, getNote, { method: 'GET', path: '/v1/note', name: 'getNote' })).build()
+    base.mount(bindRoute(base, getNote, { method: 'GET', path: '/v1/note', name: 'getNote' })).build(),
   ) as { components: { schemas: Record<string, { properties: Record<string, unknown> }> } };
 };
 const published = (output: TSchema) => documentOf(output).components.schemas.Note?.properties.held;
@@ -138,7 +138,7 @@ describe('a conversation', () => {
     expect(Value.Check(Message, { ...message, conversationId: 'conversation_1' })).toBe(false);
     expect(Value.Check(Message, { ...message, role: 'operator' })).toBe(false);
     expect(Value.Check(Message, { ...message, parts: [{ type: 'image', url: 'https://a.test' }] })).toBe(
-      false
+      false,
     );
   });
 
@@ -155,7 +155,7 @@ describe('a conversation', () => {
 
   it('describes every field', () => {
     const fields = [Conversation, Message, TextPart, FilePart].flatMap(({ properties }) =>
-      Object.values(properties)
+      Object.values(properties),
     );
     expect(fields.filter((field) => !('description' in field))).toStrictEqual([]);
   });

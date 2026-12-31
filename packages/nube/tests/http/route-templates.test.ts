@@ -1,4 +1,7 @@
-/** Two route templates of one method: which ones a router takes together, and which it refuses for matching one path. */
+/**
+ * Two route templates of one method: which ones a router takes together, and which it refuses for matching
+ * one path.
+ */
 import { describe, expect, it } from 'bun:test';
 
 import { createHttpRouteResolver } from '../../src/core/http/paths';
@@ -24,7 +27,7 @@ describe('createHttpRouteResolver', () => {
       '/v1/notes/{noteId}/files',
       '/v1/notes/{noteId}/files/{fileId}',
       '/v1/notes/{noteId}/links/{linkId}',
-      '/v1/tasks/{taskId}'
+      '/v1/tasks/{taskId}',
     );
     const reached = ['notes/7', 'notes/recent', 'notes/7/files/1', 'notes/7/links/1', 'tasks/7', 'tasks'];
     expect(reached.map((path) => routes.match('GET', `/v1/${path}`)?.path)).toStrictEqual([

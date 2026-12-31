@@ -1,5 +1,6 @@
 /**
- * What a caller sends against what a handler receives: a default may be left out, and a codec is sent as its source.
+ * What a caller sends against what a handler receives: a default may be left out, and a codec is sent as its
+ * source.
  */
 import type { Static, TArray, TCodec, TObject, TOptional, TProperties, TSchema, TUnion } from 'typebox';
 import { Memory } from 'typebox/system';
@@ -14,8 +15,8 @@ type InputKeys<P extends TProperties> = {
   [K in keyof P]: P[K] extends { default: unknown } | TOptional<TSchema> ? K : never;
 }[keyof P];
 /**
- * The type a schema accepts on the wire: a field that is optional or has a default may be omitted, and a codec's field is
- * sent as its source.
+ * The type a schema accepts on the wire: a field that is optional or has a default may be omitted, and a
+ * codec's field is sent as its source.
  */
 export type SchemaInput<S extends TSchema, Depth extends unknown[] = []> = Depth['length'] extends 6
   ? Static<S>
@@ -32,17 +33,19 @@ export type SchemaInput<S extends TSchema, Depth extends unknown[] = []> = Depth
           : Static<S>;
 
 /**
- * The schema with a default, which its type knows: the caller may leave the field out, and the handler always receives it.
+ * The schema with a default, which its type knows: the caller may leave the field out, and the handler always
+ * receives it.
+ *
+ * @example
+ *   const input = { status: withDefault(NoteStatus, 'open') };
  *
  * @see [docs/guides/schemas-and-validation.md](https://github.com/getarbol/nube/blob/main/docs/guides/schemas-and-validation.md#defaults-codecs-and-rules-of-your-own)
- * @example
- * const input = { status: withDefault(NoteStatus, 'open') };
  */
 export const withDefault = <S extends TSchema, const D>(
   /** The field's schema. */
   schema: S,
   /** What the handler receives when the caller leaves the field out. */
-  value: D
+  value: D,
 ): S & { default: D } =>
   // Memory keeps what TypeBox hides on a schema, such as a refinement or a codec.
   Memory.Update(schema, {}, { default: value }) as S & { default: D };
@@ -66,7 +69,7 @@ const optionalDefaults = (node: unknown): unknown => {
     return node;
   }
   const copy: Record<string, unknown> = Object.fromEntries(
-    Object.entries(node).map(([key, value]) => [key, optionalDefaults(value)])
+    Object.entries(node).map(([key, value]) => [key, optionalDefaults(value)]),
   );
   const { properties } = node as SchemaKeywords;
   if (properties && Array.isArray(copy.required)) {

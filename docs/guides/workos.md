@@ -110,7 +110,7 @@ export default defineAuth(
     apiKey: env.WORKOS_API_KEY,
     sessions: { issuer: env.WORKOS_SESSION_ISSUER, clients: [env.WORKOS_CLIENT_ID] },
     connect: { introspection: { [env.WORKOS_CONNECT_CLIENT_ID]: env.WORKOS_CONNECT_CLIENT_SECRET } },
-  }))
+  })),
 );
 ```
 

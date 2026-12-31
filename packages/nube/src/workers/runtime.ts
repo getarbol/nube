@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/workers`: turns an application into a Cloudflare Worker, with its fetch handler, its other event
- * handlers and its task store. Nube names the span of each invocation.
+ * `@arbol-ai/nube/workers`: turns an application into a Cloudflare Worker, with its fetch handler, its other
+ * event handlers and its task store. Nube names the span of each invocation.
  */
 import type { DurableObject } from 'cloudflare:workers';
 
@@ -19,8 +19,8 @@ export interface WorkerRuntime<E> {
   /** The Worker's default export: `fetch` for HTTP, plus the other `handlers` given to `createWorker`. */
   handler: ExportedHandler<E>;
   /**
-   * The task store of the operations that declare `task`: export it by name, `NubeTasks`, as the class of
-   * a SQLite Durable Object binding named `NUBE_TASKS`.
+   * The task store of the operations that declare `task`: export it by name, `NubeTasks`, as the class of a
+   * SQLite Durable Object binding named `NUBE_TASKS`.
    */
   tasks: new (state: DurableObject['ctx'], env: E) => DurableObject<E> & TaskStore;
   /** One of the Worker's classes, whose `this.env` also holds the bindings to the Worker's own exports. */
@@ -35,7 +35,7 @@ type WorkerEventHandler<E> = (
   this: ExportedHandler<E>,
   event: unknown,
   env: E,
-  context: ExecutionContext
+  context: ExecutionContext,
 ) => unknown;
 
 /** Bindings to the Worker's own exports, by the name `env` gives them. */
@@ -66,9 +66,7 @@ export interface WorkerOptions<E> {
   transports?: readonly HttpTransport[];
   /** The HTTP handler's other options: origins, `basePath`, `healthPath`, `audiences` and `fallback`. */
   http?: Omit<HttpOptions<E>, 'transports' | 'routes' | 'annotate'>;
-  /**
-   * Plain routes outside token admission (provider webhooks, signed links, OAuth callbacks), by exact path.
-   */
+  /** Plain routes outside token admission (provider webhooks, signed links, OAuth callbacks), by exact path. */
   routes?: Readonly<Record<string, HttpRoute<E>>>;
   /**
    * The bindings `env` takes from the Worker's own `exports`, of `cloudflare:workers`. In a Worker Preview a
@@ -81,8 +79,8 @@ export interface WorkerOptions<E> {
     bindings: OwnExports;
   };
   /**
-   * Whether this is `vp dev`, which prints a line for everything that runs and each error whole, its message included.
-   * The generated Worker says so there alone: never in a Worker you deploy.
+   * Whether this is `vp dev`, which prints a line for everything that runs and each error whole, its message
+   * included. The generated Worker says so there alone: never in a Worker you deploy.
    */
   development?: boolean;
 }
@@ -95,7 +93,7 @@ const missingBinding = (reason: string): object =>
       get() {
         throw new TypeError(reason);
       },
-    }
+    },
   );
 
 /** `env` with the bindings the Worker takes from its own exports, one object per `env` so its identity holds. */
@@ -122,7 +120,10 @@ const withOwnExports = <E>(own: WorkerOptions<E>['own']): ((env: E) => E) => {
     });
 };
 
-/** What an event's span is named after, in constant words: its schedule or its queue, never a message or an address. */
+/**
+ * What an event's span is named after, in constant words: its schedule or its queue, never a message or an
+ * address.
+ */
 const eventSpan = (event: string, payload: unknown): SpanAnnotation & { name: string } => {
   const { cron, queue, messages } = payload as {
     cron?: string;
@@ -140,14 +141,14 @@ const eventSpan = (event: string, payload: unknown): SpanAnnotation & { name: st
 };
 
 /**
- * Turns an application into a Cloudflare Worker: export `handler` as default. A failure of another handler is logged
- * and thrown on, so the platform retries it.
+ * Turns an application into a Cloudflare Worker: export `handler` as default. A failure of another handler is
+ * logged and thrown on, so the platform retries it.
  */
 export const createWorker = <E, C, O extends Record<string, OperationShape>>(
   /** What `.build()` answered. */
   application: AppManifest<E, C, O>,
   /** What it serves beside the operations. */
-  options: WorkerOptions<E> = {}
+  options: WorkerOptions<E> = {},
 ): WorkerRuntime<E> => {
   // Log lines and capture records carry the trace id of the span Workers traces.
   const manifest: AppManifest<E, C, O> = application.telemetry?.traceId
@@ -164,27 +165,24 @@ export const createWorker = <E, C, O extends Record<string, OperationShape>>(
     if (typeof run !== 'function') {
       continue;
     }
-    handler[event] = async function onEvent(
-      this: ExportedHandler<E>,
-      payload: unknown,
-      env: E,
-      context: ExecutionContext
-    ) {
-      const span = eventSpan(event, payload);
-      const startedAt = performance.now();
-      annotateSpan(span);
-      let ended = 'failed';
-      try {
-        const returned = await (run as WorkerEventHandler<E>).call(this, payload, complete(env), context);
-        ended = 'ok';
-        return returned;
-      } catch (error) {
-        reportThrown(error, event);
-        throw error;
-      } finally {
-        showFinished(span.name, ended, startedAt);
-      }
-    };
+    Object.assign(handler, {
+      async [event](this: ExportedHandler<E>, payload: unknown, env: E, context: ExecutionContext) {
+        const span = eventSpan(event, payload);
+        const startedAt = performance.now();
+        annotateSpan(span);
+        let ended = 'failed';
+        try {
+          const returned = await (run as WorkerEventHandler<E>).call(this, payload, complete(env), context);
+          ended = 'ok';
+          return returned;
+        } catch (error) {
+          reportThrown(error, event);
+          throw error;
+        } finally {
+          showFinished(span.name, ended, startedAt);
+        }
+      },
+    });
   }
   /** A class constructed with the completed `env`. */
   const completed = <Class extends WorkerClass>(Module: Class): Class => {

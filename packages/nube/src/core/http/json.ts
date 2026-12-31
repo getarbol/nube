@@ -1,7 +1,6 @@
-/**
- * Bounded JSON readers for request and response bodies, media type parsing, and a bounded Retry-After hint.
- */
 import type { Result } from '../errors/result';
+/** Bounded JSON readers for request and response bodies, media type parsing, and a bounded Retry-After hint. */
+import { unheard } from '../internal/wait';
 import { httpBodyFailure, readBodyText } from './read-body';
 import type { BodyReadOptions, HttpBodyFailure } from './read-body';
 
@@ -15,7 +14,7 @@ export const mediaType = (contentType: string | null): string | undefined =>
  */
 export const isJsonMediaType = (contentType: string | null): boolean => {
   const type = mediaType(contentType);
-  return type === 'application/json' || /^application\/[a-z0-9!#$&^_.+-]+\+json$/.test(type ?? '');
+  return type === 'application/json' || /^application\/[a-z0-9!#$&^_.+\-]+\+json$/v.test(type ?? '');
 };
 
 /** Reads a JSON body within `maxBytes` and parses it, as `unknown` for a schema to check. */
@@ -25,19 +24,20 @@ export const readJsonBody = async (
   /** How much to read, and until when. */
   options: BodyReadOptions & {
     /**
-     * Whether a `+json` type is read too, such as `application/fhir+json`. Any other fails as `unexpected_content_type`.
+     * Whether a `+json` type is read too, such as `application/fhir+json`. Any other fails as
+     * `unexpected_content_type`.
      *
      * @default false
      */
     allowJsonSuffix?: boolean;
-  }
+  },
 ): Promise<Result<unknown, HttpBodyFailure>> => {
   const contentType = source.headers.get('content-type');
   const accepted = options.allowJsonSuffix
     ? isJsonMediaType(contentType)
     : mediaType(contentType) === 'application/json';
   if (!accepted) {
-    void source.body?.cancel().catch(() => {});
+    void unheard(source.body?.cancel());
     const failure = httpBodyFailure('unexpected_content_type');
     return { ok: false, error: failure };
   }
@@ -62,10 +62,10 @@ export const readJsonResponse = async (
   /** The answer of another service. */
   response: Response,
   /** How much to read, and until when. */
-  options: BodyReadOptions & Required<Pick<BodyReadOptions, 'signal'>>
+  options: BodyReadOptions & Required<Pick<BodyReadOptions, 'signal'>>,
 ): Promise<Result<unknown, HttpBodyFailure>> => {
   if (options.signal.aborted) {
-    void response.body?.cancel().catch(() => {});
+    void unheard(response.body?.cancel());
     const failure = httpBodyFailure('aborted');
     return { ok: false, error: failure };
   }
@@ -76,17 +76,17 @@ export const readJsonResponse = async (
 };
 
 /**
- * The seconds a `Retry-After` asks to wait, a number or an HTTP date, between 0 and `maximum`; undefined when it is
- * unreadable. It never makes repeating a write safe.
+ * The seconds a `Retry-After` asks to wait, a number or an HTTP date, between 0 and `maximum`; undefined when
+ * it is unreadable. It never makes repeating a write safe.
  */
 export const readRetryAfter = (header: string | null, nowMs: number, maximum = 3600): number | undefined => {
   if (!header || !Number.isFinite(nowMs) || !Number.isSafeInteger(maximum) || maximum < 0) {
-    return;
+    return undefined;
   }
-  // `Date.parse` reads the date of HTTP, `Sun, 27 Dec 2026 10:00:00 GMT`, and `Temporal` does not.
-  const seconds = /^\d+$/.test(header.trim()) ? Number(header.trim()) : (Date.parse(header) - nowMs) / 1000;
+  // eslint-disable-next-line nube/no-legacy-api -- `Temporal` does not read the date of HTTP, `Sun, 27 Dec 2026 10:00:00 GMT`.
+  const seconds = /^\d+$/v.test(header.trim()) ? Number(header.trim()) : (Date.parse(header) - nowMs) / 1000;
   if (!Number.isFinite(seconds)) {
-    return;
+    return undefined;
   }
   return Math.min(maximum, Math.max(0, Math.ceil(seconds)));
 };

@@ -1,6 +1,7 @@
 /**
- * What an application is: its operations, their exposure on each transport and the configuration
- * every transport reads. `define-app.ts` and `operation-rules.ts` hold the rules `.build()` checks against these shapes.
+ * What an application is: its operations, their exposure on each transport and the configuration every
+ * transport reads. `define-app.ts` and `operation-rules.ts` hold the rules `.build()` checks against these
+ * shapes.
  */
 import type { Static, TSchema } from 'typebox';
 
@@ -83,11 +84,15 @@ export interface Invocation<Env> {
    */
   readonly features: FeatureCheck;
   /**
-   * Asks whether the caller may touch a resource the contract's `access` does not name, as `policy.ts` decides
-   * it: `await access.check('read', 'note', noteId)`, or `access.list('read', 'note')` for a query to filter by.
+   * Asks whether the caller may touch a resource the contract's `access` does not name, as `policy.ts`
+   * decides it: `await access.check('read', 'note', noteId)`, or `access.list('read', 'note')` for a query to
+   * filter by.
    */
   readonly access: AccessCheck;
-  /** The operation's own name, at a former address of its route too: `createNote`. Never taken from caller input. */
+  /**
+   * The operation's own name, at a former address of its route too: `createNote`. Never taken from caller
+   * input.
+   */
   readonly operation?: OperationName;
   /** What the operation does, as it declares: `read`, `write` or `delete`. */
   readonly effect?: 'read' | 'write' | 'delete';
@@ -113,13 +118,16 @@ export const operationScopes = (declaration: Pick<OperationShape, 'scope'>): rea
   return typeof declaration.scope === 'string' ? [declaration.scope] : declaration.scope;
 };
 
-/** The scopes an operation asks of some calls alone: those its handler checks and those of what a caller may expand. */
+/**
+ * The scopes an operation asks of some calls alone: those its handler checks and those of what a caller may
+ * expand.
+ */
 export const occasionalScopes = (
-  declaration: Pick<OperationShape, 'conditionalScopes' | 'input'>
+  declaration: Pick<OperationShape, 'conditionalScopes' | 'input'>,
 ): readonly string[] => [
   ...(declaration.conditionalScopes ?? []),
   ...expandFields(declaration.input).flatMap(([, scopes]) =>
-    Object.values(scopes).filter((scope) => scope !== false)
+    Object.values(scopes).filter((scope) => scope !== false),
   ),
 ];
 
@@ -128,25 +136,23 @@ export const declaredScopes = (operations: readonly OperationShape[]): string[] 
   ...new Set(operations.flatMap((op) => [...operationScopes(op), ...occasionalScopes(op)])),
 ];
 
-/**
- * Whether granted scopes admit an operation: any one of its scopes, or every one under `scopeMatch: 'all'`.
- */
+/** Whether granted scopes admit an operation: any one of its scopes, or every one under `scopeMatch: 'all'`. */
 export const operationMatchesScopes = (
   declaration: Pick<OperationShape, 'scope' | 'scopeMatch'>,
-  granted: readonly string[]
+  granted: readonly string[],
 ): boolean =>
   declaration.scope === false || matchesScopes(operationScopes(declaration), granted, declaration.scopeMatch);
 
 /**
- * The name of one of the project's operations, such as `'createNote'`, from `.nube/names.d.ts`: another does not
- * compile.
+ * The name of one of the project's operations, such as `'createNote'`, from `.nube/names.d.ts`: another does
+ * not compile.
  */
 export type OperationName = NubeRegister extends { operations: infer Name extends string } ? Name : string;
 
 /** The name the rules of a project know an operation by, also at a former address of its route. */
 export const ownName = (
   name: string,
-  declaration: Pick<OperationShape, 'became'> | undefined
+  declaration: Pick<OperationShape, 'became'> | undefined,
 ): OperationName => declaration?.became ?? name;
 
 /** Where and to whom an operation is reachable. */
@@ -154,30 +160,32 @@ export interface Exposure {
   /** The principal kinds the operation admits: every kind when omitted. */
   actorKinds?: readonly Principal['actorKind'][];
   /**
-   * What a caller may present, such as `['session']` for one only a person in your own web app may call: any credential
-   * when omitted. A caller of whom the verifier says none is refused.
+   * What a caller may present, such as `['session']` for one only a person in your own web app may call: any
+   * credential when omitted. A caller of whom the verifier says none is refused.
    */
   credentials?: readonly Credential[];
   /** The HTTP route: its method, its versioned path and how its body and answer travel. */
   http?: {
     /** The route's method; only a read may use `GET`. */
     method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-    /**
-     * The versioned path template, such as `/v1/notes/{noteId}`, served below the HTTP handler's `basePath`.
-     */
+    /** The versioned path template, such as `/v1/notes/{noteId}`, served below the HTTP handler's `basePath`. */
     path: string;
     /**
      * `bytes`: the body is raw bytes the handler reads on demand, and the input comes from the path, the
-     * query string and `headers`. Not allowed on `GET` or `DELETE`, nor on an operation that is also an MCP tool.
+     * query string and `headers`. Not allowed on `GET` or `DELETE`, nor on an operation that is also an MCP
+     * tool.
      */
     body?: 'bytes';
     /**
-     * Input fields of a byte operation read from request headers, by field name:
-     * `{ checksum: 'x-checksum' }`. The input schema decodes them; `authorization`, `cookie`, `host`,
-     * `content-length` and `content-encoding` are never input.
+     * Input fields of a byte operation read from request headers, by field name: `{ checksum: 'x-checksum'
+     * }`. The input schema decodes them; `authorization`, `cookie`, `host`, `content-length` and
+     * `content-encoding` are never input.
      */
     headers?: Readonly<Record<string, string>>;
-    /** `attachment`: the operation answers a file. A route whose output is `Attachment` need not say it. HTTP-only. */
+    /**
+     * `attachment`: the operation answers a file. A route whose output is `Attachment` need not say it.
+     * HTTP-only.
+     */
     response?: 'attachment';
     /**
      * The status of a successful answer.
@@ -214,9 +222,7 @@ export interface Exposure {
         ttlMs: number;
       };
 }
-/**
- * An operation as an application holds it: its scope, words, effect, schemas, limits, exposure and handler.
- */
+/** An operation as an application holds it: its scope, words, effect, schemas, limits, exposure and handler. */
 export interface OperationShape extends Exposure {
   /** The scope a caller needs, `<namespace>:<resource>:<action>`. */
   scope: OperationScope;
@@ -261,8 +267,8 @@ export interface OperationShape extends Exposure {
   /** The largest output this operation answers, in bytes. */
   maxOutputBytes?: number;
   /**
-   * Whether its input and output keep fields without a description on purpose, such as those of a tool whose published
-   * texts must not change. `nube check` refuses such a field in any other operation.
+   * Whether its input and output keep fields without a description on purpose, such as those of a tool whose
+   * published texts must not change. `nube check` refuses such a field in any other operation.
    */
   undescribedFields?: true;
   /**
@@ -302,11 +308,11 @@ type OperationContext<C, X> = C & (X extends { http: { body: 'bytes' } } ? { bod
 /** An operation's handler: the prepared context and the decoded input in, a Result of its output out. */
 export type OperationHandler<C, I extends TSchema, O extends TSchema, X> = (
   context: OperationContext<C, X>,
-  input: StaticDecode<I>
+  input: StaticDecode<I>,
 ) => Promise<Result<Static<O>, Failure>>;
 /** The intersection of a union's members: the operations of every composed group. */
 export type Intersection<U> = (U extends unknown ? (value: U) => void : never) extends (
-  value: infer I
+  value: infer I,
 ) => void
   ? I
   : never;
@@ -335,7 +341,7 @@ export const composeOperations = <const G extends readonly Record<string, Operat
         throw new TypeError(
           served && second
             ? `Duplicate operation: ${name} names both ${served} and ${second}; give one of them its own operationId.`
-            : `Duplicate operation: ${name}`
+            : `Duplicate operation: ${name}`,
         );
       }
       Object.defineProperty(composed, name, { value: op, enumerable: true });
@@ -346,7 +352,7 @@ export const composeOperations = <const G extends readonly Record<string, Operat
 /** Code that wraps an operation after admission and preparation. */
 export type OperationMiddleware<C> = (
   context: C,
-  next: () => Promise<Result<unknown, Failure>>
+  next: () => Promise<Result<unknown, Failure>>,
 ) => Promise<Result<unknown, Failure>>;
 /** A Markdown usage guide, served over MCP as a resource and a reusable prompt. */
 export interface McpGuide {
@@ -372,24 +378,27 @@ export interface McpConfiguration<Env = unknown> {
   instructions?: string;
   /** Markdown usage guides, each served as a resource and as a prompt. */
   guides?: readonly McpGuide[];
-  /** Agent Skills served through the MCP Skills extension as `skill://<name>/SKILL.md`, the same for every caller. */
+  /**
+   * Agent Skills served through the MCP Skills extension as `skill://<name>/SKILL.md`, the same for every
+   * caller.
+   */
   skills?: readonly McpSkill[];
   /**
-   * An R2 binding with more skills, each a folder `<name>/SKILL.md` beside the files it names, which change without a
-   * deployment. One with the name of a skill of the code takes its place.
+   * An R2 binding with more skills, each a folder `<name>/SKILL.md` beside the files it names, which change
+   * without a deployment. One with the name of a skill of the code takes its place.
    */
   skillsBucket?: keyof Env & string;
   /** Also serve the skills through one read-only tool with this name, for clients that import only tools. */
   skillTool?: string;
   /**
-   * Where an MCP client registers and signs a person in, when it is not `tokens.issuer`: a server in front of the
-   * issuer, whose tokens reach the client as they are. It changes nothing about how a token is verified.
+   * Where an MCP client registers and signs a person in, when it is not `tokens.issuer`: a server in front of
+   * the issuer, whose tokens reach the client as they are. It changes nothing about how a token is verified.
    */
   authorizationServer?: string;
 }
 /**
- * A built application without its token policy, whose shape depends on the contract the application states: its
- * identity, error catalog, operations and the configuration every transport reads.
+ * A built application without its token policy, whose shape depends on the contract the application states:
+ * its identity, error catalog, operations and the configuration every transport reads.
  */
 interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationShape>> {
   /** The service's identifier, a lowercase kebab-case word of 2 to 64 characters. */
@@ -405,36 +414,45 @@ interface ApplicationDeclaration<Env, C, Ops extends Record<string, OperationSha
   /** The service's icon, a path on its origin such as `/favicon.svg` or an HTTPS URL. */
   icon?: string;
   /**
-   * What each group of operations holds, by the group's name, such as
-   * `{ Notes: "The notes of the caller's organization." }`: the description of its OpenAPI tag.
+   * What each group of operations holds, by the group's name, such as `{ Notes: "The notes of the caller's
+   * organization." }`: the description of its OpenAPI tag.
    */
   groups?: Readonly<Record<string, string>>;
   /**
-   * Whether OpenAPI and the web client name each route by its resources, `notes.versions.get`, instead of `getNoteVersion`
-   * and `api.notes.getVersion`.
+   * Whether OpenAPI and the web client name each route by its resources, `notes.versions.get`, instead of
+   * `getNoteVersion` and `api.notes.getVersion`.
    *
    * @default false
    */
   resourceNames?: boolean;
 
-  /** The service's version: OpenAPI `info.version`, the MCP server version and the `version` that `/health` reports. */
+  /**
+   * The service's version: OpenAPI `info.version`, the MCP server version and the `version` that `/health`
+   * reports.
+   */
   version: string;
   /** The service's production HTTPS origin, which its documents and its tokens' audience name. */
   origin: string;
   /**
-   * Whether documents and audiences name the origin each request reached, for a Preview and `vp dev`. The Vite plugin
-   * sets it.
+   * Whether documents and audiences name the origin each request reached, for a Preview and `vp dev`. The
+   * Vite plugin sets it.
    */
   requestOrigin?: boolean;
   /** The catalog `defineErrors()` returns; every failure a call answers is validated against it. */
   errors: ErrorCatalog;
-  /** What the `type` of a failure's problem details starts with, for the standard errors and for the catalog's own. */
+  /**
+   * What the `type` of a failure's problem details starts with, for the standard errors and for the catalog's
+   * own.
+   */
   problemTypes?: ProblemTypes;
   /** The middleware `.use()` added, in the order it runs. */
   middleware?: readonly OperationMiddleware<C>[];
   /** Prepares a call's context from its invocation with what each `.derive()` adds. */
   context: (invocation: Invocation<Env>) => Promise<Result<C, Failure>>;
-  /** The application's operations by name; each name is also its OpenAPI `operationId`, unless `resourceNames` is on. */
+  /**
+   * The application's operations by name; each name is also its OpenAPI `operationId`, unless `resourceNames`
+   * is on.
+   */
   operations: Ops;
   /** Where the trace id of Nube's log lines comes from. */
   telemetry?: TelemetryConfig;
@@ -491,11 +509,11 @@ export interface AppManifest<
 }
 /** The failure codes every operation may answer without declaring them. */
 export const STANDARD_CODES: ReadonlySet<string> = new Set(
-  Object.values(STANDARD_ERRORS as Record<string, { code: string }>).map(({ code }) => code)
+  Object.values(STANDARD_ERRORS as Record<string, { code: string }>).map(({ code }) => code),
 );
 /**
- * The standard errors only routing and admission answer, before an operation runs: an unknown path or
- * method, and a missing or refused token. An operation's context, middleware or handler never answers them.
+ * The standard errors only routing and admission answer, before an operation runs: an unknown path or method,
+ * and a missing or refused token. An operation's context, middleware or handler never answers them.
  */
 export const ADMISSION_CODES: ReadonlySet<string> = new Set([
   STANDARD_ERRORS.notFound.code,
@@ -518,7 +536,7 @@ export const MAX_BODY_BYTES_CEILING = 16 * 1024 * 1024;
 /** The output limit an operation is held to: its own, else the application's, else the default. */
 export const operationOutputLimit = (
   application: { maxOutputBytes?: number },
-  declaration: { maxOutputBytes?: number }
+  declaration: { maxOutputBytes?: number },
 ): number => declaration.maxOutputBytes ?? application.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
 
 /** Whether an operation's MCP tool reaches outside the service: it does unless it declares otherwise. */

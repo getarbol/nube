@@ -1,6 +1,6 @@
 /**
- * Callers Auth0 signs in: a person, an application a person allowed and a machine. Auth0 cannot say whether a token
- * still stands, so what a person loses there ends here when their token expires.
+ * Callers Auth0 signs in: a person, an application a person allowed and a machine. Auth0 cannot say whether a
+ * token still stands, so what a person loses there ends here when their token expires.
  */
 import type { RegisteredEnv } from '../core/application/handler';
 import type { TokenPolicy, TokenResolutionContext } from '../core/identity/admission';
@@ -10,47 +10,53 @@ import { refuseMistake } from '../core/internal/checks';
 import { refuseUnknownSettings, refuseUnsetNames } from '../core/internal/settings';
 import type { OnlySettingsOf } from '../core/internal/settings';
 
-/** A person's id: the connection they signed in through, and their id there. A visitor, an agent or a client has none. */
-const PERSON = /^[\w-]+\|.+$/;
+/**
+ * A person's id: the connection they signed in through, and their id there. A visitor, an agent or a client
+ * has none.
+ */
+const PERSON = /^[\w\-]+\|.+$/v;
 /** An Auth0 Organization's id, never its name, which can change and be given to another. */
-const ORGANIZATION = /^org_[A-Za-z0-9]+$/;
+const ORGANIZATION = /^org_[A-Za-z0-9]+$/v;
 /** An application of your own. A third party's id starts with `tpc_` or is the URL that describes it. */
-const OWN_CLIENT = /^(?!tpc_)[\w-]+$/;
+const OWN_CLIENT = /^(?!tpc_)[\w\-]+$/v;
 
 /** Whom a service admits beside machines, by the Auth0 tenant its environment runs with. */
 export interface Auth0AuthSettings {
   /**
-   * Admits people signed in to your own applications, over the HTTP API alone, with all that their roles grant. Left out,
-   * they are admitted as `connect` admits anybody else, or refused.
+   * Admits people signed in to your own applications, over the HTTP API alone, with all that their roles
+   * grant. Left out, they are admitted as `connect` admits anybody else, or refused.
    */
   sessions?: {
     /** The client ids of those applications, such as the web app's: `[env.AUTH0_CLIENT_ID]`. */
     clients: readonly string[];
   };
   /**
-   * Admits people who allowed an application, such as an MCP client, never beyond what they allowed. Left out, they are
-   * refused.
+   * Admits people who allowed an application, such as an MCP client, never beyond what they allowed. Left
+   * out, they are refused.
    */
   connect?: {
     /** The client ids of the only applications the HTTP API admits. MCP admits whichever the person allowed. */
     clients?: readonly string[];
   };
   /**
-   * The one organization of a service whose tenant has no Auth0 Organizations. A token that names an organization is
-   * then refused. Left out, each token names its own.
+   * The one organization of a service whose tenant has no Auth0 Organizations. A token that names an
+   * organization is then refused. Left out, each token names its own.
    */
   organizationId?: string;
 }
 
 /** The client a token was issued to: `client_id` in the RFC 9068 profile, and `azp` in Auth0's own. */
 const clientOf = ({ client_id: named, azp }: Claims): unknown => named ?? azp;
-/** Whether a token is a machine's, whose subject is its own client. Auth0 adds `@clients` to it unless the API says not to. */
+/**
+ * Whether a token is a machine's, whose subject is its own client. Auth0 adds `@clients` to it unless the API
+ * says not to.
+ */
 const isMachine = (claims: Claims): boolean =>
   claims.sub === clientOf(claims) || claims.sub === `${String(clientOf(claims))}@clients`;
 
 /**
- * What a token must say to be its caller's own, by the name a log gives each: the first that does not hold is why it is
- * refused.
+ * What a token must say to be its caller's own, by the name a log gives each: the first that does not hold is
+ * why it is refused.
  */
 const OWN_TOKEN: readonly (readonly [name: Lowercase<string>, holds: (claims: Claims) => boolean])[] = [
   ['client_id', (claims) => typeof clientOf(claims) === 'string' && clientOf(claims) !== ''],
@@ -67,7 +73,10 @@ const OWN_TOKEN: readonly (readonly [name: Lowercase<string>, holds: (claims: Cl
   ],
 ];
 
-/** The organization a token's caller acts in, or undefined for a token that does not say it as this service expects. */
+/**
+ * The organization a token's caller acts in, or undefined for a token that does not say it as this service
+ * expects.
+ */
 const organizationOf = ({ org_id: named }: Claims, only: string | undefined): string | undefined => {
   if (only !== undefined) {
     return named === undefined ? only : undefined;
@@ -78,7 +87,10 @@ const organizationOf = ({ org_id: named }: Claims, only: string | undefined): st
 /** The scopes of `scope`: what this client was given. */
 const givenScopes = ({ scope }: Claims): string[] =>
   typeof scope === 'string' ? scope.split(' ').filter(Boolean) : [];
-/** The permissions of the person's roles, all of them, which an API puts in its tokens when its settings say so. */
+/**
+ * The permissions of the person's roles, all of them, which an API puts in its tokens when its settings say
+ * so.
+ */
 const heldPermissions = ({ permissions }: Claims): string[] =>
   Array.isArray(permissions) ? permissions.filter((permission) => typeof permission === 'string') : [];
 
@@ -86,7 +98,7 @@ const heldPermissions = ({ permissions }: Claims): string[] =>
 const personalGrant = (
   claims: Claims,
   { sessions, connect }: Auth0AuthSettings,
-  surface: TokenResolutionContext['surface']
+  surface: TokenResolutionContext['surface'],
 ): Pick<TokenPrincipal, 'credential' | 'scopes'> | Refused => {
   const clientId = String(clientOf(claims));
   const held = heldPermissions(claims);
@@ -102,7 +114,10 @@ const personalGrant = (
   return { credential: 'consent', scopes: sharedGrants(held, givenScopes(claims)) };
 };
 
-/** Refuses a setting it does not take, and those that would admit nobody, such as a variable the environment does not have. */
+/**
+ * Refuses a setting it does not take, and those that would admit nobody, such as a variable the environment
+ * does not have.
+ */
 const checkSettings = (stated: Auth0AuthSettings): void => {
   const { sessions, connect } = stated;
   refuseUnknownSettings('auth0Auth', stated, ['sessions', 'connect', 'organizationId']);
@@ -110,29 +125,29 @@ const checkSettings = (stated: Auth0AuthSettings): void => {
   refuseUnknownSettings('auth0Auth: connect', connect, ['clients']);
   refuseMistake(
     sessions && (!sessions.clients?.length || !sessions.clients.every((id) => id && OWN_CLIENT.test(id))),
-    'auth0Auth: sessions.clients takes the client ids of your own applications. One that starts with tpc_ or is a URL is a third party.'
+    'auth0Auth: sessions.clients takes the client ids of your own applications. One that starts with tpc_ or is a URL is a third party.',
   );
   refuseUnsetNames(
     connect,
     'clients',
-    'auth0Auth: connect.clients takes the client ids of the applications the HTTP API admits.'
+    'auth0Auth: connect.clients takes the client ids of the applications the HTTP API admits.',
   );
 };
 
 /**
- * What `defineAuth` takes in an `auth.ts` whose callers sign in with Auth0. `tokens.issuer` in `nube.config.ts` is
- * the Auth0 domain, final slash included. In a shared package, name the environment in `defineAuth<E>`.
+ * What `defineAuth` takes in an `auth.ts` whose callers sign in with Auth0. `tokens.issuer` in
+ * `nube.config.ts` is the Auth0 domain, final slash included. In a shared package, name the environment in
+ * `defineAuth<E>`.
  *
  * @example
- * ```ts
- * export default defineAuth(
- *   auth0Auth((env) => ({ sessions: { clients: [env.AUTH0_CLIENT_ID] }, connect: {} }))
- * );
- * ```
+ *   export default defineAuth(
+ *     auth0Auth((env) => ({ sessions: { clients: [env.AUTH0_CLIENT_ID] }, connect: {} })),
+ *   );
+ *
  * @see [docs/guides/auth0.md](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md)
  */
 export const auth0Auth = <E = RegisteredEnv, S extends Auth0AuthSettings = Auth0AuthSettings>(
-  settings: (env: E) => S & OnlySettingsOf<Auth0AuthSettings, S>
+  settings: (env: E) => S & OnlySettingsOf<Auth0AuthSettings, S>,
 ): Required<Pick<TokenPolicy<E>, 'principal'>> => ({
   principal(claims, { env, surface }) {
     const stated: Auth0AuthSettings = settings(env);

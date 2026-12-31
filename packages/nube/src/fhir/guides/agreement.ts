@@ -19,7 +19,7 @@ const codesIn = (said: unknown): unknown[] => {
   if (!isObject(said)) {
     return [said];
   }
-  return Array.isArray(said['coding']) ? said['coding'].flatMap(codesIn) : [said['code']];
+  return Array.isArray(said.coding) ? said.coding.flatMap(codesIn) : [said.code];
 };
 const hasCode = (codes: Codes, said: unknown): boolean =>
   codesIn(said).some((code) => codes.some(([known]) => known === code));

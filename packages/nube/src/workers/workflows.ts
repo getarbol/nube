@@ -1,6 +1,6 @@
 /**
- * A project's Workflow classes as the Worker exports them. Each run and each step has a span, and a step that fails is
- * logged, since Workflows retries it without a word.
+ * A project's Workflow classes as the Worker exports them. Each run and each step has a span, and a step that
+ * fails is logged, since Workflows retries it without a word.
  */
 import type { WorkflowEntrypoint, WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 
@@ -37,11 +37,11 @@ const observedSteps = (workflow: string, steps: WorkflowStep): WorkflowStep => {
         return (name: string, ...rest: unknown[]) => {
           const work = rest.findIndex((argument) => typeof argument === 'function');
           const given = rest.map((argument, index) =>
-            index === work ? observedWork(workflow, name, argument as StepWork) : argument
+            index === work ? observedWork(workflow, name, argument as StepWork) : argument,
           );
           const answer = (target.do as (step: string, ...args: unknown[]) => Promise<unknown>)(
             name,
-            ...given
+            ...given,
           );
           return answer;
         };

@@ -7,13 +7,31 @@ together at one version. Dates are the dates of the release commits.
 
 New projects require Bun 1.5 for formatting, lint and tests. The generated `bunfig.toml` configures those tools.
 `bun run verify` checks the greeting contract and scope alongside the types and Worker build.
-The starter includes its lint rules in `bun-lint.json` and installs Tailwind CSS so Bun can order utility classes in JSX and `cn()`.
-Existing Vite+ projects can continue to use the published format and lint presets.
+The `[fmt]` and `[lint]` sections of `bunfig.toml` are the whole configuration: five of Bun's rule categories, a few rules by name and the Nube rules, which Bun loads from `@arbol-ai/nube/lint-plugin`. No other file or lint package is needed.
+Lint reads types now: it refuses a promise that nobody waits for, a `switch` that misses a case and `as unknown as`. It also refuses `function` outside a generator.
+Every rule is an error, and what newer JavaScript replaced is refused: see [Nothing that a newer version replaced](docs/guides/lint-and-format.md#nothing-that-a-newer-version-replaced).
+The format sorts imports, `package.json` and Tailwind classes, formats JSDoc and its examples, and puts trailing commas everywhere.
+A new project's `tsconfig.json` adds `exactOptionalPropertyTypes`, `noImplicitReturns` and `erasableSyntaxOnly`.
+The starter installs Tailwind CSS so Bun can order utility classes in JSX and `cn()`.
 
 - Generated apps run `cf dev` and `cf build` with the Worker and bindings from `nube.config.ts`.
   Existing apps can add the same [Cloudflare configuration](docs/reference/configuration.md) to use the CLI.
 - New projects start on Vite+ 1.12.0, which closes [GHSA-wjh6-3hx9-jchm](https://github.com/advisories/GHSA-wjh6-3hx9-jchm): a project's registry settings could run
   code on the machine of who develops it. An existing project raises `vite-plus` to 1.12.0 and every `@voidzero-dev/vite-plus-core` it pins to 8.4.5000, which go together.
+
+### Lint
+
+- Deprecated: `@arbol-ai/nube/oxlint` and `@arbol-ai/nube/oxfmt`, with the optional peers `oxlint`, `oxfmt` and `ultracite`. They work as they did and print a warning, and the
+  next major version removes them. See [Move from the presets](docs/guides/lint-and-format.md#move-from-the-presets).
+- Breaking, for lint alone: `nube/no-generic-name` refuses `fetchData`, `fetchItems` and any other name made only of `fetch` and words that fit
+  anything, as the skill already asked. Name what it answers, such as `listNotes`. `fetch` alone is still accepted, for what stands in for the
+  platform's own. The skill now lists the same verbs as the rule, with `get`, `set`, `check` and `perform`.
+- The plugin has three rules more. `nube/no-legacy-syntax` refuses `.prototype`, `new Promise`, `for in`, `enum`, `export =`, `private`, `public` and `function` outside a
+  generator. `nube/no-legacy-api` refuses `Date`, `Buffer`, `btoa` and `atob`, and `nube/no-unknown-cast` refuses `as unknown as`. A project turns them on in its `bunfig.toml`.
+
+### Web client
+
+- Breaking, for old browsers alone: the client and the session need Chrome 119, Firefox 121 or Safari 17.4, of March 2024. See [Browsers](docs/guides/web-apps.md#browsers).
 
 ### Contract
 

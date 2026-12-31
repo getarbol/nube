@@ -12,8 +12,9 @@ const nullable = <S extends TSchema>(schema: S, description: string) =>
   Type.Union([schema, Type.Null()], { description });
 
 /**
- * One complete record of a call: who called which operation over which transport, when and for how long, what it
- * answered, and, under `payloads: 'all'`, its input and output without what their schemas mark `secret: true`.
+ * One complete record of a call: who called which operation over which transport, when and for how long, what
+ * it answered, and, under `payloads: 'all'`, its input and output without what their schemas mark `secret:
+ * true`.
  */
 export const CaptureRecord = Type.Object(
   {
@@ -24,18 +25,18 @@ export const CaptureRecord = Type.Object(
     operation: nullable(Type.String(), 'The operation, or null when the refusal names none.'),
     organizationId: nullable(
       OrganizationId,
-      "The verified caller's organization, never one a request names; null before verification."
+      "The verified caller's organization, never one a request names; null before verification.",
     ),
     actorId: nullable(Type.String(), 'The verified caller; null before verification.'),
     actorKind: nullable(
       Type.Union([Type.Literal('user'), Type.Literal('service')]),
-      "The verified caller's kind; null before verification."
+      "The verified caller's kind; null before verification.",
     ),
     // The request's id, which the response's `x-request-id` echoes.
     requestId: Uuid,
     traceId: nullable(
       Type.String({ pattern: '^[0-9a-f]{32}$' }),
-      'The trace id of the span Workers traces for the call; never generated, never read from a header.'
+      'The trace id of the span Workers traces for the call; never generated, never read from a header.',
     ),
     surface: Type.Union([Type.Literal('http'), Type.Literal('mcp')], {
       description: 'The transport that admitted the call.',
@@ -55,7 +56,7 @@ export const CaptureRecord = Type.Object(
     version: Type.String({ description: "The application's version." }),
     effect: nullable(
       Type.Union([Type.Literal('read'), Type.Literal('write'), Type.Literal('delete')]),
-      "The operation's declared effect."
+      "The operation's declared effect.",
     ),
     scopes: Type.Array(Type.String(), { description: 'The scopes the operation declares.' }),
     httpMethod: nullable(Type.String(), "The route's method, on HTTP."),
@@ -65,11 +66,11 @@ export const CaptureRecord = Type.Object(
     grantedScopes: nullable(Type.Array(Type.String()), 'The scopes the verified token grants.'),
     userAgent: nullable(
       Type.String({ maxLength: 200 }),
-      "On HTTP and MCP, the request's `user-agent`, cut to 200 characters. What the caller claims."
+      "On HTTP and MCP, the request's `user-agent`, cut to 200 characters. What the caller claims.",
     ),
     tokenSha256: nullable(
       Type.String({ pattern: '^[0-9a-f]{64}$' }),
-      'The hex SHA-256 of the verified token: it joins the calls of one session, and the token never travels.'
+      'The hex SHA-256 of the verified token: it joins the calls of one session, and the token never travels.',
     ),
     dimensions: Type.Record(Type.String(), Type.String(), {
       description: 'What the `dimensions` callback named for this call.',
@@ -82,12 +83,12 @@ export const CaptureRecord = Type.Object(
           value: Type.Number({ description: "How many of the feature's units the call used." }),
           properties: nullable(Type.Record(Type.String(), Type.String()), "The event's labels, or null."),
         },
-        { additionalProperties: false }
+        { additionalProperties: false },
       ),
       {
         description:
           "The usage events the call is, as the meter sends them: its operation's declared `meter` and what its handler tracked. Empty without a meter.",
-      }
+      },
     ),
     startedAt: Type.Integer({
       minimum: 0,
@@ -110,7 +111,7 @@ export const CaptureRecord = Type.Object(
         "Under `payloads: all`, the failure's data without its secrets: `issues` for `INVALID_INPUT`, never the refused values. Null otherwise.",
     }),
   },
-  { additionalProperties: false }
+  { additionalProperties: false },
 );
 /** One capture record. */
 export type CaptureRecord = Static<typeof CaptureRecord>;

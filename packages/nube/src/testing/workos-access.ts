@@ -1,13 +1,19 @@
 /**
- * What WorkOS Fine-Grained Authorization holds in a test and answers about it: who is in each organization, the resources a
- * project registers and the roles given on each, which reach all that the resource holds.
+ * What WorkOS Fine-Grained Authorization holds in a test and answers about it: who is in each organization,
+ * the resources a project registers and the roles given on each, which reach all that the resource holds.
  */
 import type { AccessHolder } from '../core/execution/access-check';
 import { refuse } from '../core/internal/checks';
 
-/** What a request says: the parts of its address that a route names, its query, and the texts of its JSON or its form. */
+/**
+ * What a request says: the parts of its address that a route names, its query, and the texts of its JSON or
+ * its form.
+ */
 export type Asked = Readonly<Record<string, string | undefined>>;
-/** What WorkOS answers: a list, which goes in pages, another object, a status alone, or undefined for what it does not hold. */
+/**
+ * What WorkOS answers: a list, which goes in pages, another object, a status alone, or undefined for what it
+ * does not hold.
+ */
 type Answer = readonly { readonly id: string }[] | object | number | undefined;
 /** Its addresses, such as `GET /organizations/{organization_id}/groups/{group}`, and what it answers at each. */
 export type TestRoutes = Readonly<Record<string, (asked: Asked, sent: unknown) => Answer>>;
@@ -58,16 +64,16 @@ const isListed = (filter: string | undefined, held: string | null): boolean =>
 /** Refuses an id that WorkOS would not write, of a caller whom `workosAuth` never admits. */
 const refuseForeignId = (kind: 'user' | 'org', id: string): void => {
   refuse(
-    !new RegExp(`^${kind}_[A-Za-z0-9]+$`).test(id),
-    `createTestWorkos: ${id} is no id of WorkOS, which writes ${kind}_ and then letters or digits, such as ${kind}_TEST.`
+    !new RegExp(`^${kind}_[A-Za-z0-9]+$`, 'v').test(id),
+    `createTestWorkos: ${id} is no id of WorkOS, which writes ${kind}_ and then letters or digits, such as ${kind}_TEST.`,
   );
 };
 /** An id as WorkOS writes one, which nothing else in any test has. */
 const newId = (prefix: string): string => `${prefix}_${crypto.randomUUID().replaceAll('-', '')}`;
 
 /**
- * What WorkOS decides access by, and its answers. `roles` says what each role grants, by its slug, and `home` is the
- * organization whose resources, groups and roles a test states.
+ * What WorkOS decides access by, and its answers. `roles` says what each role grants, by its slug, and `home`
+ * is the organization whose resources, groups and roles a test states.
  */
 export const createTestAuthorization = (roles: Readonly<Record<string, readonly string[]>>, home: string) => {
   const resources = new Map<string, TestResource>();
@@ -77,7 +83,10 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
   /** The type of resource each role is for, which is that of the first one it was given on. */
   const typeOfRole = new Map([[MEMBER, 'organization']]);
 
-  /** The resource a request names, by WorkOS's id or by the project's own. `parent_` reads the one it says that is in. */
+  /**
+   * The resource a request names, by WorkOS's id or by the project's own. `parent_` reads the one it says
+   * that is in.
+   */
   const resourceOf = (asked: Asked, prefix: '' | 'parent_' = ''): TestResource | undefined => {
     const id = asked[`${prefix}resource_id`];
     if (id !== undefined) {
@@ -89,7 +98,7 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
       (resource) =>
         resource.organization_id === organizationId &&
         resource.resource_type_slug === asked[`${prefix}resource_type_slug`] &&
-        resource.external_id === asked[`${prefix}resource_external_id`]
+        resource.external_id === asked[`${prefix}resource_external_id`],
     );
   };
   /** A resource of the test's organization, by the project's own id. */
@@ -120,7 +129,10 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
       })
     );
   };
-  /** Puts a resource in `parent`, a new one or one it holds: undefined when there is no such parent, or it is in the resource. */
+  /**
+   * Puts a resource in `parent`, a new one or one it holds: undefined when there is no such parent, or it is
+   * in the resource.
+   */
   const place = (asked: Asked, parent: TestResource | undefined): TestResource | undefined => {
     const held = resourceOf(asked);
     if (!parent || (held && lineOf(parent).includes(held))) {
@@ -157,15 +169,15 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
   const give = (holder: string, { id: on, resource_type_slug: type }: TestResource, role: string): void => {
     refuse(
       !isFor(role, type),
-      `createTestWorkos: ${role} is for resources of the type ${typeOfRole.get(role)}, so WorkOS gives it on no ${type}: each role is for one type.`
+      `createTestWorkos: ${role} is for resources of the type ${typeOfRole.get(role)}, so WorkOS gives it on no ${type}: each role is for one type.`,
     );
     typeOfRole.set(role, type);
     const others = grants.filter((grant) => grant.holder !== holder || grant.on !== on);
     grants = [...others, { id: newId('role_assignment'), holder, role, on }];
   };
   /**
-   * Gives and takes back roles in one change, or in none: when a resource or a role is not there, and when it takes
-   * from a person what only a group gives them.
+   * Gives and takes back roles in one change, or in none: when a resource or a role is not there, and when it
+   * takes from a person what only a group gives them.
    */
   const change = (holder: string, asked: Asked, sent: unknown): number | undefined => {
     const { add = [], remove: taken = [] } = sent as Partial<Record<'add' | 'remove', readonly Asked[]>>;
@@ -220,7 +232,7 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
   /** What the roles a member has on any of these resources let them do. */
   const permissionsOn = (member: string | undefined, places: readonly TestResource[]): string[] => {
     const own = assignments().filter(
-      ({ organization_membership_id: owner, resource }) => owner === member && places.includes(resource)
+      ({ organization_membership_id: owner, resource }) => owner === member && places.includes(resource),
     );
     return [...new Set(own.flatMap(({ role }) => roles[role.slug] ?? []))];
   };
@@ -228,7 +240,7 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
   /** The memberships of a person, of an organization or of both. */
   const membersIn = ({ user_id: user, organization_id: organization }: Asked): TestMember[] =>
     [...members.values()].filter(
-      (member) => isListed(user, member.user_id) && isListed(organization, member.organization_id)
+      (member) => isListed(user, member.user_id) && isListed(organization, member.organization_id),
     );
   /** A membership as WorkOS answers it, with the role it has in the organization itself. */
   const membershipOf = (member: TestMember) => {
@@ -273,7 +285,7 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
           isListed(asked.organization_id, resource.organization_id) &&
           isListed(asked.resource_type_slug, resource.resource_type_slug) &&
           isListed(asked.resource_external_id, resource.external_id) &&
-          isListed(asked.parent_resource_id, resource.parent_resource_id)
+          isListed(asked.parent_resource_id, resource.parent_resource_id),
       ),
     [`POST ${RESOURCES}`]: ({ external_id: externalId, ...asked }) => {
       const stated = { ...asked, resource_external_id: externalId };
@@ -317,7 +329,7 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
         ({ organization_membership_id: owner, resource }) =>
           owner === asked.member &&
           isListed(asked.resource_type_slug, resource.resource_type_slug) &&
-          isListed(asked.resource_external_id, resource.external_id)
+          isListed(asked.resource_external_id, resource.external_id),
       ),
     [`PATCH ${MEMBERSHIP}/role_assignments`]: (asked, sent) => change(asked.member ?? '', asked, sent),
     [`PATCH ${GROUP}/role_assignments`]: (asked, sent) => change(asked.group ?? '', asked, sent),
@@ -327,10 +339,13 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
   const refuseUnknownRole = (role: string): void => {
     refuse(
       !Object.hasOwn(roles, role),
-      `createTestWorkos knows no role ${role}: state in roles what it lets people do.`
+      `createTestWorkos knows no role ${role}: state in roles what it lets people do.`,
     );
   };
-  /** The id of a person's membership. They are a member from then on, with the role the test says, if it says one. */
+  /**
+   * The id of a person's membership. They are a member from then on, with the role the test says, if it says
+   * one.
+   */
   const join = (userId: string, organizationId = home, role?: string): string => {
     refuseForeignId('user', userId);
     refuseForeignId('org', organizationId);
@@ -346,7 +361,10 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
 
   return {
     routes,
-    /** What the session of a person says of their membership: their roles in the organization, and what those grant there. */
+    /**
+     * What the session of a person says of their membership: their roles in the organization, and what those
+     * grant there.
+     */
     signIn: (userId: string, organizationId?: string, role?: string) => {
       const member = join(userId, organizationId, role);
       const root = rootOf(organizationId ?? home);
@@ -358,7 +376,7 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
     register(
       type: string,
       id: string,
-      { parent, name }: { parent?: { type: string; id: string }; name?: string } = {}
+      { parent, name }: { parent?: { type: string; id: string }; name?: string } = {},
     ): string {
       const within = parent ? ownOf(parent.type, parent.id) : rootOf(home);
       const stated = { organization_id: home, resource_type_slug: type, resource_external_id: id, name };
@@ -387,7 +405,7 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
       refuseUnknownRole(role);
       refuse(
         group !== undefined && !groups.has(group),
-        `This test has no group ${group}: group() answers its id.`
+        `This test has no group ${group}: group() answers its id.`,
       );
       give(user === undefined ? group : join(user), resource, role);
     },

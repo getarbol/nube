@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 
 /**
- * What an environment apart from production inherits of its bindings: nothing that reaches production's data. It
- * states its own stores; a binding to the service's own classes follows the environment's Worker, and a Worker
- * Preview reads its own from `exports`, since by name Cloudflare binds what production deployed.
+ * What an environment apart from production inherits of its bindings: nothing that reaches production's data.
+ * It states its own stores; a binding to the service's own classes follows the environment's Worker, and a
+ * Worker Preview reads its own from `exports`, since by name Cloudflare binds what production deployed.
  */
 import { bindings } from 'cf/config';
 
@@ -34,50 +34,50 @@ const OWN: Env = {
 
 describe('the bindings of an environment apart', () => {
   it.each<[string, Env[string], RegExp]>([
-    ['a D1 database by id', bindings.d1({ id: 'd1' }), /the shared d1 store, which holds production's data/],
-    ['a D1 database by name', bindings.d1({ name: 'notes' }), /the shared d1 store/],
-    ['a KV namespace by id', bindings.kv({ id: 'kv' }), /the shared kv store/],
-    ['a Hyperdrive configuration', bindings.hyperdrive({ id: 'hd' }), /the shared hyperdrive store/],
-    ['a queue', bindings.queue({ name: 'emails' }), /the shared queue/],
-    ['a Vectorize index', bindings.vectorize({ name: 'notes' }), /the shared vectorize binding/],
-    ['a pipeline', bindings.pipeline({ streamId: 'capture' }), /the shared pipeline binding/],
-    ['a private network service', bindings.vpcService({ id: 'db' }), /the shared vpc-service binding/],
-    ['a private network', bindings.vpcNetwork({ tunnelId: 'site' }), /the shared vpc-network binding/],
+    ['a D1 database by id', bindings.d1({ id: 'd1' }), /the shared d1 store, which holds production's data/v],
+    ['a D1 database by name', bindings.d1({ name: 'notes' }), /the shared d1 store/v],
+    ['a KV namespace by id', bindings.kv({ id: 'kv' }), /the shared kv store/v],
+    ['a Hyperdrive configuration', bindings.hyperdrive({ id: 'hd' }), /the shared hyperdrive store/v],
+    ['a queue', bindings.queue({ name: 'emails' }), /the shared queue/v],
+    ['a Vectorize index', bindings.vectorize({ name: 'notes' }), /the shared vectorize binding/v],
+    ['a pipeline', bindings.pipeline({ streamId: 'capture' }), /the shared pipeline binding/v],
+    ['a private network service', bindings.vpcService({ id: 'db' }), /the shared vpc-service binding/v],
+    ['a private network', bindings.vpcNetwork({ tunnelId: 'site' }), /the shared vpc-network binding/v],
     [
       "a secret of the account's store",
       bindings.secretsStoreSecret({ storeId: 'store', secretName: 'LABORATORY_KEY' }),
-      /a shared secret of the account's Secrets Store, with the value production reads/,
+      /a shared secret of the account's Secrets Store, with the value production reads/v,
     ],
     [
       'a client certificate',
       bindings.mtlsCertificate({ id: 'certificate' }),
-      /the shared client certificate, which production's Worker is known by/,
+      /the shared client certificate, which production's Worker is known by/v,
     ],
     [
       'an analytics dataset',
       bindings.analyticsEngineDataset({ name: 'usage' }),
-      /the shared analytics-engine-dataset binding/,
+      /the shared analytics-engine-dataset binding/v,
     ],
     [
       'a Workflow',
       bindings.workflow({ name: 'import', worker: 'lookups', exportName: 'Import' }),
-      /the shared workflow binding/,
+      /the shared workflow binding/v,
     ],
     [
       "another Worker's Durable Objects",
       bindings.durableObject({ worker: 'rooms', exportName: 'Room' }),
-      /the shared durable-object binding/,
+      /the shared durable-object binding/v,
     ],
     [
       "another Worker's entrypoint",
       bindings.worker({ worker: 'laboratory', exportName: 'Results' }),
-      /the shared entrypoint Results, which no token guards/,
+      /the shared entrypoint Results, which no token guards/v,
     ],
   ])('refuses to inherit %s until the environment states its own', (_, binding, message) => {
     for (const environment of ['preview', 'staging']) {
       expect(() => deployed(options({ SHARED: binding }), environment)).toThrow(message);
       expect(() => deployed(options({ SHARED: binding }), environment)).toThrow(
-        `Declare the environment's own SHARED in environments.${environment}.env, this same binding to share production's on purpose, or SHARED: false to leave it out.`
+        `Declare the environment's own SHARED in environments.${environment}.env, this same binding to share production's on purpose, or SHARED: false to leave it out.`,
       );
       expect(deployed(options({ SHARED: binding }, { SHARED: false }), environment)).toEqual({});
       const namespace = bindings.kv({ id: 'own' });
@@ -94,7 +94,7 @@ describe('the bindings of an environment apart', () => {
       EMAILS: bindings.queue({ name: 'emails' }),
     };
     expect(() => deployed(options(env), 'preview')).toThrow(
-      /preview: DATABASE is the shared hyperdrive store.*\nenvironments\.preview: EMAILS is the shared queue/
+      /preview: DATABASE is the shared hyperdrive store.*\nenvironments\.preview: EMAILS is the shared queue/v,
     );
   });
 
@@ -145,14 +145,14 @@ describe('the bindings of an environment apart', () => {
   it('refuses in one error what reaches production and what a Preview would run without', () => {
     const env: Env = { DATABASE: bindings.hyperdrive({ id: 'hd' }), CACHE: bindings.kv() };
     expect(() => deployed(options(env), 'preview')).toThrow(
-      /DATABASE is the shared hyperdrive store.*\nenvironments\.preview: CACHE is a kv store with no id/
+      /DATABASE is the shared hyperdrive store.*\nenvironments\.preview: CACHE is a kv store with no id/v,
     );
   });
 
   it("names the environment's own Worker in a binding to its own classes", () => {
     const env = deployed(options(OWN), 'staging');
-    expect(env['SCHEDULES']).toMatchObject({ worker: 'lookups-staging', exportName: 'DaySchedule' });
-    expect(env['DIRECTORY']).toMatchObject({ worker: 'lookups-staging', exportName: 'Directory' });
+    expect(env.SCHEDULES).toMatchObject({ worker: 'lookups-staging', exportName: 'DaySchedule' });
+    expect(env.DIRECTORY).toMatchObject({ worker: 'lookups-staging', exportName: 'Directory' });
     expect(projectOptions(ROOT, options(OWN), 'production', 'staging').worker.ownExports).toEqual({});
   });
 
@@ -167,7 +167,7 @@ describe('the bindings of an environment apart', () => {
     expect(Object.keys(project.env.production)).toEqual(['SCHEDULES', 'DIRECTORY']);
     const early = { ...options(OWN), compatibilityDate: '2025-06-01' };
     expect(() => projectOptions(ROOT, early, 'production', 'preview')).toThrow(
-      /SCHEDULES, DIRECTORY needs compatibilityDate 2025-11-17 or later/
+      /SCHEDULES, DIRECTORY needs compatibilityDate 2025-11-17 or later/v,
     );
   });
 

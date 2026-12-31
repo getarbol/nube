@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube`: the core. Declare routes with `defineHandler` and tools with `defineTool`; to compose a Worker by
- * hand, use `nube()` and `createHttpHandler`. Every optional capability is an entry of its own.
+ * `@arbol-ai/nube`: the core. Declare routes with `defineHandler` and tools with `defineTool`; to compose a
+ * Worker by hand, use `nube()` and `createHttpHandler`. Every optional capability is an entry of its own.
  */
 
 // The fluent builder and what it builds.

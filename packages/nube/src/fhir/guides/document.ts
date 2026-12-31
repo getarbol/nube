@@ -1,4 +1,7 @@
-/** Writes the resources of one patient as a document that a guide asks for: Colombia's RDA, or the International Patient Summary. */
+/**
+ * Writes the resources of one patient as a document that a guide asks for: Colombia's RDA, or the
+ * International Patient Summary.
+ */
 import type { Composition, FhirResource, Reference } from 'fhir/r4';
 
 import type { Bundle } from '../r4/bundle';
@@ -20,11 +23,17 @@ export interface DocumentParts {
   id: string;
   /** Where your FHIR resources are, such as `https://api.acme.example/fhir`. The address of each starts so. */
   url: string;
-  /** What the document says of itself: its `status`, `date`, `title` and `author`. A section goes here only to choose what it has. */
+  /**
+   * What the document says of itself: its `status`, `date`, `title` and `author`. A section goes here only to
+   * choose what it has.
+   */
   composition: Partial<Omit<Composition, 'resourceType' | 'id'>>;
   /** Everything it has, as you keep it: the patient, the encounter, who attended, and the record. */
   resources: readonly FhirResource[];
-  /** Why each section with nothing has nothing, by the name the guide gives it: `{ sectionAllergies: 'nilknown' }`. */
+  /**
+   * Why each section with nothing has nothing, by the name the guide gives it: `{ sectionAllergies:
+   * 'nilknown' }`.
+   */
   empty?: Readonly<Record<string, EmptyReason>>;
   /** When it was put together. By default, now. */
   timestamp?: string;
@@ -40,14 +49,17 @@ export interface DocumentGuide extends DocumentRules {
   readonly write: (parts: DocumentParts) => Written<Bundle>;
 }
 
-/** The profiles by which a guide may write a resource: the one it names in `meta.profile`, or those it says most of. */
+/**
+ * The profiles by which a guide may write a resource: the one it names in `meta.profile`, or those it says
+ * most of.
+ */
 const profilesFor = (
   { profiles, closed }: DocumentRules,
-  resource: FhirResource
+  resource: FhirResource,
 ): (ProfileRules | ResourceType)[] => {
   const { resourceType, meta } = resource;
   const candidates = profiles.filter(
-    (held): held is ProfileRules => typeof held !== 'string' && held.resourceType === resourceType
+    (held): held is ProfileRules => typeof held !== 'string' && held.resourceType === resourceType,
   );
   const said = meta?.profile?.map((address) => address.split('|')[0]);
   const named = candidates.find(({ url }) => said?.includes(url));
@@ -65,7 +77,10 @@ interface PageStep {
   readonly page?: Page;
   readonly notes: readonly Note[];
 }
-/** A resource as the guide writes it. One that would mean another thing without what the guide does not take is left out whole. */
+/**
+ * A resource as the guide writes it. One that would mean another thing without what the guide does not take
+ * is left out whole.
+ */
 const writePage = (guide: DocumentRules, resource: FhirResource): PageStep => {
   const address = addressOf(resource);
   const [profile, ...others] = profilesFor(guide, resource);
@@ -88,11 +103,14 @@ const writePage = (guide: DocumentRules, resource: FhirResource): PageStep => {
     : { page: { address, profile: profile.name, resource: said }, notes: placed };
 };
 
-/** The references a guide asks a document for and the clinic did not say, when one resource alone can be there. */
+/**
+ * The references a guide asks a document for and the clinic did not say, when one resource alone can be
+ * there.
+ */
 const onlyReferences = (
   { composition: { parts } }: DocumentRules,
   said: DocumentParts['composition'],
-  pages: readonly Page[]
+  pages: readonly Page[],
 ): Record<string, Reference | Reference[]> =>
   Object.fromEntries(
     Object.entries(parts).flatMap(([name, { min = 0, targets = [], list }]) => {
@@ -102,14 +120,14 @@ const onlyReferences = (
       }
       const reference = { reference: page.address };
       return [[name, list ? [reference] : reference]];
-    })
+    }),
   );
 
 /** The addresses a document reaches from some of its own, one step at a time. A reader finds no other. */
 const reachedFrom = (
   addresses: readonly string[],
   pages: ReadonlyMap<string, Page>,
-  reached: ReadonlySet<string> = new Set()
+  reached: ReadonlySet<string> = new Set(),
 ): ReadonlySet<string> => {
   const next = new Set(addresses.filter((address) => pages.has(address) && !reached.has(address)));
   return next.size === 0
@@ -117,7 +135,7 @@ const reachedFrom = (
     : reachedFrom(
         [...next].flatMap((address) => referencesIn(pages.get(address)?.resource)),
         pages,
-        new Set([...reached, ...next])
+        new Set([...reached, ...next]),
       );
 };
 
@@ -182,11 +200,12 @@ const writeDocument = (guide: DocumentRules, parts: DocumentParts): Written<Bund
 };
 
 /**
- * A document as a guide asks for it, out of its rules. The guides that Nube has are made of it, and so is one of your own.
+ * A document as a guide asks for it, out of its rules. The guides that Nube has are made of it, and so is one
+ * of your own.
  *
  * @see [docs/guides/interoperability.md](https://github.com/getarbol/nube/blob/main/docs/guides/interoperability.md)
  */
 export const defineDocument = (
   /** What the guide asks for. */
-  rules: DocumentRules
+  rules: DocumentRules,
 ): DocumentGuide => ({ ...rules, write: (parts) => writeDocument(rules, parts) });

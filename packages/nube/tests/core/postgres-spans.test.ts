@@ -1,6 +1,6 @@
 /**
- * The span of each query to Postgres: what it is named, what it says of the answer, and that nothing a query holds of a person
- * reaches it.
+ * The span of each query to Postgres: what it is named, what it says of the answer, and that nothing a query
+ * holds of a person reaches it.
  */
 import { afterEach, describe, expect, it, vi } from 'bun:test';
 
@@ -115,7 +115,7 @@ describe('tracePostgres', () => {
     const spans = traced();
     const written = { rows: [], fields: [] };
     await clientOf(() => [written, found, found]).client.query(
-      'BEGIN; SELECT id FROM notes; SELECT id FROM notes'
+      'BEGIN; SELECT id FROM notes; SELECT id FROM notes',
     );
     await clientOf(() => written).client.query('update notes set title = $1', [PERSON]);
     expect(spans.map(({ attributes }) => attributes['db.response.returned_rows'])).toEqual([4, undefined]);
@@ -129,7 +129,7 @@ describe('tracePostgres', () => {
     });
     await expect(client.query('insert into notes values ($1)', [PERSON])).rejects.toBe(refusal);
     const reply = vi.fn<(error: unknown) => void>();
-    client.query('insert into notes values ($1)', [PERSON], reply);
+    void client.query('insert into notes values ($1)', [PERSON], reply);
     await vi.waitFor(() => {
       expect(reply).toHaveBeenCalledWith(refusal);
     });
@@ -145,7 +145,7 @@ describe('tracePostgres', () => {
     const spans = traced();
     const cursor = { text: 'select id from notes', submit: () => {} };
     const { client, asked } = clientOf(() => cursor);
-    client.query(cursor);
+    void client.query(cursor);
     expect(asked).toEqual([[cursor]]);
     expect(spans).toEqual([]);
   });

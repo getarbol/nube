@@ -31,8 +31,8 @@ export const callerAddress = ({ headers }: Request): string | null => {
 };
 
 /**
- * Counts the unknown keys each address presents, since each one spends a call to whoever issues them. A known key
- * never counts: many organizations may call from one server.
+ * Counts the unknown keys each address presents, since each one spends a call to whoever issues them. A known
+ * key never counts: many organizations may call from one server.
  */
 export const createRefusedKeys = () => {
   const waiting = new Map<string, number>();

@@ -1,6 +1,6 @@
 /**
- * What a handler says of access: that a resource exists, where it is and who has a role on it. `accessOf` is what a handler
- * holds as `access`; a provider that only takes notes stands in for the policy service.
+ * What a handler says of access: that a resource exists, where it is and who has a role on it. `accessOf` is
+ * what a handler holds as `access`; a provider that only takes notes stands in for the policy service.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
@@ -115,7 +115,7 @@ it('asks again whatever it had asked before a write, done or not', async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   provider.evaluate.mockImplementation(() => Promise.resolve(true));
   provider.grant.mockImplementationOnce(() =>
-    Promise.reject(new Error('no answer, which may have been done'))
+    Promise.reject(new Error('no answer, which may have been done')),
   );
   const granted = handler.grant('project', known.project(1), { user: 'user_ana', role: 'project-editor' });
   await expect(granted).rejects.toThrow('was not answered');
@@ -139,7 +139,7 @@ it('writes six at a time, however many it is told at once, and one that fails ho
   const said = asked();
   const people = Array.from({ length: 20 }, (_, index) => `user_${index}`);
   const shares = await Promise.allSettled(
-    people.map((user) => said.grant('project', known.project(1), { user, role: 'project-viewer' }))
+    people.map((user) => said.grant('project', known.project(1), { user, role: 'project-viewer' })),
   );
   expect(most).toBe(6);
   expect(people.filter((_, index) => shares[index]?.status === 'rejected')).toEqual(['user_3']);
@@ -150,22 +150,21 @@ it('fails the call when a write has no answer, in a log that names no id', async
   const failures = [
     () =>
       provider.grant.mockImplementationOnce(() =>
-        Promise.reject(new Error(`user_luis of ${known.project(1)}`))
+        Promise.reject(new Error(`user_luis of ${known.project(1)}`)),
       ),
     () => provider.grant.mockResolvedValueOnce(undefined as never),
   ];
   for (const fail of failures) {
     fail();
     const granted = asked().grant('project', known.project(1), { user: 'user_luis', role: 'project-editor' });
-    // oxlint-disable-next-line no-await-in-loop -- each failure belongs to one write.
     await expect(granted).rejects.toMatchObject({ failure: { code: 'UPSTREAM_UNAVAILABLE' } });
   }
   const lines = log.mock.calls.flat().map(String);
   expect(lines).toHaveLength(2);
   for (const line of lines) {
     expect(line).toContain('nube.access.write_failed');
-    expect(line).toMatch(/"verb":"grant".*"resource":"project"/);
-    expect(line).not.toMatch(/user_luis|project_1/);
+    expect(line).toMatch(/"verb":"grant".*"resource":"project"/v);
+    expect(line).not.toMatch(/user_luis|project_1/v);
   }
 });
 
@@ -207,10 +206,10 @@ it('offers only the verbs its provider can answer, for the compiler and for a ca
   expect(await said.check('read', 'project', known.project(1))).toBe(true);
   const ana = { user: 'user_ana', role: roles[0] };
   // @ts-expect-error -- the provider of policy.ts has no grant.
-  const granted = async () => await said.grant('project', known.project(1), ana);
+  const granted = async () => said.grant('project', known.project(1), ana);
   await expect(granted()).rejects.toThrow('has no grant, which access.grant needs');
   // @ts-expect-error -- the provider of policy.ts has no search.
-  await expect((async () => await said.list('read', 'project'))()).rejects.toThrow('has no search');
+  await expect((async () => said.list('read', 'project'))()).rejects.toThrow('has no search');
 });
 
 it('answers INVALID_INPUT for someone who is not of the organization, over HTTP too', async () => {
@@ -242,7 +241,7 @@ it('answers INVALID_INPUT for someone who is not of the organization, over HTTP 
         method: 'PUT',
         path: '/v1/projects/{projectId}/people/{userId}',
         name: 'shareProject',
-      })
+      }),
     )
     .build();
   const dispatch = createTestHandler(app, {
@@ -254,7 +253,7 @@ it('answers INVALID_INPUT for someone who is not of the organization, over HTTP 
       method: 'PUT',
       headers: { authorization: 'Bearer token' },
     }),
-    {}
+    {},
   );
   expect(response.status).toBe(400);
   expect(await response.json()).toMatchObject({

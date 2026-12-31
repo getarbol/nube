@@ -6,10 +6,10 @@ import { checkCacheTtl, createGrantCache, DEFAULT_CACHE_TTL_MS } from '../core/i
 import { isRefused } from '../core/identity/principal';
 import type { Admitted, Claims, Credential, Refused } from '../core/identity/principal';
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
-import { isRecord, ProjectError, refuseMistake } from '../core/internal/checks';
+import { elementsOf, isRecord, ProjectError, refuseMistake } from '../core/internal/checks';
 /**
- * Callers WorkOS signs in: a session, an application a person allowed, a machine and an API key. A token says the
- * most it may do and WorkOS what is left of that, so a removed role stops working.
+ * Callers WorkOS signs in: a session, an application a person allowed, a machine and an API key. A token says
+ * the most it may do and WorkOS what is left of that, so a removed role stops working.
  */
 import { nowMs, readInstant } from '../core/internal/clock';
 import { sha256Hex } from '../core/internal/identifiers';
@@ -25,52 +25,56 @@ import type { AskWorkos } from './api';
 const TIMEOUT_MS = 5000;
 /** How far ahead of this clock a token may say it was issued. */
 const CLOCK_SKEW_SECONDS = 30;
-const USER = /^user_[A-Za-z0-9]+$/;
-const ORGANIZATION = /^org_[A-Za-z0-9]+$/;
-const CLIENT = /^client_[A-Za-z0-9]+$/;
-const API_KEY = /^[A-Za-z0-9_~-]+$/;
-const SCOPE_GROUP = /^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/;
+const USER = /^user_[A-Za-z0-9]+$/v;
+const ORGANIZATION = /^org_[A-Za-z0-9]+$/v;
+const CLIENT = /^client_[A-Za-z0-9]+$/v;
+const API_KEY = /^[A-Za-z0-9_~\-]+$/v;
+const SCOPE_GROUP = /^[a-z][a-z0-9\-]*:[a-z][a-z0-9\-]*$/v;
 
 /** Whom a service admits beside machines and API keys, by the WorkOS environment it runs with. */
 export interface WorkosAuthSettings {
   /** The environment's API key, a Worker secret or one of a Secrets Store: `env.WORKOS_API_KEY`. */
   apiKey: Secret;
   /**
-   * People signed in to the environment's own applications. A session names no resource, so it opens the HTTP API and
-   * never MCP. Without it, no session is admitted.
+   * People signed in to the environment's own applications. A session names no resource, so it opens the HTTP
+   * API and never MCP. Without it, no session is admitted.
    */
   sessions?: {
     /**
-     * The `iss` of a session: `https://api.workos.com/user_management/<client id>`, or the same path at a custom
-     * authentication domain.
+     * The `iss` of a session: `https://api.workos.com/user_management/<client id>`, or the same path at a
+     * custom authentication domain.
      */
     issuer: string;
     /** The ids of the applications admitted, `client_…`: another one of the same environment is refused. */
     clients: readonly string[];
-    /** Where the signing keys are, `https://api.workos.com/sso/jwks/<client id>`; without it the issuer's metadata says. */
+    /**
+     * Where the signing keys are, `https://api.workos.com/sso/jwks/<client id>`; without it the issuer's
+     * metadata says.
+     */
     jwksUri?: string;
   };
   /**
-   * People who allowed an application, such as an MCP client, whose tokens `tokens.issuer` signs: the AuthKit domain.
-   * Without it, no consent is admitted, and so no MCP client.
+   * People who allowed an application, such as an MCP client, whose tokens `tokens.issuer` signs: the AuthKit
+   * domain. Without it, no consent is admitted, and so no MCP client.
    */
   connect?: {
     /**
-     * The client secret of each application that can say whether a consent still stands, by client id. The first is
-     * your own and answers for every client without a secret; another answers for itself alone.
+     * The client secret of each application that can say whether a consent still stands, by client id. The
+     * first is your own and answers for every client without a secret; another answers for itself alone.
      */
     introspection: Readonly<Record<string, Secret>>;
     /** The only applications the HTTP API admits, when given. MCP admits whichever the person allowed. */
     clients?: readonly string[];
   };
   /**
-   * Groups a permission may grant at once, as `<group>:<namespace>` pairs. With `integrations:notebook`, a role, a machine or
-   * an API key that holds `integrations:*` or `integrations:notebook:*` reaches the scopes of `notebook`, which keep their names.
+   * Groups a permission may grant at once, as `<group>:<namespace>` pairs. With `integrations:notebook`, a
+   * role, a machine or an API key that holds `integrations:*` or `integrations:notebook:*` reaches the scopes
+   * of `notebook`, which keep their names.
    */
   scopeGroups?: readonly string[];
   /**
-   * How long an admitted caller is not asked about again, up to 300,000 ms: a revocation takes that much longer. Zero asks
-   * on every request.
+   * How long an admitted caller is not asked about again, up to 300,000 ms: a revocation takes that much
+   * longer. Zero asks on every request.
    *
    * @default 30_000
    */
@@ -121,8 +125,8 @@ const answeredPermissions = (list: unknown): string[] => {
 };
 
 /**
- * What makes claims a person's own, since WorkOS signs several kinds of token with one key: only a sign-in has `sid`
- * and `auth_time`, and an agent's, a widget's or a delegate's names itself.
+ * What makes claims a person's own, since WorkOS signs several kinds of token with one key: only a sign-in
+ * has `sid` and `auth_time`, and an agent's, a widget's or a delegate's names itself.
  */
 const PERSONAL: ClaimChecks = [
   ['sid', ({ sid }) => typeof sid === 'string'],
@@ -170,7 +174,7 @@ const CHECKS: Readonly<Record<'session' | 'consent', ClaimChecks>> = {
 const personOf = (
   credential: 'session' | 'consent',
   claims: Claims,
-  expected: Expected
+  expected: Expected,
 ): Person | Refused => {
   const [wrong] = CHECKS[credential].find(([, holds]) => !holds(claims, expected)) ?? [];
   if (wrong) {
@@ -194,7 +198,7 @@ const personOf = (
 const consentStands = async (
   token: string,
   { iss, sub, org_id: organization, client_id: client }: Claims,
-  introspection: Readonly<Record<string, Secret>>
+  introspection: Readonly<Record<string, Secret>>,
 ): Promise<boolean> => {
   const [firstParty = ''] = Object.keys(introspection);
   const clientId = typeof client === 'string' && Object.hasOwn(introspection, client) ? client : firstParty;
@@ -233,7 +237,7 @@ const assignedRoles = async (ask: AskWorkos, membershipId: string): Promise<stri
   });
   const ofOrganization = assignments.filter(
     ({ resource, organization_membership_id: owner }) =>
-      owner === membershipId && isRecord(resource) && resource.resource_type_slug === 'organization'
+      owner === membershipId && isRecord(resource) && resource.resource_type_slug === 'organization',
   );
   return slugsOf(ofOrganization.map(({ role }) => role));
 };
@@ -246,17 +250,21 @@ interface Known {
   /** The groups a role may grant at once (`scopeGroups`). */
   groups: readonly string[];
   /**
-   * The membership each person had last in each organization, for a credential that names none, as an API key. It
-   * decides nothing: it says whose roles to read beside the rest, and WorkOS still says which membership is theirs.
+   * The membership each person had last in each organization, for a credential that names none, as an API
+   * key. It decides nothing: it says whose roles to read beside the rest, and WorkOS still says which
+   * membership is theirs.
    */
   lastMemberships: Map<string, string>;
 }
 
-/** The caller a person is now: an active member, with what its roles still grant of what the credential allows. */
+/**
+ * The caller a person is now: an active member, with what its roles still grant of what the credential
+ * allows.
+ */
 const currentMember = async (
   ask: AskWorkos,
   person: Person,
-  { groups, lastMemberships }: Known
+  { groups, lastMemberships }: Known,
 ): Promise<Admitted | Refused> => {
   const { credential, userId, organizationId, clientId, membershipId, ceiling, claims } = person;
   const inOrganization = `${userId}:${organizationId}`;
@@ -272,7 +280,7 @@ const currentMember = async (
   }
   keepLatest(lastMemberships, REMEMBERED, inOrganization, member.id);
   const held = new Set([
-    ...slugsOf([member.role, ...(Array.isArray(member.roles) ? member.roles : [])]),
+    ...slugsOf([member.role, ...elementsOf(member.roles)]),
     ...((member.id === expected ? expectedRoles : undefined) ?? (await assignedRoles(ask, member.id))),
   ]);
   const granted = recordsOf(organizationRoles?.data)
@@ -298,11 +306,14 @@ const currentMember = async (
   return caller;
 };
 
-/** The machine a token names, with what its application is granted now of the `scope` that the token was signed with. */
+/**
+ * The machine a token names, with what its application is granted now of the `scope` that the token was
+ * signed with.
+ */
 const currentMachine = async (
   ask: AskWorkos,
   claims: Claims,
-  groups: readonly string[]
+  groups: readonly string[],
 ): Promise<Admitted | Refused> => {
   const { sub: clientId, org_id: organizationId, scope } = claims;
   if (!isId(CLIENT, clientId)) {
@@ -352,7 +363,7 @@ const keyCaller = async (ask: AskWorkos, presented: string, known: Known): Promi
     return { refused: 'owner' };
   }
   const expires = expiry !== null && expiry !== undefined;
-  const expiresAt = expires ? readInstant(String(expiry))?.epochMilliseconds : undefined;
+  const expiresAt = typeof expiry === 'string' ? readInstant(expiry)?.epochMilliseconds : undefined;
   if (expires && !(expiresAt !== undefined && expiresAt > nowMs())) {
     return { refused: 'exp' };
   }
@@ -383,12 +394,15 @@ const keyCaller = async (ask: AskWorkos, presented: string, known: Known): Promi
           ceiling: scopes,
           claims,
         },
-        known
+        known,
       )
     : { refused: 'owner' };
 };
 
-/** Refuses a setting it does not take, and those that would admit nobody, such as a variable the environment does not have. */
+/**
+ * Refuses a setting it does not take, and those that would admit nobody, such as a variable the environment
+ * does not have.
+ */
 const checkSettings = (stated: WorkosAuthSettings): void => {
   const { sessions, connect, scopeGroups, cacheTtlMs = DEFAULT_CACHE_TTL_MS } = stated;
   refuseUnknownSettings('workosAuth', stated, ['apiKey', 'sessions', 'connect', 'scopeGroups', 'cacheTtlMs']);
@@ -396,48 +410,52 @@ const checkSettings = (stated: WorkosAuthSettings): void => {
   refuseUnknownSettings('workosAuth: connect', connect, ['introspection', 'clients']);
   refuseMistake(
     sessions &&
-      (!sessions.issuer || !sessions.clients.length || !sessions.clients.every((id) => CLIENT.test(id))),
-    'workosAuth: sessions takes the issuer of a session and the client ids of the applications it admits.'
+      (!sessions.issuer || sessions.clients.length === 0 || !sessions.clients.every((id) => CLIENT.test(id))),
+    'workosAuth: sessions takes the issuer of a session and the client ids of the applications it admits.',
   );
   refuseMistake(
-    connect && !Object.keys(connect.introspection).length,
-    'workosAuth: connect.introspection takes the client secret of a first-party application, by its client id.'
+    connect && Object.keys(connect.introspection).length === 0,
+    'workosAuth: connect.introspection takes the client secret of a first-party application, by its client id.',
   );
   // An empty list closes the HTTP API to every application. One with no id in it, or no list, is a variable nobody set.
   refuseUnsetNames(
     connect,
     'clients',
-    'workosAuth: connect.clients takes the client ids of the applications the HTTP API admits.'
+    'workosAuth: connect.clients takes the client ids of the applications the HTTP API admits.',
   );
   refuseMistake(
     scopeGroups?.some((pair) => !SCOPE_GROUP.test(pair)),
-    'workosAuth: scopeGroups takes <group>:<namespace> pairs, such as integrations:notebook.'
+    'workosAuth: scopeGroups takes <group>:<namespace> pairs, such as integrations:notebook.',
   );
   checkCacheTtl('workosAuth', cacheTtlMs);
 };
 
 /**
- * What `defineAuth` takes in an `auth.ts` whose callers sign in with WorkOS. `tokens.issuer` in `nube.config.ts` is
- * the AuthKit domain. In a shared package, name the environment in `defineAuth<E>`.
+ * What `defineAuth` takes in an `auth.ts` whose callers sign in with WorkOS. `tokens.issuer` in
+ * `nube.config.ts` is the AuthKit domain. In a shared package, name the environment in `defineAuth<E>`.
+ *
+ * @example
+ *   export default defineAuth(
+ *     workosAuth((env) => ({
+ *       apiKey: env.WORKOS_API_KEY,
+ *       sessions: { issuer: env.WORKOS_SESSION_ISSUER, clients: [env.WORKOS_CLIENT_ID] },
+ *       connect: { introspection: { [env.WORKOS_CONNECT_CLIENT_ID]: env.WORKOS_CONNECT_CLIENT_SECRET } },
+ *     })),
+ *   );
  *
  * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md)
- * @example
- * export default defineAuth(
- *   workosAuth((env) => ({
- *     apiKey: env.WORKOS_API_KEY,
- *     sessions: { issuer: env.WORKOS_SESSION_ISSUER, clients: [env.WORKOS_CLIENT_ID] },
- *     connect: { introspection: { [env.WORKOS_CONNECT_CLIENT_ID]: env.WORKOS_CONNECT_CLIENT_SECRET } },
- *   }))
- * );
  */
 export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = WorkosAuthSettings>(
-  settings: (env: E) => S & OnlySettingsOf<WorkosAuthSettings, S>
+  settings: (env: E) => S & OnlySettingsOf<WorkosAuthSettings, S>,
 ): Required<Pick<TokenPolicy<E>, 'accessToken' | 'apiKey'>> => {
   const cached = createGrantCache();
   /** Each environment's own: the same person has another membership in another WorkOS environment. */
   const memberships = new WeakMap<object, Map<string, string>>();
 
-  /** The settings of this environment, and the caller WorkOS answers for a credential while its answer is kept. */
+  /**
+   * The settings of this environment, and the caller WorkOS answers for a credential while its answer is
+   * kept.
+   */
   const environment = (env: E) => {
     const stated: WorkosAuthSettings = settings(env);
     checkSettings(stated);
@@ -445,7 +463,7 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
     const lastMemberships = memberships.getOrInsertComputed(env as object, () => new Map());
     const current = async (
       credential: string,
-      ask: (workos: AskWorkos, key: string) => Promise<Admitted | Refused>
+      ask: (workos: AskWorkos, key: string) => Promise<Admitted | Refused>,
     ) =>
       await cached({ credential, env, cacheTtlMs }, async () => {
         const key = await secretText('workosAuth: apiKey', stated.apiKey);
@@ -465,7 +483,7 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
       audience,
       ...signer
     }: NonNullable<WorkosAuthSettings['sessions']> & Pick<Expected, 'audience'>,
-    { known, current }: ReturnType<typeof environment>
+    { known, current }: ReturnType<typeof environment>,
   ) => {
     const verified = await checkAccessToken(token, signer);
     if (!verified.ok) {
@@ -481,12 +499,15 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
       : await current(token, (workos) => currentMember(workos, person, known));
   };
 
-  /** Whom the token of an application names: a machine, which is the application itself, or the person who allowed it. */
+  /**
+   * Whom the token of an application names: a machine, which is the application itself, or the person who
+   * allowed it.
+   */
   const applicationCaller = async (
     token: string,
     surface: Surface,
     { audience, ...signer }: NonNullable<AccessTokenContext['expected']>,
-    { connect, known, current }: ReturnType<typeof environment>
+    { connect, known, current }: ReturnType<typeof environment>,
   ) => {
     // Where AuthKit publishes its keys, so the first token a Worker sees waits for them and not for the metadata before.
     const keys = { jwksUri: `${signer.issuer}/oauth2/jwks`, ...signer };
@@ -523,14 +544,14 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
       const { sessions, connect } = stated;
       refuseMistake(
         sessions && connect && sessions.issuer === expected?.issuer,
-        'workosAuth: sessions.issuer is the iss of a session, never the AuthKit domain that tokens.issuer names.'
+        'workosAuth: sessions.issuer is the iss of a session, never the AuthKit domain that tokens.issuer names.',
       );
       if (sessions && namesIssuer(token, sessions.issuer)) {
         return await sessionCaller(
           token,
           surface,
           { ...sessions, audience: expected?.audience ?? [] },
-          stated
+          stated,
         );
       }
       if (expected && namesIssuer(token, expected.issuer)) {
@@ -548,7 +569,7 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
         // The Worker's own key opens all of WorkOS: it is never a caller's, whatever WorkOS would answer for it.
         (await sha256Hex(key)) === (await sha256Hex(own))
           ? { refused: 'own_key' }
-          : await keyCaller(workos, key, known)
+          : await keyCaller(workos, key, known),
       );
     },
   };

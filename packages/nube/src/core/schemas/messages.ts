@@ -1,6 +1,6 @@
 /**
- * A conversation and its messages: a chat, a WhatsApp thread or a call. A message is the AI SDK's `UIMessage`, with
- * who wrote it and when.
+ * A conversation and its messages: a chat, a WhatsApp thread or a call. A message is the AI SDK's
+ * `UIMessage`, with who wrote it and when.
  */
 import { Type } from 'typebox';
 import type { Static, StaticDecode } from 'typebox';
@@ -20,7 +20,7 @@ export const TextPart = Type.Object(
     type: Type.Literal('text', { description: 'Always "text".' }),
     text: Type.String({ description: 'What it says.' }),
   },
-  { $id: 'TextPart', additionalProperties: false }
+  { $id: 'TextPart', additionalProperties: false },
 );
 /** A text in a message. */
 export type TextPart = Static<typeof TextPart>;
@@ -33,7 +33,7 @@ export const FilePart = Type.Object(
     filename: Type.Optional(Type.String({ maxLength: 255, description: 'Its name.' })),
     url: Type.String({ format: 'uri', description: 'Where to read it.' }),
   },
-  { $id: 'FilePart', additionalProperties: false }
+  { $id: 'FilePart', additionalProperties: false },
 );
 /** A file in a message. */
 export type FilePart = Static<typeof FilePart>;
@@ -49,7 +49,7 @@ export const MessageRole = named(
     $id: 'MessageRole',
     description:
       'Whose turn it is: `user`, who came to the service; `assistant`, who answers for it, a person or an agent; `system`, the service itself.',
-  })
+  }),
 );
 /** Whose turn a message is. */
 export type MessageRole = Static<typeof MessageRole>;
@@ -69,8 +69,8 @@ export const Message = named(
       parts: Type.Array(MessagePart, { maxItems: 100, description: 'What it is made of, in order.' }),
       sentAt: Type.With(Timestamp, { description: 'When it was sent.' }),
     },
-    { $id: 'Message', additionalProperties: false }
-  )
+    { $id: 'Message', additionalProperties: false },
+  ),
 );
 /** One message of a conversation. */
 export type Message = StaticDecode<typeof Message>;
@@ -83,13 +83,13 @@ export const Conversation = named(
       object: ConversationId.object,
       status: Type.Enum(['open', 'closed'], { description: 'Whether it goes on.' }),
       title: Type.Optional(
-        Type.String({ maxLength: 200, description: 'What it is about, once it has a title.' })
+        Type.String({ maxLength: 200, description: 'What it is about, once it has a title.' }),
       ),
       startedAt: Type.With(Timestamp, { description: 'When it began.' }),
       endedAt: Type.Optional(Type.With(Timestamp, { description: 'When it ended, once it is closed.' })),
     },
-    { $id: 'Conversation', additionalProperties: false }
-  )
+    { $id: 'Conversation', additionalProperties: false },
+  ),
 );
 /** A conversation, without its messages. */
 export type Conversation = StaticDecode<typeof Conversation>;

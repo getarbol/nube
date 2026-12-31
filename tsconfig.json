@@ -14,7 +14,8 @@
     "erasableSyntaxOnly": true,
     "noUncheckedSideEffectImports": true,
     "noImplicitOverride": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitReturns": true
   },
   "include": ["src/**/*.ts", "tests/**/*.ts"]
 }

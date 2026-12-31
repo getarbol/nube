@@ -1,6 +1,6 @@
 /**
- * Ids in the TypeID format (https://github.com/jetify-com/typeid, 0.3.0): a prefix, `_` and a UUIDv7 in base32. They
- * sort by when they were made.
+ * Ids in the TypeID format (https://github.com/jetify-com/typeid, 0.3.0): a prefix, `_` and a UUIDv7 in
+ * base32. They sort by when they were made.
  */
 import { Type } from 'typebox';
 import type { TLiteral, TUnsafe } from 'typebox';
@@ -39,14 +39,14 @@ const PAIRS = Array.from({ length: 1024 }, (_, bits) => `${ALPHABET[bits >> 5]}$
 /** The value of each character of the alphabet by its code, and -1 for every other character. */
 const DIGITS = new Int8Array(128).fill(-1);
 for (const [value, character] of [...ALPHABET].entries()) {
-  DIGITS[character.charCodeAt(0)] = value;
+  DIGITS[character.codePointAt(0) ?? 0] = value;
 }
 /** The digits of a UUID. */
 const HEX = '0123456789abcdef';
 /** A valid prefix, as the specification states it, without the empty one. */
-const PREFIX = /^[a-z](?:[a-z_]{0,61}[a-z])?$/u;
+const PREFIX = /^[a-z](?:[a-z_]{0,61}[a-z])?$/v;
 /** A valid suffix: 26 characters, the first up to 7, since they encode 128 bits. */
-const SUFFIX = /^[0-7][0-9a-hjkmnp-tv-z]{25}$/u;
+const SUFFIX = /^[0-7][0-9a-hjkmnp-tv-z]{25}$/v;
 
 /** Random words drawn in batches: one call to the platform for every 256 ids. */
 const words = new Uint32Array(512);
@@ -101,7 +101,7 @@ const suffixToUuid = (suffix: string): string => {
   let buffer = 0;
   let bits = -2;
   for (let index = 0; index < suffix.length; index += 1) {
-    buffer = (buffer << 5) | (DIGITS[suffix.charCodeAt(index)] as number);
+    buffer = (buffer << 5) | (DIGITS[suffix.codePointAt(index) ?? 0] as number);
     bits += 5;
     while (bits >= 4) {
       bits -= 4;
@@ -131,17 +131,17 @@ const uuidToSuffix = (uuid: string): string => {
 };
 
 /**
- * A new UUIDv7 from the same generator as every `defineId` id, for the ids Nube makes itself (a request,
- * a task, a capture record or a usage event): they sort by when they were made, also within one millisecond.
+ * A new UUIDv7 from the same generator as every `defineId` id, for the ids Nube makes itself (a request, a
+ * task, a capture record or a usage event): they sort by when they were made, also within one millisecond.
  */
 export const timeOrderedUuid = (): string => suffixToUuid(newSuffix());
 
 /** The kind of the ids that begin with `start`: the prefix and what separates it from the 26 characters. */
 export const idKind = <Prefix extends string, Id extends string>(
   prefix: Prefix,
-  start: string
+  start: string,
 ): IdKind<Prefix, Id> => {
-  const noun = prefix.replaceAll(/[_-]/gu, ' ');
+  const noun = prefix.replaceAll(/[_\-]/gv, ' ');
   const is = (value: unknown): value is Id =>
     typeof value === 'string' &&
     value.length === start.length + 26 &&
@@ -154,7 +154,7 @@ export const idKind = <Prefix extends string, Id extends string>(
         pattern: `^${start}[0-7][0-9a-hjkmnp-tv-z]{25}$`,
         description: `A ${noun} id: "${start}" and 26 characters.`,
         examples: [`${start}${uuidToSuffix('01890a5d-ac96-774b-bcce-b302099a8057')}`],
-      })
+      }),
     ),
     object: Type.Literal(prefix, { description: `Always "${prefix}".` }),
     create: () => `${start}${newSuffix()}` as Id,
@@ -175,20 +175,21 @@ export const idKind = <Prefix extends string, Id extends string>(
 };
 
 /**
- * One kind of id, named by its prefix: lowercase letters and inner underscores, at most 63 characters, such as
- * `note` or `lab_request`. Define each kind once, beside the resource it names.
+ * One kind of id, named by its prefix: lowercase letters and inner underscores, at most 63 characters, such
+ * as `note` or `lab_request`. Define each kind once, beside the resource it names.
+ *
+ * @example
+ *   export const NoteId = defineId('note');
+ *   const id = NoteId.create(); // 'note_01jfw8c3zqe5s9t0hbg2mz8x4k'
+ *   const input = { noteId: NoteId.schema };
+ *   const Note = t.Object({ id: NoteId.schema, object: NoteId.object, title: t.String() });
  *
  * @see [docs/guides/ids.md](https://github.com/getarbol/nube/blob/main/docs/guides/ids.md)
- * @example
- * export const NoteId = defineId('note');
- * const id = NoteId.create(); // 'note_01jfw8c3zqe5s9t0hbg2mz8x4k'
- * const input = { noteId: NoteId.schema };
- * const Note = t.Object({ id: NoteId.schema, object: NoteId.object, title: t.String() });
  */
 export const defineId = <const Prefix extends string>(prefix: Prefix): IdKind<Prefix> => {
   if (!PREFIX.test(prefix)) {
     throw new TypeError(
-      `defineId: "${prefix}" is no TypeID prefix. Use lowercase letters, with underscores only between them, up to 63 characters.`
+      `defineId: "${prefix}" is no TypeID prefix. Use lowercase letters, with underscores only between them, up to 63 characters.`,
     );
   }
   return idKind(prefix, `${prefix}_`);

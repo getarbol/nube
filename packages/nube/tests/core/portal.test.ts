@@ -31,7 +31,7 @@ const answer = async (address: string, init: RequestInit): Promise<Response> => 
 /** A page that may also set cookies or send the browser elsewhere. */
 const page = (
   body: BodyInit | null,
-  { status = 200, cookies = [], location, type = 'text/html' }: PageAnswer = {}
+  { status = 200, cookies = [], location, type = 'text/html' }: PageAnswer = {},
 ) => {
   const headers = new Headers({ 'content-type': type, ...(location ? { location } : {}) });
   for (const cookie of cookies) {
@@ -212,7 +212,8 @@ describe('what it reads', () => {
   it('goes on in a later session with the cookies the first one left', async () => {
     const first = session();
     await first.visit('/login', { body: new URLSearchParams() });
-    const kept = JSON.parse(JSON.stringify(first.cookies()));
+    const text = JSON.stringify(first.cookies());
+    const kept = JSON.parse(text);
     asked = [];
     await session({ cookies: kept }).visit('/home');
     expect(sentCookies()).toEqual(['session=opened']);

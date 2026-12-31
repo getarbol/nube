@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, it } from 'bun:test';
 /**
- * What an editor shows of the names a project writes and calls, asked of TypeScript's own language server: a type that is
- * mapped or inferred on its way to a project can lose its comments, and every other check still passes.
+ * What an editor shows of the names a project writes and calls, asked of TypeScript's own language server: a
+ * type that is mapped or inferred on its way to a project can lose its comments, and every other check still
+ * passes.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -69,7 +70,7 @@ const awaited = new Map<number, (answer: unknown) => void>();
 
 const send = (message: object) => {
   const body = JSON.stringify({ jsonrpc: '2.0', ...message });
-  server?.stdin?.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
+  server?.stdin?.write(`Content-Length: ${new TextEncoder().encode(body).byteLength}\r\n\r\n${body}`);
 };
 const ask = async (method: string, params: object): Promise<unknown> => {
   const { promise, resolve } = Promise.withResolvers<unknown>();
@@ -78,19 +79,24 @@ const ask = async (method: string, params: object): Promise<unknown> => {
   send({ id, method, params });
   return await promise;
 };
-/** Reads each whole message of the server, and answers what it asks with nothing: it then works with its own settings. */
+/**
+ * Reads each whole message of the server, and answers what it asks with nothing: it then works with its own
+ * settings.
+ */
 const listen = () => {
-  let received = Buffer.alloc(0);
-  server?.stdout?.on('data', (chunk: Buffer) => {
-    received = Buffer.concat([received, chunk]);
+  let received = '';
+  // One character for each byte, which is what Content-Length counts.
+  server?.stdout?.setEncoding('latin1').on('data', (chunk: string) => {
+    received += chunk;
     for (;;) {
       const start = received.indexOf('\r\n\r\n') + 4;
-      const end = start + Number(/Content-Length: (\d+)/.exec(received.subarray(0, start).toString())?.[1]);
+      const end = start + Number(/Content-Length: (\d+)/v.exec(received.slice(0, start))?.[1]);
       if (start < 4 || received.length < end) {
         return;
       }
-      const { id, method, params, result } = JSON.parse(received.subarray(start, end).toString());
-      received = received.subarray(end);
+      const bytes = Uint8Array.from(received.slice(start, end), (character) => character.codePointAt(0) ?? 0);
+      const { id, method, params, result } = JSON.parse(new TextDecoder().decode(bytes));
+      received = received.slice(end);
       if (method === undefined) {
         awaited.get(id)?.(result);
       } else if (id !== undefined) {
@@ -153,7 +159,7 @@ it('says what a contract takes and what its handler receives', async () => {
 it('says what a page calls, by names it can read', async () => {
   expect(await hover(PAGE, 'api.notes')).toContain('NotesClient\n');
   const update = await hover(PAGE, 'notes.update');
-  expect(update).toMatch(/\(input: \{\s+noteId: string;\s+title: string;\s+look: \{\s+color\?: string/);
+  expect(update).toMatch(/\(input: \{\s+noteId: string;\s+title: string;\s+look: \{\s+color\?: string/v);
   expect(update).toContain('Rename a note.');
   expect(update).toContain('`PATCH /api/v1/notes/{noteId}`, with `notes:notes:write`.');
   expect(update).toContain(ROUTE);

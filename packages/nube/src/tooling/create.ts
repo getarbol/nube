@@ -1,6 +1,6 @@
 /**
- * `nube init`: a new app from the starter template, with the MCP server and the web app unless asked not to. It starts
- * a monorepo, joins the workspace it is created in or stands alone.
+ * `nube init`: a new app from the starter template, with the MCP server and the web app unless asked not to.
+ * It starts a monorepo, joins the workspace it is created in or stands alone.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -28,8 +28,8 @@ export interface ScaffoldOptions {
    */
   monorepo?: boolean;
   /**
-   * The package manager that installs the project; Bun by default. pnpm gets a `pnpm-workspace.yaml` that decides
-   * the dependencies' build scripts, without which pnpm 11 and later stop the install.
+   * The package manager that installs the project; Bun by default. pnpm gets a `pnpm-workspace.yaml` that
+   * decides the dependencies' build scripts, without which pnpm 11 and later stop the install.
    */
   packageManager?: PackageManager;
 }
@@ -80,15 +80,20 @@ const manifestOf = (directory: string): Manifest | undefined => {
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf-8')) as Manifest) : undefined;
 };
 
-/** The globs of a workspace's packages, as its package.json or `pnpm-workspace.yaml` lists them; none for no workspace. */
+/**
+ * The globs of a workspace's packages, as its package.json or `pnpm-workspace.yaml` lists them; none for no
+ * workspace.
+ */
 const workspaceGlobs = (directory: string): readonly string[] => {
   const workspaces = manifestOf(directory)?.workspaces;
   const pnpm = join(directory, 'pnpm-workspace.yaml');
   if (existsSync(pnpm)) {
-    const [, listed = ''] = /^packages:\n((?:[ \t]*-.*\n?)+)/m.exec(readFileSync(pnpm, 'utf-8')) ?? [];
-    return [...listed.matchAll(/-\s*['"]?([^'"\s#]+)/g)].map(([, glob = '']) => glob);
+    const [, listed = ''] = /^packages:\n((?:[ \t]*-.*\n?)+)/mv.exec(readFileSync(pnpm, 'utf-8')) ?? [];
+    return [...listed.matchAll(/-\s*['"]?([^'"\s#]+)/gv)].map(([, glob = '']) => glob);
   }
-  return Array.isArray(workspaces) ? workspaces : ((workspaces as { packages?: string[] })?.packages ?? []);
+  return workspaces && 'packages' in workspaces
+    ? (workspaces.packages ?? [])
+    : ((workspaces as readonly string[] | undefined) ?? []);
 };
 
 /** The nearest workspace above a directory, or undefined. */
@@ -97,27 +102,31 @@ const workspaceAbove = (directory: string): string | undefined => {
   if (parent === directory) {
     return undefined;
   }
-  return workspaceGlobs(parent).length ? parent : workspaceAbove(parent);
+  return workspaceGlobs(parent).length > 0 ? parent : workspaceAbove(parent);
 };
+
+/** What each wildcard of a glob stands for: a folder, or any below it. */
+const WILDCARDS: Readonly<Record<string, string>> = { '*': String.raw`[^\/]+`, '**': '.+' };
 
 /** Refuses an app its workspace would not install: one no glob of the workspace names. */
 const checkMembership = (workspace: string, directory: string): void => {
   const path = relative(workspace, directory);
   const globs = workspaceGlobs(workspace);
   const named = globs.some((glob) => {
-    const pattern = glob.replaceAll(/^\.\/|\/$/g, '').replaceAll(/[.+^${}()|[\]\\]/g, String.raw`\$&`);
-    return new RegExp(`^${pattern.replaceAll('**', '.+').replaceAll(/(?<!\.)\*/g, '[^/]+')}$`).test(path);
+    const parts = glob.replaceAll(/^\.\/|\/$/gv, '').split(/(\*+)/v);
+    const pattern = parts.map((part) => WILDCARDS[part] ?? RegExp.escape(part));
+    return new RegExp(`^${pattern.join('')}$`, 'v').test(path);
   });
   if (!named) {
     throw new TypeError(
-      `${path} is in none of the workspace's folders, ${globs.join(', ')}: create it in one of them.`
+      `${path} is in none of the workspace's folders, ${globs.join(', ')}: create it in one of them.`,
     );
   }
 };
 
 /** What belongs to the repository rather than to one of its apps. */
 const isRepositoryFile = (path: string): boolean =>
-  /^(?:\.github|\.vite-hooks)\/|^(?:\.gitignore|AGENTS\.md|CLAUDE\.md|pnpm-workspace\.yaml)$/.test(path);
+  /^(?:\.github|\.vite-hooks)\/|^(?:\.gitignore|AGENTS\.md|CLAUDE\.md|pnpm-workspace\.yaml)$/v.test(path);
 
 /** The entries of `fields` whose names `kept` does not have. */
 const without = (fields: Record<string, string> = {}, kept: Record<string, string> = {}) =>
@@ -127,7 +136,7 @@ const without = (fields: Record<string, string> = {}, kept: Record<string, strin
 const memberManifest = (
   app: Manifest,
   tools: Record<string, string>,
-  workspaceManager?: string
+  workspaceManager?: string,
 ): Manifest => {
   const own = without(app.devDependencies, tools);
   const member: Manifest = {
@@ -143,7 +152,7 @@ const memberManifest = (
     'overrides',
     'engines',
     ...(workspaceManager?.startsWith('bun@') ? [] : ['packageManager']),
-    ...(Object.keys(own).length ? [] : ['devDependencies']),
+    ...(Object.keys(own).length > 0 ? [] : ['devDependencies']),
   ]);
   return Object.fromEntries(Object.entries(member).filter(([field]) => !rootOnly.has(field)));
 };
@@ -179,7 +188,7 @@ const ABOUT = {
 const starterFiles = (
   name: string,
   options: ScaffoldOptions,
-  { monorepo, root }: { monorepo: boolean; root: string }
+  { monorepo, root }: { monorepo: boolean; root: string },
 ) => {
   const own = packageDirectory();
   const packageManager = options.packageManager ?? 'bun';
@@ -229,17 +238,20 @@ const starterFiles = (
   return { app, repository, version };
 };
 
-/** Moves what every app shares from the app's package.json to the workspace's, which the workspace then installs once. */
+/**
+ * Moves what every app shares from the app's package.json to the workspace's, which the workspace then
+ * installs once.
+ */
 const shareTools = (app: Map<string, string>, repository: Map<string, string>, version: string): void => {
   const manifest = JSON.parse(app.get('package.json') ?? '{}') as Manifest;
   const root = JSON.parse(repository.get('package.json') ?? '{}') as Manifest;
   const webApp = Object.keys(manifest.devDependencies ?? {}).filter((tool) =>
-    tool.startsWith('@types/react')
+    tool.startsWith('@types/react'),
   );
   const tools = without(manifest.devDependencies, Object.fromEntries(webApp.map((tool) => [tool, ''])));
   const workspace = {
     ...root,
-    // The root reads Nube's lint and format presets, and links its skill.
+    // The root loads Nube's lint plugin, and links its skill.
     devDependencies: { ...tools, '@arbol-ai/nube': version },
     overrides: manifest.overrides,
     engines: manifest.engines,
@@ -258,8 +270,8 @@ const nextSteps = (packageManager: PackageManager, app: string): string =>
   `Run ${packageManager} install, then ${packageManager} run verify and ${packageManager} run dev. Set origin and tokens.issuer in ${join(app, 'nube.config.ts')} before deploying.`;
 
 /**
- * Writes a new app into a directory that does not exist yet. `mcp`, `web` and `monorepo` leave out a part when they
- * are false. Inside a workspace it writes the app alone.
+ * Writes a new app into a directory that does not exist yet. `mcp`, `web` and `monorepo` leave out a part
+ * when they are false. Inside a workspace it writes the app alone.
  */
 export const scaffold = (directory: string, name: string, options: ScaffoldOptions = {}) => {
   // One kebab-case name serves as the package, the Worker and the scope namespace.
@@ -291,10 +303,9 @@ export const scaffold = (directory: string, name: string, options: ScaffoldOptio
   }
   if (monorepo) {
     shareTools(appFiles, repository, version);
-    for (const [path, content] of appFiles) {
-      if (path === 'bunfig.toml' || path === 'bun-lint.json') {
-        repository.set(path, content);
-      }
+    const tools = appFiles.get('bunfig.toml');
+    if (tools !== undefined) {
+      repository.set('bunfig.toml', tools);
     }
   }
   if (joined === undefined) {

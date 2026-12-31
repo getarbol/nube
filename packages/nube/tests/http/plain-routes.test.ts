@@ -1,6 +1,6 @@
 /**
- * The routes of a project outside a version, as its Worker answers them: each at the path of its file, by the methods
- * it declares and with no token, while the API beside them still asks for one.
+ * The routes of a project outside a version, as its Worker answers them: each at the path of its file, by the
+ * methods it declares and with no token, while the API beside them still asks for one.
  */
 import { describe, expect, it, vi } from 'bun:test';
 
@@ -12,7 +12,7 @@ import { signStandardWebhook, webhook } from '../../src/webhook';
 vi.mock('cloudflare:workers', () => import('../../src/config/cloudflare-workers'));
 
 const ORIGIN = 'https://clinic.example.test';
-const SECRET = `whsec_${btoa('a secret of the laboratory')}`;
+const SECRET = `whsec_${new TextEncoder().encode('a secret of the laboratory').toBase64()}`;
 
 const app = nube({
   name: 'clinic',
@@ -27,7 +27,7 @@ const app = nube({
 const request = async (
   plainRoutes: Record<string, PlainRoute<unknown>>,
   path: string,
-  init?: RequestInit
+  init?: RequestInit,
 ) => {
   const worker = createProjectWorker(app, { plainRoutes }, { http: { basePath: '/api' } });
   const context = { waitUntil: () => {} } as unknown as ExecutionContext;
@@ -97,7 +97,9 @@ describe('a route outside a version', () => {
   it('verifies a webhook with the secret of the account its path names', async () => {
     const receive = webhook<unknown>({
       secret: (_env, { params }) =>
-        params.account === 'a1' ? SECRET : `whsec_${btoa('another secret here')}`,
+        params.account === 'a1'
+          ? SECRET
+          : `whsec_${new TextEncoder().encode('another secret here').toBase64()}`,
       handle: (_delivery, _env, { params }) => new Response(params.account),
     });
     const routes = { '/webhooks/{account}': { POST: receive } };
@@ -130,7 +132,7 @@ describe('a route outside a version', () => {
     }
     const contract = { description: 'List notes.' } as never;
     await expect(request({ '/notes': { GET: contract } }, '/')).rejects.toThrow(
-      'GET /notes is outside a version, so its file default-exports a function of the request'
+      'GET /notes is outside a version, so its file default-exports a function of the request',
     );
   });
 });

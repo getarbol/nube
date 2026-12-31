@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
-/** `createTestIssuer`: tokens the core verifies as it does those of any issuer, with no identity provider in between. */
+/**
+ * `createTestIssuer`: tokens the core verifies as it does those of any issuer, with no identity provider in
+ * between.
+ */
 import { decodeJwt, decodeProtectedHeader } from 'jose';
 
 import { defineAuth, defineErrors, defineHandler, nube, principalOf, t } from '../../src';
 import type { TokenPolicy } from '../../src';
 import { bindRoute } from '../../src/bind';
+import { nowMs } from '../../src/core/internal/clock';
 import { createTestHandler, createTestIssuer } from '../../src/testing';
 
 const origin = 'https://notes.example.test';
@@ -94,13 +98,12 @@ it('has the verifier of the project decide, and its log say why', async () => {
     [signer.sign({ ...reader, tenant: 'two' }), 'UNAUTHORIZED tenant'],
     [signer.sign({ ...reader, scope: 'notes:notes:write' }), 'FORBIDDEN scope'],
     [signer.sign({ ...reader, aud: `${origin}/mcp` }), 'UNAUTHORIZED aud'],
-    [signer.sign({ ...reader, exp: Math.floor(Date.now() / 1000) - 60 }), 'UNAUTHORIZED exp'],
+    [signer.sign({ ...reader, exp: Math.floor(nowMs() / 1000) - 60 }), 'UNAUTHORIZED exp'],
     [signer.sign({ ...reader, exp: undefined }), 'UNAUTHORIZED exp'],
     [other.sign(reader), 'UNAUTHORIZED iss'],
     [other.sign({ ...reader, iss: ISSUER }), 'UNAUTHORIZED signature'],
   ];
   for (const [token, answer] of refused) {
-    // oxlint-disable-next-line no-await-in-loop -- the log is read after each one.
     expect(await asked(token)).toBe(answer);
   }
 });
@@ -113,8 +116,11 @@ it('signs with the same keys in every test of a file, since Nube keeps those it 
 });
 
 it('fills the claims and the header a test does not write', () => {
-  vi.useFakeTimers({ now: new Date('2026-12-25T12:00:00.000Z'), toFake: ['Date', 'Temporal'] });
-  const now = Date.now() / 1000;
+  vi.useFakeTimers({
+    now: Temporal.Instant.from('2026-12-25T12:00:00Z').epochMilliseconds,
+    toFake: ['Date', 'Temporal'],
+  });
+  const now = nowMs() / 1000;
   const signer = createTestIssuer(ISSUER);
   const token = signer.sign(reader);
   expect(decodeJwt(token)).toEqual({ ...reader, iss: ISSUER, iat: now, exp: now + 3600 });
@@ -130,6 +136,6 @@ it('leaves every other request to the test, or fails it', async () => {
   const answer = await portal('https://portal.example.test/session', { method: 'POST', body: 'ana' });
   expect(await answer.text()).toBe('ana');
   await expect(signer.fetch()(`${ISSUER}/token`)).rejects.toThrow(
-    `Nothing answers GET ${ISSUER}/token in this test.`
+    `Nothing answers GET ${ISSUER}/token in this test.`,
   );
 });

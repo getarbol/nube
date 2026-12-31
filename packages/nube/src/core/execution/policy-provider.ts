@@ -1,6 +1,7 @@
 /**
- * What whoever decides access is asked and answers: a subject, an action and a resource, and a decision. A project names
- * its provider in `policy.ts`: one of a policy service, through `/workos` or `/auth0`, or its own code.
+ * What whoever decides access is asked and answers: a subject, an action and a resource, and a decision. A
+ * project names its provider in `policy.ts`: one of a policy service, through `/workos` or `/auth0`, or its
+ * own code.
  */
 import type { RegisteredEnv } from '../application/handler';
 import type { Principal } from '../identity/admission';
@@ -58,7 +59,10 @@ export interface AccessPeopleSearch extends Pick<AccessRequest, 'action' | 'reso
 export interface AccessPerson<Role extends string = string> {
   /** Their id, which is `auth.userId` when they call. */
   readonly id: string;
-  /** Their role on this very resource. Whoever may by another means, such as a role on what it is in, has none here. */
+  /**
+   * Their role on this very resource. Whoever may by another means, such as a role on what it is in, has none
+   * here.
+   */
   readonly role?: Role;
   /** The group that was given the role, for whoever has it as one of the group. */
   readonly group?: {
@@ -74,11 +78,17 @@ export interface AccessPerson<Role extends string = string> {
 }
 /** A resource as whoever decides is to hold it. */
 export interface AccessPlacement extends Pick<AccessEntity, 'type' | 'id'> {
-  /** What an administrator reads in the policy service's own screens. Left out, a new one has its id, and one held keeps its own. */
+  /**
+   * What an administrator reads in the policy service's own screens. Left out, a new one has its id, and one
+   * held keeps its own.
+   */
   readonly name?: string;
   /** What it is in: `organization`, by its id, for one directly in it. */
   readonly parent: Pick<AccessEntity, 'type' | 'id'>;
-  /** The types each type of `policy.ts` may be in, such as `{ project: ['workspace'] }`: none for one in the short form. */
+  /**
+   * The types each type of `policy.ts` may be in, such as `{ project: ['workspace'] }`: none for one in the
+   * short form.
+   */
   readonly parents: Readonly<Record<string, readonly string[]>>;
 }
 /** A role for a person or a group on one resource. */
@@ -110,7 +120,8 @@ export interface AccessContext<E = RegisteredEnv> {
 }
 /**
  * Who decides: a policy service, through `/workos` or `/auth0`, or the project's own code. A throw is
- * `UPSTREAM_UNAVAILABLE`, never a denial. Only `evaluate` is required, and a repeated write ends as the first did.
+ * `UPSTREAM_UNAVAILABLE`, never a denial. Only `evaluate` is required, and a repeated write ends as the first
+ * did.
  */
 export interface PolicyProvider<E = RegisteredEnv> {
   /** Whether the subject may do it. Anything but `true` or `false` is no answer, and fails the call. */
@@ -118,26 +129,29 @@ export interface PolicyProvider<E = RegisteredEnv> {
   /** The ids a subject may act on, all of them: one that cannot answer them all throws. */
   search?: (
     request: AccessSearch,
-    context: AccessContext<E>
+    context: AccessContext<E>,
   ) => readonly string[] | Promise<readonly string[]>;
   /** Which of `actions` the subject may do. Without it, `evaluate` is asked about each. */
   searchActions?: (
     request: AccessActionSearch,
-    context: AccessContext<E>
+    context: AccessContext<E>,
   ) => readonly string[] | Promise<readonly string[]>;
   /** The people who may do it, all of them: one that cannot answer them all throws. */
   searchPeople?: (
     request: AccessPeopleSearch,
-    context: AccessContext<E>
+    context: AccessContext<E>,
   ) => readonly AccessPerson[] | Promise<readonly AccessPerson[]>;
   /** Holds a resource as it is told: a new one, or one it holds already, with another parent or name. */
   register?: (resource: AccessPlacement, context: AccessContext<E>) => void | Promise<void>;
   /** Forgets a resource, all that is in it and every role on them. One it does not hold is forgotten already. */
   unregister?: (
     resource: Omit<AccessPlacement, 'name' | 'parent'>,
-    context: AccessContext<E>
+    context: AccessContext<E>,
   ) => void | Promise<void>;
-  /** Leaves the subject with `role` and no other of `roles` on the resource; `false` when it is not of the organization. */
+  /**
+   * Leaves the subject with `role` and no other of `roles` on the resource; `false` when it is not of the
+   * organization.
+   */
   grant?: (grant: AccessGrant, context: AccessContext<E>) => boolean | Promise<boolean>;
   /** Leaves the subject with none of `roles` on the resource itself. */
   revoke?: (grant: Omit<AccessGrant, 'role'>, context: AccessContext<E>) => void | Promise<void>;

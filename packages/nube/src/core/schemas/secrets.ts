@@ -1,10 +1,11 @@
+import type { TSchema } from 'typebox';
+
+import { isRecord } from '../internal/checks';
 /**
  * Secret fields: `secret: true` on a schema marks a value that capture never sends. `withoutSecrets` removes
  * what a schema marks from a value of that schema, at any depth.
  */
-import type { TSchema } from 'typebox';
-
-import { isRecord } from '../internal/checks';
+import { schemaPattern } from './json-schema';
 
 /** A schema as this module reads it: its JSON keywords. */
 type SchemaNode = Readonly<Record<string, unknown>>;
@@ -101,7 +102,7 @@ const collectLeaves = (
   schema: unknown,
   tree: SchemaTree,
   leaves: SchemaNode[],
-  seen: Set<unknown>
+  seen: Set<unknown>,
 ): boolean => {
   if (seen.has(schema) || !isRecord(schema)) {
     return true;
@@ -181,13 +182,13 @@ const itemSchemas = (leaf: SchemaNode, position: number): readonly unknown[] => 
 const visitArray = (
   leaves: readonly SchemaNode[],
   elements: readonly unknown[],
-  tree: SchemaTree
+  tree: SchemaTree,
 ): unknown[] => {
   const isTuple = leaves.some((leaf) => Array.isArray(leaf.items));
   return elements
     .map((element, position) => {
       const schemas = leaves.flatMap((leaf) => itemSchemas(leaf, position));
-      const visited = schemas.length ? visit(schemas, element, tree) : REMOVED;
+      const visited = schemas.length > 0 ? visit(schemas, element, tree) : REMOVED;
       return visited === REMOVED && isTuple ? null : visited;
     })
     .filter((visited) => visited !== REMOVED);
@@ -204,7 +205,7 @@ const fieldSchemas = (leaf: SchemaNode, key: string): readonly unknown[] => {
       .filter(([pattern]) => compiled(pattern).test(key))
       .map(([, schema]) => schema),
   ];
-  if (declared.length) {
+  if (declared.length > 0) {
     return declared;
   }
   if (leaf.additionalProperties === false) {
@@ -218,7 +219,7 @@ const fieldSchemas = (leaf: SchemaNode, key: string): readonly unknown[] => {
 
 /** A pattern of `patternProperties`, compiled once in unicode mode, as TypeBox compiles it to check a value. */
 const compiled = (pattern: string): RegExp => {
-  const expression = patterns.get(pattern) ?? new RegExp(pattern, 'u');
+  const expression = patterns.get(pattern) ?? schemaPattern(pattern);
   patterns.set(pattern, expression);
   return expression;
 };
@@ -227,11 +228,11 @@ const compiled = (pattern: string): RegExp => {
 const visitObject = (
   leaves: readonly SchemaNode[],
   fields: Readonly<Record<string, unknown>>,
-  tree: SchemaTree
+  tree: SchemaTree,
 ): Record<string, unknown> => {
   const visited = Object.entries(fields).map(([key, field]) => {
     const schemas = leaves.flatMap((leaf) => fieldSchemas(leaf, key));
-    return [key, schemas.length ? visit(schemas, field, tree) : REMOVED] as const;
+    return [key, schemas.length > 0 ? visit(schemas, field, tree) : REMOVED] as const;
   });
   return Object.fromEntries(visited.filter(([, field]) => field !== REMOVED));
 };
@@ -270,7 +271,7 @@ export const withoutSecrets = (
   /** Whose fields with `secret: true` are left out. */
   schema: TSchema,
   /** What the schema describes. It is copied, never changed. */
-  value: unknown
+  value: unknown,
 ): unknown => {
   const kept = visit([schema], value, treeOf(schema));
   return kept === REMOVED ? undefined : kept;

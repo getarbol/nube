@@ -1,8 +1,9 @@
 import { expect, it } from 'bun:test';
 
 /**
- * Every shape a contract is written in, as the OpenAPI document publishes it: valid OpenAPI 3.1, and each schema valid JSON
- * Schema 2020-12. OpenAPI's own schema leaves what is below `schema` to the second, so each is asked of who defines it.
+ * Every shape a contract is written in, as the OpenAPI document publishes it: valid OpenAPI 3.1, and each
+ * schema valid JSON Schema 2020-12. OpenAPI's own schema leaves what is below `schema` to the second, so each
+ * is asked of who defines it.
  */
 import { validate } from '@scalar/openapi-parser';
 import { Ajv2020 } from 'ajv/dist/2020.js';
@@ -16,14 +17,14 @@ const NoteId = defineId('note');
 const Note = t.Object({ id: NoteId.schema, title: t.String({ maxLength: 80 }) }, { $id: 'Note' });
 const Folder = t.Cyclic(
   { Folder: t.Object({ name: t.String(), folders: t.Array(t.Ref('Folder')) }) },
-  'Folder'
+  'Folder',
 );
 const Shape = {
   text: t.String({ minLength: 1, pattern: '^[a-z]+$', examples: ['milk'] }),
   time: t
     .Codec(t.String({ format: 'date-time' }))
-    .Decode((text) => new Date(text))
-    .Encode((date) => date.toISOString()),
+    .Decode((text) => Temporal.Instant.from(text))
+    .Encode((instant) => instant.toString()),
   count: t.Integer({ minimum: 0, exclusiveMaximum: 10, multipleOf: 2, default: 4 }),
   share: t.Number(),
   done: t.Boolean(),
@@ -44,7 +45,7 @@ const Shape = {
   refined: t.Refine(
     t.String(),
     (text) => text !== 'no',
-    () => 'no'
+    () => 'no',
   ),
   secret: t.String({ secret: true }),
   folder: Folder,
@@ -87,9 +88,9 @@ const documentOf = () => {
     base
       .mount(
         bindRoute(base, create, { method: 'POST', path: '/v1/notes', name: 'createNote' }),
-        bindRoute(base, list, { method: 'GET', path: '/v1/notes', name: 'listNotes' })
+        bindRoute(base, list, { method: 'GET', path: '/v1/notes', name: 'listNotes' }),
       )
-      .build()
+      .build(),
   );
 };
 
@@ -115,7 +116,7 @@ it('publishes every shape as OpenAPI 3.1 and JSON Schema 2020-12 define it', asy
   const ajv = new Ajv2020({ strict: false, validateFormats: false });
   const schemas = schemasOf(document, '');
   const wrong = schemas.flatMap(([path, schema]) =>
-    ajv.validateSchema(schema as object) === true ? [] : [`${path}: ${ajv.errorsText()}`]
+    ajv.validateSchema(schema as object) === true ? [] : [`${path}: ${ajv.errorsText()}`],
   );
   expect(wrong).toEqual([]);
   expect(schemas.length).toBeGreaterThan(5);

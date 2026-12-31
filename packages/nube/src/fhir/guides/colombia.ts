@@ -1,8 +1,8 @@
 /**
  * Colombia's summary of care, the RDA (Resumen Digital de Atención), as the Ministry of Health's guide asks for it: its documents and their profiles.
  *
- * Written by scripts/generate-guides.ts from version 1.0.3 (Ministerio de Salud y Protección Social de Colombia, CC BY-NC-SA 4.0): its rules, codes and addresses, and none
- * of its texts. Edit the script, not this file.
+ * Written by scripts/generate-guides.ts from version 1.0.3 (Ministerio de Salud y Protección Social de Colombia, CC BY-NC-SA 4.0): its rules, codes and addresses, and none of its
+ * texts. Edit the script, not this file.
  */
 import type {
   AllergyIntolerance,

@@ -9,7 +9,7 @@ import { publicDestination } from '../../src/fetch';
 describe('publicDestination', () => {
   it('admits https on the default port to a public DNS name', () => {
     expect(publicDestination('https://hooks.example.org/deliveries?id=1')?.href).toBe(
-      'https://hooks.example.org/deliveries?id=1'
+      'https://hooks.example.org/deliveries?id=1',
     );
     expect(publicDestination(new URL('https://api.partner.io/'))?.hostname).toBe('api.partner.io');
     expect(publicDestination('https://hooks.example.org:443/')?.port).toBe('');
@@ -47,7 +47,7 @@ describe('publicDestination', () => {
   it('compares the platform domains by label, never by suffix text', () => {
     expect(publicDestination('https://notcloudflare.com/')?.hostname).toBe('notcloudflare.com');
     expect(publicDestination('https://cloudflare.com.example.org/')?.hostname).toBe(
-      'cloudflare.com.example.org'
+      'cloudflare.com.example.org',
     );
   });
 });

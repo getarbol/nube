@@ -1,6 +1,6 @@
 /**
- * Access decided by WorkOS Fine-Grained Authorization, whose subject is a person's membership of the organization and
- * whose resources are named by the project's own ids.
+ * Access decided by WorkOS Fine-Grained Authorization, whose subject is a person's membership of the
+ * organization and whose resources are named by the project's own ids.
  */
 import { LongListError } from '../access/long-list';
 import { decisionOf } from '../access/service';
@@ -29,8 +29,8 @@ export interface WorkosPolicySettings {
   /** The permission of WorkOS that an action is. Left out, `edit` on a `project` is `project:edit`. */
   permission?: (action: string, resource: string) => string;
   /**
-   * The token claim that holds the membership's id, which a JWT template adds. WorkOS is asked for the caller's active
-   * membership, once per request, when a token has none.
+   * The token claim that holds the membership's id, which a JWT template adds. WorkOS is asked for the
+   * caller's active membership, once per request, when a token has none.
    *
    * @default 'organization_membership_id'
    */
@@ -54,7 +54,7 @@ const externalId = ({
 /** The most characters WorkOS takes in a resource's name, which only its own Dashboard shows. */
 const MAX_NAME_LENGTH = 48;
 /** A name as WorkOS takes it: its beginning, which never ends in half a character. */
-const shortName = (name: string): string => name.slice(0, MAX_NAME_LENGTH).replace(/[\uD800-\uDBFF]$/, '');
+const shortName = (name: string): string => name.slice(0, MAX_NAME_LENGTH).replace(/[\uD800-\uDBFF]$/v, '');
 
 /** A person as WorkOS answers one of the members, without what a person has not said. */
 const personOf = ({ user_id: id, user }: Readonly<Record<string, unknown>>): AccessPerson => {
@@ -96,20 +96,19 @@ const oncePerRequest = <E, T>(ask: (context: AccessContext<E>) => Promise<T>) =>
 const permissionNamed = (action: string, resource: string): string => `${resource}:${action}`;
 
 /**
- * The provider of an `policy.ts` whose decisions WorkOS makes. `settings` reads the Worker's environment, so each one names
- * its own WorkOS environment.
+ * The provider of an `policy.ts` whose decisions WorkOS makes. `settings` reads the Worker's environment, so
+ * each one names its own WorkOS environment.
  *
  * @example
- * ```ts
- * export default definePolicy({
- *   resources: { workspace: ['read'], project: ['read', 'edit'] },
- *   provider: workosPolicy((env) => ({ apiKey: env.WORKOS_API_KEY })),
- * });
- * ```
+ *   export default definePolicy({
+ *     resources: { workspace: ['read'], project: ['read', 'edit'] },
+ *     provider: workosPolicy((env) => ({ apiKey: env.WORKOS_API_KEY })),
+ *   });
+ *
  * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#decide-with-workos)
  */
 export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings = WorkosPolicySettings>(
-  settings: (env: E) => S & OnlySettingsOf<WorkosPolicySettings, S>
+  settings: (env: E) => S & OnlySettingsOf<WorkosPolicySettings, S>,
 ): Required<PolicyProvider<E>> => {
   /** The settings of a request's environment, which only a call has. */
   const settingsOf = ({ env }: AccessContext<E>): WorkosPolicySettings => {
@@ -150,8 +149,8 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
   };
 
   /**
-   * The id WorkOS gave the resource of the caller's organization. It is found by its type, since its external id may
-   * be another (https://github.com/workos/emulate/blob/main/docs/behavior.md).
+   * The id WorkOS gave the resource of the caller's organization. It is found by its type, since its external
+   * id may be another (https://github.com/workos/emulate/blob/main/docs/behavior.md).
    */
   const organizationResourceOf = oncePerRequest(async (context: AccessContext<E>) => {
     const { organizationId } = context.principal;
@@ -170,7 +169,7 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
    */
   const isAuthorized = async (
     { membership, slug, resource }: { membership: string; slug: string; resource: Resource },
-    context: AccessContext<E>
+    context: AccessContext<E>,
   ): Promise<boolean> => {
     const answer = await asking(context)(`${memberPath(membership)}/check`, {
       mayBeAbsent: true,
@@ -198,16 +197,19 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
     });
     const resource = found.find(
       ({ organization_id: owner, resource_type_slug: slug, external_id: known }) =>
-        owner === organizationId && slug === type && known === id
+        owner === organizationId && slug === type && known === id,
     );
     return resource && String(resource.id);
   };
 
-  /** Where WorkOS keeps the roles of a person or a group, or undefined for one the caller's organization does not have. */
+  /**
+   * Where WorkOS keeps the roles of a person or a group, or undefined for one the caller's organization does
+   * not have.
+   */
   const rolesPath = async (
     { type, id }: AccessGrant['subject'],
     context: AccessContext<E>,
-    find: typeof activeMembership
+    find: typeof activeMembership,
   ): Promise<string | undefined> => {
     const { organizationId, actorId } = context.principal;
     const ask = asking(context);
@@ -235,7 +237,7 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
     async search({ action, resource: { type, parent } }, context) {
       if (!parent) {
         throw new ProjectError(
-          `WorkOS lists the ${type} resources of a parent: name it, such as its workspace, or say in policy.ts that they are directly in the organization with ${type}: { actions: [...] }.`
+          `WorkOS lists the ${type} resources of a parent: name it, such as its workspace, or say in policy.ts that they are directly in the organization with ${type}: { actions: [...] }.`,
         );
       }
       const membership = await membershipOf(context);
@@ -273,7 +275,7 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
           (child) =>
             child.organization_id === organizationId &&
             child.resource_type_slug === type &&
-            parents.includes(child.parent_resource_id)
+            parents.includes(child.parent_resource_id),
         )
         .map(externalId);
     },
@@ -290,7 +292,7 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
       const permitted = await everyRecord(
         asking(context),
         `${memberPath(membership)}/resources/${named}/permissions`,
-        { mayBeAbsent: true, filters: {} }
+        { mayBeAbsent: true, filters: {} },
       );
       const { permission = permissionNamed } = settingsOf(context);
       const slugs = new Set(permitted.map(({ slug }) => slug));
@@ -309,12 +311,12 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
           // `direct`, which it takes when nobody says, would leave out whoever may by a role further up.
           filters: { permission_slug: permission(action.name, resource.type), assignment: 'indirect' },
         }),
-        roles.length
+        roles.length > 0
           ? everyRecord(ask, `${path}/role_assignments`, { filters: {} }).catch(refuseUnlessLong)
           : [],
       ]);
       const people = members.filter(
-        ({ status, organization_id: owner }) => status === 'active' && owner === principal.organizationId
+        ({ status, organization_id: owner }) => status === 'active' && owner === principal.organizationId,
       );
       const named = itself
         ? { resource_id: itself }
@@ -326,7 +328,7 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
           const id = String(member.id);
           const own = roleOf ?? roleByMembership(await rolesOn(ask, rolesPathOf(id), named), roles);
           return { ...personOf(member), ...own.get(id) };
-        })
+        }),
       );
     },
     async register({ type, id, name, parent }, context) {

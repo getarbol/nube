@@ -58,7 +58,10 @@ import type { TypeId } from '@arbol-ai/nube';
 import { defineRelations } from 'drizzle-orm';
 import { primaryKey, snakeCase, text, timestamp, varchar } from 'drizzle-orm/pg-core';
 
-/** The notes of every organization, in snake_case columns: each row belongs to one, and every key leads with it. */
+/**
+ * The notes of every organization, in snake_case columns: each row belongs to one, and every key leads with
+ * it.
+ */
 export const notes = snakeCase.table(
   'notes',
   {
@@ -67,7 +70,7 @@ export const notes = snakeCase.table(
     title: varchar({ length: 200 }).notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [primaryKey({ columns: [table.organizationId, table.id] })]
+  (table) => [primaryKey({ columns: [table.organizationId, table.id] })],
 );
 
 /** What `db.query` reads. */
@@ -175,7 +178,7 @@ export const Note = t.Object(
     title: NoteColumns.properties.title,
     createdAt: Timestamp,
   },
-  { $id: 'Note' }
+  { $id: 'Note' },
 );
 export type Note = Static<typeof Note>;
 
@@ -198,7 +201,7 @@ const presentNote = (row: Pick<typeof notes.$inferSelect, 'id' | 'title' | 'crea
 export const listNotes = async (
   db: Db,
   organizationId: string,
-  query: ListQuery<NoteId>
+  query: ListQuery<NoteId>,
 ): Promise<List<Note>> => {
   const range = listRange(query);
   const rows = await db.query.notes.findMany({
@@ -328,7 +331,7 @@ const conditionSql = (condition: SearchCondition<typeof NoteFields>, timeZone: s
 export const searchNotes = async (
   db: Db,
   { organizationId, timeZone }: { organizationId: string; timeZone: string },
-  input: Static<typeof SearchNotes>
+  input: Static<typeof SearchNotes>,
 ): Promise<SearchResult<Note>> => {
   const { match, conditions } = input.query;
   const asked = conditions.map((condition) => {

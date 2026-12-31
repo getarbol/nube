@@ -1,5 +1,6 @@
 /**
- * `@arbol-ai/nube/schemas`: TypeBox (`t`), the validators and the shared schemas, for code that a browser imports too.
+ * `@arbol-ai/nube/schemas`: TypeBox (`t`), the validators and the shared schemas, for code that a browser
+ * imports too.
  */
 export { Type, Type as t } from 'typebox';
 export type { TSchema } from 'typebox';

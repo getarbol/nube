@@ -1,6 +1,6 @@
 /**
- * `nube openapi`: the OpenAPI document of a project's Worker, as a file its clients are generated from. `--check`
- * keeps it current in CI.
+ * `nube openapi`: the OpenAPI document of a project's Worker, as a file its clients are generated from.
+ * `--check` keeps it current in CI.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -24,11 +24,11 @@ export interface OpenApiFile {
 const projectDocument = async (directory: string, mode = 'production'): Promise<Record<string, unknown>> => {
   const { project } = await prepareConfiguredProject(directory, mode);
   const document = JSON.parse(
-    readFileSync(join(project.directory, '.nube', OPENAPI_FILE), 'utf-8')
+    readFileSync(join(project.directory, '.nube', OPENAPI_FILE), 'utf-8'),
   ) as Record<string, unknown>;
   if (!operationCount(document)) {
     throw new Error(
-      'No route is published, so the Worker serves no OpenAPI document: add openapi: true to each route the document lists.'
+      'No route is published, so the Worker serves no OpenAPI document: add openapi: true to each route the document lists.',
     );
   }
   return document;
@@ -59,7 +59,10 @@ export const assertValidOpenApi = async (name: string, document: Record<string, 
   throw new Error(`${name} is not valid OpenAPI 3.1: ${problems.join('; ')}.`);
 };
 
-/** Writes a document to a file as JSON with two-space indentation, unless `check` asks only whether it differs. */
+/**
+ * Writes a document to a file as JSON with two-space indentation, unless `check` asks only whether it
+ * differs.
+ */
 const writeDocument = (file: string, document: Record<string, unknown>, checkOnly: boolean): OpenApiFile => {
   const text = `${JSON.stringify(document, null, 2)}\n`;
   const changed = !existsSync(file) || readFileSync(file, 'utf-8') !== text;
@@ -74,7 +77,7 @@ const writeDocument = (file: string, document: Record<string, unknown>, checkOnl
 /** Writes the document of the project's Worker to `out`, `openapi.json` at its root by default. */
 export const writeOpenApi = async (
   directory: string,
-  { out = OPENAPI_FILE, check = false, mode }: { out?: string; check?: boolean; mode?: string } = {}
+  { out = OPENAPI_FILE, check = false, mode }: { out?: string; check?: boolean; mode?: string } = {},
 ): Promise<OpenApiFile> => {
   const document = await projectDocument(directory, mode);
   const file = resolve(directory, out);

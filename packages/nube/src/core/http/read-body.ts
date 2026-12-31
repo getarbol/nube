@@ -1,9 +1,10 @@
-/**
- * Bounded readers of Web bodies: bytes or UTF-8 text up to a byte limit, chunked bodies included, with
- * every expected failure returned as a Result.
- */
 import type { Failure } from '../errors/errors';
 import type { Result } from '../errors/result';
+/**
+ * Bounded readers of Web bodies: bytes or UTF-8 text up to a byte limit, chunked bodies included, with every
+ * expected failure returned as a Result.
+ */
+import { unheard } from '../internal/wait';
 
 /** Every reason a bounded read can fail with: the values of a body failure's `data.reason`. */
 const HTTP_BODY_FAILURES = [
@@ -57,7 +58,7 @@ const refusedUnread = (source: BodySource, options: BodyReadOptions): HttpBodyFa
     return 'aborted';
   }
   const length = source.headers.get('content-length');
-  if (length !== null && !/^\d+$/.test(length)) {
+  if (length !== null && !/^\d+$/v.test(length)) {
     return 'invalid_length';
   }
   return length !== null && Number(length) > options.maxBytes ? 'too_large' : undefined;
@@ -66,7 +67,7 @@ const refusedUnread = (source: BodySource, options: BodyReadOptions): HttpBodyFa
 /** A body's chunks, or why the read stopped. */
 const readChunks = async (
   reader: ReadableStreamDefaultReader<Uint8Array>,
-  { maxBytes, signal }: BodyReadOptions
+  { maxBytes, signal }: BodyReadOptions,
 ): Promise<Uint8Array[] | HttpBodyFailureReason> => {
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -95,7 +96,7 @@ export const readBodyBytes = async (
   /** A request or a response. */
   source: BodySource,
   /** How much to read, and until when. */
-  options: BodyReadOptions
+  options: BodyReadOptions,
 ): Promise<Result<Uint8Array<ArrayBuffer>, HttpBodyFailure>> => {
   const { maxBytes, signal } = options;
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) {
@@ -104,17 +105,17 @@ export const readBodyBytes = async (
   const refused = refusedUnread(source, options);
   if (refused) {
     // Cancelled without waiting for it.
-    void source.body?.cancel().catch(() => {});
+    void unheard(source.body?.cancel());
     return { ok: false, error: httpBodyFailure(refused) };
   }
-  const reader = source.body?.getReader();
+  const reader: ReadableStreamDefaultReader<Uint8Array> | undefined = source.body?.getReader();
   if (!reader) {
     const empty = new Uint8Array(0);
     return { ok: true, value: empty };
   }
   /** Cancels the read, without waiting for the remote side. */
   const cancel = () => {
-    void reader.cancel().catch(() => {});
+    void unheard(reader.cancel());
   };
   signal?.addEventListener('abort', cancel, { once: true });
   try {
@@ -146,7 +147,7 @@ export const readBodyText = async (
      * @default true
      */
     fatalUtf8?: boolean;
-  }
+  },
 ): Promise<Result<string, HttpBodyFailure>> => {
   const bytes = await readBodyBytes(source, options);
   if (!bytes.ok) {

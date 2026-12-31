@@ -34,7 +34,7 @@ const TeamId = defineId('team');
 const Team = t.Object({ id: TeamId.schema, object: TeamId.object, label: t.String() }, { $id: 'Team' });
 const Author = t.Object(
   { id: AuthorId.schema, object: AuthorId.object, fullName: t.String(), team: Expandable(TeamId, Team) },
-  { $id: 'Author' }
+  { $id: 'Author' },
 );
 const Note = t.Object(
   {
@@ -46,7 +46,7 @@ const Note = t.Object(
     team: Expandable(TeamId, Team),
     views: t.Optional(t.Integer()),
   },
-  { $id: 'Note' }
+  { $id: 'Note' },
 );
 type AuthorId = `author_${string}`;
 type TeamId = `team_${string}`;
@@ -211,7 +211,7 @@ export const Page = () => {
   const { data: teams } = useSuspenseInfiniteQuery(api.teams.list.infiniteQueryOptions({ limit: 50 }));
   expectTypeOf(teams).toEqualTypeOf<Team[]>();
   const notes = useInfiniteQuery(
-    api.notes.list.infiniteQueryOptions({ pinned: true, expand: ['data.author'] })
+    api.notes.list.infiniteQueryOptions({ pinned: true, expand: ['data.author'] }),
   );
   expectTypeOf(notes.data?.[0]?.author.fullName).toEqualTypeOf<string | undefined>();
   const later = useInfiniteQuery(api.teams.list.infiniteQueryOptions(may ? {} : skipToken));
@@ -220,7 +220,7 @@ export const Page = () => {
   useSuspenseInfiniteQuery(api.teams.list.infiniteQueryOptions(may ? {} : skipToken));
 
   const { data: every } = useSuspenseQuery(
-    api.notes.list.allQueryOptions({ expand: [may && 'data.author'] })
+    api.notes.list.allQueryOptions({ expand: [may && 'data.author'] }),
   );
   expectTypeOf(every[0]?.readers).toEqualTypeOf<(AuthorId | Author)[] | undefined>();
   const all = useQuery(api.teams.list.allQueryOptions(may ? {} : skipToken));

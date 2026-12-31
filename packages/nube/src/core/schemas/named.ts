@@ -9,12 +9,12 @@ type Words = Readonly<Record<string, unknown>>;
 export const WORDS = ['title', 'description', 'examples'] as const;
 
 /**
- * A schema whose component of OpenAPI is the same in every service: its own words stay in it, and those of one field, such as
- * `Type.With(Timestamp, { description: 'When it was sent.' })`, go beside the reference.
+ * A schema whose component of OpenAPI is the same in every service: its own words stay in it, and those of
+ * one field, such as `Type.With(Timestamp, { description: 'When it was sent.' })`, go beside the reference.
  */
 export const named = <S extends TSchema>(schema: S): S => {
   const words = Object.fromEntries(
-    WORDS.flatMap((word) => (word in schema ? [[word, (schema as Words)[word]]] : []))
+    WORDS.flatMap((word) => (word in schema ? [[word, (schema as Words)[word]]] : [])),
   );
   return Object.defineProperty(schema, OWN, { value: words });
 };

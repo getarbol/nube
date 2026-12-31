@@ -1,4 +1,7 @@
-/** How Colombia names people and organizations, by the Ministry of Health's guide for the summary of care (RDA). */
+/**
+ * How Colombia names people and organizations, by the Ministry of Health's guide for the summary of care
+ * (RDA).
+ */
 import type { Static } from 'typebox';
 
 import { ColombianDocumentType, documentOf } from '../core/schemas/documents';

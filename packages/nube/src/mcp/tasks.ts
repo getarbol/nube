@@ -1,6 +1,6 @@
 /**
- * The MCP Tasks extension (`io.modelcontextprotocol/tasks`, revision 2026-07-28), for Nube's tasks and for a server
- * that relays another's. Written here because `@modelcontextprotocol/ext-tasks` loads all of zod.
+ * The MCP Tasks extension (`io.modelcontextprotocol/tasks`, revision 2026-07-28), for Nube's tasks and for a
+ * server that relays another's. Written here because `@modelcontextprotocol/ext-tasks` loads all of zod.
  */
 import {
   classifyInboundRequest,
@@ -15,7 +15,7 @@ import { declaresTasks, MAX_TASK_ID_LENGTH, mcpTask, TASKS_EXTENSION } from '../
 import type { McpTask, TaskAccess, TaskState } from '../core/execution/tasks';
 import { isRecord } from '../core/internal/checks';
 import { nowMs } from '../core/internal/clock';
-import { delay } from '../core/internal/wait';
+import { delay, unheard } from '../core/internal/wait';
 
 export { MAX_TASK_ID_LENGTH } from '../core/execution/tasks';
 export { declaresTasks, mcpTask, TASKS_EXTENSION, toolResult } from '../core/execution/tasks';
@@ -48,9 +48,7 @@ const TaskIdParams: StandardSchemaV1<unknown, { taskId: string }> = {
   },
 };
 
-/**
- * Declares the Tasks extension on `server` and serves `tasks/get` and `tasks/cancel` for the caller's tasks.
- */
+/** Declares the Tasks extension on `server` and serves `tasks/get` and `tasks/cancel` for the caller's tasks. */
 export const serveTasks = (server: McpServer, tasks: TaskAccess): void => {
   server.server.registerCapabilities({ extensions: { [TASKS_EXTENSION]: {} } });
   const find = async (method: 'get' | 'cancel', taskId: string) => {
@@ -61,7 +59,7 @@ export const serveTasks = (server: McpServer, tasks: TaskAccess): void => {
     return task;
   };
   server.server.setRequestHandler('tasks/get', { params: TaskIdParams }, async ({ taskId }) =>
-    mcpTask(await find('get', taskId))
+    mcpTask(await find('get', taskId)),
   );
   server.server.setRequestHandler('tasks/cancel', { params: TaskIdParams }, async ({ taskId }) => {
     await find('cancel', taskId);
@@ -142,7 +140,7 @@ const frame = (message: object) =>
 const refusal = (
   id: string | number,
   status: number,
-  error: { code: number; message: string; data?: unknown }
+  error: { code: number; message: string; data?: unknown },
 ) => Response.json({ jsonrpc: '2.0', id, error }, { status, headers: { 'cache-control': 'no-store' } });
 
 /** The ids a subscription asks for, or undefined when they are not from one to the most it may follow. */
@@ -166,7 +164,7 @@ const settled = (task: TaskState) => task.status !== 'working' || task.createdAt
 const nextState = async (
   tasks: TaskAccess,
   known: TaskState,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<TaskState | undefined> => {
   let failures = 0;
   while (!signal.aborted && !settled(known)) {
@@ -199,7 +197,7 @@ const states = async function* states(tasks: TaskAccess, current: readonly TaskS
   const wait = (known: TaskState) => {
     const next = nextState(tasks, known, signal);
     // Its failure is read below, unless the reader leaves first and nobody asks for it.
-    next.catch(() => undefined);
+    void unheard(next);
     waiting.set(known.taskId, next);
   };
   for (const task of current) {
@@ -208,7 +206,7 @@ const states = async function* states(tasks: TaskAccess, current: readonly TaskS
   }
   while (waiting.size > 0) {
     const [taskId, task] = await Promise.race(
-      [...waiting].map(async ([id, next]) => [id, await next] as const)
+      [...waiting].map(async ([id, next]) => [id, await next] as const),
     );
     waiting.delete(taskId);
     if (signal.aborted) {
@@ -222,13 +220,13 @@ const states = async function* states(tasks: TaskAccess, current: readonly TaskS
 };
 
 /**
- * The caller's tasks among `taskIds`. One that cannot be read is left out, and when none is left the failure is
- * thrown, so an outage never reads as an unknown task.
+ * The caller's tasks among `taskIds`. One that cannot be read is left out, and when none is left the failure
+ * is thrown, so an outage never reads as an unknown task.
  */
 const currentTasks = async (tasks: TaskAccess, taskIds: readonly string[]): Promise<TaskState[]> => {
   const answers = await Promise.allSettled([...new Set(taskIds)].map((taskId) => tasks.get(taskId)));
   const found = answers.flatMap((answer) =>
-    answer.status === 'fulfilled' && answer.value ? [answer.value] : []
+    answer.status === 'fulfilled' && answer.value ? [answer.value] : [],
   );
   const failed = answers.find((answer) => answer.status === 'rejected');
   if (failed && found.length === 0) {
@@ -241,7 +239,7 @@ const currentTasks = async (tasks: TaskAccess, taskIds: readonly string[]): Prom
 export const serveTaskSubscription = async (
   { id, taskIds, declared }: TaskSubscription,
   tasks: TaskAccess,
-  { signal, serverInfo, onerror }: TaskSubscriptionOptions
+  { signal, serverInfo, onerror }: TaskSubscriptionOptions,
 ): Promise<Response> => {
   if (!declared) {
     return refusal(id, 400, {
@@ -276,7 +274,7 @@ export const serveTaskSubscription = async (
       const notifications = { taskIds: current.map((task) => task.taskId) };
       const params = { notifications, _meta };
       controller.enqueue(
-        encoder.encode(frame({ method: 'notifications/subscriptions/acknowledged', params }))
+        encoder.encode(frame({ method: 'notifications/subscriptions/acknowledged', params })),
       );
     },
     async pull(controller) {

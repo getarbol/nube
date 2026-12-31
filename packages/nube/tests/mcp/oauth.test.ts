@@ -1,10 +1,11 @@
-/**
- * `createMcpOAuth`: a service's OAuth connection to an external MCP server, against a fake authorization server
- * served by a stubbed `fetch` and an in-memory storage. Each guard has its own test: HTTPS only, the issuer and
- * the resource pinned, a callback used once, refreshes, and revocation on disconnect.
- */
 import { describe, expect, it } from 'bun:test';
 
+/**
+ * `createMcpOAuth`: a service's OAuth connection to an external MCP server, against a fake authorization
+ * server served by a stubbed `fetch` and an in-memory storage. Each guard has its own test: HTTPS only, the
+ * issuer and the resource pinned, a callback used once, refreshes, and revocation on disconnect.
+ */
+import { nowMs } from '../../src/core/internal/clock';
 import { createMcpOAuth, McpOAuthError } from '../../src/mcp/oauth';
 import type {
   McpOAuthGrant,
@@ -164,7 +165,7 @@ const connect = async (context: ReturnType<typeof setup>, connection = 'conn_1')
   context.state.tokenAnswers.push(tokens('access-1', { refresh_token: 'refresh-1' }));
   const completed = await context.oauth.complete(
     new URLSearchParams({ state, code: 'code-1', iss: ISSUER }),
-    PERSON
+    PERSON,
   );
   return { authorizationUrl, state, completed };
 };
@@ -175,24 +176,24 @@ describe('createMcpOAuth: HTTPS only', () => {
     const { storage } = memoryStorage();
     const base = { fetch, storage, clientMetadata: {} };
     expect(() => createMcpOAuth({ ...base, redirectUrl: 'http://app.example.test/cb' })).toThrow(
-      McpOAuthError
+      McpOAuthError,
     );
     expect(() => createMcpOAuth({ ...base, redirectUrl: 'https://user:pw@app.example.test/cb' })).toThrow(
-      McpOAuthError
+      McpOAuthError,
     );
     expect(() =>
       createMcpOAuth({
         ...base,
         redirectUrl: REDIRECT,
         clientMetadataUrl: 'http://app.example.test/client.json',
-      })
+      }),
     ).toThrow(McpOAuthError);
   });
 
   it('refuses a server, a resource metadata URL and endpoints that are not HTTPS', async () => {
     const plain = setup();
     expect(await codeOf(plain.oauth.discover({ serverUrl: 'http://mcp.example.test/mcp' }))).toBe(
-      'INSECURE_SERVER'
+      'INSECURE_SERVER',
     );
     const challenge = new Response(null, {
       status: 401,
@@ -233,7 +234,7 @@ describe('createMcpOAuth: discovery and pinning', () => {
       new Response(null, { status: 403, headers: { 'www-authenticate': 'Bearer scope="notes:write"' } });
     expect((await oauth.discover({ serverUrl: SERVER, challenge: challenge() })).scope).toBe('notes:write');
     expect((await oauth.discover({ serverUrl: SERVER, challenge: challenge(), scope: 'own' })).scope).toBe(
-      'own'
+      'own',
     );
   });
 
@@ -247,7 +248,7 @@ describe('createMcpOAuth: discovery and pinning', () => {
   it('refuses an issuer the resource does not name, and a resource that names none', async () => {
     const { oauth } = setup();
     expect(await codeOf(oauth.discover({ serverUrl: SERVER, issuer: 'https://evil.example.test' }))).toBe(
-      'DISCOVERY_FAILED'
+      'DISCOVERY_FAILED',
     );
     const none = setup((state) => {
       state.resource.authorization_servers = [];
@@ -265,7 +266,7 @@ describe('createMcpOAuth: discovery and pinning', () => {
   it('answers DISCOVERY_FAILED when nothing is published', async () => {
     const context = setup();
     expect(await codeOf(context.oauth.discover({ serverUrl: 'https://empty.example.test/mcp' }))).toBe(
-      'DISCOVERY_FAILED'
+      'DISCOVERY_FAILED',
     );
   });
 });
@@ -327,7 +328,7 @@ describe('createMcpOAuth: authorization', () => {
       serverUrl: SERVER,
     });
     expect(new URL(authorizationUrl).searchParams.get('client_id')).toBe(
-      'https://app.example.test/client.json'
+      'https://app.example.test/client.json',
     );
     expect(requests.some((request) => request.url.endsWith('/register'))).toBe(false);
   });
@@ -348,13 +349,13 @@ describe('createMcpOAuth: authorization', () => {
       delete state.metadata.registration_endpoint;
     });
     expect(
-      await codeOf(context.oauth.authorize({ connection: 'conn_1', initiator: PERSON, serverUrl: SERVER }))
+      await codeOf(context.oauth.authorize({ connection: 'conn_1', initiator: PERSON, serverUrl: SERVER })),
     ).toBe('REGISTRATION_FAILED');
   });
 
   it('keeps the pending authorization for ten minutes under an unguessable state', async () => {
     const context = setup();
-    const before = Date.now();
+    const before = nowMs();
     const { state } = await context.oauth.authorize({
       connection: 'conn_1',
       initiator: PERSON,
@@ -364,7 +365,7 @@ describe('createMcpOAuth: authorization', () => {
     const pending = context.pending.get(state);
     expect(pending?.codeVerifier).toBeTruthy();
     expect(pending?.expiresAt).toBeGreaterThanOrEqual(before + 10 * 60_000);
-    expect(pending?.expiresAt).toBeLessThanOrEqual(Date.now() + 10 * 60_000);
+    expect(pending?.expiresAt).toBeLessThanOrEqual(nowMs() + 10 * 60_000);
   });
 });
 
@@ -374,17 +375,17 @@ describe('createMcpOAuth: the callback', () => {
     const { state } = await connect(context);
     context.state.tokenAnswers.push(tokens('access-2'));
     expect(await codeOf(context.oauth.complete(new URLSearchParams({ state, code: 'code-1' }), PERSON))).toBe(
-      'UNKNOWN_AUTHORIZATION'
+      'UNKNOWN_AUTHORIZATION',
     );
   });
 
   it('refuses an unknown, absent or expired state', async () => {
     const context = setup();
     expect(await codeOf(context.oauth.complete(new URLSearchParams({ code: 'c' }), PERSON))).toBe(
-      'UNKNOWN_AUTHORIZATION'
+      'UNKNOWN_AUTHORIZATION',
     );
     expect(
-      await codeOf(context.oauth.complete(new URLSearchParams({ state: 'nope', code: 'c' }), PERSON))
+      await codeOf(context.oauth.complete(new URLSearchParams({ state: 'nope', code: 'c' }), PERSON)),
     ).toBe('UNKNOWN_AUTHORIZATION');
     const { state } = await context.oauth.authorize({
       connection: 'conn_1',
@@ -393,10 +394,10 @@ describe('createMcpOAuth: the callback', () => {
     });
     const pending = context.pending.get(state);
     if (pending) {
-      pending.expiresAt = Date.now() - 1;
+      pending.expiresAt = nowMs() - 1;
     }
     expect(await codeOf(context.oauth.complete(new URLSearchParams({ state, code: 'c' }), PERSON))).toBe(
-      'UNKNOWN_AUTHORIZATION'
+      'UNKNOWN_AUTHORIZATION',
     );
   });
 
@@ -412,8 +413,8 @@ describe('createMcpOAuth: the callback', () => {
     expect(await codeOf(context.oauth.complete(answer, 'user_2'))).toBe('UNKNOWN_AUTHORIZATION');
     expect(context.grants.size).toBe(0);
     await expect(
-      context.oauth.authorize({ connection: 'conn_1', initiator: '', serverUrl: SERVER })
-    ).rejects.toThrow(/needs the initiator/);
+      context.oauth.authorize({ connection: 'conn_1', initiator: '', serverUrl: SERVER }),
+    ).rejects.toThrow(/needs the initiator/v);
   });
 
   it('refuses a response that names another issuer', async () => {
@@ -435,7 +436,7 @@ describe('createMcpOAuth: the callback', () => {
       serverUrl: SERVER,
     });
     const refused = await errorOf(
-      context.oauth.complete(new URLSearchParams({ state: first.state, error: 'access_denied' }), PERSON)
+      context.oauth.complete(new URLSearchParams({ state: first.state, error: 'access_denied' }), PERSON),
     );
     expect(refused).toMatchObject({ code: 'AUTHORIZATION_DENIED', reason: 'access_denied' });
     const second = await context.oauth.authorize({
@@ -444,7 +445,7 @@ describe('createMcpOAuth: the callback', () => {
       serverUrl: SERVER,
     });
     const noisy = await errorOf(
-      context.oauth.complete(new URLSearchParams({ state: second.state, error: 'a token <script>' }), PERSON)
+      context.oauth.complete(new URLSearchParams({ state: second.state, error: 'a token <script>' }), PERSON),
     );
     expect(noisy.code).toBe('AUTHORIZATION_DENIED');
     expect(noisy.reason).toBeUndefined();
@@ -458,10 +459,10 @@ describe('createMcpOAuth: the callback', () => {
       serverUrl: SERVER,
     });
     context.state.tokenAnswers.push(() =>
-      json({ error: 'invalid_grant', error_description: 'secret body' }, 400)
+      json({ error: 'invalid_grant', error_description: 'secret body' }, 400),
     );
     const ended = await errorOf(
-      context.oauth.complete(new URLSearchParams({ state: first.state, code: 'c' }), PERSON)
+      context.oauth.complete(new URLSearchParams({ state: first.state, code: 'c' }), PERSON),
     );
     expect(ended).toMatchObject({ code: 'AUTHORIZATION_DENIED', reason: 'invalid_grant' });
     expect(ended.message).not.toContain('secret body');
@@ -472,7 +473,7 @@ describe('createMcpOAuth: the callback', () => {
     });
     context.state.tokenAnswers.push(() => new Response('down', { status: 503 }));
     expect(
-      await codeOf(context.oauth.complete(new URLSearchParams({ state: second.state, code: 'c' }), PERSON))
+      await codeOf(context.oauth.complete(new URLSearchParams({ state: second.state, code: 'c' }), PERSON)),
     ).toBe('SERVER_UNAVAILABLE');
   });
 
@@ -485,7 +486,7 @@ describe('createMcpOAuth: the callback', () => {
     });
     context.state.tokenAnswers.push(() => json({ access_token: 'a', token_type: 'mac' }));
     expect(await codeOf(context.oauth.complete(new URLSearchParams({ state, code: 'c' }), PERSON))).toBe(
-      'SERVER_UNAVAILABLE'
+      'SERVER_UNAVAILABLE',
     );
   });
 });
@@ -496,10 +497,10 @@ describe('createMcpOAuth: access tokens and refresh', () => {
     await connect(context);
     expect(await context.oauth.accessToken('conn_1', SERVER)).toBe('access-1');
     expect(await codeOf(context.oauth.accessToken('conn_1', 'https://other.example.test/mcp'))).toBe(
-      'RESOURCE_MISMATCH'
+      'RESOURCE_MISMATCH',
     );
     expect(await codeOf(context.oauth.accessToken('conn_1', 'http://mcp.example.test/mcp'))).toBe(
-      'INSECURE_SERVER'
+      'INSECURE_SERVER',
     );
     expect(await codeOf(context.oauth.accessToken('unknown', SERVER))).toBe('AUTHORIZATION_REQUIRED');
   });
@@ -509,7 +510,7 @@ describe('createMcpOAuth: access tokens and refresh', () => {
     await connect(context);
     const grant = context.grants.get('conn_1');
     if (grant) {
-      grant.expiresAt = Date.now() + 30_000;
+      grant.expiresAt = nowMs() + 30_000;
     }
     context.state.tokenAnswers.push(tokens('access-2'));
     expect(await context.oauth.accessToken('conn_1', SERVER)).toBe('access-2');
@@ -596,7 +597,9 @@ describe('createMcpOAuth: revocation', () => {
     await connect(context);
     await context.oauth.revoke('conn_1');
     const revocation = context.requests.find((request) => request.url.endsWith('/revoke'));
-    expect(revocation?.headers.get('authorization')).toBe(`Basic ${btoa('id%3A1:s%26ecret')}`);
+    expect(revocation?.headers.get('authorization')).toBe(
+      `Basic ${new TextEncoder().encode('id%3A1:s%26ecret').toBase64()}`,
+    );
     expect(new URLSearchParams(revocation?.body).get('client_id')).toBeNull();
   });
 

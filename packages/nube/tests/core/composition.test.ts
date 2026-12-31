@@ -65,7 +65,7 @@ it('checks all permissions by default when composing a Worker directly', async (
   expect(operationMatchesScopes(app.operations.checkAccess, [Scope.NOTES_READ])).toBe(true);
   const other = nube({ ...base.definition, name: 'other' });
   expect(() =>
-    other.mount(bindRoute(base, summary, { method: 'GET', path: '/v1/notes', name: 'getSummary' }))
+    other.mount(bindRoute(base, summary, { method: 'GET', path: '/v1/notes', name: 'getSummary' })),
   ).toThrow('Resource groups must derive from the same application.');
   // One call or two, an operation is declared once. The type refuses what the builder already has.
   expect(() => base.mount(summaryRoute, summaryRoute)).toThrow('Duplicate operation: getSummary');

@@ -7,7 +7,7 @@ const API = 'https://api.workos.com';
 /** How many objects one page of a list holds, the most WorkOS answers. */
 const PAGE_SIZE = '100';
 /** A membership's id, as WorkOS issues it. */
-const MEMBERSHIP = /^om_[A-Za-z0-9]+$/;
+const MEMBERSHIP = /^om_[A-Za-z0-9]+$/v;
 
 /** What a request asks beside its path. */
 interface Question {
@@ -19,14 +19,17 @@ interface Question {
   mayBeAbsent?: boolean;
   /** Whether WorkOS may already hold what is created: a 409 is then `null`, and an error otherwise. */
   mayExist?: boolean;
-  /** Whether WorkOS is asked once more when it is out of reach: a GET is, and any other that ends the same when repeated. */
+  /**
+   * Whether WorkOS is asked once more when it is out of reach: a GET is, and any other that ends the same
+   * when repeated.
+   */
   repeat?: boolean;
 }
 
 /** The JSON object WorkOS answers at a path, or `null` for what may be absent, or there already, and is. */
 export type AskWorkos = (
   path: string,
-  question?: Question
+  question?: Question,
 ) => Promise<Readonly<Record<string, unknown>> | null>;
 
 /** Asks WorkOS as the environment `key` belongs to. */
@@ -48,18 +51,18 @@ export const workosClient =
         ...(body ? { body: JSON.stringify(body) } : {}),
         signal,
       },
-      { absent: [...(mayBeAbsent ? [404] : []), ...(mayExist ? [409] : [])], repeat }
+      { absent: [...(mayBeAbsent ? [404] : []), ...(mayExist ? [409] : [])], repeat },
     );
   };
 
 /**
- * Every object of a list WorkOS answers in pages. The order is stated, since the default has the next page in `before`
- * and this follows `after` (https://workos.com/docs/reference/fga/access-check/list-resources).
+ * Every object of a list WorkOS answers in pages. The order is stated, since the default has the next page in
+ * `before` and this follows `after` (https://workos.com/docs/reference/fga/access-check/list-resources).
  */
 export const everyRecord = async (
   ask: AskWorkos,
   path: string,
-  { filters, mayBeAbsent = false }: { filters: Readonly<Record<string, string>>; mayBeAbsent?: boolean }
+  { filters, mayBeAbsent = false }: { filters: Readonly<Record<string, string>>; mayBeAbsent?: boolean },
 ): Promise<Readonly<Record<string, unknown>>[]> =>
   await everyPage(async (after) => {
     const query = new URLSearchParams({
@@ -96,7 +99,7 @@ interface Member {
 const membershipIn = async (
   ask: AskWorkos,
   { userId, organizationId }: Member,
-  statuses: readonly string[]
+  statuses: readonly string[],
 ): Promise<Membership | undefined> => {
   const query = new URLSearchParams({
     user_id: userId,
@@ -106,13 +109,16 @@ const membershipIn = async (
   const answer = await ask(`/user_management/organization_memberships?${query}`);
   const found = recordsOf(answer?.data).find(
     ({ status, user_id: member, organization_id: organization }) =>
-      statuses.includes(String(status)) && member === userId && organization === organizationId
+      statuses.includes(String(status)) && member === userId && organization === organizationId,
   );
   return found && isMembershipId(found.id) ? { ...found, id: found.id } : undefined;
 };
 /** A person's active membership of one organization, or undefined when it has none. */
 export const activeMembership = async (ask: AskWorkos, member: Member): Promise<Membership | undefined> =>
   await membershipIn(ask, member, ['active']);
-/** A person's membership of one organization, active or not: one that is not keeps its roles for when it is again. */
+/**
+ * A person's membership of one organization, active or not: one that is not keeps its roles for when it is
+ * again.
+ */
 export const anyMembership = async (ask: AskWorkos, member: Member): Promise<Membership | undefined> =>
   await membershipIn(ask, member, ['active', 'inactive', 'pending']);

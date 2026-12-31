@@ -78,12 +78,12 @@ describe('schema names', () => {
         input: t.Object({}, { additionalProperties: false }),
         output: t.Object({ title: t.String() }, { $id, additionalProperties: false }),
       },
-      async () => ok({ title: 'A note' })
+      async () => ok({ title: 'A note' }),
     ).build();
 
   it('refuses a $id that is not PascalCase, naming it', () => {
-    expect(() => declare('note')).toThrow(/the schema name "note" is not PascalCase/);
-    expect(() => declare('note_view')).toThrow(/"note_view"/);
+    expect(() => declare('note')).toThrow(/the schema name "note" is not PascalCase/v);
+    expect(() => declare('note_view')).toThrow(/"note_view"/v);
   });
 
   it('accepts a PascalCase $id', () => {

@@ -40,7 +40,7 @@ export const PatientId = defineResourceId('Patient');
 
 export const ClinicPatient = t.Object(
   { ...t.Pick(Patient, ['resourceType', 'name', 'birthDate']).properties, id: PatientId.schema },
-  { $id: 'ClinicPatient' }
+  { $id: 'ClinicPatient' },
 );
 const id = PatientId.create(); // 'patient-01jfw8c3zqe5s9t0hbg2mz8x4k'
 ```

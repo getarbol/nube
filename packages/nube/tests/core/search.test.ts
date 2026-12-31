@@ -1,4 +1,7 @@
-/** Searches: the language of a query, the conditions a handler receives, and pages that go on with their own search. */
+/**
+ * Searches: the language of a query, the conditions a handler receives, and pages that go on with their own
+ * search.
+ */
 import { describe, expect, expectTypeOf, it } from 'bun:test';
 
 import {
@@ -74,7 +77,7 @@ describe('a query', () => {
   it('reads the key of a map, a boolean, a day and a comma inside a text', () => {
     expect(
       asked(`metadata['ref.no']:'A-15' pinned:true dueOn:'2026-01-31' source:'Ana, \\'the\\' "first" \\\\'`)
-        .conditions
+        .conditions,
     ).toEqual([
       { field: 'metadata', key: 'ref.no', operator: 'is', values: ['A-15'], negated: false },
       { field: 'pinned', operator: 'is', values: [true], negated: false },
@@ -144,10 +147,10 @@ describe('a query', () => {
 
   it('never repeats what was written, which may name a person', () => {
     const messages = [`ana_rojas:'1'`, `source:1020304050`, `text~'an'`, `ana rojas 1020304050`].flatMap(
-      (query) => refusal(query)?.map(({ message }) => message) ?? []
+      (query) => refusal(query)?.map(({ message }) => message) ?? [],
     );
     expect(messages).toHaveLength(4);
-    expect(messages.join(' ')).not.toMatch(/ana|rojas|1020304050|'an'/);
+    expect(messages.join(' ')).not.toMatch(/ana|rojas|1020304050|'an'/v);
     expect(withoutSecrets(Search, { query: `text~'Ana Rojas'`, limit: 10 })).toEqual({ limit: 10 });
   });
 
@@ -178,18 +181,18 @@ describe('SearchQuery', () => {
       properties: Record<string, { description: string }>;
     };
     expect(properties.query?.description).toContain(
-      'Fields: status (: open | closed | archived), assignee (: | null).'
+      'Fields: status (: open | closed | archived), assignee (: | null).',
     );
   });
 
   it('refuses a field no query can ask of, and one it already has', () => {
     expect(() => SearchQuery({ place: t.Object({ city: t.String() }) })).toThrow(
-      '"place" holds no single kind of value'
+      '"place" holds no single kind of value',
     );
     expect(() => SearchQuery({ 'due-on': Day })).toThrow('"due-on" is no name a query can write');
     expect(() => SearchQuery({})).toThrow('name at least one field');
     expect(() => SearchQuery({ status: fields.status }, { page: t.Integer() })).toThrow(
-      'SearchQuery: "page" is a search field. Name the filter for what it filters.'
+      'SearchQuery: "page" is a search field. Name the filter for what it filters.',
     );
   });
 });
@@ -260,7 +263,7 @@ describe('the pages of a search', () => {
     expect(checkSchema(SearchResult(Note), search({ limit: 2 })).success).toBe(true);
     // A list has other pages: the ids its caller already holds.
     expect(Object.keys((ListQuery(NoteId) as unknown as { properties: object }).properties)).not.toContain(
-      'page'
+      'page',
     );
   });
 });

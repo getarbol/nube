@@ -2,19 +2,18 @@
 import { globSync } from 'node:fs';
 
 const declarations = globSync('packages/nube/dist/**/*.d.ts');
-if (!declarations.length) {
+if (declarations.length === 0) {
   throw new Error('Build Nube before checking its declarations.');
 }
 const lint = Bun.spawnSync(
   [
     process.execPath,
+    '--config=scripts/lint-declarations.toml',
     'lint',
     '--no-script',
-    '-c',
-    'scripts/lint-declarations.json',
     '--no-ignore',
     ...declarations,
   ],
-  { stdout: 'inherit', stderr: 'inherit' }
+  { stdout: 'inherit', stderr: 'inherit' },
 );
 process.exitCode = lint.exitCode;

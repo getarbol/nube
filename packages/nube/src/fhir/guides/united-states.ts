@@ -1,8 +1,7 @@
 /**
  * US Core, what every health record of the United States answers in FHIR: its profiles.
  *
- * Written by scripts/generate-guides.ts from version 9.0.0 (HL7, CC0 1.0): its rules, codes and addresses, and none
- * of its texts. Edit the script, not this file.
+ * Written by scripts/generate-guides.ts from version 9.0.0 (HL7, CC0 1.0): its rules, codes and addresses, and none of its texts. Edit the script, not this file.
  */
 import type {
   AllergyIntolerance,

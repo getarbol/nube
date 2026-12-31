@@ -1,6 +1,6 @@
 /**
- * The Vite plugins of a project: TanStack Router and React for a web app, Nube's own, which prepares `.nube/`,
- * and Cloudflare's, which builds, runs and deploys the Worker `nube.config.ts` describes.
+ * The Vite plugins of a project: TanStack Router and React for a web app, Nube's own, which prepares
+ * `.nube/`, and Cloudflare's, which builds, runs and deploys the Worker `nube.config.ts` describes.
  */
 import { existsSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -28,8 +28,8 @@ import { sizeNotice } from './worker-size';
 const EXPLORER_PATH = '/cdn-cgi/local/explorer';
 
 /**
- * What the Worker's configuration and exports follow from a prepared project: Cloudflare's plugin reads them as
- * the server starts, so only a restart applies a change to them.
+ * What the Worker's configuration and exports follow from a prepared project: Cloudflare's plugin reads them
+ * as the server starts, so only a restart applies a change to them.
  */
 const workerShape = (prepared: PreparedProject): string => {
   const { webApp, mcp, plainRoutes, workflows, durableObjects, entrypoints, crons, queues, email, meter } =
@@ -96,7 +96,7 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: PreparedCloudf
         if (local) {
           server.config.logger.info(`  ➜  Traces, logs, crons and data: ${new URL(EXPLORER_PATH, local)}`);
         }
-        if (tokenFiles.length) {
+        if (tokenFiles.length > 0) {
           server.config.logger.info(`  ➜  Wrote a development token to ${tokenFiles.join(' and ')}`);
         }
       };
@@ -119,7 +119,7 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: PreparedCloudf
       }
     },
     load: {
-      filter: { id: /\/\.nube\// },
+      filter: { id: /\/\.nube\//v },
       handler: (id) => project.current().prepared.generated.get(id),
     },
     async buildStart() {
@@ -165,8 +165,8 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: PreparedCloudf
 };
 
 /**
- * A Worker as Cloudflare's plugin reads it once parsed, where an export names its container: `config` answers the
- * parsed form, and `cf/config` exports no parser.
+ * A Worker as Cloudflare's plugin reads it once parsed, where an export names its container: `config` answers
+ * the parsed form, and `cf/config` exports no parser.
  */
 const containerNames = (worker: WorkerConfig): WorkerConfig => {
   const { exports } = worker as { exports?: Record<string, { container?: unknown }> };
@@ -181,9 +181,9 @@ const containerNames = (worker: WorkerConfig): WorkerConfig => {
       'name' in container &&
       typeof container.name === 'string'
     ) {
-      return [name, { ...value, container: container.name }];
+      return [name, { ...value, container: container.name }] as const;
     }
-    return [name, value];
+    return [name, value] as const;
   });
   const workerExports = Object.fromEntries(entries);
   return { ...worker, exports: workerExports } as WorkerConfig;
@@ -216,7 +216,7 @@ export const nubePlugins = async (options: NubeOptions, own: PluginOption = []):
       name: 'nube:test',
       config: () => ({
         resolve: { alias: { 'cloudflare:workers': workersStandIn() } },
-        test: { server: { deps: { inline: [/@arbol-ai\/nube/] } } },
+        test: { server: { deps: { inline: [/@arbol-ai\/nube/v] } } },
       }),
     };
     // Tests that watch read what `vp dev` writes beside them.

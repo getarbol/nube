@@ -1,7 +1,7 @@
 /** `@arbol-ai/nube/meter`: what `meter.ts` declares, the one file metering needs. */
 import type { RegisteredEnv } from '../core/application/handler';
 import type { MeterConfig } from '../core/execution/metering';
-import { refuseUnknownFields } from '../core/internal/checks';
+import { elementsOf, refuseUnknownFields } from '../core/internal/checks';
 
 export { deliverUsage } from '../core/execution/metering';
 export type {
@@ -33,33 +33,35 @@ const METER_FIELDS: ReadonlySet<string> = new Set([
   'onCheckError',
 ]);
 /** A feature name: a letter, then letters, digits, `_`, `-`, `.` or `:`, up to 64 characters. */
-const FEATURE = /^[A-Za-z][\w.:-]{0,63}$/;
+const FEATURE = /^[A-Za-z][\w.:\-]{0,63}$/v;
 
 /**
- * Declares, as `meter.ts`'s default export, the meter. `features` names what is metered, `send` forwards each call's
- * usage after the response and `check` says whether an organization can spend. `onEvent` changes or drops an event.
+ * Declares, as `meter.ts`'s default export, the meter. `features` names what is metered, `send` forwards each
+ * call's usage after the response and `check` says whether an organization can spend. `onEvent` changes or
+ * drops an event.
+ *
+ * @example
+ *   // meter.ts
+ *   export default defineMeter({
+ *     features: ['lookups', 'ai_tokens'],
+ *     async send(events, env) {
+ *       const headers = { authorization: `Bearer ${env.METER_KEY}`, 'content-type': 'application/json' };
+ *       const { ok } = await fetch(env.METER_URL, { method: 'POST', headers, body: JSON.stringify(events) });
+ *       if (!ok) {
+ *         throw new Error('The meter took no usage.');
+ *       }
+ *     },
+ *   });
  *
  * @see [docs/guides/metering.md](https://github.com/getarbol/nube/blob/main/docs/guides/metering.md)
- * @example
- * // meter.ts
- * export default defineMeter({
- *   features: ['lookups', 'ai_tokens'],
- *   async send(events, env) {
- *     const headers = { authorization: `Bearer ${env.METER_KEY}`, 'content-type': 'application/json' };
- *     const { ok } = await fetch(env.METER_URL, { method: 'POST', headers, body: JSON.stringify(events) });
- *     if (!ok) {
- *       throw new Error('The meter took no usage.');
- *     }
- *   },
- * });
  */
 export const defineMeter = <E = RegisteredEnv, const F extends string = string>(
-  meter: MeterModule<E, F>
+  meter: MeterModule<E, F>,
 ): MeterModule<E, F> => {
   refuseUnknownFields('meter.ts', meter, METER_FIELDS);
   if (typeof meter.send !== 'function') {
     throw new TypeError(
-      'meter.ts: send forwards usage to the billing provider: a function that calls it with fetch.'
+      'meter.ts: send forwards usage to the billing provider: a function that calls it with fetch.',
     );
   }
   for (const field of ['onEvent', 'check'] as const) {
@@ -69,10 +71,11 @@ export const defineMeter = <E = RegisteredEnv, const F extends string = string>(
   }
   if (
     meter.features !== undefined &&
-    (!Array.isArray(meter.features) || !meter.features.every((feature) => FEATURE.test(feature)))
+    (!Array.isArray(meter.features) ||
+      !elementsOf(meter.features).every((feature) => typeof feature === 'string' && FEATURE.test(feature)))
   ) {
     throw new TypeError(
-      'meter.ts: features are names of a letter, then letters, digits, _, -, . or :, up to 64 characters.'
+      'meter.ts: features are names of a letter, then letters, digits, _, -, . or :, up to 64 characters.',
     );
   }
   if (

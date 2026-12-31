@@ -1,7 +1,7 @@
 /**
  * The standard documents a client reads to find out how to reach a service: the web app's OAuth Client ID
- * Metadata Document and the MCP Server Card. Each is public, cacheable, built from configuration and the origin the
- * request reached, and can be turned off.
+ * Metadata Document and the MCP Server Card. Each is public, cacheable, built from configuration and the
+ * origin the request reached, and can be turned off.
  */
 import { describe, expect, it, vi } from 'bun:test';
 
@@ -45,7 +45,7 @@ const application = (icon?: string, requestOrigin = false) => {
       http: { method: 'GET', path: '/v1/notes/count' },
       mcp: { name: 'count_notes', idempotent: true },
     },
-    async () => ok({ count: 3 })
+    async () => ok({ count: 3 }),
   );
   const withAuditNotes = registerOperation(
     withCountNotes,
@@ -59,7 +59,7 @@ const application = (icon?: string, requestOrigin = false) => {
       output: Count,
       http: { method: 'GET', path: '/v1/notes/audit' },
     },
-    async () => ok({ count: 0 })
+    async () => ok({ count: 0 }),
   );
   return withAuditNotes.build();
 };
@@ -90,7 +90,7 @@ describe('the MCP Server Card', () => {
     const dispatch = handler();
     const first = await dispatch(requestTo('/mcp/server-card'), {});
     const etag = first.headers.get('etag');
-    expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
+    expect(etag).toMatch(/^"[0-9a-f]{32}"$/v);
     expect(first.headers.get('cache-control')).toBe('public, max-age=3600');
     expect(first.headers.get('access-control-expose-headers')).toBe('ETag');
     const statusFor = async (held: string) =>
@@ -114,7 +114,9 @@ describe('the MCP Server Card', () => {
     const again = await dispatch(requestTo('/mcp/server-card'), {});
     expect(again.status).toBe(200);
     expect(
-      digest.mock.calls.filter(([, data]) => new TextDecoder().decode(data as Uint8Array).includes('remotes'))
+      digest.mock.calls.filter(([, data]) =>
+        new TextDecoder().decode(data as Uint8Array).includes('remotes'),
+      ),
     ).toEqual([]);
     digest.mockRestore();
   });
@@ -171,7 +173,7 @@ describe("the web app's Client ID Metadata Document", () => {
     [['/callback#x']],
     [['/callback?next=/']],
   ])('refuses redirect paths %j', (redirectPaths) => {
-    expect(() => handler({ oauthClient: { redirectPaths } })).toThrow(/redirectPaths/);
+    expect(() => handler({ oauthClient: { redirectPaths } })).toThrow(/redirectPaths/v);
   });
 
   it('names each redirect path at a loopback origin for local development', async () => {
@@ -200,8 +202,8 @@ describe('the application icon', () => {
   it.each(['//cdn.example.test/icon.svg', 'http://notes.example.test/icon.svg', 'icon.svg', '/icon.svg#x'])(
     'refuses %s',
     (icon) => {
-      expect(() => application(icon)).toThrow(/icon/);
-    }
+      expect(() => application(icon)).toThrow(/icon/v);
+    },
   );
 });
 
@@ -211,18 +213,17 @@ describe('protected-resource metadata', () => {
   const described = async (
     path: string,
     authorizationServer?: string,
-    basePath: string | undefined = '/api'
+    basePath: string | undefined = '/api',
   ) => {
     const dispatch = createHttpHandler(
       { ...application(), ...(authorizationServer ? { mcp: { authorizationServer } } : {}) },
-      { basePath, transports: [mcp({ scope: false })] }
+      { basePath, transports: [mcp({ scope: false })] },
     );
     return await (await dispatch(requestTo(path), {})).json();
   };
 
   it('asks an MCP client for the permissions of the tools alone, and a client of the API for those of its routes', async () => {
     for (const path of [METADATA, `${METADATA}/mcp`]) {
-      // oxlint-disable-next-line no-await-in-loop -- one document after the other.
       expect(await described(path)).toMatchObject({
         resource: `${ORIGIN}/mcp`,
         authorization_servers: [ISSUER],
@@ -238,7 +239,6 @@ describe('protected-resource metadata', () => {
 
   it('sends an MCP client to sign in where the application says, and a client of the API to the issuer', async () => {
     for (const path of [METADATA, `${METADATA}/mcp`]) {
-      // oxlint-disable-next-line no-await-in-loop -- one document after the other.
       expect(await described(path, SIGN_IN)).toMatchObject({
         resource: `${ORIGIN}/mcp`,
         authorization_servers: [SIGN_IN],
@@ -253,7 +253,7 @@ describe('the 401 challenge', () => {
     const response = await handler()(requestTo('/api/v1/notes/count'), {});
     expect(response.status).toBe(401);
     expect(response.headers.get('www-authenticate')).toBe(
-      `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api", scope="${NOTES_READ}"`
+      `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api", scope="${NOTES_READ}"`,
     );
   });
 });

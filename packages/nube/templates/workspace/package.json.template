@@ -8,12 +8,12 @@
   ],
   "type": "module",
   "scripts": {
-    "prepare": "vp config --no-agent",
-    "dev": "vp dev",
     "check": "bun fmt --check && bun lint",
+    "deploy:check": "vp run -r deploy:check",
+    "dev": "vp dev",
     "fix": "bun lint --fix && bun fmt",
+    "prepare": "vp config --no-agent",
     "test": "bun run --workspaces --if-present test",
-    "verify": "bun fmt --check . \"!apps/*/**\" && bun lint . \"!apps/*/**\" && vp run --filter \"!./\" --no-bail --log grouped verify",
-    "deploy:check": "vp run -r deploy:check"
+    "verify": "bun fmt --check . \"!apps/*/**\" && bun lint . \"!apps/*/**\" && vp run --filter \"!./\" --no-bail --log grouped verify"
   }
 }

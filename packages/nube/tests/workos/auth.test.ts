@@ -1,12 +1,14 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 /**
- * `workosAuth`, through the admission every request takes: tokens really signed, against a stand-in for WorkOS that
- * answers in the shapes of its API. Each refusal changes one thing of a caller that is otherwise admitted.
+ * `workosAuth`, through the admission every request takes: tokens really signed, against a stand-in for
+ * WorkOS that answers in the shapes of its API. Each refusal changes one thing of a caller that is otherwise
+ * admitted.
  */
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
 import { createTokenAuthorization, refusalReason } from '../../src/core/identity/admission';
+import { nowMs } from '../../src/core/internal/clock';
 import { pageOf } from '../../src/testing/workos';
 import { workosAuth } from '../../src/workos';
 import type { WorkosAuthSettings } from '../../src/workos';
@@ -99,7 +101,9 @@ let workos: ReturnType<typeof initial>;
 let asked: { path: string; form?: Record<string, string> }[];
 
 const claimsOf = (token: string): Record<string, unknown> =>
-  JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString());
+  JSON.parse(
+    new TextDecoder().decode(Uint8Array.fromBase64(token.split('.')[1] ?? '', { alphabet: 'base64url' })),
+  );
 
 /** The answer of the stand-in to one question of WorkOS's API. */
 const answerAt = ({ pathname: path, searchParams: query }: URL, sent: string): unknown => {
@@ -138,7 +142,7 @@ const introspection = (form: Record<string, string>): Response => {
   // An application with a secret answers for itself alone, as WorkOS documents.
   const isOwn = client === form.client_id || client !== 'client_CHAT';
   return Response.json(
-    isOwn ? { iss, sub, org_id: organization, client_id: client, ...workos.consent } : { active: false }
+    isOwn ? { iss, sub, org_id: organization, client_id: client, ...workos.consent } : { active: false },
   );
 };
 
@@ -207,7 +211,10 @@ interface Arrival {
   auth?: ReturnType<typeof workosAuth<typeof env>>;
 }
 
-/** What a request with this bearer is admitted as, or how the log says that it was refused: `UNAUTHORIZED (aud)`. */
+/**
+ * What a request with this bearer is admitted as, or how the log says that it was refused: `UNAUTHORIZED
+ * (aud)`.
+ */
 const admission = async (
   bearer: string,
   {
@@ -216,7 +223,7 @@ const admission = async (
     stated = { ...settings, ...changes },
     scope = false,
     auth = workosAuth<typeof env>(() => stated),
-  }: Arrival = {}
+  }: Arrival = {},
 ) => {
   const authorize = createTokenAuthorization({ issuer: AUTHKIT, ...auth }, undefined, {
     basePath: '/api',
@@ -228,7 +235,7 @@ const admission = async (
   const outcome = await authorize(
     request,
     { scope },
-    { env, request, surface, applicationScopes: [NOTES_READ, NOTES_WRITE] }
+    { env, request, surface, applicationScopes: [NOTES_READ, NOTES_WRITE] },
   );
   if (outcome.ok) {
     return outcome.value;
@@ -239,10 +246,10 @@ const admission = async (
 
 /** A token WorkOS signed with these claims; `undefined` leaves one out. */
 const signed = async (claims: Record<string, unknown>, key = signer.privateKey) => {
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.floor(nowMs() / 1000);
   const stated = { iat: now, exp: now + HOUR, ...claims };
   return await new SignJWT(
-    Object.fromEntries(Object.entries(stated).filter(([, claim]) => claim !== undefined))
+    Object.fromEntries(Object.entries(stated).filter(([, claim]) => claim !== undefined)),
   )
     .setProtectedHeader({ alg: 'RS256', kid: 'key-1' })
     .sign(key);
@@ -306,7 +313,7 @@ describe('people', () => {
     const demoted = await signed({ ...session, role: 'owner', roles: ['owner', 'editor'] });
     const bearers = [demoted, await signed({ ...consent, aud: API }), 'sk_ana'];
     expect(await Promise.all(bearers.map(rolesOf))).toEqual(
-      bearers.map(() => ({ role: 'member', roles: ['member'] }))
+      bearers.map(() => ({ role: 'member', roles: ['member'] })),
     );
     workos.membership.roles = [{ slug: 'member' }, { slug: 'auditor' }];
     workos.assignments = [
@@ -329,7 +336,7 @@ describe('people', () => {
       scopes: [NOTES_READ],
     });
     expect(
-      await admission(await signed({ ...consent, aud: API, scope: NOTES_READ }), { scope: NOTES_WRITE })
+      await admission(await signed({ ...consent, aud: API, scope: NOTES_READ }), { scope: NOTES_WRITE }),
     ).toBe('FORBIDDEN (scope)');
   });
 
@@ -343,13 +350,11 @@ describe('people', () => {
     const [application] = Object.values(workos.applications);
     workos.applications = { client_ROBOT: { ...application, scopes: ['integrations:*'] } };
     workos.keys = Object.fromEntries(
-      Object.entries(workos.keys).map(([key, held]) => [key, { ...held, permissions: ['integrations:*'] }])
+      Object.entries(workos.keys).map(([key, held]) => [key, { ...held, permissions: ['integrations:*'] }]),
     );
     const robot = await signed({ ...machine, scope: 'integrations:notes:notes:read' });
     for (const bearer of ['sk_org', 'sk_ana', robot, await signed(machine)]) {
-      // oxlint-disable-next-line no-await-in-loop -- one caller at a time, so a failure says whose it is
       expect(await admission(bearer, { scope: NOTES_READ })).toBe('FORBIDDEN (scope)');
-      // oxlint-disable-next-line no-await-in-loop -- as above
       expect(await admission(bearer, { scope: NOTES_READ, changes })).toMatchObject({
         scopes: expect.any(Array),
       });
@@ -359,11 +364,10 @@ describe('people', () => {
 
   it('admits a session whose JWT template adds an audience, when it is this API or its application', async () => {
     for (const aud of [API, 'client_APP', ['https://other.example.test/api', API]]) {
-      // oxlint-disable-next-line no-await-in-loop -- one audience at a time, so a failure says which
       expect(await admission(await signed({ ...session, aud }))).toMatchObject({ actorId: 'user_ANA' });
     }
     expect(await admission(await signed({ ...session, aud: MCP }), { surface: 'mcp' })).toBe(
-      'UNAUTHORIZED (aud)'
+      'UNAUTHORIZED (aud)',
     );
   });
 
@@ -425,7 +429,7 @@ describe('people', () => {
     const admitted = async () => {
       asked = [];
       const caller = await admission('sk_eva', { auth });
-      const asks = asked.flatMap(({ path }) => /memberships\/(om_\w+)\/role/.exec(path)?.[1] ?? []);
+      const asks = asked.flatMap(({ path }) => /memberships\/(om_\w+)\/role/v.exec(path)?.[1] ?? []);
       return { scopes: typeof caller === 'object' ? caller.scopes : caller, asks };
     };
     memberIs('om_EVA', 'editor');
@@ -466,7 +470,7 @@ describe('people', () => {
     ['no sign-in', 'sid', { sid: undefined }],
     ['no time of sign-in', 'auth_time', { auth_time: undefined }],
     ['no time of issue', 'iat', { iat: undefined }],
-    ['a time that has not come', 'iat', { iat: Math.floor(Date.now() / 1000) + HOUR }],
+    ['a time that has not come', 'iat', { iat: Math.floor(nowMs() / 1000) + HOUR }],
     ['permissions that are no list', 'permissions', { permissions: NOTES_READ }],
     ['no organization', 'org_id', { org_id: undefined }],
     ['an organization that is no id', 'org_id', { org_id: 'org_ACME/../org_B' }],
@@ -501,7 +505,7 @@ describe('people', () => {
       const token = await signed({ ...consent, ...change });
       expect(await admission(token, { surface: 'mcp' })).toBe(`UNAUTHORIZED (${reason})`);
       expect(asked).toEqual([]);
-    }
+    },
   );
 
   it.each<[string, Record<string, unknown>]>([
@@ -519,7 +523,7 @@ describe('people', () => {
 
   it('refuses a token nobody published the key of, without asking WorkOS', async () => {
     const forged = [session, consent, machine].map(
-      async (claims) => await admission(await signed(claims, stranger.privateKey), { surface: 'http' })
+      async (claims) => await admission(await signed(claims, stranger.privateKey), { surface: 'http' }),
     );
     expect(new Set(await Promise.all(forged))).toEqual(new Set(['UNAUTHORIZED (signature)']));
     expect(asked).toEqual([]);
@@ -533,7 +537,6 @@ describe('people', () => {
     ]) {
       workos = initial();
       Object.assign(workos.membership, change);
-      // oxlint-disable-next-line no-await-in-loop -- each one changes what the stand-in holds.
       expect(await admission(await signed(session))).toBe('UNAUTHORIZED (membership)');
     }
   });
@@ -547,7 +550,7 @@ describe('people', () => {
     expect(await admission(await signed({ ...forApi, client_id: 'client_CHAT' }), { changes })).toMatchObject(
       {
         clientId: 'client_CHAT',
-      }
+      },
     );
     const closed = { connect: { ...connect, clients: [] } } as Partial<WorkosAuthSettings>;
     expect(await admission(await signed(forApi), { changes: closed })).toBe('UNAUTHORIZED (client_id)');
@@ -574,7 +577,7 @@ describe('people', () => {
       actorId: 'user_ANA',
     });
     expect(await admission(token, { changes: at('http://keys.example.test/jwks') })).toBe(
-      'UPSTREAM_UNAVAILABLE'
+      'UPSTREAM_UNAVAILABLE',
     );
   });
 
@@ -732,7 +735,7 @@ describe('what WorkOS does not answer', () => {
       Object.assign(workos, { times: 1, status: 429 });
       await admission(bearer, { surface });
       expect(asked.filter(({ path }) => path.includes(down))).toHaveLength(1);
-    }
+    },
   );
 
   it.each(['memberships', 'roles', 'role_assignments', 'validations'])(
@@ -740,7 +743,7 @@ describe('what WorkOS does not answer', () => {
     async (down) => {
       Object.assign(workos, { down, status: 404 });
       expect(await admission('sk_ana')).toBe('UPSTREAM_UNAVAILABLE');
-    }
+    },
   );
 
   it('decides nothing with an answer that is malformed', async () => {
@@ -751,7 +754,7 @@ describe('what WorkOS does not answer', () => {
     Object.assign(workos.keys.sk_org ?? {}, { permissions: [NOTES_READ, 7] });
     const bearers = [await signed(session), await signed(machine), 'sk_org'];
     expect(await Promise.all(bearers.map((bearer) => admission(bearer)))).toEqual(
-      bearers.map(() => 'UPSTREAM_UNAVAILABLE')
+      bearers.map(() => 'UPSTREAM_UNAVAILABLE'),
     );
   });
 
@@ -767,7 +770,6 @@ describe('what WorkOS does not answer', () => {
   it('refuses a key only when its validation says there is none', async () => {
     for (const validation of [{}, { error: 'try later' }, { api_key: 'sk_org' }, { api_key: {} }]) {
       workos.validation = validation;
-      // oxlint-disable-next-line no-await-in-loop -- each one changes what the stand-in answers.
       expect(await admission('sk_org')).toBe('UPSTREAM_UNAVAILABLE');
     }
     workos.validation = { api_key: null };
@@ -817,7 +819,6 @@ describe('what WorkOS does not answer', () => {
     ];
     const token = await signed(session);
     for (const [changes, said] of wrong) {
-      // oxlint-disable-next-line no-await-in-loop -- the log is read after each one.
       expect(await admission(token, { changes })).toBe('UPSTREAM_UNAVAILABLE');
       expect(String(vi.mocked(console.error).mock.lastCall?.[0])).toBe(`ProjectError: workosAuth: ${said}`);
     }
@@ -836,7 +837,7 @@ it('takes the settings it declares and no other, for the compiler and for a call
     expected: undefined,
   };
   const chosen = workosAuth((own: typeof env) =>
-    own.NAME === 'notes' ? { apiKey, sessions, connect } : { apiKey, scopeGroups: ['integrations:notes'] }
+    own.NAME === 'notes' ? { apiKey, sessions, connect } : { apiKey, scopeGroups: ['integrations:notes'] },
   );
   expect(await chosen.apiKey('sk_org', context)).toMatchObject({ actorId: 'org_ACME' });
   const misspelled = [
@@ -868,11 +869,11 @@ it('keeps an answer only for as long as the project says a revocation may wait',
   workos.membership.status = 'inactive';
   expect(await accessToken(token, context)).toMatchObject({ actorId: 'user_ANA' });
   expect(asked).toHaveLength(3);
-  vi.useFakeTimers({ now: Date.now() + 1001 });
+  vi.useFakeTimers({ now: nowMs() + 1001 });
   try {
     expect(await accessToken(token, context)).toEqual({ refused: 'membership' });
     // What is kept is what WorkOS answered, never that the token was good: it still expires.
-    vi.setSystemTime(Date.now() + HOUR * 1000);
+    vi.setSystemTime(nowMs() + HOUR * 1000);
     expect(await accessToken(token, context)).toEqual({ refused: 'exp' });
   } finally {
     vi.useRealTimers();
@@ -880,7 +881,7 @@ it('keeps an answer only for as long as the project says a revocation may wait',
 });
 
 it('never keeps an answer past the expiry of its key', async () => {
-  vi.useFakeTimers({ now: new Date('2026-12-22T12:00:00.000Z') });
+  vi.useFakeTimers({ now: Temporal.Instant.from('2026-12-22T12:00:00Z').epochMilliseconds });
   try {
     Object.assign(workos.keys.sk_org ?? {}, { expires_at: '2026-12-22T12:00:05.000Z' });
     const { apiKey } = workosAuth<typeof env>(() => ({ ...settings, cacheTtlMs: 300_000 }));

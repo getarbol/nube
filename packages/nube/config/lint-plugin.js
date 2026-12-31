@@ -1,6 +1,6 @@
 /**
- * The Worker, tenant and readability rules for Bun and existing Vite+ projects.
- * Each rule names a mistake that types cannot see and explains how to correct it.
+ * The Worker, tenant and readability rules for Bun and existing Vite+ projects. Each rule names a mistake
+ * that types cannot see and explains how to correct it.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -19,6 +19,7 @@ const GENERATED_DESCRIPTION = 'Write one sentence that tells ';
 
 /**
  * Every node below `node`, itself included. `parent` points back up, so it is never followed.
+ *
  * @yields {object} Each node, the outer one first.
  */
 const descendants = function* descendants(node) {
@@ -55,7 +56,7 @@ const namesOrganization = (node) =>
   [...descendants(node)].some(
     (part) =>
       (part.type === 'MemberExpression' && nameOf(part) === 'organizationId') ||
-      (part.type === 'Property' && nameOf(part.key) === 'organizationId')
+      (part.type === 'Property' && nameOf(part.key) === 'organizationId'),
   );
 
 /** What a handler asks and says of access, each one answered by a promise: the verbs of `AccessCheck`. */
@@ -71,8 +72,9 @@ const ACCESS_VERBS = new Set([
 ]);
 
 /**
- * Whether the place an expression is in reads a promise as if it were its answer, or drops it. Awaited, returned, kept in
- * a variable or handed to something else, such as `Promise.all`, it is somebody's to await.
+ * Whether the place an expression is in reads a promise as if it were its answer, or drops it. Awaited,
+ * returned, kept in a variable or handed to something else, such as `Promise.all`, it is somebody's to
+ * await.
  */
 const isUnawaited = (node) => {
   const { parent } = node;
@@ -133,7 +135,7 @@ const sourceFiles = (directory) => {
   const entries = readdirSync(directory, { withFileTypes: true, recursive: true });
   const files = entries
     .filter(
-      (entry) => entry.isFile() && /\.[cm]?[jt]s$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name)
+      (entry) => entry.isFile() && /\.[cm]?[jt]s$/v.test(entry.name) && !/\.(test|spec)\./v.test(entry.name),
     )
     .map((entry) => join(entry.parentPath, entry.name));
   return files;
@@ -143,9 +145,9 @@ const sourceFiles = (directory) => {
 const tablesByProject = new Map();
 
 /**
- * The tables of a project that hold an `organizationId` column: each `const notes = pgTable('notes',
- * { organizationId: … })` in `database/`. The preset's `settings.nube.tenantTables` replaces the
- * discovery, for tables declared elsewhere.
+ * The tables of a project that hold an `organizationId` column: each `const notes = pgTable('notes', {
+ * organizationId: … })` in `database/`. The preset's `settings.nube.tenantTables` replaces the discovery, for
+ * tables declared elsewhere.
  */
 const tenantTables = (context) => {
   const declared = context.settings.nube?.tenantTables;
@@ -196,8 +198,8 @@ const chainedCalls = (node) => {
 /**
  * The table a call queries and the predicate that filters it: `db.query.notes.findMany({ where })`, or
  * `db.select().from(notes).where(…)`, `db.update(notes).set(…).where(…)` and `db.delete(notes).where(…)`.
- * Only the fluent chain that owns the table counts: a sibling query cannot filter it. A join is left to
- * a person, since its predicate can filter through another table.
+ * Only the fluent chain that owns the table counts: a sibling query cannot filter it. A join is left to a
+ * person, since its predicate can filter through another table.
  */
 const query = (node) => {
   if (node.callee.type !== 'MemberExpression') {
@@ -223,7 +225,7 @@ const query = (node) => {
 /** Calls `onQuery` with each query of a tenant table in the file, and the predicate that filters it. */
 const tenantQueries = (context, onQuery) => {
   const tables = tenantTables(context);
-  if (!tables.size) {
+  if (tables.size === 0) {
     return {};
   }
   return {
@@ -252,7 +254,7 @@ const receivesErrors = (handler) => {
     context?.type === 'ObjectPattern' &&
     context.properties.some(
       (entry) =>
-        entry.type === 'Property' && nameOf(entry.key) === 'errors' && nameOf(entry.value) === 'errors'
+        entry.type === 'Property' && nameOf(entry.key) === 'errors' && nameOf(entry.value) === 'errors',
     );
   return receives;
 };
@@ -263,24 +265,30 @@ const GENERIC_WORDS = new Set(
     'data datum info item items thing things stuff object objects obj value values val',
     'result results res ret temp tmp misc foo bar baz arr str num fn cb',
     'helper helpers util utils utility utilities manager common shared',
-    'get set do process handle manage run execute perform load read check',
-  ].flatMap((line) => line.split(' '))
+    'get set do process handle manage run execute perform load read fetch check',
+  ].flatMap((line) => line.split(' ')),
 );
 /** Words that tell one value from another without saying what either is: `newItem` is as empty as `item`. */
 const QUALIFIERS = new Set(
-  'a an the my new old current other some first last next previous final raw'.split(' ')
+  'a an the my new old current other some first last next previous final raw'.split(' '),
 );
 
 /** The words of a camelCase, PascalCase, UPPER_SNAKE_CASE or kebab-case name, in lowercase and without digits. */
 const wordsOf = (name) =>
   name
-    .replaceAll(/([a-z0-9])([A-Z])|([A-Z])([A-Z][a-z])/g, '$1$3 $2$4')
+    .replaceAll(/([a-z0-9])([A-Z])|([A-Z])([A-Z][a-z])/gv, '$1$3 $2$4')
     .toLowerCase()
-    .split(/[^a-z]+/)
+    .split(/[^a-z]+/v)
     .filter(Boolean);
 
-/** Whether a name is made only of words that fit anything, such as `data`, `processData` or `newItem`. */
+/**
+ * Whether a name is made only of words that fit anything, such as `data`, `processData` or `newItem`. `fetch`
+ * alone is the platform's own function, or what stands in for it.
+ */
 const isGeneric = (name) => {
+  if (name === 'fetch') {
+    return false;
+  }
   const said = wordsOf(name).filter((word) => !QUALIFIERS.has(word));
   return said.length > 0 && said.every((word) => GENERIC_WORDS.has(word));
 };
@@ -306,9 +314,9 @@ const saysNothing = (type, node) => {
 };
 
 /**
- * Whether a generic name is the honest one: a parameter typed `unknown` or `T`, one of a pair such as
- * `[key, value]`, a field under the name another object gives it, `const { data } = useQuery()`, or part of a
- * type, whose names document a shape.
+ * Whether a generic name is the honest one: a parameter typed `unknown` or `T`, one of a pair such as `[key,
+ * value]`, a field under the name another object gives it, `const { data } = useQuery()`, or part of a type,
+ * whose names document a shape.
  */
 const isHonest = (identifier) => {
   const holder = identifier.parent?.type === 'AssignmentPattern' ? identifier.parent : identifier;
@@ -322,7 +330,10 @@ const isHonest = (identifier) => {
   return saysNothing(identifier.typeAnnotation?.typeAnnotation, identifier);
 };
 
-/** What a reader has to hold in mind while reading its body: each costs a point, and one more per level of nesting. */
+/**
+ * What a reader has to hold in mind while reading its body: each costs a point, and one more per level of
+ * nesting.
+ */
 const NESTING = new Set([
   'ConditionalExpression',
   'CatchClause',
@@ -334,7 +345,10 @@ const NESTING = new Set([
   'WhileStatement',
 ]);
 
-/** Whether a node opens a run of one logical operator: `a && b && c` reads as one condition, `a && b || c` as two. */
+/**
+ * Whether a node opens a run of one logical operator: `a && b && c` reads as one condition, `a && b || c` as
+ * two.
+ */
 const opensCondition = (node) =>
   node.type === 'LogicalExpression' && node.operator !== '??' && node.parent.operator !== node.operator;
 
@@ -346,10 +360,11 @@ const childrenOf = (node) =>
     .filter((child) => typeof child?.type === 'string');
 
 /**
- * What following a function costs, point by point, as Sonar's Cognitive Complexity counts it: a branch, a loop or
- * a `catch` costs one and one more for each level it is nested in, an `else` and each run of `&&` or `||` cost
- * one. `??` and `?.` cost nothing, and a function inside another is counted on its own.
- * @yields {{ node: object, points: number }} Each part that costs something.
+ * What following a function costs, point by point, as Sonar's Cognitive Complexity counts it: a branch, a
+ * loop or a `catch` costs one and one more for each level it is nested in, an `else` and each run of `&&` or
+ * `||` cost one. `??` and `?.` cost nothing, and a function inside another is counted on its own.
+ *
+ * @yields {{ node: object; points: number }} Each part that costs something.
  */
 const costsOf = function* costsOf(node, depth) {
   if (node.type.includes('Function')) {
@@ -377,9 +392,94 @@ const costsOf = function* costsOf(node, depth) {
   }
 };
 
-export default {
+/** A rule that refuses some forms of code wherever they are written, each with what to write instead. */
+const refusing = (description, forms) => ({
+  meta: {
+    type: 'suggestion',
+    docs: { description },
+    messages: Object.fromEntries(Object.entries(forms).map(([name, { message }]) => [name, message])),
+    schema: [],
+  },
+  create: (context) =>
+    Object.fromEntries(
+      Object.entries(forms).map(([messageId, { selector }]) => [
+        selector,
+        (node) => context.report({ node, messageId }),
+      ]),
+    ),
+});
+
+const plugin = {
   meta: { name: 'nube' },
   rules: {
+    'no-legacy-syntax': refusing('Disallow the forms that newer JavaScript and TypeScript replaced.', {
+      functionExpression: {
+        selector:
+          ':not(MethodDefinition, Property[method=true], Property[kind=/^[gs]et$/]) > FunctionExpression[generator=false]',
+        message: 'Write a const arrow, or a method when it reads `this`.',
+      },
+      prototype: {
+        selector: "MemberExpression[property.name='prototype']",
+        message:
+          'Write a class, or an object with its methods: nothing reads or changes a prototype by hand.',
+      },
+      promiseConstructor: {
+        selector: "NewExpression[callee.name='Promise']",
+        message: 'Write an async function, or `Promise.withResolvers()` for what an event answers.',
+      },
+      forIn: {
+        selector: 'ForInStatement',
+        message:
+          'Write `for (const [key, value] of Object.entries(held))`: `for in` reads inherited keys too.',
+      },
+      enum: {
+        selector: 'TSEnumDeclaration',
+        message: 'Write a union of literals, or an object `as const`.',
+      },
+      exportAssignment: {
+        selector: 'TSExportAssignment',
+        message: 'Write `export` or `export default`: every module is an ES module.',
+      },
+      accessibility: {
+        selector:
+          ':matches(MethodDefinition, PropertyDefinition, TSParameterProperty)[accessibility=/^(?:private|public)$/]',
+        message:
+          'Write `#name` for what is private, which holds at run time too, and nothing for what is public.',
+      },
+    }),
+    'no-legacy-api': refusing('Disallow what `Temporal` and `Uint8Array` replaced in Workers and in Bun.', {
+      date: {
+        selector:
+          ":matches(NewExpression, CallExpression)[callee.name='Date']:not([arguments.0.property.name='epochMilliseconds'])",
+        message:
+          'Write `Temporal.Now.instant()`, `Temporal.PlainDate.from(day)` or another type of `Temporal`.',
+      },
+      dateMethod: {
+        selector: "MemberExpression[object.name='Date']",
+        message: 'Write `Temporal.Now.instant().epochMilliseconds`, or `Temporal.Instant.from(text)`.',
+      },
+      buffer: {
+        selector: "MemberExpression[object.name='Buffer']",
+        message:
+          'Write `Uint8Array`: it has `toBase64()` and `toHex()`, and `Uint8Array.fromBase64(text)` and `Uint8Array.fromHex(text)`.',
+      },
+      encodeBase64: {
+        selector: "CallExpression[callee.name='btoa']",
+        message: 'Write `new TextEncoder().encode(text).toBase64()`, which takes any character.',
+      },
+      decodeBase64: {
+        selector: "CallExpression[callee.name='atob']",
+        message:
+          "Write `Uint8Array.fromBase64(text)`, with `{ alphabet: 'base64url' }` for what a URL carries.",
+      },
+    }),
+    'no-unknown-cast': refusing('Disallow a type forced through `unknown`.', {
+      unknownCast: {
+        selector: 'TSAsExpression > TSAsExpression > TSUnknownKeyword',
+        message:
+          '`as unknown as` hides a type that does not match. Correct the type, or check the value with a schema.',
+      },
+    }),
     'cognitive-complexity': {
       meta: {
         type: 'suggestion',
@@ -483,7 +583,7 @@ export default {
       create(context) {
         return {
           ":matches(ExpressionStatement, ReturnStatement) > CallExpression[callee.object.name='errors'][callee.property.name=/^[A-Z][A-Z0-9_]*$/]"(
-            node
+            node,
           ) {
             if (receivesErrors(enclosingFunction(node))) {
               context.report({ node, messageId: 'throwError' });
@@ -581,3 +681,5 @@ export default {
     },
   },
 };
+
+export default plugin;

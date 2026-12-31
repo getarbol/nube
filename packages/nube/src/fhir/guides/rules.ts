@@ -30,7 +30,10 @@ export interface ElementRule {
   readonly slices?: Readonly<Record<string, ElementRule>>;
   /** Whether the list takes no other kind. */
   readonly closed?: true;
-  /** Whether it changes what the rest means, as HL7 says of `clinicalStatus` or `doNotPerform`: without it, a resource says another thing. */
+  /**
+   * Whether it changes what the rest means, as HL7 says of `clinicalStatus` or `doNotPerform`: without it, a
+   * resource says another thing.
+   */
   readonly modifies?: true;
 }
 
@@ -71,7 +74,10 @@ export type Fields = Readonly<Record<string, unknown>>;
 /** A field, or a kind of value of a list, and its rule. */
 export type Named = readonly [name: string, rule: ElementRule];
 
-/** The fields that say how a guide words a thing, and nothing of the patient: the guide's own words take their place. */
+/**
+ * The fields that say how a guide words a thing, and nothing of the patient: the guide's own words take their
+ * place.
+ */
 export const WORDING: ReadonlySet<string> = new Set(['id', 'display', 'title']);
 
 /** Whether a value is an object with fields. */

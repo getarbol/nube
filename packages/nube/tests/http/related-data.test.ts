@@ -1,4 +1,7 @@
-/** What a caller asks an answer to bring: related objects by their scope, ranges in the query, and pages that say their url. */
+/**
+ * What a caller asks an answer to bring: related objects by their scope, ranges in the query, and pages that
+ * say their url.
+ */
 import { describe, expect, expectTypeOf, it } from 'bun:test';
 
 import {
@@ -35,11 +38,11 @@ const NoteId = defineId('note');
 const AuthorId = defineId('author');
 const Author = t.Object(
   { id: AuthorId.schema, object: AuthorId.object, fullName: t.String() },
-  { $id: 'Author' }
+  { $id: 'Author' },
 );
 const Note = t.Object(
   { id: NoteId.schema, object: NoteId.object, author: Expandable(AuthorId, Author), createdAt: Timestamp },
-  { $id: 'Note' }
+  { $id: 'Note' },
 );
 type Note = Static<typeof Note>;
 
@@ -67,7 +70,7 @@ const routes = {
     handler: ({ input }) =>
       noteOf(
         notes.find(({ id }) => id === input.noteId) ?? (notes[0] as (typeof notes)[number]),
-        input.expand.includes('author')
+        input.expand.includes('author'),
       ),
   }),
   list: defineHandler({
@@ -87,7 +90,7 @@ const routes = {
       const whole = input.expand.includes('data.author');
       return sliceList(
         found.map((note) => noteOf(note, whole)),
-        input
+        input,
       );
     },
   }),
@@ -99,7 +102,7 @@ const routes = {
     mcp: 'search_notes',
     input: SearchQuery(
       { text: SearchText, createdAt: Moment },
-      { expand: Expand({ totalCount: false, 'data.author': AUTHORS_READ }) }
+      { expand: Expand({ totalCount: false, 'data.author': AUTHORS_READ }) },
     ),
     output: SearchResult(Note),
     handler: ({ input }) => {
@@ -125,7 +128,7 @@ const app = base
   .mount(
     bindRoute(base, routes.get, { method: 'GET', path: '/v1/notes/{noteId}', name: 'getNote' }),
     bindRoute(base, routes.list, { method: 'GET', path: '/v1/notes', name: 'listNotes' }),
-    bindRoute(base, routes.search, { method: 'GET', path: '/v1/notes/search', name: 'searchNotes' })
+    bindRoute(base, routes.search, { method: 'GET', path: '/v1/notes/search', name: 'searchNotes' }),
   )
   .build();
 /** A caller with these scopes. */
@@ -138,11 +141,11 @@ const callerWith = (scope: string) => {
   const headers = { authorization: 'Bearer token' };
   return (path: string, init: RequestInit = {}) =>
     dispatch(
-      new Request(new URL(path.replace(/^(?=\/(?!mcp|api))/u, '/api/v1'), 'https://notebook.example.test'), {
+      new Request(new URL(path.replace(/^(?=\/(?!mcp|api))/v, '/api/v1'), 'https://notebook.example.test'), {
         ...init,
         headers: { ...headers, ...init.headers },
       }),
-      {}
+      {},
     );
 };
 const reader = callerWith('notebook:notes:read');
@@ -164,7 +167,7 @@ describe('expand', () => {
     expect(refused.status).toBe(403);
     expect(await refused.json()).toMatchObject({ code: 'FORBIDDEN' });
     expect(refused.headers.get('www-authenticate')).toContain(
-      `error="insufficient_scope", scope="notebook:notes:read ${AUTHORS_READ}"`
+      `error="insufficient_scope", scope="notebook:notes:read ${AUTHORS_READ}"`,
     );
     expect((await reader('/notes/search?expand[]=totalCount')).status).toBe(200);
     expect((await reader('/notes/search?expand[]=totalCount&expand[]=data.author')).status).toBe(403);
@@ -202,7 +205,7 @@ describe('expand', () => {
       handler: () => noteOf(notes[0] as (typeof notes)[number], false),
     } as never);
     const mounted = base.mount(
-      bindRoute(base, route, { method: 'POST', path: '/v1/note', name: 'readNote' })
+      bindRoute(base, route, { method: 'POST', path: '/v1/note', name: 'readNote' }),
     );
     expect(() => mounted.build()).toThrow(message);
   });
@@ -300,7 +303,7 @@ it('says in OpenAPI how to write each parameter, and the scopes of what is expan
     Object.fromEntries(
       (document as unknown as { paths: Record<string, { get: { parameters: { name: string }[] } }> }).paths[
         path
-      ]?.get.parameters.map(({ name, ...parameter }) => [name, parameter]) ?? []
+      ]?.get.parameters.map(({ name, ...parameter }) => [name, parameter]) ?? [],
     );
   expect(parametersOf('/v1/notes')).toMatchObject({
     createdAt: {
@@ -379,7 +382,7 @@ describe('the web client', () => {
           sent.push(decodeURIComponent(search));
           return await caller(`${pathname.replace('/api/v1', '')}${search}`);
         },
-      }
+      },
     );
     return { api, sent };
   };
@@ -391,7 +394,7 @@ describe('the web client', () => {
     expect(page.data.map(({ id }) => id)).toEqual<unknown>([newest]);
     expect(sent).toEqual(['?createdAt[gt]=2026-01-01&limit=5']);
     await expect(list({ createdAt: Temporal.PlainDate.from('2026-01-01') })).rejects.toThrow(
-      'createdAt: a query or header value is text'
+      'createdAt: a query or header value is text',
     );
   });
 
@@ -408,7 +411,7 @@ describe('the web client', () => {
     expect(sent).toEqual(['?limit=1&expand=data.author', '?limit=1']);
     const keys = (input: object) =>
       [list.queryOptions, list.infiniteQueryOptions, list.allQueryOptions].map(
-        (options) => options(input).queryKey
+        (options) => options(input).queryKey,
       );
     expect(keys({ expand: [false] })).toEqual(keys({}));
     expect(keys({ expand: [false, 'data.author'] })).toEqual(keys({ expand: ['data.author'] }));
@@ -416,7 +419,7 @@ describe('the web client', () => {
 
   it('asks each next page of a search with its nextPage', async () => {
     const { api } = reading();
-    const { infiniteQueryOptions } = (api.notes ?? {}).search as unknown as {
+    const { infiniteQueryOptions } = api.notes?.search as unknown as {
       infiniteQueryOptions: (input: object) => {
         queryFn: (context: object) => Promise<{ data: { id: string }[]; nextPage: string | null }>;
         getNextPageParam: (page: unknown) => string | undefined;

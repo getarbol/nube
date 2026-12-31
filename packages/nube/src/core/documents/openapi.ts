@@ -1,6 +1,6 @@
 /**
- * An application's OpenAPI 3.1 document. Everything has a name, so a generated client reads
- * `createNote(body: CreateNoteBody): Note`. `x-requires` and `x-access` carry what OpenAPI cannot say.
+ * An application's OpenAPI 3.1 document. Everything has a name, so a generated client reads `createNote(body:
+ * CreateNoteBody): Note`. `x-requires` and `x-access` carry what OpenAPI cannot say.
  */
 import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
@@ -73,7 +73,7 @@ const bodyWithoutPathParameters = (input: SchemaKeywords, names: ReadonlySet<str
   }
   const { $id: _id, minProperties, maxProperties, ...parameters } = input;
   const properties = Object.fromEntries(
-    Object.entries(input.properties ?? {}).filter(([name]) => !names.has(name))
+    Object.entries(input.properties ?? {}).filter(([name]) => !names.has(name)),
   );
   const required = (input.required ?? []).filter((name) => !names.has(name));
   return {
@@ -91,7 +91,7 @@ const bodyWithoutPathParameters = (input: SchemaKeywords, names: ReadonlySet<str
 const jsonBody = (op: OperationShape, http: HttpBinding): SchemaKeywords => {
   const input: SchemaKeywords = wireInput(op.input);
   const pathNames = new Set(operationPathParameters(http.path));
-  return pathNames.size ? bodyWithoutPathParameters(input, pathNames) : input;
+  return pathNames.size > 0 ? bodyWithoutPathParameters(input, pathNames) : input;
 };
 
 /** Whether a request carries a body: a `GET` never does, nor a `DELETE`. */
@@ -111,15 +111,15 @@ interface OpenApiDocument {
 }
 
 /**
- * The document at `/openapi.json`: every route that says `openapi: true`, one tag for each group. A schema with an
- * `$id` is a component of that name, and an `$id` the document needs for itself throws a TypeError.
+ * The document at `/openapi.json`: every route that says `openapi: true`, one tag for each group. A schema
+ * with an `$id` is a component of that name, and an `$id` the document needs for itself throws a TypeError.
  */
 export const createOpenApi = <E, C, O extends Record<string, OperationShape>>(
-  manifest: AppManifest<E, C, O>
+  manifest: AppManifest<E, C, O>,
 ): Record<string, unknown> => {
   const document = bundledDocument(openApiDocument(manifest), manifest);
   // A JSON round trip, last: before the schemas are bundled it would write each named one in every place that uses it.
-  // oxlint-disable-next-line unicorn/prefer-structured-clone
+  // eslint-disable-next-line unicorn/prefer-structured-clone
   return JSON.parse(JSON.stringify(document)) as Record<string, unknown>;
 };
 
@@ -129,14 +129,14 @@ export const createOpenApi = <E, C, O extends Record<string, OperationShape>>(
  */
 const bundledDocument = <E, C, O extends Record<string, OperationShape>>(
   document: OpenApiDocument,
-  manifest: AppManifest<E, C, O>
+  manifest: AppManifest<E, C, O>,
 ): Record<string, unknown> => {
   const own = Object.entries(document.components.schemas);
   const sources = [document.paths, ...own.map(([, schema]) => schema)];
   checkComponentNames(
     own.map(([name]) => name),
     schemaIds(sources),
-    Object.keys(manifest.operations)
+    Object.keys(manifest.operations),
   );
   const bundled = bundleSchemas(sources);
   const [paths, ...schemas] = bundled.values;
@@ -146,7 +146,7 @@ const bundledDocument = <E, C, O extends Record<string, OperationShape>>(
   };
   // In name order, so that the document's text changes only where its schemas do.
   const sortedSchemas = Object.fromEntries(
-    Object.entries(named).toSorted(([a], [b]) => (a < b ? -1 : Number(a > b)))
+    Object.entries(named).toSorted(([a], [b]) => (a < b ? -1 : Number(a > b))),
   );
   return {
     ...document,
@@ -162,23 +162,23 @@ const bundledDocument = <E, C, O extends Record<string, OperationShape>>(
 const checkComponentNames = (
   own: readonly string[],
   ids: ReadonlySet<string>,
-  operations: readonly string[]
+  operations: readonly string[],
 ) => {
   const taken = new Set(own);
   for (const id of ids) {
     refuse(
       taken.has(id),
-      `The schema $id "${id}" is the name of a component the OpenAPI document writes for its bodies, answers or failures; rename the schema.`
+      `The schema $id "${id}" is the name of a component the OpenAPI document writes for its bodies, answers or failures; rename the schema.`,
     );
   }
   const generated = new Map(
-    operations.flatMap((operation) => generatedNames(operation).map((name) => [name, operation]))
+    operations.flatMap((operation) => generatedNames(operation).map((name) => [name, operation])),
   );
   for (const name of [...own, ...ids]) {
     const operation = generated.get(name);
     refuse(
       operation,
-      `The OpenAPI component ${name} takes the name a generated client gives operation "${operation}"'s own types; rename the schema or the operation.`
+      `The OpenAPI component ${name} takes the name a generated client gives operation "${operation}"'s own types; rename the schema or the operation.`,
     );
   }
 };
@@ -187,7 +187,7 @@ const checkComponentNames = (
 const operationObject = (
   { name, op, http }: { name: string; op: OperationShape; http: HttpBinding },
   definitions: Readonly<Record<string, ErrorDefinition>>,
-  parts: SharedParts
+  parts: SharedParts,
 ): Record<string, unknown> => {
   const request = requestContract(name, op, http, parts.components);
   const failures = failureResponses(op, definitions, parts);
@@ -211,7 +211,7 @@ const operationObject = (
 
 /** The document `createOpenApi` builds, before its `$id`-named schemas are bundled. */
 const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
-  manifest: AppManifest<E, C, O>
+  manifest: AppManifest<E, C, O>,
 ): OpenApiDocument => {
   // Each public operation that declares a route, at that route, in its group.
   const entries = Object.entries(manifest.operations).flatMap(([name, op]) => {
@@ -223,8 +223,8 @@ const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
   });
   const scopes = Object.fromEntries(
     entries.flatMap(({ op }) =>
-      [...operationScopes(op), ...occasionalScopes(op)].map((scope) => [scope, scopeDescription(scope)])
-    )
+      [...operationScopes(op), ...occasionalScopes(op)].map((scope) => [scope, scopeDescription(scope)]),
+    ),
   );
   const components = new ComponentSchemas();
   const responses: Record<string, FailureResponse> = {};
@@ -234,11 +234,11 @@ const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
     components,
     responses,
   };
-  const headers = new Set<keyof typeof HEADERS>(entries.length ? ['RequestId'] : []);
+  const headers = new Set<keyof typeof HEADERS>(entries.length > 0 ? ['RequestId'] : []);
   const groups: string[] = [];
   const paths: Record<string, Record<string, unknown>> = {};
   const mayAskToWait = Object.values(manifest.errors.definitions).some(
-    ({ retryAfter, status }) => retryAfter || status === 429
+    ({ retryAfter, status }) => (retryAfter ?? 0) > 0 || status === 429,
   );
   for (const { name, op, http, group } of entries) {
     if (!groups.includes(group)) {
@@ -256,7 +256,7 @@ const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
   const undescribed = Object.keys(manifest.groups ?? {}).find((group) => !groups.includes(group));
   refuse(
     undescribed !== undefined,
-    `groups describes "${undescribed}", which no public route has as its group; the groups are ${groups.join(', ') || 'none'}.`
+    `groups describes "${undescribed}", which no public route has as its group; the groups are ${groups.join(', ') || 'none'}.`,
   );
   return {
     openapi: '3.1.0',
@@ -273,12 +273,12 @@ const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
     }),
     paths,
     components: {
-      ...(Object.keys(responses).length ? { responses } : {}),
+      ...(Object.keys(responses).length > 0 ? { responses } : {}),
       schemas: components.schemas,
-      ...(headers.size
+      ...(headers.size > 0
         ? { headers: Object.fromEntries([...headers].map((name) => [name, HEADERS[name]])) }
         : {}),
-      ...(entries.length ? { securitySchemes: securitySchemes(scopes, manifest.tokens) } : {}),
+      ...(entries.length > 0 ? { securitySchemes: securitySchemes(scopes, manifest.tokens) } : {}),
     },
   };
 };
@@ -286,7 +286,7 @@ const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
 /** A scope as people read it: `notes:notes:read` reads notes, `notes:task-lists:write` writes task lists. */
 const scopeDescription = (scope: string): string => {
   const [namespace, resource, action, ...deeper] = scope.split(':');
-  if (namespace === undefined || resource === undefined || deeper.length) {
+  if (namespace === undefined || resource === undefined || deeper.length > 0) {
     return scope;
   }
   const words = resource.replaceAll('-', ' ');
@@ -315,8 +315,8 @@ const parameter = ({
   style?: object;
 }): object => {
   const words = name
-    .replaceAll(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replaceAll(/[_-]+/g, ' ')
+    .replaceAll(/([a-z0-9])([A-Z])/gv, '$1 $2')
+    .replaceAll(/[_\-]+/gv, ' ')
     .toLowerCase();
   const description = typeof schema.description === 'string' ? schema.description : `The ${words}.`;
   return { name, in: location, required, description, ...style, schema };
@@ -339,8 +339,9 @@ const listedTypes = ({
 };
 
 /**
- * An upload's body, of the media types its contract lists. The field that reads `Content-Type` stays a parameter too, which
- * OpenAPI has tools ignore: some generators do not, and their clients ask the caller for the type.
+ * An upload's body, of the media types its contract lists. The field that reads `Content-Type` stays a
+ * parameter too, which OpenAPI has tools ignore: some generators do not, and their clients ask the caller for
+ * the type.
  */
 const byteBody = (contentType: SchemaKeywords | undefined): object => {
   const types = (contentType && listedTypes(contentType)) ?? ['application/octet-stream'];
@@ -348,8 +349,8 @@ const byteBody = (contentType: SchemaKeywords | undefined): object => {
 };
 
 /**
- * How a client writes a field in the query string: a list as one comma-separated value, `tags=a,b`, the form that every
- * generator has, and a range as a key for each bound, `createdAt[gte]=2026-01-01`.
+ * How a client writes a field in the query string: a list as one comma-separated value, `tags=a,b`, the form
+ * that every generator has, and a range as a key for each bound, `createdAt[gte]=2026-01-01`.
  */
 const queryStyle = (schema: unknown): object => {
   const kind = queryKind(schema);
@@ -367,7 +368,7 @@ const requestContract = (
   name: string,
   op: OperationShape,
   http: HttpBinding,
-  components: ComponentSchemas
+  components: ComponentSchemas,
 ): object => {
   // As callers send it: a field with a default is optional.
   const input: SchemaKeywords = wireInput(op.input);
@@ -407,7 +408,7 @@ const requestContract = (
         : {}),
     };
   }
-  const located = pathParameters.length ? { parameters: pathParameters } : {};
+  const located = pathParameters.length > 0 ? { parameters: pathParameters } : {};
   const jsonSchema = namedSchema(name, 'Body', jsonBody(op, http), components);
   return {
     ...located,
@@ -418,12 +419,15 @@ const requestContract = (
   };
 };
 
-/** A JSON body or result: `Empty` without fields (it still travels as `{}`), its own `$id`, else `<Name><suffix>`. */
+/**
+ * A JSON body or result: `Empty` without fields (it still travels as `{}`), its own `$id`, else
+ * `<Name><suffix>`.
+ */
 const namedSchema = (
   name: string,
   suffix: 'Body' | 'Result',
   schema: SchemaKeywords,
-  components: ComponentSchemas
+  components: ComponentSchemas,
 ): TSchema | SchemaReference => {
   if (isEmptyObject(schema)) {
     return components.add('Empty', EMPTY_OBJECT);
@@ -438,7 +442,10 @@ const namedSchema = (
 const EVENTS =
   "With `Accept: text/event-stream`, a call that sends events answers them as Server-Sent Events: each message's data is one event, and the last event, named `result` or `error`, carries the resource or problem.";
 
-/** What an operation that declares `task` says of it: words, for a second success would be every caller's to read. */
+/**
+ * What an operation that declares `task` says of it: words, for a second success would be every caller's to
+ * read.
+ */
 const LONG_CALL =
   'With `Prefer: respond-async`, a call that outlasts a short wait answers `202` with its task, which `GET /v1/operation-tasks/{taskId}` reads at its `Location`.';
 
@@ -447,7 +454,7 @@ const successResponse = (
   name: string,
   op: OperationShape,
   http: HttpBinding,
-  components: ComponentSchemas
+  components: ComponentSchemas,
 ): object => {
   const headers = { 'X-Request-Id': headerReference('RequestId') };
   if (http.response !== 'attachment') {
@@ -504,18 +511,18 @@ interface SharedParts {
   responses: Record<string, FailureResponse>;
 }
 /**
- * The failures an operation documents, one response for each status: the standard ones its route can meet, and the
- * ones it declares, or all of them when it declares none.
+ * The failures an operation documents, one response for each status: the standard ones its route can meet,
+ * and the ones it declares, or all of them when it declares none.
  */
 const failureResponses = (
   op: OperationShape,
   definitions: Readonly<Record<string, ErrorDefinition>>,
-  parts: SharedParts
+  parts: SharedParts,
 ): Record<number, unknown> => {
   const documented = Object.values(definitions).filter((definition) => documentsFailure(op, definition));
   const byStatus = Map.groupBy(documented, ({ status }) => status);
   return Object.fromEntries(
-    [...byStatus].map(([status, failures]) => [status, failureResponse(status, failures, parts)])
+    [...byStatus].map(([status, failures]) => [status, failureResponse(status, failures, parts)]),
   );
 };
 
@@ -542,11 +549,11 @@ export const documentsFailure = (op: OperationShape, definition: ErrorDefinition
 /** The errors an application may answer: one that integrations share, only when an operation lists it. */
 export const answeredErrors = (
   { definitions }: Pick<ErrorCatalog, 'definitions'>,
-  operations: Readonly<Record<string, OperationShape>>
+  operations: Readonly<Record<string, OperationShape>>,
 ): ErrorDefinition[] => {
   const listed = new Set(Object.values(operations).flatMap(({ errors }) => errors ?? []));
   return Object.values(definitions).filter(
-    (definition) => !isIntegrationError(definition) || listed.has(definition.code)
+    (definition) => !isIntegrationError(definition) || listed.has(definition.code),
   );
 };
 
@@ -597,7 +604,10 @@ const MISSING_FEATURES = {
     'The required features the organization has not enabled. An administrator of the organization enables them.',
 };
 
-/** One answer of a failure. The one that has data of its own gets none, since only its service knows what it holds. */
+/**
+ * One answer of a failure. The one that has data of its own gets none, since only its service knows what it
+ * holds.
+ */
 const problemExamples = (failure: ErrorDefinition, application: ProblemOwner): object[] => {
   const { code, status, retryable = false } = failure;
   return answeredData(failure)
@@ -639,8 +649,8 @@ const problemSchema = (failure: ErrorDefinition, { application, components }: Sh
 };
 
 /**
- * The response of one status. One failure is a component every operation that answers it shares; several are one of
- * them, in the operation itself.
+ * The response of one status. One failure is a component every operation that answers it shares; several are
+ * one of them, in the operation itself.
  */
 const failureResponse = (status: number, failures: ErrorDefinition[], parts: SharedParts) => {
   const headers: Record<string, unknown> = { 'X-Request-Id': headerReference('RequestId') };
@@ -656,15 +666,14 @@ const failureResponse = (status: number, failures: ErrorDefinition[], parts: Sha
   const schemas = failures.map((failure) => problemSchema(failure, parts));
   const [only, ...others] = failures;
   const mapping = Object.fromEntries(failures.map(({ code }, index) => [code, schemas[index]?.$ref]));
-  const schema = others.length
-    ? { oneOf: schemas, discriminator: { propertyName: 'code', mapping } }
-    : schemas[0];
+  const schema =
+    others.length > 0 ? { oneOf: schemas, discriminator: { propertyName: 'code', mapping } } : schemas[0];
   const response: FailureResponse = {
     description: failures.map(({ code }) => code).join(', '),
     headers,
     content: { 'application/problem+json': { schema } },
   };
-  if (!only || others.length) {
+  if (!only || others.length > 0) {
     return response;
   }
   const name = pascalCase(only.code);
@@ -681,7 +690,7 @@ const schemeNames = ({ issuer, machine, apiKey }: DocumentedTokens): SchemeName[
     ...(issuer || machine ? ['oauth2' as const] : []),
     ...(apiKey ? ['apiKey' as const] : []),
   ];
-  return names.length ? names : ['bearer'];
+  return names.length > 0 ? names : ['bearer'];
 };
 
 /** What the document says of the token policy. */
@@ -691,8 +700,8 @@ type DocumentedTokens = Pick<
 >;
 
 /**
- * Whether an operation admits a scheme of the document, by its `credentials`. One that states none admits every scheme, and
- * a key is of a service: one for people alone (`actorKinds: ['user']`) does not list it.
+ * Whether an operation admits a scheme of the document, by its `credentials`. One that states none admits
+ * every scheme, and a key is of a service: one for people alone (`actorKinds: ['user']`) does not list it.
  */
 const admitsScheme = ({ credentials, actorKinds }: OperationShape, name: SchemeName): boolean => {
   if (credentials) {
@@ -704,18 +713,19 @@ const admitsScheme = ({ credentials, actorKinds }: OperationShape, name: SchemeN
 /** Each scope that is enough, or all of them together, under each credential the operation admits. */
 const operationSecurity = (op: OperationShape, tokens: DocumentedTokens) => {
   const scopes = [...operationScopes(op)];
-  const alternatives = op.scopeMatch === 'all' || !scopes.length ? [scopes] : scopes.map((scope) => [scope]);
+  const alternatives =
+    op.scopeMatch === 'all' || scopes.length === 0 ? [scopes] : scopes.map((scope) => [scope]);
   const schemes = schemeNames(tokens);
   const names = schemes.length > 1 ? schemes.filter((name) => admitsScheme(op, name)) : schemes;
   return alternatives.flatMap((group) => names.map((name) => ({ [name]: group })));
 };
 
 /**
- * The credentials the document names. `oauth2` lists what each scope allows; the issuer's own metadata says where its
- * endpoints are.
+ * The credentials the document names. `oauth2` lists what each scope allows; the issuer's own metadata says
+ * where its endpoints are.
  */
 const securitySchemes = (scopes: Record<string, string>, tokens: DocumentedTokens) => {
-  const issuer = (tokens.issuer ?? tokens.machine?.issuer ?? '').replace(/\/$/, '');
+  const issuer = (tokens.issuer ?? tokens.machine?.issuer ?? '').replace(/\/$/v, '');
   const schemes: Record<SchemeName, object> = {
     oauth2: {
       type: 'oauth2',

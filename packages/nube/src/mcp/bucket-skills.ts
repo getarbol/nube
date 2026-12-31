@@ -16,9 +16,9 @@ const TTL_MS = 60_000;
 const MAX_FILES = 500;
 const MAX_BYTES = 8 * 1024 * 1024;
 /** `<skill>/<path>`, each part of characters a URI keeps as they are. */
-const FILE_PATH = /^[\w-][\w.-]*(?:\/[\w-][\w.-]*)+$/;
+const FILE_PATH = /^[\w\-][\w.\-]*(?:\/[\w\-][\w.\-]*)+$/v;
 /** The frontmatter a `SKILL.md` starts with. */
-const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
+const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/v;
 const SCHEME = 'skill://';
 
 /** What is read of an R2 bucket. */
@@ -69,13 +69,13 @@ export const skillsBucketOf = (name: string, binding: unknown): SkillsBucket => 
 /** The files of the bucket. One that has not changed since `known` is not read again. */
 const readStored = async (
   bucket: SkillsBucket,
-  known: Library['stored'] | undefined
+  known: Library['stored'] | undefined,
 ): Promise<Library['stored']> => {
   const { objects, truncated } = await bucket.list({ limit: MAX_FILES });
   const size = objects.reduce((total, listed) => total + listed.size, 0);
   if (truncated || size > MAX_BYTES) {
     throw new ProjectError(
-      `The bucket of mcp.skillsBucket holds more than ${MAX_FILES} files or ${MAX_BYTES / 1024 / 1024} MiB: keep nothing but skills in it.`
+      `The bucket of mcp.skillsBucket holds more than ${MAX_FILES} files or ${MAX_BYTES / 1024 / 1024} MiB: keep nothing but skills in it.`,
     );
   }
   const files = await Promise.all(
@@ -89,7 +89,7 @@ const readStored = async (
         const body = await bucket.get(key);
         // One deleted since the list is no longer there to serve.
         return body ? [key, { etag: body.etag, bytes: new Uint8Array(await body.arrayBuffer()) }] : undefined;
-      })
+      }),
   );
   return new Map(files.filter((file) => file !== undefined));
 };
@@ -107,7 +107,7 @@ const contentOf = (path: string, bytes: Uint8Array): SkillReadResult => {
 /** Reads the bucket and checks each skill as hosts do. One they would refuse is reported and left out. */
 const readLibrary = async (
   { bucket, skills, report }: LibrarySource,
-  known: Library | undefined
+  known: Library | undefined,
 ): Promise<Library> => {
   const stored = await readStored(bucket, known?.stored);
   const encoder = new TextEncoder();
@@ -133,7 +133,7 @@ const readLibrary = async (
         const path = uri.slice(SCHEME.length);
         const bytes = files[path];
         return bytes ? [[uri, contentOf(path, bytes)] as const] : [];
-      })
+      }),
   );
   const instructionsOf = (uri: string): string => {
     const content = contents.get(uri);

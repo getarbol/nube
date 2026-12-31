@@ -1,5 +1,8 @@
 import type { FhirResource } from 'fhir/r4';
-/** A FHIR resource out of what a source says its own way: each fact in its field, and what FHIR has no field for kept beside it. */
+/**
+ * A FHIR resource out of what a source says its own way: each fact in its field, and what FHIR has no field
+ * for kept beside it.
+ */
 import type { TSchema } from 'typebox';
 
 import { admitsValue, datesAsText } from '../core/schemas/typebox';
@@ -22,7 +25,10 @@ interface Shape {
   readonly required?: readonly string[];
   readonly additionalProperties?: boolean;
 }
-/** A resource with what its source said: any field may be missing, and a required one then says so in its place. */
+/**
+ * A resource with what its source said: any field may be missing, and a required one then says so in its
+ * place.
+ */
 export type KnownResource<R extends FhirResource> = Partial<R> & Pick<R, 'resourceType'>;
 
 const shapeOf = (schema: TSchema | undefined): Shape => (schema ?? {}) as Shape;
@@ -102,7 +108,7 @@ const inShapeOf = ({ $id = '', type }: Shape, fact: unknown): unknown => {
 /** The types a choice such as `value[x]` takes a fact in, the best first. */
 const choicesFor = (fact: unknown): readonly string[] => {
   if (typeof fact === 'string') {
-    const dates = /^\d{4}-\d{2}-\d{2}/u.test(fact) ? ['DateTime', 'Date'] : [];
+    const dates = /^\d{4}-\d{2}-\d{2}/v.test(fact) ? ['DateTime', 'Date'] : [];
     return [...dates, 'String', 'CodeableConcept'];
   }
   if (typeof fact === 'number') {
@@ -150,7 +156,7 @@ const absentFrom = (schema: TSchema, fields: Facts): Facts => {
   const { properties = {}, required = [] } = shapeOf(schema);
   const marks = required
     .filter((name) => !(name in fields) && !(`_${name}` in fields))
-    .map((name) => {
+    .map((name): [string, unknown] => {
       const { items, properties: parts } = shapeOf(properties[name]);
       return items ? [name, [UNKNOWN]] : [parts ? name : `_${name}`, UNKNOWN];
     });
@@ -195,7 +201,8 @@ const readerWith = (extensionUrl: string) => {
       .filter((field) => properties[field] && isFree(field))
       .map((field) => [field, fit(properties[field] as TSchema, fact)] as const)
       .find(
-        ([field, held]) => held !== undefined && (field === name || !isObject(held) || !('extension' in held))
+        ([field, held]) =>
+          held !== undefined && (field === name || !isObject(held) || !('extension' in held)),
       );
   };
 
@@ -215,7 +222,7 @@ const readerWith = (extensionUrl: string) => {
       ...taken,
       ...(kept.length > 0 ? { [name]: kept } : {}),
       extension: [
-        ...((taken['extension'] as Extension[] | undefined) ?? []),
+        ...((taken.extension as Extension[] | undefined) ?? []),
         ...left.flatMap((one) => extensionsOf(extensionUrl, name, one)),
       ],
     };
@@ -227,7 +234,7 @@ const readerWith = (extensionUrl: string) => {
     const oneByOne = Object.entries(facts).flatMap(([name, fact]) =>
       Array.isArray(fact) && properties[name] && !shapeOf(properties[name]).items
         ? fact.map((one) => [name, one] as const)
-        : [[name, fact] as const]
+        : [[name, fact] as const],
     );
     let fields: Facts = extension ? { extension } : {};
     for (const fact of oneByOne) {
@@ -239,12 +246,13 @@ const readerWith = (extensionUrl: string) => {
 };
 
 /**
- * What a source says, as a FHIR resource. Name each fact as FHIR does, in any shape. What FHIR has no field for is an
- * extension, and a required field nobody said has `data-absent-reason`.
+ * What a source says, as a FHIR resource. Name each fact as FHIR does, in any shape. What FHIR has no field
+ * for is an extension, and a required field nobody said has `data-absent-reason`.
+ *
+ * @example
+ *   readResource(Encounter, { status: 'finished', class: { code: 'AMB' }, room: '12' }, { extensionUrl: 'https://acme.example/fhir/' });
  *
  * @see [docs/guides/fhir.md](https://github.com/getarbol/nube/blob/main/docs/guides/fhir.md#read-what-a-source-says)
- * @example
- * readResource(Encounter, { status: 'finished', class: { code: 'AMB' }, room: '12' }, { extensionUrl: 'https://acme.example/fhir/' });
  */
 export const readResource = <R extends FhirResource>(
   /** The resource, such as `Encounter`. */
@@ -252,9 +260,12 @@ export const readResource = <R extends FhirResource>(
   /** What the source says. A date may be one of `Temporal`. */
   facts: Facts,
   options: {
-    /** What the name of a field of the source is written after, in the `url` of its extension: an address, or a `urn:`. */
+    /**
+     * What the name of a field of the source is written after, in the `url` of its extension: an address, or
+     * a `urn:`.
+     */
     extensionUrl: string;
-  }
+  },
 ): KnownResource<R> => {
   const { resourceType: ofType } = shapeOf(schema).properties ?? {};
   const { const: resourceType } = ofType as unknown as { const: string };

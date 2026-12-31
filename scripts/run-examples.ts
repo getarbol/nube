@@ -1,7 +1,7 @@
 /**
- * Runs the examples as `vp dev` does, in Cloudflare's own runtime, and follows one patient's test through every piece:
- * the API, the Durable Object, the Workflow, the payer's API, R2, the queue, the usage, the cron, a skill and the
- * traces. No account needed.
+ * Runs the examples as `vp dev` does, in Cloudflare's own runtime, and follows one patient's test through
+ * every piece: the API, the Durable Object, the Workflow, the payer's API, R2, the queue, the usage, the
+ * cron, a skill and the traces. No account needed.
  */
 import { strict as assert } from 'node:assert';
 import { execFileSync, spawn } from 'node:child_process';
@@ -21,7 +21,7 @@ const EXPLORER = `http://localhost:${CLINIC.port}/cdn-cgi/local`;
 const secretOf = ({ directory }: typeof CLINIC, name: string, fallback: string): string => {
   const file = join(directory, '.dev.vars');
   const text = existsSync(file) ? readFileSync(file, 'utf-8') : '';
-  const stated = new RegExp(`^${name}=(.+)$`, 'm').exec(text)?.[1];
+  const stated = new RegExp(`^${name}=(.+)$`, 'mv').exec(text)?.[1];
   if (!stated) {
     appendFileSync(file, `${name}=${fallback}\n`, { mode: 0o600 });
   }
@@ -52,7 +52,11 @@ const serve = ({ directory, port }: typeof CLINIC) => {
   return { server, output };
 };
 
-const labSecret = secretOf(CLINIC, 'LAB_RESULTS_SECRET', `whsec_${btoa('a local secret of 32 characters!')}`);
+const labSecret = secretOf(
+  CLINIC,
+  'LAB_RESULTS_SECRET',
+  `whsec_${new TextEncoder().encode('a local secret of 32 characters!').toBase64()}`,
+);
 const clinicKey = secretOf(CLINIC, 'CLINIC_API_KEY', 'clinic_a-key-for-this-machine');
 // Both sides of one key: the clinic sends what the payer expects.
 secretOf(CLINIC, 'PAYER_API_KEY', secretOf(PAYER, 'PAYER_API_KEY', 'payer_a-key-for-this-machine'));
@@ -61,7 +65,7 @@ try {
   for (const { port } of [PAYER, CLINIC]) {
     await eventually(
       `port ${port}`,
-      async () => (await fetch(`http://localhost:${port}/health`)).ok || undefined
+      async () => (await fetch(`http://localhost:${port}/health`)).ok || undefined,
     );
   }
   const call = async (path: string, init: RequestInit = {}) =>
@@ -108,7 +112,7 @@ try {
     const answer = await call(`/api/v1/service-requests/${id}/report`);
     return answer.ok ? await answer.text() : undefined;
   });
-  assert.match(report, /Result 95 mg\/dL\nCovered by EPS Ejemplo/);
+  assert.match(report, /Result 95 mg\/dL\nCovered by EPS Ejemplo/v);
 
   // Both requests were metered: the queue took them to meter.ts, and meter.ts to the clinic's own ledger.
   await eventually('the usage', async () => {
@@ -118,7 +122,7 @@ try {
   // The terminal says it too, as `vp dev` does for whoever checks a meter by hand.
   await eventually(
     'the lines of the usage',
-    async () => /send usage +lab_requests \d/.test(servers[1]?.output.join('') ?? '') || undefined
+    async () => /send usage +lab_requests \d/v.test(servers[1]?.output.join('') ?? '') || undefined,
   );
 
   const scheduled = await fetch(`${EXPLORER}/explorer/api/local/scheduled?worker=clinic`, {
@@ -132,7 +136,7 @@ try {
 
   const askAgent = async (name: string, input: Record<string, string>) =>
     await callTool(`http://localhost:${CLINIC.port}`, clinicKey, name, input);
-  assert.match(await askAgent('get_lab_request', { serviceRequestId: id }), /completed/);
+  assert.match(await askAgent('get_lab_request', { serviceRequestId: id }), /completed/v);
 
   // A search and its next page, then a range of days, as a person writes them in an address.
   type Page = {
@@ -152,24 +156,24 @@ try {
   assert.notEqual(second.data[0]?.id, first.data[0]?.id);
   assert.ok((await requestsAt('?authoredOn[gte]=2026-01-01')).data.some((request) => request.id === id));
   assert.deepEqual((await requestsAt('?authoredOn[lt]=2026-01-01')).data, []);
-  assert.match(await askAgent('search_lab_requests', { query: "status:'completed'" }), /search_result/);
+  assert.match(await askAgent('search_lab_requests', { query: "status:'completed'" }), /search_result/v);
 
   // A skill put in the bucket while the Worker runs is served beside the one of the code.
   const folder = mkdtempSync(join(tmpdir(), 'nube-skill-'));
   const skill = join(folder, 'SKILL.md');
   writeFileSync(
     skill,
-    '---\nname: cancel-lab-test\ndescription: Cancel a test.\n---\n\nAsk who asked for it.\n'
+    '---\nname: cancel-lab-test\ndescription: Cancel a test.\n---\n\nAsk who asked for it.\n',
   );
   const bucket = ['--bucket-name', 'clinic-skills', '--local', '--persist-to', '.cloudflare/state'];
   execFileSync(
     'bun',
     ['x', 'cf', 'r2', 'objects', 'put', 'cancel-lab-test/SKILL.md', ...bucket, '--file', skill],
-    { cwd: CLINIC.directory, stdio: 'pipe' }
+    { cwd: CLINIC.directory, stdio: 'pipe' },
   );
   rmSync(folder, { recursive: true });
-  assert.match(await askAgent('read_skill', { name: 'cancel-lab-test' }), /Ask who asked for it/);
-  assert.match(await askAgent('read_skill', { name: 'request-lab-test' }), /the payer is told of it/);
+  assert.match(await askAgent('read_skill', { name: 'cancel-lab-test' }), /Ask who asked for it/v);
+  assert.match(await askAgent('read_skill', { name: 'request-lab-test' }), /the payer is told of it/v);
 
   // Every piece shows up in the traces under its own name.
   const expected = [

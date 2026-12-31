@@ -1,114 +1,289 @@
 [fmt]
-arrowParens = "always"
-bracketSameLine = false
-bracketSpacing = true
-endOfLine = "lf"
-ignorePatterns = [
-  "**/node_modules",
-  "**/.git",
-  "**/dist",
-  "**/build",
-  "**/out",
-  "**/.next",
-  "**/.open-next",
-  "**/.nuxt",
-  "**/.output",
-  "**/.svelte-kit",
-  "**/.vitepress/cache",
-  "**/.vitepress/dist",
-  "**/.turbo",
-  "**/.vercel",
-  "**/.netlify",
-  "**/.wrangler",
-  "**/.wrangler-dry-run",
-  "**/.alchemy",
-  "**/.docusaurus",
-  "**/.cache",
-  "**/.parcel-cache",
-  "**/.vite",
-  "**/.astro",
-  "**/_astro",
-  "**/public/build",
-  "**/storybook-static",
-  "**/_generated",
-  "**/*.gen.*",
-  "**/*.generated.*",
-  "**/*.auto.*",
-  "**/generated",
-  "**/auto-generated",
-  "**/codegen",
-  "**/__generated__",
-  "**/graphql-types.*",
-  "**/schema.d.ts",
-  "**/schema.graphql.d.ts",
-  "**/*.d.ts.map",
-  "**/.yarn",
-  "**/coverage",
-  "**/.nyc_output",
-  "**/.expo",
-  "**/.expo-shared",
-  "**/android/build",
-  "**/ios/build",
-  "**/DerivedData/**/*",
-  "**/bun.lock",
-  "**/bun.lockb",
-  "**/package-lock.json",
-  "**/yarn.lock",
-  "**/pnpm-lock.yaml",
-  "**/next-env.d.ts",
-  "**/worker-configuration.d.ts",
-  "**/.private/**",
-  "**/.cloudflare/**",
-  "**/.nube/**",
-  "**/.wrangler/**",
-  "**/dist/**",
-  "**/openapi*.json",
-  "**/.agents/**",
-  "**/.claude/**",
-  "**/.codex/**",
-  "**/.tanstack/**",
-  "**/routeTree.gen.ts",
-  "**/paraglide/**",
-  "bun.lock",
-  "CLAUDE.md",
-  "AGENTS.md",
-  "packages/nube/src/fhir/r4/**",
-]
-jsxSingleQuote = false
 printWidth = 110
-proseWrap = "preserve"
-quoteProps = "as-needed"
-semi = true
 singleQuote = true
-sortPackageJson = true
-tabWidth = 2
-trailingComma = "es5"
-useTabs = false
-
-[fmt.sortImports]
-ignoreCase = true
-newlinesBetween = true
-order = "asc"
-
-[fmt.sortTailwindcss]
-functions = ["clsx", "cva", "tw", "twMerge", "cn", "twJoin", "tv"]
+sortImports = true
+sortPackageJson = { sortScripts = true }
+jsdoc = true
+sortTailwindcss = true
+# Beyond .gitignore: what an agent reads, and what a tool writes.
+ignorePatterns = [
+  ".agents/",
+  ".claude/",
+  ".codex/",
+  "AGENTS.md",
+  "CLAUDE.md",
+  "openapi*.json",
+  "*.gen.ts",
+  "packages/nube/src/fhir/r4/",
+]
 
 [[fmt.overrides]]
 files = ["packages/nube/src/fhir/guides/{colombia,international,united-states}.ts"]
-
-[fmt.overrides.options]
-printWidth = 180
+options = { printWidth = 180 }
 
 [lint]
-config = "./bun-lint.json"
-plugins = [
-  { name = "nube", specifier = "./packages/nube/config/lint-plugin.js" },
-  "unicorn",
-  "typescript",
-  "oxc",
-  "import",
-  "promise",
-  "node",
-  { name = "documentation", specifier = "eslint-plugin-jsdoc" },
+# Bun's own rules: with vite-plus in package.json it takes oxlint's defaults otherwise.
+flavor = "eslint"
+plugins = ["./packages/nube/config/lint-plugin.js"]
+ignorePatterns = [".agents/", ".claude/", ".codex/", "*.gen.ts"]
+
+[lint.categories]
+correctness = "error"
+suspicious = "error"
+pedantic = "error"
+perf = "error"
+style = "error"
+
+[lint.rules]
+# What breaks a Nube service, or weakens it without a word. Each message says what to write instead.
+"nube/no-fetch-redirect-error" = "error"
+"nube/throw-error" = "error"
+"nube/await-access" = "error"
+"nube/tenant-filter" = "error"
+"nube/tenant-input" = "error"
+"nube/no-generated-description" = "error"
+no-restricted-properties = [
+  "error",
+  { object = "process", property = "env", message = "A Worker reads its configuration from env, and its secrets from Secrets Store: await env.NAME.get()." },
 ]
-typeAware = false
+no-restricted-imports = [
+  "error",
+  { paths = [
+    { name = "zod", message = "Nube schemas are TypeBox: t from '@arbol-ai/nube', or from '@arbol-ai/nube/schemas' in a browser." },
+    { name = "hono", message = "Nube serves HTTP and MCP from one definition, and a second router splits the contract." },
+    { name = "elysia", message = "Nube serves HTTP and MCP from one definition, and a second router splits the contract." },
+    { name = "axios", message = "requestJson from '@arbol-ai/nube/fetch' limits the time and the size of each call." },
+    { name = "node-fetch", message = "fetch() is in every runtime." },
+    { name = "moment", message = "Temporal is in every runtime." },
+    { name = "dayjs", message = "Temporal is in every runtime." },
+    { name = "luxon", message = "Temporal is in every runtime." },
+    { name = "date-fns", message = "Temporal is in every runtime." },
+    { name = "lodash", message = "Object.groupBy(), structuredClone(), toSorted() and the methods of Set and Iterator do it." },
+    { name = "uuid", message = "defineId from '@arbol-ai/nube' makes an id that says what it names." },
+    { name = "react", importNames = [
+      "forwardRef",
+    ], message = "A component takes `ref` as any other prop." },
+    { name = "react", importNames = [
+      "useContext",
+    ], message = "use(Context)." },
+  ] },
+]
+
+# Code a reader follows once.
+"nube/cognitive-complexity" = "error"
+"nube/no-generic-name" = "error"
+max-depth = ["error", 3]
+max-nested-callbacks = ["error", 3]
+max-params = ["error", 4]
+no-param-reassign = "error"
+no-unused-vars = "error"
+"unicorn/filename-case" = [
+  "error",
+  { case = "kebabCase", ignore = [
+    '^(?:\[[a-z][A-Za-z0-9]*\]|\$[a-z][A-Za-z0-9]*)(?:\.(?:get|post|put|patch|delete))?(?:\.(?:dev|prod))?\.[cm]?[jt]sx?$',
+  ] },
+]
+
+# What JavaScript and TypeScript left behind. Each message says what took its place.
+"nube/no-legacy-syntax" = "error"
+"nube/no-legacy-api" = "error"
+"nube/no-unknown-cast" = "error"
+arrow-body-style = "error"
+"bun/prefer-timeout-signal" = "error"
+func-names = ["error", "as-needed"]
+func-style = ["error", "expression"]
+logical-assignment-operators = ["error", "always", { enforceForIfStatements = true }]
+no-proto = "error"
+no-useless-assignment = "error"
+one-var = ["error", "never"]
+no-var = "error"
+prefer-arrow-callback = "error"
+prefer-object-has-own = "error"
+require-unicode-regexp = ["error", { requireFlag = "v" }]
+"@typescript-eslint/no-dynamic-delete" = "error"
+"@typescript-eslint/no-namespace" = "error"
+"@typescript-eslint/no-require-imports" = "error"
+"@typescript-eslint/prefer-nullish-coalescing" = [
+  "error",
+  { ignoreBooleanCoercion = true, ignoreMixedLogicalExpressions = true, ignorePrimitives = { string = true, boolean = true } },
+]
+"@typescript-eslint/prefer-optional-chain" = "error"
+"@typescript-eslint/use-unknown-in-catch-callback-variable" = "error"
+"react/function-component-definition" = [
+  "error",
+  { namedComponents = "arrow-function", unnamedComponents = "arrow-function" },
+]
+"react/hook-use-state" = ["error", { allowDestructuredState = true }]
+"react/prefer-function-component" = "error"
+"unicorn/no-array-for-each" = "error"
+"unicorn/no-array-reduce" = "error"
+"unicorn/no-document-cookie" = "error"
+"unicorn/prefer-modern-math-apis" = "error"
+"unicorn/prefer-module" = "error"
+"unicorn/prefer-number-properties" = "error"
+
+# Types and modules that say what they are.
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/no-non-null-assertion" = "error"
+"@typescript-eslint/consistent-type-imports" = ["error", { disallowTypeAnnotations = false }]
+"import/no-cycle" = "error"
+"import/no-duplicates" = "error"
+"unicorn/prefer-node-protocol" = "error"
+
+# What only the types show: a promise nobody waits for, a case nobody handles.
+"@typescript-eslint/no-deprecated" = "error"
+"@typescript-eslint/no-floating-promises" = [
+  "error",
+  { allowForKnownSafeCalls = [
+    { from = "package", package = "bun-types", name = "mock" },
+  ] },
+]
+"@typescript-eslint/no-misused-promises" = ["error", { checksVoidReturn = false }]
+"@typescript-eslint/return-await" = ["error", "error-handling-correctness-only"]
+"@typescript-eslint/only-throw-error" = [
+  "error",
+  { allow = [
+    { from = "package", package = "@tanstack/router-core", name = [
+      "Redirect",
+      "NotFoundError",
+    ] },
+  ] },
+]
+"@typescript-eslint/switch-exhaustiveness-check" = ["error", { considerDefaultExhaustiveForUnions = true }]
+
+# Mistakes that these categories leave out.
+"import/no-mutable-exports" = "error"
+no-empty = "error"
+no-multi-assign = "error"
+no-new-func = "error"
+no-return-assign = "error"
+no-sequences = "error"
+no-template-curly-in-string = "error"
+"unicorn/no-abusive-eslint-disable" = "error"
+"promise/catch-or-return" = "error"
+
+# What these categories ask and Nube code does not.
+"@typescript-eslint/consistent-type-definitions" = "off"
+"@typescript-eslint/init-declarations" = "off"
+"@typescript-eslint/no-confusing-void-expression" = "off"
+"@typescript-eslint/no-duplicate-type-constituents" = "off"
+"@typescript-eslint/no-empty-interface" = "off"
+"@typescript-eslint/no-empty-object-type" = "off"
+"@typescript-eslint/no-generated-empty-object-type" = "off"
+"@typescript-eslint/no-magic-numbers" = "off"
+"@typescript-eslint/no-meaningless-void-operator" = "off"
+"@typescript-eslint/no-misused-spread" = "off"
+"@typescript-eslint/no-redundant-type-constituents" = "off"
+"@typescript-eslint/no-unnecessary-boolean-literal-compare" = "off"
+"@typescript-eslint/no-unnecessary-type-arguments" = "off"
+"@typescript-eslint/no-unnecessary-type-assertion" = "off"
+"@typescript-eslint/no-unnecessary-type-conversion" = "off"
+"@typescript-eslint/no-unnecessary-type-parameters" = "off"
+"@typescript-eslint/no-unsafe-type-assertion" = "off"
+"@typescript-eslint/no-useless-default-assignment" = "off"
+"@typescript-eslint/prefer-readonly-parameter-types" = "off"
+"@typescript-eslint/strict-boolean-expressions" = "off"
+"@typescript-eslint/strict-void-return" = "off"
+capitalized-comments = "off"
+id-length = "off"
+"import/exports-last" = "off"
+"import/group-exports" = "off"
+"import/max-dependencies" = "off"
+"import/no-named-as-default" = "off"
+"import/no-named-export" = "off"
+"import/no-namespace" = "off"
+"import/no-nodejs-modules" = "off"
+"import/no-unassigned-import" = "off"
+"import/prefer-default-export" = "off"
+init-declarations = "off"
+max-lines = "off"
+max-lines-per-function = "off"
+max-statements = "off"
+"n/no-sync" = "off"
+new-cap = "off"
+no-await-in-loop = "off"
+no-continue = "off"
+no-duplicate-imports = "off"
+no-magic-numbers = "off"
+no-negated-condition = "off"
+no-redeclare = "off"
+no-ternary = "off"
+no-underscore-dangle = "off"
+"oxc/no-async-endpoint-handlers" = "off"
+"oxc/no-map-spread" = "off"
+prefer-named-capture-group = "off"
+"react-perf/*" = "off"
+"react/jsx-max-depth" = "off"
+"react/jsx-props-no-spreading" = "off"
+"react/react-in-jsx-scope" = "off"
+sort-imports = "off"
+sort-keys = "off"
+"unicorn/max-nested-calls" = "off"
+"unicorn/no-array-callback-reference" = "off"
+"unicorn/no-await-expression-member" = "off"
+"unicorn/no-null" = "off"
+"unicorn/no-object-as-default-parameter" = "off"
+"unicorn/no-useless-undefined" = "off"
+"unicorn/number-literal-case" = "off"
+"unicorn/prefer-top-level-await" = "off"
+"unicorn/text-encoding-identifier-case" = "off"
+
+[[lint.overrides]]
+# A Workflow step answers a promise, whether or not its work waits for anything.
+files = ["**/workflows/**"]
+rules = { require-await = "off" }
+
+[[lint.overrides]]
+# Node runs these, no caller chooses their organization, and `describe` and `it` are callbacks of their own.
+files = ["**/tests/**", "**/*.{test,spec}.{ts,tsx,mts}", "**/scripts/**", "**/*.config.{ts,mts,js,mjs}"]
+
+[lint.overrides.rules]
+"nube/no-fetch-redirect-error" = "off"
+"nube/tenant-filter" = "off"
+"nube/tenant-input" = "off"
+no-restricted-properties = "off"
+"nube/no-unknown-cast" = "off"
+"@typescript-eslint/await-thenable" = "off"
+"@typescript-eslint/no-base-to-string" = "off"
+"@typescript-eslint/no-unsafe-argument" = "off"
+"@typescript-eslint/no-unsafe-assignment" = "off"
+"@typescript-eslint/no-unsafe-call" = "off"
+"@typescript-eslint/no-unsafe-member-access" = "off"
+"@typescript-eslint/no-unsafe-return" = "off"
+max-nested-callbacks = ["error", 5]
+require-await = "off"
+"unicorn/consistent-assert" = "off"
+"unicorn/consistent-function-scoping" = "off"
+
+[[lint.overrides]]
+files = ["examples/**"]
+rules = { no-restricted-properties = "off", "nube/tenant-filter" = "off", "nube/tenant-input" = "off" }
+
+[[lint.overrides]]
+files = ["packages/nube/src/fhir/{index.ts,r4/**}"]
+rules = { "nube/no-generic-name" = "off", no-warning-comments = "off" }
+
+[[lint.overrides]]
+files = ["packages/nube/src/{tooling,config}/**"]
+rules = { "nube/no-fetch-redirect-error" = "off", no-restricted-properties = "off" }
+
+[[lint.overrides]]
+files = ["packages/nube/src/core/**"]
+
+[lint.overrides.rules]
+no-restricted-imports = [
+  "error",
+  { patterns = [
+    { regex = '^\.\./\.\./', message = "The core imports no entry: entries depend on it, never the other way round." },
+  ] },
+]
+
+[[lint.overrides]]
+# What a client infers is checked with an operation that only a type names.
+files = ["packages/nube/tests/types/**", "packages/nube/tests/core/{client-*,meter}.test.ts"]
+rules = { no-unused-vars = "off" }
+
+[[lint.overrides]]
+# The library gives a project its types, and states here what it knows of them.
+files = ["packages/nube/src/**"]
+rules = { "nube/no-unknown-cast" = "off" }

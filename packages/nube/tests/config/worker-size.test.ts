@@ -37,6 +37,6 @@ it('names the large packages of the files the entry imports, the largest first',
 });
 
 it('says how to load one later, and nothing when there is none', () => {
-  expect(sizeNotice(files)).toMatch(/@workos-inc\/node \(220 kB\), pdf-lib \(150 kB\).*await import\(\)/u);
+  expect(sizeNotice(files)).toMatch(/@workos-inc\/node \(220 kB\), pdf-lib \(150 kB\).*await import\(\)/v);
   expect(sizeNotice(files.slice(2))).toBeUndefined();
 });

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 
 /**
- * The browser client's lists: the pages read so far as one list, each after the last item's id while `hasMore` is true,
- * and the whole of a short one.
+ * The browser client's lists: the pages read so far as one list, each after the last item's id while
+ * `hasMore` is true, and the whole of a short one.
  */
 import { InfiniteQueryObserver, QueryClient, skipToken } from '@tanstack/react-query';
 
@@ -80,7 +80,6 @@ describe('infiniteQueryOptions', () => {
     await observer.refetch();
     expect(observer.getCurrentResult().data).toEqual(greetings.slice(0, 2));
     while (observer.getCurrentResult().hasNextPage) {
-      // oxlint-disable-next-line no-await-in-loop -- each page asks after the one before it.
       await observer.fetchNextPage();
     }
     expect(observer.getCurrentResult().data).toEqual(greetings);
@@ -116,7 +115,7 @@ describe('allQueryOptions', () => {
     expect(asked.map((query) => query.get('limit'))).toEqual(['2', '2', '2']);
     // The size of the pages makes no other list.
     expect(
-      await queryClient.query({ ...api.greetings.list.allQueryOptions({ limit: 1 }), staleTime: 'static' })
+      await queryClient.query({ ...api.greetings.list.allQueryOptions({ limit: 1 }), staleTime: 'static' }),
     ).toBe<unknown>(queryClient.getQueryData(api.greetings.list.allQueryOptions({}).queryKey));
     expect(asked).toHaveLength(3);
   });
@@ -128,7 +127,7 @@ describe('allQueryOptions', () => {
       return Response.json({ object: 'list', data: [greetings[0]], hasMore: true });
     });
     await expect(queryClient.query(api.greetings.list.allQueryOptions({}))).rejects.toThrow(
-      'listGreetings: a list of more than 20 pages is not read whole.'
+      'listGreetings: a list of more than 20 pages is not read whole.',
     );
     expect(asked).toBe(20);
   });
@@ -142,7 +141,7 @@ describe('allQueryOptions', () => {
         ? Response.json({ object: 'list', data: [greetings[0]], hasMore: true })
         : Response.json(
             { ...problem, code: 'NOT_FOUND' },
-            { status: 404, headers: { 'content-type': 'application/problem+json' } }
+            { status: 404, headers: { 'content-type': 'application/problem+json' } },
           );
     });
     await expect(queryClient.query(api.greetings.list.allQueryOptions({}))).rejects.toMatchObject({
@@ -171,9 +170,9 @@ it('gives the fields to correct of any error that lists them', async () => {
             code: 'GREETING_INCOMPLETE',
             errors: [{ pointer: '/text', detail: 'Write one.', code: 'REQUIRED' }],
           },
-          { status: 422, headers: { 'content-type': 'application/problem+json' } }
+          { status: 422, headers: { 'content-type': 'application/problem+json' } },
         ),
-    }
+    },
   );
   await expect(api.greetings.list({})).rejects.toMatchObject({
     code: 'GREETING_INCOMPLETE',
@@ -200,10 +199,10 @@ describe('a read that fails', () => {
           asked += 1;
           return Response.json(
             { ...problem, code },
-            { status, headers: { 'content-type': 'application/problem+json' } }
+            { status, headers: { 'content-type': 'application/problem+json' } },
           );
         },
-      }
+      },
     );
     const options = { ...(api.greetings.list.queryOptions({}) as object), retryDelay: 0 } as never;
     await new QueryClient().query(options).catch(() => undefined);

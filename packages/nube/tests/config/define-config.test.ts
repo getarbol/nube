@@ -43,7 +43,7 @@ const consumer = async (kind: 'bun' | 'vite-plus'): Promise<typeof defineConfig>
   const installed = join(modules, '@arbol-ai/nube');
   const source = join(import.meta.dirname, '../..');
   mkdirSync(installed, { recursive: true });
-  for (const path of ['package.json', 'dist', 'config', 'templates/project/bun-lint.json.template']) {
+  for (const path of ['package.json', 'dist', 'config']) {
     cpSync(join(source, path), join(installed, path), { recursive: true });
   }
   const peers = ['oxfmt', 'oxlint', 'ultracite'];
@@ -75,6 +75,18 @@ describe('defineConfig', () => {
     expect(config.staged).toStrictEqual({ '*': 'vp check --fix' });
   });
 
+  it('warns that each preset is deprecated, and says where to move', async () => {
+    const warned = vi.spyOn(process, 'emitWarning').mockImplementation(() => {});
+    await resolved(OPTIONS, await consumer('vite-plus'));
+    for (const preset of ['oxlint', 'oxfmt']) {
+      expect(warned).toHaveBeenCalledWith(
+        expect.stringMatching(`^@arbol-ai/nube/${preset} is deprecated.+#move-from-the-presets$`),
+        { type: 'DeprecationWarning', code: `NUBE_${preset.toUpperCase()}_PRESET` },
+      );
+    }
+    warned.mockRestore();
+  });
+
   it('runs staged checks with Bun in a project without the Vite+ preset peers', async () => {
     const configure = await consumer('bun');
     const config = await resolved(OPTIONS, configure);
@@ -102,7 +114,7 @@ describe('defineConfig', () => {
     await resolved({ ...OPTIONS, vite: { lint: { ...lint } } }, configure);
     expect(warned).not.toHaveBeenCalled();
     await resolved({ ...OPTIONS, vite: { lint: { rules: { eqeqeq: 'off' } } } }, configure);
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining('extends: [lint]'));
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('bunfig.toml'));
     warned.mockRestore();
   });
 });
@@ -151,7 +163,7 @@ describe('loadOptions', () => {
 
   it('names the missing nube.config.ts', async () => {
     const root = project({ 'vite.config.ts': 'export default {};\n' });
-    await expect(loadOptions(root, 'production')).rejects.toThrow(/Found no nube\.config\.ts/);
+    await expect(loadOptions(root, 'production')).rejects.toThrow(/Found no nube\.config\.ts/v);
   });
 
   it('gives the line vite.config.ts must hold when it configures something else', async () => {

@@ -1,8 +1,8 @@
 import { describe, expect, expectTypeOf, it } from 'bun:test';
 
 /**
- * What the resources of `/fhir` admit: what HL7 FHIR R4 says, no more and no less. The people are invented, as those of HL7's
- * own examples are.
+ * What the resources of `/fhir` admit: what HL7 FHIR R4 says, no more and no less. The people are invented,
+ * as those of HL7's own examples are.
  */
 import { Type } from 'typebox';
 import type { Static, TSchema } from 'typebox';
@@ -19,7 +19,10 @@ import { checkSchema } from '../../src/schemas';
 
 const FATHERS_NAME = 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionFathersFamilyName';
 
-/** A patient as Colombia's health record writes one: each family name in an extension of the primitive `family`. */
+/**
+ * A patient as Colombia's health record writes one: each family name in an extension of the primitive
+ * `family`.
+ */
 const patient: Patient = {
   resourceType: 'Patient',
   identifier: [{ use: 'official', system: 'https://example.test/cc', value: '1000000001' }],
@@ -79,25 +82,25 @@ describe('a resource', () => {
   });
 
   it.each<[string, TSchema, unknown, RegExp]>([
-    ['another resource', Patient, condition, /resourceType/u],
-    ['no subject, which a condition needs', Condition, { resourceType: 'Condition' }, /subject/u],
-    ['a code that is not of the list', Patient, { ...patient, gender: 'F' }, /^\/gender /u],
-    ['a day that does not exist', Patient, { ...patient, birthDate: '1985-13-01' }, /^\/birthDate /u],
-    ['a date as Colombia writes it', Patient, { ...patient, birthDate: '21/03/1985' }, /^\/birthDate /u],
-    ['an empty list', Patient, { ...patient, name: [] }, /^\/name /u],
-    ['an empty text', Patient, { ...patient, name: [{ family: '' }] }, /^\/name\/0\/family /u],
-    ['an id with an underscore', Patient, { ...patient, id: 'patient_1' }, /^\/id /u],
+    ['another resource', Patient, condition, /resourceType/v],
+    ['no subject, which a condition needs', Condition, { resourceType: 'Condition' }, /subject/v],
+    ['a code that is not of the list', Patient, { ...patient, gender: 'F' }, /^\/gender /v],
+    ['a day that does not exist', Patient, { ...patient, birthDate: '1985-13-01' }, /^\/birthDate /v],
+    ['a date as Colombia writes it', Patient, { ...patient, birthDate: '21/03/1985' }, /^\/birthDate /v],
+    ['an empty list', Patient, { ...patient, name: [] }, /^\/name /v],
+    ['an empty text', Patient, { ...patient, name: [{ family: '' }] }, /^\/name\/0\/family /v],
+    ['an id with an underscore', Patient, { ...patient, id: 'patient_1' }, /^\/id /v],
     [
       'two values of one choice',
       Condition,
       { ...condition, onsetString: 'ayer' },
-      /must have at most one onset\[x\]: onsetDateTime, onsetAge/u,
+      /must have at most one onset\[x\]: onsetDateTime, onsetAge/v,
     ],
     [
       'no value of a choice that needs one',
       fhir.MedicationRequest,
       { resourceType: 'MedicationRequest', status: 'active', intent: 'order', subject: { display: 'Ana' } },
-      /must have one medication\[x\]: medicationCodeableConcept, medicationReference/u,
+      /must have one medication\[x\]: medicationCodeableConcept, medicationReference/v,
     ],
   ])('refuses %s', (_, schema, written, issue) => {
     expect(issuesOf(schema, written).join('\n')).toMatch(issue);
@@ -109,9 +112,9 @@ describe('a resource', () => {
       expect(Value.Check(Patient, { ...patient, birthDate: day })).toBe(false);
       expect(Value.Check(Condition, { ...condition, onsetDateTime: `${day}T12:00:00Z` })).toBe(false);
       expect(Value.Check(Patient, { ...patient, meta: { lastUpdated: `${day}T00:00:00+05:00` } })).toBe(
-        false
+        false,
       );
-    }
+    },
   );
 
   it.each(['0004-02-29', '2000-02-29', '2024-02-29', '2026-04-30', '2026-12-31'])('takes %s', (day) => {
@@ -139,7 +142,7 @@ describe('a resource', () => {
       item: [{ ...group, item: [{ ...group, item: [inner] }] }],
     });
     expect(issuesOf(Questionnaire, form(group))).toStrictEqual([]);
-    expect(issuesOf(Questionnaire, form({ type: 'group' })).join('\n')).toMatch(/linkId/u);
+    expect(issuesOf(Questionnaire, form({ type: 'group' })).join('\n')).toMatch(/linkId/v);
   });
 
   it('holds another resource by its type, and leaves its fields to the schema of that type', () => {
@@ -170,7 +173,7 @@ describe('a concept whose list of codes FHIR closes', () => {
     ['that is missing', { display: 'Confirmed' }],
   ])('refuses a code %s', (_, coding) => {
     expect(issuesOf(Condition, verified(coding)).join('\n')).toMatch(
-      /^\/verificationStatus must have a code of http.*confirmed/u
+      /^\/verificationStatus must have a code of http.*confirmed/v,
     );
   });
 });
@@ -238,22 +241,18 @@ describe('an application that answers resources', () => {
         http: { method: 'GET', path: '/v1/patients' },
         openapi: true,
       },
-      async () => ok({ object: 'list' as const, data: [patient], hasMore: false })
+      async () => ok({ object: 'list' as const, data: [patient], hasMore: false }),
     ).build();
     const document = createOpenApi(built) as { components: { schemas: Record<string, unknown> } };
     expect(Object.keys(document.components.schemas)).toEqual(
-      expect.arrayContaining(['Extension', 'HumanName', 'Identifier', 'Patient', 'PatientList', 'Reference'])
+      expect.arrayContaining(['Extension', 'HumanName', 'Identifier', 'Patient', 'PatientList', 'Reference']),
     );
-    expect(JSON.stringify(document.components.schemas['PatientList'])).toContain(
-      '#/components/schemas/Patient'
-    );
+    expect(JSON.stringify(document.components.schemas.PatientList)).toContain('#/components/schemas/Patient');
   });
 
   it('gives an agent’s tool a resource, each type written once', () => {
     const input = toolInputSchema(Patient);
-    expect(Object.keys(input['$defs'] as object)).toEqual(
-      expect.arrayContaining(['HumanName', 'Identifier'])
-    );
+    expect(Object.keys(input.$defs as object)).toEqual(expect.arrayContaining(['HumanName', 'Identifier']));
     expect(toolOutputFaults(toolOutputSchema(Patient), input)).toStrictEqual([]);
     // The entries of a bundle are a collection, which a tool answers by pages.
     expect(toolOutputFaults(toolOutputSchema(Bundle), input)).not.toStrictEqual([]);

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 
-/** How a person is named and identified in Colombia and in the United States. The people and the numbers are invented. */
+/**
+ * How a person is named and identified in Colombia and in the United States. The people and the numbers are
+ * invented.
+ */
 import { Value } from 'typebox/value';
 
 import { toolInputSchema } from '../../src/core/tools/input';
@@ -147,7 +150,7 @@ describe('a document of either country', () => {
   it('is one input, with the rules of its country', () => {
     expect(checkSchema(IdentityDocument, LICENSE).success).toBe(true);
     expect(checkSchema(IdentityDocument, { documentType: 'CC', documentNumber: '1020304050' }).success).toBe(
-      true
+      true,
     );
     expect(checkSchema(IdentityDocument, { documentType: 'SS', documentNumber: '1' }).success).toBe(false);
     expect(toolInputSchema(IdentityDocument)).toMatchObject({ type: 'object' });

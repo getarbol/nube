@@ -10,18 +10,27 @@ import type { Step } from './step';
 
 /** A resource, or a whole document, as `write` gives it. */
 export interface Written<R extends FhirResource> {
-  /** The resource as the guide asks for it, but for what is missing. A document is a `Bundle`: send it when `missing` is empty. */
+  /**
+   * The resource as the guide asks for it, but for what is missing. A document is a `Bundle`: send it when
+   * `missing` is empty.
+   */
   resource: R;
   /**
    * What the guide asks for and nobody said, or said in a way it does not take: `Patient.birthDate`,
    * `Composition.section:sectionAllergies`.
    */
   missing: string[];
-  /** What was said and the guide has no place for: `Patient.telecom`, or a whole resource of a document. It is not in the answer. */
+  /**
+   * What was said and the guide has no place for: `Patient.telecom`, or a whole resource of a document. It is
+   * not in the answer.
+   */
   leftOut: string[];
 }
 
-/** A resource as a guide asks for it, such as `PatientRDA`. Each guide has its own entry: `@arbol-ai/nube/fhir/colombia`. */
+/**
+ * A resource as a guide asks for it, such as `PatientRDA`. Each guide has its own entry:
+ * `@arbol-ai/nube/fhir/colombia`.
+ */
 export interface Profile<R extends FhirResource = FhirResource> extends ProfileRules<R> {
   /** The resource as the guide asks for it: `PatientRDA.write(patient)`. The one given is not changed. */
   readonly write: (resource: R) => Written<R>;
@@ -55,18 +64,23 @@ const isUnsaid = (said: unknown): boolean => {
   const { extension = [] } = said;
   return (
     Object.keys(said).every((name) => name === 'extension') &&
-    [extension].flat().every((one) => isObject(one) && one['url'] === ABSENT)
+    [extension].flat().every((one) => isObject(one) && one.url === ABSENT)
   );
 };
-/** Whether a value goes whole or not at all: a code without its system, or an extension without its address, says nothing. */
+/**
+ * Whether a value goes whole or not at all: a code without its system, or an extension without its address,
+ * says nothing.
+ */
 const isWhole = ({ only, codes, parts }: ElementRule): boolean =>
-  [only, codes, parts?.['system']?.only, parts?.['url']?.only].some((fixed) => fixed !== undefined);
+  [only, codes, parts?.system?.only, parts?.url?.only].some((fixed) => fixed !== undefined);
 
 /** An object with each field as its rule asks. */
 const writeFields = (rule: ElementRule, said: Fields, path: string): Step<Fields> => {
   const fields = partsOf(rule).map(([name, part]) => writeField(name, part, { rule, said, path }));
   return {
-    said: withoutBlanks(Object.assign({}, said, ...fields.map((field) => field.said))),
+    said: withoutBlanks(
+      Object.fromEntries([said, ...fields.map((field) => field.said)].flatMap(Object.entries<unknown>)),
+    ),
     notes: fields.flatMap(({ notes }) => notes),
   };
 };
@@ -96,7 +110,7 @@ const writeField = (name: string, part: ElementRule, owner: Owner): Step<Fields>
 const leaveOut = (
   names: readonly string[],
   { modifies }: ElementRule,
-  { said, path }: Owner
+  { said, path }: Owner,
 ): Step<Fields> => {
   const held = names.filter((name) => Object.hasOwn(said, name));
   const changes = (name: string): boolean =>
@@ -110,7 +124,10 @@ const leaveOut = (
   };
 };
 
-/** The extensions of a primitive value: those of `gender` are in `_gender`, and only a value that is there needs them. */
+/**
+ * The extensions of a primitive value: those of `gender` are in `_gender`, and only a value that is there
+ * needs them.
+ */
 const writeBeside = (name: string, part: ElementRule, owner: Owner): Step<Fields> => {
   const beside = name.slice(1);
   const rule = owner.rule.parts?.[beside];
@@ -126,7 +143,7 @@ const writeBeside = (name: string, part: ElementRule, owner: Owner): Step<Fields
 /** The type a field of a choice has, `DateTime` of `onsetDateTime`, or `undefined` for any other field. */
 const typeOf = (field: string, start: string): string | undefined => {
   const from = start.length + (field.startsWith('_') ? 1 : 0);
-  return field.startsWith(start, from - start.length) && /^[A-Z]/u.test(field.slice(from))
+  return field.startsWith(start, from - start.length) && /^[A-Z]/v.test(field.slice(from))
     ? field.slice(from)
     : undefined;
 };
@@ -139,7 +156,7 @@ const writeChoice = (start: string, rule: ElementRule, owner: Owner): Step<Field
   const refused = leaveOut(
     said.filter((field) => !isTaken(field)),
     rule,
-    owner
+    owner,
   );
   const isMissing = min > 0 && !said.some((field) => !field.startsWith('_') && isTaken(field));
   return {
@@ -211,7 +228,7 @@ const keptOf = (rule: ElementRule, said: readonly unknown[], path: string): Kept
 const lackedBy = (
   rule: ElementRule,
   kept: readonly Kept[],
-  path: string
+  path: string,
 ): [path: string, only: unknown][] => {
   const slices = slicesOf(rule).filter(([kind, { min = 0 }]) => countOf(kept, kind) < min);
   if (slices.length > 0) {
@@ -243,13 +260,13 @@ const writeList = (rule: ElementRule, said: readonly unknown[], path: string): S
 export const inWordsOf = (
   { renames = {}, url }: ProfileRules,
   resource: FhirResource,
-  path: string
+  path: string,
 ): Step => {
   const guide = url.slice(0, url.lastIndexOf('/') + 1);
   const nameOf = (address: string): string => renames[address] ?? address;
   /** Whether a receiver knows an extension: HL7's, the guide's, and those inside another. */
   const isKnown = (extension: unknown): boolean => {
-    const address = isObject(extension) ? extension['url'] : undefined;
+    const address = isObject(extension) ? extension.url : undefined;
     return (
       typeof address === 'string' &&
       (!address.includes(':') || [HL7, guide].some((start) => nameOf(address).startsWith(start)))
@@ -269,7 +286,7 @@ export const inWordsOf = (
   const unknownIn = (said: unknown, name = ''): string[] => {
     if (Array.isArray(said)) {
       const unknown = said.flatMap((one, index) =>
-        name === 'extension' && !isKnown(one) ? [`[${index}]`] : []
+        name === 'extension' && !isKnown(one) ? [`[${index}]`] : [],
       );
       const inside = said.flatMap((one, index) => unknownIn(one).map((place) => `[${index}]${place}`));
       return [...inside, ...unknown];
@@ -278,7 +295,7 @@ export const inWordsOf = (
       ? Object.keys(said).flatMap((field) =>
           typeof said[field] === 'object'
             ? unknownIn(said[field], field).map((place) => `.${field}${place}`)
-            : []
+            : [],
         )
       : [];
   };
@@ -306,13 +323,14 @@ export const writeWith = <R extends FhirResource>(profile: ProfileRules<R>, reso
 };
 
 /**
- * A resource as a guide asks for it, out of its rules. The guides that Nube has are made of it, and so is one of your own.
+ * A resource as a guide asks for it, out of its rules. The guides that Nube has are made of it, and so is one
+ * of your own.
  *
  * @see [docs/guides/interoperability.md](https://github.com/getarbol/nube/blob/main/docs/guides/interoperability.md)
  */
 export const defineProfile = <R extends FhirResource>(
   /** What the guide asks for. */
-  rules: ProfileRules<R>
+  rules: ProfileRules<R>,
 ): Profile<R> => ({
   ...rules,
   write: (resource) => {

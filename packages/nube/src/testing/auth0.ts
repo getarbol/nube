@@ -1,6 +1,6 @@
 /**
- * Auth0 for a project's tests: an organization, its callers and what Auth0 FGA decides about them. The project's own
- * `auth.ts` and `policy.ts` read signed tokens; only what Auth0 holds is invented.
+ * Auth0 for a project's tests: an organization, its callers and what Auth0 FGA decides about them. The
+ * project's own `auth.ts` and `policy.ts` read signed tokens; only what Auth0 holds is invented.
  */
 import type { Auth0AuthSettings } from '../auth0/auth';
 import type { AccessHolder } from '../core/execution/access-check';
@@ -27,7 +27,10 @@ export interface TestAuth0Options {
   issuer: string;
   /** Where the test calls the project: `origin` of `nube.config.ts`. */
   origin: string;
-  /** The scopes everyone has: what the person's roles grant, what they allowed the application, and what the machine was given. */
+  /**
+   * The scopes everyone has: what the person's roles grant, what they allowed the application, and what the
+   * machine was given.
+   */
   permissions: readonly string[];
   /**
    * The organization every caller acts in, unless the test says another.
@@ -36,8 +39,8 @@ export interface TestAuth0Options {
    */
   organizationId?: string;
   /**
-   * Whether tokens name it, in `org_id`. Say `false` for an `auth.ts` that states the one `organizationId` of its service,
-   * and state that one here.
+   * Whether tokens name it, in `org_id`. Say `false` for an `auth.ts` that states the one `organizationId` of
+   * its service, and state that one here.
    *
    * @default true
    */
@@ -49,36 +52,34 @@ export interface TestAuth0Options {
    */
   clientId?: string;
   /**
-   * What that application may call. Auth0 signs each token for one API, so name `${origin}/mcp` to call the MCP server with it.
-   * Left out, the HTTP API below `/api` of `origin`.
+   * What that application may call. Auth0 signs each token for one API, so name `${origin}/mcp` to call the
+   * MCP server with it. Left out, the HTTP API below `/api` of `origin`.
    */
   audience?: string;
   /**
-   * The `sessions` of an `auth.ts` that writes them itself. Left out, those that `env` names, for one that reads them
-   * there. People sign in to the first of `clients`.
+   * The `sessions` of an `auth.ts` that writes them itself. Left out, those that `env` names, for one that
+   * reads them there. People sign in to the first of `clients`.
    */
   sessions?: NonNullable<Auth0AuthSettings['sessions']>;
   /**
-   * The relations of each role, as your authorization model has them:
-   * `{ 'project-owner': ['project:read', 'project:edit'] }`. A role reaches all that is in the resource it was given
-   * on.
+   * The relations of each role, as your authorization model has them: `{ 'project-owner': ['project:read',
+   * 'project:edit'] }`. A role reaches all that is in the resource it was given on.
    */
   roles?: Readonly<Record<string, readonly string[]>>;
 }
 
 /**
- * Stands in for Auth0 and Auth0 FGA in a test of a project whose callers sign in there. The project's own `auth.ts` and
- * `policy.ts` decide, as in production, so its `createTestHandler` takes no `verify`.
+ * Stands in for Auth0 and Auth0 FGA in a test of a project whose callers sign in there. The project's own
+ * `auth.ts` and `policy.ts` decide, as in production, so its `createTestHandler` takes no `verify`.
  *
  * @example
- * ```ts
- * const { origin, tokens } = application;
- * const auth0 = createTestAuth0({ issuer: tokens.issuer, origin, permissions: [Scope.NOTES_READ] });
- * vi.stubGlobal('fetch', auth0.fetch());
+ *   const { origin, tokens } = application;
+ *   const auth0 = createTestAuth0({ issuer: tokens.issuer, origin, permissions: [Scope.NOTES_READ] });
+ *   vi.stubGlobal('fetch', auth0.fetch());
  *
- * const headers = { authorization: `Bearer ${auth0.tokens.session}` };
- * const response = await handler(new Request(`${origin}/api/v1/notes`, { headers }), auth0.env);
- * ```
+ *   const headers = { authorization: `Bearer ${auth0.tokens.session}` };
+ *   const response = await handler(new Request(`${origin}/api/v1/notes`, { headers }), auth0.env);
+ *
  * @see [docs/guides/auth0.md](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md#test-it)
  */
 export const createTestAuth0 = ({
@@ -105,8 +106,8 @@ export const createTestAuth0 = ({
   /** What a token says of the organization its caller acts in. */
   const acting = (organization: string) => {
     refuse(
-      namesOrganization ? !/^org_[A-Za-z0-9]+$/.test(organization) : organization !== organizationId,
-      `createTestAuth0: no token names ${organization}. An organization of Auth0 is org_ and then letters or digits, such as org_TEST.`
+      namesOrganization ? !/^org_[A-Za-z0-9]+$/v.test(organization) : organization !== organizationId,
+      `createTestAuth0: no token names ${organization}. An organization of Auth0 is org_ and then letters or digits, such as org_TEST.`,
     );
     return namesOrganization ? { org_id: organization } : {};
   };
@@ -115,8 +116,8 @@ export const createTestAuth0 = ({
   const JWT = { typ: 'JWT' };
   const sessionOf = (userId: string, organization: string, granted: readonly string[]): string => {
     refuse(
-      !/^[\w-]+\|./.test(userId),
-      `createTestAuth0: ${userId} is no person Auth0 signs in, whose id is a connection and one of their own, such as auth0|TEST.`
+      !/^[\w\-]+\|./v.test(userId),
+      `createTestAuth0: ${userId} is no person Auth0 signs in, whose id is a connection and one of their own, such as auth0|TEST.`,
     );
     store.join(userId, organization);
     const claims = { sub: userId, azp: webApp, aud: [`${origin}/api`, `${issuer}userinfo`] };
@@ -142,7 +143,7 @@ export const createTestAuth0 = ({
     }
     const held = store.answer(
       pathname.replace(`/stores/${STORE}/`, ''),
-      JSON.parse((await request.text()) || '{}')
+      JSON.parse((await request.text()) || '{}') as Parameters<typeof store.answer>[1],
     );
     return held ? Response.json(held) : new Response(null, { status: 400 });
   };
@@ -151,8 +152,8 @@ export const createTestAuth0 = ({
     /** The organization every caller acts in, unless the test says another. */
     organizationId,
     /**
-     * What `auth.ts` and `policy.ts` read of the environment, by the names of the guide. Add the bindings the operation
-     * reads: `{ ...auth0.env, DB }`.
+     * What `auth.ts` and `policy.ts` read of the environment, by the names of the guide. Add the bindings the
+     * operation reads: `{ ...auth0.env, DB }`.
      */
     env: {
       /** The application people sign in to. */
@@ -188,8 +189,8 @@ export const createTestAuth0 = ({
     /** Makes Auth0 FGA stop answering, and answer again. */
     outage,
     /**
-     * The token of a session of anybody, for a test of what one person may do and another may not. The store has them as a
-     * member of the organization from then on.
+     * The token of a session of anybody, for a test of what one person may do and another may not. The store
+     * has them as a member of the organization from then on.
      */
     sessionOf: (
       /** Their id as Auth0 writes it, such as `auth0|ANA`: the `principal.actorId` of a handler. */
@@ -202,7 +203,7 @@ export const createTestAuth0 = ({
         organizationId?: string;
         /** The scopes their roles grant, when they are not everybody's. */
         permissions?: readonly string[];
-      } = {}
+      } = {},
     ): string => sessionOf(userId, organization, granted),
     /** Registers a resource that is there before the test starts, or moves one, as `access.register` does. */
     register: (
@@ -220,13 +221,13 @@ export const createTestAuth0 = ({
           /** The project's own id of it. */
           id: string;
         };
-      } = {}
+      } = {},
     ): void => {
       store.register({ type: resource, id }, parent);
     },
     /**
-     * Gives a person or a group its one role on a resource before the test starts, as `access.grant` does. The person may be
-     * one that another service signs in.
+     * Gives a person or a group its one role on a resource before the test starts, as `access.grant` does.
+     * The person may be one that another service signs in.
      */
     grant: (
       /** The type of the resource, as `policy.ts` names it. */
@@ -237,7 +238,7 @@ export const createTestAuth0 = ({
       grant: AccessHolder & {
         /** Which of `roles`. */
         role: string;
-      }
+      },
     ): void => {
       store.grant({ type: resource, id }, grant);
     },
@@ -246,14 +247,14 @@ export const createTestAuth0 = ({
       /** Its id, without spaces: a store knows a group by nothing else. */
       id: string,
       /** The ids of its people, who are members of the organization from then on. */
-      people: readonly string[]
+      people: readonly string[],
     ): string => {
       store.group(id, people);
       return id;
     },
     /**
-     * The `fetch` of a test: Auth0 answers what `/auth0` asks, and `others` everything else, what your own code asks Auth0
-     * too. Without `others`, that fails as it does without a network.
+     * The `fetch` of a test: Auth0 answers what `/auth0` asks, and `others` everything else, what your own
+     * code asks Auth0 too. Without `others`, that fails as it does without a network.
      */
     fetch: fetchOf(answer),
   };

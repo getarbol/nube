@@ -1,6 +1,7 @@
 /**
- * The fluent builder. `nube()` starts an application, `.derive()` and `.use()` prepare each call, route and tool
- * declarations bind to that base, `.mount()` composes their resource modules, and `.build()` checks the result.
+ * The fluent builder. `nube()` starts an application, `.derive()` and `.use()` prepare each call, route and
+ * tool declarations bind to that base, `.mount()` composes their resource modules, and `.build()` checks the
+ * result.
  */
 import type { TSchema } from 'typebox';
 
@@ -23,7 +24,10 @@ import type {
   OperationShape,
 } from './manifest';
 
-/** What `nube()` takes: the application without its operations, context and middleware, which the builder adds. */
+/**
+ * What `nube()` takes: the application without its operations, context and middleware, which the builder
+ * adds.
+ */
 export type ApplicationConfiguration<E> = Omit<
   AppManifest<E, Invocation<E>, Record<never, never>>,
   'context' | 'operations' | 'middleware'
@@ -64,21 +68,21 @@ export class ApplicationBuilder<E, C, Ops extends Record<string, OperationShape>
    * `.build()` checks.
    */
   readonly definition: AppManifest<E, C, Ops>;
-  private readonly root: object;
+  readonly #root: object;
   /**
-   * Wraps `definition`. A child builder inherits its parent's root so `.mount()` admits
-   * only modules of the same application. Start an application with `nube()` instead.
+   * Wraps `definition`. A child builder inherits its parent's root so `.mount()` admits only modules of the
+   * same application. Start an application with `nube()` instead.
    */
   constructor(definition: AppManifest<E, C, Ops>, parent?: object) {
     this.definition = definition;
-    this.root = parent instanceof ApplicationBuilder ? parent.root : definition;
+    this.#root = parent instanceof ApplicationBuilder ? parent.#root : definition;
   }
   /**
-   * Adds what `resolve` returns to the context of every operation declared after it. It runs after admission and
-   * before the middleware. Derive before you declare operations.
+   * Adds what `resolve` returns to the context of every operation declared after it. It runs after admission
+   * and before the middleware. Derive before you declare operations.
    */
   derive<D extends object>(
-    resolve: (context: C) => Promise<Result<D, Failure>>
+    resolve: (context: C) => Promise<Result<D, Failure>>,
   ): ApplicationBuilder<E, C & D, Ops> {
     refuse(Object.keys(this.definition.operations).length, 'Derive context before declaring operations.');
     const previous = this.definition.context;
@@ -97,7 +101,7 @@ export class ApplicationBuilder<E, C, Ops extends Record<string, OperationShape>
           return ok({ ...context.value, ...derived.value });
         },
       },
-      this
+      this,
     );
     return derivedBuilder;
   }
@@ -111,7 +115,7 @@ export class ApplicationBuilder<E, C, Ops extends Record<string, OperationShape>
         ...this.definition,
         middleware: [...(this.definition.middleware ?? []), middleware],
       },
-      this
+      this,
     );
     return withMiddleware;
   }
@@ -120,16 +124,16 @@ export class ApplicationBuilder<E, C, Ops extends Record<string, OperationShape>
     ...modules: M & DistinctOperations<Ops, M>
   ): ApplicationBuilder<E, C, Ops & MountedOperations<M>> {
     refuse(
-      !modules.every((module) => module instanceof ApplicationBuilder && module.root === this.root),
-      'Resource groups must derive from the same application.'
+      !modules.every((module) => module instanceof ApplicationBuilder && module.#root === this.#root),
+      'Resource groups must derive from the same application.',
     );
     const operations = composeOperations(
       this.definition.operations,
-      ...modules.map(({ definition }) => definition.operations)
+      ...modules.map(({ definition }) => definition.operations),
     ) as Ops & MountedOperations<M>;
     const mounted = new ApplicationBuilder<E, C, Ops & MountedOperations<M>>(
       { ...this.definition, operations },
-      this
+      this,
     );
     return mounted;
   }
@@ -147,11 +151,11 @@ export class ApplicationBuilder<E, C, Ops extends Record<string, OperationShape>
   }
 }
 /**
- * Starts an application from its configuration. Prepare each call with `.derive()` and `.use()`, join its routes and
- * tools with `.mount()` and end with `.build()`.
+ * Starts an application from its configuration. Prepare each call with `.derive()` and `.use()`, join its
+ * routes and tools with `.mount()` and end with `.build()`.
  */
 export const nube = <E>(
-  configuration: ApplicationConfiguration<E>
+  configuration: ApplicationConfiguration<E>,
 ): ApplicationBuilder<E, Invocation<E>, Record<never, never>> =>
   new ApplicationBuilder<E, Invocation<E>, Record<never, never>>({
     ...configuration,
@@ -160,8 +164,8 @@ export const nube = <E>(
   });
 
 /**
- * Declares an operation: a camelCase name of its own, its definition and its handler, which receives the context and
- * the decoded input and answers a Result.
+ * Declares an operation: a camelCase name of its own, its definition and its handler, which receives the
+ * context and the decoded input and answers a Result.
  */
 export const registerOperation = <
   E,
@@ -175,7 +179,7 @@ export const registerOperation = <
   base: ApplicationBuilder<E, C, Ops>,
   name: N extends keyof Ops ? never : N,
   definition: OperationDefinition<I, O, X> & KnownOperationFields<X>,
-  operationHandler: OperationHandler<C, I, O, X>
+  operationHandler: OperationHandler<C, I, O, X>,
 ): ApplicationBuilder<
   E,
   C,

@@ -21,11 +21,11 @@ export interface AccessTokenPolicy {
 }
 
 /** One segment of a compact JWS: base64url characters, at least one. */
-const BASE64URL_SEGMENT = /^[A-Za-z0-9_-]+$/;
+const BASE64URL_SEGMENT = /^[A-Za-z0-9_\-]+$/v;
 
 /**
- * Whether a credential is shaped like a JWT. It says nothing of the signature: a JWT is verified against the issuer,
- * and anything else is an opaque credential, such as an API key.
+ * Whether a credential is shaped like a JWT. It says nothing of the signature: a JWT is verified against the
+ * issuer, and anything else is an opaque credential, such as an API key.
  */
 export const isJwtShaped = (token: string): boolean => {
   const segments = token.split('.');
@@ -40,8 +40,8 @@ export const isJwtShaped = (token: string): boolean => {
 };
 
 /**
- * Select between configured verifiers. This unverified hint can never supply a URL or a principal.
- * The selected verifier checks the issuer again together with signature, expiry and audience.
+ * Select between configured verifiers. This unverified hint can never supply a URL or a principal. The
+ * selected verifier checks the issuer again together with signature, expiry and audience.
  */
 export const namesIssuer = (token: string, issuer: string): boolean => {
   try {
@@ -61,7 +61,7 @@ const METADATA_TIMEOUT_MS = 5000;
 /** Where an issuer's metadata may be, in the order RFC 8414 and OpenID Connect Discovery give. */
 const metadataUrls = (issuer: string): string[] => {
   const { origin, pathname } = new URL(issuer);
-  const path = pathname.replace(/\/$/, '');
+  const path = pathname.replace(/\/$/v, '');
   return [
     `${origin}/.well-known/oauth-authorization-server${path}`,
     ...(path ? [`${origin}/.well-known/openid-configuration${path}`] : []),
@@ -93,7 +93,7 @@ const discoverJwksUri = async (issuer: string): Promise<string> => {
     }
   }
   throw new ProjectError(
-    `No metadata of ${issuer} names its signing keys. Write the issuer exactly as its tokens' iss does, or its jwksUri.`
+    `No metadata of ${issuer} names its signing keys. Write the issuer exactly as its tokens' iss does, or its jwksUri.`,
   );
 };
 
@@ -133,12 +133,12 @@ const REFUSALS = [
 ];
 
 /**
- * Checks an access token as `verifyAccessToken` does. A refusal says what the token fails, which is for a log and never
- * for its caller: the claim that is wrong or missing, such as `aud`, or its `signature`.
+ * Checks an access token as `verifyAccessToken` does. A refusal says what the token fails, which is for a log
+ * and never for its caller: the claim that is wrong or missing, such as `aud`, or its `signature`.
  */
 export const checkAccessToken = async (
   token: string,
-  policy: AccessTokenPolicy
+  policy: AccessTokenPolicy,
 ): Promise<Result<Claims, Lowercase<string>>> => {
   const keys = await keysOf(policy.issuer, policy.jwksUri);
   try {
@@ -165,14 +165,14 @@ export const checkAccessToken = async (
 };
 
 /**
- * Verifies an access token: its signature, `iss`, `aud`, expiry and subject. It throws when the issuer's keys cannot
- * be read, which is an outage and never a refusal.
+ * Verifies an access token: its signature, `iss`, `aud`, expiry and subject. It throws when the issuer's keys
+ * cannot be read, which is an outage and never a refusal.
  */
 export const verifyAccessToken = async (
   /** The bearer, without `Bearer `. */
   token: string,
   /** Who may have signed it, and for whom. */
-  policy: AccessTokenPolicy
+  policy: AccessTokenPolicy,
 ): Promise<Claims | null> => {
   const checked = await checkAccessToken(token, policy);
   return checked.ok ? checked.value : null;
@@ -193,8 +193,8 @@ const granted = (value: unknown): string[] => {
 };
 
 /**
- * The caller a verified token names. A subject that is its own client is a `machine` (RFC 9068, section 2.2). Nothing
- * says whether a person signed in here or allowed an application.
+ * The caller a verified token names. A subject that is its own client is a `machine` (RFC 9068, section 2.2).
+ * Nothing says whether a person signed in here or allowed an application.
  */
 export const principalOf = (claims: Claims): TokenPrincipal | null => {
   const actorId = text(claims.sub);

@@ -1,6 +1,6 @@
 /**
- * Access to one resource, asked before a route's handler runs and inside it. A denial is `FORBIDDEN`, and no answer is
- * never a grant.
+ * Access to one resource, asked before a route's handler runs and inside it. A denial is `FORBIDDEN`, and no
+ * answer is never a grant.
  */
 import { OperationError } from '../application/handler';
 import { standardErrors } from '../errors/errors';
@@ -79,13 +79,13 @@ interface GivenRole<T extends WrittenResource> {
 /** What a handler may ask and say. */
 interface AccessVerbs {
   /**
-   * Whether the caller may do something to one resource. The contract's `access` asks it for a resource the input names:
-   * ask here for any other. Each question is asked once per request, until the request writes something.
+   * Whether the caller may do something to one resource. The contract's `access` asks it for a resource the
+   * input names: ask here for any other. Each question is asked once per request, until the request writes
+   * something.
    *
    * @example
-   * ```ts
-   * const canEdit = await access.check('edit', 'project', note.projectId);
-   * ```
+   *   const canEdit = await access.check('edit', 'project', note.projectId);
+   *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#ask-inside-a-handler)
    */
   check: <T extends ResourceName>(
@@ -94,16 +94,15 @@ interface AccessVerbs {
     /** The type of the resource, as `policy.ts` names it. */
     resource: T,
     /** The project's own id of the resource. */
-    id: string
+    id: string,
   ) => Promise<boolean>;
   /**
-   * The ids of the resources the caller may do something to, for a query to filter by: one question for a whole list, never
-   * one per row. It fails rather than answer a part of them.
+   * The ids of the resources the caller may do something to, for a query to filter by: one question for a
+   * whole list, never one per row. It fails rather than answer a part of them.
    *
    * @example
-   * ```ts
-   * const ids = await access.list('read', 'project', { type: 'workspace', id: workspaceId });
-   * ```
+   *   const ids = await access.list('read', 'project', { type: 'workspace', id: workspaceId });
+   *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#ask-inside-a-handler)
    */
   list: <T extends ResourceName>(
@@ -111,32 +110,34 @@ interface AccessVerbs {
     action: ResourceAction<T>,
     /** The type of the resources, as `policy.ts` names it. */
     resource: T,
-    /** What they are in. Without it, a type that is directly in the organization lists those, and any other every one. */
-    parent?: AccessParent<T>
+    /**
+     * What they are in. Without it, a type that is directly in the organization lists those, and any other
+     * every one.
+     */
+    parent?: AccessParent<T>,
   ) => Promise<readonly string[]>;
   /**
-   * What the caller may do to one resource, of the actions `policy.ts` lists, for a page to offer only what will work.
+   * What the caller may do to one resource, of the actions `policy.ts` lists, for a page to offer only what
+   * will work.
    *
    * @example
-   * ```ts
-   * const actions = await access.listActions('project', projectId);
-   * ```
+   *   const actions = await access.listActions('project', projectId);
+   *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#show-who-has-access-and-what-will-work)
    */
   listActions: <T extends ResourceName>(
     /** The type of the resource, as `policy.ts` names it. */
     resource: T,
     /** The project's own id of the resource. */
-    id: string
+    id: string,
   ) => Promise<ResourceAction<T>[]>;
   /**
-   * Everyone who may do something to one resource, by a role on it, through a group or by what it is in. It fails
-   * rather than answer a part of them.
+   * Everyone who may do something to one resource, by a role on it, through a group or by what it is in. It
+   * fails rather than answer a part of them.
    *
    * @example
-   * ```ts
-   * const people = await access.listPeople('project', projectId, 'read');
-   * ```
+   *   const people = await access.listPeople('project', projectId, 'read');
+   *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#show-who-has-access-and-what-will-work)
    */
   listPeople: <T extends ResourceName>(
@@ -145,49 +146,50 @@ interface AccessVerbs {
     /** The project's own id of the resource. */
     id: string,
     /** What they may do: one of the actions `policy.ts` lists for the type. */
-    action: ResourceAction<T>
+    action: ResourceAction<T>,
   ) => Promise<AccessPerson<DeclaredRole<T>>[]>;
   /**
-   * Has whoever decides hold a resource, or says where one it holds has moved. Register a new one before its row exists, so
-   * no row is ever without its access.
+   * Has whoever decides hold a resource, or says where one it holds has moved. Register a new one before its
+   * row exists, so no row is ever without its access.
    *
    * @example
-   * ```ts
-   * await access.register('project', id, { parent: { type: 'workspace', id: workspaceId } });
-   * ```
+   *   await access.register('project', id, { parent: { type: 'workspace', id: workspaceId } });
+   *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#say-what-exists-and-who-has-a-role)
    */
   register: <T extends WrittenResource>(
     /** The type of the resource, one that `policy.ts` states in full. */
     resource: T,
-    /** The project's own id of it, made in the handler: one that a caller chose could be another's, which this would move. */
+    /**
+     * The project's own id of it, made in the handler: one that a caller chose could be another's, which this
+     * would move.
+     */
     id: string,
     /** What it is in, and its name. */
     ...registration: Registration<T>
   ) => Promise<void>;
   /**
-   * Forgets a resource, all that is in it and every role on them, once its row is gone. One already forgotten is no error.
+   * Forgets a resource, all that is in it and every role on them, once its row is gone. One already forgotten
+   * is no error.
    *
    * @example
-   * ```ts
-   * await access.unregister('project', projectId);
-   * ```
+   *   await access.unregister('project', projectId);
+   *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#say-what-exists-and-who-has-a-role)
    */
   unregister: (
     /** The type of the resource, one that `policy.ts` states in full. */
     resource: WrittenResource,
     /** The project's own id of the resource. */
-    id: string
+    id: string,
   ) => Promise<void>;
   /**
-   * Gives a person or a group its one role on a resource, in place of any other that `policy.ts` declares. Someone who is not
-   * of the caller's organization is `INVALID_INPUT`.
+   * Gives a person or a group its one role on a resource, in place of any other that `policy.ts` declares.
+   * Someone who is not of the caller's organization is `INVALID_INPUT`.
    *
    * @example
-   * ```ts
-   * await access.grant('project', projectId, { user: userId, role: 'project-editor' });
-   * ```
+   *   await access.grant('project', projectId, { user: userId, role: 'project-editor' });
+   *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#say-what-exists-and-who-has-a-role)
    */
   grant: <T extends WrittenResource>(
@@ -196,15 +198,14 @@ interface AccessVerbs {
     /** The project's own id of the resource. */
     id: string,
     /** Who is given the role, `{ user }` or `{ group }`, and which. */
-    grant: AccessHolder & GivenRole<T>
+    grant: AccessHolder & GivenRole<T>,
   ) => Promise<void>;
   /**
    * Takes back the role a person or a group was given on a resource. What they may do by other means stays.
    *
    * @example
-   * ```ts
-   * await access.revoke('project', projectId, { user: userId });
-   * ```
+   *   await access.revoke('project', projectId, { user: userId });
+   *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#say-what-exists-and-who-has-a-role)
    */
   revoke: (
@@ -213,7 +214,7 @@ interface AccessVerbs {
     /** The project's own id of the resource. */
     id: string,
     /** Who had it: `{ user }` or `{ group }`. */
-    holder: AccessHolder
+    holder: AccessHolder,
   ) => Promise<void>;
 }
 /** The method of a provider that each verb needs. */
@@ -228,7 +229,10 @@ interface NeededMethod {
   grant: 'grant';
   revoke: 'revoke';
 }
-/** The verbs a provider can answer. Any other is a function nobody can call, whose parameter says what is missing. */
+/**
+ * The verbs a provider can answer. Any other is a function nobody can call, whose parameter says what is
+ * missing.
+ */
 export type AccessCheckOf<Provider> = {
   readonly [Verb in keyof AccessVerbs]: NeededMethod[Verb] extends keyof Provider
     ? AccessVerbs[Verb]
@@ -241,7 +245,10 @@ export type AccessCheck = AccessCheckOf<ProjectProvider>;
 type RequestOf<Method extends keyof PolicyProvider> = Parameters<NonNullable<PolicyProvider[Method]>>[0];
 /** What a method of a provider answers. */
 type AnswerOf<Method extends keyof PolicyProvider> = Awaited<ReturnType<NonNullable<PolicyProvider[Method]>>>;
-/** How a method is asked for: the verb of a handler, the log line of a missing answer, and what counts as an answer. */
+/**
+ * How a method is asked for: the verb of a handler, the log line of a missing answer, and what counts as an
+ * answer.
+ */
 interface Asked<Method extends keyof PolicyProvider> {
   readonly verb: keyof AccessVerbs;
   readonly event: string;
@@ -269,15 +276,18 @@ const ASKED: { readonly [Method in keyof PolicyProvider]-?: Asked<Method> } = {
   revoke: { verb: 'revoke', event: 'nube.access.write_failed', isAnswer: isDone },
 };
 /**
- * How many writes of one request run at once. A Worker waits for six answers at a time, and a write asks one thing after
- * another: with more, all of them would share the time that each one has.
+ * How many writes of one request run at once. A Worker waits for six answers at a time, and a write asks one
+ * thing after another: with more, all of them would share the time that each one has.
  */
 const WRITES_AT_ONCE = 6;
 
 /** A person or a group, as a provider reads it. */
 const subjectOf = ({ user, group }: AccessHolder): AccessGrant['subject'] =>
   user === undefined ? { type: 'group', id: group } : { type: 'user', id: user };
-/** The answer to a role for someone the organization does not have. The core does not know which field named them. */
+/**
+ * The answer to a role for someone the organization does not have. The core does not know which field named
+ * them.
+ */
 const notInOrganization = ({ type }: AccessGrant['subject']): OperationError => {
   const message = `must name ${type === 'user' ? 'an active member' : 'a group'} of the organization`;
   const issues = [{ path: '', message, code: 'NOT_IN_ORGANIZATION' }];
@@ -303,7 +313,7 @@ export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCall
   const declared = (): PolicyConfig => {
     if (!policy) {
       throw new ProjectError(
-        'access asks who may touch a resource: declare it in policy.ts with definePolicy.'
+        'access asks who may touch a resource: declare it in policy.ts with definePolicy.',
       );
     }
     return policy;
@@ -321,17 +331,20 @@ export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCall
     const { resources } = declared();
     return Object.fromEntries(Object.keys(resources).map((type) => [type, parentsOf(resources, type)]));
   };
-  /** Asks the provider one thing, or tells it one, about a resource type and an action that `policy.ts` declares. */
+  /**
+   * Asks the provider one thing, or tells it one, about a resource type and an action that `policy.ts`
+   * declares.
+   */
   const ask = async <Method extends keyof PolicyProvider>(
     method: Method,
     request: RequestOf<Method>,
-    { resource, action }: { resource: string; action?: string }
+    { resource, action }: { resource: string; action?: string },
   ): Promise<AnswerOf<Method>> => {
     const { provider } = declared();
     const { actions } = resourceOf(resource);
     refuseMistake(
       action !== undefined && !actions.includes(action),
-      `policy.ts declares no action ${action} of ${resource}.`
+      `policy.ts declares no action ${action} of ${resource}.`,
     );
     const { verb, event, isAnswer } = ASKED[method] as Asked<Method>;
     const answering = provider[method] as ((...asked: unknown[]) => unknown) | undefined;
@@ -346,11 +359,14 @@ export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCall
       isAnswer,
     });
   };
-  /** Tells the provider one thing, a few at a time. No decision made before it stands once it ends, done or not. */
+  /**
+   * Tells the provider one thing, a few at a time. No decision made before it stands once it ends, done or
+   * not.
+   */
   const write = async <Method extends 'register' | 'unregister' | 'grant' | 'revoke'>(
     method: Method,
     request: RequestOf<Method>,
-    { type, id }: Resource
+    { type, id }: Resource,
   ): Promise<AnswerOf<Method>> => {
     refuseMistake(!id, `access.${method} takes the id of a ${type}, and it was given an empty text.`);
     try {
@@ -398,13 +414,15 @@ export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCall
       const people = id ? await ask('searchPeople', request, { action, resource: type }) : [];
       // A role that policy.ts does not declare is none a page could name or change, so whoever has it may by other means.
       return people.map(({ role, group, ...person }) =>
-        role !== undefined && roles.includes(role) ? { ...person, role, ...(group ? { group } : {}) } : person
+        role !== undefined && roles.includes(role)
+          ? { ...person, role, ...(group ? { group } : {}) }
+          : person,
       );
     },
     async register(
       type: string,
       id: string,
-      { parent = organization, name }: { parent?: Resource; name?: string } = {}
+      { parent = organization, name }: { parent?: Resource; name?: string } = {},
     ): Promise<void> {
       const placement = { type, id, parent, ...(name ? { name } : {}), parents: parentsByType() };
       await write('register', placement, placement);
@@ -415,7 +433,7 @@ export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCall
     async grant(
       type: string,
       id: string,
-      { role, ...holder }: AccessHolder & { role: string }
+      { role, ...holder }: AccessHolder & { role: string },
     ): Promise<void> {
       const resource = { type, id };
       const granted = subjectOf(holder);
@@ -424,7 +442,7 @@ export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCall
       refuseMistake(!roles.includes(role), `policy.ts declares no such role of ${type}.`);
       refuseMistake(
         granted.type === 'user' && granted.id === principal.actorId && principal.actorKind === 'service',
-        `access.grant gives its caller a role on a ${type}, and it is a service, which has none: declare actorKinds: ['user'].`
+        `access.grant gives its caller a role on a ${type}, and it is a service, which has none: declare actorKinds: ['user'].`,
       );
       if (!(await write('grant', { subject: granted, resource, role, roles }, resource))) {
         throw notInOrganization(granted);

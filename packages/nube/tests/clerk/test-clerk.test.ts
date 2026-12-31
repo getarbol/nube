@@ -1,4 +1,7 @@
-/** `createTestClerk`: a project whose callers Clerk signs in, tested as it would test itself, with its own `clerkAuth`. */
+/**
+ * `createTestClerk`: a project whose callers Clerk signs in, tested as it would test itself, with its own
+ * `clerkAuth`.
+ */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import { defineAuth, defineErrors, defineHandler, nube, t } from '../../src';
@@ -40,7 +43,7 @@ const whoAmI = defineHandler({
 const applicationOf = (
   settings: Omit<ClerkAuthSettings, 'secretKey'>,
   issuer = ISSUER,
-  operation: object = whoAmI
+  operation: object = whoAmI,
 ) => {
   const verifier = clerkAuth<Env>(({ CLERK_SECRET_KEY: secretKey }) => ({ ...settings, secretKey }));
   const base = nube<Env>({
@@ -72,7 +75,7 @@ const handlerOf = (app: typeof everyone, basePath = '/api') =>
 const callApi = async (
   token: string,
   app = everyone,
-  { env = { CLERK_SECRET_KEY: 'sk_live_TEST' }, at = '/api' } = {}
+  { env = { CLERK_SECRET_KEY: 'sk_live_TEST' }, at = '/api' } = {},
 ) => {
   const headers = { authorization: `Bearer ${token}` };
   const response = await handlerOf(app, at)(new Request(`${ORIGIN}${at}/v1/me`, { headers }), env);
@@ -119,11 +122,11 @@ describe('clerkAuth', () => {
           permissions: [NOTES_READ],
           conditionalScopes: [scope],
           handler() {},
-        })
+        }),
       );
     expect(() => asking('directory:members:read')).not.toThrow();
     expect(() => asking('directory:notes:read')).toThrow(
-      'clerkAuth: notebook:notes:read and directory:notes:read are one Clerk permission, org:notes:read. Name the resource of one otherwise.'
+      'clerkAuth: notebook:notes:read and directory:notes:read are one Clerk permission, org:notes:read. Name the resource of one otherwise.',
     );
   });
 });
@@ -159,7 +162,6 @@ describe('createTestClerk', () => {
   ])('grants what the test says alone: %s', async (_name, permissions) => {
     const { session, consent, organizationKey } = clerkOf({ permissions }).tokens;
     for (const token of [session, consent, organizationKey]) {
-      // oxlint-disable-next-line no-await-in-loop -- one caller at a time, so a failure says whose it is
       expect(await callApi(token)).toBe('403 FORBIDDEN');
     }
   });
@@ -242,9 +244,7 @@ describe('createTestClerk', () => {
     const { tokens } = clerkOf();
     for (const token of [tokens.organizationKey, tokens.consent]) {
       const refused = callApi(token, everyone, { env: { CLERK_SECRET_KEY: 'sk_live_OTHER' } });
-      // oxlint-disable-next-line no-await-in-loop -- one caller at a time, so a failure says whose it is
       await vi.runAllTimersAsync();
-      // oxlint-disable-next-line no-await-in-loop -- as above
       expect(await refused).toBe('503 UPSTREAM_UNAVAILABLE');
     }
   });
@@ -282,9 +282,7 @@ describe('createTestClerk', () => {
     const answering = clerk.fetch(async (request) => new Response(`${request.url} ${await request.text()}`));
     const sent = { method: 'POST', body: 'Ana' };
     for (const url of ['https://api.clerk.com/v1/users/user_TEST/metadata', 'https://mail.example.test/']) {
-      // oxlint-disable-next-line no-await-in-loop -- one address at a time, so a failure says which
       expect(await (await answering(url, sent)).text()).toBe(`${url} Ana`);
-      // oxlint-disable-next-line no-await-in-loop -- the same address, with nobody else to answer
       await expect(clerk.fetch()(url, sent)).rejects.toThrow(TypeError);
     }
   });

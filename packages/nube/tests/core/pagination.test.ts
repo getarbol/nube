@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 
 /**
- * Stripe-style lists: `limit`, `startingAfter` and `endingBefore` take item ids, a page answers
- * `{ object: 'list', data, hasMore }`, and an id keeps its place after its item is deleted.
+ * Stripe-style lists: `limit`, `startingAfter` and `endingBefore` take item ids, a page answers `{ object:
+ * 'list', data, hasMore }`, and an id keeps its place after its item is deleted.
  */
 import { Type } from 'typebox';
 import { Value } from 'typebox/value';
@@ -149,13 +149,13 @@ describe('ListQuery and List', () => {
     expect(Value.Check(query, { limit: 2, status: 'open' })).toBe(true);
     expect(Value.Check(query, { limit: 2, status: 'gone' })).toBe(false);
     expect(Value.Check(query, { limit: 2, page: 3 })).toBe(false);
-    expect(() => ListQuery(NoteId, { limit: Type.Integer() })).toThrow(/"limit" is a list field/);
+    expect(() => ListQuery(NoteId, { limit: Type.Integer() })).toThrow(/"limit" is a list field/v);
   });
 
   it('names the list after its item, or by the name given, and refuses a name that is not PascalCase', () => {
     const Note = Type.Object(
       { id: NoteId.schema, object: NoteId.object },
-      { $id: 'Note', additionalProperties: false }
+      { $id: 'Note', additionalProperties: false },
     );
     const NoteList = List(Note);
     expect(NoteList.$id).toBe('NoteList');
@@ -164,18 +164,18 @@ describe('ListQuery and List', () => {
         object: 'list',
         data: [{ id: NoteId.create(), object: 'note' }],
         hasMore: false,
-      })
+      }),
     ).toBe(true);
     expect(
       Value.Check(NoteList, {
         object: 'list',
         data: [{ id: NoteId.create(), object: 'visit' }],
         hasMore: false,
-      })
+      }),
     ).toBe(false);
     expect(Value.Check(NoteList, { object: 'list', data: [], hasMore: false, pageInfo: {} })).toBe(false);
     expect(List(Note, { $id: 'ArchivedNoteList' }).$id).toBe('ArchivedNoteList');
-    expect(() => List(Type.Object({ id: Type.String() }))).toThrow(/name the item with a \$id/);
+    expect(() => List(Type.Object({ id: Type.String() }))).toThrow(/name the item with a \$id/v);
     expect(() => List(Type.String(), { $id: 'note-list' })).toThrow(TypeError);
   });
 });

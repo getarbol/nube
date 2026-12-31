@@ -1,6 +1,6 @@
 /**
- * What a file gives its Worker with nothing declared: `durable-objects/day-schedule.ts` is `env.DAY_SCHEDULE`, and so
- * with `workflows/` and `queues/`. What the options state wins.
+ * What a file gives its Worker with nothing declared: `durable-objects/day-schedule.ts` is
+ * `env.DAY_SCHEDULE`, and so with `workflows/` and `queues/`. What the options state wins.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,7 +28,7 @@ const OWN_EXPORTS_DATE = '2025-11-17';
 /** The names of the modules in one of the project's folders, `day-schedule` for `day-schedule.ts`. */
 const moduleNames = (
   { root, phase }: BuiltProject,
-  folder: 'durable-objects' | 'workflows' | 'queues'
+  folder: 'durable-objects' | 'workflows' | 'queues',
 ): string[] => {
   const names = existsSync(join(root, folder))
     ? projectFiles(root, folder, phase).map(({ name }) => name)
@@ -41,20 +41,20 @@ const moduleNames = (
 const MAX_QUEUE_NAME = 63;
 
 /**
- * The queue of a module of `queues/`, `clinic-reminders`: an account's queues share their names, so each carries its
- * Worker's, and an environment apart, which is a Worker of its own, has its own.
+ * The queue of a module of `queues/`, `clinic-reminders`: an account's queues share their names, so each
+ * carries its Worker's, and an environment apart, which is a Worker of its own, has its own.
  */
 export const queueName = (
   service: string,
   file: string,
-  environment: Pick<Environment, 'name' | 'apart'>
+  environment: Pick<Environment, 'name' | 'apart'>,
 ): string => {
   const worker =
     environment.apart && environment.name !== PREVIEWS ? `${service}-${environment.name}` : service;
   const name = `${worker}-${file}`;
   if (name.length > MAX_QUEUE_NAME) {
     throw new TypeError(
-      `queues/${file}.ts: its queue would be ${name}, longer than the ${MAX_QUEUE_NAME} characters a queue's name takes.`
+      `queues/${file}.ts: its queue would be ${name}, longer than the ${MAX_QUEUE_NAME} characters a queue's name takes.`,
     );
   }
   return name;
@@ -64,7 +64,7 @@ export const queueName = (
 export const consumedQueue = (
   service: string,
   file: string,
-  { options: { env = {} }, ...environment }: Environment
+  { options: { env = {} }, ...environment }: Environment,
 ): string => {
   const stated = (env as Record<string, unknown>)[exportBinding(file)];
   return isRecord(stated) && stated.type === 'queue' && typeof stated.name === 'string'
@@ -79,7 +79,7 @@ const productionQueue = (service: string, file: string): string =>
 /** The keys of `env` that send to a queue. */
 const queueKeys = (env: Record<string, unknown>, queue: string): string[] =>
   Object.entries(env).flatMap(([key, binding]) =>
-    isRecord(binding) && binding.type === 'queue' && binding.name === queue ? [key] : []
+    isRecord(binding) && binding.type === 'queue' && binding.name === queue ? [key] : [],
   );
 
 /** The queues of `queues/` the options bind to nothing, by the binding their file gives them. */
@@ -87,8 +87,8 @@ export const boundQueues = (project: BuiltProject, stated: NubeOptions): Map<str
   const env: Record<string, unknown> = stated.env ?? {};
   const unbound = moduleNames(project, 'queues').filter(
     (name) =>
-      !queueKeys(env, productionQueue(project.service, name)).length &&
-      !Object.hasOwn(env, exportBinding(name))
+      queueKeys(env, productionQueue(project.service, name)).length === 0 &&
+      !Object.hasOwn(env, exportBinding(name)),
   );
   return new Map(unbound.map((name) => [exportBinding(name), name]));
 };
@@ -99,28 +99,29 @@ const durableObjectNamespaces = (project: BuiltProject, stated: NubeOptions): Re
   const env: Record<string, unknown> = stated.env ?? {};
   const bound = new Set(
     Object.values(env).flatMap((binding) =>
-      reachesOwnExport(binding, service) ? [(binding as { exportName?: string }).exportName] : []
-    )
+      reachesOwnExport(binding, service) ? [(binding as { exportName?: string }).exportName] : [],
+    ),
   );
   const unbound = moduleNames(project, 'durable-objects').filter(
-    (name) => !bound.has(exportedClass(name)) && !Object.hasOwn(env, exportBinding(name))
+    (name) => !bound.has(exportedClass(name)) && !Object.hasOwn(env, exportBinding(name)),
   );
   return Object.fromEntries(
     unbound.map((name) => [
       exportBinding(name),
       bindings.durableObject({ worker: service, exportName: exportedClass(name) }),
-    ])
+    ]),
   );
 };
 
 /**
  * The options with the bindings the project's files give. An environment apart sends to queues of its own,
- * `clinic-staging-reminders`, which its Worker consumes; a Worker Preview, which consumes none, is given none.
+ * `clinic-staging-reminders`, which its Worker consumes; a Worker Preview, which consumes none, is given
+ * none.
  */
 export const withFileBindings = (
   project: BuiltProject,
   stated: NubeOptions,
-  environment: string
+  environment: string,
 ): NubeOptions => {
   const apart = environment !== 'production' && environment !== 'development';
   const env: Record<string, unknown> = stated.env ?? {};
@@ -139,11 +140,11 @@ export const withFileBindings = (
     return withBindings;
   }
   const consumed = moduleNames(project, 'queues').flatMap((name) =>
-    queueKeys(env, productionQueue(service, name)).map((key) => [key, name] as const)
+    queueKeys(env, productionQueue(service, name)).map((key) => [key, name] as const),
   );
   const queues = [...unbound, ...consumed].map(
     ([key, name]) =>
-      [key, bindings.queue({ name: queueName(service, name, { name: environment, apart }) })] as const
+      [key, bindings.queue({ name: queueName(service, name, { name: environment, apart }) })] as const,
   );
   const ownEnv = { ...Object.fromEntries(queues), ...own.env } as NubeOptions['env'];
   return {
@@ -160,14 +161,15 @@ const checkOwnExports = (options: NubeOptions, what: string, why: string): void 
 };
 
 /**
- * The bindings to its own classes a Worker Preview reads from `exports`: a binding by the Worker's name reaches
- * what production deployed, its Durable Objects' data included, even from a Preview of that same Worker.
+ * The bindings to its own classes a Worker Preview reads from `exports`: a binding by the Worker's name
+ * reaches what production deployed, its Durable Objects' data included, even from a Preview of that same
+ * Worker.
  */
 const previewExports = (options: NubeOptions, service: string, environment: Environment): OwnExports => {
   const own = Object.entries(options.env ?? {}).filter((entry) =>
-    readsOwnExport(entry, service, environment)
+    readsOwnExport(entry, service, environment),
   );
-  if (own.length) {
+  if (own.length > 0) {
     const keys = own.map(([key]) => key).join(', ');
     const why = ": a Preview reaches its own classes, not production's, from that date.";
     checkOwnExports(options, `environments.${PREVIEWS}: ${keys}`, why);
@@ -179,7 +181,7 @@ const previewExports = (options: NubeOptions, service: string, environment: Envi
         props?: Record<string, unknown>;
       };
       return [key, { exportName, ...(props ? { props } : {}) }];
-    })
+    }),
   );
 };
 
@@ -187,7 +189,7 @@ const previewExports = (options: NubeOptions, service: string, environment: Envi
 const missingFromPreview = (
   project: BuiltProject,
   options: NubeOptions,
-  workflows: readonly (readonly [string, string])[]
+  workflows: readonly (readonly [string, string])[],
 ): OwnExports => {
   const queues = [...boundQueues(project, options)].map(([key, name]) => {
     const missing = `${key}: a Worker Preview consumes no queue, so queues/${name}.ts would never run. Deploy an environment such as staging, or declare ${key} in environments.${PREVIEWS}.env.`;
@@ -201,13 +203,13 @@ const missingFromPreview = (
 };
 
 /**
- * The bindings the Worker takes from its own `exports`, of `cloudflare:workers`: its Workflows, and in a Worker
- * Preview its other classes. A Preview runs no Workflow, since one by name would run production's.
+ * The bindings the Worker takes from its own `exports`, of `cloudflare:workers`: its Workflows, and in a
+ * Worker Preview its other classes. A Preview runs no Workflow, since one by name would run production's.
  */
 export const ownExports = (
   project: BuiltProject,
   options: NubeOptions,
-  environment: Environment
+  environment: Environment,
 ): OwnExports => {
   const workflows = moduleNames(project, 'workflows').map((name) => [exportBinding(name), name] as const);
   for (const [key, name] of workflows) {
@@ -226,17 +228,17 @@ export const ownExports = (
 };
 
 /**
- * What the Worker exports: a class for each module of `durable-objects/` and `workflows/`, and whatever the options
- * state, which wins. Only production and development follow a schedule.
+ * What the Worker exports: a class for each module of `durable-objects/` and `workflows/`, and whatever the
+ * options state, which wins. Only production and development follow a schedule.
  */
 export const workerExports = (
   project: BuiltProject,
   environment: Environment,
   stated: WorkerConfig['exports'],
-  workflows: { worker: string; files: readonly { name: string; cron: string | undefined }[] }
+  workflows: { worker: string; files: readonly { name: string; cron: string | undefined }[] },
 ): Pick<WorkerConfig, 'exports'> => {
   const durableObjects = moduleNames(project, 'durable-objects').map(
-    (name) => [exportedClass(name), exports.durableObject({ storage: 'sqlite' })] as const
+    (name) => [exportedClass(name), exports.durableObject({ storage: 'sqlite' })] as const,
   );
   const runs = (isPreview(environment) ? [] : workflows.files).map(({ name, cron }) => {
     const schedule = cron !== undefined && !environment.apart ? { schedules: cron } : {};
@@ -244,6 +246,10 @@ export const workerExports = (
     const workflow = exports.workflow({ name: `${workflows.worker}-${name}`, ...schedule });
     return [exportedClass(name), workflow] as const;
   });
-  const declared = { ...Object.fromEntries([...durableObjects, ...runs]), ...stated };
-  return Object.keys(declared).length ? { exports: declared as NonNullable<WorkerConfig['exports']> } : {};
+  const declared: NonNullable<WorkerConfig['exports']> = {
+    ...Object.fromEntries(durableObjects),
+    ...Object.fromEntries(runs),
+    ...stated,
+  };
+  return Object.keys(declared).length > 0 ? { exports: declared } : {};
 };

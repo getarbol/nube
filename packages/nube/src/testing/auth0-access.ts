@@ -1,6 +1,6 @@
 /**
- * What an Auth0 FGA store holds in a test, and what it answers. A role reaches all that is in the resource it was
- * given on.
+ * What an Auth0 FGA store holds in a test, and what it answers. A role reaches all that is in the resource it
+ * was given on.
  */
 import type { Tuple } from '../auth0/fga';
 import type { AccessHolder } from '../core/execution/access-check';
@@ -40,8 +40,8 @@ const idOf = (name: string): string => name.slice(name.indexOf(':') + 1);
 /** Refuses a name, `<type>:<id>`, that no store takes. */
 const checkName = (name: string, length = OBJECT_LENGTH): void => {
   refuse(
-    name.length > length || !/^[^\s:#]+:(?!\*$)[^\s:#]+$/.test(name),
-    `createTestAuth0: a store holds no ${name}. An id has no space, colon or #, and at most ${length} characters with its type.`
+    name.length > length || !/^[^\s:#]+:(?!\*$)[^\s:#]+$/v.test(name),
+    `createTestAuth0: a store holds no ${name}. An id has no space, colon or #, and at most ${length} characters with its type.`,
   );
 };
 /** Whether a store takes what a request names, which may name less than a whole tuple. */
@@ -57,8 +57,8 @@ const isAbout = (tuple: Tuple, { user, relation, object: resource = '' }: Partia
   (resource.endsWith(':') ? tuple.object.startsWith(resource) : tuple.object === resource);
 
 /**
- * A store, and its answers. `roles` says what each role grants, as `<type>:<relation>`, and `home` is the organization whose
- * resources, groups and roles a test states.
+ * A store, and its answers. `roles` says what each role grants, as `<type>:<relation>`, and `home` is the
+ * organization whose resources, groups and roles a test states.
  */
 export const createTestStore = (roles: Readonly<Record<string, readonly string[]>>, home: string) => {
   let tuples: readonly Tuple[] = [];
@@ -93,7 +93,10 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
       .filter((tuple) => tuple.user === user && tuple.relation === MEMBER)
       .map(({ object: group }) => `${group}#${MEMBER}`),
   ];
-  /** Whether a relation holds: written as it is, by the organization of what a resource is in, or by a role on any of those. */
+  /**
+   * Whether a relation holds: written as it is, by the organization of what a resource is in, or by a role on
+   * any of those.
+   */
   const holds = ({ user, relation, object: resource }: Tuple): boolean => {
     const [names, line] = [namesOf(user), lineOf(resource)];
     if (relation === ORGANIZATION) {
@@ -104,22 +107,21 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
       (tuple) =>
         names.includes(tuple.user) &&
         ((tuple.object === resource && tuple.relation === relation) ||
-          (line.includes(tuple.object) && roles[tuple.relation]?.includes(permission)))
+          (line.includes(tuple.object) && roles[tuple.relation]?.includes(permission))),
     );
   };
   const answers: Readonly<Record<string, (sent: Sent) => object | undefined>> = {
     'batch-check': ({ checks = [] }) => {
-      const answered = checks.map(({ correlation_id: id, tuple_key: tuple }) => [
-        id,
-        { allowed: holds(tuple) },
-      ]);
+      const answered = checks.map(
+        ({ correlation_id: id, tuple_key: tuple }) => [id, { allowed: holds(tuple) }] as const,
+      );
       return checks.length > MAX_CHECKED ? undefined : { result: Object.fromEntries(answered) };
     },
     'list-objects': ({ user = '', relation = '', type = '' }) => {
       const known = [...new Set(tuples.map(({ object: resource }) => resource))];
       return {
         objects: known.filter(
-          (resource) => typeOf(resource) === type && holds({ user, relation, object: resource })
+          (resource) => typeOf(resource) === type && holds({ user, relation, object: resource }),
         ),
       };
     },
@@ -158,7 +160,10 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
   };
 
   return {
-    /** What the store answers, or undefined for what it refuses: more than it takes, or what its model does not declare. */
+    /**
+     * What the store answers, or undefined for what it refuses: more than it takes, or what its model does
+     * not declare.
+     */
     answer(asked: string, sent: Sent): object | undefined {
       const { checks = [], tuple_key: about = {}, writes, deletes, user = '' } = sent;
       const named = [
@@ -193,22 +198,22 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
       const name = nameOf(resource);
       refuse(
         !lineOf(name).includes(homeName),
-        `This test has no ${name}: register it before giving a role on it.`
+        `This test has no ${name}: register it before giving a role on it.`,
       );
       refuse(
         !isKnownRole(role),
-        `createTestAuth0 knows no role ${role}: state in roles what it lets people do.`
+        `createTestAuth0 knows no role ${role}: state in roles what it lets people do.`,
       );
       refuse(
         group !== undefined && !lineOf(`group:${group}`).includes(homeName),
-        `This test has no group ${group}: group() makes one.`
+        `This test has no group ${group}: group() makes one.`,
       );
       if (user !== undefined) {
         join(user);
       }
       const holder = user === undefined ? `group:${group}#${MEMBER}` : `user:${user}`;
       tuples = tuples.filter(
-        (tuple) => tuple.user !== holder || tuple.object !== name || !isKnownRole(tuple.relation)
+        (tuple) => tuple.user !== holder || tuple.object !== name || !isKnownRole(tuple.relation),
       );
       add({ user: holder, relation: role, object: name });
     },

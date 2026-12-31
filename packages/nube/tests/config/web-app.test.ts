@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 
 /**
- * What a web app's build adds to Vite's: few files for the first page, no `data:` its security policy refuses, and
- * a year of caching for exactly the files the build holds.
+ * What a web app's build adds to Vite's: few files for the first page, no `data:` its security policy
+ * refuses, and a year of caching for exactly the files the build holds.
  */
 import type { Plugin } from 'vite';
 
@@ -20,7 +20,7 @@ const buildOf = (name: string, build: object = {}) => {
   const plugin = plugins.find((candidate) => candidate.name === 'nube:web-app');
   const configure = plugin?.configEnvironment as unknown as (
     name: string,
-    config: object
+    config: object,
   ) => object | undefined;
   const configured = configure(name, { build });
   return configured as
@@ -88,7 +88,7 @@ it('gives each file of the build its own rule, never one a missing file would ma
       '/assets/index-b2.css',
       '  Cache-Control: public, max-age=31536000, immutable',
       '',
-    ].join('\n')
+    ].join('\n'),
   );
   expect(immutableRules('', [])).toBe('');
 });
@@ -97,7 +97,7 @@ it('stays within the rules Cloudflare reads and leaves a project the caching it 
   const files = Array.from({ length: 150 }, (_, index) => `assets/page-${index}.js`);
   const own =
     '# comment\n/*\n  X-Frame-Options: DENY\nhttps://preview.example.test/*\n  X-Robots-Tag: noindex\n';
-  expect(immutableRules(own, files).match(/^\//gm)).toHaveLength(98);
+  expect(immutableRules(own, files).match(/^\//gmv)).toHaveLength(98);
   // Cloudflare joins the values of every rule that matches, so any caching a project states for them wins.
   for (const stated of [
     '/assets/*\n  Cache-Control: no-cache\n',
@@ -133,10 +133,10 @@ it('refuses to keep every file under /assets/, where index.html answers for a fi
   // One build shows every rule to correct.
   expect(
     keeps(
-      '/*\n  Cache-Control: max-age=60\n/assets/*\n  X-A: b\n  cache-control: public\n  cache-control: immutable\n'
-    )
+      '/*\n  Cache-Control: max-age=60\n/assets/*\n  X-A: b\n  cache-control: public\n  cache-control: immutable\n',
+    ),
   ).toThrow(
-    'public/_headers: with the Cache-Control of /* and /assets/*, a browser also keeps index.html, which answers for a file this version does not have, so the app stays broken once that file is back. Delete that Cache-Control: the build writes a rule for each file.'
+    'public/_headers: with the Cache-Control of /* and /assets/*, a browser also keeps index.html, which answers for a file this version does not have, so the app stays broken once that file is back. Delete that Cache-Control: the build writes a rule for each file.',
   );
   // A browser asks again for these, or they are one file, which is there whenever its page is, or another folder.
   for (const own of [
@@ -197,7 +197,7 @@ it('keeps for a year only the files named by their content, those most pages ask
       { type: 'asset', fileName: 'assets/photo-c3.avif', source: code(90) },
       { type: 'asset', fileName: 'assets/index-a1.js.map', source: code(99) },
       { type: 'asset', fileName: 'index.html', source: '<!doctype html>' },
-    ].map((file) => [file.fileName, file])
+    ].map((file) => [file.fileName, file]),
   ) as unknown as Parameters<typeof hashedFiles>[1];
   const hashed = 'assets/[name]-[hash].js';
   const names = {
@@ -217,7 +217,7 @@ it('keeps for a year only the files named by their content, those most pages ask
   ]);
   // A name without a hash holds something else after the next deployment.
   expect(hashedFiles({ ...names, entryFileNames: 'assets/app.js' }, bundle)).not.toContain(
-    'assets/index-a1.js'
+    'assets/index-a1.js',
   );
   expect(hashedFiles({ ...names, chunkFileNames: () => hashed }, bundle)).not.toContain('assets/notes-b2.js');
 });
@@ -268,7 +268,7 @@ describe('admitInlineScripts', () => {
   it('takes the hash of a script as a browser does, with the line endings of HTML', () => {
     const own = "/*\n  Content-Security-Policy: script-src 'self'\n";
     const [unix, windows] = ['\n', '\r\n'].map((end) =>
-      admitInlineScripts(own, `<script>${end}paint();${end}</script${end}>`)
+      admitInlineScripts(own, `<script>${end}paint();${end}</script${end}>`),
     );
     expect(windows).toBe(unix);
     // `printf '\npaint();\n' | openssl dgst -sha256 -binary | base64`

@@ -1,6 +1,6 @@
 /**
- * `@arbol-ai/nube/mcp`: serves the operations that declare `mcp` as tools, over Streamable HTTP. The official SDK
- * loads on the first MCP request alone.
+ * `@arbol-ai/nube/mcp`: serves the operations that declare `mcp` as tools, over Streamable HTTP. The official
+ * SDK loads on the first MCP request alone.
  */
 import type { HttpTransport } from '../core/http/dispatcher';
 
@@ -14,11 +14,11 @@ export const mcp = (
      */
     path?: string;
     /**
-     * The scope a caller needs to connect, beside that of each tool: `<namespace>:mcp:use`. `false` admits every verified
-     * caller, who then sees the tools their scopes allow.
+     * The scope a caller needs to connect, beside that of each tool: `<namespace>:mcp:use`. `false` admits
+     * every verified caller, who then sees the tools their scopes allow.
      */
     scope?: false | string;
-  } = {}
+  } = {},
 ): HttpTransport => ({
   protocol: 'mcp',
   path: options.path ?? '/mcp',

@@ -1,9 +1,9 @@
 /**
  * Features an organization has turned on: `defineFeatures` names them as an enum and says where the answer
  * comes from, an operation `requires` them and a handler asks `features.has`. `resolve` runs at most once per
- * request and only when something needs it; a missing feature answers `FEATURE_NOT_ENABLED` before the handler
- * runs, and a resolution that fails or outlasts three seconds fails the call closed. MCP lists only the tools
- * whose features are enabled, and the documents say what each operation requires.
+ * request and only when something needs it; a missing feature answers `FEATURE_NOT_ENABLED` before the
+ * handler runs, and a resolution that fails or outlasts three seconds fails the call closed. MCP lists only
+ * the tools whose features are enabled, and the documents say what each operation requires.
  */
 import { afterEach, describe, expect, it, vi } from 'bun:test';
 
@@ -95,7 +95,7 @@ const application = (resolve?: FeatureResolver<unknown>) => {
     async () => {
       runs.syncEvents();
       return ok({ synced: true });
-    }
+    },
   );
   const withExportReport = registerOperation(
     withSyncEvents,
@@ -110,7 +110,7 @@ const application = (resolve?: FeatureResolver<unknown>) => {
       output: Empty,
       http: { method: 'GET', path: '/v1/reports/export' },
     },
-    async () => ok({})
+    async () => ok({}),
   );
   const withWeeklyReport = registerOperation(
     withExportReport,
@@ -129,7 +129,7 @@ const application = (resolve?: FeatureResolver<unknown>) => {
       const charts = await features.has(Feature.ANALYTICS);
       const again = await features.has(Feature.CALENDAR_SYNC);
       return ok({ charts, again });
-    }
+    },
   );
   const withListEvents = registerOperation(
     withWeeklyReport,
@@ -144,7 +144,7 @@ const application = (resolve?: FeatureResolver<unknown>) => {
       http: { method: 'GET', path: '/v1/events' },
       mcp: { name: 'list_events', idempotent: true },
     },
-    async () => ok({})
+    async () => ok({}),
   );
   return withListEvents.build();
 };
@@ -204,25 +204,25 @@ describe('defineFeatures', () => {
     expect(Object.keys(Feature)).toEqual(['ANALYTICS', 'CALENDAR_SYNC', 'EXPORTS']);
     expect(Object.isFrozen(Feature)).toBe(true);
     expect(JSON.stringify(Feature)).toBe(
-      '{"ANALYTICS":"analytics","CALENDAR_SYNC":"calendar-sync","EXPORTS":"exports"}'
+      '{"ANALYTICS":"analytics","CALENDAR_SYNC":"calendar-sync","EXPORTS":"exports"}',
     );
   });
 
   it('refuses a malformed definition, saying what to write', () => {
     const define = (config: unknown) => () => defineFeatures(config as never);
     expect(define({ features: { calendarSync: 'calendar-sync' }, resolve: fromClaims })).toThrow(
-      'calendarSync is not UPPER_SNAKE_CASE; name it like CALENDAR_SYNC.'
+      'calendarSync is not UPPER_SNAKE_CASE; name it like CALENDAR_SYNC.',
     );
     expect(define({ features: { SYNC: 'calendar sync' }, resolve: fromClaims })).toThrow(
-      'SYNC is "calendar sync"; a slug is'
+      'SYNC is "calendar sync"; a slug is',
     );
     expect(define({ features: { SYNC: 'sync', OTHER: 'sync' }, resolve: fromClaims })).toThrow(
-      'OTHER repeats sync; give each feature its own slug.'
+      'OTHER repeats sync; give each feature its own slug.',
     );
     expect(define({ features: {}, resolve: fromClaims })).toThrow('name at least one feature');
     expect(define({ features: { SYNC: 'sync' } })).toThrow('resolve answers the slugs');
     expect(define({ features: { SYNC: 'sync' }, resolve: fromClaims, flags: [] })).toThrow(
-      'defineFeatures does not take flags. It takes features, resolve.'
+      'defineFeatures does not take flags. It takes features, resolve.',
     );
     expect(define({ features: { SYNC: 'plan:sync.v2' }, resolve: fromClaims })).not.toThrow();
   });
@@ -290,7 +290,7 @@ describe('requires over HTTP', () => {
   it('ignores a slug the application does not declare', async () => {
     const response = await handler(() => ['calendar-sync-beta'])(
       call('POST', '/v1/events/sync', 'plus-token'),
-      {}
+      {},
     );
     expect(response.status).toBe(403);
   });
@@ -305,7 +305,7 @@ describe('requires over HTTP', () => {
     expect(await thrown.json()).toMatchObject({ code: 'UPSTREAM_UNAVAILABLE', retryable: true });
     const malformed = await handler(() => 'calendar-sync' as never)(
       call('POST', '/v1/events/sync', 'plus-token'),
-      {}
+      {},
     );
     expect(malformed.status).toBe(503);
     expect(runs.syncEvents).not.toHaveBeenCalled();
@@ -363,7 +363,7 @@ describe('requires over MCP', () => {
   it('answers a call to a tool whose feature is off with FEATURE_NOT_ENABLED as a tool error', async () => {
     const response = await handler()(
       rpc('tools/call', { name: 'sync_events', arguments: {} }, 'basic-token'),
-      {}
+      {},
     );
     const outcome = (await rpcResult(response)) as { isError?: boolean; content: { text: string }[] };
     expect(outcome.isError).toBe(true);
@@ -386,7 +386,7 @@ describe('one tool name for two operations', () => {
   };
   const Room = t.Object(
     { room: t.String({ maxLength: 20, description: 'The room.' }) },
-    { additionalProperties: false }
+    { additionalProperties: false },
   );
   const name = 'create_booking';
   /** An application with one tool for each of these declarations, all of the same name. */
@@ -412,7 +412,7 @@ describe('one tool name for two operations', () => {
           ...(requires ? { requires } : {}),
           mcp: { name, idempotent: false, ...(unless ? { unless } : {}) },
         },
-        async () => ok({ from: `book${index}` })
+        async () => ok({ from: `book${index}` }),
       ) as unknown as typeof base;
     }
     return built.build();
@@ -458,7 +458,7 @@ describe('one tool name for two operations', () => {
   it('does not know a tool its organization is not offered, when no other has its name', async () => {
     const response = await served([{ unless: 'calendar-sync' }])(
       rpc('tools/call', { name, arguments: {} }, 'plus-token'),
-      {}
+      {},
     );
     expect(await response.text()).toContain('Tool not found');
   });
@@ -478,12 +478,12 @@ describe('one tool name for two operations', () => {
     const asRoute = bindRoute(
       base,
       defineHandler({ ...contract, permissions: false, mcp: { name, unless: Feature.ANALYTICS } }),
-      { method: 'POST', path: '/v1/bookings', name: 'createBooking' }
+      { method: 'POST', path: '/v1/bookings', name: 'createBooking' },
     );
     const asTool = bindTool(
       base,
       defineTool({ ...contract, effect: 'write', unless: Feature.ANALYTICS }),
-      'create-booking'
+      'create-booking',
     );
     for (const bound of [asRoute, asTool]) {
       const [operation] = Object.values<OperationShape>(bound.definition.operations);
@@ -557,18 +557,18 @@ describe('requires at build', () => {
         output: Empty,
         http: { method: 'POST', path: '/v1/events/sync' },
       },
-      async () => ok({})
+      async () => ok({}),
     ).build();
 
   it('refuses requires when the application declares no features', () => {
     expect(build(['calendar-sync'])).toThrow(
-      'Operation "syncEvents" requires "calendar-sync", but the application declares no features: add features.ts with `export const Feature = defineFeatures({ features, resolve })`.'
+      'Operation "syncEvents" requires "calendar-sync", but the application declares no features: add features.ts with `export const Feature = defineFeatures({ features, resolve })`.',
     );
   });
 
   it('refuses a feature features.ts does not declare, naming the declared ones', () => {
     expect(build(['calendar-push'], calendarFeatures())).toThrow(
-      'Operation "syncEvents" requires "calendar-push", which features.ts does not declare; the declared features are analytics, calendar-sync, exports.'
+      'Operation "syncEvents" requires "calendar-push", which features.ts does not declare; the declared features are analytics, calendar-sync, exports.',
     );
   });
 
@@ -576,7 +576,7 @@ describe('requires at build', () => {
     const Feature = calendarFeatures();
     for (const requires of [[], ['calendar-sync', 'calendar-sync'], [7], 'calendar-sync']) {
       expect(build(requires, Feature)).toThrow(
-        'requires takes a feature, such as Feature.CALENDAR_SYNC, or a list'
+        'requires takes a feature, such as Feature.CALENDAR_SYNC, or a list',
       );
     }
     expect(build(['calendar-sync', 'exports'], Feature)).not.toThrow();
@@ -584,7 +584,7 @@ describe('requires at build', () => {
 
   it('refuses features that defineFeatures did not return', () => {
     expect(build(['calendar-sync'], { CALENDAR_SYNC: 'calendar-sync' } as never)).toThrow(
-      'features takes the object defineFeatures returns'
+      'features takes the object defineFeatures returns',
     );
   });
 

@@ -1,7 +1,7 @@
 /**
- * What the compiler says in a project whose `policy.ts` names its resources. A name is registered for a whole program, so
- * this file is one of its own, which `bun run typecheck` checks: each `@ts-expect-error` fails it once the mistake below
- * it compiles.
+ * What the compiler says in a project whose `policy.ts` names its resources. A name is registered for a whole
+ * program, so this file is one of its own, which `bun run typecheck` checks: each `@ts-expect-error` fails it
+ * once the mistake below it compiles.
  */
 import type { AccessCheck } from '../../src';
 import { defineHandler, definePolicy, t } from '../../src';

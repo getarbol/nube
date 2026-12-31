@@ -1,10 +1,11 @@
-/**
- * Standard Webhooks: what the specification's package signs is admitted, and anything else is refused with a closed
- * reason and nothing else, by the verifier alone and by a POST page.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import type { RouteContext } from '../../src';
+/**
+ * Standard Webhooks: what the specification's package signs is admitted, and anything else is refused with a
+ * closed reason and nothing else, by the verifier alone and by a POST page.
+ */
+import { nowMs } from '../../src/core/internal/clock';
 import { t } from '../../src/schemas';
 import {
   MAX_SIGNATURES,
@@ -21,7 +22,7 @@ const NOW = 1_800_000_000_000;
 const now = () => NOW;
 
 /** A signing secret in the specification's spelling. */
-const secretOf = (key: string) => `whsec_${btoa(key)}`;
+const secretOf = (key: string) => `whsec_${new TextEncoder().encode(key).toBase64()}`;
 const reason = (verification: { ok: boolean; error?: { data: { reason: string } } }) =>
   verification.ok ? 'ok' : verification.error?.data.reason;
 
@@ -43,7 +44,7 @@ describe('verifyStandardWebhook', () => {
 
   it('admits the secret without its prefix and the svix spelling of the headers', async () => {
     const headers = new Headers(
-      [...delivery()].map(([name, value]) => [name.replace('webhook-', 'svix-'), value] as [string, string])
+      [...delivery()].map(([name, value]) => [name.replace('webhook-', 'svix-'), value] as [string, string]),
     );
     expect((await verifyStandardWebhook({ body: BODY, headers, secret: secret.slice(6) })).ok).toBe(true);
   });
@@ -51,13 +52,13 @@ describe('verifyStandardWebhook', () => {
   it('refuses another body, another id, another secret and an old delivery', async () => {
     const other = secretOf('another-secret');
     expect(reason(await verifyStandardWebhook({ body: `${BODY} `, headers: delivery(), secret }))).toBe(
-      'mismatch'
+      'mismatch',
     );
     const renamed = delivery();
     renamed.set('webhook-id', 'msg_2');
     expect(reason(await verifyStandardWebhook({ body: BODY, headers: renamed, secret }))).toBe('mismatch');
     expect(reason(await verifyStandardWebhook({ body: BODY, headers: delivery(), secret: other }))).toBe(
-      'mismatch'
+      'mismatch',
     );
     const headers = delivery();
     vi.setSystemTime(NOW + 301_000);
@@ -66,7 +67,7 @@ describe('verifyStandardWebhook', () => {
 
   it('refuses a delivery without its headers, or with ones it cannot read', async () => {
     expect(reason(await verifyStandardWebhook({ body: BODY, headers: new Headers(), secret }))).toBe(
-      'missing'
+      'missing',
     );
     const unsigned = delivery();
     unsigned.set('webhook-signature', 'v2,AAAA');
@@ -75,7 +76,7 @@ describe('verifyStandardWebhook', () => {
     dotted.set('webhook-id', 'msg.1');
     expect(reason(await verifyStandardWebhook({ body: BODY, headers: dotted, secret }))).toBe('malformed');
     expect(reason(await verifyStandardWebhook({ body: BODY, headers: delivery(), secret: 'whsec_!!' }))).toBe(
-      'malformed'
+      'malformed',
     );
   });
 
@@ -105,10 +106,10 @@ describe('verifyStandardWebhook', () => {
 
   it('throws for a missing secret, or only its prefix: the deployment is wrong, not the sender', async () => {
     await expect(
-      verifyStandardWebhook({ body: BODY, headers: delivery(), secret: 'whsec_' })
+      verifyStandardWebhook({ body: BODY, headers: delivery(), secret: 'whsec_' }),
     ).rejects.toThrow(TypeError);
     await expect(
-      verifyStandardWebhook({ body: BODY, headers: delivery(), secret: undefined as never })
+      verifyStandardWebhook({ body: BODY, headers: delivery(), secret: undefined as never }),
     ).rejects.toThrow(TypeError);
   });
 });
@@ -120,7 +121,7 @@ const hmacOf = async (secret: string, text: string): Promise<string> => {
     'sign',
   ]);
   const digest = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text));
-  return Buffer.from(digest).toString('hex');
+  return new Uint8Array(digest).toHex();
 };
 
 describe('senders with a signature of their own', () => {
@@ -138,7 +139,7 @@ describe('senders with a signature of their own', () => {
   });
 
   it('checks a signature of a timestamp and the body, while it is fresh', async () => {
-    const at = Math.floor(Date.now() / 1000);
+    const at = Math.floor(nowMs() / 1000);
     const signature = `t=${at},v1=${await hmacOf('the-old-secret', `${at}.${BODY}`)},v1=${await hmacOf(secret, `${at}.${BODY}`)}`;
     const signedNow = { body, label: 'v1', secret, signature };
     expect(await verifyTimestampedSignature(signedNow)).toBe(true);
@@ -232,7 +233,7 @@ describe('webhook POST pages', () => {
   it('throws without a signing secret: the deployment is wrong, not the sender', async () => {
     const receive = webhook<typeof env>({ secret: () => [], handle: () => new Response(null) });
     await expect(receive(request(signed()), env, context)).rejects.toThrow(
-      'A webhook answered no signing secret: check the binding that holds it.'
+      'A webhook answered no signing secret: check the binding that holds it.',
     );
   });
 });

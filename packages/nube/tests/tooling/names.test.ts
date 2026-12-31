@@ -25,7 +25,7 @@ describe('route names', () => {
 
   it('finds the singular of regular, irregular and invariant words', () => {
     expect(
-      ['notes', 'categories', 'boxes', 'diagnoses', 'statuses', 'people', 'series', 'alias'].map(singular)
+      ['notes', 'categories', 'boxes', 'diagnoses', 'statuses', 'people', 'series', 'alias'].map(singular),
     ).toEqual(['note', 'category', 'box', 'diagnosis', 'status', 'person', 'series', 'alias']);
   });
 });

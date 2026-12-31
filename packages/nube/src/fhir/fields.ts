@@ -15,7 +15,7 @@ const LAST_DAYS = '(?:(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)';
 const DIVISIBLE_BY_FOUR = '(?:0[48]|[2468][048]|[13579][26])';
 const LEAP_YEAR = `(?:[0-9]{2}${DIVISIBLE_BY_FOUR}|${DIVISIBLE_BY_FOUR}00)`;
 const DAY = `(?:${YEAR}-(?:${MONTH}-${FIRST_28}|${LAST_DAYS})|${LEAP_YEAR}-02-29)`;
-const TIME = '(?:[01][0-9]|2[0-3]):[0-5][0-9]:(?:[0-5][0-9]|60)(?:\\.[0-9]+)?';
+const TIME = String.raw`(?:[01][0-9]|2[0-3]):[0-5][0-9]:(?:[0-5][0-9]|60)(?:\.[0-9]+)?`;
 const OFFSET = '(?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))';
 
 /** The largest number a FHIR `integer` holds. */
@@ -51,7 +51,7 @@ export const date = named(
     $id: 'FhirDate',
     pattern: `^(?:${SHORT_DATE}|${DAY})$`,
     description: 'A day, or as much of it as is known: 1985, 1985-03 or 1985-03-21.',
-  })
+  }),
 );
 /** A day, or as much of it as is known, or a moment with its time zone. */
 export const dateTime = named(
@@ -60,7 +60,7 @@ export const dateTime = named(
     pattern: `^(?:${SHORT_DATE}|${DAY}(?:T${TIME}${OFFSET})?)$`,
     description:
       'A day, or as much of it as is known, or a moment: 2026-12, 2026-12-20 or 2026-12-20T10:00:00-05:00.',
-  })
+  }),
 );
 /** A moment, to the second at least, with its time zone. */
 export const instant = named(
@@ -68,7 +68,7 @@ export const instant = named(
     $id: 'FhirInstant',
     pattern: `^${DAY}T${TIME}${OFFSET}$`,
     description: 'A moment, with its time zone: 2026-12-20T10:00:00-05:00.',
-  })
+  }),
 );
 /** An hour of the day, with no time zone. */
 export const time = Type.String({ pattern: `^${TIME}$` });
@@ -94,8 +94,8 @@ export const one = (schema: TSchema, description: string): TSchema =>
   Memory.Update(schema, {}, { description }) as TSchema;
 
 /**
- * A field that holds a list, which is never empty: FHIR leaves the field out. `x-fhir-max` says that FHIR puts no end to it, which
- * lets a tool answer the resource.
+ * A field that holds a list, which is never empty: FHIR leaves the field out. `x-fhir-max` says that FHIR
+ * puts no end to it, which lets a tool answer the resource.
  */
 export const many = (schema: TSchema, description: string): TSchema =>
   Type.Array(schema, { minItems: 1, description, 'x-fhir-max': '*' });
@@ -125,11 +125,11 @@ export const bound = (schema: TSchema, codes: Codes): TSchema =>
       const all = Object.values(codes).flat();
       return coding.some(
         ({ system, code: given }) =>
-          given !== undefined && (system === undefined ? all : codes[system])?.includes(given) === true
+          given !== undefined && (system === undefined ? all : codes[system])?.includes(given) === true,
       );
     },
     () =>
       `must have a code of ${Object.entries(codes)
         .map(([system, taken]) => `${system}: ${taken.join(', ')}`)
-        .join('; or of ')}`
+        .join('; or of ')}`,
   );

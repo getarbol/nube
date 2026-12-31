@@ -16,7 +16,7 @@ describe('isScopeName', () => {
     'admits %s',
     (scope) => {
       expect(isScopeName(scope)).toBe(true);
-    }
+    },
   );
 
   it.each([
@@ -135,9 +135,9 @@ describe('defineScopes', () => {
 
   it('refuses names that are not UPPER_SNAKE_CASE', () => {
     // @ts-expect-error a scope's name is UPPER_SNAKE_CASE
-    expect(() => defineScopes('notebook', { notesRead: 'notes:read' })).toThrow(/NOTES_READ/);
+    expect(() => defineScopes('notebook', { notesRead: 'notes:read' })).toThrow(/NOTES_READ/v);
     // @ts-expect-error a scope's name is UPPER_SNAKE_CASE
-    expect(() => defineScopes('notebook', { Notes_Read: 'notes:read' })).toThrow(/UPPER_SNAKE_CASE/);
+    expect(() => defineScopes('notebook', { Notes_Read: 'notes:read' })).toThrow(/UPPER_SNAKE_CASE/v);
   });
 
   it('says in the editor what to write for each entry that is wrong, and nothing of the others', () => {
@@ -169,24 +169,24 @@ describe('defineScopes', () => {
     >();
     // @ts-expect-error a resource lists its actions
     expect(() => defineScopes('notebook', { notes: 'read' })).toThrow(
-      `defineScopes: notes is "read"; list what a caller may do, notes: ['read', 'write'].`
+      `defineScopes: notes is "read"; list what a caller may do, notes: ['read', 'write'].`,
     );
   });
 
   it('refuses scopes that are not <resource>:<action> in lowercase', () => {
     // @ts-expect-error a scope is lowercase
-    expect(() => defineScopes('notebook', { NOTES_READ: 'Notes:Read' })).toThrow(/notes:read/);
+    expect(() => defineScopes('notebook', { NOTES_READ: 'Notes:Read' })).toThrow(/notes:read/v);
     // @ts-expect-error a scope names a resource and an action
-    expect(() => defineScopes('notebook', { NOTES: 'notes' })).toThrow(/<resource>:<action>/);
-    expect(() => defineScopes('notebook', { NOTES_READ: 'notes:read:' })).toThrow(/<resource>:<action>/);
+    expect(() => defineScopes('notebook', { NOTES: 'notes' })).toThrow(/<resource>:<action>/v);
+    expect(() => defineScopes('notebook', { NOTES_READ: 'notes:read:' })).toThrow(/<resource>:<action>/v);
   });
 
   it('refuses a bad namespace, a repeated scope and an empty list', () => {
-    expect(() => defineScopes('Notebook', { NOTES_READ: 'notes:read' })).toThrow(/namespace/);
+    expect(() => defineScopes('Notebook', { NOTES_READ: 'notes:read' })).toThrow(/namespace/v);
     expect(() => defineScopes('notebook', { NOTES_READ: 'notes:read', READ_NOTES: 'notes:read' })).toThrow(
-      /repeats notebook:notes:read/
+      /repeats notebook:notes:read/v,
     );
-    expect(() => defineScopes('notebook', {})).toThrow(/at least one/);
+    expect(() => defineScopes('notebook', {})).toThrow(/at least one/v);
   });
 
   it('names one scope per action of a resource, beside names of its own', () => {
@@ -255,7 +255,7 @@ describe('defineScopes', () => {
     expect(Object.keys(Workspace)).toHaveLength(113);
     expect(Workspace.FORM_RESPONSES_EXPORT).toBe('workspace:form-responses:export');
     expectTypeOf(Workspace.LAB_RESULTS_RELEASE).toEqualTypeOf<'workspace:lab-results:release'>();
-    expectTypeOf<'workspace:tasks:read:own'>().toMatchTypeOf<WorkspaceScope>();
+    expectTypeOf<'workspace:tasks:read:own'>().toExtend<WorkspaceScope>();
     // @ts-expect-error a misspelled scope is no WorkspaceScope
     const misspelled: WorkspaceScope = 'workspace:lab-result:release';
     expect(misspelled).toBeDefined();
@@ -263,13 +263,13 @@ describe('defineScopes', () => {
 
   it('refuses a resource that is not lowercase, an empty or bad action and a name used twice', () => {
     // @ts-expect-error a resource that lists actions is lowercase
-    expect(() => defineScopes('notebook', { Notes: ['read'] })).toThrow(/care-plans/);
-    expect(() => defineScopes('notebook', { notes: [] })).toThrow(/lists no action/);
+    expect(() => defineScopes('notebook', { Notes: ['read'] })).toThrow(/care-plans/v);
+    expect(() => defineScopes('notebook', { notes: [] })).toThrow(/lists no action/v);
     // @ts-expect-error an action is lowercase
-    expect(() => defineScopes('notebook', { notes: ['Read'] })).toThrow(/one lowercase word/);
-    expect(() => defineScopes('notebook', { notes: ['read:own'] })).toThrow(/one lowercase word/);
+    expect(() => defineScopes('notebook', { notes: ['Read'] })).toThrow(/one lowercase word/v);
+    expect(() => defineScopes('notebook', { notes: ['read:own'] })).toThrow(/one lowercase word/v);
     expect(() => defineScopes('notebook', { notes: ['read'], NOTES_READ: 'notes:view' })).toThrow(
-      /NOTES_READ is named twice/
+      /NOTES_READ is named twice/v,
     );
   });
 });

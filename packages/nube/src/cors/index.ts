@@ -5,18 +5,18 @@ import type { CorsOptions } from '../core/http/cors';
 export type { CorsOptions } from '../core/http/cors';
 
 /**
- * Wraps a `fetch` handler: it answers the browser's preflight and adds the headers of the policy to each response.
+ * Wraps a `fetch` handler: it answers the browser's preflight and adds the headers of the policy to each
+ * response.
+ *
+ * @example
+ *   export default { fetch: cors({ origin: ['https://app.example.com'] })(handler) };
  *
  * @see [docs/guides/cors.md](https://github.com/getarbol/nube/blob/main/docs/guides/cors.md)
- * @example
- * export default { fetch: cors({ origin: ['https://app.example.com'] })(handler) };
  */
 export const cors = (options: CorsOptions) => {
   const policy = compileCors(options);
-  return function wrap<A extends unknown[]>(
-    handler: (request: Request, ...args: A) => Response | Promise<Response>
-  ) {
-    return async (request: Request, ...args: A) => {
+  return <A extends unknown[]>(handler: (request: Request, ...args: A) => Response | Promise<Response>) =>
+    async (request: Request, ...args: A) => {
       const method = request.headers.get('access-control-request-method');
       if (request.method === 'OPTIONS' && method && request.headers.has('origin')) {
         return policy.preflight(request, method);
@@ -29,5 +29,4 @@ export const cors = (options: CorsOptions) => {
       policy.apply(request, answer.headers, request.method);
       return answer;
     };
-  };
 };

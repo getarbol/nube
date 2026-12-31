@@ -1,6 +1,6 @@
 /**
- * RFC 9457 problems: the `type` that names a failure across locales, and the fields to correct, the only failure
- * data that crosses the HTTP boundary beside the features an organization lacks.
+ * RFC 9457 problems: the `type` that names a failure across locales, and the fields to correct, the only
+ * failure data that crosses the HTTP boundary beside the features an organization lacks.
  */
 import { afterEach, describe, expect, it, vi } from 'bun:test';
 
@@ -111,16 +111,16 @@ describe('problemTypes of nube.config.ts', () => {
     'https://docs.example.test/a b/',
   ])('refuses %j, which a code cannot follow', (project) => {
     expect(() => openNote({ project })).toThrow(
-      'nube.config.ts: problemTypes.project takes an address or a URN that a code can follow, ending in /, # or :, such as https://docs.example.com/problems/.'
+      'nube.config.ts: problemTypes.project takes an address or a URN that a code can follow, ending in /, # or :, such as https://docs.example.com/problems/.',
     );
   });
 
   it('refuses another form', () => {
     expect(() => openNote('https://docs.example.test/')).toThrow(
-      "nube.config.ts: problemTypes takes an object such as { project: 'https://docs.example.com/problems/' }."
+      "nube.config.ts: problemTypes takes an object such as { project: 'https://docs.example.com/problems/' }.",
     );
     expect(() => openNote({ own: 'https://docs.example.test/' })).toThrow(
-      'nube.config.ts: problemTypes does not take own. It takes standard, project.'
+      'nube.config.ts: problemTypes does not take own. It takes standard, project.',
     );
   });
 });
@@ -137,7 +137,7 @@ describe('problem', () => {
         retryable: false,
         data: { noteId: known.note(1), internal: 'never sent' },
       },
-      REQUEST
+      REQUEST,
     );
     expect(body).toEqual({
       type: 'urn:nube:problem:notebook:note-not-found',
@@ -162,7 +162,7 @@ describe('problem', () => {
           ],
         },
       },
-      { ...REQUEST, correctsFields: true }
+      { ...REQUEST, correctsFields: true },
     );
     expect(body).toMatchObject({
       code: 'INVALID_INPUT',
@@ -182,7 +182,7 @@ describe('problem', () => {
         retryable: false,
         data: { issues: [{ path: '/title', message: 'Stale.' }] },
       },
-      REQUEST
+      REQUEST,
     );
     expect(body).not.toHaveProperty('errors');
   });

@@ -1,8 +1,11 @@
 import { expect, it } from 'bun:test';
 
-/** What a Worker or a page carries for one schema of an entry that has hundreds: that schema, and none of the others. */
+/**
+ * What a Worker or a page carries for one schema of an entry that has hundreds: that schema, and none of the
+ * others.
+ */
 import { build } from 'vite';
-import type { Rollup } from 'vite';
+import type { Rolldown } from 'vite';
 
 const root = new URL('../..', import.meta.url).pathname;
 
@@ -24,7 +27,7 @@ const sizeOf = async (entry: string, name: string): Promise<number> => {
         load: (id) => (id === `${root}only.js` ? `export { ${name} } from './dist/${entry}.js';` : null),
       },
     ],
-  })) as Rollup.RollupOutput;
+  })) as Rolldown.RolldownOutput;
   return built.output[0].code.length;
 };
 
@@ -42,7 +45,7 @@ it.each([
   ['phone/index', 'readPhone', 130_000],
   ['schemas/index', 'Uuid', 5000],
   ['schemas/index', 'AffiliationStatus', 8000],
-  ['schemas/index', 'payerMapping', 65_000],
+  ['schemas/index', 'payerMapping', 66_000],
   ['schemas/index', 'List', 7000],
 ])('%s: a bundle that uses %s alone has at most %i characters', async (entry, name, most) => {
   const size = await sizeOf(entry, name);

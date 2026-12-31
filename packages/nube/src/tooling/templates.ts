@@ -1,16 +1,16 @@
 /**
- * Template files as `nube init` lays them out: read by layer, filled in, and joined over the layers below, JSON
- * field by field and in the form the project's formatter writes.
+ * Template files as `nube init` lays them out: read by layer, filled in, and joined over the layers below,
+ * JSON field by field and in the form the project's formatter writes.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
-import { isRecord } from '../core/internal/checks';
+import { elementsOf, isRecord } from '../core/internal/checks';
 
 /** A layer's JSON over the one below it: objects merged field by field, lists joined without repeats. */
 const mergeJson = (base: unknown, layer: unknown): unknown => {
   if (Array.isArray(base) && Array.isArray(layer)) {
-    return [...new Set([...base, ...layer])];
+    return [...new Set([...elementsOf(base), ...elementsOf(layer)])];
   }
   if (isRecord(base) && isRecord(layer)) {
     const merged: Record<string, unknown> = { ...base };
@@ -45,11 +45,11 @@ export const formatJson = (value: unknown, indent = '', key = ''): string => {
     const entries = DEPENDENCIES.has(key)
       ? Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : Number(a > b)))
       : Object.entries(value);
-    if (!entries.length) {
+    if (entries.length === 0) {
       return '{}';
     }
     const fields = entries.map(
-      ([name, child]) => `${indent}  ${JSON.stringify(name)}: ${formatJson(child, `${indent}  `, name)}`
+      ([name, child]) => `${indent}  ${JSON.stringify(name)}: ${formatJson(child, `${indent}  `, name)}`,
     );
     const fieldLines = fields.join(',\n');
     return `{\n${fieldLines}\n${indent}}`;
@@ -62,7 +62,7 @@ const templateFiles = (template: string): (readonly [path: string, source: strin
   readdirSync(template, { recursive: true, withFileTypes: true })
     .filter((file) => file.isFile() && file.name.endsWith('.template'))
     .map((file) => resolve(file.parentPath, file.name))
-    .map((source) => [relative(template, source).replace(/\.template$/, ''), source]);
+    .map((source) => [relative(template, source).replace(/\.template$/v, ''), source]);
 
 /** A template's text with each placeholder replaced by what it stands for. */
 const filledTemplate = (text: string, placeholders: Readonly<Record<string, string>>): string => {
@@ -85,7 +85,7 @@ const layered = (path: string, below: string | undefined, text: string): string 
 export const layTemplate = (
   files: Map<string, string>,
   template: string,
-  placeholders: Readonly<Record<string, string>>
+  placeholders: Readonly<Record<string, string>>,
 ): void => {
   for (const [path, source] of templateFiles(template)) {
     const text = filledTemplate(readFileSync(source, 'utf-8'), placeholders);

@@ -28,7 +28,7 @@ const MAX_DIMENSIONS = 32;
 const MAX_DIMENSION_LENGTH = 256;
 
 /** What a context is read as unless `defineCapture` names its type. */
-// oxlint-disable-next-line typescript/no-explicit-any -- a service reads its own context's fields by name.
+// eslint-disable-next-line typescript/no-explicit-any -- a service reads its own context's fields by name.
 export type AnyContext = Record<string, any>;
 
 /** What a `dimensions` callback learns of a call. */
@@ -36,8 +36,8 @@ export interface CaptureInvocation<E, C = AnyContext> {
   /** The Worker's bindings. */
   readonly env: E;
   /**
-   * The operation's own name, at a former address of its route too, whose record keeps the name of that address; null
-   * when a refusal names none.
+   * The operation's own name, at a former address of its route too, whose record keeps the name of that
+   * address; null when a refusal names none.
    */
   readonly operation: OperationName | null;
   /** The transport that admitted the call. */
@@ -132,7 +132,7 @@ const recordedInput = (schema: OperationShape['input'], admitted: ExecutionCall[
   }
   try {
     // Decoded values may be class instances: the record states what JSON makes of them.
-    // oxlint-disable-next-line unicorn/prefer-structured-clone
+    // eslint-disable-next-line unicorn/prefer-structured-clone
     const asJson: unknown = JSON.parse(JSON.stringify(admitted.decoded));
     return asJson;
   } catch {
@@ -156,7 +156,7 @@ const recordedOutput = (schema: OperationShape['output'], value: unknown): unkno
 const recordedDimensions = <E>(
   application: CaptureApplication<E>,
   env: E,
-  captured: CapturedCall
+  captured: CapturedCall,
 ): Record<string, string> => {
   const dimensions = application.capture?.dimensions;
   if (!dimensions) {
@@ -187,7 +187,7 @@ const recordedDimensions = <E>(
       Object.entries(named)
         .filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== '')
         .slice(0, MAX_DIMENSIONS)
-        .map(([name, value]) => [name, value.slice(0, MAX_DIMENSION_LENGTH)])
+        .map(([name, value]) => [name, value.slice(0, MAX_DIMENSION_LENGTH)]),
     );
     return kept;
   } catch (error) {
@@ -211,7 +211,7 @@ interface CallMoment {
  */
 const recordedUsage = <E>(
   application: CaptureApplication<E>,
-  captured: CapturedCall
+  captured: CapturedCall,
 ): CaptureRecord['usage'] => {
   const { operation, principal, result, call, executionStarted } = captured;
   if (!application.meter || operation === null || principal === null || executionStarted === undefined) {
@@ -230,7 +230,7 @@ const recordedUsage = <E>(
 /** The operation a call ran, as its application declares it, or undefined for a refusal that names none. */
 const declaredOperation = <E>(
   application: CaptureApplication<E>,
-  operation: string | null
+  operation: string | null,
 ): OperationShape | undefined => {
   const declared = operation !== null && Object.hasOwn(application.operations, operation);
   return declared ? application.operations[operation] : undefined;
@@ -275,7 +275,7 @@ const buildRecord = async <E>(
   application: CaptureApplication<E>,
   env: E,
   captured: CapturedCall,
-  moment: CallMoment
+  moment: CallMoment,
 ): Promise<CaptureRecord> => {
   const { operation, surface, result } = captured;
   const declared = declaredOperation(application, operation);
@@ -306,7 +306,7 @@ export const recordCapture = <E>(
   application: CaptureApplication<E>,
   env: E,
   background: BackgroundContext | undefined,
-  captured: CapturedCall
+  captured: CapturedCall,
 ): void => {
   const { capture } = application;
   if (!(capture && background)) {

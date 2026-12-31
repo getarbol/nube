@@ -20,7 +20,7 @@ const said = {
   payerCode: 'EPS000',
   payerName: 'EPS Ejemplo',
   timeZone: 'America/Bogota',
-  checkedAt: expect.stringMatching(/Z$/),
+  checkedAt: expect.stringMatching(/Z$/v),
 };
 
 it('says that the payer covers a person, in the words every payer shares and in its own', async () => {

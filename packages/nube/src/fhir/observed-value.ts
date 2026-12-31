@@ -26,23 +26,23 @@ const numbersWith = (decimal: '.' | ',', thousands?: '.' | ',') => {
   const grouped = thousands ? `\\d{1,3}(?:[${thousands}]\\d{3})+(?:[${decimal}]\\d+)?|` : '';
   const amount = `(${grouped}\\d+(?:[${decimal}]\\d+)?)`;
   return {
-    alone: new RegExp(`^(<=|>=|[<>≤≥])?\\s*([+-]?)${amount}(?!\\d)\\s*(.*)$`, 'su'),
-    range: new RegExp(`^${amount}\\s*[-–]\\s*${amount}(?!\\d)\\s*(.*)$`, 'su'),
-    ratio: new RegExp(`^${amount}\\s*:\\s*${amount}$`, 'u'),
+    alone: new RegExp(`^(<=|>=|[<>≤≥])?\\s*([+\\-]?)${amount}(?!\\d)\\s*(.*)$`, 'sv'),
+    range: new RegExp(`^${amount}\\s*[\\-–]\\s*${amount}(?!\\d)\\s*(.*)$`, 'sv'),
+    ratio: new RegExp(`^${amount}\\s*:\\s*${amount}$`, 'v'),
     numberOf: (text: string) => Number(text.replaceAll(thousands ?? ' ', '').replace(decimal, '.')),
   };
 };
 
 /**
- * What a source wrote as a result, in the field of an `Observation` that takes it. What is not surely an amount stays
- * as text.
+ * What a source wrote as a result, in the field of an `Observation` that takes it. What is not surely an
+ * amount stays as text.
  *
  * @example
- * const measured = readObservedValue('95', { unit: 'mg/dL' }); // { valueQuantity: { value: 95, … } }
+ *   const measured = readObservedValue('95', { unit: 'mg/dL' }); // { valueQuantity: { value: 95, … } }
  */
 export const readObservedValue = (
   written: string | number | boolean,
-  { unit, decimal }: ValueRules = {}
+  { unit, decimal }: ValueRules = {},
 ): ObservedValue => {
   if (typeof written === 'boolean') {
     return { valueBoolean: written };

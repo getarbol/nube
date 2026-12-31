@@ -1,6 +1,6 @@
 /**
- * TypeBox's `Value`, configured before its first check: interpreted, since Workers refuse generated code, and with
- * Nube's formats.
+ * TypeBox's `Value`, configured before its first check: interpreted, since Workers refuse generated code, and
+ * with Nube's formats.
  */
 import { fullFormats } from 'ajv-formats/dist/formats.js';
 import { Type } from 'typebox';
@@ -12,6 +12,8 @@ import { HasCodec, Value } from 'typebox/value';
 import { isRecord } from '../internal/checks';
 import { mapOf, schemasIn } from './bundle';
 import { declaresDefault, preparedSchema } from './prepared';
+
+export { Value } from 'typebox/value';
 
 /** The field issues an `INVALID_INPUT` failure carries at most. */
 export const MAX_ISSUES = 10;
@@ -29,7 +31,7 @@ for (const name of RFC_FORMATS) {
   Format.Set(name, (text) =>
     validator instanceof RegExp
       ? validator.test(text)
-      : typeof validator === 'function' && (validator as (input: string) => unknown)(text) === true
+      : typeof validator === 'function' && (validator as (input: string) => unknown)(text) === true,
   );
 }
 // TypeBox's own formats (hostname, ipv4, url, …) keep its validators, behind the same bound.
@@ -59,7 +61,7 @@ const toFill = (schema: unknown): unknown => {
         ...rules,
         propertyNames: Type.String({ pattern }),
         additionalProperties: toFill(held) as TSchema,
-      }
+      },
     );
     fillable.set(schema, filled);
     return filled;
@@ -68,7 +70,7 @@ const toFill = (schema: unknown): unknown => {
     ...schemasIn(schema, toFill),
     ...(map && others === true ? { additionalProperties: Type.Unknown() } : {}),
   };
-  const copy = Object.keys(changes).length ? Type.With(schema as TSchema, changes) : schema;
+  const copy = Object.keys(changes).length > 0 ? Type.With(schema as TSchema, changes) : schema;
   fillable.set(schema, copy);
   return copy;
 };
@@ -77,8 +79,9 @@ export const fillDefaults = (schema: TSchema, copy: unknown): unknown =>
   declaresDefault(schema) ? Value.Default(toFill(schema) as TSchema, copy) : copy;
 
 /**
- * A copy of a value without the keys its schema does not admit. TypeBox 1.4 throws where a map holds a list, which is how PHP
- * writes an empty one. The value stays as it came then, so the check refuses it and names the field.
+ * A copy of a value without the keys its schema does not admit. TypeBox 1.4 throws where a map holds a list,
+ * which is how PHP writes an empty one. The value stays as it came then, so the check refuses it and names
+ * the field.
  */
 export const withoutUnknownKeys = (schema: TSchema, input: unknown): unknown => {
   try {
@@ -96,8 +99,10 @@ export const hasCodec = (schema: TSchema): boolean => {
   return answer;
 };
 
-const isTemporal = (held: object): boolean =>
-  Object.prototype.toString.call(held).startsWith('[object Temporal.');
+const isTemporal = (held: object): held is { toJSON: () => string } => {
+  const { [Symbol.toStringTag]: tag } = held as { [Symbol.toStringTag]?: unknown };
+  return typeof tag === 'string' && tag.startsWith('Temporal.');
+};
 
 export const datesAsText = (held: unknown): unknown => {
   if (Array.isArray(held)) {
@@ -107,7 +112,7 @@ export const datesAsText = (held: unknown): unknown => {
     return held;
   }
   if (isTemporal(held)) {
-    return String(held);
+    return held.toJSON();
   }
   return isRecord(held)
     ? Object.fromEntries(Object.entries(held).map(([name, child]) => [name, datesAsText(child)]))
@@ -117,9 +122,11 @@ export const datesAsText = (held: unknown): unknown => {
 export const inJson = (schema: TSchema, value: unknown): unknown =>
   hasCodec(schema) ? datesAsText(value) : value;
 
-/** Whether a schema admits a value, as `Value.Check` answers and sooner. `Value.Errors` says why one is refused. */
+/**
+ * Whether a schema admits a value, as `Value.Check` answers and sooner. `Value.Errors` says why one is
+ * refused.
+ */
 export const admitsValue = (schema: TSchema, value: unknown): boolean =>
   Value.Check(preparedSchema(schema), value);
 
 export { DecodeUnsafe, AssertError } from 'typebox/value';
-export { Value };

@@ -7,8 +7,9 @@ export type { StaticDecode } from 'typebox';
 export type { StaticEncode } from 'typebox';
 
 /**
- * A schema's JSON Schema keywords, as Nube reads them to publish, route and check a contract. TypeBox 1.x types a
- * schema without its options, so a service reads one through this view: `(schema as SchemaKeywords).pattern`.
+ * A schema's JSON Schema keywords, as Nube reads them to publish, route and check a contract. TypeBox 1.x
+ * types a schema without its options, so a service reads one through this view: `(schema as
+ * SchemaKeywords).pattern`.
  *
  * @see https://json-schema.org/understanding-json-schema/keywords
  */
@@ -43,3 +44,11 @@ export const pointerSegments = (pointer: string): string[] =>
     .split('/')
     .slice(1)
     .map((segment) => segment.replaceAll('~1', '/').replaceAll('~0', '~'));
+
+/**
+ * The expression of a `pattern`, read as JSON Schema says: with `u`, since `v` refuses some that a schema may
+ * have.
+ */
+export const schemaPattern = (pattern: string): RegExp =>
+  // eslint-disable-next-line require-unicode-regexp -- the flag that JSON Schema names.
+  new RegExp(pattern, 'u');

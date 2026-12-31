@@ -1,7 +1,8 @@
 /**
- * What `create-nube` asks and does: the project's directory, whether it serves MCP, whether it is a web app and
- * whether it starts a monorepo, from the arguments or, in a terminal, from the person running it; then `nube init` of
- * the Nube release this package depends on, for the package manager that runs it, and what to run next.
+ * What `create-nube` asks and does: the project's directory, whether it serves MCP, whether it is a web app
+ * and whether it starts a monorepo, from the arguments or, in a terminal, from the person running it; then
+ * `nube init` of the Nube release this package depends on, for the package manager that runs it, and what to
+ * run next.
  */
 import { basename, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -45,12 +46,12 @@ const yes = (answer: string, fallback: boolean): boolean => {
 };
 
 /**
- * The project the arguments describe, completed by `ask` for what they leave out unless it is undefined
- * (no terminal) or `--yes` takes the defaults. Undefined for `--help`.
+ * The project the arguments describe, completed by `ask` for what they leave out unless it is undefined (no
+ * terminal) or `--yes` takes the defaults. Undefined for `--help`.
  */
 export const chooseProject = async (
   args: readonly string[],
-  ask?: Ask
+  ask?: Ask,
 ): Promise<ProjectChoice | undefined> => {
   const { values, positionals } = parseArgs({
     args: [...args],
@@ -87,8 +88,8 @@ export const chooseProject = async (
 export type PackageManager = 'npm' | 'pnpm' | 'bun';
 
 /**
- * The package manager that runs the command, from the user agent npm, pnpm and Bun give the commands they
- * run (`pnpm/12.30.1 npm/? node/v26.15.1 linux x64`); Bun for any other or none.
+ * The package manager that runs the command, from the user agent npm, pnpm and Bun give the commands they run
+ * (`pnpm/12.30.1 npm/? node/v26.15.1 linux x64`); Bun for any other or none.
  */
 export const packageManager = (userAgent = ''): PackageManager => {
   const [name] = userAgent.split('/');
@@ -98,7 +99,7 @@ export const packageManager = (userAgent = ''): PackageManager => {
 /** The arguments of `nube init` for a project installed with `manager`. */
 export const initArguments = (
   { directory, name, mcp, web, monorepo }: ProjectChoice,
-  chosenManager: PackageManager
+  chosenManager: PackageManager,
 ): string[] => [
   'init',
   directory,
@@ -130,7 +131,7 @@ export interface CreateIo {
 export const create = async (
   args: readonly string[],
   io: CreateIo,
-  directory = process.cwd()
+  directory = process.cwd(),
 ): Promise<void> => {
   const choice = await chooseProject(args, io.ask);
   if (!choice) {
@@ -151,6 +152,6 @@ export const create = async (
       '',
       'Set origin and tokens.issuer in nube.config.ts before deploying.',
       'Deploy with Workers Builds: README.md lists its build and deploy commands.',
-    ].join('\n')
+    ].join('\n'),
   );
 };

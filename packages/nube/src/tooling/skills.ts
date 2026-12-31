@@ -1,6 +1,6 @@
 /**
- * The Nube skill where coding agents look for it: `.agents/skills/nube`, and a link in `.claude/skills/nube` for the
- * one that reads only there.
+ * The Nube skill where coding agents look for it: `.agents/skills/nube`, and a link in `.claude/skills/nube`
+ * for the one that reads only there.
  */
 import { existsSync, lstatSync, mkdirSync, readlinkSync, symlinkSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -13,8 +13,8 @@ const INSTALLED = 'node_modules/@arbol-ai/nube/skills/nube';
 const HARNESSES = ['.agents', '.claude'] as const;
 
 /**
- * Links the installed Nube skill into each agent's skills folder of the project at `directory`, and answers the
- * links it created, relative to the project.
+ * Links the installed Nube skill into each agent's skills folder of the project at `directory`, and answers
+ * the links it created, relative to the project.
  */
 export const linkAgentSkills = (directory: string): string[] => {
   const root = resolve(directory);

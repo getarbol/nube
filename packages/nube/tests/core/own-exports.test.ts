@@ -38,7 +38,6 @@ const received = async (options: WorkerOptions<Env>, envs: Env[]) => {
     },
   });
   for (const env of envs) {
-    // oxlint-disable-next-line no-await-in-loop -- Events arrive one after the other.
     await worker.handler.scheduled?.({} as ScheduledController, env, {} as ExecutionContext);
   }
   return seen;
@@ -67,7 +66,7 @@ describe('own exports', () => {
   it('names an export the Worker does not have', async () => {
     const own = { exports, bindings: { ROOMS: { exportName: 'Rooms' } } };
     await expect(received({ own }, [{ NAME: 'preview' }])).rejects.toThrow(
-      'ROOMS: the Worker exports no Rooms.'
+      'ROOMS: the Worker exports no Rooms.',
     );
   });
 

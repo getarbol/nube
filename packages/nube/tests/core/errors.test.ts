@@ -28,7 +28,7 @@ describe('defineErrors', () => {
   it('refuses a message: the code says what happened', () => {
     const worded = { NOTE_GONE: { status: 410, message: 'The note is gone.' } };
     expect(() => defineErrors(worded as never)).toThrow(
-      'NOTE_GONE does not take message. It takes status, retryable, retryAfter, dataSchema.'
+      'NOTE_GONE does not take message. It takes status, retryable, retryAfter, dataSchema.',
     );
   });
 
@@ -61,7 +61,7 @@ describe('defineErrors', () => {
     // @ts-expect-error -- `retriable` is misspelled.
     const misspelled = () => defineErrors({ NOTE_BUSY: { status: 409, retriable: true } });
     expect(misspelled).toThrow(
-      'NOTE_BUSY does not take retriable. It takes status, retryable, retryAfter, dataSchema.'
+      'NOTE_BUSY does not take retriable. It takes status, retryable, retryAfter, dataSchema.',
     );
   });
 
@@ -77,14 +77,14 @@ describe('defineErrors', () => {
   it('refuses a name that is no code, and one another error or the catalog has', () => {
     const gone = 404 as const;
     expect(() => defineErrors({ noteGone: gone })).toThrow(
-      'noteGone: code takes capitals joined by underscores, such as NOTE_NOT_FOUND.'
+      'noteGone: code takes capitals joined by underscores, such as NOTE_NOT_FOUND.',
     );
     // @ts-expect-error -- a standard error has this code.
     expect(() => defineErrors({ NOT_FOUND: gone })).toThrow(
-      'NOT_FOUND: another error has this code, a standard one or yours. Give it one of its own, such as NOTE_NOT_FOUND.'
+      'NOT_FOUND: another error has this code, a standard one or yours. Give it one of its own, such as NOTE_NOT_FOUND.',
     );
     expect(() => defineErrors({ notFound: gone } as never)).toThrow(
-      'notFound is a name of the standard errors or of the catalog itself. Use another.'
+      'notFound is a name of the standard errors or of the catalog itself. Use another.',
     );
   });
 
@@ -96,9 +96,9 @@ describe('defineErrors', () => {
     vi.stubGlobal('NUBE_APPLICATION_CHECKED', true);
     const { noteLocked, status } = define();
     expect(status('noteLocked')).toBe(409);
-    expect(() => noteLocked.create({ minutes: 5, by: 'Ana' } as never)).toThrow(/by must not be present/);
+    expect(() => noteLocked.create({ minutes: 5, by: 'Ana' } as never)).toThrow(/by must not be present/v);
     vi.unstubAllGlobals();
-    expect(define).toThrow(/^noteLocked: code takes capitals/);
+    expect(define).toThrow(/^noteLocked: code takes capitals/v);
   });
 
   it('takes the fields of its data as a route takes those of its output, and admits no other', () => {
@@ -117,15 +117,15 @@ describe('defineErrors', () => {
       by: { name: 'Ana' },
     });
     // @ts-expect-error -- `minutes` is a number.
-    expect(() => errors.NOTE_LOCKED.create({ minutes: 'five' })).toThrow(/minutes must be integer/);
+    expect(() => errors.NOTE_LOCKED.create({ minutes: 'five' })).toThrow(/minutes must be integer/v);
     const person = { name: 'Ana', email: 'ana@example.test' };
     expect(() => errors.NOTE_LOCKED.create({ minutes: 5, by: person })).toThrow(
-      'NOTE_LOCKED was given data its dataSchema does not declare: /by/email must not be present.'
+      'NOTE_LOCKED was given data its dataSchema does not declare: /by/email must not be present.',
     );
-    expect(() => errors.NOTE_BUSY.create({ minutes: 5, ...person })).toThrow(/name must not be present/);
+    expect(() => errors.NOTE_BUSY.create({ minutes: 5, ...person })).toThrow(/name must not be present/v);
     const list = { status: 409, dataSchema: t.Array(t.String()) };
     expect(() => defineErrors({ NOTE_BUSY: list as never })).toThrow(
-      'NOTE_BUSY: dataSchema is an object that admits the fields it declares alone, such as { minutes: t.Integer() }.'
+      'NOTE_BUSY: dataSchema is an object that admits the fields it declares alone, such as { minutes: t.Integer() }.',
     );
   });
 
@@ -139,16 +139,16 @@ describe('defineErrors', () => {
     const locked = errors.NOTE_LOCKED.create({ minutes: 5 });
     expect(errors.validate(locked)).toBe(locked);
     expect(() => errors.NOTE_LOCKED.create({ minutes: 'five' } as never)).toThrow(
-      'NOTE_LOCKED was given data its dataSchema does not declare: /minutes must be integer.'
+      'NOTE_LOCKED was given data its dataSchema does not declare: /minutes must be integer.',
     );
     expect(() => errors.validate({ ...locked, retryable: true })).toThrow(
-      'NOTE_LOCKED is not as errors.ts defines it: /retryable must be false.'
+      'NOTE_LOCKED is not as errors.ts defines it: /retryable must be false.',
     );
     expect(() => errors.validate({ ...locked, code: 'NOTE_GONE' })).toThrow(
-      'errors.ts defines no NOTE_GONE, which a call answered.'
+      'errors.ts defines no NOTE_GONE, which a call answered.',
     );
     expect(() => errors.validate('The note is locked.')).toThrow(
-      'errors.ts defines no failure without a code, which a call answered.'
+      'errors.ts defines no failure without a code, which a call answered.',
     );
   });
 });

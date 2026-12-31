@@ -1,5 +1,8 @@
 import { afterEach, expect, expectTypeOf, it } from 'bun:test';
-/** The browser client `nube prepare` writes: the routes it calls, published or not, and where the types of each come from. */
+/**
+ * The browser client `nube prepare` writes: the routes it calls, published or not, and where the types of
+ * each come from.
+ */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -127,7 +130,7 @@ export const app = base
   const named = APP.replace("version: '1',", "version: '1', resourceNames: true,");
   writeFileSync(
     join(directory, '.nube/app.ts'),
-    `${named.slice(0, named.indexOf('const exportNotes'))}${nested}`
+    `${named.slice(0, named.indexOf('const exportNotes'))}${nested}`,
   );
   const operations = [
     { operation: 'listNotes', route: 'GET /v1/notes', file: 'routes/v1/notes/index.get.ts' },
@@ -144,7 +147,7 @@ export const app = base
     operations,
   } as unknown as PreparedProject);
   const client = readFileSync(join(directory, '.nube/client.ts'), 'utf-8');
-  const lines = client.split('\n').filter((line) => !/^const contract=|^ *(?:\/\*\*| \*)/.test(line));
+  const lines = client.split('\n').filter((line) => !/^const contract=|^ *(?:\/\*\*| \*)/v.test(line));
   expect(lines.slice(4, lines.indexOf('export interface Api {')).join('\n')).toMatchInlineSnapshot(`
     "interface Routes {
       "listNotes": ClientRoute<typeof route_0, Groups["notes"]["list"]>;

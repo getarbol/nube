@@ -75,7 +75,7 @@ const app = base
     bindRoute(base, routes.next, { method: 'GET', path: '/v1/next', name: 'readNext' }),
     bindRoute(base, routes.opened, { method: 'GET', path: '/v1/opened', name: 'readOpened' }),
     bindRoute(base, routes.found, { method: 'GET', path: '/v1/found', name: 'countVisits' }),
-    bindRoute(base, routes.taken, { method: 'POST', path: '/v1/taken', name: 'takeDay' })
+    bindRoute(base, routes.taken, { method: 'POST', path: '/v1/taken', name: 'takeDay' }),
   )
   .build();
 const dispatch = createTestHandler(app, {
@@ -86,7 +86,7 @@ const headers = { authorization: 'Bearer token' };
 const call = async (path: string, method = 'GET') => {
   const response = await dispatch(
     new Request(`https://visits.example.test/api${path}`, { method, headers }),
-    {}
+    {},
   );
   return (await response.json()) as Record<string, unknown>;
 };

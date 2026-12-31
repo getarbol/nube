@@ -15,7 +15,7 @@ import type { TaskOperations } from '../core/execution/tasks';
 import { mediaType, readJsonResponse } from '../core/http/json';
 import { isInputHeaderName, isPathParameterValue, operationPathParameters } from '../core/http/paths';
 import { matchesScopes } from '../core/identity/scopes';
-import { isRecord } from '../core/internal/checks';
+import { isPlain, isRecord } from '../core/internal/checks';
 import { isRequestId } from '../core/internal/identifiers';
 import { untilAborted } from '../core/internal/wait';
 import { pointerSegments } from '../core/schemas/json-schema';
@@ -30,18 +30,19 @@ export interface ScopedMethod {
 }
 
 /**
- * Whether the scopes a person holds admit them to a method of the client, to hide a button they cannot use. The API decides
- * either way, and a check of one resource can still refuse the call.
+ * Whether the scopes a person holds admit them to a method of the client, to hide a button they cannot use.
+ * The API decides either way, and a check of one resource can still refuse the call.
  *
  * @example
- * const mayEdit = can(me.permissions, api.notes.update);
+ *   const mayEdit = can(me.permissions, api.notes.update);
  */
 export const can = (
   /** What they hold, wildcards included, as a handler reads it in `auth.permissions`. */
   permissions: readonly string[],
   /** The method, such as `api.notes.update`. One that asks for no scope admits everybody signed in. */
-  method: ScopedMethod
-): boolean => !method.permissions.length || matchesScopes(method.permissions, permissions, method.scopeMatch);
+  method: ScopedMethod,
+): boolean =>
+  method.permissions.length === 0 || matchesScopes(method.permissions, permissions, method.scopeMatch);
 
 /** A caller can cancel a request before its deadline, including while its response is streaming. */
 export interface CallOptions {
@@ -62,7 +63,10 @@ export interface BinaryCallOptions extends CallOptions {
   onUploadProgress?: (share: 0 | 1) => void;
 }
 
-/** One field of the input to correct: where it is, as the API points at it and as a path, and what was expected. */
+/**
+ * One field of the input to correct: where it is, as the API points at it and as a path, and what was
+ * expected.
+ */
 interface FieldIssue {
   /** The field as the API names it, an RFC 6901 pointer into the input: `/address/city`. */
   pointer: string;
@@ -82,7 +86,10 @@ interface Problem {
   /** Whether the same call may succeed later. */
   retryable: boolean;
 }
-/** What a call throws when the API answers a problem: branch on its `code`, which is its `message` too, and word it. */
+/**
+ * What a call throws when the API answers a problem: branch on its `code`, which is its `message` too, and
+ * word it.
+ */
 export class ClientError<C extends string = string> extends Error {
   /** What to branch on: it never changes. */
   readonly code: C;
@@ -92,14 +99,17 @@ export class ClientError<C extends string = string> extends Error {
   readonly requestId: string;
   /** The fields to correct, of an `INVALID_INPUT`; empty for any other error. */
   readonly issues: readonly FieldIssue[];
-  /** What the error's `dataSchema` declares, as the OpenAPI document says; `undefined` for an error that declares none. */
+  /**
+   * What the error's `dataSchema` declares, as the OpenAPI document says; `undefined` for an error that
+   * declares none.
+   */
   readonly data: unknown;
 
   constructor(
     code: C,
     problem: Problem,
     /** What this one answer said. */
-    occurrence: Pick<ClientError, 'requestId'> & Partial<Pick<ClientError, 'issues' | 'data'>>
+    occurrence: Pick<ClientError, 'requestId'> & Partial<Pick<ClientError, 'issues' | 'data'>>,
   ) {
     super(code);
     this.name = 'ClientError';
@@ -123,13 +133,13 @@ export interface ClientOptions {
   /** Where the API answers: without it, the origin that served the page. */
   origin?: string;
   /**
-   * The access token of the person signed in, or null when nobody is: the call fails with `UNAUTHORIZED` and sends
-   * nothing.
+   * The access token of the person signed in, or null when nobody is: the call fails with `UNAUTHORIZED` and
+   * sends nothing.
    */
   getAccessToken: (request: {
     /**
-     * True after the API refused the token the page holds: with a new one the call is sent once more, and with null or
-     * the same one it stays refused.
+     * True after the API refused the token the page holds: with a new one the call is sent once more, and
+     * with null or the same one it stays refused.
      */
     forceRefresh: boolean;
   }) => Promise<string | null>;
@@ -175,11 +185,17 @@ interface Description {
   /** `read` for what a query asks; anything else is a mutation. */
   effect: string;
 }
-/** The operations of a resource by method, beside the resources below it, which a project with `resourceNames` has. */
+/**
+ * The operations of a resource by method, beside the resources below it, which a project with `resourceNames`
+ * has.
+ */
 interface ResourceRoutes {
   readonly [name: string]: Description | ResourceRoutes;
 }
-/** The generated contract: the routes by group and method name, the problems by code, and where the API is served. */
+/**
+ * The generated contract: the routes by group and method name, the problems by code, and where the API is
+ * served.
+ */
 interface Contract {
   /** The operations, by group and method name. */
   groups: Readonly<Record<string, ResourceRoutes>>;
@@ -216,8 +232,8 @@ type HoldsSchemas =
   | Record<'items', unknown>
   | Record<'patternProperties', unknown>;
 /**
- * What a schema `T` takes as the browser sends it. `S` is its JSON Schema, which knows the defaults, and `P` the path
- * fields, which are text.
+ * What a schema `T` takes as the browser sends it. `S` is its JSON Schema, which knows the defaults, and `P`
+ * the path fields, which are text.
  */
 type WireInput<T extends TSchema, S, P extends string = never> = S extends HoldsSchemas
   ? T extends TObject<infer Schemas>
@@ -271,7 +287,10 @@ type WireFields<I, Schemas, Written, P extends string> = {
 type DefaultField<Written> = {
   [K in keyof Written]: Written[K] extends { default: unknown } ? K : never;
 }[keyof Written];
-/** One field: text in the path, paths to expand, what its schema takes when it holds others, or the value it is. */
+/**
+ * One field: text in the path, paths to expand, what its schema takes when it holds others, or the value it
+ * is.
+ */
 type WireField<I, Schemas, Written, P extends string, K extends keyof I> = K extends P
   ? string
   : K extends keyof Schemas & keyof Written
@@ -298,7 +317,7 @@ type Call<I, O, Path extends string> = [Path] extends [never]
   ? (input: I, options?: CallOptions) => Promise<O>
   : <const X extends Asked<Path> = undefined>(
       input: Asking<I, X>,
-      options?: CallOptions
+      options?: CallOptions,
     ) => Promise<Answer<O, Path, X>>;
 /** One route as the page calls it, with what TanStack Query takes: a read's query, or a write's mutation. */
 type Method<I, O, R extends Description> = (R extends { body: 'bytes' }
@@ -313,7 +332,10 @@ type Method<I, O, R extends Description> = (R extends { body: 'bytes' }
 } & (R extends { body: 'bytes' } ? unknown : Cached<I, O, R>);
 /** What a call of a route may throw. */
 type CallError<R extends Description> = ClientError<R['errors'][number] | StandardCode>;
-/** What TanStack Query takes of a route. An upload has none: its bytes and its progress are options of each call. */
+/**
+ * What TanStack Query takes of a route. An upload has none: its bytes and its progress are options of each
+ * call.
+ */
 type Cached<I, O, R extends Description> = R['effect'] extends 'read'
   ? ReadQueries<I, O, CallError<R>, ExpandPath<R>> &
       ('hasMore' extends keyof O
@@ -321,8 +343,8 @@ type Cached<I, O, R extends Description> = R['effect'] extends 'read'
         : object)
   : {
       /**
-       * For `useMutation`. Its `meta` names what the write changes, the reads of its group and of `invalidates`, and
-       * `refreshAfterWrite` asks for them again.
+       * For `useMutation`. Its `meta` names what the write changes, the reads of its group and of
+       * `invalidates`, and `refreshAfterWrite` asks for them again.
        */
       mutationOptions: () => ReturnType<typeof mutation<I, O, CallError<R>>>;
     };
@@ -334,14 +356,14 @@ interface ReadQueries<I, O, E, Path extends string> {
 /** The queries of a list or a search. */
 interface ListQueries<I, O, E, Path extends string> {
   /**
-   * For `useInfiniteQuery` or `queryClient.infiniteQuery`: the items of the pages read so far, in one list. A list goes on
-   * after its last item's id and a search at its `nextPage`, while `hasMore` is true.
+   * For `useInfiniteQuery` or `queryClient.infiniteQuery`: the items of the pages read so far, in one list. A
+   * list goes on after its last item's id and a search at its `nextPage`, while `hasMore` is true.
    */
   infiniteQueryOptions: Options<I, O, E, Path, 'pages'>;
   /**
-   * For `useQuery` or `queryClient.query`: every item, page after page, for a list that is short, such as the options of a
-   * filter. One of more than 20 pages fails with a `RangeError`. A page has as many items as the route gives, unless
-   * `limit` says fewer.
+   * For `useQuery` or `queryClient.query`: every item, page after page, for a list that is short, such as the
+   * options of a filter. One of more than 20 pages fails with a `RangeError`. A page has as many items as the
+   * route gives, unless `limit` says fewer.
    */
   allQueryOptions: Options<I, O, E, Path, 'all'>;
 }
@@ -372,11 +394,14 @@ type Options<I, O, E, Path extends string, Kind extends keyof Asks<O, E>> = [Pat
   : {
       <const X extends Asked<Path> = undefined>(input: Asking<I, X>): Asks<Answer<O, Path, X>, E>[Kind];
       <const X extends Asked<Path> = undefined>(
-        input: Asking<I, X> | SkipToken
+        input: Asking<I, X> | SkipToken,
       ): Waits<Answer<O, Path, X>, E>[Kind];
     };
 
-/** One more try for a read that failed for a moment: a declared refusal, such as one not found, answers the same twice. */
+/**
+ * One more try for a read that failed for a moment: a declared refusal, such as one not found, answers the
+ * same twice.
+ */
 const retryOnce = (failures: number, error: unknown): boolean =>
   failures < 1 && !(error instanceof RangeError) && (!(error instanceof ClientError) || error.retryable);
 /** The options of a read that asks. */
@@ -407,7 +432,7 @@ const itemsOf = <O>({ pages }: InfiniteData<O>): ItemOf<O>[] =>
 /** The options of a list read a page at a time. */
 const pagesOptions = <O, E>(
   queryKey: QueryKey,
-  ask: (after: string | undefined, signal: AbortSignal) => Promise<O>
+  ask: (after: string | undefined, signal: AbortSignal) => Promise<O>,
 ) =>
   infiniteQueryOptions<O, E, ItemOf<O>[], QueryKey, string | undefined>({
     queryKey,
@@ -446,8 +471,8 @@ const withoutFalse =
         if (!paths) {
           return [[field, value]];
         }
-        return paths.length ? [[field, paths]] : [];
-      })
+        return paths.length > 0 ? [[field, paths]] : [];
+      }),
     );
 
 /** The most pages a whole list may have: more belong in a list a person pages, or in a search. */
@@ -455,7 +480,7 @@ const MOST_PAGES = 20;
 /** Every item of a list, or the error that says it is too long: a part of it never passes for the whole. */
 const readWhole = async (
   name: string,
-  ask: (after: string | undefined) => Promise<Page>
+  ask: (after: string | undefined) => Promise<Page>,
 ): Promise<Page['data']> => {
   const readFrom = async (after: string | undefined, left: number): Promise<Page['data']> => {
     const page = await ask(after);
@@ -465,7 +490,7 @@ const readWhole = async (
     const next = pageAfter(page);
     if (next === undefined || left === 1) {
       throw new RangeError(
-        `${name}: a list of more than ${MOST_PAGES} pages is not read whole. Filter it, show it with infiniteQueryOptions, or read the pages you need with queryClient.infiniteQuery({ ...options, pages }).`
+        `${name}: a list of more than ${MOST_PAGES} pages is not read whole. Filter it, show it with infiniteQueryOptions, or read the pages you need with queryClient.infiniteQuery({ ...options, pages }).`,
       );
     }
     return [...page.data, ...(await readFrom(next, left - 1))];
@@ -488,24 +513,24 @@ const queries = (group: string, route: Description, action: Action) => {
   return {
     queryOptions: from(
       (input) => readOptions([...key, input], (signal) => action(input, { signal })),
-      () => waitingOptions(key)
+      () => waitingOptions(key),
     ),
     infiniteQueryOptions: from(
       (input) =>
         pagesOptions([...key, 'pages', input], (after, signal) =>
-          action({ ...input, [paged]: after }, { signal })
+          action({ ...input, [paged]: after }, { signal }),
         ),
-      () => waitingPages([...key, 'pages'])
+      () => waitingPages([...key, 'pages']),
     ),
     allQueryOptions: from(
       ({ limit = maximum, ...input }) =>
         readOptions([...key, 'all', input], (signal) =>
           readWhole(
             route.name,
-            (after) => action({ ...input, limit, [paged]: after }, { signal }) as Promise<Page>
-          )
+            (after) => action({ ...input, limit, [paged]: after }, { signal }) as Promise<Page>,
+          ),
         ),
-      () => waitingOptions([...key, 'all'])
+      () => waitingOptions([...key, 'all']),
     ),
   };
 };
@@ -520,13 +545,14 @@ const mutation = <I, O, E>(group: string, route: Description, action: Action) =>
   });
 
 /**
- * Asks again for what a write changes, once it ends: the query keys its `meta.invalidates` names, which `mutationOptions`
- * fills. A page's own `onSuccess` runs before it. After a failure too, since the write may have arrived, but the page sees
- * the error without waiting.
+ * Asks again for what a write changes, once it ends: the query keys its `meta.invalidates` names, which
+ * `mutationOptions` fills. A page's own `onSuccess` runs before it. After a failure too, since the write may
+ * have arrived, but the page sees the error without waiting.
+ *
+ * @example
+ *   const mutationCache = new MutationCache({ onSettled: refreshAfterWrite });
  *
  * @see [docs/guides/web-apps.md](https://github.com/getarbol/nube/blob/main/docs/guides/web-apps.md#refresh-after-a-write)
- * @example
- * const mutationCache = new MutationCache({ onSettled: refreshAfterWrite });
  */
 export const refreshAfterWrite = (
   ...settled: Parameters<NonNullable<MutationCacheConfig['onSettled']>>
@@ -575,17 +601,19 @@ const fieldText = (field: string, value: unknown): string => {
     return String(value);
   }
   const entries: unknown[] = Array.isArray(value) ? value : [];
-  if (!entries.length || !entries.every((entry) => isScalar(entry) && /^[^,]+$/.test(String(entry)))) {
+  if (entries.length === 0 || !entries.every((entry) => isScalar(entry) && /^[^,]+$/v.test(String(entry)))) {
     throw new TypeError(
-      `${field}: a query or header value is text, a finite number, a boolean, or a list of them with no empty text and no comma. Leave the field out to send none.`
+      `${field}: a query or header value is text, a finite number, a boolean, or a list of them with no empty text and no comma. Leave the field out to send none.`,
     );
   }
   return entries.join(',');
 };
 
-/** Whether a value is a range, `{ gte: '2026-01-01' }`, and not an object of a class, such as a `Temporal` date. */
-const isRange = (value: unknown): value is Record<string, unknown> =>
-  isRecord(value) && Object.getPrototypeOf(value) === Object.prototype;
+/**
+ * Whether a value is a range, `{ gte: '2026-01-01' }`, and not an object of a class, such as a `Temporal`
+ * date.
+ */
+const isRange = (value: unknown): value is Record<string, unknown> => isRecord(value) && isPlain(value);
 
 /** Each field with a value, and a range as a field for each bound: `createdAt[gte]`. */
 const sentFields = (fields: [string, unknown][]): [string, unknown][] =>
@@ -593,7 +621,7 @@ const sentFields = (fields: [string, unknown][]): [string, unknown][] =>
     .flatMap(([field, value]) =>
       isRange(value)
         ? Object.entries(value).map(([bound, edge]): [string, unknown] => [`${field}[${bound}]`, edge])
-        : [[field, value] satisfies [string, unknown]]
+        : [[field, value] satisfies [string, unknown]],
     )
     .filter(([, value]) => value !== undefined);
 
@@ -617,12 +645,12 @@ const prepareBytes = (
   route: Route,
   url: URL,
   rest: [string, unknown][],
-  options: CallOptions | undefined
+  options: CallOptions | undefined,
 ): Prepared => {
   const upload = options as BinaryCallOptions | undefined;
   if (!(upload?.body instanceof Blob || upload?.body instanceof Uint8Array)) {
     throw new TypeError(
-      'A byte operation takes the bytes in its second argument: { body }, a Blob or a Uint8Array.'
+      'A byte operation takes the bytes in its second argument: { body }, a Blob or a Uint8Array.',
     );
   }
   const headers = writeFields(route, url, rest);
@@ -640,7 +668,7 @@ const routeUrl = (route: Route, input: Record<string, unknown>, serviceUrl: (pat
     const sent = input[parameter];
     if (!isPathParameterValue(sent)) {
       throw new TypeError(
-        `${parameter}: a path value is text that is not empty, without slashes, dot segments or control characters.`
+        `${parameter}: a path value is text that is not empty, without slashes, dot segments or control characters.`,
       );
     }
     path = path.replace(`{${parameter}}`, encodeURIComponent(sent));
@@ -653,7 +681,7 @@ const prepareRequest = (
   route: Route,
   input: Record<string, unknown>,
   options: CallOptions | undefined,
-  serviceUrl: (path: string) => URL
+  serviceUrl: (path: string) => URL,
 ): Prepared => {
   const url = routeUrl(route, input, serviceUrl);
   const rest = Object.entries(input).filter(([field]) => !route.parameters.includes(field));
@@ -690,7 +718,7 @@ const decodeIssue = (issue: unknown): FieldIssue | null => {
     return null;
   }
   const { pointer, detail, code } = issue;
-  if ((pointer !== '' && !pointer.startsWith('/')) || /~(?![01])/.test(pointer)) {
+  if ((pointer !== '' && !pointer.startsWith('/')) || /~(?![01])/v.test(pointer)) {
     return null;
   }
   const path = pointerSegments(pointer);
@@ -727,7 +755,7 @@ const refusal = (response: Response, body: unknown, problems: Contract['problems
   const unexpected = new ClientError(
     'INTERNAL_ERROR',
     { status: response.status, type: 'about:blank', retryable: false },
-    { requestId }
+    { requestId },
   );
   return unexpected;
 };
@@ -737,15 +765,15 @@ export const formIssues = (
   /** What the call threw. */
   error: ClientError,
   /** The fields the form shows, by the names it gives them: `address.city`. */
-  registered: ReadonlySet<string>
+  registered: ReadonlySet<string>,
 ) => {
-  const fields: Record<string, string> = Object.create(null);
+  const fields = Object.create(null) as Record<string, string>;
   const summary: string[] = [];
   for (const issue of error.issues) {
     const name = issue.path
-      .map((part, index) => (/^\d+$/.test(part) ? `[${part}]` : (index ? '.' : '') + part))
+      .map((part, index) => (/^\d+$/v.test(part) ? `[${part}]` : (index ? '.' : '') + part))
       .join('');
-    if (name && registered.has(name) && issue.path.every((part) => !/[.[\]]/.test(part))) {
+    if (name && registered.has(name) && issue.path.every((part) => !/[.\[\]]/v.test(part))) {
       fields[name] ??= issue.detail;
     } else if (!summary.includes(issue.detail)) {
       summary.push(issue.detail);
@@ -770,11 +798,16 @@ const tokenBearer = ({ problems }: Contract, options: ClientOptions) => {
     if (held !== refused) {
       return held;
     }
-    renewal ??= options.getAccessToken({ forceRefresh: true }).finally(() => {
-      renewal = undefined;
-    });
-    const token = await renewal;
-    return token === refused ? null : token;
+    renewal ??= options.getAccessToken({ forceRefresh: true });
+    const asked = renewal;
+    try {
+      const token = await asked;
+      return token === refused ? null : token;
+    } finally {
+      if (renewal === asked) {
+        renewal = undefined;
+      }
+    }
   };
   return async <T>(send: (token: string) => Promise<T>, signal: AbortSignal): Promise<T> => {
     const token = await untilAborted(options.getAccessToken({ forceRefresh: false }), signal);
@@ -816,7 +849,7 @@ const operation = (group: string, description: Description, { contract, options,
   }
   const asked = withoutFalse(inputFields(description.input));
   const base = new URL(contract.base, origin);
-  const prefix = base.pathname.replace(/\/$/u, '');
+  const prefix = base.pathname.replace(/\/$/v, '');
   const serviceUrl = (path: string) => new URL(`${prefix}${path}`, base.origin);
   const transport = options.fetch ?? fetch;
   /** Sends one request after the hooks: they add headers, never the bearer, method, body or deadline. */
@@ -836,7 +869,7 @@ const operation = (group: string, description: Description, { contract, options,
         credentials: 'omit',
         cache: 'no-store',
       }),
-      signal
+      signal,
     );
     await untilAborted(Promise.resolve(options.afterResponse?.(response, request)), signal);
     return response;
@@ -883,7 +916,7 @@ const operation = (group: string, description: Description, { contract, options,
     operationClient,
     description.effect === 'read'
       ? queries(group, description, call)
-      : { mutationOptions: () => mutation(group, description, call) }
+      : { mutationOptions: () => mutation(group, description, call) },
   );
 };
 
@@ -891,22 +924,25 @@ const operation = (group: string, description: Description, { contract, options,
 const isDescription = (named: Description | ResourceRoutes): named is Description =>
   typeof named.path === 'string';
 
-/** The methods of a resource and the resources below it. Their queries belong to the group, which a write asks again whole. */
+/**
+ * The methods of a resource and the resources below it. Their queries belong to the group, which a write asks
+ * again whole.
+ */
 const resourceClient = (
   group: string,
   routes: ResourceRoutes,
-  connection: Connection
+  connection: Connection,
 ): Record<string, unknown> =>
   Object.fromEntries(
     Object.entries(routes).map(([name, named]) => [
       name,
       isDescription(named) ? operation(group, named, connection) : resourceClient(group, named, connection),
-    ])
+    ]),
   );
 
 /**
- * The client of a contract: a method per route, by group, as the generated module types them. The `queryKey` of a group
- * names all that is kept of its reads.
+ * The client of a contract: a method per route, by group, as the generated module types them. The `queryKey`
+ * of a group names all that is kept of its reads.
  */
 export const clientOf = <Api>(contract: Contract, options: ClientOptions): Api => {
   const connection = { contract, options, withToken: tokenBearer(contract, options) };
@@ -914,7 +950,7 @@ export const clientOf = <Api>(contract: Contract, options: ClientOptions): Api =
     Object.entries(contract.groups).map(([name, routes]) => [
       name,
       { queryKey: [name], ...resourceClient(name, routes, connection) },
-    ])
+    ]),
   ) as Api;
 };
 
@@ -972,7 +1008,7 @@ export const oneAtATime = (
   /** What the record is, `note`. */
   kind: string,
   /** Its id. */
-  id: string
+  id: string,
 ) => ({
   id: `${kind}:${id}`,
 });

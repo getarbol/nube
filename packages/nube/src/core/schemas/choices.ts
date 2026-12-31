@@ -1,5 +1,8 @@
-/** How a choice is published: one `enum` with its type, and `oneOf` with the field that tells its objects apart. */
-import { isRecord } from '../internal/checks';
+/**
+ * How a choice is published: one `enum` with its type, and `oneOf` with the field that tells its objects
+ * apart.
+ */
+import { elementsOf, isRecord } from '../internal/checks';
 import type { JsonSchema } from './bundle';
 
 /** The JSON type every value of a list has, when they share one. */
@@ -19,7 +22,9 @@ const listedValues = (schema: unknown): { type: string; literals: unknown[] } | 
   const { type, const: literal, enum: listed, ...others } = schema;
   const literals = Array.isArray(listed) ? listed : [literal];
   const valueType = sharedType(literals);
-  return valueType === undefined || Object.keys(others).length || (type !== undefined && type !== valueType)
+  return valueType === undefined ||
+    Object.keys(others).length > 0 ||
+    (type !== undefined && type !== valueType)
     ? undefined
     : { type: valueType, literals };
 };
@@ -30,17 +35,17 @@ export const standardValues = (node: JsonSchema): JsonSchema => {
     const type = sharedType(node.enum);
     return type === undefined ? node : { type, ...node };
   }
-  const choices = Array.isArray(node.anyOf) ? node.anyOf : [];
+  const choices = elementsOf(node.anyOf);
   const [first, ...others] = choices.flatMap((choice) => listedValues(choice) ?? []);
   const alike = others.filter(({ type }) => type === first?.type);
-  if (!first || !alike.length) {
+  if (!first || alike.length === 0) {
     return node;
   }
   const allowed = [...new Set([first, ...alike].flatMap(({ literals }) => literals))];
   const listed = { type: first.type, enum: allowed };
   const { anyOf: _choices, ...own } = node;
   const rest = choices.filter((choice) => listedValues(choice)?.type !== first.type);
-  return rest.length ? { ...own, anyOf: [listed, ...rest] } : { ...own, ...listed };
+  return rest.length > 0 ? { ...own, anyOf: [listed, ...rest] } : { ...own, ...listed };
 };
 
 /** Where an OpenAPI document keeps its schemas. */
@@ -49,8 +54,8 @@ const COMPONENTS = '#/components/schemas/';
 /** The one text a field takes, when it takes only one. */
 const onlyText = (field: unknown): string | undefined => {
   const { const: literal, enum: listed } = isRecord(field) ? field : {};
-  const [text, ...others] = Array.isArray(listed) ? listed : [literal];
-  return typeof text === 'string' && !others.length ? text : undefined;
+  const [text, ...others] = Array.isArray(listed) ? elementsOf(listed) : [literal];
+  return typeof text === 'string' && others.length === 0 ? text : undefined;
 };
 
 /** The text a component gives one of its fields, when it always has that field and that text. */
@@ -61,11 +66,14 @@ const fixedText = (component: unknown, name: string): string | undefined => {
     : undefined;
 };
 
-/** Which component each text of one field stands for, when every choice is a component that gives it another text. */
+/**
+ * Which component each text of one field stands for, when every choice is a component that gives it another
+ * text.
+ */
 const mappingOf = (
   name: string,
   references: readonly string[],
-  components: Readonly<Record<string, unknown>>
+  components: Readonly<Record<string, unknown>>,
 ): Record<string, string> | undefined => {
   const named = references.flatMap((reference): [string, string][] => {
     const text = fixedText(components[reference.replace(COMPONENTS, '')], name);
@@ -106,6 +114,6 @@ export const discriminated = (value: unknown, components: Readonly<Record<string
     Object.entries(discriminator ? { ...own, oneOf: choices, discriminator } : value).map(([name, held]) => [
       name,
       discriminated(held, components),
-    ])
+    ]),
   );
 };

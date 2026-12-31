@@ -1,6 +1,6 @@
 /**
- * The task store: one Durable Object for each task, which runs it from its alarm once at most. The input is never
- * stored: it waits in memory until the alarm.
+ * The task store: one Durable Object for each task, which runs it from its alarm once at most. The input is
+ * never stored: it waits in memory until the alarm.
  */
 import { DurableObject } from 'cloudflare:workers';
 
@@ -30,12 +30,12 @@ const owns = (task: TaskRecord, principal: Principal) =>
   task.principal.actorKind === principal.actorKind;
 
 /**
- * The task store class of an application, which a Worker exports for its `NUBE_TASKS` binding. `complete` adds to
- * `env` what the Worker's handlers add, so a task runs with the bindings its call had.
+ * The task store class of an application, which a Worker exports for its `NUBE_TASKS` binding. `complete`
+ * adds to `env` what the Worker's handlers add, so a task runs with the bindings its call had.
  */
 export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
   manifest: AppManifest<E, C, O>,
-  complete: (env: E) => E = (env) => env
+  complete: (env: E) => E = (env) => env,
 ): new (state: DurableObject['ctx'], env: E) => DurableObject<E> & TaskStore =>
   class NubeTasks extends DurableObject<E> implements TaskStore {
     constructor(state: DurableObject['ctx'], env: E) {
@@ -76,7 +76,7 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
     /** The task, when the reader started it and it has not expired. */
     async get(taskId: string, principal: Principal): Promise<TaskRecord | undefined> {
       const task = await this.ctx.storage.get<TaskRecord>(KEY);
-      if (!task || task.taskId !== taskId || task.createdAt + task.ttlMs <= nowMs()) {
+      if (task?.taskId !== taskId || task.createdAt + task.ttlMs <= nowMs()) {
         return undefined;
       }
       if (!owns(task, principal)) {
@@ -167,7 +167,7 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
                   call,
                 })
               : err(standardErrors.notFound.create()),
-          (answer) => outcomeOf(manifest.errors, answer)
+          (answer) => outcomeOf(manifest.errors, answer),
         );
         recordCapture(manifest, this.env, background, {
           operation: task.operation,

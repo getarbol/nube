@@ -1,13 +1,14 @@
-/**
- * The skills of `mcp.skillsBucket`: folders `<name>/SKILL.md` in R2, served beside those of the code through the Skills
- * extension and the skill tool. They are read when a client asks for skills, kept for a minute, and left as they were while
- * the bucket cannot be read.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import { ok, t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';
 import { defineErrors } from '../../src/core/errors/errors';
+/**
+ * The skills of `mcp.skillsBucket`: folders `<name>/SKILL.md` in R2, served beside those of the code through
+ * the Skills extension and the skill tool. They are read when a client asks for skills, kept for a minute,
+ * and left as they were while the bucket cannot be read.
+ */
+import { nowMs } from '../../src/core/internal/clock';
 import { mcp } from '../../src/mcp';
 import type { SkillsBucket } from '../../src/mcp/bucket-skills';
 import { createTestHandler } from '../../src/testing';
@@ -62,7 +63,7 @@ const service = (stated: { skillsBucket?: 'SKILLS'; skillTool?: string } = { ski
         output: t.Object({ count: t.Integer() }, { additionalProperties: false }),
         mcp: { name: 'list_notes', idempotent: true },
       },
-      async () => ok({ count: 0 })
+      async () => ok({ count: 0 }),
     ).build(),
     {
       transports: [mcp()],
@@ -72,7 +73,7 @@ const service = (stated: { skillsBucket?: 'SKILLS'; skillTool?: string } = { ski
         org_id: 'org_1',
         scope: `notes:mcp:use ${NOTES_READ}`,
       }),
-    }
+    },
   );
 
 /** Sends one message and answers its result, or its error. */
@@ -80,7 +81,7 @@ const send = async (
   handler: ReturnType<typeof service>,
   bucket: unknown,
   method: string,
-  params: Record<string, unknown> = {}
+  params: Record<string, unknown> = {},
 ) => {
   const response = await handler(
     new Request(`${ORIGIN}/mcp`, {
@@ -92,7 +93,7 @@ const send = async (
       },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
     }),
-    { SKILLS: bucket as SkillsBucket }
+    { SKILLS: bucket as SkillsBucket },
   );
   const text = await response.text();
   const event = text.split('\n').findLast((line) => line.startsWith('data:'));
@@ -166,12 +167,12 @@ describe('mcp.skillsBucket', () => {
     files['request-lab-test/SKILL.md'] = skill(
       'request-lab-test',
       'Request a covered lab test.',
-      'Check the coverage.'
+      'Check the coverage.',
     );
     await listed(handler, bucket);
     expect(list).toHaveBeenCalledTimes(1);
     expect(download).toHaveBeenCalledTimes(2);
-    vi.setSystemTime(Date.now() + 60_000);
+    vi.setSystemTime(nowMs() + 60_000);
     expect(await listed(handler, bucket)).toContainEqual(['request-lab-test', 'Request a covered lab test.']);
     expect(download).toHaveBeenCalledTimes(3);
   });
@@ -201,7 +202,7 @@ describe('mcp.skillsBucket', () => {
     const { bucket, list } = bucketOf({ 'request-lab-test/SKILL.md': request });
     const before = await listed(handler, bucket);
     list.mockRejectedValue(new Error('R2 is away'));
-    vi.setSystemTime(Date.now() + 60_000);
+    vi.setSystemTime(nowMs() + 60_000);
     expect(await listed(handler, bucket)).toEqual(before);
 
     const { bucket: away, list: never } = bucketOf({});
@@ -223,7 +224,7 @@ describe('mcp.skillsBucket', () => {
       await send(handler, bucket, 'tools/call', {
         name: 'read_skill',
         arguments: { name: 'request-lab-test' },
-      })
+      }),
     ).toMatchObject({
       structuredContent: {
         name: 'request-lab-test',
@@ -235,7 +236,7 @@ describe('mcp.skillsBucket', () => {
 
   it('refuses a bucket that holds more than skills would, and a binding that is no bucket', async () => {
     const crowded = Object.fromEntries(
-      Array.from({ length: 501 }, (_, index) => [`exports/${index}.csv`, 'a'])
+      Array.from({ length: 501 }, (_, index) => [`exports/${index}.csv`, 'a']),
     );
     expect(await send(service(), bucketOf(crowded).bucket, 'skills/list')).toMatchObject({
       message: 'Internal error',

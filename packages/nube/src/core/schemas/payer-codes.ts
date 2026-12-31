@@ -1,6 +1,6 @@
 /**
- * The codes of what a payer says, and the words that say each. Two words that say different things have two codes.
- * They come from Colombia's register, BDUA, from the portals and from X12 278.
+ * The codes of what a payer says, and the words that say each. Two words that say different things have two
+ * codes. They come from Colombia's register, BDUA, from the portals and from X12 278.
  */
 import { Type } from 'typebox';
 import type { Static, TEnum } from 'typebox';
@@ -181,8 +181,9 @@ const SEXES = {
 } as const satisfies Codes;
 
 /**
- * What payers call each type of document, besides its code. `PT` is what Colombia's register calls the permit for temporary protection,
- * and the Ministry's FHIR guide calls it `PPT`. The number of a NIT is the one of its `RUT`.
+ * What payers call each type of document, besides its code. `PT` is what Colombia's register calls the permit
+ * for temporary protection, and the Ministry's FHIR guide calls it `PPT`. The number of a NIT is the one of
+ * its `RUT`.
  */
 const DOCUMENT_WORDS: Readonly<Record<string, readonly string[]>> = {
   CC: ['CEDULA CIUDADANIA', 'CEDULA DE CIUDADANIA'],
@@ -216,10 +217,12 @@ const DOCUMENT_WORDS: Readonly<Record<string, readonly string[]>> = {
 const documentWords = (): [string, string][] => {
   const codes = DocumentType.enum.filter((code) => code !== 'custom' && code !== 'PT');
   const words = codes.flatMap((code) =>
-    [code, ...(DOCUMENT_WORDS[code] ?? [])].map((word): [string, string] => [word, code])
+    [code, ...(DOCUMENT_WORDS[code] ?? [])].map((word): [string, string] => [word, code]),
   );
   return words.flatMap(([word, code]) =>
-    word.length <= 3 ? [[word, code] as const, [[...word].join(' '), code] as const] : [[word, code] as const]
+    word.length <= 3
+      ? [[word, code] as const, [[...word].join(' '), code] as const]
+      : [[word, code] as const],
   ) as [string, string][];
 };
 
@@ -227,22 +230,22 @@ const documentWords = (): [string, string][] => {
 const codesOf = <const List extends Codes>(
   $id: string,
   about: string,
-  codes: List
+  codes: List,
 ): TEnum<(keyof List & string)[]> =>
   named(
     Type.Enum(Object.keys(codes) as (keyof List & string)[], {
       $id,
       description: [about, ...Object.entries(codes).map(([code, { means }]) => `${code}: ${means}`)].join(
-        ' '
+        ' ',
       ),
-    })
+    }),
   );
 
 /** How a person stands with a payer, named `AffiliationStatus`. */
 export const AffiliationStatus = codesOf(
   'AffiliationStatus',
   'How the person stands with the payer. Only active and job_protected say that it covers them today.',
-  AFFILIATION_STATUSES
+  AFFILIATION_STATUSES,
 );
 /** How a person stands with a payer. */
 export type AffiliationStatus = Static<typeof AffiliationStatus>;
@@ -251,7 +254,7 @@ export type AffiliationStatus = Static<typeof AffiliationStatus>;
 export const AuthorizationStatus = codesOf(
   'AuthorizationStatus',
   'Where the authorization is, each as the payer says it.',
-  AUTHORIZATION_STATUSES
+  AUTHORIZATION_STATUSES,
 );
 /** Where an authorization is. */
 export type AuthorizationStatus = Static<typeof AuthorizationStatus>;
@@ -260,7 +263,7 @@ export type AuthorizationStatus = Static<typeof AuthorizationStatus>;
 export const AffiliateType = codesOf(
   'AffiliateType',
   'What the person is in the affiliation.',
-  AFFILIATE_TYPES
+  AFFILIATE_TYPES,
 );
 /** What a person is in their affiliation. */
 export type AffiliateType = Static<typeof AffiliateType>;
@@ -276,17 +279,17 @@ export const Sex = codesOf('Sex', 'The sex of the record.', SEXES);
 export type Sex = Static<typeof Sex>;
 
 /**
- * A word as it is compared. A portal changes its capitals, its accents and its punctuation and says the same, and so do `ANULADA`
- * and `ANULADO`.
+ * A word as it is compared. A portal changes its capitals, its accents and its punctuation and says the same,
+ * and so do `ANULADA` and `ANULADO`.
  */
 export const folded = (word: string): string =>
   word
     .normalize('NFD')
-    .replaceAll(/\p{M}/gu, '')
-    .replaceAll(/[^\p{L}\p{N}]+/gu, ' ')
+    .replaceAll(/\p{M}/gv, '')
+    .replaceAll(/[^\p{L}\p{N}]+/gv, ' ')
     .trim()
     .toUpperCase()
-    .replaceAll(/(?<=[A-Z]{4})A\b/gu, 'O');
+    .replaceAll(/(?<=[A-Z]{4})A\b/gv, 'O');
 
 const wordsIn = (codes: Codes): [string, string][] =>
   Object.entries(codes).flatMap(([code, { words }]) => words.map((word): [string, string] => [word, code]));

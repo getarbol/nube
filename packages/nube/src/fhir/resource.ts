@@ -49,7 +49,7 @@ export const baseResource = <T>(
   name: string,
   description: string,
   fields: Fields,
-  rules: Rules = {}
+  rules: Rules = {},
 ): FhirSchema<T> =>
   fhirObject(name, description, {
     common: () => baseFields(name),
@@ -63,7 +63,7 @@ export const domainResource = <T>(
   name: string,
   description: string,
   fields: Fields,
-  rules: Rules = {}
+  rules: Rules = {},
 ): FhirSchema<T> =>
   fhirObject(name, description, {
     common: () => ({

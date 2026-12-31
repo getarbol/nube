@@ -1,7 +1,7 @@
 /**
  * The failures a caller meets before or around an operation, as a developer and a front end read them: one
- * problem+json shape with the code to branch on, whether to retry and the request id the logs carry, without ever
- * echoing a server error.
+ * problem+json shape with the code to branch on, whether to retry and the request id the logs carry, without
+ * ever echoing a server error.
  */
 import { describe, expect, it } from 'bun:test';
 
@@ -44,7 +44,7 @@ const withGetRecord = registerOperation(
       throw new Error('connection string with a password');
     }
     return input.recordId === 'missing' ? err(errors.RECORD_NOT_FOUND.create()) : ok({ id: input.recordId });
-  }
+  },
 );
 const withArchiveRecord = registerOperation(
   withGetRecord,
@@ -56,12 +56,12 @@ const withArchiveRecord = registerOperation(
     effect: 'write',
     input: t.Object(
       { recordId: t.String({ maxLength: 8 }), reason: t.Optional(t.String({ maxLength: 80 })) },
-      { additionalProperties: false }
+      { additionalProperties: false },
     ),
     output: t.Object({ id: t.String(), archived: t.Boolean() }, { additionalProperties: false }),
     http: { method: 'POST', path: '/v1/records/{recordId}/archive' },
   },
-  async (_context, input) => ok({ id: input.recordId, archived: true })
+  async (_context, input) => ok({ id: input.recordId, archived: true }),
 );
 const app = withArchiveRecord.build();
 
@@ -79,7 +79,7 @@ const dispatch = createTestHandler(app, {
 const call = async (path: string, token?: string, method = 'GET') => {
   const response = await dispatch(
     new Request(`${ORIGIN}${path}`, { method, headers: token ? { authorization: `Bearer ${token}` } : {} }),
-    {}
+    {},
   );
   return { response, body: (await response.json()) as Record<string, unknown> };
 };
@@ -94,9 +94,9 @@ describe('failures over HTTP', () => {
 
   it('challenges a caller without a token, and says invalid_token to one whose token was refused', async () => {
     const missing = await call('/api/v1/records/1');
-    expect(missing.response.headers.get('www-authenticate')).not.toMatch(/invalid_token/);
+    expect(missing.response.headers.get('www-authenticate')).not.toMatch(/invalid_token/v);
     const refused = await call('/api/v1/records/1', 'forged');
-    expect(refused.response.headers.get('www-authenticate')).toMatch(/^Bearer error="invalid_token"/);
+    expect(refused.response.headers.get('www-authenticate')).toMatch(/^Bearer error="invalid_token"/v);
   });
 
   it('names the scope a token lacks in the challenge', async () => {
@@ -154,7 +154,7 @@ describe('failures over HTTP', () => {
           // Bytes, unlike text, state no content type of their own.
           body: new TextEncoder().encode(text),
         }),
-        {}
+        {},
       );
       const { code } = (await response.json()) as { code?: string };
       return [response.status, code];
@@ -170,7 +170,7 @@ describe('failures over HTTP', () => {
   it('never echoes an unexpected error, and points at the logs with the request id', async () => {
     const { response, body } = await call('/api/v1/records/boom', 'reader');
     expect(response.status).toBe(500);
-    expect(JSON.stringify(body)).not.toMatch(/password/);
+    expect(JSON.stringify(body)).not.toMatch(/password/v);
     expect(body).toMatchObject({ code: 'INTERNAL_ERROR', retryable: false });
     expect(body.requestId).toBe(response.headers.get('x-request-id'));
   });
@@ -185,14 +185,14 @@ describe('an output its schema refuses', () => {
       byteLength: 3,
     };
     expect(attachmentProblem(file, 10)).toBeUndefined();
-    expect(attachmentProblem({ ...file, extra: 1 }, 10)).toMatch(/body, contentType, filename, byteLength/);
+    expect(attachmentProblem({ ...file, extra: 1 }, 10)).toMatch(/body, contentType, filename, byteLength/v);
     expect(attachmentProblem({ ...file, byteLength: 4 }, 10)).toMatch(
-      /byteLength is its body's exact length/
+      /byteLength is its body's exact length/v,
     );
-    expect(attachmentProblem(file, 2)).toMatch(/at most 2/);
+    expect(attachmentProblem(file, 2)).toMatch(/at most 2/v);
     expect(attachmentProblem({ ...file, contentType: 'text/plain; charset=utf-8' }, 10)).toMatch(
-      /contentType/
+      /contentType/v,
     );
-    expect(attachmentProblem({ ...file, filename: 'a/b' }, 10)).toMatch(/filename/);
+    expect(attachmentProblem({ ...file, filename: 'a/b' }, 10)).toMatch(/filename/v);
   });
 });

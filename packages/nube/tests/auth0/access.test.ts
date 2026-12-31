@@ -1,6 +1,6 @@
 /**
- * `auth0Policy` against a stand-in for a store of Auth0 FGA: what it sends, what a store of several organizations answers one
- * of them, and that only a plain decision is one.
+ * `auth0Policy` against a stand-in for a store of Auth0 FGA: what it sends, what a store of several
+ * organizations answers one of them, and that only a plain decision is one.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
@@ -167,7 +167,7 @@ describe('questions', () => {
     const elsewhere = contextOf(ANA, 'org_OTHER');
     expect(await provider.evaluate(asking('edit', atlas), elsewhere)).toBe(false);
     expect(
-      await provider.searchActions({ ...asking('', atlas), actions: ['read', 'edit'] }, elsewhere)
+      await provider.searchActions({ ...asking('', atlas), actions: ['read', 'edit'] }, elsewhere),
     ).toEqual([]);
     expect(await provider.search(listing('project'), elsewhere)).toEqual([]);
     expect(await provider.search(listing('project', sales), elsewhere)).toEqual([]);
@@ -190,7 +190,6 @@ describe('questions', () => {
   it('denies an id no store holds, and asks nobody', async () => {
     const provider = providerOf();
     for (const id of ['*', 'project:atlas', 'atlas#read', 'at las', 'atlas\n']) {
-      // oxlint-disable-next-line no-await-in-loop -- each id is a question of its own.
       expect(await provider.evaluate(asking('read', { type: 'project', id }), contextOf())).toBe(false);
     }
     expect(await provider.search(listing('project'), contextOf('*'))).toEqual([]);
@@ -208,11 +207,11 @@ describe('questions', () => {
     expect(await provider.search(listing('project', long), contextOf())).toEqual([]);
     await provider.unregister({ ...long, parents }, contextOf());
     await expect(provider.register({ ...long, parent: sales, parents }, contextOf())).rejects.toThrow(
-      'nor one of over 256 characters'
+      'nor one of over 256 characters',
     );
     expect(sent).toEqual([]);
     expect(await provider.evaluate(asking('read', { ...long, id: longest }), contextOf(somebody))).toBe(
-      false
+      false,
     );
     expect(newlyAsked()).toEqual(['token', 'batch-check']);
     expect(await provider.grant(giving({ type: 'user', id: `${somebody}x` }), contextOf())).toBe(false);
@@ -355,9 +354,8 @@ describe('writes', () => {
       await provider.register({ type: 'folder', id, parent, parents }, contextOf());
     };
     for (const id of ['plans', 'drafts', 'old']) {
-      // oxlint-disable-next-line no-await-in-loop -- each move starts from what the one before left.
       await expect(move('plans', { type: 'folder', id })).rejects.toThrow(
-        'cannot be in a folder that is in it'
+        'cannot be in a folder that is in it',
       );
     }
     expect(await provider.evaluate(asking('read', { type: 'folder', id: 'old' }), contextOf())).toBe(true);
@@ -366,7 +364,7 @@ describe('writes', () => {
     auth0.register('folder', 'notes', { parent: atlas });
     const inNotes = { ...atlas, parent: { type: 'folder', id: 'notes' }, parents };
     await expect(provider.register(inNotes, contextOf())).rejects.toThrow(
-      'A project cannot be in a folder that is in it'
+      'A project cannot be in a folder that is in it',
     );
     await move('drafts', { type: 'folder', id: 'archive' });
     expect(await provider.evaluate(asking('read', { type: 'folder', id: 'old' }), contextOf())).toBe(false);
@@ -438,7 +436,7 @@ describe('writes', () => {
     await provider.unregister(borealis, elsewhere);
     const theirs = { type: 'workspace', id: 'theirs' };
     await expect(provider.register({ ...borealis, parent: theirs }, elsewhere)).rejects.toThrow(
-      'holds no such project'
+      'holds no such project',
     );
     expect(await provider.evaluate(asking('read', borealis), contextOf())).toBe(true);
     // Its own organization moves it to where policy.ts says.
@@ -475,7 +473,6 @@ describe('writes', () => {
       { type: 'user', id: '*' },
       { type: 'group', id: 'nobody-made' },
     ] as const) {
-      // oxlint-disable-next-line no-await-in-loop -- each one is given a role of its own.
       expect(await provider.grant(giving(subject), contextOf())).toBe(false);
     }
     expect(auth0.asked.filter((question) => question.endsWith('/write'))).toEqual([]);
@@ -508,7 +505,7 @@ describe('writes', () => {
       return url.endsWith('/write') && writes > 50 ? new Response(null, { status: 429 }) : undefined;
     };
     await expect(provider.unregister({ ...sales, parents }, contextOf())).rejects.toThrow(
-      'api.us1.fga.dev answered 429.'
+      'api.us1.fga.dev answered 429.',
     );
     // It asks for what is in each, by what policy.ts says, and never for the model.
     expect(new Set(newlyAsked())).toEqual(new Set(['token', 'batch-check', 'read', 'write']));
@@ -536,7 +533,6 @@ describe('answers that decide nothing', () => {
     ];
     for (const answer of answers) {
       instead = (url) => (url.endsWith('/batch-check') ? answer() : undefined);
-      // oxlint-disable-next-line no-await-in-loop -- each answer belongs to one question.
       await expect(providerOf().evaluate(asking('edit', atlas), contextOf())).rejects.toThrow();
     }
     // Beside a decision, an error without a message says nothing.
@@ -563,7 +559,7 @@ describe('answers that decide nothing', () => {
       instead = (url) => (url.endsWith('/list-users') ? Response.json({ users }) : undefined);
       return await providerOf().searchPeople(
         { action: { name: 'read' }, resource: atlas, roles: [] },
-        contextOf()
+        contextOf(),
       );
     };
     const crowd = Array.from({ length: 250 }, (_, index) => ({
@@ -581,13 +577,13 @@ describe('answers that decide nothing', () => {
     const messageOf = async (status: number) => {
       instead = (url) => (url.endsWith('/batch-check') ? new Response('{}', { status }) : undefined);
       const refusal = await Promise.resolve(providerOf().evaluate(asking('edit', atlas), contextOf())).catch(
-        (error: unknown) => error
+        (error: unknown) => error,
       );
       return String(refusal);
     };
     expect(await messageOf(400)).toContain('The authorization model declares');
     expect(await messageOf(401)).toContain('Check the credential this Worker sends it.');
-    expect(`${await messageOf(400)}${await messageOf(401)}`).not.toMatch(/secret_FGA|token_FGA|ANA/);
+    expect(`${await messageOf(400)}${await messageOf(401)}`).not.toMatch(/secret_FGA|token_FGA|ANA/v);
   });
 });
 

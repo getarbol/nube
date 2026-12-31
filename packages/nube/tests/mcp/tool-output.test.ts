@@ -16,7 +16,7 @@ import { checkToolOutput, toolOutputFaults, toolOutputSchema } from '../../src/c
 const NoteId = defineId('note');
 const Note = t.Object(
   { id: NoteId.schema, object: NoteId.object, title: t.String() },
-  { $id: 'Note', additionalProperties: false }
+  { $id: 'Note', additionalProperties: false },
 );
 const strict = <P extends Record<string, ReturnType<typeof t.String>>>(fields: P) =>
   t.Object(fields, { additionalProperties: false });
@@ -24,7 +24,7 @@ const strict = <P extends Record<string, ReturnType<typeof t.String>>>(fields: P
 /** The faults of a tool with this input and output, by field. */
 const faultsOf = (
   input: Parameters<typeof toolInputSchema>[0],
-  output: Parameters<typeof toolOutputSchema>[0]
+  output: Parameters<typeof toolOutputSchema>[0],
 ) =>
   toolOutputFaults(toolOutputSchema(output), toolInputSchema(input)).map(({ path, problem }) => ({
     path,
@@ -42,9 +42,9 @@ describe('MCP tool outputs', () => {
             recent: t.Array(Note, { maxItems: 5 }),
             note: t.Object({ tags: t.Array(t.String()) }, { additionalProperties: false }),
           },
-          { additionalProperties: false }
-        )
-      )
+          { additionalProperties: false },
+        ),
+      ),
     ).toEqual([]);
   });
 
@@ -54,7 +54,7 @@ describe('MCP tool outputs', () => {
       t.Union([
         t.Object({ notes: t.Array(Note) }, { additionalProperties: false }),
         t.Object({ ids: t.Array(NoteId.schema) }, { additionalProperties: false }),
-      ])
+      ]),
     );
     expect(faults.map(({ path }) => path)).toEqual(['output.notes', 'output.ids']);
     expect(faults[0]?.problem).toContain('a list with no bound');
@@ -77,11 +77,11 @@ describe('MCP tool outputs', () => {
   it('takes a list that says its nextPage with the page that asks for it, and refuses it with a list query', () => {
     const changes = t.Object(
       { ...List(Note).properties, nextPage: t.String() },
-      { additionalProperties: false }
+      { additionalProperties: false },
     );
     const { limit } = ListQuery(NoteId).properties;
     expect(
-      faultsOf(t.Object({ limit, page: t.Optional(t.String()) }, { additionalProperties: false }), changes)
+      faultsOf(t.Object({ limit, page: t.Optional(t.String()) }, { additionalProperties: false }), changes),
     ).toEqual([]);
     expect(faultsOf(ListQuery(NoteId), changes)).toEqual([
       { path: 'output.data', problem: expect.stringContaining('the input takes no limit or page') },
@@ -93,16 +93,16 @@ describe('MCP tool outputs', () => {
       {
         author: Type.Unsafe<string>({ $ref: 'https://schemas.example.test/author.json' }),
       },
-      { additionalProperties: false }
+      { additionalProperties: false },
     );
     expect(faultsOf(strict({}), output).map(({ path }) => path)).toEqual(['output.author']);
   });
 
   it('names the operation, the tool, each field and the way back to HTTP', () => {
     expect(() =>
-      checkToolOutput('listNotes', 'list_notes', strict({}), t.Object({ notes: t.Array(Note) }))
+      checkToolOutput('listNotes', 'list_notes', strict({}), t.Object({ notes: t.Array(Note) })),
     ).toThrow(
-      /Operation "listNotes": agents cannot use the output of its MCP tool "list_notes"[\s\S]*output\.notes: a list with no bound[\s\S]*Write output: List\(Item\) with input: ListQuery\(ItemId\)[\s\S]*keep the route on HTTP/
+      /Operation "listNotes": agents cannot use the output of its MCP tool "list_notes"[\s\S]*output\.notes: a list with no bound[\s\S]*Write output: List\(Item\) with input: ListQuery\(ItemId\)[\s\S]*keep the route on HTTP/v,
     );
   });
 
@@ -127,13 +127,13 @@ describe('MCP tool outputs', () => {
           input: t.Object({}, { additionalProperties: false }),
           output: t.Object(
             { notes: t.Array(t.Object({ title: t.String() }, { additionalProperties: false })) },
-            { additionalProperties: false }
+            { additionalProperties: false },
           ),
           ...(mcp ? { mcp: { name: 'list_notes', idempotent: true } } : {}),
         },
-        async () => ok({ notes: [] })
+        async () => ok({ notes: [] }),
       ).build();
-    expect(() => declare(true)).toThrow(/agents cannot use the output of its MCP tool "list_notes"/);
+    expect(() => declare(true)).toThrow(/agents cannot use the output of its MCP tool "list_notes"/v);
     expect(() => declare(false)).not.toThrow();
   });
 });

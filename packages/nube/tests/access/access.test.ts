@@ -23,7 +23,7 @@ afterEach(() => {
 /** A projects service whose rename needs `edit` on the project its path names, and also asks about notes. */
 const application = (
   rule: object = { action: 'edit', resource: 'project', id: 'projectId' },
-  projectId: TSchema = t.String({ description: 'The project.' })
+  projectId: TSchema = t.String({ description: 'The project.' }),
 ) => {
   const policy = definePolicy({
     resources: { project: { actions: ['read', 'edit'], roles: ['project-editor'] }, note: ['read'] },
@@ -62,7 +62,7 @@ const application = (
   });
   const app = base
     .mount(
-      bindRoute(base, rename, { method: 'PUT', path: '/v1/projects/{projectId}', name: 'renameProject' })
+      bindRoute(base, rename, { method: 'PUT', path: '/v1/projects/{projectId}', name: 'renameProject' }),
     )
     .build();
   return app;
@@ -144,7 +144,6 @@ it('never takes a missing or malformed answer for a decision', async () => {
     evaluate.mockResolvedValueOnce(unread as never);
   }
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    // oxlint-disable-next-line no-await-in-loop -- each answer belongs to the call before the next one.
     const response = await dispatch(rename(), {});
     expect(response.status).toBe(503);
   }
@@ -174,13 +173,13 @@ it('says in OpenAPI which access a route needs', async () => {
 
 it('refuses at build a rule that policy.ts or the input does not back', () => {
   expect(() => application({ action: 'archive', resource: 'project', id: 'projectId' })).toThrow(
-    'asks to archive a project, which policy.ts does not declare'
+    'asks to archive a project, which policy.ts does not declare',
   );
   expect(() => application({ action: 'edit', resource: 'project', id: 'project' })).toThrow(
-    'which must be a required text field of the input'
+    'which must be a required text field of the input',
   );
   expect(() => application({ action: 'edit', resource: 'project' })).toThrow(
-    'access.id takes the input field that identifies the resource'
+    'access.id takes the input field that identifies the resource',
   );
   // Neither null nor what a codec decodes to is the id the caller sent.
   const wrapped = t.Decode(t.String({ description: 'The project.' }), (id) => ({ id }));
@@ -194,13 +193,13 @@ it('refuses a definition nobody could decide by', () => {
   const provider = { evaluate };
   expect(() => definePolicy({ resources: {}, provider })).toThrow('name at least one resource');
   expect(() => definePolicy({ resources: { project: [] }, provider })).toThrow(
-    'lists each of its actions once'
+    'lists each of its actions once',
   );
   expect(() => definePolicy({ resources: { project: ['read'] }, provider: {} as never })).toThrow(
-    'provider says who decides'
+    'provider says who decides',
   );
   expect(() => definePolicy({ resources: { project: ['read'] }, provider, cache: 1 } as never)).toThrow(
-    'does not take cache'
+    'does not take cache',
   );
 });
 
@@ -214,7 +213,7 @@ it('takes a resource in the object form, and says which of its fields holds a mi
     });
   expect(stating(project).resources.project).toEqual(project);
   expect(stating({ ...project, parent: ['organization', 'project'] }, {}).resources).toHaveProperty(
-    'project'
+    'project',
   );
   const wrong: [stated: unknown, why: string][] = [
     [
@@ -237,7 +236,7 @@ it('takes a resource in the object form, and says which of its fields holds a mi
     expect(() => stating(stated)).toThrow(why);
   }
   expect(() => stating(project, { workspace, organization: { actions: ['invite'] } })).toThrow(
-    "List its actions alone, such as organization: ['invite']"
+    "List its actions alone, such as organization: ['invite']",
   );
   expect(stating(project, { workspace, organization: ['invite'] }).resources).toHaveProperty('organization');
 });
