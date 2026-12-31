@@ -46,10 +46,10 @@ const IRREGULAR_SINGULARS: ReadonlyMap<string, string> = new Map(
 
 /** Ending rules, in order: the first ending a plural has gives its singular. */
 const SINGULAR_ENDINGS: readonly [plural: RegExp, singular: string][] = [
-  [/([^aeiou])ies$/, '$1y'],
-  [/(ss|sh|ch|x|zz)es$/, '$1'],
-  [/(ss|us|is)$/, '$1'],
-  [/s$/, ''],
+  [/([^aeiou])ies$/v, '$1y'],
+  [/(ss|sh|ch|x|zz)es$/v, '$1'],
+  [/(ss|us|is)$/v, '$1'],
+  [/s$/v, ''],
 ];
 
 /** Words that complete the verb before them: `check-in` checks in, `opt-out` opts out. */
@@ -95,7 +95,7 @@ const isParameter = (segment: string | undefined): boolean => segment?.startsWit
 const pathParts = (path: string): { version: string | undefined; segments: string[] } => {
   const segments = path.split('/').filter(Boolean);
   const [first] = segments;
-  if (first !== undefined && /^v[1-9][0-9]*$/.test(first)) {
+  if (first !== undefined && /^v[1-9][0-9]*$/v.test(first)) {
     const afterVersion = segments.slice(1);
     return { version: first, segments: afterVersion };
   }
@@ -166,14 +166,14 @@ const operationPhrase = (method: HttpMethod, segments: readonly string[]): Opera
     const words = method === 'POST' ? singularWords(target) : segmentWords(target);
     return { verb: [COLLECTION_VERBS[method]], object: [...owners, ...words], rest: [] };
   }
-  if (method === 'POST' && !owners.length) {
+  if (method === 'POST' && owners.length === 0) {
     const createdWords = segmentWords(target);
     return { verb: ['create'], object: createdWords, rest: [] };
   }
   if (method === 'POST') {
     const { verb, rest } = actionWords(target);
     // `me` is the caller's when a word follows it (`verifyMyEmail`), and the caller when none does (`logoutMe`).
-    const nouns = owners.at(-1) === 'my' && !rest.length ? [...owners.slice(0, -1), 'me'] : owners;
+    const nouns = owners.at(-1) === 'my' && rest.length === 0 ? [...owners.slice(0, -1), 'me'] : owners;
     return { verb, object: nouns, rest };
   }
   // A singleton, such as `/v1/me` or `/v1/notes/{noteId}/summary`.
@@ -199,7 +199,7 @@ export const routeName = (method: HttpMethod, path: string): string => {
 
 /** A tool's operation name, from its file's: `summarize-tasks` is `summarizeTasks`. */
 export const toolName = (file: string): string =>
-  file.replaceAll(/[-_](.)/g, (_, letter: string) => letter.toUpperCase());
+  file.replaceAll(/[\-_](.)/gv, (_, letter: string) => letter.toUpperCase());
 
 /**
  * The name of a route's former address, by the method it answers: `getNote` at the POST it once was is
@@ -210,7 +210,7 @@ export const formerName = (operation: string, method: HttpMethod): string =>
 
 /** A segment as the web client writes it, `testSessions`. Its types read the group from the path the same way. */
 const clientName = (segment: string): string =>
-  segment.replaceAll(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  segment.replaceAll(/-([a-z])/gv, (_, letter: string) => letter.toUpperCase());
 
 /**
  * Where the typed client keeps an operation: `getNote` on `/v1/notes/{noteId}` is `api.notes.get`. The group
@@ -220,7 +220,7 @@ export const clientMethod = (operation: string, path: string): { group: string; 
   const [resource = operation] = pathParts(path).segments;
   const group = clientName(resource);
   const plural = group.charAt(0).toUpperCase() + group.slice(1);
-  const single = plural.replace(/[A-Z][a-z0-9]*$/, (word) => {
+  const single = plural.replace(/[A-Z][a-z0-9]*$/v, (word) => {
     const noun = singular(word.toLowerCase());
     return noun.charAt(0).toUpperCase() + noun.slice(1);
   });
@@ -264,7 +264,7 @@ export const resourceMethod = (
 ): string[] => {
   const { version, segments } = pathParts(path);
   const resources = segments.filter((segment) => !isParameter(segment));
-  if (operation !== routeName(method, path) || !resources.length) {
+  if (operation !== routeName(method, path) || resources.length === 0) {
     const flat = clientMethod(operation, path);
     return [flat.group, flat.method];
   }

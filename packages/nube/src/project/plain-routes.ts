@@ -35,7 +35,7 @@ export const checkPlainPaths = <E>(
       return !isFreeTemplate(path, native, transports);
     }
     return (
-      !/^\/(?:[a-zA-Z0-9._~-]+(?:\/[a-zA-Z0-9._~-]+)*)?$/.test(path) ||
+      !/^\/(?:[a-zA-Z0-9._~\-]+(?:\/[a-zA-Z0-9._~\-]+)*)?$/v.test(path) ||
       path.split('/').some((segment) => segment === '.' || segment === '..') ||
       native.reserved.has(path) ||
       VERSIONED_PATH.test(path) ||

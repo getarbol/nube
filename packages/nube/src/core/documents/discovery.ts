@@ -97,7 +97,7 @@ const validRedirectPaths = (paths: unknown): boolean => {
   }
   const everyPathValid = paths.every(
     (path) =>
-      typeof path === 'string' && path.startsWith('/') && !path.startsWith('//') && !/[?#\\\s]/.test(path),
+      typeof path === 'string' && path.startsWith('/') && !path.startsWith('//') && !/[?#\\\s]/v.test(path),
   );
   return everyPathValid;
 };
@@ -119,7 +119,7 @@ const clientMetadata = (service: DiscoveredService, client: OAuthClientOptions) 
 
 /** Text cut to at most `max` characters on a word boundary. */
 const clip = (text: string, max: number): string => {
-  const flat = text.replaceAll(/\s+/g, ' ').trim();
+  const flat = text.replaceAll(/\s+/gv, ' ').trim();
   if (flat.length <= max) {
     return flat;
   }

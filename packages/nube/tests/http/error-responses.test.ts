@@ -94,9 +94,9 @@ describe('failures over HTTP', () => {
 
   it('challenges a caller without a token, and says invalid_token to one whose token was refused', async () => {
     const missing = await call('/api/v1/records/1');
-    expect(missing.response.headers.get('www-authenticate')).not.toMatch(/invalid_token/);
+    expect(missing.response.headers.get('www-authenticate')).not.toMatch(/invalid_token/v);
     const refused = await call('/api/v1/records/1', 'forged');
-    expect(refused.response.headers.get('www-authenticate')).toMatch(/^Bearer error="invalid_token"/);
+    expect(refused.response.headers.get('www-authenticate')).toMatch(/^Bearer error="invalid_token"/v);
   });
 
   it('names the scope a token lacks in the challenge', async () => {
@@ -170,7 +170,7 @@ describe('failures over HTTP', () => {
   it('never echoes an unexpected error, and points at the logs with the request id', async () => {
     const { response, body } = await call('/api/v1/records/boom', 'reader');
     expect(response.status).toBe(500);
-    expect(JSON.stringify(body)).not.toMatch(/password/);
+    expect(JSON.stringify(body)).not.toMatch(/password/v);
     expect(body).toMatchObject({ code: 'INTERNAL_ERROR', retryable: false });
     expect(body.requestId).toBe(response.headers.get('x-request-id'));
   });
@@ -185,14 +185,14 @@ describe('an output its schema refuses', () => {
       byteLength: 3,
     };
     expect(attachmentProblem(file, 10)).toBeUndefined();
-    expect(attachmentProblem({ ...file, extra: 1 }, 10)).toMatch(/body, contentType, filename, byteLength/);
+    expect(attachmentProblem({ ...file, extra: 1 }, 10)).toMatch(/body, contentType, filename, byteLength/v);
     expect(attachmentProblem({ ...file, byteLength: 4 }, 10)).toMatch(
-      /byteLength is its body's exact length/,
+      /byteLength is its body's exact length/v,
     );
-    expect(attachmentProblem(file, 2)).toMatch(/at most 2/);
+    expect(attachmentProblem(file, 2)).toMatch(/at most 2/v);
     expect(attachmentProblem({ ...file, contentType: 'text/plain; charset=utf-8' }, 10)).toMatch(
-      /contentType/,
+      /contentType/v,
     );
-    expect(attachmentProblem({ ...file, filename: 'a/b' }, 10)).toMatch(/filename/);
+    expect(attachmentProblem({ ...file, filename: 'a/b' }, 10)).toMatch(/filename/v);
   });
 });

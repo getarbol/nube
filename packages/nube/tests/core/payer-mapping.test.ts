@@ -89,12 +89,15 @@ const own = {
   checkedAt: Temporal.Instant.from(checkedAt),
 };
 /** An answer as the caller reads it. */
-const sent = <Answer>(answer: Answer): unknown => JSON.parse(JSON.stringify(answer));
+const sent = (answer: unknown): unknown => {
+  const text = JSON.stringify(answer);
+  return JSON.parse(text);
+};
 
 describe('the sheet of an EPS', () => {
   it('is one plain answer, with each word as a code, nothing null and what is blank by its name', () => {
     const answer = eps.read(sheet, own);
-    expect(JSON.parse(JSON.stringify(answer))).toStrictEqual({
+    expect(sent(answer)).toStrictEqual({
       object: 'affiliation',
       status: 'active',
       payerStatus: 'ACTIVO',
@@ -373,7 +376,7 @@ describe('an authorization with its services', () => {
         title: 'Copago',
         description: 'What the person pays, in cents.',
         schema: t.Integer({ minimum: 0 }),
-        read: (text) => (/^\d+$/u.test(text) ? Number(text) * 100 : text),
+        read: (text) => (/^\d+$/v.test(text) ? Number(text) * 100 : text),
       },
     },
   });

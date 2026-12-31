@@ -58,11 +58,12 @@ export const describeRoles = (
   return {
     operations: named.length,
     roles: described,
-    unreachable: described.length
-      ? named.flatMap(([operation, shape]) =>
-          reached.has(operation) ? [] : [{ operation, permissions: operationScopes(shape) }],
-        )
-      : [],
+    unreachable:
+      described.length > 0
+        ? named.flatMap(([operation, shape]) =>
+            reached.has(operation) ? [] : [{ operation, permissions: operationScopes(shape) }],
+          )
+        : [],
     unused: scopes.filter((scope) => !asked.includes(scope)),
   };
 };
@@ -98,14 +99,14 @@ export const rolesText = ({ operations, roles, unreachable, unused }: DescribedA
   const total = `${operations} operation${operations === 1 ? '' : 's'}`;
   const lines = roles.flatMap((role) => [
     `${role.name} may call ${role.operations.length} of ${total}`,
-    ...(role.operations.length ? [`  ${role.operations.join(', ')}`] : []),
+    ...(role.operations.length > 0 ? [`  ${role.operations.join(', ')}`] : []),
   ]);
   const left = unreachable.map(
     ({ operation, permissions }) =>
       `No role may call ${operation}, which asks for ${permissions.join(', ')}.`,
   );
   return [
-    ...(roles.length ? lines : ['auth.ts exports no roles: export const roles = defineRoles({ … }).']),
+    ...(roles.length > 0 ? lines : ['auth.ts exports no roles: export const roles = defineRoles({ … }).']),
     ...left,
     ...unused.map((scope) => `No operation asks for ${scope}.`),
   ].join('\n');

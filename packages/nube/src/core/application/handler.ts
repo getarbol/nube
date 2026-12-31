@@ -206,7 +206,7 @@ interface KeptLiterals {
   readonly [field: string]: '' | 0 | true | KeptLiterals;
 }
 /** What a handler that declares no output returns: nothing, or the empty object. A field reads what to do. */
-// oxlint-disable-next-line typescript/no-invalid-void-type -- a route without output returns nothing.
+// A route without output returns nothing.
 type Nothing = Readonly<Record<string, 'declare this field in output'>> | KeptLiterals | void;
 /** What a handler returns: its declared output or, when it declares none, nothing at all. */
 type OutputValue<O> = [O] extends [never] ? Nothing : Answered<SchemaOf<O>>;
@@ -334,11 +334,7 @@ export interface HandlerDeclaration<
  * A contract's `meter`: a feature the project lists, and functions of the contract's own output and decoded
  * input.
  */
-type ContractMeter<I, O> = OperationMeterInput<
-  Static<OutputSchema<O>>,
-  StaticDecode<SchemaOf<I>>,
-  RegisteredMeterFeature
->;
+type ContractMeter<I, O> = OperationMeterInput<Static<OutputSchema<O>>, StaticDecode<SchemaOf<I>>>;
 
 /** What a route and a tool state alike, with the types their handler reads. */
 interface TypedContract<I, O, F, Handler> {

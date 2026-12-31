@@ -53,9 +53,9 @@ type LoadedFrom = Pick<PreparedProject, 'directory' | 'operations'>;
 
 /** Whether a stack's line is code of the project itself: neither a package nor what `.nube/` holds. */
 const isProjectFrame = (root: string, line: string): boolean =>
-  /^\s+at /.test(line) &&
+  /^\s+at /v.test(line) &&
   line.includes(`${normalizePath(root)}/`) &&
-  !/\/(?:node_modules|\.nube)\//.test(line);
+  !/\/(?:node_modules|\.nube)\//v.test(line);
 
 /**
  * A refusal, or an exception of the project's own code, by the file it comes from and the project's lines of
@@ -67,9 +67,9 @@ const located = (error: unknown, { directory, operations }: LoadedFrom): unknown
   }
   const root = normalizePath(directory);
   const frames = (error.stack ?? '').split('\n').filter((line) => isProjectFrame(root, line));
-  const named = /^Operation "([^"]+)"/.exec(error.message)?.[1];
+  const named = /^Operation "([^"]+)"/v.exec(error.message)?.[1];
   const [, thrownIn] = frames[0]?.split(`${root}/`) ?? [];
-  const file = operations.find(({ operation }) => operation === named)?.file ?? thrownIn?.replace(/\)$/, '');
+  const file = operations.find(({ operation }) => operation === named)?.file ?? thrownIn?.replace(/\)$/v, '');
   const text = error.message.replaceAll(`${root}/`, '');
   const message = file && !text.includes(file) ? `${file}: ${text}` : text;
   // An error's cause is printed whole, with the frames this leaves out.
@@ -88,7 +88,7 @@ const bundlingRefusal = (error: unknown, directory: string): unknown => {
   const { file: path = first.id, line, column } = first.loc ?? {};
   const file = path && normalizePath(path).replace(root, '');
   // Its code comes before it and a picture of the source below, and an import that is not found repeats the file.
-  const [said = ''] = first.message.replace(/^\[[^\]]+\] /, '').split('\n   ╭');
+  const [said = ''] = first.message.replace(/^\[[^\]]+\] /v, '').split('\n   ╭');
   const text = said.trim().replace(` in ${file}`, '');
   const place = line === undefined ? file : `${file}:${line}:${(column ?? 0) + 1}`;
   const message = place ? `${place}: ${text}` : text;
@@ -103,13 +103,13 @@ const bundlingRefusal = (error: unknown, directory: string): unknown => {
  */
 const packagesOutside = (entry: string): Plugin => {
   /** The file the root has of each package. */
-  const rootFiles = new Map<string, Promise<string | undefined>>();
+  const rootFiles = new Map<string, ReturnType<Rolldown.PluginContext['resolve']>>();
   return {
     name: 'nube:packages',
     enforce: 'pre',
     resolveId: {
       // A package's name, and neither a path nor a name of the project's own `imports`.
-      filter: { id: /^(?![A-Za-z]:[\\/])[^./#\0]/ },
+      filter: { id: /^(?![A-Za-z]:[\\\/])[^.\/#\0]/v },
       async handler(source, importer) {
         if (!importer) {
           return undefined;
@@ -120,22 +120,21 @@ const packagesOutside = (entry: string): Plugin => {
         const options = { skipSelf: true };
         const found = await this.resolve(source, importer, options);
         // Node loads a package's JavaScript. Its TypeScript goes in.
-        if (!found || !/\.[cm]?js$/.test(found.id)) {
+        if (!found || !/\.[cm]?js$/v.test(found.id)) {
           return found;
         }
-        const rootFile =
-          rootFiles.get(source) ?? this.resolve(source, entry, options).then((resolved) => resolved?.id);
-        rootFiles.set(source, rootFile);
-        return (await rootFile) === found.id ? { id: source, external: true } : found;
+        const fromRoot = rootFiles.getOrInsertComputed(source, () => this.resolve(source, entry, options));
+        const rootFile = await fromRoot;
+        return rootFile?.id === found.id ? { id: source, external: true } : found;
       },
     },
     transform: {
       // Vite's own reading of a JSON file that is broken says neither its name nor its line.
-      filter: { id: /\.json$/ },
+      filter: { id: /\.json$/v },
       handler(text) {
         try {
           // As Vite reads it: some editors begin a file with a byte order mark.
-          JSON.parse(text.replace(/^\uFEFF/, ''));
+          JSON.parse(text.replace(/^\uFEFF/v, ''));
         } catch (error) {
           this.error(String(error));
         }
@@ -214,7 +213,7 @@ export const loadProject = async (prepared: LoadedFrom): Promise<LoadedProject> 
       },
     ]);
     // A module read as text, `lib/terms.md?raw`, is the file without its query.
-    return { app, files: moduleIds.map((id) => id.replace(/\?.*$/, '')) };
+    return { app, files: moduleIds.map((id) => id.replace(/\?.*$/v, '')) };
   } catch (error) {
     failure = error;
   }
@@ -295,20 +294,21 @@ const routeWords = (
   }: { base: string; definitions: readonly ErrorDefinition[]; source: string | undefined },
 ): string[] => {
   const scopes = operationScopes(operation).map((scope) => `\`${scope}\``);
-  const needed = scopes.length
-    ? `with ${scopes.join(operation.scopeMatch === 'all' ? ' and ' : ' or ')}`
-    : 'for any verified caller';
+  const needed =
+    scopes.length > 0
+      ? `with ${scopes.join(operation.scopeMatch === 'all' ? ' and ' : ' or ')}`
+      : 'for any verified caller';
   const refusals = definitions
     .filter(({ code }) => errors.includes(code))
     .map(({ code, status }) => `@throws \`${code}\` (${status})`);
   const tags = source ? [...refusals, `@see ${source}`] : refusals;
   const said = [description, '', `\`${http?.method} ${base}${http?.path}\`, ${needed}.`];
-  return tags.length ? [...said, '', ...tags] : said;
+  return tags.length > 0 ? [...said, '', ...tags] : said;
 };
 
 /** The name of the interface that holds a group: `notes` is `NotesClient`. */
 const groupType = (group: string): string =>
-  `${group.charAt(0).toUpperCase()}${group.slice(1)}Client`.replaceAll(/\W/g, '_').replace(/^\d/, '_$&');
+  `${group.charAt(0).toUpperCase()}${group.slice(1)}Client`.replaceAll(/\W/gv, '_').replace(/^\d/v, '_$&');
 
 /** The lines of a client's interface: the methods of a resource, and the resources below it with theirs. */
 const resourceLines = (routes: readonly CalledRoute[], depth: number): string[] => {

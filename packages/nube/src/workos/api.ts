@@ -7,7 +7,7 @@ const API = 'https://api.workos.com';
 /** How many objects one page of a list holds, the most WorkOS answers. */
 const PAGE_SIZE = '100';
 /** A membership's id, as WorkOS issues it. */
-const MEMBERSHIP = /^om_[A-Za-z0-9]+$/;
+const MEMBERSHIP = /^om_[A-Za-z0-9]+$/v;
 
 /** What a request asks beside its path. */
 interface Question {

@@ -89,7 +89,7 @@ export interface PolicyConfig<
  * A resource type, an action or a role: a letter or digit, then up to 63 letters, digits, `_`, `.`, `:` or
  * `-`.
  */
-const NAME = /^[A-Za-z0-9][\w.:-]{0,63}$/;
+const NAME = /^[A-Za-z0-9][\w.:\-]{0,63}$/v;
 /** Whether a value lists names, each once. */
 const areNames = (names: unknown): names is readonly string[] =>
   Array.isArray(names) &&
@@ -141,12 +141,10 @@ const checkResource = (type: string, resource: unknown, resources: object): void
  * each takes, and who decides.
  *
  * @example
- *   ```ts
  *   export default definePolicy({
  *     resources: { project: ['read', 'edit'] },
  *     provider: workosPolicy((env) => ({ apiKey: env.WORKOS_API_KEY })),
  *   });
- *   ```;
  *
  * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md)
  */
@@ -160,7 +158,10 @@ export const definePolicy = <
   refuse(typeof policy !== 'object' || policy === null, 'definePolicy takes { resources, provider }.');
   refuseUnknownFields('policy.ts', policy, ['resources', 'provider']);
   const resources = Object.entries(policy.resources ?? {});
-  refuse(!resources.length, "policy.ts: name at least one resource, such as { project: ['read', 'edit'] }.");
+  refuse(
+    resources.length === 0,
+    "policy.ts: name at least one resource, such as { project: ['read', 'edit'] }.",
+  );
   for (const [type, resource] of resources) {
     checkResource(type, resource, policy.resources);
   }

@@ -151,7 +151,7 @@ describe('loadOptions', () => {
 
   it('names the missing nube.config.ts', async () => {
     const root = project({ 'vite.config.ts': 'export default {};\n' });
-    await expect(loadOptions(root, 'production')).rejects.toThrow(/Found no nube\.config\.ts/);
+    await expect(loadOptions(root, 'production')).rejects.toThrow(/Found no nube\.config\.ts/v);
   });
 
   it('gives the line vite.config.ts must hold when it configures something else', async () => {

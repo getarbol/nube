@@ -85,7 +85,7 @@ describe('origins', () => {
     expect(((await response.json()) as { code: string }).code).toBe('NOT_FOUND');
     // A refusal for the host, not for the caller: no challenge sends a client to fetch a token for it.
     expect(response.headers.get('www-authenticate')).toBeNull();
-    expect(response.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(response.headers.get('x-request-id')).toMatch(/^[0-9a-f\-]{36}$/v);
     expect(verify).not.toHaveBeenCalled();
   });
 

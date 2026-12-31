@@ -138,16 +138,16 @@ const humanize = (name: string): string => {
  * `Returns one note. Answers NOTE_NOT_FOUND …` is titled `Returns one note`.
  */
 const firstSentence = (description: string): string => {
-  const [sentence = ''] = description.trim().split(/(?<=[.!?])\s/);
-  return sentence.replace(/\.$/, '');
+  const [sentence = ''] = description.trim().split(/(?<=[.!?])\s/v);
+  return sentence.replace(/\.$/v, '');
 };
 /** The resource a route's scope names by default: its first fixed segment after the version, in kebab-case. */
 const routeResource = (path: string): string | undefined => {
   const segments = path.split('/').filter(Boolean);
   const resource = segments
-    .slice(/^v[1-9][0-9]*$/.test(segments[0] ?? '') ? 1 : 0)
+    .slice(/^v[1-9][0-9]*$/v.test(segments[0] ?? '') ? 1 : 0)
     .find((segment) => !segment.startsWith('{'))
-    ?.replaceAll(/([a-z0-9])([A-Z])/g, '$1-$2')
+    ?.replaceAll(/([a-z0-9])([A-Z])/gv, '$1-$2')
     .replaceAll('_', '-')
     .toLowerCase();
   return resource;
@@ -214,7 +214,10 @@ const operationOf = (
     let settled = false;
     let continuation: { value: unknown } | undefined;
     const next = async <D extends object>(fields: D) => {
-      refuseMistake(pending || settled, 'A middleware called next twice: what it wraps runs once.');
+      refuseMistake(
+        pending !== undefined || settled,
+        'A middleware called next twice: what it wraps runs once.',
+      );
       const taken = Object.keys(fields).filter((key) => Object.hasOwn(current, key));
       refuseMistake(
         taken.length,
@@ -374,7 +377,9 @@ export const bindRoute = <
       resource && `${base.definition.namespace}:${resource}:${access}`,
     ),
     // What is no list stays as it is, for `.build()` to refuse.
-    errors: Array.isArray(errors) ? [...new Set([...folderErrors, ...errors])] : errors,
+    errors: Array.isArray(errors)
+      ? [...new Set([...folderErrors, ...(errors as readonly string[])])]
+      : errors,
     input: declaration.input,
     output: declaration.output,
     http: {

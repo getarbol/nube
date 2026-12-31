@@ -26,7 +26,7 @@ const valuesMessage = (literals: readonly ValueError[]): string => {
     }
     named += `, ${other}`;
   }
-  return `must be ${others.length ? 'one of ' : ''}${named}`;
+  return `must be ${others.length > 0 ? 'one of ' : ''}${named}`;
 };
 
 /** The error of a value of none of the types a union takes, as TypeBox says a list of them. */
@@ -52,7 +52,7 @@ const literalErrors = (at: string, choices: readonly ValueError[][]): ValueError
   );
   const [chosen, ...others] = new Set(takers.filter(({ length }) => length === 1).flat());
   if (chosen) {
-    return others.length ? undefined : chosen;
+    return others.length > 0 ? undefined : chosen;
   }
   const unknown = literals.find(({ instancePath }) =>
     choices.every((errors) =>
@@ -69,7 +69,7 @@ const unionErrors = (union: ValueError, choices: readonly ValueError[][]): Value
     errors.filter(({ instancePath }) => instancePath === union.instancePath),
   );
   const ofType = choices.filter((_, index) => !own[index]?.some(({ keyword }) => keyword === 'type'));
-  if (choices.length && !ofType.length) {
+  if (choices.length > 0 && ofType.length === 0) {
     return [typeError(union, own.flat())];
   }
   return (ofType.length > 1 ? literalErrors(union.instancePath, ofType) : ofType[0]) ?? [union];

@@ -144,7 +144,6 @@ it('never takes a missing or malformed answer for a decision', async () => {
     evaluate.mockResolvedValueOnce(unread as never);
   }
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    // oxlint-disable-next-line no-await-in-loop -- each answer belongs to the call before the next one.
     const response = await dispatch(rename(), {});
     expect(response.status).toBe(503);
   }

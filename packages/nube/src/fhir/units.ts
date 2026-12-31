@@ -94,7 +94,7 @@ export type Unit = UnitsOf<typeof UNITS>;
 
 /** A unit as it is compared: `µg`, `μg` and `ΜG` are one. */
 const folded = (written: string): string =>
-  written.normalize('NFKD').replaceAll(/\p{M}/gu, '').toLowerCase().replaceAll(/\s+/gu, '');
+  written.normalize('NFKD').replaceAll(/\p{M}/gv, '').toLowerCase().replaceAll(/\s+/gv, '');
 
 /** The code of each way of writing a unit. */
 const byName = (units: Readonly<Record<string, string>>): [string, string][] =>
@@ -123,7 +123,7 @@ const codeOfPart = (written: string): string | undefined => {
   if (codes.has(part)) {
     return part;
   }
-  const [, unit = '', note] = /^([^{}]*)(\{[\u0021-\u007A]+\})$/u.exec(part) ?? [];
+  const [, unit = '', note] = /^([^\{\}]*)(\{[\u0021-\u007A]+\})$/v.exec(part) ?? [];
   if (note) {
     const base = unit && codeOfPart(unit);
     return base === undefined ? undefined : `${base}${note}`;

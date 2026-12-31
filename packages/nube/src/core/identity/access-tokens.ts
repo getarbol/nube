@@ -21,7 +21,7 @@ export interface AccessTokenPolicy {
 }
 
 /** One segment of a compact JWS: base64url characters, at least one. */
-const BASE64URL_SEGMENT = /^[A-Za-z0-9_-]+$/;
+const BASE64URL_SEGMENT = /^[A-Za-z0-9_\-]+$/v;
 
 /**
  * Whether a credential is shaped like a JWT. It says nothing of the signature: a JWT is verified against the
@@ -61,7 +61,7 @@ const METADATA_TIMEOUT_MS = 5000;
 /** Where an issuer's metadata may be, in the order RFC 8414 and OpenID Connect Discovery give. */
 const metadataUrls = (issuer: string): string[] => {
   const { origin, pathname } = new URL(issuer);
-  const path = pathname.replace(/\/$/, '');
+  const path = pathname.replace(/\/$/v, '');
   return [
     `${origin}/.well-known/oauth-authorization-server${path}`,
     ...(path ? [`${origin}/.well-known/openid-configuration${path}`] : []),

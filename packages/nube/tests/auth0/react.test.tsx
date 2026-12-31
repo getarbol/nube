@@ -41,12 +41,18 @@ const auth0 = vi.hoisted(() => {
     loginWithRedirect: vi.fn(() => Promise.resolve()),
     logout: vi.fn(() => Promise.resolve()),
   };
+  /** The client of the SDK, which a page makes with `new`. */
+  class Client {
+    handleRedirectCallback = sdk.handleRedirectCallback;
+    getIdTokenClaims = sdk.getIdTokenClaims;
+    getTokenSilently = sdk.getTokenSilently;
+    loginWithRedirect = sdk.loginWithRedirect;
+    logout = sdk.logout;
+  }
   return {
     ...sdk,
     state,
-    connect: vi.fn(function connect(this: object, _options: object) {
-      Object.assign(this, sdk);
-    }),
+    connect: vi.fn(Client),
   };
 });
 vi.mock('@auth0/auth0-spa-js', async (importOriginal) => ({

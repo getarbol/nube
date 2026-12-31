@@ -12,12 +12,12 @@ import { setTimeout as delay } from 'node:timers/promises';
  * ready.
  */
 export const eventually = async <T>(attempt: () => Promise<T>): Promise<T> => {
-  const deadline = Date.now() + 60_000;
+  const deadline = performance.now() + 60_000;
   for (;;) {
     try {
       return await attempt();
     } catch (error) {
-      if (Date.now() > deadline) {
+      if (performance.now() > deadline) {
         throw error;
       }
     }
@@ -42,7 +42,7 @@ export const checkService = async (url: string, path: string): Promise<void> => 
   for (const refusing of [`/api${path}`, '/mcp']) {
     const refused = await reach(`${url}${refusing}`, 401);
     assert.equal(refused.headers.get('content-type'), 'application/problem+json');
-    const metadata = /resource_metadata="([^"]+)"/.exec(refused.headers.get('www-authenticate') ?? '')?.[1];
+    const metadata = /resource_metadata="([^"]+)"/v.exec(refused.headers.get('www-authenticate') ?? '')?.[1];
     assert.ok(metadata, `${refusing} does not say where to sign in`);
     const described = await fetch(`${url}${new URL(metadata).pathname}`);
     const { resource } = (await described.json()) as { resource: string };
@@ -88,11 +88,11 @@ export const checkApp = async (url: string): Promise<void> => {
     const page = await fetch(url);
     assert.equal(page.status, 200, url);
     assert.equal(page.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
-    assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'self'/);
-    const [script] = /\/assets\/[\w.-]+\.js/.exec(await page.text()) ?? [];
+    assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'self'/v);
+    const [script] = /\/assets\/[\w.\-]+\.js/v.exec(await page.text()) ?? [];
     assert.ok(script, 'the page names no script');
     const asset = await fetch(`${url}${script}`);
-    assert.match(asset.headers.get('content-type') ?? '', /^text\/javascript/);
+    assert.match(asset.headers.get('content-type') ?? '', /^text\/javascript/v);
     assert.equal(asset.headers.get('cache-control'), 'public, max-age=31536000, immutable');
   });
 

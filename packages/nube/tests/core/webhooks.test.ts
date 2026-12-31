@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
+
+import type { RouteContext } from '../../src';
 /**
  * Standard Webhooks: what the specification's package signs is admitted, and anything else is refused with a
  * closed reason and nothing else, by the verifier alone and by a POST page.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
-
-import type { RouteContext } from '../../src';
+import { nowMs } from '../../src/core/internal/clock';
 import { t } from '../../src/schemas';
 import {
   MAX_SIGNATURES,
@@ -21,7 +22,7 @@ const NOW = 1_800_000_000_000;
 const now = () => NOW;
 
 /** A signing secret in the specification's spelling. */
-const secretOf = (key: string) => `whsec_${btoa(key)}`;
+const secretOf = (key: string) => `whsec_${new TextEncoder().encode(key).toBase64()}`;
 const reason = (verification: { ok: boolean; error?: { data: { reason: string } } }) =>
   verification.ok ? 'ok' : verification.error?.data.reason;
 
@@ -120,7 +121,7 @@ const hmacOf = async (secret: string, text: string): Promise<string> => {
     'sign',
   ]);
   const digest = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text));
-  return Buffer.from(digest).toString('hex');
+  return new Uint8Array(digest).toHex();
 };
 
 describe('senders with a signature of their own', () => {
@@ -138,7 +139,7 @@ describe('senders with a signature of their own', () => {
   });
 
   it('checks a signature of a timestamp and the body, while it is fresh', async () => {
-    const at = Math.floor(Date.now() / 1000);
+    const at = Math.floor(nowMs() / 1000);
     const signature = `t=${at},v1=${await hmacOf('the-old-secret', `${at}.${BODY}`)},v1=${await hmacOf(secret, `${at}.${BODY}`)}`;
     const signedNow = { body, label: 'v1', secret, signature };
     expect(await verifyTimestampedSignature(signedNow)).toBe(true);

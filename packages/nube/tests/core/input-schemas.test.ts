@@ -190,7 +190,7 @@ describe('the issues of a refused value', () => {
     const [status, kind, code = ''] = issuesOf(LabRequest, { status: 'late', kind: 'note', code: 'none' });
     expect(status).toBe('/status must be one of "open", "done"');
     expect(kind).toBe('/kind must be "request"');
-    expect(code).toMatch(/^\/code must be one of "status_0", .*"status_\d+", …$/);
+    expect(code).toMatch(/^\/code must be one of "status_0", .*"status_\d+", …$/v);
     expect(code.length).toBeLessThan(256);
   });
 

@@ -1,4 +1,5 @@
 /** A page left open while a deployment replaced the files of its version. */
+import { unheard } from '../core/internal/wait';
 
 /**
  * What a build writes in `index.html` to name its files: the entry, and the import map of the others. `vp
@@ -31,5 +32,5 @@ const compareWithTheSite = async (): Promise<void> => {
  */
 export const reloadIfReplaced = (): void => {
   // Without an answer nothing says that the version changed, and the page already shows its error.
-  compareWithTheSite().catch(() => undefined);
+  void unheard(compareWithTheSite());
 };

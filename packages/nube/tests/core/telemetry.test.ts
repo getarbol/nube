@@ -95,8 +95,8 @@ describe('reportUnexpected', () => {
       'CarrierError: Unexpected in operation. Its message is withheld, since it may hold data.',
     );
     // The same frames as the one thrown, so a source map points at the line that threw it.
-    expect(error?.stack).toMatch(/\n {4}at .*telemetry\.test\.ts:\d+:\d+/);
-    expect(`${error?.stack}`).not.toMatch(/ana@example|secret/);
+    expect(error?.stack).toMatch(/\n {4}at .*telemetry\.test\.ts:\d+:\d+/v);
+    expect(`${error?.stack}`).not.toMatch(/ana@example|secret/v);
     expect(recorded).toEqual<unknown>([error]);
     expect(lines).toEqual([
       expect.objectContaining({

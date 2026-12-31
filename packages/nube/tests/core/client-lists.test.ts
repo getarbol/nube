@@ -80,7 +80,6 @@ describe('infiniteQueryOptions', () => {
     await observer.refetch();
     expect(observer.getCurrentResult().data).toEqual(greetings.slice(0, 2));
     while (observer.getCurrentResult().hasNextPage) {
-      // oxlint-disable-next-line no-await-in-loop -- each page asks after the one before it.
       await observer.fetchNextPage();
     }
     expect(observer.getCurrentResult().data).toEqual(greetings);

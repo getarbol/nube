@@ -31,7 +31,7 @@ export interface ToolInputFault {
 }
 
 /** The names the Anthropic API takes for a field of a tool input. */
-const FIELD_NAME = /^[a-zA-Z0-9_.-]{1,64}$/;
+const FIELD_NAME = /^[a-zA-Z0-9_.\-]{1,64}$/v;
 /** The keywords that say what a value is; a schema with none of them admits anything. */
 const SHAPES = ['type', 'enum', 'const', '$ref', 'anyOf', 'oneOf', 'allOf', 'not'] as const;
 
@@ -91,9 +91,9 @@ const mergedMembers = (root: JsonSchema, members: readonly JsonSchema[]): JsonSc
         ),
       ]),
     ),
-    ...(required.length ? { required } : {}),
+    ...(required.length > 0 ? { required } : {}),
     ...(isClosed ? { additionalProperties: false } : {}),
-    ...(others.length ? { additionalProperties: fieldChoices(others) } : {}),
+    ...(others.length > 0 ? { additionalProperties: fieldChoices(others) } : {}),
   };
 };
 
@@ -189,7 +189,7 @@ export const toolInputFaults = (listing: JsonSchema): ToolInputFault[] => [
 /** Refuses a tool whose listed input a host would refuse, naming every such field and what to write instead. */
 export const checkToolInput = (operation: string, tool: string, input: TSchema): void => {
   const faults = toolInputFaults(toolInputSchema(input));
-  if (!faults.length) {
+  if (faults.length === 0) {
     return;
   }
   // Fields with one fault share a line: ten untyped fields read as one thing to fix, not ten.

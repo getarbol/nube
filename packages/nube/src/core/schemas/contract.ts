@@ -5,7 +5,7 @@
 import { StringKey, Type } from 'typebox';
 import type { TObject, TProperties, TSchema } from 'typebox';
 
-import { isRecord, refuse } from '../internal/checks';
+import { elementsOf, isRecord, refuse } from '../internal/checks';
 import { ANY_KEY, mapOf, schemaPlaces, schemasIn } from './bundle';
 import type { JsonSchema } from './bundle';
 
@@ -80,12 +80,12 @@ const fieldNames = (schema: unknown): string[] => {
   if (!isRecord(schema)) {
     return [];
   }
-  const parts = PARTS.flatMap((keyword) => (Array.isArray(schema[keyword]) ? schema[keyword] : []));
+  const parts = PARTS.flatMap((keyword) => elementsOf(schema[keyword]));
   return [...Object.keys(isRecord(schema.properties) ? schema.properties : {}), ...parts.flatMap(fieldNames)];
 };
 /** The names of the fields that several parts of a node declare: none of them says all that the field holds. */
 const sharedFields = ({ properties, allOf, anyOf, oneOf }: JsonSchema): string[] => {
-  const parts = [{ properties }, ...(Array.isArray(allOf) ? allOf : []), { anyOf }, { oneOf }];
+  const parts = [{ properties }, ...elementsOf(allOf), { anyOf }, { oneOf }];
   const names = parts.flatMap((part) => [...new Set(fieldNames(part))]);
   return names.filter((name, index) => names.indexOf(name) < index);
 };
@@ -106,7 +106,7 @@ const unnamed = (schema: unknown): unknown => {
 const extendedDefinitions = (schema: JsonSchema): ReadonlySet<unknown> =>
   new Set(
     schemaPlaces(schema, '')
-      .flatMap(({ node }) => (isRecord(node) && Array.isArray(node.allOf) ? node.allOf : []))
+      .flatMap(({ node }) => (isRecord(node) ? elementsOf(node.allOf) : []))
       .filter(isRecord)
       .map(({ $ref }) => $ref),
   );
@@ -139,7 +139,7 @@ const closed = (schema: unknown, partial?: readonly string[]): unknown => {
   });
   const changes = { ...below, ...everyKey({ ...schema, ...below }), ...(partial ? {} : closure(schema)) };
   // TypeBox's own copy keeps what it hides from JSON: an optional field's mark, a codec, a rule of the project.
-  const copy = Object.keys(changes).length ? Type.With(schema as TSchema, changes) : schema;
+  const copy = Object.keys(changes).length > 0 ? Type.With(schema as TSchema, changes) : schema;
   if (!partial) {
     closures.set(schema, copy);
   }

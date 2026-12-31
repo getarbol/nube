@@ -12,8 +12,8 @@ const DEFAULT_TOLERANCE_SECONDS = 300;
 
 /** The bytes a hexadecimal text spells, or undefined when it spells none. */
 const bytesOfHex = (hex: string): Uint8Array<ArrayBuffer> | undefined =>
-  /^(?:[0-9a-f]{2})+$/i.test(hex)
-    ? Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16))
+  /^(?:[0-9a-f]{2})+$/iv.test(hex)
+    ? Uint8Array.from(hex.match(/../gv) ?? [], (pair) => Number.parseInt(pair, 16))
     : undefined;
 
 /** Whether `signature`, in hexadecimal, is the HMAC-SHA256 of `message`. */
@@ -61,7 +61,7 @@ interface HmacSignature {
  * @see [docs/guides/webhooks.md](https://github.com/getarbol/nube/blob/main/docs/guides/webhooks.md#senders-with-a-signature-of-their-own)
  */
 export const verifyHmacSignature = async ({ body, secret, signature }: HmacSignature): Promise<boolean> =>
-  signature !== null && (await isSignedBy(secret, body, signature.replace(/^sha256=/, '')));
+  signature !== null && (await isSignedBy(secret, body, signature.replace(/^sha256=/v, '')));
 
 /**
  * Whether a header such as `t=1767225600,v1=5257a8…` holds the HMAC-SHA256 of `<t>.<body>` under `label`,

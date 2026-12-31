@@ -6,7 +6,7 @@ import { refuse } from '../internal/checks';
 import { isScopeGrant } from './scopes';
 
 /** A role's name, as WorkOS, Auth0 and Clerk all take it. */
-const ROLE_NAME = /^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$/;
+const ROLE_NAME = /^[a-z][a-z0-9]*(?:[\-_][a-z0-9]+)*$/v;
 
 /** What a role holds: scopes, wildcards such as `notebook:*`, and the names of roles whose scopes it has too. */
 type RoleEntries<Name extends string> = readonly (`${string}:${string}` | Name)[];
@@ -36,7 +36,10 @@ export const defineRoles = <const T extends Record<string, readonly string[]>>(
   const defined = new Map<string, readonly string[]>();
   for (const [name, entries] of Object.entries<readonly string[]>(roles)) {
     refuse(!ROLE_NAME.test(name), `defineRoles: name "${name}" in lowercase, such as editor or care-team.`);
-    refuse(!Array.isArray(entries) || !entries.length, `defineRoles: ${name} lists the scopes it holds.`);
+    refuse(
+      !Array.isArray(entries) || entries.length === 0,
+      `defineRoles: ${name} lists the scopes it holds.`,
+    );
     const scopes = entries.flatMap((entry: unknown) => {
       if (isScopeGrant(entry)) {
         return [entry];
@@ -51,6 +54,6 @@ export const defineRoles = <const T extends Record<string, readonly string[]>>(
     });
     defined.set(name, Object.freeze([...new Set(scopes)]));
   }
-  refuse(!defined.size, 'defineRoles: name at least one role.');
+  refuse(defined.size === 0, 'defineRoles: name at least one role.');
   return Object.freeze(Object.fromEntries(defined)) as Roles<keyof T & string>;
 };

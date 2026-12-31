@@ -28,10 +28,10 @@ const TIMEOUT_MS = 5000;
 const MAX_SESSION_SECONDS = 300;
 /** The scope that puts the organization a person chose in an application's token. */
 const ORGANIZATION_SCOPE = 'user:org:read';
-const USER = /^user_\w+$/;
-const ORGANIZATION = /^org_\w+$/;
-const API_KEY = /^ak_[\w-]+$/;
-const OAUTH_TOKEN = /^oat_[\w-]+$/;
+const USER = /^user_\w+$/v;
+const ORGANIZATION = /^org_\w+$/v;
+const API_KEY = /^ak_[\w\-]+$/v;
+const OAUTH_TOKEN = /^oat_[\w\-]+$/v;
 /** The `typ` of an application's token (RFC 9068), which no session carries. */
 const OAUTH_TYPES: ReadonlySet<unknown> = new Set(['at+jwt', 'application/at+jwt']);
 
@@ -270,11 +270,11 @@ const checkSettings = (stated: ClerkAuthSettings): void => {
 const secretKeyOf = async (secret: Secret, issuer: string): Promise<string> => {
   const key = await secretText('clerkAuth: secretKey', secret);
   refuseMistake(
-    /^(?:pk|ak)_/.test(key),
+    /^(?:pk|ak)_/v.test(key),
     'clerkAuth: secretKey takes the secret key of the instance, sk_…, never its publishable key or the key of a machine.',
   );
   refuseMistake(
-    /^(?:sk_)?test_/.test(key) !== isDevelopment(issuer),
+    /^(?:sk_)?test_/v.test(key) !== isDevelopment(issuer),
     'clerkAuth: secretKey and tokens.issuer are of two Clerk instances, one of development and one of production.',
   );
   return key;

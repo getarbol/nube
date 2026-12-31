@@ -117,7 +117,7 @@ const upload = (cwd: string, command: string, args: readonly string[]): string =
   if (status !== 0) {
     throw new Error(`${command} ${args.join(' ')} failed.`);
   }
-  const [url] = /https:\/\/[\w.-]+\.workers\.dev/.exec(printed) ?? [];
+  const [url] = /https:\/\/[\w.\-]+\.workers\.dev/v.exec(printed) ?? [];
   if (!url) {
     throw new Error(
       'cf named no workers.dev address: turn on the Preview URLs of the Worker in its settings.',
@@ -185,14 +185,14 @@ const PROJECTS: Readonly<Record<string, CloudProject>> = {
       family: ['Rojas'],
       birthDate: '1990-04-02',
     },
-    answer: /patient-[0-9a-z]{26}/,
+    answer: /patient-[0-9a-z]{26}/v,
   }),
   payer: exampleProject('payer', {
     path: '/v1/authorizations',
     key: 'PAYER_API_KEY',
     tool: 'lookup_affiliation',
     input: { documentType: 'CC', documentNumber: '1020304050' },
-    answer: /EPS Ejemplo/,
+    answer: /EPS Ejemplo/v,
   }),
 };
 

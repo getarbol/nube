@@ -177,7 +177,7 @@ const addressOf = (origin: string, path: string, query: CallOptions['query'] = {
   if (!path.startsWith('/') || hasDotSegment(path)) {
     throw new TypeError('A path starts with "/" and has no "." or ".." segment. Encode what a caller sends.');
   }
-  const url = new URL(`${origin.replace(/\/$/, '')}${path}`);
+  const url = new URL(`${origin.replace(/\/$/v, '')}${path}`);
   for (const [name, value] of Object.entries(query)) {
     for (const one of Array.isArray(value) ? value : [value]) {
       if (one !== undefined && one !== null) {

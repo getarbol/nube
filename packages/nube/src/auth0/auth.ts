@@ -14,11 +14,11 @@ import type { OnlySettingsOf } from '../core/internal/settings';
  * A person's id: the connection they signed in through, and their id there. A visitor, an agent or a client
  * has none.
  */
-const PERSON = /^[\w-]+\|.+$/;
+const PERSON = /^[\w\-]+\|.+$/v;
 /** An Auth0 Organization's id, never its name, which can change and be given to another. */
-const ORGANIZATION = /^org_[A-Za-z0-9]+$/;
+const ORGANIZATION = /^org_[A-Za-z0-9]+$/v;
 /** An application of your own. A third party's id starts with `tpc_` or is the URL that describes it. */
-const OWN_CLIENT = /^(?!tpc_)[\w-]+$/;
+const OWN_CLIENT = /^(?!tpc_)[\w\-]+$/v;
 
 /** Whom a service admits beside machines, by the Auth0 tenant its environment runs with. */
 export interface Auth0AuthSettings {
@@ -140,11 +140,9 @@ const checkSettings = (stated: Auth0AuthSettings): void => {
  * `defineAuth<E>`.
  *
  * @example
- *   ```ts
  *   export default defineAuth(
  *     auth0Auth((env) => ({ sessions: { clients: [env.AUTH0_CLIENT_ID] }, connect: {} })),
  *   );
- *   ```;
  *
  * @see [docs/guides/auth0.md](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md)
  */

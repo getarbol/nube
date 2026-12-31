@@ -75,7 +75,7 @@ export const setRole = async (
   const entryOf = (slug: string) => ({ role_slug: slug, ...named });
   const add = role === undefined ? [] : [entryOf(role)];
   const change = async (remove: readonly string[]): Promise<void> => {
-    if (!add.length && !remove.length) {
+    if (add.length === 0 && remove.length === 0) {
       return;
     }
     const changed = await ask(path, {
@@ -98,7 +98,7 @@ export const setRole = async (
   } catch (error) {
     // It rejects all of the change for a role that a person has through a group alone, which only the group can lose.
     const ofGroups = subject.type === 'user' ? onlyOfGroups(await rolesOn(ask, path, named), others) : [];
-    if (!ofGroups.length) {
+    if (ofGroups.length === 0) {
       throw error;
     }
     await change(others.filter((other) => !ofGroups.includes(other)));

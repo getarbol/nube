@@ -90,7 +90,7 @@ describe('the MCP Server Card', () => {
     const dispatch = handler();
     const first = await dispatch(requestTo('/mcp/server-card'), {});
     const etag = first.headers.get('etag');
-    expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
+    expect(etag).toMatch(/^"[0-9a-f]{32}"$/v);
     expect(first.headers.get('cache-control')).toBe('public, max-age=3600');
     expect(first.headers.get('access-control-expose-headers')).toBe('ETag');
     const statusFor = async (held: string) =>
@@ -173,7 +173,7 @@ describe("the web app's Client ID Metadata Document", () => {
     [['/callback#x']],
     [['/callback?next=/']],
   ])('refuses redirect paths %j', (redirectPaths) => {
-    expect(() => handler({ oauthClient: { redirectPaths } })).toThrow(/redirectPaths/);
+    expect(() => handler({ oauthClient: { redirectPaths } })).toThrow(/redirectPaths/v);
   });
 
   it('names each redirect path at a loopback origin for local development', async () => {
@@ -202,7 +202,7 @@ describe('the application icon', () => {
   it.each(['//cdn.example.test/icon.svg', 'http://notes.example.test/icon.svg', 'icon.svg', '/icon.svg#x'])(
     'refuses %s',
     (icon) => {
-      expect(() => application(icon)).toThrow(/icon/);
+      expect(() => application(icon)).toThrow(/icon/v);
     },
   );
 });
@@ -224,7 +224,6 @@ describe('protected-resource metadata', () => {
 
   it('asks an MCP client for the permissions of the tools alone, and a client of the API for those of its routes', async () => {
     for (const path of [METADATA, `${METADATA}/mcp`]) {
-      // oxlint-disable-next-line no-await-in-loop -- one document after the other.
       expect(await described(path)).toMatchObject({
         resource: `${ORIGIN}/mcp`,
         authorization_servers: [ISSUER],
@@ -240,7 +239,6 @@ describe('protected-resource metadata', () => {
 
   it('sends an MCP client to sign in where the application says, and a client of the API to the issuer', async () => {
     for (const path of [METADATA, `${METADATA}/mcp`]) {
-      // oxlint-disable-next-line no-await-in-loop -- one document after the other.
       expect(await described(path, SIGN_IN)).toMatchObject({
         resource: `${ORIGIN}/mcp`,
         authorization_servers: [SIGN_IN],

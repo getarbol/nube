@@ -38,7 +38,6 @@ const received = async (options: WorkerOptions<Env>, envs: Env[]) => {
     },
   });
   for (const env of envs) {
-    // oxlint-disable-next-line no-await-in-loop -- Events arrive one after the other.
     await worker.handler.scheduled?.({} as ScheduledController, env, {} as ExecutionContext);
   }
   return seen;

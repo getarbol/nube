@@ -31,7 +31,7 @@ export const hasCloudflareProject = async (root: string): Promise<boolean> => {
   }
   const url = pathToFileURL(file);
   url.searchParams.set('mtime', String(statSync(file).mtimeMs));
-  const bridge = await import(url.href);
+  const bridge = (await import(url.href)) as { default?: { [PROJECT]?: string } };
   if (bridge.default?.[PROJECT] !== realpathSync(root)) {
     throw new TypeError(
       'nube.config.ts configures the Worker: use cloudflareConfig(import.meta.dirname) in cloudflare.config.ts.',

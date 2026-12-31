@@ -7,9 +7,9 @@ import { addRoute, createRouter, findRoute } from 'rou3';
 import { refuse } from '../internal/checks';
 
 /** A fixed path segment of a route template. */
-const STATIC_SEGMENT = /^[a-zA-Z0-9_-]+$/;
+const STATIC_SEGMENT = /^[a-zA-Z0-9_\-]+$/v;
 /** A parameter segment of a route template, `{name}`, occupying the whole segment. */
-const PARAMETER_SEGMENT = /^\{([a-zA-Z][a-zA-Z0-9_]*)\}$/;
+const PARAMETER_SEGMENT = /^\{([a-zA-Z][a-zA-Z0-9_]*)\}$/v;
 /** Parameter names that would reach an object's prototype. */
 const UNSAFE_PARAMETERS = new Set(['constructor', 'prototype', '__proto__']);
 /** Headers that carry authority or framing: never an operation's input metadata. */
@@ -17,7 +17,7 @@ const RESERVED_HEADERS = new Set(['authorization', 'cookie', 'host', 'content-le
 
 /** Whether a byte operation may read one of its input fields from this header. */
 export const isInputHeaderName = (header: string): boolean =>
-  /^[A-Za-z0-9-]+$/u.test(header) && !RESERVED_HEADERS.has(header.toLowerCase());
+  /^[A-Za-z0-9\-]+$/v.test(header) && !RESERVED_HEADERS.has(header.toLowerCase());
 
 /**
  * The parameter names of an operation's route template, in order. It reads declared templates, never a
@@ -26,7 +26,7 @@ export const isInputHeaderName = (header: string): boolean =>
 export const operationPathParameters = (path: string): string[] => {
   const segments = path.split('/');
   refuse(
-    segments[0] !== '' || !/^v[1-9][0-9]*$/.test(segments[1] ?? '') || segments.length < 3,
+    segments[0] !== '' || !/^v[1-9][0-9]*$/v.test(segments[1] ?? '') || segments.length < 3,
     `Operations require a versioned path, such as /v1/tasks: ${path}`,
   );
   return templateParameters(path);
@@ -90,7 +90,7 @@ export const isPathParameterValue = (value: unknown): value is string => {
     value.length === 0 ||
     value === '.' ||
     value === '..' ||
-    /[\\/]/.test(value)
+    /[\\\/]/v.test(value)
   ) {
     return false;
   }
@@ -207,14 +207,14 @@ export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
       continue;
     }
     // The same template under other parameter names: one tree node, two routes.
-    const shape = `${method} ${path.replaceAll(/\{\w+\}/g, '{}')}`;
+    const shape = `${method} ${path.replaceAll(/\{\w+\}/gv, '{}')}`;
     const same = shapes.get(shape);
     if (same) {
       throw new TypeError(`Ambiguous operation path templates: ${routeName(same)} and ${routeName(route)}`);
     }
     shapes.set(shape, route);
     templates.set(method, [...(templates.get(method) ?? []), { route, segments }]);
-    addRoute(router, method, path.replaceAll(/\{(\w+)\}/g, ':$1'), route);
+    addRoute(router, method, path.replaceAll(/\{(\w+)\}/gv, ':$1'), route);
   }
   for (const declared of templates.values()) {
     refuseOverlaps(declared);

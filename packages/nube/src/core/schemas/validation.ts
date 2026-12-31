@@ -1,9 +1,10 @@
+import type { TSchema } from 'typebox';
+
 /**
  * Schema validation: the decoder of an operation's input, the guard that admits only bounded plain JSON, and
  * the reader of untrusted data such as a stored record or a provider's or a model's answer.
  */
-import type { TSchema } from 'typebox';
-
+import { isPlain } from '../internal/checks';
 import { SchemaValidationError } from './input';
 import { decodeIssues, jsonPointer } from './issues';
 import type { StaticDecode } from './json-schema';
@@ -27,11 +28,7 @@ const boundedInput = (value: unknown, depth = 0, parents = new Set<object>()): b
   if (typeof value !== 'object' || parents.has(value)) {
     return false;
   }
-  if (
-    !Array.isArray(value) &&
-    Object.getPrototypeOf(value) !== Object.prototype &&
-    Object.getPrototypeOf(value) !== null
-  ) {
+  if (!Array.isArray(value) && !isPlain(value)) {
     return false;
   }
   // JSON.parse keeps "__proto__" as an own key, and copying it by assignment would make it the copy's

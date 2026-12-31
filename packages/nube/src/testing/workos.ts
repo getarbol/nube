@@ -111,7 +111,9 @@ interface TestSecret {
 /** What answers at an address, with the parts of it that the route names, or undefined when no route is there. */
 const routeAt = (routes: TestRoutes, address: string) => {
   for (const [route, answer] of Object.entries(routes)) {
-    const named = new RegExp(`^${route.replaceAll(/\{(\w+)\}/g, '(?<$1>[^/]+)')}$`).exec(address);
+    const named = new RegExp(`^${route.replaceAll(/\{(\w+)\}/gv, String.raw`(?<$1>[^\/]+)`)}$`, 'v').exec(
+      address,
+    );
     if (named) {
       const parts = Object.entries(named.groups ?? {});
       return {
@@ -130,7 +132,9 @@ const signedIn = (userId: string) => ({ sub: userId, auth_time: Math.floor(nowMs
 const sentIn = async (request: Request): Promise<Readonly<Record<string, string>>> => {
   const text = await request.text();
   const isForm = request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded');
-  return isForm ? Object.fromEntries(new URLSearchParams(text)) : JSON.parse(text || '{}');
+  return isForm
+    ? Object.fromEntries(new URLSearchParams(text))
+    : (JSON.parse(text || '{}') as Record<string, string>);
 };
 
 /**
@@ -138,14 +142,12 @@ const sentIn = async (request: Request): Promise<Readonly<Record<string, string>
  * `policy.ts` decide, as in production, so its `createTestHandler` takes no `verify`.
  *
  * @example
- *   ```ts
  *   const { origin, tokens } = application;
  *   const workos = createTestWorkos({ issuer: tokens.issuer, origin, permissions: [Scope.NOTES_READ] });
  *   vi.stubGlobal('fetch', workos.fetch());
  *
  *   const headers = { authorization: `Bearer ${workos.tokens.session}` };
  *   const response = await handler(new Request(`${origin}/api/v1/notes`, { headers }), workos.env);
- *   ```
  *
  * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md#test-it)
  */

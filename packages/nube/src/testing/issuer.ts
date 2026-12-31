@@ -72,7 +72,7 @@ export const createTestIssuer = (
 ) => {
   const { publicKey, privateKey } = keyPairOf(issuer);
   const { origin, pathname } = new URL(issuer);
-  const path = pathname.replace(/\/$/, '');
+  const path = pathname.replace(/\/$/v, '');
   const { jwksUri = `${origin}${path}/.well-known/jwks.json` } = options;
   const { alg, kid } = HEADER;
   const documents: Readonly<Record<string, object>> = {

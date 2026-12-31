@@ -88,10 +88,12 @@ const workspaceGlobs = (directory: string): readonly string[] => {
   const workspaces = manifestOf(directory)?.workspaces;
   const pnpm = join(directory, 'pnpm-workspace.yaml');
   if (existsSync(pnpm)) {
-    const [, listed = ''] = /^packages:\n((?:[ \t]*-.*\n?)+)/m.exec(readFileSync(pnpm, 'utf-8')) ?? [];
-    return [...listed.matchAll(/-\s*['"]?([^'"\s#]+)/g)].map(([, glob = '']) => glob);
+    const [, listed = ''] = /^packages:\n((?:[ \t]*-.*\n?)+)/mv.exec(readFileSync(pnpm, 'utf-8')) ?? [];
+    return [...listed.matchAll(/-\s*['"]?([^'"\s#]+)/gv)].map(([, glob = '']) => glob);
   }
-  return Array.isArray(workspaces) ? workspaces : ((workspaces as { packages?: string[] })?.packages ?? []);
+  return workspaces && 'packages' in workspaces
+    ? (workspaces.packages ?? [])
+    : ((workspaces as readonly string[] | undefined) ?? []);
 };
 
 /** The nearest workspace above a directory, or undefined. */
@@ -100,16 +102,20 @@ const workspaceAbove = (directory: string): string | undefined => {
   if (parent === directory) {
     return undefined;
   }
-  return workspaceGlobs(parent).length ? parent : workspaceAbove(parent);
+  return workspaceGlobs(parent).length > 0 ? parent : workspaceAbove(parent);
 };
+
+/** What each wildcard of a glob stands for: a folder, or any below it. */
+const WILDCARDS: Readonly<Record<string, string>> = { '*': String.raw`[^\/]+`, '**': '.+' };
 
 /** Refuses an app its workspace would not install: one no glob of the workspace names. */
 const checkMembership = (workspace: string, directory: string): void => {
   const path = relative(workspace, directory);
   const globs = workspaceGlobs(workspace);
   const named = globs.some((glob) => {
-    const pattern = glob.replaceAll(/^\.\/|\/$/g, '').replaceAll(/[.+^${}()|[\]\\]/g, String.raw`\$&`);
-    return new RegExp(`^${pattern.replaceAll('**', '.+').replaceAll(/(?<!\.)\*/g, '[^/]+')}$`).test(path);
+    const parts = glob.replaceAll(/^\.\/|\/$/gv, '').split(/(\*+)/v);
+    const pattern = parts.map((part) => WILDCARDS[part] ?? RegExp.escape(part));
+    return new RegExp(`^${pattern.join('')}$`, 'v').test(path);
   });
   if (!named) {
     throw new TypeError(
@@ -120,7 +126,7 @@ const checkMembership = (workspace: string, directory: string): void => {
 
 /** What belongs to the repository rather than to one of its apps. */
 const isRepositoryFile = (path: string): boolean =>
-  /^(?:\.github|\.vite-hooks)\/|^(?:\.gitignore|AGENTS\.md|CLAUDE\.md|pnpm-workspace\.yaml)$/.test(path);
+  /^(?:\.github|\.vite-hooks)\/|^(?:\.gitignore|AGENTS\.md|CLAUDE\.md|pnpm-workspace\.yaml)$/v.test(path);
 
 /** The entries of `fields` whose names `kept` does not have. */
 const without = (fields: Record<string, string> = {}, kept: Record<string, string> = {}) =>
@@ -146,7 +152,7 @@ const memberManifest = (
     'overrides',
     'engines',
     ...(workspaceManager?.startsWith('bun@') ? [] : ['packageManager']),
-    ...(Object.keys(own).length ? [] : ['devDependencies']),
+    ...(Object.keys(own).length > 0 ? [] : ['devDependencies']),
   ]);
   return Object.fromEntries(Object.entries(member).filter(([field]) => !rootOnly.has(field)));
 };

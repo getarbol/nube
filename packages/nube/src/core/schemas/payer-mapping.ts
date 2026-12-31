@@ -123,7 +123,7 @@ const NAME_READERS: Readonly<Record<string, Readonly<Record<string, (text: strin
   PatientSummary: { givenName: readName, familyName: readName, fullName: readName },
   PostalAddress: { city: readName, state: readState },
 };
-const detailsOf = (fields: PayerTable['fields']) => Object.entries((fields['details'] ?? {}) as Details);
+const detailsOf = (fields: PayerTable['fields']) => Object.entries((fields.details ?? {}) as Details);
 /** `payerStatus`, of `status`. */
 const ownName = (name: string): string => `payer${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 const nameOf = (schema: TSchema): string | undefined => (schema as { $id?: string }).$id;
@@ -136,8 +136,8 @@ const PLAIN_CODES = new Set(['documentType', 'sex']);
 
 /** What a payer wrote, as text, or `undefined` for a blank: a `-` or a row of asterisks says nothing. */
 const textOf = (held: unknown): string | undefined => {
-  const text = (typeof held === 'object' ? JSON.stringify(held ?? '') : String(held ?? '')).trim();
-  return /[\p{L}\p{N}]/u.test(text) ? text : undefined;
+  const text = (typeof held === 'string' ? held : JSON.stringify(held ?? '')).trim();
+  return /[\p{L}\p{N}]/v.test(text) ? text : undefined;
 };
 
 const joined = (parts: readonly Found[]): Found => ({
@@ -160,7 +160,7 @@ const valueReader = (schema: TSchema, { words = {}, read }: PayerField | PayerDe
     [...sharedWords(nameOf(schema)), ...Object.entries(words)].map(([word, code]) => [folded(word), code]),
   );
   const plain = (text: string) =>
-    nameOf(schema) === 'DocumentNumber' ? text.replaceAll(/[\s.-]/gu, '').toUpperCase() : text;
+    nameOf(schema) === 'DocumentNumber' ? text.replaceAll(/[\s.\-]/gv, '').toUpperCase() : text;
   return (text: string): unknown => codes.get(folded(text)) ?? plain(text);
 };
 
@@ -306,7 +306,7 @@ export const payerMapping = <Answer extends TObject, const Fields extends PayerF
   fields: Fields,
 ): PayerMapping<Answer, Fields> => {
   const { properties } = answer as { properties: Properties };
-  const { const: kind } = (properties['object'] ?? {}) as { const?: string };
+  const { const: kind } = (properties.object ?? {}) as { const?: string };
   const always = {
     ...(kind === undefined ? {} : { object: kind }),
     ...('status' in fields ? { status: 'not_reported' } : {}),
@@ -322,7 +322,7 @@ export const payerMapping = <Answer extends TObject, const Fields extends PayerF
       rest.flatMap(({ title, text }) => (text === undefined ? [] : [[title, text]])),
     );
     const blankFields = [...blank, ...rest.flatMap(({ title, text }) => (text === undefined ? [title] : []))];
-    const details = { ...(facts['details'] as object), ...(own['details'] as object) };
+    const details = { ...(facts.details as object), ...(own.details as object) };
     const said: Facts = {
       ...always,
       ...facts,

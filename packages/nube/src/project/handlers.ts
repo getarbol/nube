@@ -95,7 +95,7 @@ export const projectHandlers = <E>(
   fallback: Handlers<E> = {},
 ): Handlers<E> => ({
   ...fallback,
-  ...(crons.length ? scheduledHandler(crons, fallback) : {}),
-  ...(Object.keys(queues).length ? queueHandler(queues, fallback) : {}),
-  ...(Object.keys(email).length ? emailHandler(email, fallback) : {}),
+  ...(crons.length > 0 ? scheduledHandler(crons, fallback) : {}),
+  ...(Object.keys(queues).length > 0 ? queueHandler(queues, fallback) : {}),
+  ...(Object.keys(email).length > 0 ? emailHandler(email, fallback) : {}),
 });

@@ -128,7 +128,7 @@ export const operationInput = (
   }
   const input = requestInput(route.definition, request, params, bodyText);
   const names = Object.keys(route.parameters);
-  if (!input.ok || !names.length) {
+  if (!input.ok || names.length === 0) {
     return input;
   }
   if (!isRecord(input.value)) {

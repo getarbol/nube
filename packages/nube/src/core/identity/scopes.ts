@@ -9,14 +9,14 @@ import type { Mistake } from '../internal/checks';
 export type ScopeMatch = 'any' | 'all';
 
 /** `<namespace>:<resource>:<action>`, or deeper, in lowercase kebab-case segments. */
-const SCOPE_NAME = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*){2,}$/;
+const SCOPE_NAME = /^[a-z][a-z0-9\-]*(?::[a-z][a-z0-9\-]*){2,}$/v;
 
 /** Whether a scope has the required namespaced format. */
 export const isScopeName = (scope: unknown): scope is string =>
   typeof scope === 'string' && SCOPE_NAME.test(scope);
 
 /** `<namespace>:*` or `<namespace>:<resource>:*`: a grant of every scope under what it names. */
-const SCOPE_WILDCARD = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)*:\*$/;
+const SCOPE_WILDCARD = /^[a-z][a-z0-9\-]*(?::[a-z][a-z0-9\-]*)*:\*$/v;
 
 /** Whether a value is what a caller may be granted: a scope, or a wildcard over some. */
 export const isScopeGrant = (grant: unknown): grant is string =>
@@ -42,7 +42,7 @@ export const matchesScopes = (
   /** Whether one of `required` is enough, or all are needed. */
   match: ScopeMatch = 'any',
 ): boolean => {
-  if (!required.length) {
+  if (required.length === 0) {
     return false;
   }
   const has = (scope: string) => granted.some((grant) => covers(grant, scope));
@@ -90,11 +90,11 @@ export const resolveScopeGroups = (
 ];
 
 /** A scope's name in code: UPPER_SNAKE_CASE, such as `NOTES_READ`. */
-const SCOPE_KEY = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
+const SCOPE_KEY = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/v;
 /** A resource that lists its actions: lowercase kebab-case segments, such as `care-plans` or `notes:comments`. */
-const RESOURCE = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)*$/;
+const RESOURCE = /^[a-z][a-z0-9\-]*(?::[a-z][a-z0-9\-]*)*$/v;
 /** One action of a resource: one lowercase kebab-case segment, such as `read` or `send-reminder`. */
-const ACTION = /^[a-z][a-z0-9-]*$/;
+const ACTION = /^[a-z][a-z0-9\-]*$/v;
 
 /**
  * An entry of `defineScopes` when it is right, or the sentence that says what to write. Each condition is on
@@ -152,7 +152,7 @@ export type Scopes<N extends string, T extends Record<string, string | readonly 
 
 /** The UPPER_SNAKE_CASE name of a resource's action, as `ScopeKey` types it. */
 const scopeKey = (resource: string, action: string): string =>
-  `${resource}_${action}`.toUpperCase().replaceAll(/[-:]/g, '_');
+  `${resource}_${action}`.toUpperCase().replaceAll(/[\-:]/gv, '_');
 
 /** The name and the `<resource>:<action>` of every scope one entry of `defineScopes` declares. */
 const entryScopes = (name: string, value: unknown): (readonly [string, string])[] => {
@@ -169,7 +169,7 @@ const entryScopes = (name: string, value: unknown): (readonly [string, string])[
     !RESOURCE.test(name),
     `defineScopes: ${name} lists actions, so it names a resource in lowercase kebab-case, such as care-plans.`,
   );
-  refuse(!value.length, `defineScopes: ${name} lists no action; list one at least, such as ['read'].`);
+  refuse(value.length === 0, `defineScopes: ${name} lists no action; list one at least, such as ['read'].`);
   const scopes = value.map((action: unknown) => {
     if (typeof action !== 'string' || !ACTION.test(action)) {
       throw new TypeError(
@@ -206,7 +206,7 @@ export const defineScopes = <
   scopes: T & CheckedScopes<T>,
 ): Scopes<N, T> => {
   refuse(
-    !/^[a-z][a-z0-9-]{1,63}$/.test(namespace),
+    !/^[a-z][a-z0-9\-]{1,63}$/v.test(namespace),
     `defineScopes: "${namespace}" is not a namespace; use the service's, such as notebook.`,
   );
   const names = new Set<string>();
@@ -225,6 +225,6 @@ export const defineScopes = <
       named.add(scope);
       return [name, scope] as const;
     });
-  refuse(!entries.length, 'defineScopes: name at least one scope.');
+  refuse(entries.length === 0, 'defineScopes: name at least one scope.');
   return Object.freeze(Object.fromEntries(entries)) as Scopes<N, T>;
 };

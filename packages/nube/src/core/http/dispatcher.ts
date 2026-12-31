@@ -343,7 +343,7 @@ export const createHttpHandler = <E, C, O extends Record<string, OperationShape>
 /** Refuses origins that are not exact HTTPS origins, and audiences that are not HTTPS identifiers. */
 const checkOptions = <E>(options: HttpOptions<E>): void => {
   refuse(
-    options.origins && (!options.origins.length || !options.origins.every(isHttpsOrigin)),
+    options.origins && (options.origins.length === 0 || !options.origins.every(isHttpsOrigin)),
     'HTTP origins must be exact HTTPS origins.',
   );
   refuse(
@@ -413,7 +413,7 @@ const createProblems = <E, C, O extends Record<string, OperationShape>>(
       ...(metadata === null ? [] : [`resource_metadata="${metadata}"`]),
       ...(asked ? [`scope="${asked}"`] : []),
     ];
-    return parts.length ? `Bearer ${parts.join(', ')}` : 'Bearer';
+    return parts.length > 0 ? `Bearer ${parts.join(', ')}` : 'Bearer';
   };
 
   /** The failure's problem response. */
@@ -690,7 +690,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     /** What answers a path no operation or transport claims: 405 for another method, the fallback, else 404. */
     const unclaimed = async (): Promise<Response> => {
       const allowed = local === null ? [] : routes.methods(local);
-      if (allowed.length) {
+      if (allowed.length > 0) {
         return reject(standardErrors.methodNotAllowed.create(), {
           headers: { allow: allowed.join(', ') },
         });
@@ -1016,7 +1016,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       if (!input.ok) {
         return reject(input.error);
       }
-      const prefersAsync = /\brespond-async\b/i.test(incoming.headers.get('prefer') ?? '');
+      const prefersAsync = /\brespond-async\b/iv.test(incoming.headers.get('prefer') ?? '');
       const task = served.task && prefersAsync ? await caller.tasks?.start(name, input.value) : undefined;
       if (task?.status === 'working') {
         const accepted = Response.json(taskView(task), {
@@ -1140,7 +1140,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       }
       const route = routes.match(incoming.method, local ?? '');
       const transport = transports.byPath.get(url.pathname);
-      browserOperation = !!route;
+      browserOperation = Boolean(route);
       operation = route?.definition.name ?? null;
       surface = transport ? 'mcp' : 'http';
       if (!route && !transport) {

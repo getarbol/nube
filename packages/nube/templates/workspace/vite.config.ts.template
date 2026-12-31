@@ -1,6 +1,9 @@
 import { defineConfig } from 'vite-plus';
 
-/** One lint, one format and one commit check for every app and package. Each app has a nube.config.ts of its own. */
+/**
+ * One lint, one format and one commit check for every app and package. Each app has a nube.config.ts of its
+ * own.
+ */
 export default defineConfig({
   staged: { '*': ['bun lint --fix', 'bun fmt'] },
 });

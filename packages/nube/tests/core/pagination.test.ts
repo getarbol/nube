@@ -149,7 +149,7 @@ describe('ListQuery and List', () => {
     expect(Value.Check(query, { limit: 2, status: 'open' })).toBe(true);
     expect(Value.Check(query, { limit: 2, status: 'gone' })).toBe(false);
     expect(Value.Check(query, { limit: 2, page: 3 })).toBe(false);
-    expect(() => ListQuery(NoteId, { limit: Type.Integer() })).toThrow(/"limit" is a list field/);
+    expect(() => ListQuery(NoteId, { limit: Type.Integer() })).toThrow(/"limit" is a list field/v);
   });
 
   it('names the list after its item, or by the name given, and refuses a name that is not PascalCase', () => {
@@ -175,7 +175,7 @@ describe('ListQuery and List', () => {
     ).toBe(false);
     expect(Value.Check(NoteList, { object: 'list', data: [], hasMore: false, pageInfo: {} })).toBe(false);
     expect(List(Note, { $id: 'ArchivedNoteList' }).$id).toBe('ArchivedNoteList');
-    expect(() => List(Type.Object({ id: Type.String() }))).toThrow(/name the item with a \$id/);
+    expect(() => List(Type.Object({ id: Type.String() }))).toThrow(/name the item with a \$id/v);
     expect(() => List(Type.String(), { $id: 'note-list' })).toThrow(TypeError);
   });
 });

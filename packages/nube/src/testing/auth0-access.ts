@@ -40,7 +40,7 @@ const idOf = (name: string): string => name.slice(name.indexOf(':') + 1);
 /** Refuses a name, `<type>:<id>`, that no store takes. */
 const checkName = (name: string, length = OBJECT_LENGTH): void => {
   refuse(
-    name.length > length || !/^[^\s:#]+:(?!\*$)[^\s:#]+$/.test(name),
+    name.length > length || !/^[^\s:#]+:(?!\*$)[^\s:#]+$/v.test(name),
     `createTestAuth0: a store holds no ${name}. An id has no space, colon or #, and at most ${length} characters with its type.`,
   );
 };
@@ -112,10 +112,9 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
   };
   const answers: Readonly<Record<string, (sent: Sent) => object | undefined>> = {
     'batch-check': ({ checks = [] }) => {
-      const answered = checks.map(({ correlation_id: id, tuple_key: tuple }) => [
-        id,
-        { allowed: holds(tuple) },
-      ]);
+      const answered = checks.map(
+        ({ correlation_id: id, tuple_key: tuple }) => [id, { allowed: holds(tuple) }] as const,
+      );
       return checks.length > MAX_CHECKED ? undefined : { result: Object.fromEntries(answered) };
     },
     'list-objects': ({ user = '', relation = '', type = '' }) => {

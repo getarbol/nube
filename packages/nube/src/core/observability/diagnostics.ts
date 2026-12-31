@@ -53,7 +53,7 @@ const errorProperty = (value: unknown, key: string): unknown => {
 };
 
 /** The name of an error class, such as `ProviderError`: code, never what a record holds. */
-const ERROR_CLASS = /^[A-Z][A-Za-z]{0,60}(?:Error|Exception)$/;
+const ERROR_CLASS = /^[A-Z][A-Za-z]{0,60}(?:Error|Exception)$/v;
 
 /**
  * The error's name when it is built in, named as an error class is or among `known`, constant names of the
@@ -84,7 +84,7 @@ const ENGINE_MESSAGES = [
   String.raw`Assignment to constant variable\.`,
   String.raw`Maximum call stack size exceeded`,
   String.raw`Invalid time value`,
-].map((message) => new RegExp(`^${message}$`));
+].map((message) => new RegExp(`^${message}$`, 'v'));
 
 /**
  * The error's message when it names only code, as a `ProjectError`'s and the engine's own do; undefined for
@@ -110,7 +110,7 @@ const stackFrames = (error: Error, limit: number): string[] => {
     return [];
   }
   // A class that sets its name after `super()` leaves the name of its parent in the heading.
-  const [, heading = ''] = /^([\w$.]*(?:: )?)/.exec(stack) ?? [];
+  const [, heading = ''] = /^([\w$.]*(?:: )?)/v.exec(stack) ?? [];
   const headed = typeof message === 'string' && message ? `${heading}${message}` : heading;
   if (!stack.startsWith(`${headed}\n`)) {
     return [];
@@ -118,7 +118,7 @@ const stackFrames = (error: Error, limit: number): string[] => {
   const frames = stack
     .slice(headed.length + 1, headed.length + 8001)
     .split('\n')
-    .filter((frame) => /^ {4}at [^\n]+:\d+:\d+\)?$/.test(frame));
+    .filter((frame) => /^ {4}at [^\n]+:\d+:\d+\)?$/v.test(frame));
   return frames.slice(0, limit);
 };
 
@@ -142,10 +142,10 @@ export const reportableError = (error: unknown, context: string): Error => {
 /** Up to eight `line:column` pairs of the error's stack. */
 const stackLocations = (error: Error): ErrorDescription['locations'] => {
   const locations = stackFrames(error, 8).map((frame) => {
-    const [, line, column] = /:(\d+):(\d+)\)?$/.exec(frame) ?? [];
+    const [, line, column] = /:(\d+):(\d+)\)?$/v.exec(frame) ?? [];
     return { line: Number(line), column: Number(column) };
   });
-  return locations.length ? locations : undefined;
+  return locations.length > 0 ? locations : undefined;
 };
 
 /** The error's safe description: its name, up to three cause names, its issue count and stack locations. */
@@ -168,7 +168,7 @@ export const describeError = (
     causes.push(safeErrorName(current, known));
     current = errorProperty(current, 'cause');
   }
-  if (causes.length) {
+  if (causes.length > 0) {
     described.causes = causes;
   }
   const issues = errorProperty(error, 'issues') ?? errorProperty(errorProperty(error, 'cause'), 'issues');

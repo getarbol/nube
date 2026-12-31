@@ -25,7 +25,7 @@ export default defineConfig({
     deps: {
       // Nothing from node_modules is bundled: the command runs the CLI of the Nube release it depends on.
       onlyBundle: [],
-      onlyImport: [/^@arbol-ai\/nube(?:\/|$)/, /^node:/],
+      onlyImport: [/^@arbol-ai\/nube(?:\/|$)/v, /^node:/v],
     },
     dts: false,
   },

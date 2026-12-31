@@ -131,7 +131,7 @@ export const logFailure = (event: string, fields: LogFields = {}, error?: unknow
 export const activeTraceId = (config?: TelemetryConfig): string | null => {
   try {
     const id = config?.traceId?.();
-    if (!id || !/^[0-9a-f]{32}$/.test(id) || /^0+$/.test(id)) {
+    if (!id || !/^[0-9a-f]{32}$/v.test(id) || /^0+$/v.test(id)) {
       return null;
     }
     return id;
@@ -226,8 +226,8 @@ export const logAdmission = (
 
 /** Whether a W3C `traceparent` header of version 00 parses: not malformed, and neither id all zeros. */
 const validTraceParent = (header: string | undefined): boolean => {
-  const match = header && /^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/.exec(header);
-  return Boolean(match?.[1] && match[2] && !/^0+$/.test(match[1]) && !/^0+$/.test(match[2]));
+  const match = header && /^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/v.exec(header);
+  return Boolean(match?.[1] && match[2] && !/^0+$/v.test(match[1]) && !/^0+$/v.test(match[2]));
 };
 
 /**

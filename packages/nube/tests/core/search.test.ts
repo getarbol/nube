@@ -150,7 +150,7 @@ describe('a query', () => {
       (query) => refusal(query)?.map(({ message }) => message) ?? [],
     );
     expect(messages).toHaveLength(4);
-    expect(messages.join(' ')).not.toMatch(/ana|rojas|1020304050|'an'/);
+    expect(messages.join(' ')).not.toMatch(/ana|rojas|1020304050|'an'/v);
     expect(withoutSecrets(Search, { query: `text~'Ana Rojas'`, limit: 10 })).toEqual({ limit: 10 });
   });
 

@@ -13,7 +13,7 @@ export const releasePlan = async <T extends { name: string; version: string }>(
   }
   const missing: T[] = [];
   const section = changelog
-    .split(/^## /m)
+    .split(/^## /mv)
     .slice(1)
     .find((entry) => entry.startsWith(`${version} - `));
   if (!section?.split('\n').slice(1).join('\n').trim()) {

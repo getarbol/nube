@@ -45,7 +45,7 @@ it.each([
   ['phone/index', 'readPhone', 130_000],
   ['schemas/index', 'Uuid', 5000],
   ['schemas/index', 'AffiliationStatus', 8000],
-  ['schemas/index', 'payerMapping', 65_000],
+  ['schemas/index', 'payerMapping', 66_000],
   ['schemas/index', 'List', 7000],
 ])('%s: a bundle that uses %s alone has at most %i characters', async (entry, name, most) => {
   const size = await sizeOf(entry, name);

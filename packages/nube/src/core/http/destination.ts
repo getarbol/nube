@@ -37,7 +37,7 @@ const PLATFORM_DOMAINS = [
  * A DNS name of two labels or more: letters, digits and inner hyphens, at most 63 characters a label and 253
  * in all, under a top-level name of letters. An IP literal is none.
  */
-const DNS_NAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const DNS_NAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/v;
 
 /**
  * The URL, when a Worker may call it for someone it does not control: https to a public name, never an IP

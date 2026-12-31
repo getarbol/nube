@@ -134,7 +134,7 @@ export const createFgaClient = () => {
  * every fifty.
  */
 export const holds = async (ask: AskFga, tuples: readonly Tuple[]): Promise<boolean[]> => {
-  if (!tuples.length) {
+  if (tuples.length === 0) {
     return [];
   }
   const asked = tuples.slice(0, MAX_CHECKED);
@@ -234,8 +234,8 @@ export const writeTuples = async (
   { added = [], taken = [] }: { added?: readonly Tuple[]; taken?: readonly Tuple[] },
 ): Promise<void> => {
   await ask('write', {
-    ...(added.length ? { writes: { tuple_keys: added, on_duplicate: 'ignore' } } : {}),
-    ...(taken.length ? { deletes: { tuple_keys: taken, on_missing: 'ignore' } } : {}),
+    ...(added.length > 0 ? { writes: { tuple_keys: added, on_duplicate: 'ignore' } } : {}),
+    ...(taken.length > 0 ? { deletes: { tuple_keys: taken, on_missing: 'ignore' } } : {}),
   });
 };
 /** Takes tuples in order, a write after another: whatever cuts it short leaves the last ones. */

@@ -8,9 +8,9 @@ export const sha256Hex = async (message: string | Uint8Array<ArrayBuffer>): Prom
 };
 
 /** A UUID in its canonical text form. */
-export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iv;
 /** A Cloudflare ray id, with its optional data center suffix. */
-const RAY_PATTERN = /^[0-9a-f]{16}(?:-[A-Z]{3})?$/;
+const RAY_PATTERN = /^[0-9a-f]{16}(?:-[A-Z]{3})?$/v;
 
 /** Whether a value is a request id: a UUID or a Cloudflare ray id. */
 export const isRequestId = (value: unknown): value is string =>

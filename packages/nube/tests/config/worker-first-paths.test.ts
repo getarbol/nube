@@ -48,6 +48,6 @@ it('adds MCP when the project serves it, and each plain route once', () => {
 
 it('refuses more paths than Cloudflare takes, and says what to do', () => {
   const plainRoutes = Array.from({ length: 100 }, (_, index) => `/hooks/${index}`);
-  expect(() => workerFirstPaths(HTTP, { mcp: false, plainRoutes })).toThrow(/assets\.runWorkerFirst/);
+  expect(() => workerFirstPaths(HTTP, { mcp: false, plainRoutes })).toThrow(/assets\.runWorkerFirst/v);
   expect(workerFirstPaths(HTTP, { mcp: false, plainRoutes: plainRoutes.slice(0, 95) })).toHaveLength(100);
 });

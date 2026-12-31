@@ -58,7 +58,7 @@ const modules = (counts: Readonly<Record<string, number>>): string => {
     const [one, many] = MODULES[kind] ?? [kind, kind];
     return count > 0 ? [`${count} ${count === 1 ? one : many}`] : [];
   });
-  if (!found.length) {
+  if (found.length === 0) {
     return 'no modules';
   }
   return found.join(', ');
@@ -108,7 +108,7 @@ const checkContract = async ([directory = '.']: readonly string[], { mode }: Fla
   return {
     details,
     sentence: `Checked ${counted(operations, 'operation')}, ${counted(tools.length, 'MCP tool')}, ${
-      published || !routes.length
+      published || routes.length === 0
         ? `${counted(published, 'route')} in OpenAPI.`
         : 'no route in OpenAPI: one that says openapi: true is what an SDK or a gateway sees.'
     }`,
@@ -182,9 +182,10 @@ const gen = async ([kind, ...args]: readonly string[], { root, tool }: Flags): P
 const skills = async ([directory = '.']: readonly string[]): Promise<Report> => {
   const { linkAgentSkills } = await import('./skills');
   const linked = linkAgentSkills(directory);
-  const sentence = linked.length
-    ? `Linked the Nube skill for coding agents: ${linked.join(', ')}.`
-    : 'The Nube skill was already linked for coding agents.';
+  const sentence =
+    linked.length > 0
+      ? `Linked the Nube skill for coding agents: ${linked.join(', ')}.`
+      : 'The Nube skill was already linked for coding agents.';
   return { details: { linked }, sentence };
 };
 
@@ -215,7 +216,7 @@ const openapi = async ([directory = '.']: readonly string[], flags: Flags): Prom
 };
 
 /** How much of an API key says which environment it belongs to, `sk_test_`, and nothing that is secret. */
-const KEY_KIND = /^sk_[a-z]+_/;
+const KEY_KIND = /^sk_[a-z]+_/v;
 
 /** `nube roles` */
 const roles = async ([directory = '.']: readonly string[], flags: Flags): Promise<Report> => {

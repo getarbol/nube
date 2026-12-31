@@ -2,11 +2,19 @@
  * `@arbol-ai/nube/react`: who uses a web app, for its `app/auth.tsx`. The app is shown to one person in one
  * organization, and starts again for anybody else.
  */
-import { createContext, Suspense, use, useContext } from 'react';
+import { createContext, Suspense, use } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 
 import { localPath } from '../core/http/local-path';
 import { untilAborted } from '../core/internal/wait';
+
+declare global {
+  /** What `import.meta.env` holds, which Vite declares. */
+  interface ImportMetaEnv {
+    /** The token that `nube init` wrote for `vp dev`, in `.env.development.local`. */
+    readonly VITE_DEVELOPMENT_TOKEN?: string;
+  }
+}
 
 /** An access token, and whose it is. */
 export interface SessionToken {
@@ -298,7 +306,7 @@ const guardPage = (isTheirs: () => Promise<boolean>): GuardedPage => {
     recheck,
     leave: async (signOut, whenLeaving) => {
       const hideUnlessAsked = (event: BeforeUnloadEvent) => {
-        // oxlint-disable-next-line @typescript-eslint/no-deprecated -- the other way in which an app asks to stay.
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- the other way in which an app asks to stay.
         if (!event.defaultPrevented && !event.returnValue) {
           hide();
           whenLeaving();
@@ -323,7 +331,7 @@ const SIGNED_OUT = 'signed out';
 /** Where the tabs of this app tell each other something. */
 const openTabs = () => new BroadcastChannel('nube.session');
 const say = (tabs: BroadcastChannel, news: string) => {
-  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a channel reaches its own origin alone.
+  // eslint-disable-next-line unicorn/require-post-message-target-origin -- a channel reaches its own origin alone.
   tabs.postMessage(news);
 };
 
@@ -372,7 +380,7 @@ const joinTabs = (whose: string, { hide, recheck }: GuardedPage) => {
 
 /** Hides the page, and answers how to show it as it was: a hidden one loses its scroll and its focus. */
 const hidePage = () => {
-  const { scrollX: left, scrollY: top } = window;
+  const { scrollX: left, scrollY: top } = globalThis;
   const focused = document.activeElement;
   document.documentElement.style.display = 'none';
   return () => {
@@ -402,7 +410,7 @@ const localDeveloper = (token: string): SessionProvider => ({
 const SessionContext = createContext<Session | null>(null);
 
 const useSession = (): Session => {
-  const session = useContext(SessionContext);
+  const session = use(SessionContext);
   if (!session) {
     throw new TypeError('useSession is for what is inside Authenticated.');
   }

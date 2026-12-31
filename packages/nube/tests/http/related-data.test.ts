@@ -141,7 +141,7 @@ const callerWith = (scope: string) => {
   const headers = { authorization: 'Bearer token' };
   return (path: string, init: RequestInit = {}) =>
     dispatch(
-      new Request(new URL(path.replace(/^(?=\/(?!mcp|api))/u, '/api/v1'), 'https://notebook.example.test'), {
+      new Request(new URL(path.replace(/^(?=\/(?!mcp|api))/v, '/api/v1'), 'https://notebook.example.test'), {
         ...init,
         headers: { ...headers, ...init.headers },
       }),
@@ -419,7 +419,7 @@ describe('the web client', () => {
 
   it('asks each next page of a search with its nextPage', async () => {
     const { api } = reading();
-    const { infiniteQueryOptions } = (api.notes ?? {}).search as unknown as {
+    const { infiniteQueryOptions } = api.notes?.search as unknown as {
       infiniteQueryOptions: (input: object) => {
         queryFn: (context: object) => Promise<{ data: { id: string }[]; nextPage: string | null }>;
         getNextPageParam: (page: unknown) => string | undefined;

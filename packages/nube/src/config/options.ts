@@ -403,7 +403,7 @@ const usesPostgres = (root: string): boolean => {
 const identity = (root: string, options: NubeOptions): { name: string; version: string } => {
   const { name: packageName, version: packageVersion } = manifestOf(root);
   const name =
-    options.name ?? (typeof packageName === 'string' ? packageName.replace(/^@[^/]+\//, '') : undefined);
+    options.name ?? (typeof packageName === 'string' ? packageName.replace(/^@[^\/]+\//v, '') : undefined);
   if (name === undefined || !isKebabCase(name, SERVICE_NAME)) {
     throw new TypeError(
       'Name the service with name in nube.config.ts, or in package.json: lowercase letters, digits and single hyphens.',
@@ -458,7 +458,7 @@ const usageQueue = (
     return undefined;
   }
   const stated = Object.keys(meter).filter((key) => key !== 'queue');
-  if (stated.length || (meter.queue !== undefined && typeof meter.queue !== 'boolean')) {
+  if (stated.length > 0 || (meter.queue !== undefined && typeof meter.queue !== 'boolean')) {
     throw new TypeError(
       `meter in nube.config.ts takes only queue: true. meter.ts lists the features and sends usage after the response; remove ${stated.join(', ') || 'queue'}.`,
     );
@@ -510,9 +510,9 @@ const workerHttp = (root: string, options: NubeOptions): ProjectOptions['worker'
   return {
     ...servedPaths(options),
     ...(cors ? { cors } : {}),
-    ...(audiences.length ? { audiences } : {}),
+    ...(audiences.length > 0 ? { audiences } : {}),
     ...(redirectPaths ? { oauthClient: { redirectPaths } } : {}),
-    ...(Object.keys(discovery).length ? { discovery } : {}),
+    ...(Object.keys(discovery).length > 0 ? { discovery } : {}),
   };
 };
 
@@ -561,7 +561,7 @@ export const projectOptions = (
       tokens: defined({
         // An empty value, such as an unset variable of the build, states nothing.
         issuer: options.tokens?.issuer || undefined,
-        machine: options.tokens?.machine || undefined,
+        machine: options.tokens?.machine,
         jwksUri: options.tokens?.jwksUri || undefined,
         authorizationUrl: options.tokens?.authorizationUrl || undefined,
         tokenUrl: options.tokens?.tokenUrl || undefined,
@@ -650,10 +650,10 @@ const deployedBindings = (
 ): Record<string, unknown> => {
   const deployed = Object.entries(env)
     .filter((entry) => !readsOwnExport(entry, service, environment))
-    .map(([key, binding]) => [
-      key,
-      reachesOwnExport(binding, service) ? { ...(binding as object), worker } : binding,
-    ]);
+    .map(
+      ([key, binding]) =>
+        [key, reachesOwnExport(binding, service) ? { ...(binding as object), worker } : binding] as const,
+    );
   return Object.fromEntries(deployed);
 };
 

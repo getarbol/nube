@@ -111,7 +111,7 @@ const boundFields = (schema: unknown, resolve?: SchemaResolver): [string, QueryF
     const field = BOUNDS.has(bound) ? queryField(edge, resolve) : null;
     return field && !field.list ? [[bound, field] satisfies [string, QueryField]] : [];
   });
-  return bounds.length && bounds.length === Object.keys(target.properties).length ? bounds : null;
+  return bounds.length > 0 && bounds.length === Object.keys(target.properties).length ? bounds : null;
 };
 
 /**
@@ -127,9 +127,9 @@ export const queryKind = (schema: unknown, resolve?: SchemaResolver): QueryKind 
 };
 
 /** An integer as a query value: no leading zeros and at most 16 digits, so it stays exact. */
-const INTEGER = /^-?(?:0|[1-9]\d{0,15})$/;
+const INTEGER = /^-?(?:0|[1-9]\d{0,15})$/v;
 /** A decimal number as a query value, with an optional exponent. */
-const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+\-]?\d+)?$/v;
 /** How text is read as each kind, `null` refusing it, and what a refusal says of one value and of a list. */
 const READERS: Readonly<Record<Scalar, { read: (text: string) => unknown; one: string; list: string }>> = {
   string: { read: (text) => text, one: 'must be string', list: 'must be values separated by commas' },
@@ -196,7 +196,7 @@ export const queryKeys = (op: OperationShape): ReadonlyMap<string, QueryKey> =>
   new Map(fieldsOutsidePath(op).flatMap(([name, schema]) => keysOf(name, schema)));
 
 /** The input field a key of a query string names: `createdAt` for `createdAt[gte]`, and `tags` for `tags[]`. */
-export const fieldOfKey = (key: string): string => key.replace(/\[\w*\]$/u, '');
+export const fieldOfKey = (key: string): string => key.replace(/\[\w*\]$/v, '');
 
 /** Why an input is refused: where, from the input's root, and what was expected. Never the value. */
 export interface RefusedField {
@@ -221,7 +221,7 @@ const refusedKeys = (
   if (twice !== undefined) {
     return { path: [...(keys.get(twice)?.path ?? [twice])] as string[], message: 'must be sent once' };
   }
-  const bare = sent.find((key) => !keys.has(key) && boundKeys(keys, key).length);
+  const bare = sent.find((key) => !keys.has(key) && boundKeys(keys, key).length > 0);
   return bare === undefined
     ? undefined
     : { path: [bare], message: `must say how it compares: ${boundKeys(keys, bare).join(', ')}` };
@@ -281,7 +281,7 @@ const mayBeText = (schema: unknown): boolean => {
   }
   const literals = literalsOf(schema);
   return schema.type === undefined
-    ? !literals.length || literals.some((literal) => typeof literal === 'string')
+    ? literals.length === 0 || literals.some((literal) => typeof literal === 'string')
     : schema.type === 'string';
 };
 
@@ -307,7 +307,7 @@ export const checkQueryFields = (name: string, op: OperationShape): void => {
   const unreadable = readsSingleFields(op.http)
     ? fieldsOutsidePath(op).filter(([, schema]) => !queryKind(schema) && !mayBeText(schema))
     : [];
-  if (!unreadable.length) {
+  if (unreadable.length === 0) {
     return;
   }
   const method = op.http?.method;

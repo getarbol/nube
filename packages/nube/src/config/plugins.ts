@@ -96,7 +96,7 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: PreparedCloudf
         if (local) {
           server.config.logger.info(`  ➜  Traces, logs, crons and data: ${new URL(EXPLORER_PATH, local)}`);
         }
-        if (tokenFiles.length) {
+        if (tokenFiles.length > 0) {
           server.config.logger.info(`  ➜  Wrote a development token to ${tokenFiles.join(' and ')}`);
         }
       };
@@ -119,7 +119,7 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: PreparedCloudf
       }
     },
     load: {
-      filter: { id: /\/\.nube\// },
+      filter: { id: /\/\.nube\//v },
       handler: (id) => project.current().prepared.generated.get(id),
     },
     async buildStart() {
@@ -181,9 +181,9 @@ const containerNames = (worker: WorkerConfig): WorkerConfig => {
       'name' in container &&
       typeof container.name === 'string'
     ) {
-      return [name, { ...value, container: container.name }];
+      return [name, { ...value, container: container.name }] as const;
     }
-    return [name, value];
+    return [name, value] as const;
   });
   const workerExports = Object.fromEntries(entries);
   return { ...worker, exports: workerExports } as WorkerConfig;
@@ -216,7 +216,7 @@ export const nubePlugins = async (options: NubeOptions, own: PluginOption = []):
       name: 'nube:test',
       config: () => ({
         resolve: { alias: { 'cloudflare:workers': workersStandIn() } },
-        test: { server: { deps: { inline: [/@arbol-ai\/nube/] } } },
+        test: { server: { deps: { inline: [/@arbol-ai\/nube/v] } } },
       }),
     };
     // Tests that watch read what `vp dev` writes beside them.

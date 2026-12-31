@@ -15,4 +15,4 @@ export const readInstant = (text: string): Temporal.Instant | undefined => {
 };
 /** Whether a text is a day of the calendar, as `YYYY-MM-DD`. */
 export const isDay = (text: string): boolean =>
-  /^\d{4}-\d{2}-\d{2}$/u.test(text) && readInstant(`${text}T00:00:00Z`) !== undefined;
+  /^\d{4}-\d{2}-\d{2}$/v.test(text) && readInstant(`${text}T00:00:00Z`) !== undefined;

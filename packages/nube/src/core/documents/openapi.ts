@@ -91,7 +91,7 @@ const bodyWithoutPathParameters = (input: SchemaKeywords, names: ReadonlySet<str
 const jsonBody = (op: OperationShape, http: HttpBinding): SchemaKeywords => {
   const input: SchemaKeywords = wireInput(op.input);
   const pathNames = new Set(operationPathParameters(http.path));
-  return pathNames.size ? bodyWithoutPathParameters(input, pathNames) : input;
+  return pathNames.size > 0 ? bodyWithoutPathParameters(input, pathNames) : input;
 };
 
 /** Whether a request carries a body: a `GET` never does, nor a `DELETE`. */
@@ -119,7 +119,7 @@ export const createOpenApi = <E, C, O extends Record<string, OperationShape>>(
 ): Record<string, unknown> => {
   const document = bundledDocument(openApiDocument(manifest), manifest);
   // A JSON round trip, last: before the schemas are bundled it would write each named one in every place that uses it.
-  // oxlint-disable-next-line unicorn/prefer-structured-clone
+  // eslint-disable-next-line unicorn/prefer-structured-clone
   return JSON.parse(JSON.stringify(document)) as Record<string, unknown>;
 };
 
@@ -234,11 +234,11 @@ const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
     components,
     responses,
   };
-  const headers = new Set<keyof typeof HEADERS>(entries.length ? ['RequestId'] : []);
+  const headers = new Set<keyof typeof HEADERS>(entries.length > 0 ? ['RequestId'] : []);
   const groups: string[] = [];
   const paths: Record<string, Record<string, unknown>> = {};
   const mayAskToWait = Object.values(manifest.errors.definitions).some(
-    ({ retryAfter, status }) => retryAfter || status === 429,
+    ({ retryAfter, status }) => (retryAfter ?? 0) > 0 || status === 429,
   );
   for (const { name, op, http, group } of entries) {
     if (!groups.includes(group)) {
@@ -273,12 +273,12 @@ const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
     }),
     paths,
     components: {
-      ...(Object.keys(responses).length ? { responses } : {}),
+      ...(Object.keys(responses).length > 0 ? { responses } : {}),
       schemas: components.schemas,
-      ...(headers.size
+      ...(headers.size > 0
         ? { headers: Object.fromEntries([...headers].map((name) => [name, HEADERS[name]])) }
         : {}),
-      ...(entries.length ? { securitySchemes: securitySchemes(scopes, manifest.tokens) } : {}),
+      ...(entries.length > 0 ? { securitySchemes: securitySchemes(scopes, manifest.tokens) } : {}),
     },
   };
 };
@@ -286,7 +286,7 @@ const openApiDocument = <E, C, O extends Record<string, OperationShape>>(
 /** A scope as people read it: `notes:notes:read` reads notes, `notes:task-lists:write` writes task lists. */
 const scopeDescription = (scope: string): string => {
   const [namespace, resource, action, ...deeper] = scope.split(':');
-  if (namespace === undefined || resource === undefined || deeper.length) {
+  if (namespace === undefined || resource === undefined || deeper.length > 0) {
     return scope;
   }
   const words = resource.replaceAll('-', ' ');
@@ -315,8 +315,8 @@ const parameter = ({
   style?: object;
 }): object => {
   const words = name
-    .replaceAll(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replaceAll(/[_-]+/g, ' ')
+    .replaceAll(/([a-z0-9])([A-Z])/gv, '$1 $2')
+    .replaceAll(/[_\-]+/gv, ' ')
     .toLowerCase();
   const description = typeof schema.description === 'string' ? schema.description : `The ${words}.`;
   return { name, in: location, required, description, ...style, schema };
@@ -408,7 +408,7 @@ const requestContract = (
         : {}),
     };
   }
-  const located = pathParameters.length ? { parameters: pathParameters } : {};
+  const located = pathParameters.length > 0 ? { parameters: pathParameters } : {};
   const jsonSchema = namedSchema(name, 'Body', jsonBody(op, http), components);
   return {
     ...located,
@@ -666,15 +666,14 @@ const failureResponse = (status: number, failures: ErrorDefinition[], parts: Sha
   const schemas = failures.map((failure) => problemSchema(failure, parts));
   const [only, ...others] = failures;
   const mapping = Object.fromEntries(failures.map(({ code }, index) => [code, schemas[index]?.$ref]));
-  const schema = others.length
-    ? { oneOf: schemas, discriminator: { propertyName: 'code', mapping } }
-    : schemas[0];
+  const schema =
+    others.length > 0 ? { oneOf: schemas, discriminator: { propertyName: 'code', mapping } } : schemas[0];
   const response: FailureResponse = {
     description: failures.map(({ code }) => code).join(', '),
     headers,
     content: { 'application/problem+json': { schema } },
   };
-  if (!only || others.length) {
+  if (!only || others.length > 0) {
     return response;
   }
   const name = pascalCase(only.code);
@@ -691,7 +690,7 @@ const schemeNames = ({ issuer, machine, apiKey }: DocumentedTokens): SchemeName[
     ...(issuer || machine ? ['oauth2' as const] : []),
     ...(apiKey ? ['apiKey' as const] : []),
   ];
-  return names.length ? names : ['bearer'];
+  return names.length > 0 ? names : ['bearer'];
 };
 
 /** What the document says of the token policy. */
@@ -714,7 +713,8 @@ const admitsScheme = ({ credentials, actorKinds }: OperationShape, name: SchemeN
 /** Each scope that is enough, or all of them together, under each credential the operation admits. */
 const operationSecurity = (op: OperationShape, tokens: DocumentedTokens) => {
   const scopes = [...operationScopes(op)];
-  const alternatives = op.scopeMatch === 'all' || !scopes.length ? [scopes] : scopes.map((scope) => [scope]);
+  const alternatives =
+    op.scopeMatch === 'all' || scopes.length === 0 ? [scopes] : scopes.map((scope) => [scope]);
   const schemes = schemeNames(tokens);
   const names = schemes.length > 1 ? schemes.filter((name) => admitsScheme(op, name)) : schemes;
   return alternatives.flatMap((group) => names.map((name) => ({ [name]: group })));
@@ -725,7 +725,7 @@ const operationSecurity = (op: OperationShape, tokens: DocumentedTokens) => {
  * where its endpoints are.
  */
 const securitySchemes = (scopes: Record<string, string>, tokens: DocumentedTokens) => {
-  const issuer = (tokens.issuer ?? tokens.machine?.issuer ?? '').replace(/\/$/, '');
+  const issuer = (tokens.issuer ?? tokens.machine?.issuer ?? '').replace(/\/$/v, '');
   const schemes: Record<SchemeName, object> = {
     oauth2: {
       type: 'oauth2',

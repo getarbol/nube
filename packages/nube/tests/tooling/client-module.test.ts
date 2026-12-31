@@ -147,7 +147,7 @@ export const app = base
     operations,
   } as unknown as PreparedProject);
   const client = readFileSync(join(directory, '.nube/client.ts'), 'utf-8');
-  const lines = client.split('\n').filter((line) => !/^const contract=|^ *(?:\/\*\*| \*)/.test(line));
+  const lines = client.split('\n').filter((line) => !/^const contract=|^ *(?:\/\*\*| \*)/v.test(line));
   expect(lines.slice(4, lines.indexOf('export interface Api {')).join('\n')).toMatchInlineSnapshot(`
     "interface Routes {
       "listNotes": ClientRoute<typeof route_0, Groups["notes"]["list"]>;

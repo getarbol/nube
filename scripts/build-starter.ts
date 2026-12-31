@@ -9,6 +9,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -60,8 +61,8 @@ try {
   // Workers Builds invokes verify from the app's directory. Its format and lint checks run there too.
   const memberProbe = join(laboratory, 'lib/quality-probe.ts');
   for (const [invalid, diagnostic] of [
-    ['export const total=1;\n', /quality-probe\.ts/],
-    ['debugger;\n', /no-debugger/],
+    ['export const total=1;\n', /quality-probe\.ts/v],
+    ['debugger;\n', /no-debugger/v],
   ] as const) {
     writeFileSync(memberProbe, invalid);
     const refused = spawnSync('bun', ['run', 'verify'], { cwd: laboratory, encoding: 'utf-8', env });
@@ -100,7 +101,7 @@ export const send = () => { fetch('https://example.test'); };
     'oxc/approx-constant',
     'import/no-mutable-exports',
     'nube/no-fetch-redirect-error',
-    'no-restricted-syntax',
+    'nube/no-legacy-syntax',
     '@typescript-eslint/no-floating-promises',
   ]) {
     assert.ok(errors.has(expected), `bun lint did not report ${expected} in the starter`);
@@ -166,9 +167,9 @@ export const send = () => { fetch('https://example.test'); };
   assert.notEqual(refused.status, 0);
   assert.match(
     refused.stdout,
-    /^lib\/wrong\.ts.* error TS2322: Type 'number' is not assignable to type 'string'\.$/m,
+    /^lib\/wrong\.ts.* error TS2322: Type 'number' is not assignable to type 'string'\.$/mv,
   );
-  assert.match(refused.stdout, /built in/);
+  assert.match(refused.stdout, /built in/v);
 
   // The first test the skill gives a project runs as it is, and its command generates what it imports.
   mkdirSync(join(cwd, 'tests'), { recursive: true });
@@ -276,7 +277,7 @@ export default defineCapture({ send: async () => {} });
   assert.notEqual(productionPreview.status, 0);
   assert.match(
     productionPreview.stdout + productionPreview.stderr,
-    /bindings, the secrets and the issuer of production/,
+    /bindings, the secrets and the issuer of production/v,
   );
   // A different Cloudflare configuration would build another Worker from the one Nube described.
   const bridge = join(cwd, 'cloudflare.config.ts');
@@ -291,7 +292,7 @@ export default async (context) => {
   );
   const competing = spawnSync(cf, ['build'], { cwd, encoding: 'utf-8' });
   assert.notEqual(competing.status, 0);
-  assert.match(competing.stdout + competing.stderr, /use cloudflareConfig/);
+  assert.match(competing.stdout + competing.stderr, /use cloudflareConfig/v);
   writeFileSync(bridge, generated);
   // A rule names an operation the project has. `auth.ts` is part of the application, so its names cannot come from it.
   const auth = join(cwd, 'auth.ts');
@@ -327,7 +328,7 @@ import { workosLogins } from '@arbol-ai/nube/workos';
 
 export const logins = workosLogins({
   provider: 'acme',
-  apiKey: (env) => String(env satisfies Env),
+  apiKey: (env) => Object.keys(env satisfies Env).join(' '),
   login: t.Object({ username: t.String() }),
   identity: (organizationId, { username }) => ['acme', organizationId, username],
 });
@@ -339,7 +340,7 @@ export const logins = workosLogins({
       encoding: 'utf-8',
       env: { ...process.env, NUBE_DEBUG: '1' },
     });
-  assert.match(cli('prepare', '--mode', 'preview'), /for preview:/);
+  assert.match(cli('prepare', '--mode', 'preview'), /for preview:/v);
   assert.equal(JSON.parse(cli('prepare', '--mode', 'preview', '--json')).mode, 'preview');
   cli('openapi', '--mode', 'preview');
   const contract = readFileSync(join(cwd, 'openapi.json'), 'utf-8');
@@ -351,8 +352,8 @@ export const logins = workosLogins({
    */
   const signInWith = (provider: string) => {
     const guide = readFileSync(resolve(`docs/guides/${provider}.md`), 'utf-8');
-    const [, sdk] = /^bun add (\S+)$/m.exec(guide) ?? [];
-    const [, file] = /^```tsx\n(\/\/ app\/auth\.tsx\n.+?)^```$/ms.exec(guide) ?? [];
+    const [, sdk] = /^bun add (\S+)$/mv.exec(guide) ?? [];
+    const [, file] = /^```tsx\n(\/\/ app\/auth\.tsx\n.+?)^```$/msv.exec(guide) ?? [];
     assert.ok(sdk && file, `docs/guides/${provider}.md: no "bun add" line, or no app/auth.tsx`);
     execFileSync('bun', ['add', '--ignore-scripts', sdk], { cwd, stdio: 'inherit' });
     writeFileSync(join(cwd, 'app/auth.tsx'), file);
@@ -375,8 +376,8 @@ export const logins = workosLogins({
       .filter((file) => file.startsWith(dirname(page)) && file.endsWith('.js'))
       .map((file) => readFileSync(join(built, file), 'utf-8'))
       .join('\n');
-    assert.match(pages, /starter:greetings:read|greetings:read/);
-    assert.doesNotMatch(pages, /[`'"]listGreeting[`'"]/);
+    assert.match(pages, /starter:greetings:read|greetings:read/v);
+    assert.doesNotMatch(pages, /[`'"]listGreeting[`'"]/v);
   }
   const output = JSON.parse(readFileSync(join(built, 'config.json'), 'utf-8'));
   assert.equal(output.buildContext.isPreview, true);
@@ -404,7 +405,7 @@ export const logins = workosLogins({
   writeFileSync(created, contractText.replace('  output:', "  invalidates: ['projets'],\n  output:"));
   assert.throws(
     () => cli('check'),
-    /task-lists\/index\.post\.ts: Operation "createTaskList": invalidates names/,
+    /task-lists\/index\.post\.ts: Operation "createTaskList": invalidates names/v,
   );
   // What a module throws is said with its line.
   writeFileSync(
@@ -412,12 +413,27 @@ export const logins = workosLogins({
     contractText.replace('export default', "throw new Error('No lists.');\nexport default"),
   );
   const thrown = contractText.split('\n').findIndex((line) => line.startsWith('export default')) + 1;
-  assert.throws(() => cli('check'), new RegExp(`task-lists/index\\.post\\.ts:${thrown}:7`));
+  assert.throws(() => cli('check'), new RegExp(`task-lists/index\\.post\\.ts:${thrown}:7`, 'v'));
   writeFileSync(created, contractText);
   assert.equal(JSON.parse(cli('check', '--json')).routes.length, 9);
   typecheck();
   // `tsc --init` turns this on in a project that adopts Nube, whose generated modules nobody there can correct.
   typecheck('--exactOptionalPropertyTypes');
+  // The description that `nube gen` writes is the only thing it leaves for a person, and the lint says so.
+  const scaffolds = globSync('routes/v1/{me,projects,task-lists}/**/*.ts', { cwd });
+  const linted = spawnSync('bun', ['lint', '-f', 'json', ...scaffolds], { cwd, encoding: 'utf-8' });
+  const reports = JSON.parse(linted.stdout) as { messages: { ruleId: string }[] }[];
+  assert.deepEqual(
+    reports.flatMap(({ messages }) => messages.map(({ ruleId }) => ruleId)),
+    scaffolds.map(() => 'nube/no-generated-description'),
+  );
+  for (const file of scaffolds) {
+    const text = readFileSync(join(cwd, file), 'utf-8');
+    writeFileSync(
+      join(cwd, file),
+      text.replace('Write one sentence that tells callers what', 'Answers what'),
+    );
+  }
   execFileSync('bun', ['run', 'check'], { cwd, stdio: 'inherit' });
   checkGrowth(cwd);
 } finally {

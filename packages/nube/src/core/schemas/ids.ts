@@ -39,14 +39,14 @@ const PAIRS = Array.from({ length: 1024 }, (_, bits) => `${ALPHABET[bits >> 5]}$
 /** The value of each character of the alphabet by its code, and -1 for every other character. */
 const DIGITS = new Int8Array(128).fill(-1);
 for (const [value, character] of [...ALPHABET].entries()) {
-  DIGITS[character.charCodeAt(0)] = value;
+  DIGITS[character.codePointAt(0) ?? 0] = value;
 }
 /** The digits of a UUID. */
 const HEX = '0123456789abcdef';
 /** A valid prefix, as the specification states it, without the empty one. */
-const PREFIX = /^[a-z](?:[a-z_]{0,61}[a-z])?$/u;
+const PREFIX = /^[a-z](?:[a-z_]{0,61}[a-z])?$/v;
 /** A valid suffix: 26 characters, the first up to 7, since they encode 128 bits. */
-const SUFFIX = /^[0-7][0-9a-hjkmnp-tv-z]{25}$/u;
+const SUFFIX = /^[0-7][0-9a-hjkmnp-tv-z]{25}$/v;
 
 /** Random words drawn in batches: one call to the platform for every 256 ids. */
 const words = new Uint32Array(512);
@@ -101,7 +101,7 @@ const suffixToUuid = (suffix: string): string => {
   let buffer = 0;
   let bits = -2;
   for (let index = 0; index < suffix.length; index += 1) {
-    buffer = (buffer << 5) | (DIGITS[suffix.charCodeAt(index)] as number);
+    buffer = (buffer << 5) | (DIGITS[suffix.codePointAt(index) ?? 0] as number);
     bits += 5;
     while (bits >= 4) {
       bits -= 4;
@@ -141,7 +141,7 @@ export const idKind = <Prefix extends string, Id extends string>(
   prefix: Prefix,
   start: string,
 ): IdKind<Prefix, Id> => {
-  const noun = prefix.replaceAll(/[_-]/gu, ' ');
+  const noun = prefix.replaceAll(/[_\-]/gv, ' ');
   const is = (value: unknown): value is Id =>
     typeof value === 'string' &&
     value.length === start.length + 26 &&

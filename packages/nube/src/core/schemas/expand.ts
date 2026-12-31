@@ -15,7 +15,7 @@ import type { SchemaKeywords } from './json-schema';
 /** Each path with the scope it needs, or false: a note the schema carries, and OpenAPI publishes. */
 const EXPAND = 'x-expand';
 /** A field of an answer, from its root: `author`, or `data.author` for that of each item of a list. */
-const EXPAND_PATH = /^[A-Za-z]\w*(?:\.[A-Za-z]\w*)*$/u;
+const EXPAND_PATH = /^[A-Za-z]\w*(?:\.[A-Za-z]\w*)*$/v;
 
 /** The TypeBox type of `Expand`: a list of its paths, empty when the caller asks for none. */
 export type TExpand<Path extends string> = TArray<TEnum<Path[]>> & {
@@ -41,7 +41,7 @@ export const Expand = <const Path extends string>(
 ): TExpand<Path> => {
   const paths = Object.keys(scopes) as Path[];
   const wrong = paths.find((path) => !EXPAND_PATH.test(path));
-  refuse(!paths.length, 'Expand: name at least one path, such as Expand({ author: Scope.USERS_READ }).');
+  refuse(paths.length === 0, 'Expand: name at least one path, such as Expand({ author: Scope.USERS_READ }).');
   refuse(
     wrong !== undefined,
     `Expand: "${wrong}" is no path to a field of the output. Write its names with dots, such as data.author.`,
@@ -102,5 +102,5 @@ export const Expandable = <Text extends string, Resource extends TSchema>(
   resource: Resource,
 ): TExpandable<IdKind<string, Text>['schema'], Resource> =>
   Type.Union([id.schema, resource], {
-    description: `The id of the ${id.prefix.replaceAll(/[_-]/gu, ' ')}, or the whole of it when \`expand\` names this field.`,
+    description: `The id of the ${id.prefix.replaceAll(/[_\-]/gv, ' ')}, or the whole of it when \`expand\` names this field.`,
   });

@@ -23,7 +23,7 @@ const linkedFile = (file: string, target: string): string | undefined => {
   if (target.startsWith(REPOSITORY)) {
     return target.slice(REPOSITORY.length);
   }
-  return /^[a-z]+:/.test(target) ? undefined : posix.join(posix.dirname(file), target);
+  return /^[a-z]+:/v.test(target) ? undefined : posix.join(posix.dirname(file), target);
 };
 
 /**
@@ -31,7 +31,7 @@ const linkedFile = (file: string, target: string): string | undefined => {
  * GitHub.
  */
 const installedPage = (file: string, page: string): string =>
-  readFileSync(file, 'utf-8').replaceAll(/\]\(([^)\s#]+)/g, (link, target: string) => {
+  readFileSync(file, 'utf-8').replaceAll(/\]\(([^\)\s#]+)/gv, (link, target: string) => {
     const linked = linkedFile(file, target);
     if (linked === undefined) {
       return link;

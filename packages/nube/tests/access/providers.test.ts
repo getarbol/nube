@@ -51,7 +51,6 @@ it('throws for whatever is no decision', async () => {
   ];
   for (const answer of answers) {
     service.mockResolvedValueOnce(answer());
-    // oxlint-disable-next-line no-await-in-loop -- each answer belongs to one question.
     await expect(provider.evaluate(edit, contextOf())).rejects.toThrow();
   }
 });
@@ -69,7 +68,6 @@ it('asks once more a service that is out of reach, and never one that refused', 
       throw new TypeError('fetch failed');
     },
   ];
-  // oxlint-disable no-await-in-loop -- each question belongs to one outage.
   for (const outage of outages) {
     service.mockReset();
     service.mockImplementationOnce(outage);
@@ -87,7 +85,6 @@ it('asks once more a service that is out of reach, and never one that refused', 
     await expect(provider.evaluate(edit, contextOf())).rejects.toThrow(`answered ${status}`);
     expect(service).toHaveBeenCalledTimes(1);
   }
-  // oxlint-enable no-await-in-loop
 });
 
 it('tells the log of a deployed Worker which service gave no decision, and what to look at', async () => {
@@ -200,10 +197,8 @@ it('looks up the active membership once per request when the token names none of
       }),
     );
     service.mockImplementation(async () => Response.json({ authorized: true }));
-    // oxlint-disable no-await-in-loop -- one request asks twice, the second time knowing its membership.
     expect(await provider.evaluate(edit, context)).toBe(true);
     expect(await provider.evaluate({ ...edit, action: { name: 'read' } }, context)).toBe(true);
-    // oxlint-enable no-await-in-loop
     expect(service).toHaveBeenCalledTimes(3);
     expect(received(0).url).toBe(
       'https://api.workos.com/user_management/organization_memberships?user_id=user_ana&organization_id=org_acme&statuses=active',
@@ -327,7 +322,6 @@ it('asks WorkOS about the organization itself by its own resource, which may hav
   // Without that resource there is no answer, which is not a denial.
   for (const answered of [[], [{ ...own, organization_id: 'org_other' }], [workspace]]) {
     service.mockImplementation(async () => Response.json({ data: answered }));
-    // oxlint-disable-next-line no-await-in-loop -- each answer replaces the one before.
     await expect(provider.evaluate(invite, contextOf())).rejects.toThrow('no resource of the organization');
   }
 });
@@ -362,7 +356,6 @@ it('answers nothing but the resources asked about, whatever WorkOS lists with th
     service.mockImplementation(async () =>
       Response.json({ authorized: true, data: [{ ...workspace, ...stated }] }),
     );
-    // oxlint-disable-next-line no-await-in-loop -- each answer replaces the one before.
     expect(await provider.search(inWorkspace, contextOf())).toEqual([]);
   }
 });

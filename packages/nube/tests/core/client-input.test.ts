@@ -175,8 +175,8 @@ it('sends each field as text the service reads back as the same value, and names
   expect(await api.notes.search(asked)).toEqual({ read: asked });
   const file = { name: 'a, b.pdf', pages: 2, years: [2025, 2026] };
   expect(await api.notes.upload(file, { body: new Uint8Array([1]) })).toEqual({ read: file });
-  await expect(api.notes.search({ tags: [] })).rejects.toThrow(/^tags: a query or header value is text/);
-  await expect(api.notes.search({ tags: ['a,b'] })).rejects.toThrow(/no comma/);
+  await expect(api.notes.search({ tags: [] })).rejects.toThrow(/^tags: a query or header value is text/v);
+  await expect(api.notes.search({ tags: ['a,b'] })).rejects.toThrow(/no comma/v);
 });
 
 it('answers the file of a route whose output is Attachment as its Response', async () => {

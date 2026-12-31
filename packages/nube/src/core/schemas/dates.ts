@@ -1,11 +1,12 @@
-/** Dates: text in JSON and `Temporal` in code. */
 import { Type } from 'typebox';
 import type { StaticDecode } from 'typebox';
 
+/** Dates: text in JSON and `Temporal` in code. */
+import { schemaPattern } from './json-schema';
 import { named } from './named';
 
 /** How an instant is written: its offset is required. */
-const INSTANT = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$';
+const INSTANT = String.raw`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$`;
 
 /**
  * Whether an instant is still in the years 0000 to 9999 once in UTC, the only ones RFC 3339 writes. In
@@ -13,11 +14,11 @@ const INSTANT = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|
  * `Timestamp` admits. A text that is no instant is for the pattern and the format to refuse.
  */
 const staysInYears = (text: string): boolean => {
-  if (!/^(?:0000-01-01|9999-12-31)T/u.test(text)) {
+  if (!/^(?:0000-01-01|9999-12-31)T/v.test(text)) {
     return true;
   }
   try {
-    return /^\d{4}-/u.test(Temporal.Instant.from(text).toString());
+    return /^\d{4}-/v.test(Temporal.Instant.from(text).toString());
   } catch {
     return true;
   }
@@ -63,10 +64,10 @@ export type Day = StaticDecode<typeof Day>;
 /** The day or the instant a text says, or null when it says neither, such as the 30th of February. */
 const readMoment = (text: string): Day | Timestamp | null => {
   try {
-    if (/^\d{4}-\d{2}-\d{2}$/u.test(text)) {
+    if (/^\d{4}-\d{2}-\d{2}$/v.test(text)) {
       return Temporal.PlainDate.from(text);
     }
-    return new RegExp(INSTANT, 'u').test(text) && staysInYears(text) ? Temporal.Instant.from(text) : null;
+    return schemaPattern(INSTANT).test(text) && staysInYears(text) ? Temporal.Instant.from(text) : null;
   } catch {
     return null;
   }
@@ -99,7 +100,7 @@ export type Moment = StaticDecode<typeof Moment>;
 export type DayOrder = 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY/MM/DD';
 
 const dayIn = (order: DayOrder, text: string): Temporal.PlainDate | undefined => {
-  const written = /^(\d{1,4})([-/.])(\d{1,2})\2(\d{1,4})$/u.exec(text);
+  const written = /^(\d{1,4})([\-\/.])(\d{1,2})\2(\d{1,4})$/v.exec(text);
   const parts = written ? [written[1], written[3], written[4]] : [];
   const [year = '', month, day] = ['YYYY', 'MM', 'DD'].map((part) => parts[order.split('/').indexOf(part)]);
   try {
@@ -121,9 +122,9 @@ const dayIn = (order: DayOrder, text: string): Temporal.PlainDate | undefined =>
 export const readDay =
   (order: DayOrder) =>
   (text: string): Temporal.PlainDate | undefined =>
-    dayIn(order, text.trim().replace(/[ T]00:00(?::00(?:\.0+)?)?$/u, ''));
+    dayIn(order, text.trim().replace(/[ T]00:00(?::00(?:\.0+)?)?$/v, ''));
 
-const CLOCK = /^(\S+?),?[ T]+(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:\s*([ap])\.?\s*m\.?)?$/iu;
+const CLOCK = /^(\S+?),?[ T]+(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:\s*([ap])\.?\s*m\.?)?$/iv;
 
 /**
  * The hour of a clock of 24 hours, or of 12 with its half of the day; `undefined` for one that no clock

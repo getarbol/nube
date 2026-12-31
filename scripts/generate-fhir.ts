@@ -5,7 +5,7 @@
  * commit what it writes, which no formatter breaks into more lines. The definitions are read from the folder
  * of the first argument, or downloaded.
  */
-/* oxlint-disable max-classes-per-file -- A module being written, and one type of it. */
+/* eslint-disable max-classes-per-file -- A module being written, and one type of it. */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -68,7 +68,8 @@ type Entry = { resource: Definition | CodeSystem | ValueSet | { resourceType: 'O
 /** The folder of the definitions: the one given, or a new one with what HL7 publishes. */
 const downloaded = async (): Promise<string> => {
   const folder = mkdtempSync(join(tmpdir(), 'fhir-'));
-  const bytes = Buffer.from(await (await fetch(SOURCE)).arrayBuffer());
+  const answer = await fetch(SOURCE);
+  const bytes = await answer.bytes();
   const digest = createHash('sha256').update(bytes).digest('hex');
   if (digest !== SOURCE_SHA256) {
     throw new Error(`${SOURCE} is another file than the one this script was written for: ${digest}.`);
@@ -155,10 +156,10 @@ const upperFirst = (text: string): string => text.charAt(0).toUpperCase() + text
 /** The first sentence of a text, in one line. */
 const firstSentence = (text: string): string => {
   const line = text
-    .replaceAll(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replaceAll(/\s+/g, ' ')
+    .replaceAll(/\[([^\]]+)\]\([^\)]*\)/gv, '$1')
+    .replaceAll(/\s+/gv, ' ')
     .trim();
-  return /^.*?[^.\s]{3,}\.(?=\s+[A-Z(])/.exec(line)?.[0] ?? line;
+  return /^.*?[^.\s]{3,}\.(?=\s+[A-Z\(])/v.exec(line)?.[0] ?? line;
 };
 /** What a field is: HL7's short text, or its definition where the short one lists codes. */
 const describe = ({ short = '', definition = '', type = [] }: Element): string => {
@@ -167,7 +168,7 @@ const describe = ({ short = '', definition = '', type = [] }: Element): string =
     .flatMap(({ targetProfile = [] }) => targetProfile)
     .map((profile) => profile.split('/').at(-1) ?? '')
     .filter((name) => name !== 'Resource');
-  const ending = /[.?!:]$/.test(text) ? text : `${text}.`;
+  const ending = /[.?!:]$/v.test(text) ? text : `${text}.`;
   return targets.length > 0 ? `${ending} Refers to: ${[...new Set(targets)].join(', ')}.` : ending;
 };
 const comment = (text: string, indent = ''): string => `${indent}/** ${text.replaceAll('*/', '* /')} */\n`;
@@ -391,7 +392,7 @@ const importing = (names: Iterable<string>, from: string, isType = false): strin
 };
 const summary = ({ description, snapshot, id }: Definition): string =>
   firstSentence(
-    description?.replace(/^Base StructureDefinition for \w+ Type: /, '') ||
+    description?.replace(/^Base StructureDefinition for \w+ Type: /v, '') ||
       snapshot.element[0]?.definition ||
       id,
   );
@@ -465,7 +466,7 @@ const datatypeText = datatypesModule.parts
   .join('\n')
   // The assigner of an identifier, whose own identifier is the type around it.
   .replace(
-    /(export const Identifier:[\s\S]*?assigner: one\()Reference,/,
+    /(export const Identifier:[\s\S]*?assigner: one\()Reference,/v,
     (_, before: string) => `${before}assigner,`,
   );
 write('datatypes.ts', [
@@ -480,7 +481,7 @@ write('datatypes.ts', [
 ]);
 
 // The resources, one module each.
-const fileOf = (name: string): string => name.replaceAll(/(?<=[a-z])(?=[A-Z])/g, '-').toLowerCase();
+const fileOf = (name: string): string => name.replaceAll(/(?<=[a-z])(?=[A-Z])/gv, '-').toLowerCase();
 const names = resources.map(({ id }) => id).toSorted();
 for (const definition of resources) {
   const { id, snapshot } = definition;
@@ -492,7 +493,7 @@ for (const definition of resources) {
     builder: isDomain ? 'domainResource' : 'baseResource',
   });
   const text = module.parts.join('\n');
-  const isUsed = (name: string) => new RegExp(`\\b${name}\\b`).test(text);
+  const isUsed = (name: string) => new RegExp(`\\b${name}\\b`, 'v').test(text);
   const parts = [...module.builders].filter((builder) => !builder.endsWith('Resource'));
   const whole = [...module.builders].filter((builder) => builder.endsWith('Resource'));
   const held = [...module.datatypes].filter((name) => name !== 'Resource' && isUsed(name));

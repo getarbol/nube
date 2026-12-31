@@ -115,13 +115,13 @@ describe('a diagnosis', () => {
 
   it('names the code that is written wrong, by the classification it says it is of', () => {
     expect(issuesOf({ coding: [{ system: Icd10.system, code: '1A03.0' }] })).toStrictEqual([
-      expect.stringMatching(/^\/coding\/0\/code must match pattern/u),
+      expect.stringMatching(/^\/coding\/0\/code must match pattern/v),
     ]);
     expect(issuesOf({ coding: [{ system: Icd10Cm.system, code: 'E119' }] })).toStrictEqual([
-      expect.stringMatching(/^\/coding\/0\/code must match pattern/u),
+      expect.stringMatching(/^\/coding\/0\/code must match pattern/v),
     ]);
     expect(issuesOf({ coding: [GASTROENTERITIS, { system: Icd11.system, code: 'A09.0' }] })).toStrictEqual([
-      expect.stringMatching(/^\/coding\/1\/code must match pattern/u),
+      expect.stringMatching(/^\/coding\/1\/code must match pattern/v),
     ]);
   });
 

@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'bun:
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
 import { createTokenAuthorization, refusalReason } from '../../src/core/identity/admission';
+import { nowMs } from '../../src/core/internal/clock';
 import { pageOf } from '../../src/testing/workos';
 import { workosAuth } from '../../src/workos';
 import type { WorkosAuthSettings } from '../../src/workos';
@@ -100,7 +101,9 @@ let workos: ReturnType<typeof initial>;
 let asked: { path: string; form?: Record<string, string> }[];
 
 const claimsOf = (token: string): Record<string, unknown> =>
-  JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString());
+  JSON.parse(
+    new TextDecoder().decode(Uint8Array.fromBase64(token.split('.')[1] ?? '', { alphabet: 'base64url' })),
+  );
 
 /** The answer of the stand-in to one question of WorkOS's API. */
 const answerAt = ({ pathname: path, searchParams: query }: URL, sent: string): unknown => {
@@ -243,7 +246,7 @@ const admission = async (
 
 /** A token WorkOS signed with these claims; `undefined` leaves one out. */
 const signed = async (claims: Record<string, unknown>, key = signer.privateKey) => {
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.floor(nowMs() / 1000);
   const stated = { iat: now, exp: now + HOUR, ...claims };
   return await new SignJWT(
     Object.fromEntries(Object.entries(stated).filter(([, claim]) => claim !== undefined)),
@@ -351,9 +354,7 @@ describe('people', () => {
     );
     const robot = await signed({ ...machine, scope: 'integrations:notes:notes:read' });
     for (const bearer of ['sk_org', 'sk_ana', robot, await signed(machine)]) {
-      // oxlint-disable-next-line no-await-in-loop -- one caller at a time, so a failure says whose it is
       expect(await admission(bearer, { scope: NOTES_READ })).toBe('FORBIDDEN (scope)');
-      // oxlint-disable-next-line no-await-in-loop -- as above
       expect(await admission(bearer, { scope: NOTES_READ, changes })).toMatchObject({
         scopes: expect.any(Array),
       });
@@ -363,7 +364,6 @@ describe('people', () => {
 
   it('admits a session whose JWT template adds an audience, when it is this API or its application', async () => {
     for (const aud of [API, 'client_APP', ['https://other.example.test/api', API]]) {
-      // oxlint-disable-next-line no-await-in-loop -- one audience at a time, so a failure says which
       expect(await admission(await signed({ ...session, aud }))).toMatchObject({ actorId: 'user_ANA' });
     }
     expect(await admission(await signed({ ...session, aud: MCP }), { surface: 'mcp' })).toBe(
@@ -429,7 +429,7 @@ describe('people', () => {
     const admitted = async () => {
       asked = [];
       const caller = await admission('sk_eva', { auth });
-      const asks = asked.flatMap(({ path }) => /memberships\/(om_\w+)\/role/.exec(path)?.[1] ?? []);
+      const asks = asked.flatMap(({ path }) => /memberships\/(om_\w+)\/role/v.exec(path)?.[1] ?? []);
       return { scopes: typeof caller === 'object' ? caller.scopes : caller, asks };
     };
     memberIs('om_EVA', 'editor');
@@ -470,7 +470,7 @@ describe('people', () => {
     ['no sign-in', 'sid', { sid: undefined }],
     ['no time of sign-in', 'auth_time', { auth_time: undefined }],
     ['no time of issue', 'iat', { iat: undefined }],
-    ['a time that has not come', 'iat', { iat: Math.floor(Date.now() / 1000) + HOUR }],
+    ['a time that has not come', 'iat', { iat: Math.floor(nowMs() / 1000) + HOUR }],
     ['permissions that are no list', 'permissions', { permissions: NOTES_READ }],
     ['no organization', 'org_id', { org_id: undefined }],
     ['an organization that is no id', 'org_id', { org_id: 'org_ACME/../org_B' }],
@@ -537,7 +537,6 @@ describe('people', () => {
     ]) {
       workos = initial();
       Object.assign(workos.membership, change);
-      // oxlint-disable-next-line no-await-in-loop -- each one changes what the stand-in holds.
       expect(await admission(await signed(session))).toBe('UNAUTHORIZED (membership)');
     }
   });
@@ -771,7 +770,6 @@ describe('what WorkOS does not answer', () => {
   it('refuses a key only when its validation says there is none', async () => {
     for (const validation of [{}, { error: 'try later' }, { api_key: 'sk_org' }, { api_key: {} }]) {
       workos.validation = validation;
-      // oxlint-disable-next-line no-await-in-loop -- each one changes what the stand-in answers.
       expect(await admission('sk_org')).toBe('UPSTREAM_UNAVAILABLE');
     }
     workos.validation = { api_key: null };
@@ -821,7 +819,6 @@ describe('what WorkOS does not answer', () => {
     ];
     const token = await signed(session);
     for (const [changes, said] of wrong) {
-      // oxlint-disable-next-line no-await-in-loop -- the log is read after each one.
       expect(await admission(token, { changes })).toBe('UPSTREAM_UNAVAILABLE');
       expect(String(vi.mocked(console.error).mock.lastCall?.[0])).toBe(`ProjectError: workosAuth: ${said}`);
     }
@@ -872,11 +869,11 @@ it('keeps an answer only for as long as the project says a revocation may wait',
   workos.membership.status = 'inactive';
   expect(await accessToken(token, context)).toMatchObject({ actorId: 'user_ANA' });
   expect(asked).toHaveLength(3);
-  vi.useFakeTimers({ now: Date.now() + 1001 });
+  vi.useFakeTimers({ now: nowMs() + 1001 });
   try {
     expect(await accessToken(token, context)).toEqual({ refused: 'membership' });
     // What is kept is what WorkOS answered, never that the token was good: it still expires.
-    vi.setSystemTime(Date.now() + HOUR * 1000);
+    vi.setSystemTime(nowMs() + HOUR * 1000);
     expect(await accessToken(token, context)).toEqual({ refused: 'exp' });
   } finally {
     vi.useRealTimers();
@@ -884,7 +881,7 @@ it('keeps an answer only for as long as the project says a revocation may wait',
 });
 
 it('never keeps an answer past the expiry of its key', async () => {
-  vi.useFakeTimers({ now: new Date('2026-12-22T12:00:00.000Z') });
+  vi.useFakeTimers({ now: Temporal.Instant.from('2026-12-22T12:00:00Z').epochMilliseconds });
   try {
     Object.assign(workos.keys.sk_org ?? {}, { expires_at: '2026-12-22T12:00:05.000Z' });
     const { apiKey } = workosAuth<typeof env>(() => ({ ...settings, cacheTtlMs: 300_000 }));

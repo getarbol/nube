@@ -96,7 +96,7 @@ describe('an exported Workflow', () => {
     const { outcome } = await processed(GONE);
     expect(outcome).toBeInstanceOf(RangeError);
     const [[logged]] = errors.mock.calls as [[Error]];
-    expect(`${logged}`).toMatch(/^RangeError: Unexpected in workflow process-lab-request\./);
+    expect(`${logged}`).toMatch(/^RangeError: Unexpected in workflow process-lab-request\./v);
     expect(logged.stack).toContain('workflows.test.ts');
     expect(JSON.parse(String(lines.mock.calls[0]?.[0]))).toEqual({
       event: 'nube.workflow.step_failed',

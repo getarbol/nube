@@ -23,8 +23,8 @@ const Shape = {
   text: t.String({ minLength: 1, pattern: '^[a-z]+$', examples: ['milk'] }),
   time: t
     .Codec(t.String({ format: 'date-time' }))
-    .Decode((text) => new Date(text))
-    .Encode((date) => date.toISOString()),
+    .Decode((text) => Temporal.Instant.from(text))
+    .Encode((instant) => instant.toString()),
   count: t.Integer({ minimum: 0, exclusiveMaximum: 10, multipleOf: 2, default: 4 }),
   share: t.Number(),
   done: t.Boolean(),

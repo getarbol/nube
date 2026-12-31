@@ -26,7 +26,7 @@ export interface ProjectFile {
 }
 
 /** A full recipient, `local@domain.tld`: what an email module is named after. */
-const RECIPIENT = /^[^@/]+@[^@/]+\.[^@./]+$/;
+const RECIPIENT = /^[^@\/]+@[^@\/]+\.[^@.\/]+$/v;
 /** The convention directories whose module names have no dots, so `.dev` and `.prod` alone name a mode. */
 const UNDOTTED = new Set(['middleware', 'crons', 'queues']);
 
@@ -56,14 +56,14 @@ const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
  * Monday in most crons, so `0 8 * * 1` would run a day early without a word.
  */
 export const checkSchedule = (file: string, schedule: string): void => {
-  const fields = schedule.trim().split(/\s+/);
+  const fields = schedule.trim().split(/\s+/v);
   refuse(
-    fields.length !== 5 || fields.some((field) => !/^[\w*,/#-]+$/.test(field)),
+    fields.length !== 5 || fields.some((field) => !/^[\w*,\/#\-]+$/v.test(field)),
     `${file}: write a schedule as five cron fields in UTC, such as '0 8 * * *', not '${schedule}'.`,
   );
   // A step, `*/2`, and an occurrence in the month, `MON#1`, are numbers too, and no weekday.
   const named = (fields[4] ?? '').replaceAll(
-    /(?<![\w#/])[0-7]/g,
+    /(?<![\w#\/])[0-7]/gv,
     (day) => WEEKDAYS[Number(day) - 1] ?? 'SUN',
   );
   refuse(
@@ -107,7 +107,7 @@ const sourceFiles = (root: string, directory: string, folder: string): string[] 
     if (entry.isDirectory()) {
       return sourceFiles(root, directory, file);
     }
-    return entry.isFile() && /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/.test(entry.name) ? [file] : [];
+    return entry.isFile() && /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/v.test(entry.name) ? [file] : [];
   });
   return files;
 };
@@ -144,7 +144,7 @@ const splitLabel = (directory: string, name: string, labels: readonly string[]) 
 /** The module a source file is in a mode, or undefined for a declaration, a test or another mode's module. */
 const moduleOf = (root: string, directory: string, file: string, mode: string): ProjectFile | undefined => {
   const path = relative(resolve(root, directory), file).split(sep).join('/');
-  const { stem: name, label: suffix } = splitLabel(directory, path.replace(/\.[^.]+$/, ''), ['dev', 'prod']);
+  const { stem: name, label: suffix } = splitLabel(directory, path.replace(/\.[^.]+$/v, ''), ['dev', 'prod']);
   // Declarations, tests and specs sit beside modules without being discovered.
   if (name.endsWith('.d') || splitLabel(directory, name, ['test', 'spec']).label) {
     return undefined;
@@ -179,23 +179,23 @@ export const projectFiles = (root: string, directory: string, mode: string): Pro
 
 /** A file name's segments as a path has them: without `(groups)`, and without the `index` of its folder. */
 const pathSegments = (name: string): string[] => {
-  const segments = name.split('/').filter((segment) => !/^\([a-zA-Z0-9_-]+\)$/.test(segment));
+  const segments = name.split('/').filter((segment) => !/^\([a-zA-Z0-9_\-]+\)$/v.test(segment));
   return segments.at(-1) === 'index' ? segments.slice(0, -1) : segments;
 };
 
 /** Whether a file of `routes/` belongs to the API, which lives below a version: `v1/tasks/index.get`. */
-export const isVersioned = (name: string): boolean => /^v[1-9][0-9]*$/.test(pathSegments(name)[0] ?? '');
+export const isVersioned = (name: string): boolean => /^v[1-9][0-9]*$/v.test(pathSegments(name)[0] ?? '');
 
 /** A file name's segments as a path template has them: `$taskId` and `[taskId]` are `{taskId}`. */
 const templateSegments = (name: string): string[] =>
   pathSegments(name).map((segment) => {
     const [, bracketed, dollar] =
-      /^(?:\[([a-zA-Z][a-zA-Z0-9_]*)\]|\$([a-zA-Z][a-zA-Z0-9_]*))$/.exec(segment) ?? [];
+      /^(?:\[([a-zA-Z][a-zA-Z0-9_]*)\]|\$([a-zA-Z][a-zA-Z0-9_]*))$/v.exec(segment) ?? [];
     const parameter = bracketed ?? dollar;
     if (parameter) {
       return `{${parameter}}`;
     }
-    if (!/^[a-zA-Z0-9_-]+$/.test(segment)) {
+    if (!/^[a-zA-Z0-9_\-]+$/v.test(segment)) {
       throw new TypeError(`Unsupported route segment: ${segment}. A parameter is $name or [name].`);
     }
     return segment;
@@ -222,7 +222,7 @@ export const plainPath = (name: string): string => {
 };
 
 /** A route path's shape: `/v1/tasks/{taskId}` and `/v1/tasks/{id}` match the same paths. */
-export const routeShape = (path: string): string => path.replaceAll(/\{[^}]+\}/g, '{}');
+export const routeShape = (path: string): string => path.replaceAll(/\{[^\}]+\}/gv, '{}');
 
 /** The name a module's class is exported under: `session-store.ts` exports `SessionStore`. */
 export const exportedClass = (name: string): string =>

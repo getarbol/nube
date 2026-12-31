@@ -14,7 +14,7 @@ export interface SchemaReference {
  * `NoteNotFound`.
  */
 export const pascalCase = (name: string): string => {
-  const words = /^[A-Z0-9_]+$/.test(name) ? name.toLowerCase().split('_') : [name];
+  const words = /^[A-Z0-9_]+$/v.test(name) ? name.toLowerCase().split('_') : [name];
   const pascal = words
     .filter(Boolean)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))

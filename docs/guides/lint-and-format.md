@@ -14,17 +14,17 @@ Projects that configure Nube by hand receive the same staged commands. With the 
 
 Each guardrail stops a mistake type checking cannot see, and its message says what to do instead:
 
-| Rule                                      | Refuses                                                                  | Because                                                                                                                              |
-| ----------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `nube/no-fetch-redirect-error`            | `redirect: 'error'` in any object literal                                | A Worker's `fetch` throws on it before it sends the request. Use `redirect: 'manual'` and refuse a `3xx` answer yourself.            |
-| `no-restricted-properties`                | `process.env`                                                            | A Worker reads its configuration from its `env` bindings, and secrets from Secrets Store (`await env.NAME.get()`).                   |
-| `no-restricted-imports`                   | `zod`                                                                    | Nube schemas are TypeBox: `t` from `@arbol-ai/nube`, or from `@arbol-ai/nube/schemas` in a browser.                                  |
-| `no-restricted-imports`                   | `hono`, `elysia`                                                         | Nube serves HTTP and MCP from one definition, and a second router splits the contract. Plain routes and the fallback serve the rest. |
-| `nube/throw-error`                        | A bare or returned `errors.X()`                                          | Building an error stops nothing: alone, the handler goes on, and returned it is an output. Write `throw errors.X()`.                 |
-| `nube/await-access`                       | An `access.check(…)`, or any other verb of `access`, that nothing awaits | A promise is always true, so `if (!access.check(…))` refuses nobody. Write `await`, or keep the promise and await it later.          |
-| `nube/tenant-filter`                      | A tenant table queried without `organizationId` in `where`               | A table with an `organizationId` column holds every tenant's rows. Filter on the verified organization.                              |
-| `nube/tenant-input` (warning)             | `input.organizationId` in a tenant predicate                             | The caller chooses its input. Use `auth.organizationId`.                                                                             |
-| `nube/no-generated-description` (warning) | The description `nube gen` writes                                        | It describes nothing yet. Write what the operation does for its caller.                                                              |
+| Rule                            | Refuses                                                                  | Because                                                                                                                              |
+| ------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `nube/no-fetch-redirect-error`  | `redirect: 'error'` in any object literal                                | A Worker's `fetch` throws on it before it sends the request. Use `redirect: 'manual'` and refuse a `3xx` answer yourself.            |
+| `no-restricted-properties`      | `process.env`                                                            | A Worker reads its configuration from its `env` bindings, and secrets from Secrets Store (`await env.NAME.get()`).                   |
+| `no-restricted-imports`         | `zod`                                                                    | Nube schemas are TypeBox: `t` from `@arbol-ai/nube`, or from `@arbol-ai/nube/schemas` in a browser.                                  |
+| `no-restricted-imports`         | `hono`, `elysia`                                                         | Nube serves HTTP and MCP from one definition, and a second router splits the contract. Plain routes and the fallback serve the rest. |
+| `nube/throw-error`              | A bare or returned `errors.X()`                                          | Building an error stops nothing: alone, the handler goes on, and returned it is an output. Write `throw errors.X()`.                 |
+| `nube/await-access`             | An `access.check(…)`, or any other verb of `access`, that nothing awaits | A promise is always true, so `if (!access.check(…))` refuses nobody. Write `await`, or keep the promise and await it later.          |
+| `nube/tenant-filter`            | A tenant table queried without `organizationId` in `where`               | A table with an `organizationId` column holds every tenant's rows. Filter on the verified organization.                              |
+| `nube/tenant-input`             | `input.organizationId` in a tenant predicate                             | The caller chooses its input. Use `auth.organizationId`.                                                                             |
+| `nube/no-generated-description` | The description `nube gen` writes                                        | It describes nothing yet. Write what the operation does for its caller.                                                              |
 
 The tenant rules find the tables with an `organizationId` column in the `database/` folder beside the
 nearest `package.json`; name them yourself with `settings: { nube: { tenantTables: ['notes'] } }` when
@@ -36,8 +36,8 @@ Code that runs in Node rather than in a Worker may use `redirect: 'error'` and `
 every tenant's rows: tests
 (`tests/`, `*.test.ts`, `*.spec.ts`), `scripts/` and configuration files (`*.config.ts`), so
 `nube.config.ts` can read an id from the environment. Tests also relax a few rules that fight assertions
-on JSON and promises: `require-await`, `no-plusplus`, `unicorn/prefer-structured-clone`,
-`unicorn/consistent-function-scoping`, `unicorn/no-await-expression-member` and `unicorn/consistent-assert`.
+on JSON and promises: `require-await`, `nube/no-unknown-cast`, the `no-unsafe-*` rules,
+`unicorn/consistent-function-scoping` and `unicorn/consistent-assert`.
 `describe` and `it` are callbacks of their own, so a test may nest five.
 
 ## Code a reader follows once
@@ -61,7 +61,7 @@ branch, a loop or a `catch` costs one, and one more per level it is nested in; a
 how many points the function has and which line costs the most. A flat list of checks stays cheap, so
 `complexity`, which counts every branch alike, is off.
 
-`no-restricted-syntax` completes `func-style`, which reads declarations alone: a function that reads `this` is a method, and a
+`nube/no-legacy-syntax` completes `func-style`, which reads declarations alone: a function that reads `this` is a method, and a
 generator is `const pages = async function* () { … }`.
 
 `nube/no-generic-name` reads what your code declares: variables, parameters, functions, types and file names such
@@ -69,9 +69,34 @@ as `utils.ts`. It leaves alone a field another API names, as in `const { data } 
 `{ object: 'note' }`, a pair such as `[key, value]`, a parameter typed `unknown` or `T`, of which nothing more
 is known, and `fetch`, the platform's own.
 
+## Nothing that a newer version replaced
+
+Workers and Bun have all of ES2026, so what it replaced is an error, and its message says what to write:
+
+| Rule                                                                               | Refuses                                                                                                                     | Instead                                                                                                |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `nube/no-legacy-syntax`                                                            | `function` outside a generator, `.prototype`, `new Promise`, `for in`, `enum`, `export =`, `private` and `public`           | An arrow or a method, a class, `Promise.withResolvers()`, `Object.entries`, a union, `export`, `#name` |
+| `nube/no-legacy-api`                                                               | `new Date()`, `Date.now()`, `Buffer`, `btoa`, `atob`                                                                        | `Temporal`, and `Uint8Array` with `toBase64()` and `fromBase64()`                                      |
+| `nube/no-unknown-cast`                                                             | `as unknown as`                                                                                                             | The right type, or a schema that checks the value                                                      |
+| `no-restricted-imports`                                                            | `axios`, `node-fetch`, `moment`, `dayjs`, `luxon`, `date-fns`, `lodash`, `uuid`, and `forwardRef` and `useContext` of React | `fetch`, `Temporal`, the methods of arrays and objects, `defineId`, `ref` as a prop and `use`          |
+| `no-var`, `prefer-object-spread`, `prefer-object-has-own`, `prefer-optional-chain` | `var`, `Object.assign({}, …)`, `hasOwnProperty`, `note && note.title`                                                       | `const`, `{ ...note }`, `Object.hasOwn`, `note?.title`                                                 |
+| `require-unicode-regexp`                                                           | An expression without the `v` flag                                                                                          | `/^note_[a-z]+$/v`                                                                                     |
+| `promise/prefer-await-to-then`, `bun/prefer-timeout-signal`                        | `.then()`, `.catch()`, a timer that aborts                                                                                  | `await`, `AbortSignal.timeout(5000)`                                                                   |
+| `unicorn/no-array-for-each`, `unicorn/no-array-reduce`                             | `forEach`, `reduce`                                                                                                         | `for (const note of notes)`, `map`, `Object.groupBy`                                                   |
+| `react/function-component-definition`, `react/prefer-function-component`           | A component that is a `function` or a class                                                                                 | A `const` arrow. A class stays only for an error boundary                                              |
+
+A library that asks for a `Date` takes `new Date(instant.epochMilliseconds)`, which passes. In `app/`, `nube/no-legacy-api` is off:
+a page runs in the browser of whoever opens it, and Vite adds no `Temporal` where it is missing.
+A `pattern` of a schema is read with the `u` flag, as JSON Schema says, so write it without what only `v` has.
+
+Two rules stay off because they were wrong more often than right. `no-unnecessary-boolean-literal-compare` turns `=== true` into a
+condition, and a setting written as the text `'false'` then passes. `no-await-in-loop` refuses pages and retries, which go one
+after another on purpose.
+
 ## What only the types show
 
-Bun reads the types of the project for these, which takes a second or two more:
+Bun reads the types of the project for these, which takes a second or two more. They need what `nube prepare` generates, which
+`bun run check` does first:
 
 | Rule                                             | Refuses                                                         | Instead                                                               |
 | ------------------------------------------------ | --------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -80,22 +105,22 @@ Bun reads the types of the project for these, which takes a second or two more:
 | `@typescript-eslint/await-thenable`              | An `await` of what is no promise                                | Remove it.                                                            |
 | `@typescript-eslint/switch-exhaustiveness-check` | A `switch` over a union that misses a case and has no `default` | Handle the case.                                                      |
 | `@typescript-eslint/only-throw-error`            | Throwing what is no error                                       | An `Error`. TanStack Router's `redirect()` and `notFound()` are fine. |
-| `@typescript-eslint/no-deprecated` (warning)     | What its library is about to remove                             | What its message names.                                               |
-| `no-restricted-syntax`                           | `as unknown as`                                                 | The right type, or a schema that checks the value.                    |
+| `@typescript-eslint/no-deprecated`               | What its library is about to remove                             | What its message names.                                               |
+| `@typescript-eslint/no-unsafe-*`                 | An `any` that is assigned, passed, called, read or returned     | Its type, or `unknown` and a schema. `JSON.parse` answers `any`.      |
+| `@typescript-eslint/no-base-to-string`           | An object in a text, which reads `[object Object]`              | The field that you mean.                                              |
+| `@typescript-eslint/prefer-nullish-coalescing`   | `\|\|` where only `null` and `undefined` are missing            | `??`, which keeps a `0`.                                              |
 
-The rules against `any` that arrives from elsewhere (`no-unsafe-*`), and those that ask for `readonly` parameters, strict
-conditions or `return await`, are off: on four services they reported hundreds of lines, more than anybody would correct.
+The rules that ask for `readonly` parameters or strict conditions are off: on four services they reported hundreds of lines
+that were right.
 
 ## The rest of the rules
 
-`[lint.categories]` turns on four of Bun's groups, `correctness`, `suspicious`, `pedantic` and `perf`, as errors. `[lint.rules]`
+`[lint.categories]` turns on five of Bun's groups, `correctness`, `suspicious`, `pedantic`, `perf` and `style`, as errors: no rule is a warning. `[lint.rules]`
 adds a few by name and turns off what those groups ask and Nube code does not. `flavor = "eslint"` asks for Bun's own rules: a
 project with `vite-plus` in its `package.json` gets the defaults of oxlint without it.
 
 - **Modules read top-down.** `no-redeclare` and `import/no-named-as-default` are off, for a value and a type of one name, as
   `List` is both a schema function and its type.
-- **Some loops are sequential on purpose.** `no-await-in-loop` is off, for paginating a provider or retrying one step at a time.
-- **Protocol code works with bytes.** `require-unicode-regexp` and `unicorn/prefer-code-point` are off.
 - **Fetch handlers may be `async`.** `oxc/no-async-endpoint-handlers` is off: it is about Express.
 - **A size is not a fault.** `max-lines`, `max-lines-per-function` and `import/max-dependencies` are off: the cognitive
   measure says when a function is hard to follow.
@@ -107,8 +132,9 @@ committed and nobody writes by hand: `.agents`, `.claude`, `.codex`, `*.gen.ts`,
 
 ## The format
 
-`[fmt]` states only what differs from Bun's defaults: lines of 110 characters, single quotes, trailing commas where ES5 allows
-them, and sorted imports, `package.json` keys and Tailwind classes, including strings passed to `cn()`. The starter pins
+`[fmt]` states only what differs from Bun's defaults: lines of 110 characters and single quotes. It sorts imports, the keys and
+scripts of `package.json`, and Tailwind classes, including strings passed to `cn()`. It also formats what JSDoc holds: its lines,
+its tags and the code of each `@example`. The starter pins
 `tailwindcss` so Bun can read its class order. `AGENTS.md`, `CLAUDE.md` and `openapi*.json` are left as they are.
 
 ## Change a rule

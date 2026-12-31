@@ -17,11 +17,11 @@ const WEB_APP = { file: '.env.development.local', variable: 'VITE_DEVELOPMENT_TO
 const variableIn = (root: string, file: string, name: string): string | undefined => {
   const path = join(root, file);
   const lines = existsSync(path) ? readFileSync(path, 'utf-8').split('\n') : [];
-  const line = lines.find((text) => text.replace(/^export /, '').startsWith(`${name}=`));
+  const line = lines.find((text) => text.replace(/^export /v, '').startsWith(`${name}=`));
   return line
     ?.slice(line.indexOf('=') + 1)
     .trim()
-    .replaceAll(/^["']|["']$/g, '');
+    .replaceAll(/^["']|["']$/gv, '');
 };
 
 /** Adds a variable at the end of a file only its owner reads. */

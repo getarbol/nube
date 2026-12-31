@@ -89,7 +89,7 @@ const kindOf = (collection: string): Pick<Resource, 'module' | 'prefix' | 'schem
   const last = words.at(-1) ?? '';
   const one = [...words.slice(0, -1), singular(last)];
   const prefix = one.join('_');
-  return collection.startsWith('$') || singular(last) === last || !/^[a-z]+(?:_[a-z]+)*$/.test(prefix)
+  return collection.startsWith('$') || singular(last) === last || !/^[a-z]+(?:_[a-z]+)*$/v.test(prefix)
     ? undefined
     : { module: words.join('-'), prefix, schema: pascalCase(one) };
 };
@@ -163,16 +163,17 @@ const importsOf = (parents: readonly Parent[]) =>
 
 /** `input: { … }`, or nothing when the route takes none. */
 const inputOf = (fields: readonly string[]): string[] =>
-  fields.length ? braces('  ', 'input: ', fields, ',') : [];
+  fields.length > 0 ? braces('  ', 'input: ', fields, ',') : [];
 
 /** A handler nobody wrote yet fails: an empty list or a delete that deleted nothing would read as the truth. */
 const UNWRITTEN = ['  handler() {', "    throw new Error('This handler is not written yet.');", '  },'];
 
 /** A page of a collection, newest first. */
 const listSketch = ({ schema, parents }: Resource): RouteSketch => {
-  const input = parents.length
-    ? braces('  ', `input: ListQuery(${schema}Id, `, parents.map(identifier), '),')
-    : [`  input: ListQuery(${schema}Id),`];
+  const input =
+    parents.length > 0
+      ? braces('  ', `input: ListQuery(${schema}Id, `, parents.map(identifier), '),')
+      : [`  input: ListQuery(${schema}Id),`];
   return { uses: ['List', 'ListQuery'], lines: [...input, `  output: List(${schema}),`, ...UNWRITTEN] };
 };
 
@@ -213,7 +214,7 @@ const resourceSketch = (resource: Resource, method: string): RouteSketch | undef
 const plainSketch = (root: string, segments: readonly string[]): RouteSketch => {
   const parameters = parentsOf(root, segments);
   const fields = parameters.map(identifier);
-  if (!fields.length) {
+  if (fields.length === 0) {
     return { uses: [], lines: ['  handler() {},'] };
   }
   const contract = [...inputOf(fields), ...braces('  ', 'output: ', fields, ',')];
@@ -240,7 +241,7 @@ export const sketchRoute = (root: string, segments: readonly string[], method: s
   }
   const { module, schema, parents } = resource;
   const names = [schema, `${schema}Id`].filter((name) =>
-    sketch.lines.some((line) => new RegExp(`\\b${name}\\b`).test(line)),
+    sketch.lines.some((line) => new RegExp(`\\b${name}\\b`, 'v').test(line)),
   );
   const route: RouteSketch = {
     ...sketch,

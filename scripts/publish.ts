@@ -29,13 +29,13 @@ if (action === '--plan') {
   console.info(`version=${version}`);
   console.info(`release=${hasNotes}`);
   console.info(`publish=${missing.length > 0}`);
-} else if (missing.length) {
+} else if (missing.length > 0) {
   const directory = mkdtempSync(join(tmpdir(), 'nube-release-'));
   try {
     for (const manifest of missing) {
       const { cwd } = manifest;
       // A prerelease (4.0.0-next.0) goes out under its own tag (next), so `latest` never moves to it.
-      const prerelease = /^\d+\.\d+\.\d+-([a-z]+)/.exec(manifest.version)?.[1];
+      const prerelease = /^\d+\.\d+\.\d+-([a-z]+)/v.exec(manifest.version)?.[1];
       execFileSync('bun', ['pm', 'pack', '--destination', directory], { cwd, stdio: 'pipe' });
       const archive = `${manifest.name.replace('@', '').replace('/', '-')}-${manifest.version}.tgz`;
       execFileSync(

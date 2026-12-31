@@ -25,6 +25,7 @@ import { authJwt } from '../../src/auth-jwt';
 import { bindRoute } from '../../src/bind';
 import { registerOperation } from '../../src/core/application/builder';
 import { isJwtShaped } from '../../src/core/identity/access-tokens';
+import { nowMs } from '../../src/core/internal/clock';
 import { mcp } from '../../src/mcp';
 import { createTestHandler } from '../../src/testing';
 
@@ -106,7 +107,7 @@ const application = (
 
 /** An access token the issuer signs, with the claims a test changes. */
 const accessToken = async (claims: Record<string, unknown> = {}, signer: Keys = issuer): Promise<string> => {
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.floor(nowMs() / 1000);
   return new SignJWT({
     iss: ISSUER,
     sub: 'user_1',
@@ -131,7 +132,7 @@ it('says in the log why a credential was refused, and never in the answer', asyn
   const log = vi.spyOn(console, 'warn').mockImplementation((line: string) => {
     lines.push(JSON.parse(line) as { reason?: string });
   });
-  const past = Math.floor(Date.now() / 1000) - 3600;
+  const past = Math.floor(nowMs() / 1000) - 3600;
   const refused = [
     ['opaque', 'sk_0123456789'],
     ['aud', await accessToken({ aud: `${ORIGIN}/mcp` })],
@@ -374,14 +375,14 @@ it("names the issuer's own scopes to whoever asks for a token, and asks no calle
   expect(await supported('/mcp')).toEqual(['organization']);
   const without = async (path: string) =>
     (await dispatch(new Request(`${ORIGIN}${path}`), {})).headers.get('www-authenticate');
-  expect(await without('/api/v1/records')).toMatch(/, scope="records:records:read organization"$/);
+  expect(await without('/api/v1/records')).toMatch(/, scope="records:records:read organization"$/v);
   // An MCP server that needs no scope of its own still says what its client asks the issuer for.
-  expect(await without('/mcp')).toMatch(/, scope="organization"$/);
+  expect(await without('/mcp')).toMatch(/, scope="organization"$/v);
   const presented = async (claims: Claims) => await call(await accessToken(claims), dispatch);
   const lacking = await presented({ came_by: 'consent', scope: 'openid' });
   expect(lacking.status).toBe(403);
   expect(lacking.headers.get('www-authenticate')).toMatch(
-    /^Bearer error="insufficient_scope", scope="records:records:read organization", /,
+    /^Bearer error="insufficient_scope", scope="records:records:read organization", /v,
   );
   expect(await lacking.text()).not.toContain('organization');
   // No scope would admit it, so the answer names none.
@@ -392,12 +393,12 @@ it("names the issuer's own scopes to whoever asks for a token, and asks no calle
 it("refuses an issuer's scope that no challenge can name, or that is the client's own matter, or nobody's", () => {
   const stating = (issuerScopes: unknown) => () =>
     application({ issuer: ISSUER, issuerScopes: issuerScopes as string[] });
-  expect(stating(['openid profile'])).toThrow(/^issuerScopes lists scopes of who issues the tokens/);
+  expect(stating(['openid profile'])).toThrow(/^issuerScopes lists scopes of who issues the tokens/v);
   expect(stating(['a"b'])).toThrow(TypeError);
-  expect(stating('profile')).toThrow(/^issuerScopes lists scopes/);
-  expect(stating(['profile', 'offline_access'])).toThrow(/^issuerScopes takes no offline_access/);
+  expect(stating('profile')).toThrow(/^issuerScopes lists scopes/v);
+  expect(stating(['profile', 'offline_access'])).toThrow(/^issuerScopes takes no offline_access/v);
   expect(stating([])).not.toThrow();
-  expect(() => application({ issuerScopes: ['organization'] })).toThrow(/state tokens\.issuer/);
+  expect(() => application({ issuerScopes: ['organization'] })).toThrow(/state tokens\.issuer/v);
 });
 
 it('admits a token for the REST resource or a configured audience, and no other', async () => {
@@ -424,7 +425,7 @@ it('admits the MCP audience on HTTP when the API has no resource of its own', as
 
 it('refuses a token its issuer did not sign, an expired one and another issuer', async () => {
   expect((await call(await accessToken({}, stranger))).status).toBe(401);
-  expect((await call(await accessToken({ exp: Math.floor(Date.now() / 1000) - 60 }))).status).toBe(401);
+  expect((await call(await accessToken({ exp: Math.floor(nowMs() / 1000) - 60 }))).status).toBe(401);
   expect((await call(await accessToken({ iss: 'https://evil.example.test' }))).status).toBe(401);
   expect((await call(await accessToken({ sub: undefined }))).status).toBe(401);
   expect((await call(await accessToken({ client_id: undefined }))).status).toBe(401);
@@ -432,7 +433,7 @@ it('refuses a token its issuer did not sign, an expired one and another issuer',
 });
 
 it('refuses a token signed with a shared secret, whatever the secret', async () => {
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.floor(nowMs() / 1000);
   const forged = await new SignJWT({
     iss: ISSUER,
     sub: 'user_1',
@@ -652,7 +653,7 @@ it('refuses an apiKey answer that is not strictly a caller, and one without the 
 
 it('refuses a field defineAuth does not know', () => {
   expect(() => defineAuth({ issuer: ISSUER } as never)).toThrow(
-    /^defineAuth does not take issuer\. .* The issuer, its keys/,
+    /^defineAuth does not take issuer\. .* The issuer, its keys/v,
   );
 });
 
@@ -752,7 +753,7 @@ it('requires distinct, trusted machine configuration', () => {
     { ...machine, clients: [] },
     { ...machine, clients: [...machine.clients, ...machine.clients] },
   ]) {
-    expect(() => application({ issuer: ISSUER, machine: invalid })).toThrow(/tokens.machine/);
+    expect(() => application({ issuer: ISSUER, machine: invalid })).toThrow(/tokens.machine/v);
   }
 });
 

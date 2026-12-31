@@ -117,19 +117,19 @@ interface NumberRule {
 }
 /** A civil registry of 2000 to 2003 has letters in its number, and the child keeps it. */
 const REGISTERED: NumberRule = {
-  number: /^(?:\d{3,14}|[0-9A-Z]{8,10})$/,
+  number: /^(?:\d{3,14}|[0-9A-Z]{8,10})$/v,
   has: '3 to 14 digits, or 8 to 10 letters and digits',
 };
 /** The types whose number has a form of its own. */
 const NUMBERS: Readonly<Partial<Record<string, NumberRule>>> = {
-  CC: { number: /^\d{3,10}$/, has: '3 to 10 digits' },
+  CC: { number: /^\d{3,10}$/v, has: '3 to 10 digits' },
   TI: REGISTERED,
   RC: REGISTERED,
   NU: REGISTERED,
-  RUT: { number: /^\d{3,11}$/, has: '3 to 11 digits' },
+  RUT: { number: /^\d{3,11}$/v, has: '3 to 11 digits' },
   // RIPS, field U02.
   SI: {
-    number: /^\d{10}$/,
+    number: /^\d{10}$/v,
     has: '10 digits: the first 5 of the clinic’s REPS code and 5 that the clinic counts',
   },
 };

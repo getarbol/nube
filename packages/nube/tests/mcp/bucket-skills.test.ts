@@ -1,13 +1,14 @@
-/**
- * The skills of `mcp.skillsBucket`: folders `<name>/SKILL.md` in R2, served beside those of the code through
- * the Skills extension and the skill tool. They are read when a client asks for skills, kept for a minute,
- * and left as they were while the bucket cannot be read.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import { ok, t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';
 import { defineErrors } from '../../src/core/errors/errors';
+/**
+ * The skills of `mcp.skillsBucket`: folders `<name>/SKILL.md` in R2, served beside those of the code through
+ * the Skills extension and the skill tool. They are read when a client asks for skills, kept for a minute,
+ * and left as they were while the bucket cannot be read.
+ */
+import { nowMs } from '../../src/core/internal/clock';
 import { mcp } from '../../src/mcp';
 import type { SkillsBucket } from '../../src/mcp/bucket-skills';
 import { createTestHandler } from '../../src/testing';
@@ -171,7 +172,7 @@ describe('mcp.skillsBucket', () => {
     await listed(handler, bucket);
     expect(list).toHaveBeenCalledTimes(1);
     expect(download).toHaveBeenCalledTimes(2);
-    vi.setSystemTime(Date.now() + 60_000);
+    vi.setSystemTime(nowMs() + 60_000);
     expect(await listed(handler, bucket)).toContainEqual(['request-lab-test', 'Request a covered lab test.']);
     expect(download).toHaveBeenCalledTimes(3);
   });
@@ -201,7 +202,7 @@ describe('mcp.skillsBucket', () => {
     const { bucket, list } = bucketOf({ 'request-lab-test/SKILL.md': request });
     const before = await listed(handler, bucket);
     list.mockRejectedValue(new Error('R2 is away'));
-    vi.setSystemTime(Date.now() + 60_000);
+    vi.setSystemTime(nowMs() + 60_000);
     expect(await listed(handler, bucket)).toEqual(before);
 
     const { bucket: away, list: never } = bucketOf({});

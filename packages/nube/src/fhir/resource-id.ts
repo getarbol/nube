@@ -25,6 +25,6 @@ export type ResourceIdKind<Type extends string> = IdKind<
  * @see [docs/guides/ids.md](https://github.com/getarbol/nube/blob/main/docs/guides/ids.md)
  */
 export const defineResourceId = <const Type extends ResourceType>(type: Type): ResourceIdKind<Type> => {
-  const prefix = type.replaceAll(/\B[A-Z]/gu, '-$&').toLowerCase() as ResourceIdKind<Type>['prefix'];
+  const prefix = type.replaceAll(/\B[A-Z]/gv, '-$&').toLowerCase() as ResourceIdKind<Type>['prefix'];
   return idKind(prefix, `${prefix}-`);
 };

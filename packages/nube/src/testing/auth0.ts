@@ -73,14 +73,12 @@ export interface TestAuth0Options {
  * `auth.ts` and `policy.ts` decide, as in production, so its `createTestHandler` takes no `verify`.
  *
  * @example
- *   ```ts
  *   const { origin, tokens } = application;
  *   const auth0 = createTestAuth0({ issuer: tokens.issuer, origin, permissions: [Scope.NOTES_READ] });
  *   vi.stubGlobal('fetch', auth0.fetch());
  *
  *   const headers = { authorization: `Bearer ${auth0.tokens.session}` };
  *   const response = await handler(new Request(`${origin}/api/v1/notes`, { headers }), auth0.env);
- *   ```
  *
  * @see [docs/guides/auth0.md](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md#test-it)
  */
@@ -108,7 +106,7 @@ export const createTestAuth0 = ({
   /** What a token says of the organization its caller acts in. */
   const acting = (organization: string) => {
     refuse(
-      namesOrganization ? !/^org_[A-Za-z0-9]+$/.test(organization) : organization !== organizationId,
+      namesOrganization ? !/^org_[A-Za-z0-9]+$/v.test(organization) : organization !== organizationId,
       `createTestAuth0: no token names ${organization}. An organization of Auth0 is org_ and then letters or digits, such as org_TEST.`,
     );
     return namesOrganization ? { org_id: organization } : {};
@@ -118,7 +116,7 @@ export const createTestAuth0 = ({
   const JWT = { typ: 'JWT' };
   const sessionOf = (userId: string, organization: string, granted: readonly string[]): string => {
     refuse(
-      !/^[\w-]+\|./.test(userId),
+      !/^[\w\-]+\|./v.test(userId),
       `createTestAuth0: ${userId} is no person Auth0 signs in, whose id is a connection and one of their own, such as auth0|TEST.`,
     );
     store.join(userId, organization);
@@ -145,7 +143,7 @@ export const createTestAuth0 = ({
     }
     const held = store.answer(
       pathname.replace(`/stores/${STORE}/`, ''),
-      JSON.parse((await request.text()) || '{}'),
+      JSON.parse((await request.text()) || '{}') as Parameters<typeof store.answer>[1],
     );
     return held ? Response.json(held) : new Response(null, { status: 400 });
   };

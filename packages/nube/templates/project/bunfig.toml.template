@@ -32,6 +32,7 @@ correctness = "error"
 suspicious = "error"
 pedantic = "error"
 perf = "error"
+style = "error"
 
 [lint.rules]
 # What breaks a Nube service, or weakens it without a word. Each message says what to write instead.
@@ -39,8 +40,8 @@ perf = "error"
 "nube/throw-error" = "error"
 "nube/await-access" = "error"
 "nube/tenant-filter" = "error"
-"nube/tenant-input" = "warn"
-"nube/no-generated-description" = "warn"
+"nube/tenant-input" = "error"
+"nube/no-generated-description" = "error"
 no-restricted-properties = [
   "error",
   { object = "process", property = "env", message = "A Worker reads its configuration from env, and its secrets from Secrets Store: await env.NAME.get()." },
@@ -51,6 +52,20 @@ no-restricted-imports = [
     { name = "zod", message = "Nube schemas are TypeBox: t from '@arbol-ai/nube', or from '@arbol-ai/nube/schemas' in a browser." },
     { name = "hono", message = "Nube serves HTTP and MCP from one definition, and a second router splits the contract." },
     { name = "elysia", message = "Nube serves HTTP and MCP from one definition, and a second router splits the contract." },
+    { name = "axios", message = "requestJson from '@arbol-ai/nube/fetch' limits the time and the size of each call." },
+    { name = "node-fetch", message = "fetch() is in every runtime." },
+    { name = "moment", message = "Temporal is in every runtime." },
+    { name = "dayjs", message = "Temporal is in every runtime." },
+    { name = "luxon", message = "Temporal is in every runtime." },
+    { name = "date-fns", message = "Temporal is in every runtime." },
+    { name = "lodash", message = "Object.groupBy(), structuredClone(), toSorted() and the methods of Set and Iterator do it." },
+    { name = "uuid", message = "defineId from '@arbol-ai/nube' makes an id that says what it names." },
+    { name = "react", importNames = [
+      "forwardRef",
+    ], message = "A component takes `ref` as any other prop." },
+    { name = "react", importNames = [
+      "useContext",
+    ], message = "use(Context)." },
   ] },
 ]
 
@@ -60,31 +75,52 @@ no-restricted-imports = [
 max-depth = ["error", 3]
 max-nested-callbacks = ["error", 3]
 max-params = ["error", 4]
-func-style = ["error", "expression"]
-prefer-arrow-callback = "error"
-no-restricted-syntax = [
-  "error",
-  { selector = ":not(MethodDefinition, Property[method=true], Property[kind=/^[gs]et$/]) > FunctionExpression[generator=false]", message = "Write a const arrow, or a method when it reads `this`." },
-  { selector = "TSAsExpression > TSAsExpression > TSUnknownKeyword", message = "`as unknown as` hides a type that does not match. Correct the type, or check the value with a schema." },
-]
-arrow-body-style = "error"
-curly = "error"
-no-nested-ternary = "error"
 no-param-reassign = "error"
-object-shorthand = "error"
 no-unused-vars = "error"
-prefer-const = "error"
-prefer-template = "error"
-prefer-object-has-own = "error"
-prefer-object-spread = "error"
-"bun/prefer-timeout-signal" = "error"
-no-var = "error"
 "unicorn/filename-case" = [
   "error",
   { case = "kebabCase", ignore = [
     '^(?:\[[a-z][A-Za-z0-9]*\]|\$[a-z][A-Za-z0-9]*)(?:\.(?:get|post|put|patch|delete))?(?:\.(?:dev|prod))?\.[cm]?[jt]sx?$',
   ] },
 ]
+
+# What JavaScript and TypeScript left behind. Each message says what took its place.
+"nube/no-legacy-syntax" = "error"
+"nube/no-legacy-api" = "error"
+"nube/no-unknown-cast" = "error"
+arrow-body-style = "error"
+"bun/prefer-timeout-signal" = "error"
+func-names = ["error", "as-needed"]
+func-style = ["error", "expression"]
+logical-assignment-operators = ["error", "always", { enforceForIfStatements = true }]
+no-proto = "error"
+no-useless-assignment = "error"
+one-var = ["error", "never"]
+no-var = "error"
+prefer-arrow-callback = "error"
+prefer-object-has-own = "error"
+require-unicode-regexp = ["error", { requireFlag = "v" }]
+"@typescript-eslint/no-dynamic-delete" = "error"
+"@typescript-eslint/no-namespace" = "error"
+"@typescript-eslint/no-require-imports" = "error"
+"@typescript-eslint/prefer-nullish-coalescing" = [
+  "error",
+  { ignoreBooleanCoercion = true, ignoreMixedLogicalExpressions = true, ignorePrimitives = { string = true, boolean = true } },
+]
+"@typescript-eslint/prefer-optional-chain" = "error"
+"@typescript-eslint/use-unknown-in-catch-callback-variable" = "error"
+"react/function-component-definition" = [
+  "error",
+  { namedComponents = "arrow-function", unnamedComponents = "arrow-function" },
+]
+"react/hook-use-state" = ["error", { allowDestructuredState = true }]
+"react/prefer-function-component" = "error"
+"unicorn/no-array-for-each" = "error"
+"unicorn/no-array-reduce" = "error"
+"unicorn/no-document-cookie" = "error"
+"unicorn/prefer-modern-math-apis" = "error"
+"unicorn/prefer-module" = "error"
+"unicorn/prefer-number-properties" = "error"
 
 # Types and modules that say what they are.
 "@typescript-eslint/no-explicit-any" = "error"
@@ -95,7 +131,7 @@ no-var = "error"
 "unicorn/prefer-node-protocol" = "error"
 
 # What only the types show: a promise nobody waits for, a case nobody handles.
-"@typescript-eslint/no-deprecated" = "warn"
+"@typescript-eslint/no-deprecated" = "error"
 "@typescript-eslint/no-floating-promises" = [
   "error",
   { allowForKnownSafeCalls = [
@@ -103,6 +139,7 @@ no-var = "error"
   ] },
 ]
 "@typescript-eslint/no-misused-promises" = ["error", { checksVoidReturn = false }]
+"@typescript-eslint/return-await" = ["error", "error-handling-correctness-only"]
 "@typescript-eslint/only-throw-error" = [
   "error",
   { allow = [
@@ -115,7 +152,6 @@ no-var = "error"
 "@typescript-eslint/switch-exhaustiveness-check" = ["error", { considerDefaultExhaustiveForUnions = true }]
 
 # Mistakes that these categories leave out.
-guard-for-in = "error"
 "import/no-mutable-exports" = "error"
 no-empty = "error"
 no-multi-assign = "error"
@@ -127,11 +163,14 @@ no-template-curly-in-string = "error"
 "promise/catch-or-return" = "error"
 
 # What these categories ask and Nube code does not.
-"@typescript-eslint/no-base-to-string" = "off"
+"@typescript-eslint/consistent-type-definitions" = "off"
+"@typescript-eslint/init-declarations" = "off"
 "@typescript-eslint/no-confusing-void-expression" = "off"
 "@typescript-eslint/no-duplicate-type-constituents" = "off"
+"@typescript-eslint/no-empty-interface" = "off"
 "@typescript-eslint/no-empty-object-type" = "off"
 "@typescript-eslint/no-generated-empty-object-type" = "off"
+"@typescript-eslint/no-magic-numbers" = "off"
 "@typescript-eslint/no-meaningless-void-operator" = "off"
 "@typescript-eslint/no-misused-spread" = "off"
 "@typescript-eslint/no-redundant-type-constituents" = "off"
@@ -140,38 +179,54 @@ no-template-curly-in-string = "error"
 "@typescript-eslint/no-unnecessary-type-assertion" = "off"
 "@typescript-eslint/no-unnecessary-type-conversion" = "off"
 "@typescript-eslint/no-unnecessary-type-parameters" = "off"
-"@typescript-eslint/no-unsafe-argument" = "off"
-"@typescript-eslint/no-unsafe-assignment" = "off"
-"@typescript-eslint/no-unsafe-call" = "off"
-"@typescript-eslint/no-unsafe-member-access" = "off"
-"@typescript-eslint/no-unsafe-return" = "off"
 "@typescript-eslint/no-unsafe-type-assertion" = "off"
 "@typescript-eslint/no-useless-default-assignment" = "off"
-"@typescript-eslint/prefer-nullish-coalescing" = "off"
 "@typescript-eslint/prefer-readonly-parameter-types" = "off"
-"@typescript-eslint/return-await" = "off"
 "@typescript-eslint/strict-boolean-expressions" = "off"
 "@typescript-eslint/strict-void-return" = "off"
+capitalized-comments = "off"
+id-length = "off"
+"import/exports-last" = "off"
+"import/group-exports" = "off"
 "import/max-dependencies" = "off"
 "import/no-named-as-default" = "off"
+"import/no-named-export" = "off"
+"import/no-namespace" = "off"
+"import/no-nodejs-modules" = "off"
 "import/no-unassigned-import" = "off"
+"import/prefer-default-export" = "off"
+init-declarations = "off"
 max-lines = "off"
 max-lines-per-function = "off"
+max-statements = "off"
+"n/no-sync" = "off"
+new-cap = "off"
 no-await-in-loop = "off"
+no-continue = "off"
+no-duplicate-imports = "off"
+no-magic-numbers = "off"
 no-negated-condition = "off"
 no-redeclare = "off"
+no-ternary = "off"
 no-underscore-dangle = "off"
 "oxc/no-async-endpoint-handlers" = "off"
 "oxc/no-map-spread" = "off"
+prefer-named-capture-group = "off"
 "react-perf/*" = "off"
+"react/jsx-max-depth" = "off"
+"react/jsx-props-no-spreading" = "off"
 "react/react-in-jsx-scope" = "off"
-require-unicode-regexp = "off"
-"unicorn/explicit-length-check" = "off"
+sort-imports = "off"
+sort-keys = "off"
+"unicorn/max-nested-calls" = "off"
 "unicorn/no-array-callback-reference" = "off"
+"unicorn/no-await-expression-member" = "off"
+"unicorn/no-null" = "off"
 "unicorn/no-object-as-default-parameter" = "off"
 "unicorn/no-useless-undefined" = "off"
-"unicorn/prefer-code-point" = "off"
+"unicorn/number-literal-case" = "off"
 "unicorn/prefer-top-level-await" = "off"
+"unicorn/text-encoding-identifier-case" = "off"
 
 [[lint.overrides]]
 # A Workflow step answers a promise, whether or not its work waits for anything.
@@ -187,12 +242,23 @@ files = ["**/tests/**", "**/*.{test,spec}.{ts,tsx,mts}", "**/scripts/**", "**/*.
 "nube/tenant-filter" = "off"
 "nube/tenant-input" = "off"
 no-restricted-properties = "off"
-no-restricted-syntax = "off"
+"nube/no-unknown-cast" = "off"
 "@typescript-eslint/await-thenable" = "off"
+"@typescript-eslint/no-base-to-string" = "off"
+"@typescript-eslint/no-unsafe-argument" = "off"
+"@typescript-eslint/no-unsafe-assignment" = "off"
+"@typescript-eslint/no-unsafe-call" = "off"
+"@typescript-eslint/no-unsafe-member-access" = "off"
+"@typescript-eslint/no-unsafe-return" = "off"
 max-nested-callbacks = ["error", 5]
 require-await = "off"
 "unicorn/consistent-assert" = "off"
 "unicorn/consistent-function-scoping" = "off"
+
+[[lint.overrides]]
+# A browser may not have what a Worker has, such as Temporal.
+files = ["app/**"]
+rules = { "nube/no-legacy-api" = "off" }
 
 [test]
 preload = ["@arbol-ai/nube/testing/bun"]

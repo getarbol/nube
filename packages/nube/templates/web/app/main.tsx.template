@@ -14,7 +14,10 @@ import { Authenticated, getAccessToken } from './auth';
 import { PageError } from './page-error';
 import { routeTree } from './routeTree.gen';
 
-/** What one person in one organization uses. It is made inside `Authenticated`, so nobody finds what another read. */
+/**
+ * What one person in one organization uses. It is made inside `Authenticated`, so nobody finds what another
+ * read.
+ */
 const createApp = () => {
   const queryClient = new QueryClient({
     // Who comes back to a page within 30 seconds sees what they read.
@@ -60,5 +63,5 @@ createRoot(root).render(
     <Authenticated>
       <App />
     </Authenticated>
-  </StrictMode>
+  </StrictMode>,
 );

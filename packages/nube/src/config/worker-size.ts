@@ -22,7 +22,7 @@ const OWN = new Set(['@arbol-ai/nube', 'typebox']);
 
 /** The package a module is of, such as `pdf-lib` or `@scope/name`; none for one of the project. */
 const packageOf = (path: string): string | undefined =>
-  /^.*[\\/]node_modules[\\/]((?:@[^\\/]+[\\/])?[^\\/]+)/u.exec(path)?.[1]?.replace('\\', '/');
+  /^.*[\\\/]node_modules[\\\/]((?:@[^\\\/]+[\\\/])?[^\\\/]+)/v.exec(path)?.[1]?.replace('\\', '/');
 
 /**
  * The files a Worker loads as it starts: its entry and what that one imports, but not what it imports with
@@ -65,7 +65,7 @@ export const largePackages = (files: readonly BuiltFile[]): [name: string, kilob
 /** What the build says of the large packages a Worker loads as it starts, or nothing when it has none. */
 export const sizeNotice = (files: readonly BuiltFile[]): string | undefined => {
   const large = largePackages(files);
-  if (!large.length) {
+  if (large.length === 0) {
     return undefined;
   }
   const names = large.map(([name, kilobytes]) => `${name} (${kilobytes} kB)`).join(', ');

@@ -538,6 +538,11 @@ diff -rq before/assets after/assets | grep '^Files'
 
 Import maps do not apply inside a web worker, so try each one you have. Safari has them from 16.4.
 
+## Browsers
+
+The client and the session of Nube run from Chrome 119, Firefox 121 and Safari 17.4, of March 2024: they use `Promise.withResolvers()` and
+expressions with the `v` flag. Vite rewrites the syntax of your own code for older ones, and adds no function they lack.
+
 ## Response headers
 
 The Worker sets no header on the app's files. Cloudflare applies `public/_headers` to asset responses,

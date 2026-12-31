@@ -30,7 +30,7 @@ const applicationOf = (
     ...(resourceNames === undefined ? {} : { resourceNames }),
   });
   const bound = routes.map(([method, path, operationId]) => {
-    const parameters = [...path.matchAll(/\{(\w+)\}/g)].map(([, name = '']) => [name, t.String()]);
+    const parameters = [...path.matchAll(/\{(\w+)\}/gv)].map(([, name = '']) => [name, t.String()]);
     const answer = path.endsWith('/history') ? List(Edit) : { ok: t.Boolean() };
     const route = defineHandler({
       title: `${method} ${path}`,

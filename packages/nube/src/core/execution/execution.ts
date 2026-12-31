@@ -136,7 +136,7 @@ const admitCall = async <E, C, O extends Record<string, OperationShape>>(
   const { manifest, operation, call } = execution;
   // Asked before the input is read; `resolve` runs only for an operation that requires a feature.
   const missing = operation.requires?.length ? await features.missing(operation.requires) : [];
-  if (missing.length) {
+  if (missing.length > 0) {
     return err(standardErrors.featureNotEnabled.create({ features: [...missing] }));
   }
   const admitted = admitInput(operation.input, execution.input);
@@ -147,7 +147,7 @@ const admitCall = async <E, C, O extends Record<string, OperationShape>>(
     call.admitted = { checked: admitted.checked, decoded: admitted.value };
   }
   const unread = scopesToExpand(execution, admitted.value);
-  if (unread.length) {
+  if (unread.length > 0) {
     return err(forbiddenWithout(unread));
   }
   if (operation.access && !(await hasAccess(access, operation.access, admitted.value))) {

@@ -41,7 +41,7 @@ const problemStart = () =>
         description:
           'an address or a URN that a code can follow, ending in /, # or :, such as https://docs.example.com/problems/',
       }),
-      (start) => /^\S+[/#:]$/.test(start) && URL.canParse(start),
+      (start) => /^\S+[\/#:]$/v.test(start) && URL.canParse(start),
     ),
   );
 

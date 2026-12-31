@@ -135,7 +135,7 @@ const sourceFiles = (directory) => {
   const entries = readdirSync(directory, { withFileTypes: true, recursive: true });
   const files = entries
     .filter(
-      (entry) => entry.isFile() && /\.[cm]?[jt]s$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name),
+      (entry) => entry.isFile() && /\.[cm]?[jt]s$/v.test(entry.name) && !/\.(test|spec)\./v.test(entry.name),
     )
     .map((entry) => join(entry.parentPath, entry.name));
   return files;
@@ -225,7 +225,7 @@ const query = (node) => {
 /** Calls `onQuery` with each query of a tenant table in the file, and the predicate that filters it. */
 const tenantQueries = (context, onQuery) => {
   const tables = tenantTables(context);
-  if (!tables.size) {
+  if (tables.size === 0) {
     return {};
   }
   return {
@@ -276,9 +276,9 @@ const QUALIFIERS = new Set(
 /** The words of a camelCase, PascalCase, UPPER_SNAKE_CASE or kebab-case name, in lowercase and without digits. */
 const wordsOf = (name) =>
   name
-    .replaceAll(/([a-z0-9])([A-Z])|([A-Z])([A-Z][a-z])/g, '$1$3 $2$4')
+    .replaceAll(/([a-z0-9])([A-Z])|([A-Z])([A-Z][a-z])/gv, '$1$3 $2$4')
     .toLowerCase()
-    .split(/[^a-z]+/)
+    .split(/[^a-z]+/v)
     .filter(Boolean);
 
 /**
@@ -392,9 +392,94 @@ const costsOf = function* costsOf(node, depth) {
   }
 };
 
-export default {
+/** A rule that refuses some forms of code wherever they are written, each with what to write instead. */
+const refusing = (description, forms) => ({
+  meta: {
+    type: 'suggestion',
+    docs: { description },
+    messages: Object.fromEntries(Object.entries(forms).map(([name, { message }]) => [name, message])),
+    schema: [],
+  },
+  create: (context) =>
+    Object.fromEntries(
+      Object.entries(forms).map(([messageId, { selector }]) => [
+        selector,
+        (node) => context.report({ node, messageId }),
+      ]),
+    ),
+});
+
+const plugin = {
   meta: { name: 'nube' },
   rules: {
+    'no-legacy-syntax': refusing('Disallow the forms that newer JavaScript and TypeScript replaced.', {
+      functionExpression: {
+        selector:
+          ':not(MethodDefinition, Property[method=true], Property[kind=/^[gs]et$/]) > FunctionExpression[generator=false]',
+        message: 'Write a const arrow, or a method when it reads `this`.',
+      },
+      prototype: {
+        selector: "MemberExpression[property.name='prototype']",
+        message:
+          'Write a class, or an object with its methods: nothing reads or changes a prototype by hand.',
+      },
+      promiseConstructor: {
+        selector: "NewExpression[callee.name='Promise']",
+        message: 'Write an async function, or `Promise.withResolvers()` for what an event answers.',
+      },
+      forIn: {
+        selector: 'ForInStatement',
+        message:
+          'Write `for (const [key, value] of Object.entries(held))`: `for in` reads inherited keys too.',
+      },
+      enum: {
+        selector: 'TSEnumDeclaration',
+        message: 'Write a union of literals, or an object `as const`.',
+      },
+      exportAssignment: {
+        selector: 'TSExportAssignment',
+        message: 'Write `export` or `export default`: every module is an ES module.',
+      },
+      accessibility: {
+        selector:
+          ':matches(MethodDefinition, PropertyDefinition, TSParameterProperty)[accessibility=/^(?:private|public)$/]',
+        message:
+          'Write `#name` for what is private, which holds at run time too, and nothing for what is public.',
+      },
+    }),
+    'no-legacy-api': refusing('Disallow what `Temporal` and `Uint8Array` replaced in Workers and in Bun.', {
+      date: {
+        selector:
+          ":matches(NewExpression, CallExpression)[callee.name='Date']:not([arguments.0.property.name='epochMilliseconds'])",
+        message:
+          'Write `Temporal.Now.instant()`, `Temporal.PlainDate.from(day)` or another type of `Temporal`.',
+      },
+      dateMethod: {
+        selector: "MemberExpression[object.name='Date']",
+        message: 'Write `Temporal.Now.instant().epochMilliseconds`, or `Temporal.Instant.from(text)`.',
+      },
+      buffer: {
+        selector: "MemberExpression[object.name='Buffer']",
+        message:
+          'Write `Uint8Array`: it has `toBase64()` and `toHex()`, and `Uint8Array.fromBase64(text)` and `Uint8Array.fromHex(text)`.',
+      },
+      encodeBase64: {
+        selector: "CallExpression[callee.name='btoa']",
+        message: 'Write `new TextEncoder().encode(text).toBase64()`, which takes any character.',
+      },
+      decodeBase64: {
+        selector: "CallExpression[callee.name='atob']",
+        message:
+          "Write `Uint8Array.fromBase64(text)`, with `{ alphabet: 'base64url' }` for what a URL carries.",
+      },
+    }),
+    'no-unknown-cast': refusing('Disallow a type forced through `unknown`.', {
+      unknownCast: {
+        selector: 'TSAsExpression > TSAsExpression > TSUnknownKeyword',
+        message:
+          '`as unknown as` hides a type that does not match. Correct the type, or check the value with a schema.',
+      },
+    }),
     'cognitive-complexity': {
       meta: {
         type: 'suggestion',
@@ -596,3 +681,5 @@ export default {
     },
   },
 };
+
+export default plugin;

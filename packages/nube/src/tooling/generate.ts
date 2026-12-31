@@ -24,7 +24,7 @@ import { isUnderMember, PRINT_WIDTH, sketchRoute } from './route-sketch';
 /** The methods a route file may answer, by the suffix its name takes. */
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 /** An MCP tool name a route declares: lowercase words joined by single underscores. */
-const TOOL_NAME = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
+const TOOL_NAME = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/v;
 /** The base path a project serves its API below unless its configuration moves it. */
 const API_BASE_PATH = '/api';
 
@@ -63,25 +63,25 @@ const textField = (indent: string, name: string, text: string): string[] => {
  */
 const routeSegments = (path: string): string[] => {
   const segments = path
-    .replace(/^\/?api(?=\/v[1-9])/, '')
+    .replace(/^\/?api(?=\/v[1-9])/v, '')
     .split('/')
     .filter(Boolean)
     .map((segment) => {
       const parameter =
-        /^(?:\{([a-zA-Z][a-zA-Z0-9_]*)\}|[:$]([a-zA-Z][a-zA-Z0-9_]*)|\[([a-zA-Z][a-zA-Z0-9_]*)\])$/.exec(
+        /^(?:\{([a-zA-Z][a-zA-Z0-9_]*)\}|[:$]([a-zA-Z][a-zA-Z0-9_]*)|\[([a-zA-Z][a-zA-Z0-9_]*)\])$/v.exec(
           segment,
         );
       if (parameter) {
         return `$${parameter[1] ?? parameter[2] ?? parameter[3]}`;
       }
-      if (!/^[a-zA-Z0-9_-]+$/.test(segment)) {
+      if (!/^[a-zA-Z0-9_\-]+$/v.test(segment)) {
         throw new TypeError(
           `Use letters, digits, _ and - in a fixed segment, and {name} for a parameter: ${segment}`,
         );
       }
       return segment;
     });
-  if (!/^v[1-9][0-9]*$/.test(segments[0] ?? '') || segments.length < 2) {
+  if (!/^v[1-9][0-9]*$/v.test(segments[0] ?? '') || segments.length < 2) {
     throw new TypeError(
       `An API route lives below its version, such as /v1/tasks: ${path}. For a webhook or another caller without a token of yours, write routes/hooks/lab-results.post.ts yourself, as docs/guides/webhooks.md shows.`,
     );
@@ -132,9 +132,9 @@ const clientCall = (
   const name = routeName(method, path);
   const flat = clientMethod(name, path);
   const names = byResource ? resourceMethod(name, { method, path }, false) : [flat.group, flat.method];
-  const input = parameters.length ? `{ ${parameters.join(', ')} }` : '{}';
+  const input = parameters.length > 0 ? `{ ${parameters.join(', ')} }` : '{}';
   // A path that starts with a parameter has a group no dot can name.
-  const place = names.map((one) => (/^\w+$/.test(one) ? `.${one}` : `['${one}']`)).join('');
+  const place = names.map((one) => (/^\w+$/v.test(one) ? `.${one}` : `['${one}']`)).join('');
   return `api${place}(${input})`;
 };
 
@@ -372,7 +372,7 @@ export type PieceKind = keyof typeof PIECES;
 export const isPieceKind = (kind: string): kind is PieceKind => Object.hasOwn(PIECES, kind);
 
 /** An address one mailbox receives at, lowercase as Email Routing matches it. */
-const ADDRESS = /^[a-z0-9._+-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
+const ADDRESS = /^[a-z0-9._+\-]{1,64}@[a-z0-9\-]+(?:\.[a-z0-9\-]+)+$/v;
 
 /**
  * Writes the file of one piece of the platform, `crons/<name>.ts` for a cron, which runs as it is: Nube reads

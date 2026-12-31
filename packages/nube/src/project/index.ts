@@ -66,7 +66,7 @@ export const createProjectWorker = <E, C, O extends Record<string, OperationShap
     handler,
   }));
   // The dispatcher routes the operations. Here a router only refuses a socket at the address of one.
-  if (sockets.length) {
+  if (sockets.length > 0) {
     createHttpRouteResolver([...Object.values(app.operations), ...sockets]);
   }
   const upgrades = createHttpRouteResolver(sockets);
@@ -87,7 +87,7 @@ export const createProjectWorker = <E, C, O extends Record<string, OperationShap
   const worker = createWorker(app, {
     ...options,
     handlers: projectHandlers(withUsageQueue(app, modules), options.handlers),
-    http: { ...options.http, ...(sockets.length ? { upgrade } : {}) },
+    http: { ...options.http, ...(sockets.length > 0 ? { upgrade } : {}) },
     routes,
   });
   return worker;

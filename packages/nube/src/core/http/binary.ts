@@ -72,7 +72,7 @@ const validBytes = ({ body, byteLength }: Attachment, maxBytes: number): boolean
 const validMediaType = (contentType: unknown): boolean =>
   typeof contentType === 'string' &&
   contentType.length <= 255 &&
-  /^[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+$/u.test(contentType);
+  /^[A-Za-z0-9!#$&^_.+\-]+\/[A-Za-z0-9!#$&^_.+\-]+$/v.test(contentType);
 
 /** Whether a filename is one a header may carry, without a path or a control character. */
 const validFilename = (filename: unknown): boolean => {
@@ -80,7 +80,7 @@ const validFilename = (filename: unknown): boolean => {
     return false;
   }
   // A lone surrogate has no UTF-8, which RFC 8187 encodes.
-  return filename.isWellFormed() && !/[\p{Cc}/\\]/u.test(filename);
+  return filename.isWellFormed() && !/[\p{Cc}\/\\]/v.test(filename);
 };
 
 /** The fields of an `Attachment`, and no other. */
@@ -111,8 +111,8 @@ export const attachmentProblem = (output: unknown, maxBytes: number): string | u
 export const attachmentResponse = (file: Attachment, status = 200): Response => {
   // RFC 8187 excludes these characters even though encodeURIComponent leaves them unchanged.
   const encodedFilename = encodeURIComponent(file.filename).replaceAll(
-    /[!'()*]/gu,
-    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+    /[!'\(\)*]/gv,
+    (character) => `%${(character.codePointAt(0) ?? 0).toString(16).toUpperCase()}`,
   );
   const body: BodyInit =
     file.body instanceof Uint8Array
@@ -124,7 +124,7 @@ export const attachmentResponse = (file: Attachment, status = 200): Response => 
       'cache-control': 'private, no-store',
       'content-type': file.contentType,
       'content-length': String(file.byteLength),
-      'content-disposition': `attachment; filename="${file.filename.replaceAll(/[^\u0020-\u007E]|["\\]/gu, '_')}"; filename*=UTF-8''${encodedFilename}`,
+      'content-disposition': `attachment; filename="${file.filename.replaceAll(/[^\u0020-\u007E]|["\\]/gv, '_')}"; filename*=UTF-8''${encodedFilename}`,
       'content-security-policy': "default-src 'none'; sandbox",
       'x-content-type-options': 'nosniff',
     },

@@ -147,7 +147,7 @@ export const toolOutputFaults = (listing: JsonSchema, input: JsonSchema): ToolOu
  */
 export const checkToolOutput = (operation: string, tool: string, input: TSchema, output: TSchema): void => {
   const faults = toolOutputFaults(toolOutputSchema(output), toolInputSchema(input));
-  if (!faults.length) {
+  if (faults.length === 0) {
     return;
   }
   throw new TypeError(

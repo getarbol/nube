@@ -44,7 +44,7 @@ export const serviceUrl = (url: string): string => {
       'A policy service is reached at an HTTPS URL without credentials, a query or a fragment, or at an HTTP one on this machine.',
     );
   }
-  return parsed.href.replace(/\/$/, '');
+  return parsed.href.replace(/\/$/v, '');
 };
 
 /** A request to a service and the time its answer may take. */

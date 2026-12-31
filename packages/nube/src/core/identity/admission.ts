@@ -75,7 +75,7 @@ export interface TokenDevelopment {
   organizationId?: string;
 }
 /** An organization the development caller may act in. */
-const LOCAL_ORGANIZATION = /^[a-zA-Z0-9_-]+$/;
+const LOCAL_ORGANIZATION = /^[a-zA-Z0-9_\-]+$/v;
 
 /** Explicitly trusted service clients from a separate client-credentials issuer. */
 export interface MachineTokenPolicy {
@@ -189,7 +189,7 @@ const checkMachinePolicy = (machine: MachineTokenPolicy, issuer: string | undefi
     : [];
   refuse(
     !isFilled(machine.audience) ||
-      !clients.length ||
+      clients.length === 0 ||
       !clients.every((client) => isFilled(client?.clientId) && isFilled(client.organizationId)) ||
       new Set(clients.map((client) => client.clientId)).size !== clients.length,
     'tokens.machine requires an audience and a unique organization binding for each client.',
@@ -224,7 +224,7 @@ export const checkTokenPolicy = (policy: TokenPolicy<never>): void => {
     'issuerScopes takes no offline_access: a client asks for it by itself, when the issuer offers it.',
   );
   refuse(
-    issuerScopes.length && !issuer && !policy.resources,
+    issuerScopes.length > 0 && !issuer && !policy.resources,
     `No client knows whom to ask for ${issuerScopes.join(', ')}, of issuerScopes: state tokens.issuer in nube.config.ts.`,
   );
   refuse(
@@ -273,7 +273,7 @@ const isDevelopmentToken = async (
 const MAX_TOKEN_LENGTH = 16_384;
 /** The bearer token of a request's `Authorization` header, `Bearer <token>` in any case of the scheme. */
 const bearerToken = (request: Request): string | undefined =>
-  /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
+  /^Bearer (\S+)$/iv.exec(request.headers.get('authorization') ?? '')?.[1];
 
 /** The token a request presents, unless it is longer than any that is read. */
 export const presentedToken = (request: Request) => {
@@ -385,7 +385,7 @@ const expectedAudiences = <E>(
   const origin = publicOrigin(new URL(request.url), http.pinned);
   const rest = http.basePath === null ? [] : [`${origin}${http.basePath}`];
   const restAudiences = [...new Set([...rest, ...http.others])];
-  if (surface === 'mcp' || !restAudiences.length) {
+  if (surface === 'mcp' || restAudiences.length === 0) {
     return mcpAudience(policy, origin);
   }
   return restAudiences;

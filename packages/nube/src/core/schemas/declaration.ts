@@ -16,7 +16,7 @@ import { Value } from './typebox';
 const faultsOf = (stated: Record<string, unknown>, table: TProperties, owner = ''): string[] => {
   const fields = Object.entries<SchemaKeywords>(table);
   const unknown = Object.keys(stated).filter((name) => !Object.hasOwn(table, name));
-  if (unknown.length) {
+  if (unknown.length > 0) {
     // A field with no words is one the project does not state, such as the path its file's name gives a route.
     const known = fields.filter(([, { description }]) => description).map(([name]) => name);
     return [`${owner || 'it'} does not take ${unknown.join(', ')}. It takes ${known.join(', ')}`];

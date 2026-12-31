@@ -241,7 +241,7 @@ const checkSchemas = (name: string, op: OperationShape): void => {
     `Operation "${name}": only a route with a JSON answer sends events, and this is ${http ? 'a route that answers a file' : 'an MCP tool'}. Remove events.`,
   );
   // A $id names the schema's type in OpenAPI and every SDK.
-  const misnamed = [...schemaIds(Object.values(schemas))].filter((id) => !/^[A-Z][A-Za-z0-9]*$/.test(id));
+  const misnamed = [...schemaIds(Object.values(schemas))].filter((id) => !/^[A-Z][A-Za-z0-9]*$/v.test(id));
   refuse(
     misnamed.length,
     `Operation "${name}": the schema name ${misnamed.map((id) => `"${id}"`).join(', ')} is not PascalCase. A $id names the schema's type in OpenAPI and every SDK: name it as a type, such as { $id: "Note" }, "NoteList" or "CreateNote".`,
@@ -310,7 +310,7 @@ const checkCallers = (name: string, op: OperationShape): void => {
     ? ["a person's", 'services', "'machine' or 'api_key'"]
     : ["a service's", 'people', "'session', 'consent' or 'api_key'"];
   refuse(
-    !usableCredentials(op).length,
+    usableCredentials(op).length === 0,
     `Operation "${name}": its credentials are ${whose} and its actorKinds admit ${admitted} alone, so nobody could call it. Remove actorKinds, since its credentials already say who calls, or list ${theirs} in credentials.`,
   );
 };
@@ -337,7 +337,7 @@ const checkFeatures = (
   declared: readonly string[] | undefined,
 ): void => {
   refuse(
-    requires.length && !declared,
+    requires.length > 0 && !declared,
     `Operation "${name}" requires "${requires[0]}", but the application declares no features: add features.ts with \`export const Feature = defineFeatures({ features, resolve })\`.`,
   );
   const unknown = requires.find((slug) => !declared?.includes(slug));
@@ -403,7 +403,7 @@ const checkInputHeaders = (
 ): void => {
   const headers = Object.entries(http.headers ?? {});
   refuse(
-    headers.length && http.body !== 'bytes',
+    headers.length > 0 && http.body !== 'bytes',
     `Operation "${name}": http.headers is for a byte body, which has no place for other fields. Take them in the JSON body or the query, or state http.body: 'bytes'.`,
   );
   const { properties = {} }: SchemaKeywords = input;
@@ -557,7 +557,7 @@ const checkMeter = (
 export const checkOperation = (name: string, op: OperationShape, application: OperationApplication): void => {
   const { fields, errors, features, policy, claimed, meter } = application;
   refuse(
-    !/^[a-z][a-zA-Z0-9]{0,99}$/.test(name),
+    !/^[a-z][a-zA-Z0-9]{0,99}$/v.test(name),
     `Operation "${name}": the name of an operation is camelCase, up to 100 letters and digits, such as operationId: 'listNotes'.`,
   );
   refuseWrongFields(`Operation "${name}"`, op, fields);

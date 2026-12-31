@@ -22,7 +22,7 @@ export const fixedValue = (rule: ElementRule): unknown => {
     ([name, { min, only: one }]) => min || name === 'coding' || (NAMING.has(name) && one !== undefined),
   );
   // A section is what it holds, and not its title.
-  if (parts?.['entry'] || asked.every(([name, { min }]) => !min && !HOLDERS.has(name))) {
+  if (parts?.entry || asked.every(([name, { min }]) => !min && !HOLDERS.has(name))) {
     return undefined;
   }
   const fields = asked.map(([name, part]) => [name, part.list ? fixedList(part) : fixedValue(part)] as const);
@@ -51,10 +51,10 @@ export const withNames = (codes: Codes, said: unknown): unknown => {
   if (!isObject(said)) {
     return said;
   }
-  if (Array.isArray(said['coding'])) {
-    return { ...said, coding: said['coding'].map((one) => withNames(codes, one)) };
+  if (Array.isArray(said.coding)) {
+    return { ...said, coding: said.coding.map((one) => withNames(codes, one)) };
   }
-  const known = codes.find(([code]) => code === said['code']);
+  const known = codes.find(([code]) => code === said.code);
   // A `Quantity` has a code too, that of its unit, and no name for it.
   return known && !('value' in said) ? { ...said, display: known[1] } : said;
 };

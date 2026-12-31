@@ -68,14 +68,14 @@ export class ApplicationBuilder<E, C, Ops extends Record<string, OperationShape>
    * `.build()` checks.
    */
   readonly definition: AppManifest<E, C, Ops>;
-  private readonly root: object;
+  readonly #root: object;
   /**
    * Wraps `definition`. A child builder inherits its parent's root so `.mount()` admits only modules of the
    * same application. Start an application with `nube()` instead.
    */
   constructor(definition: AppManifest<E, C, Ops>, parent?: object) {
     this.definition = definition;
-    this.root = parent instanceof ApplicationBuilder ? parent.root : definition;
+    this.#root = parent instanceof ApplicationBuilder ? parent.#root : definition;
   }
   /**
    * Adds what `resolve` returns to the context of every operation declared after it. It runs after admission
@@ -124,7 +124,7 @@ export class ApplicationBuilder<E, C, Ops extends Record<string, OperationShape>
     ...modules: M & DistinctOperations<Ops, M>
   ): ApplicationBuilder<E, C, Ops & MountedOperations<M>> {
     refuse(
-      !modules.every((module) => module instanceof ApplicationBuilder && module.root === this.root),
+      !modules.every((module) => module instanceof ApplicationBuilder && module.#root === this.#root),
       'Resource groups must derive from the same application.',
     );
     const operations = composeOperations(

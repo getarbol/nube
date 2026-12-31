@@ -34,14 +34,14 @@ const runtimeSource = (node: Statement): string | undefined => {
 /** Refuses a runtime import that would form a cycle, or that only loads in workerd in a `config` module. */
 const checkRuntimeImport = (source: string, role: ModuleRole, shown: string): void => {
   // `#nube//http` and `#nube/./http` reach the same module as `#nube/http`.
-  const generated = /(?:\.nube\/|#nube\/)([^/.?#]+)/.exec(posix.normalize(source))?.[1];
+  const generated = /(?:\.nube\/|#nube\/)([^\/.?#]+)/v.exec(posix.normalize(source))?.[1];
   if (generated && (role === 'config' || CYCLIC[role].includes(generated))) {
     throw new TypeError(
       `Runtime import ${source} creates a generated-module cycle in ${shown}. Use a type-only import or shared domain module.`,
     );
   }
   const loadsInWorkerd =
-    source.startsWith('cloudflare:') || /^@arbol-ai\/nube\/(?:workers|project)$/.test(source);
+    source.startsWith('cloudflare:') || /^@arbol-ai\/nube\/(?:workers|project)$/v.test(source);
   if (role === 'config' && loadsInWorkerd) {
     throw new TypeError(
       `Configuration must remain importable outside workerd: ${source} in ${shown}. Import its types only.`,
@@ -188,14 +188,14 @@ const declarationContract = (
  */
 export const reexportedModule = (root: string, file: string): string | undefined => {
   const [statement, ...others] = readProjectModule(root, file, 'route').program.body;
-  if (others.length || statement?.type !== 'ExportNamedDeclaration' || !statement.source) {
+  if (others.length > 0 || statement?.type !== 'ExportNamedDeclaration' || !statement.source) {
     return undefined;
   }
   const [specifier, ...more] = statement.specifiers;
   const names = [specifier?.local, specifier?.exported].map((node) =>
     node?.type === 'Identifier' ? node.name : undefined,
   );
-  return !more.length && names.every((name) => name === 'default') ? statement.source.value : undefined;
+  return more.length === 0 && names.every((name) => name === 'default') ? statement.source.value : undefined;
 };
 
 /** Whether `defineHandler` was given a function first, as before the handler was a field of its contract. */

@@ -95,7 +95,7 @@ const standardRefusal = async (
   given: string | readonly string[],
 ): Promise<WebhookSignatureFailureReason | undefined> => {
   const secrets = typeof given === 'string' ? [given] : given;
-  if (!secrets.length || secrets.some((key) => !key)) {
+  if (secrets.length === 0 || secrets.some((key) => !key)) {
     throw new ProjectError('A webhook answered no signing secret: check the binding that holds it.');
   }
   const verdicts = await Promise.all(secrets.map((secret) => verifyStandardWebhook({ ...delivery, secret })));

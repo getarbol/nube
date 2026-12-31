@@ -6,7 +6,7 @@ import { checkCacheTtl, createGrantCache, DEFAULT_CACHE_TTL_MS } from '../core/i
 import { isRefused } from '../core/identity/principal';
 import type { Admitted, Claims, Credential, Refused } from '../core/identity/principal';
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
-import { isRecord, ProjectError, refuseMistake } from '../core/internal/checks';
+import { elementsOf, isRecord, ProjectError, refuseMistake } from '../core/internal/checks';
 /**
  * Callers WorkOS signs in: a session, an application a person allowed, a machine and an API key. A token says
  * the most it may do and WorkOS what is left of that, so a removed role stops working.
@@ -25,11 +25,11 @@ import type { AskWorkos } from './api';
 const TIMEOUT_MS = 5000;
 /** How far ahead of this clock a token may say it was issued. */
 const CLOCK_SKEW_SECONDS = 30;
-const USER = /^user_[A-Za-z0-9]+$/;
-const ORGANIZATION = /^org_[A-Za-z0-9]+$/;
-const CLIENT = /^client_[A-Za-z0-9]+$/;
-const API_KEY = /^[A-Za-z0-9_~-]+$/;
-const SCOPE_GROUP = /^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/;
+const USER = /^user_[A-Za-z0-9]+$/v;
+const ORGANIZATION = /^org_[A-Za-z0-9]+$/v;
+const CLIENT = /^client_[A-Za-z0-9]+$/v;
+const API_KEY = /^[A-Za-z0-9_~\-]+$/v;
+const SCOPE_GROUP = /^[a-z][a-z0-9\-]*:[a-z][a-z0-9\-]*$/v;
 
 /** Whom a service admits beside machines and API keys, by the WorkOS environment it runs with. */
 export interface WorkosAuthSettings {
@@ -280,7 +280,7 @@ const currentMember = async (
   }
   keepLatest(lastMemberships, REMEMBERED, inOrganization, member.id);
   const held = new Set([
-    ...slugsOf([member.role, ...(Array.isArray(member.roles) ? member.roles : [])]),
+    ...slugsOf([member.role, ...elementsOf(member.roles)]),
     ...((member.id === expected ? expectedRoles : undefined) ?? (await assignedRoles(ask, member.id))),
   ]);
   const granted = recordsOf(organizationRoles?.data)
@@ -363,7 +363,7 @@ const keyCaller = async (ask: AskWorkos, presented: string, known: Known): Promi
     return { refused: 'owner' };
   }
   const expires = expiry !== null && expiry !== undefined;
-  const expiresAt = expires ? readInstant(String(expiry))?.epochMilliseconds : undefined;
+  const expiresAt = typeof expiry === 'string' ? readInstant(expiry)?.epochMilliseconds : undefined;
   if (expires && !(expiresAt !== undefined && expiresAt > nowMs())) {
     return { refused: 'exp' };
   }
@@ -410,11 +410,11 @@ const checkSettings = (stated: WorkosAuthSettings): void => {
   refuseUnknownSettings('workosAuth: connect', connect, ['introspection', 'clients']);
   refuseMistake(
     sessions &&
-      (!sessions.issuer || !sessions.clients.length || !sessions.clients.every((id) => CLIENT.test(id))),
+      (!sessions.issuer || sessions.clients.length === 0 || !sessions.clients.every((id) => CLIENT.test(id))),
     'workosAuth: sessions takes the issuer of a session and the client ids of the applications it admits.',
   );
   refuseMistake(
-    connect && !Object.keys(connect.introspection).length,
+    connect && Object.keys(connect.introspection).length === 0,
     'workosAuth: connect.introspection takes the client secret of a first-party application, by its client id.',
   );
   // An empty list closes the HTTP API to every application. One with no id in it, or no list, is a variable nobody set.

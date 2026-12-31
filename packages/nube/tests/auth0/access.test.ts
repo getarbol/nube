@@ -190,7 +190,6 @@ describe('questions', () => {
   it('denies an id no store holds, and asks nobody', async () => {
     const provider = providerOf();
     for (const id of ['*', 'project:atlas', 'atlas#read', 'at las', 'atlas\n']) {
-      // oxlint-disable-next-line no-await-in-loop -- each id is a question of its own.
       expect(await provider.evaluate(asking('read', { type: 'project', id }), contextOf())).toBe(false);
     }
     expect(await provider.search(listing('project'), contextOf('*'))).toEqual([]);
@@ -355,7 +354,6 @@ describe('writes', () => {
       await provider.register({ type: 'folder', id, parent, parents }, contextOf());
     };
     for (const id of ['plans', 'drafts', 'old']) {
-      // oxlint-disable-next-line no-await-in-loop -- each move starts from what the one before left.
       await expect(move('plans', { type: 'folder', id })).rejects.toThrow(
         'cannot be in a folder that is in it',
       );
@@ -475,7 +473,6 @@ describe('writes', () => {
       { type: 'user', id: '*' },
       { type: 'group', id: 'nobody-made' },
     ] as const) {
-      // oxlint-disable-next-line no-await-in-loop -- each one is given a role of its own.
       expect(await provider.grant(giving(subject), contextOf())).toBe(false);
     }
     expect(auth0.asked.filter((question) => question.endsWith('/write'))).toEqual([]);
@@ -536,7 +533,6 @@ describe('answers that decide nothing', () => {
     ];
     for (const answer of answers) {
       instead = (url) => (url.endsWith('/batch-check') ? answer() : undefined);
-      // oxlint-disable-next-line no-await-in-loop -- each answer belongs to one question.
       await expect(providerOf().evaluate(asking('edit', atlas), contextOf())).rejects.toThrow();
     }
     // Beside a decision, an error without a message says nothing.
@@ -587,7 +583,7 @@ describe('answers that decide nothing', () => {
     };
     expect(await messageOf(400)).toContain('The authorization model declares');
     expect(await messageOf(401)).toContain('Check the credential this Worker sends it.');
-    expect(`${await messageOf(400)}${await messageOf(401)}`).not.toMatch(/secret_FGA|token_FGA|ANA/);
+    expect(`${await messageOf(400)}${await messageOf(401)}`).not.toMatch(/secret_FGA|token_FGA|ANA/v);
   });
 });
 

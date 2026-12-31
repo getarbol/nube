@@ -1,8 +1,9 @@
-/** `Extension`, how FHIR says what it has no field for, and `Element`, where a primitive value has its own. */
 import type * as R4 from 'fhir/r4';
 import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
 
+/** `Extension`, how FHIR says what it has no field for, and `Element`, where a primitive value has its own. */
+import { schemaPattern } from '../core/schemas/json-schema';
 import { named } from '../core/schemas/named';
 import { fhirObject } from './fhir-object';
 import type { FhirSchema } from './fhir-object';
@@ -28,7 +29,7 @@ const isOf = (schema: TSchema, value: unknown): boolean => {
   return typeof value === 'string'
     ? type === 'string' &&
         value.length >= (minLength ?? 0) &&
-        (!pattern || new RegExp(pattern, 'u').test(value))
+        (!pattern || schemaPattern(pattern).test(value))
     : type === typeof value;
 };
 
@@ -51,7 +52,7 @@ const isKnown = (name: string, value: unknown): boolean => {
 const hasOneValue = (extension: object): boolean => {
   const fields = Object.entries(extension);
   const held = new Set(
-    fields.map(([name]) => name.replace(/^_/, '')).filter((name) => name !== 'id' && name !== 'url'),
+    fields.map(([name]) => name.replace(/^_/v, '')).filter((name) => name !== 'id' && name !== 'url'),
   );
   return held.size === 1 && fields.every(([name, value]) => isKnown(name, value));
 };

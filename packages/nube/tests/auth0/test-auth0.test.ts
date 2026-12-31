@@ -172,7 +172,6 @@ describe('who calls', () => {
   it('gives everybody the scopes the test says, or one person their own', async () => {
     const auth0 = auth0Of({ permissions: [] });
     for (const token of [auth0.tokens.session, auth0.tokens.consent, auth0.tokens.machine]) {
-      // oxlint-disable-next-line no-await-in-loop -- each caller has a request of its own.
       expect(await call(auth0, token)).toBe('403 FORBIDDEN');
     }
     const writer = auth0.sessionOf('auth0|EVA', { permissions: [NOTES_READ, NOTES_WRITE] });

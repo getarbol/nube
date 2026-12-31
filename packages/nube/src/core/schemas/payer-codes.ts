@@ -285,11 +285,11 @@ export type Sex = Static<typeof Sex>;
 export const folded = (word: string): string =>
   word
     .normalize('NFD')
-    .replaceAll(/\p{M}/gu, '')
-    .replaceAll(/[^\p{L}\p{N}]+/gu, ' ')
+    .replaceAll(/\p{M}/gv, '')
+    .replaceAll(/[^\p{L}\p{N}]+/gv, ' ')
     .trim()
     .toUpperCase()
-    .replaceAll(/(?<=[A-Z]{4})A\b/gu, 'O');
+    .replaceAll(/(?<=[A-Z]{4})A\b/gv, 'O');
 
 const wordsIn = (codes: Codes): [string, string][] =>
   Object.entries(codes).flatMap(([code, { words }]) => words.map((word): [string, string] => [word, code]));

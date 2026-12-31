@@ -10,9 +10,10 @@ import type { Identifier } from './r4/index';
 /** Each state by the number that HL7 gives its driver's licenses, which is the federal one (FIPS). */
 const STATES =
   'AL1 AK2 AZ4 AR5 CA6 CO8 CT9 DE10 DC11 FL12 GA13 HI15 ID16 IL17 IN18 IA19 KS20 KY21 LA22 ME23 MD24 MA25 MI26 MN27 MS28 MO29 MT30 NE31 NV32 NH33 NJ34 NM35 NY36 NC37 ND38 OH39 OK40 OR41 PA42 RI44 SC45 SD46 TN47 TX48 UT49 VT50 VA51 WA53 WV54 WI55 WY56';
-const stateNumber = (state: string): string | undefined => new RegExp(`\\b${state}(\\d+)`).exec(STATES)?.[1];
+const stateNumber = (state: string): string | undefined =>
+  new RegExp(`\\b${state}(\\d+)`, 'v').exec(STATES)?.[1];
 const stateOf = (number: string): string | undefined =>
-  new RegExp(`([A-Z]{2})${number}\\b`).exec(STATES)?.[1];
+  new RegExp(`([A-Z]{2})${number}\\b`, 'v').exec(STATES)?.[1];
 
 /** What HL7 calls a type of document, and how its number is written. */
 interface DocumentRules {
@@ -28,7 +29,7 @@ interface DocumentRules {
 const DOCUMENTS: Record<UsDocumentType, DocumentRules> = {
   SS: {
     display: 'Social Security number',
-    number: /^[0-9]{9}$/,
+    number: /^[0-9]{9}$/v,
     has: '9 digits',
     system: 'http://hl7.org/fhir/sid/us-ssn',
   },
@@ -36,32 +37,32 @@ const DOCUMENTS: Record<UsDocumentType, DocumentRules> = {
     display: "Patient's Medicare number",
     // The letters leave out S, L, O, I, B and Z, which read as numbers.
     number:
-      /^[1-9][AC-HJKMNP-RT-Y][0-9AC-HJKMNP-RT-Y][0-9][AC-HJKMNP-RT-Y][0-9AC-HJKMNP-RT-Y][0-9][AC-HJKMNP-RT-Y]{2}[0-9]{2}$/,
+      /^[1-9][AC-HJKMNP-RT-Y][0-9AC-HJKMNP-RT-Y][0-9][AC-HJKMNP-RT-Y][0-9AC-HJKMNP-RT-Y][0-9][AC-HJKMNP-RT-Y]{2}[0-9]{2}$/v,
     has: '11 letters and digits, and never an S, L, O, I, B or Z',
     system: 'http://hl7.org/fhir/sid/us-mbi',
   },
   // Each state writes its own, and HL7 has no system for them.
   MA: {
     display: 'Patient Medicaid number',
-    number: /^[0-9A-Z]{1,20}$/,
+    number: /^[0-9A-Z]{1,20}$/v,
     has: 'its state in issuedBy, such as CA',
     issuer: stateNumber,
   },
   DL: {
     display: "Driver's license number",
-    number: /^[0-9A-Z]{1,20}$/,
+    number: /^[0-9A-Z]{1,20}$/v,
     has: 'its state in issuedBy, such as CA',
     system: 'urn:oid:2.16.840.1.113883.4.3.',
     issuer: stateNumber,
   },
   PRC: {
     display: 'Permanent Resident Card Number',
-    number: /^[0-9A-Z]{5,20}$/,
+    number: /^[0-9A-Z]{5,20}$/v,
     has: '5 to 20 letters and digits',
   },
   PPN: {
     display: 'Passport number',
-    number: /^[0-9A-Z]{5,20}$/,
+    number: /^[0-9A-Z]{5,20}$/v,
     has: '5 to 20 letters and digits, and its country in issuedBy, such as USA',
     system: 'http://hl7.org/fhir/sid/passport-',
     issuer: (country) => (country.length === 3 ? country : undefined),

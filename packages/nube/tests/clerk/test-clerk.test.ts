@@ -162,7 +162,6 @@ describe('createTestClerk', () => {
   ])('grants what the test says alone: %s', async (_name, permissions) => {
     const { session, consent, organizationKey } = clerkOf({ permissions }).tokens;
     for (const token of [session, consent, organizationKey]) {
-      // oxlint-disable-next-line no-await-in-loop -- one caller at a time, so a failure says whose it is
       expect(await callApi(token)).toBe('403 FORBIDDEN');
     }
   });
@@ -245,9 +244,7 @@ describe('createTestClerk', () => {
     const { tokens } = clerkOf();
     for (const token of [tokens.organizationKey, tokens.consent]) {
       const refused = callApi(token, everyone, { env: { CLERK_SECRET_KEY: 'sk_live_OTHER' } });
-      // oxlint-disable-next-line no-await-in-loop -- one caller at a time, so a failure says whose it is
       await vi.runAllTimersAsync();
-      // oxlint-disable-next-line no-await-in-loop -- as above
       expect(await refused).toBe('503 UPSTREAM_UNAVAILABLE');
     }
   });
@@ -285,9 +282,7 @@ describe('createTestClerk', () => {
     const answering = clerk.fetch(async (request) => new Response(`${request.url} ${await request.text()}`));
     const sent = { method: 'POST', body: 'Ana' };
     for (const url of ['https://api.clerk.com/v1/users/user_TEST/metadata', 'https://mail.example.test/']) {
-      // oxlint-disable-next-line no-await-in-loop -- one address at a time, so a failure says which
       expect(await (await answering(url, sent)).text()).toBe(`${url} Ana`);
-      // oxlint-disable-next-line no-await-in-loop -- the same address, with nobody else to answer
       await expect(clerk.fetch()(url, sent)).rejects.toThrow(TypeError);
     }
   });

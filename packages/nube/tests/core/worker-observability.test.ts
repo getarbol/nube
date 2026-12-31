@@ -97,7 +97,7 @@ const observed = (development: boolean) => {
     const controller = { cron: '0 7 * * *' } as ScheduledController;
     await worker.handler.scheduled?.(controller, {}, context);
   };
-  const lines = () => printed.mock.calls.map(([line]) => String(line).replace(/\d+ ms$/, 'N ms'));
+  const lines = () => printed.mock.calls.map(([line]) => String(line).replace(/\d+ ms$/v, 'N ms'));
   return { readPatient, send, schedule, spans, lines, errors, warnings };
 };
 
@@ -159,7 +159,7 @@ describe('what a Worker shows', () => {
     ]);
     // The line of a request refused says why; an unsigned delivery answers its sender nothing, so the log does.
     expect(warnings.mock.calls).toEqual([
-      [expect.stringMatching(/"nube.webhook.rejected".*"reason":"missing"/)],
+      [expect.stringMatching(/"nube.webhook.rejected".*"reason":"missing"/v)],
     ]);
   });
 

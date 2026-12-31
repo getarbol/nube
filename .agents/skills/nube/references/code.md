@@ -102,7 +102,7 @@ const isSlotHeld = (bookings: Booking[], slot: Slot) => bookings.some((booking) 
 ## Write for the runtime you deploy to
 
 Workers run the V8 of current Chrome, and Nube compiles to ES2026, so this syntax reaches production as you wrote it.
-Bun has the same functions, so tests run them too:
+Bun has the same functions, so tests run them too. `bun lint` refuses most of the right column:
 
 | Write | Instead of |
 | --- | --- |
@@ -117,15 +117,23 @@ Bun has the same functions, so tests run them too:
 | `Promise.withResolvers()` | A `resolve` taken out of `new Promise` |
 | `bytes.toBase64()`, `Uint8Array.fromBase64(text)` | `btoa(String.fromCharCode(…))` |
 | `RegExp.escape(name)` | Escaping by hand |
+| `/^[a-z]+$/v` | An expression without a flag, or with `u` |
+| `for (const [key, value] of Object.entries(note))` | `for (const key in note)` |
+| `#notes` | `private notes` |
+| A union, `'open' \| 'done'`, or an object `as const` | `enum` |
+| `use(NotesContext)`, and `ref` as a prop | `useContext`, `forwardRef` |
+| `new Date(instant.epochMilliseconds)`, for a library that asks for it | A `Date` anywhere else |
 | `structuredClone(note)` | `JSON.parse(JSON.stringify(note))` |
 
-A browser is another runtime: Vite rewrites syntax for older ones and adds no function they lack.
+A browser is another runtime: Vite rewrites syntax for older ones and adds no function they lack. `Date` is allowed in `app/`
+for that reason.
 
 ## Let the types find the mistake
 
 - Await a promise, return it or give it to `ctx.waitUntil`. One that nobody waits for is cut off when the response leaves.
 - Handle every case of a union in a `switch`, without `default`, so a new case is an error where it is missing.
-- Check what comes from outside with a schema. `as unknown as Note` checks nothing.
+- Check what comes from outside with a schema. `as unknown as Note` checks nothing, and `JSON.parse(text)`
+  answers `any`, which spreads until a schema reads it.
 - Correct the code, not the report: never turn off a rule, loosen `tsconfig.json` or skip a test to pass. When a rule is
   wrong for one line, disable it on that line and say why.
 

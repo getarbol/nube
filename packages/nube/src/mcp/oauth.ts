@@ -63,7 +63,7 @@ export class McpOAuthError extends Error {
     this.name = 'McpOAuthError';
     this.code = code;
     // An error code is a short token; anything else a server sends in its place is not repeated.
-    if (reason && /^[a-z0-9_.:-]{1,64}$/i.test(reason)) {
+    if (reason && /^[a-z0-9_.:\-]{1,64}$/iv.test(reason)) {
       this.reason = reason;
     }
   }
@@ -344,7 +344,7 @@ const authenticate = (
     const encoded = [client.client_id, client.client_secret].map((part) =>
       new URLSearchParams({ part }).toString().slice('part='.length),
     );
-    headers.set('authorization', `Basic ${btoa(encoded.join(':'))}`);
+    headers.set('authorization', `Basic ${new TextEncoder().encode(encoded.join(':')).toBase64()}`);
     return;
   }
   body.set('client_id', client.client_id);
@@ -436,7 +436,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
     if (!metadata.registration_endpoint) {
       throw new McpOAuthError('REGISTRATION_FAILED', 'The authorization server takes no registrations');
     }
-    // oxlint-disable-next-line @typescript-eslint/no-deprecated -- for a server that takes no metadata document.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- for a server that takes no metadata document.
     const registration = registerClient(issuer, {
       metadata,
       clientMetadata: {

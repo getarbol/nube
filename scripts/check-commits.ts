@@ -6,11 +6,11 @@
 import { execFileSync } from 'node:child_process';
 
 /** The lines that credit somebody else, which this project does not use. */
-const CREDIT = /^\s*(?:co-authored-by|assisted-by|generated-by)\s*:.*$/gim;
+const CREDIT = /^\s*(?:co-authored-by|assisted-by|generated-by)\s*:.*$/gimv;
 /** Who the AI tools commit as. An app is one too, but for the one that updates dependencies. */
 const TOOL =
-  /<(?:noreply@anthropic\.com|cursoragent@cursor\.com|[^>]*\[bot\]@users\.noreply\.github\.com)>$/i;
-const DEPENDABOT = /<[^>]*dependabot\[bot\]@users\.noreply\.github\.com>$/i;
+  /<(?:noreply@anthropic\.com|cursoragent@cursor\.com|[^>]*\[bot\]@users\.noreply\.github\.com)>$/iv;
+const DEPENDABOT = /<[^>]*dependabot\[bot\]@users\.noreply\.github\.com>$/iv;
 
 const [base, head] = process.argv.slice(2);
 if (!base || !head) {

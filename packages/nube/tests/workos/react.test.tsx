@@ -18,7 +18,7 @@ const AUTHENTICATE = '/user_management/authenticate';
 
 /** An access token as the SDK reads it: when it ends and which session it is of. The API alone verifies one. */
 const tokenOf = (id: string) => {
-  const part = (json: object) => btoa(JSON.stringify(json));
+  const part = (json: object) => new TextEncoder().encode(JSON.stringify(json)).toBase64();
   return `${part({ alg: 'RS256' })}.${part({ sub: id, sid: `session_of_${id}`, iat: 0, exp: 300 })}.signature`;
 };
 
@@ -254,10 +254,8 @@ describe('workosSession', () => {
       workos.signedIn = ANA;
       reload.mockClear();
       const { getAccessToken } = workosSession(settings);
-      // oxlint-disable-next-line no-await-in-loop -- one app after the other, as one person has one.
       await getAccessToken();
       workos.signedIn = other;
-      // oxlint-disable-next-line no-await-in-loop -- as above.
       expect(await getAccessToken({ forceRefresh: true })).toBeNull();
       expect(reload).toHaveBeenCalled();
     }

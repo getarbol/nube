@@ -17,12 +17,12 @@ export interface ExtensionProfile extends ElementRule {
 const writeExtension = (rule: ElementRule, said: string, display?: string): Extension => {
   const { url, ...parts } = rule.parts ?? {};
   const [field = 'valueString', held] =
-    Object.entries(parts).find(([name]) => /^value[A-Z]/u.test(name)) ?? [];
-  const inner = field === 'valueCodeableConcept' ? held?.parts?.['coding'] : held;
+    Object.entries(parts).find(([name]) => /^value[A-Z]/v.test(name)) ?? [];
+  const inner = field === 'valueCodeableConcept' ? held?.parts?.coding : held;
   const codes = held?.codes ?? inner?.codes ?? [];
   const name = codes.find(([code]) => code === said)?.[1] ?? display;
   const coding = {
-    system: inner?.parts?.['system']?.only,
+    system: inner?.parts?.system?.only,
     code: said,
     ...(name === undefined ? {} : { display: name }),
   };

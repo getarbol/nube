@@ -102,7 +102,7 @@ describe('MCP tool outputs', () => {
     expect(() =>
       checkToolOutput('listNotes', 'list_notes', strict({}), t.Object({ notes: t.Array(Note) })),
     ).toThrow(
-      /Operation "listNotes": agents cannot use the output of its MCP tool "list_notes"[\s\S]*output\.notes: a list with no bound[\s\S]*Write output: List\(Item\) with input: ListQuery\(ItemId\)[\s\S]*keep the route on HTTP/,
+      /Operation "listNotes": agents cannot use the output of its MCP tool "list_notes"[\s\S]*output\.notes: a list with no bound[\s\S]*Write output: List\(Item\) with input: ListQuery\(ItemId\)[\s\S]*keep the route on HTTP/v,
     );
   });
 
@@ -133,7 +133,7 @@ describe('MCP tool outputs', () => {
         },
         async () => ok({ notes: [] }),
       ).build();
-    expect(() => declare(true)).toThrow(/agents cannot use the output of its MCP tool "list_notes"/);
+    expect(() => declare(true)).toThrow(/agents cannot use the output of its MCP tool "list_notes"/v);
     expect(() => declare(false)).not.toThrow();
   });
 });

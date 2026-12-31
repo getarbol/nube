@@ -69,13 +69,18 @@ describe("a new project's bunfig.toml", () => {
   it("refuses what breaks a Worker with Nube's rules and with Bun's own", () => {
     const code = [
       "import { z } from 'zod';",
-      'export const data = z;',
+      '',
+      'export const data = z.string();',
       'export const issuer = process.env.ISSUER;',
       "export const send = () => fetch('https://example.test', { redirect: 'error' });",
       '',
     ].join('\n');
     expect(brokenRules('lib/broken.ts', code)).toStrictEqual([
       '@typescript-eslint/no-restricted-imports',
+      '@typescript-eslint/no-unsafe-assignment',
+      '@typescript-eslint/no-unsafe-call',
+      '@typescript-eslint/no-unsafe-member-access',
+      '@typescript-eslint/no-unsafe-return',
       'no-restricted-properties',
       'nube/no-fetch-redirect-error',
       'nube/no-generic-name',
@@ -113,9 +118,32 @@ describe("a new project's bunfig.toml", () => {
     ].join('\n');
     expect(brokenRules('lib/refused.ts', refused)).toStrictEqual([
       'func-style',
-      'no-restricted-syntax',
+      'nube/no-legacy-syntax',
+      'nube/no-unknown-cast',
       'object-shorthand',
     ]);
+  });
+
+  it('refuses what newer JavaScript replaced, and lets a page keep `Date`', () => {
+    const code = [
+      "import type { Locale } from 'date-fns';",
+      '',
+      'export type Language = Locale;',
+      'export const opening = (title: string): object => {',
+      '  var opened = new Date();',
+      '  return Object.assign({}, { title, opened });',
+      '};',
+      'export const isNote = (text: string): boolean => /^note_[a-z]+$/u.test(text);',
+      '',
+    ].join('\n');
+    expect(brokenRules('lib/legacy.ts', code)).toStrictEqual([
+      '@typescript-eslint/no-restricted-imports',
+      'no-var',
+      'nube/no-legacy-api',
+      'prefer-object-spread',
+      'require-unicode-regexp',
+    ]);
+    expect(brokenRules('app/today.ts', 'export const today = (): Date => new Date();\n')).toStrictEqual([]);
   });
 
   it('lets a script read process.env and leaves generated files alone', () => {

@@ -95,14 +95,12 @@ it('takes nothing else for an answer, in a log that names nobody', async () => {
   const asked = askedOf({ evaluate, searchActions, searchPeople });
   for (const unread of [undefined, 'read', [{ name: 'read' }]]) {
     searchActions.mockResolvedValueOnce(unread as never);
-    // oxlint-disable-next-line no-await-in-loop -- each answer belongs to one question.
     await expect(asked.listActions('project', known.project(1))).rejects.toMatchObject({
       failure: { code: 'UPSTREAM_UNAVAILABLE' },
     });
   }
   for (const unread of [undefined, ['user_luis'], [{ email: 'luis@acme.example' }]]) {
     searchPeople.mockResolvedValueOnce(unread as never);
-    // oxlint-disable-next-line no-await-in-loop -- each answer belongs to one question.
     await expect(asked.listPeople('project', known.project(1), 'read')).rejects.toMatchObject({
       failure: { code: 'UPSTREAM_UNAVAILABLE' },
     });
@@ -111,8 +109,8 @@ it('takes nothing else for an answer, in a log that names nobody', async () => {
   expect(lines).toHaveLength(6);
   for (const line of lines) {
     expect(line).toContain('nube.access.list_failed');
-    expect(line).toMatch(/"verb":"list(Actions|People)"/);
-    expect(line).not.toMatch(/luis|acme\.example|project_1/);
+    expect(line).toMatch(/"verb":"list(Actions|People)"/v);
+    expect(line).not.toMatch(/luis|acme\.example|project_1/v);
   }
 });
 
@@ -122,7 +120,7 @@ it('refuses a type, an action or a provider that cannot answer', async () => {
   const asked: AccessCheckOf<(typeof only)['provider']> = askedOf(only.provider) as never;
   expect(await asked.listActions('note', known.note(1))).toEqual([]);
   // @ts-expect-error -- the provider of policy.ts has no searchPeople.
-  const people = async () => await asked.listPeople('project', known.project(1), 'read');
+  const people = async () => asked.listPeople('project', known.project(1), 'read');
   await expect(people()).rejects.toThrow('has no searchPeople, which access.listPeople needs');
   await expect(asked.listActions('visit', known.visit(1))).rejects.toThrow('policy.ts declares no visit.');
   await expect(askedOf({ evaluate, searchPeople }).listPeople('note', known.note(1), 'edit')).rejects.toThrow(

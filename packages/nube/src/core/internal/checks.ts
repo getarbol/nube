@@ -13,7 +13,7 @@ export type BuiltWorker = { NUBE_APPLICATION_CHECKED?: boolean };
  * The type of a mistake, whose name says what to write: an editor underlines the mistake and shows the
  * sentence.
  */
-// oxlint-disable-next-line typescript/consistent-indexed-object-style -- the compiler would print the `Record`, not this name.
+// eslint-disable-next-line typescript/consistent-indexed-object-style -- the compiler would print the `Record`, not this name.
 export type Mistake<Sentence extends string> = { readonly [S in Sentence]: never };
 /**
  * Refuses a field that `T` does not know in an object a declaration infers, which would otherwise take any,
@@ -63,7 +63,9 @@ export const refuseMistake = (shown: unknown, message: string): void => {
 export const unknownFields = (owner: string, stated: object, fields: Iterable<string>): string => {
   const known = [...fields];
   const unknown = Object.keys(stated).filter((field) => !known.includes(field));
-  return unknown.length ? `${owner} does not take ${unknown.join(', ')}. It takes ${known.join(', ')}.` : '';
+  return unknown.length > 0
+    ? `${owner} does not take ${unknown.join(', ')}. It takes ${known.join(', ')}.`
+    : '';
 };
 
 /** Refuses a field `owner` does not know, so a misspelled one is never ignored. `hint` says where others go. */
@@ -81,6 +83,15 @@ export const refuseUnknownFields = (
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** Whether an object is plain, as JSON and `{}` make them, and no instance of a class. */
+export const isPlain = (held: object): boolean => {
+  const parent: unknown = Object.getPrototypeOf(held);
+  return parent === null || Object.getPrototypeOf(parent) === null;
+};
+
+/** What an untrusted value lists, and nothing when it is no list. */
+export const elementsOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
+
 /**
  * Whether a value is an HTTPS origin and nothing more: no path, not even a slash, no query and no
  * credentials.
@@ -92,7 +103,7 @@ export const isHttpsOrigin = (value: unknown): value is string =>
   new URL(value).origin === value;
 
 /** A `.` or `..` in a path, spelled either way: a URL resolves it to an address the caller did not write. */
-const DOT_SEGMENT = /[/\\](?:\.|%2e){1,2}(?:[/\\?#]|$)/i;
+const DOT_SEGMENT = /[\/\\](?:\.|%2e){1,2}(?:[\/\\?#]|$)/iv;
 /**
  * Whether a path has a segment that leaves where it was written to go. `encodeURIComponent` lets `..` through
  * as it is.
@@ -100,7 +111,7 @@ const DOT_SEGMENT = /[/\\](?:\.|%2e){1,2}(?:[/\\?#]|$)/i;
 export const hasDotSegment = (path: string): boolean => DOT_SEGMENT.test(path);
 
 /** Lowercase words joined by single hyphens, the first one starting with a letter: `summarize-tasks`. */
-const KEBAB_CASE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const KEBAB_CASE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/v;
 
 /** Whether a name is kebab-case and of an admitted length, any by default. */
 export const isKebabCase = (name: string, { min = 1, max = Infinity } = {}): boolean =>
@@ -110,7 +121,7 @@ export const isKebabCase = (name: string, { min = 1, max = Infinity } = {}): boo
  * A tool name every host takes: MCP recommends up to 128 characters, and the OpenAI API, Gemini and the
  * Claude connector directory take 64. Letters, digits and underscores are the characters all of them share.
  */
-const TOOL_NAME = /^[a-z][A-Za-z0-9_]{0,63}$/;
+const TOOL_NAME = /^[a-z][A-Za-z0-9_]{0,63}$/v;
 
 /** Whether a name is one every MCP host takes for a tool. */
 export const isToolName = (name: string): boolean => TOOL_NAME.test(name);

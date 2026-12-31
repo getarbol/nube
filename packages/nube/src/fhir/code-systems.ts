@@ -1,10 +1,11 @@
+import { Type } from 'typebox';
+import type { Static, TLiteral, TObject, TOptional, TString } from 'typebox';
+
 /**
  * The code systems of health data: how each writes a code, and its address. The lists of codes live in the
  * service's database.
  */
-import { Type } from 'typebox';
-import type { Static, TLiteral, TObject, TOptional, TString } from 'typebox';
-
+import { schemaPattern } from '../core/schemas/json-schema';
 import { named } from '../core/schemas/named';
 
 /** A code as FHIR writes it in a `Coding`. */
@@ -73,7 +74,7 @@ export const defineCodeSystem = <const System extends string>({
     }),
   );
   const isCode = (text: string) =>
-    text.length <= (written.maxLength ?? 64) && new RegExp(written.pattern, 'u').test(text);
+    text.length <= (written.maxLength ?? 64) && schemaPattern(written.pattern).test(text);
   return {
     system,
     Code,
@@ -112,7 +113,7 @@ export const defineCodeSystem = <const System extends string>({
  * How WHO writes an ICD-11 code: a letter second, a number third, and never `O` or `I`. One that stands alone
  * never starts with `X`, the letter of the extensions.
  */
-const STEM = '[1-9A-HJ-NP-WYZ][A-HJ-NP-Z][0-9][0-9A-HJ-NP-Z](?:\\.[0-9A-HJ-NP-Z]{1,2})?';
+const STEM = String.raw`[1-9A-HJ-NP-WYZ][A-HJ-NP-Z][0-9][0-9A-HJ-NP-Z](?:\.[0-9A-HJ-NP-Z]{1,2})?`;
 const WITH_EXTENSIONS = `${STEM}(?:&X[A-HJ-NP-Z][0-9][0-9A-HJ-NP-Z]{1,3})*`;
 
 /** ICD-10 (CIE-10): the diagnoses of WHO, and of Colombia, which leaves out the point. */

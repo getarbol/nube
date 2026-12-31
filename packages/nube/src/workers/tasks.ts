@@ -76,7 +76,7 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
     /** The task, when the reader started it and it has not expired. */
     async get(taskId: string, principal: Principal): Promise<TaskRecord | undefined> {
       const task = await this.ctx.storage.get<TaskRecord>(KEY);
-      if (!task || task.taskId !== taskId || task.createdAt + task.ttlMs <= nowMs()) {
+      if (task?.taskId !== taskId || task.createdAt + task.ttlMs <= nowMs()) {
         return undefined;
       }
       if (!owns(task, principal)) {

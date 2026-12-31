@@ -32,7 +32,7 @@ const MAX_QUERY = 1000;
 /** The longest `page`, in characters. */
 const MAX_PAGE = 1000;
 /** What a `page` is: text that only `searchOf` writes and `searchRange` reads. */
-const PAGE = /^pag_[A-Za-z0-9_-]+$/u;
+const PAGE = /^pag_[A-Za-z0-9_\-]+$/v;
 
 /** The TypeBox type of the `query` of a search: text for the caller, conditions for the handler. */
 export type TSearchConditions<Fields extends SearchFields> = TString & {
@@ -47,7 +47,7 @@ export type TSearchConditions<Fields extends SearchFields> = TString & {
   };
 };
 /** The query fields every search takes. */
-// oxlint-disable-next-line typescript/consistent-type-definitions -- a type alias keeps the index signature that TypeBox's TProperties asks for.
+// A type alias keeps the index signature that TypeBox's TProperties asks for.
 export type SearchQueryFields<Fields extends SearchFields> = {
   /** What to look for: text for the caller, conditions for the handler. */
   query: TSearchConditions<Fields>;
@@ -101,15 +101,13 @@ const searchMark = ({ query, sort }: Pick<AskedSearch, 'query' | 'sort'>): strin
 /** The `page` that goes on after a position. */
 const pageAfter = (mark: string, position: string): string => {
   const bytes = new TextEncoder().encode(`${mark}${position}`);
-  const text = btoa(String.fromCodePoint(...bytes));
-  return `pag_${text.replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')}`;
+  return `pag_${bytes.toBase64({ alphabet: 'base64url', omitPadding: true })}`;
 };
 
 /** The search a page belongs to and the position it goes on after, or null for text that is no page. */
 const readPage = (page: string): { mark: string; position: string } | null => {
   try {
-    const text = atob(page.slice('pag_'.length).replaceAll('-', '+').replaceAll('_', '/'));
-    const bytes = Uint8Array.from(text, (character) => character.codePointAt(0) ?? 0);
+    const bytes = Uint8Array.fromBase64(page.slice('pag_'.length), { alphabet: 'base64url' });
     const said = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     return { mark: said.slice(0, 4), position: said.slice(4) };
   } catch {
@@ -149,7 +147,7 @@ export const SearchQuery = <
     Object.entries(fields).map(([name, schema]) => [name, searchField(name, schema)]),
   );
   refuse(
-    !searchable.size,
+    searchable.size === 0,
     'SearchQuery: name at least one field a query may ask of, such as { status: NoteStatus }.',
   );
   const conditions = (query: unknown) => readSearch(searchable, String(query));

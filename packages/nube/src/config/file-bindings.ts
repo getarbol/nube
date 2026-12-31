@@ -87,7 +87,7 @@ export const boundQueues = (project: BuiltProject, stated: NubeOptions): Map<str
   const env: Record<string, unknown> = stated.env ?? {};
   const unbound = moduleNames(project, 'queues').filter(
     (name) =>
-      !queueKeys(env, productionQueue(project.service, name)).length &&
+      queueKeys(env, productionQueue(project.service, name)).length === 0 &&
       !Object.hasOwn(env, exportBinding(name)),
   );
   return new Map(unbound.map((name) => [exportBinding(name), name]));
@@ -169,7 +169,7 @@ const previewExports = (options: NubeOptions, service: string, environment: Envi
   const own = Object.entries(options.env ?? {}).filter((entry) =>
     readsOwnExport(entry, service, environment),
   );
-  if (own.length) {
+  if (own.length > 0) {
     const keys = own.map(([key]) => key).join(', ');
     const why = ": a Preview reaches its own classes, not production's, from that date.";
     checkOwnExports(options, `environments.${PREVIEWS}: ${keys}`, why);
@@ -246,6 +246,10 @@ export const workerExports = (
     const workflow = exports.workflow({ name: `${workflows.worker}-${name}`, ...schedule });
     return [exportedClass(name), workflow] as const;
   });
-  const declared = { ...Object.fromEntries([...durableObjects, ...runs]), ...stated };
-  return Object.keys(declared).length ? { exports: declared as NonNullable<WorkerConfig['exports']> } : {};
+  const declared: NonNullable<WorkerConfig['exports']> = {
+    ...Object.fromEntries(durableObjects),
+    ...Object.fromEntries(runs),
+    ...stated,
+  };
+  return Object.keys(declared).length > 0 ? { exports: declared } : {};
 };

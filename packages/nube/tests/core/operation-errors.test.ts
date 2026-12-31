@@ -231,7 +231,7 @@ it('says in the log what to correct when a call answers what it did not declare,
   ];
   for (const { status, body } of await Promise.all(mistakes)) {
     expect([status, body.code]).toEqual([500, 'INTERNAL_ERROR']);
-    expect(JSON.stringify(body)).not.toMatch(/openNote|minutes|Ana Ruiz/);
+    expect(JSON.stringify(body)).not.toMatch(/openNote|minutes|Ana Ruiz/v);
   }
   const messages = log.mock.calls.map(([error]) => String(error)).toSorted();
   expect(messages).toEqual([

@@ -125,7 +125,7 @@ export const answeredData = ({ dataSchema }: ErrorDefinition): TObject | undefin
     : Type.Object(fields, { additionalProperties: false });
 };
 /** A failure code: uppercase words joined by underscores, as clients branch on it and observations carry it. */
-const ERROR_CODE = /^[A-Z][A-Z0-9_]{0,80}$/;
+const ERROR_CODE = /^[A-Z][A-Z0-9_]{0,80}$/v;
 /** The standard errors as a catalog defines them. */
 const STANDARD = {
   ...STANDARD_ERRORS,

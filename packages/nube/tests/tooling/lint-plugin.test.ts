@@ -47,14 +47,14 @@ interface LintDiagnostic {
 
 /** A case can ask for the message ID alone, or also require each value interpolated into it. */
 const matchesMessage = (template: string, argumentsByName: ExpectedDiagnostic['data']): RegExp => {
-  const parts = template.split(/\{\{\s*(\w+)\s*\}\}/);
+  const parts = template.split(/\{\{\s*(\w+)\s*\}\}/v);
   const pattern = parts.map((part, index) => {
     if (index % 2 === 0) {
       return RegExp.escape(part);
     }
     return argumentsByName?.[part] === undefined ? '.+?' : RegExp.escape(String(argumentsByName[part]));
   });
-  return new RegExp(`^${pattern.join('')}$`);
+  return new RegExp(`^${pattern.join('')}$`, 'v');
 };
 
 const checkSample = (rule: string, sample: Sample) => {
@@ -75,7 +75,7 @@ const checkSample = (rule: string, sample: Sample) => {
     ['lint', '--no-script', '-c', 'rules.json', '--stdin', '--stdin-filename', filename, '-f', 'json'],
     { cwd: root, input: sample.code, encoding: 'utf-8' },
   );
-  expect(lint.status, lint.stderr).toBe(expected.length ? 1 : 0);
+  expect(lint.status, lint.stderr).toBe(expected.length > 0 ? 1 : 0);
   const { diagnostics } = JSON.parse(lint.stdout) as { diagnostics: LintDiagnostic[] };
   expect(diagnostics).toHaveLength(expected.length);
   for (const [index, { messageId, data, ...position }] of expected.entries()) {
@@ -259,6 +259,57 @@ describe('the Nube lint plugin', () => {
         errors: [{ messageId: 'fromInput', column: 56 }],
       },
     ],
+  });
+
+  checkCases('no-legacy-syntax', {
+    valid: [
+      'const counter = { notes: 1, count() { return this.notes; }, get total() { return this.notes; } };',
+      'class Counter { #notes = 1; protected name = "a"; count() { return this.#notes; } }',
+      'const countNotes = function* () { yield 1; };',
+      'const { promise, resolve } = Promise.withResolvers();',
+      'for (const [name, note] of Object.entries(notes)) { print(name, note); }',
+      "const STATUS = { open: 'open' } as const;",
+    ],
+    invalid: [
+      { code: 'const count = function () { return 1; };', errors: [{ messageId: 'functionExpression' }] },
+      { code: 'Counter.prototype.count = count;', errors: [{ messageId: 'prototype' }] },
+      {
+        code: 'const wait = new Promise((resolve) => { listen(resolve); });',
+        errors: [{ messageId: 'promiseConstructor' }],
+      },
+      { code: 'for (const name in notes) { print(name); }', errors: [{ messageId: 'forIn' }] },
+      { code: "enum Status { Open = 'open' }", errors: [{ messageId: 'enum' }] },
+      { code: 'export = notes;', errors: [{ messageId: 'exportAssignment' }] },
+      { code: 'class Counter { private notes = 1; }', errors: [{ messageId: 'accessibility' }] },
+      { code: 'class Counter { public count() { return 1; } }', errors: [{ messageId: 'accessibility' }] },
+      {
+        code: 'class Counter { constructor(private notes: number) {} }',
+        errors: [{ messageId: 'accessibility' }],
+      },
+    ],
+  });
+
+  checkCases('no-legacy-api', {
+    valid: [
+      'const now = Temporal.Now.instant();',
+      'const text = bytes.toBase64();',
+      "const bytes = Uint8Array.fromBase64(text, { alphabet: 'base64url' });",
+      'const written = note.Date;',
+      // How a library that asks for a `Date` gets one.
+      'send(new Date(instant.epochMilliseconds));',
+    ],
+    invalid: [
+      { code: 'const now = new Date();', errors: [{ messageId: 'date' }] },
+      { code: 'const now = Date.now();', errors: [{ messageId: 'dateMethod' }] },
+      { code: "const bytes = Buffer.from(text, 'base64');", errors: [{ messageId: 'buffer' }] },
+      { code: 'const text = btoa(note);', errors: [{ messageId: 'encodeBase64' }] },
+      { code: 'const note = atob(text);', errors: [{ messageId: 'decodeBase64' }] },
+    ],
+  });
+
+  checkCases('no-unknown-cast', {
+    valid: ['const note = body as Note;', 'const body = text as unknown;'],
+    invalid: [{ code: 'const note = body as unknown as Note;', errors: [{ messageId: 'unknownCast' }] }],
   });
 
   checkCases('no-fetch-redirect-error', {

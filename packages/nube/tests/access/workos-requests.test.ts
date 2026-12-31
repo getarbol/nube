@@ -249,7 +249,6 @@ it('gives a group of the organization its role in one change, without reading al
   asked = [];
   for (const answer of [404, { id: 'group_sales', organization_id: 'org_other' }]) {
     answers[found] = answer;
-    // oxlint-disable-next-line no-await-in-loop -- each answer replaces the one before.
     expect(await provider.grant(toGroup, context())).toBe(false);
   }
   expect(asked.map(({ request }) => request)).toEqual([found, found]);

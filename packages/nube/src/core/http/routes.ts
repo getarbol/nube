@@ -21,9 +21,9 @@ const NATIVE_PATHS = [
   '/.well-known/oauth-protected-resource/mcp',
 ];
 /** An absolute path of slash-separated unreserved characters. */
-const PLAIN_ROUTE_PATH = /^\/[a-zA-Z0-9._~-]+(?:\/[a-zA-Z0-9._~-]+)*$/;
+const PLAIN_ROUTE_PATH = /^\/[a-zA-Z0-9._~\-]+(?:\/[a-zA-Z0-9._~\-]+)*$/v;
 /** `/v1`, `/v2/…`: the namespace of operation routes, which nothing else may claim. */
-export const VERSIONED_PATH = /^\/v[1-9][0-9]*(?:\/|$)/;
+export const VERSIONED_PATH = /^\/v[1-9][0-9]*(?:\/|$)/v;
 
 /** An absolute path of unreserved characters, without a trailing slash or dot segments. */
 const validPath = (path: string): boolean =>
@@ -140,7 +140,7 @@ export const httpTransports = (
 
 /** A path's segments, every version as `v1`: whatever takes one version takes the others. */
 const comparedSegments = (path: string): string[] =>
-  path.split('/').map((segment) => (/^v[1-9][0-9]*$/.test(segment) ? 'v1' : segment));
+  path.split('/').map((segment) => (/^v[1-9][0-9]*$/v.test(segment) ? 'v1' : segment));
 
 /**
  * Whether a plain route's template, `/webhooks/{provider}`, starts with a fixed segment and can match nothing
@@ -157,7 +157,7 @@ export const isFreeTemplate = <E>(
   const owners = ['/v1', `${paths.base}/v1`, '/.well-known', ...transports];
   return (
     !own[1]?.startsWith('{') &&
-    validPath(template.replaceAll(/\{\w+\}/g, 'name')) &&
+    validPath(template.replaceAll(/\{\w+\}/gv, 'name')) &&
     !owners.some(reaches) &&
     ![...paths.reserved].some((path) => path.split('/').length === own.length && reaches(path))
   );
@@ -257,7 +257,7 @@ export const pathParameterSchemas = (
   const node: SchemaKeywords = input;
   if (node.type === 'object') {
     const schema = node.properties?.[parameter];
-    if (!schema || schema.type !== 'string' || !node.required?.includes(parameter)) {
+    if (schema?.type !== 'string' || !node.required?.includes(parameter)) {
       throw new TypeError(
         `Operation "${operation}": its path has {${parameter}}, so its input needs ${parameter} as a required string: input: { ${parameter}: t.String() }.`,
       );
@@ -273,8 +273,8 @@ export const pathParameterSchemas = (
 /** A segment's words in lowercase: `task-lists`, `task_lists` and `taskLists` are `task` and `lists`. */
 export const segmentWords = (segment: string): string[] =>
   segment
-    .replaceAll(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .split(/[\s_-]+/)
+    .replaceAll(/([a-z0-9])([A-Z])/gv, '$1 $2')
+    .split(/[\s_\-]+/v)
     .filter(Boolean)
     .map((word) => word.toLowerCase());
 
@@ -284,7 +284,7 @@ export const segmentWords = (segment: string): string[] =>
  */
 export const routeGroup = (path: string): string | undefined => {
   const segments = path.split('/').filter(Boolean);
-  const afterVersion = /^v[1-9][0-9]*$/.test(segments[0] ?? '') ? segments.slice(1) : segments;
+  const afterVersion = /^v[1-9][0-9]*$/v.test(segments[0] ?? '') ? segments.slice(1) : segments;
   const segment = afterVersion.find((part) => !part.startsWith('{'));
   if (segment === undefined) {
     return undefined;

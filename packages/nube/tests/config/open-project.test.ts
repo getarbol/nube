@@ -143,7 +143,7 @@ describe.skipIf(!built)('an open project', () => {
     };
     const called = "import { Client } from 'pg';";
     expect(await worker({ dependencies: { pg: '8.23.1' } })).toMatch(
-      new RegExp(`${called}[^]*tracePostgres\\(Client\\);`),
+      new RegExp(`${RegExp.escape(called)}[^]*tracePostgres\\(Client\\);`, 'v'),
     );
     expect(await worker({ devDependencies: { pg: '8.23.1' } })).not.toContain('tracePostgres');
   });
@@ -160,7 +160,7 @@ describe.skipIf(!built)('an open project', () => {
     expect(toldBrowser).not.toHaveBeenCalled();
     write('lib/notes.ts', 'export const longest = 120;\n');
     await eventually(() => expect(toldBrowser).toHaveBeenCalled());
-    expect(await downloads('client.ts')).toMatch(/"?maxLength"?: ?120/);
+    expect(await downloads('client.ts')).toMatch(/"?maxLength"?: ?120/v);
   });
 
   it('keeps no page of an operation that is gone', async () => {
@@ -225,7 +225,7 @@ describe.skipIf(!built)('an open project', () => {
     const config = await configured(root);
     vi.stubEnv('CLOUDFLARE_PREVIEW_BUILD', 'true');
     await expect(resolveConfig({ ...config }, 'build', 'production')).rejects.toThrow(
-      /this Preview would be built with the bindings, the secrets and the issuer of production/,
+      /this Preview would be built with the bindings, the secrets and the issuer of production/v,
     );
     vi.stubEnv('CLOUDFLARE_PREVIEW_BUILD', '');
     await expect(resolveConfig({ ...config }, 'build', 'production')).resolves.toBeDefined();

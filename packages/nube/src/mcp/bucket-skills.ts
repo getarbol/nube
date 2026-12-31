@@ -16,9 +16,9 @@ const TTL_MS = 60_000;
 const MAX_FILES = 500;
 const MAX_BYTES = 8 * 1024 * 1024;
 /** `<skill>/<path>`, each part of characters a URI keeps as they are. */
-const FILE_PATH = /^[\w-][\w.-]*(?:\/[\w-][\w.-]*)+$/;
+const FILE_PATH = /^[\w\-][\w.\-]*(?:\/[\w\-][\w.\-]*)+$/v;
 /** The frontmatter a `SKILL.md` starts with. */
-const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
+const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/v;
 const SCHEME = 'skill://';
 
 /** What is read of an R2 bucket. */

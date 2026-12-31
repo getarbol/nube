@@ -280,7 +280,7 @@ export const handleMcp = async ({
     const continues = last && previous + 1 + PAGE_SIZE < listable.length;
     return {
       tools: [
-        ...(skillToolName && offered.length ? [skillTool(skillToolName, offered)] : []),
+        ...(skillToolName && offered.length > 0 ? [skillTool(skillToolName, offered)] : []),
         ...page.map(([, op]) => toolDefinition(op)),
       ],
       ...(continues ? { nextCursor: pageCursor(last[0]) } : {}),

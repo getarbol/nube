@@ -10,7 +10,7 @@ import type { Plugin } from 'vite-plus';
  * chunk has twice.
  */
 const PURE =
-  /^(?:Type(?:\$\d+)?\.\w+|Memory\.Update|define(?:Id|Errors|Profile|Document|Extension|CodeSystem)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|codesOf|documentTypes|documentOf|sayAll|text|day|one|many|itself|named|diagnosisCoding)(?:\$\d+)?$/u;
+  /^(?:Type(?:\$\d+)?\.\w+|Memory\.Update|define(?:Id|Errors|Profile|Document|Extension|CodeSystem)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|codesOf|documentTypes|documentOf|sayAll|text|day|one|many|itself|named|diagnosisCoding)(?:\$\d+)?$/v;
 
 /** The part of a syntax tree this file reads. */
 interface Node {
@@ -140,7 +140,7 @@ export default defineConfig({
     deps: {
       // Built-ins and the Workers runtime stay imports, like the dependencies and peers, and so do the lint and
       // format presets the config entry loads by the package's own name: they ship as they are, in config/.
-      neverBundle: [/^node:/, /^cloudflare:/, /^@arbol-ai\/nube\/ox(?:lint|fmt)$/],
+      neverBundle: [/^node:/v, /^cloudflare:/v, /^@arbol-ai\/nube\/ox(?:lint|fmt)$/v],
       // Nothing from node_modules is bundled, and the output imports nothing the package does not declare.
       onlyBundle: [],
       onlyImport: [
@@ -152,18 +152,18 @@ export default defineConfig({
         'ajv-formats',
         '@tanstack/react-query',
         '@workos-inc/authkit-js',
-        /^react(?:\/|$)/,
+        /^react(?:\/|$)/v,
         'libphonenumber-js',
         'rou3',
         'standardwebhooks',
         'tough-cookie',
         'typebox',
         'vite',
-        /^vite-plus(?:\/|$)/,
+        /^vite-plus(?:\/|$)/v,
         '@vitejs/plugin-react',
         '@cloudflare/vite-plugin',
         '@tanstack/router-plugin',
-        /^@tanstack\/router-plugin\//,
+        /^@tanstack\/router-plugin\//v,
         '@tanstack/router-generator',
         'cf',
         'jose',
@@ -171,8 +171,8 @@ export default defineConfig({
         'fhir',
         // The lint and format presets, which the config entry loads by the package's own name.
         '@arbol-ai/nube',
-        /^node:/,
-        /^cloudflare:/,
+        /^node:/v,
+        /^cloudflare:/v,
       ],
     },
     dts: {
@@ -191,21 +191,21 @@ export default defineConfig({
         // Vite and cf, a third, and the browser's, which name React, a fourth: an entry that needs none of
         // those, the root among them, never loads them.
         groups: [
-          { name: 'react-types.d', test: /[\\/]react(?:[\\/].*)?\.d\.ts$/, minShareCount: 2, priority: 4 },
+          { name: 'react-types.d', test: /[\\\/]react(?:[\\\/].*)?\.d\.ts$/v, minShareCount: 2, priority: 4 },
           {
             name: 'types.d',
-            test: /^(?!.*[\\/](?:workers|project|config|tooling)[\\/.]).*\.d\.ts$/,
+            test: /^(?!.*[\\\/](?:workers|project|config|tooling)[\\\/.]).*\.d\.ts$/v,
             minShareCount: 2,
             priority: 3,
           },
           {
             name: 'workers-types.d',
-            test: /^(?!.*[\\/](?:config|tooling)[\\/]).*\.d\.ts$/,
+            test: /^(?!.*[\\\/](?:config|tooling)[\\\/]).*\.d\.ts$/v,
             minShareCount: 2,
             priority: 2,
           },
           // A group takes what its modules import with them, so the plugins' come after the ones they share.
-          { name: 'plugin-types.d', test: /\.d\.ts$/, minShareCount: 2, priority: 1 },
+          { name: 'plugin-types.d', test: /\.d\.ts$/v, minShareCount: 2, priority: 1 },
         ],
       },
     },

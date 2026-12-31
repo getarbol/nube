@@ -11,6 +11,6 @@ export const Greeting = t.Object(
     object: GreetingId.object,
     message: t.String({ description: 'The greeting to display.' }),
   },
-  { $id: 'Greeting' }
+  { $id: 'Greeting' },
 );
 export type Greeting = Static<typeof Greeting>;

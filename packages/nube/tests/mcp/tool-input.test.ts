@@ -86,7 +86,7 @@ describe('MCP tool inputs', () => {
 
   it('names the operation, the tool, each field and the fix', () => {
     expect(() => checkToolInput('findNotes', 'find_notes', strict({ filter: t.Any() }))).toThrow(
-      /Operation "findNotes": hosts refuse the input of its MCP tool "find_notes"[\s\S]*input\.filter: no type[\s\S]*Write the shape it takes/,
+      /Operation "findNotes": hosts refuse the input of its MCP tool "find_notes"[\s\S]*input\.filter: no type[\s\S]*Write the shape it takes/v,
     );
   });
 });

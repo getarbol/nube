@@ -30,7 +30,7 @@ export const sessionPermissions = (claims: Claims): string[] => {
   const actions = listOf(per);
   const masks = listOf(fpm);
   const features = organizationFeatures(claims);
-  if (masks.length > features.length || !masks.every((mask) => /^\d+$/.test(mask))) {
+  if (masks.length > features.length || !masks.every((mask) => /^\d+$/v.test(mask))) {
     throw new ProjectError('A Clerk session lists its permissions in a way clerkAuth cannot read.');
   }
   return masks.flatMap((mask, index) =>

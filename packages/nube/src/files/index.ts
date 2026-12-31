@@ -19,7 +19,7 @@ const DEFAULT_EXPIRES_IN = 300;
  * What a browser may show in the page's place. Anything else is downloaded: HTML or SVG would run on this
  * origin.
  */
-const SHOWN = /^(?:application\/pdf|audio\/.+|video\/.+|image\/(?:avif|bmp|gif|jpeg|png|webp))$/;
+const SHOWN = /^(?:application\/pdf|audio\/.+|video\/.+|image\/(?:avif|bmp|gif|jpeg|png|webp))$/v;
 
 /** Where the private files are and what signs their links. */
 export interface PrivateFilesOptions<E> {
@@ -93,7 +93,7 @@ const readBytes = async ({ bucket, key }: OpenedLink, range: string | null) =>
 const extentOf = ({ range, size }: R2Object, asked: string | null): { length: number; part?: string } => {
   const { length = size, offset = 0 }: { length?: number; offset?: number; suffix?: number } = range ?? {};
   // A player that asks for a file from its first byte expects a part, though it is the whole.
-  const isPart = length < size || (size > 0 && /^bytes=0+-\d*$/.test(asked ?? ''));
+  const isPart = length < size || (size > 0 && /^bytes=0+-\d*$/v.test(asked ?? ''));
   return { length, ...(isPart && { part: `bytes ${offset}-${offset + length - 1}/${size}` }) };
 };
 

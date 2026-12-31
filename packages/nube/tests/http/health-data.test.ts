@@ -52,7 +52,10 @@ const authorization: Authorization = {
 };
 
 /** An answer as its caller reads it. */
-const sent = (answer: object): object => JSON.parse(JSON.stringify(answer));
+const sent = (answer: object): object => {
+  const text = JSON.stringify(answer);
+  return JSON.parse(text);
+};
 
 const base = nube({
   name: 'charts',

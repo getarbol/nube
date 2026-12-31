@@ -14,6 +14,7 @@ import {
 } from '../../src/core/identity/admission';
 import type { TokenPolicy } from '../../src/core/identity/admission';
 import type { Principal, Refused, TokenPrincipal } from '../../src/core/identity/principal';
+import { nowMs } from '../../src/core/internal/clock';
 import { v8Error } from '../v8-error';
 
 const caller = {
@@ -80,9 +81,9 @@ describe('API key grants', () => {
     const context = { env: {} };
     void admit('one', context);
     await vi.waitFor(() => expect(verify).toHaveBeenCalledTimes(1));
-    const started = Date.now();
+    const started = nowMs();
     expect(await admit('one', context)).toMatchObject(caller);
-    expect(Date.now() - started).toBeLessThan(1500);
+    expect(nowMs() - started).toBeLessThan(1500);
     expect(verify).toHaveBeenCalledTimes(2);
   });
 
@@ -163,10 +164,10 @@ it('writes out with words what the schema of a caller checks, field by field', (
 it('refuses an option no verifier has, and keeps the type of those it is given', () => {
   // @ts-expect-error -- the issuer is configuration.
   expect(() => defineAuth({ issuer: 'https://auth.example.test', principal: principalOf })).toThrow(
-    /^defineAuth does not take issuer\. .* The issuer, its keys/,
+    /^defineAuth does not take issuer\. .* The issuer, its keys/v,
   );
   // @ts-expect-error -- it is called principal.
-  expect(() => defineAuth({ principle: () => null })).toThrow(/^defineAuth does not take principle\./);
+  expect(() => defineAuth({ principle: () => null })).toThrow(/^defineAuth does not take principle\./v);
   // @ts-expect-error -- a caller has an actorId.
   defineAuth({ principal: () => ({ ...caller, actorId: undefined }) });
   expect(defineAuth({ principal: () => caller }).principal()).toBe(caller);
@@ -198,7 +199,9 @@ it('reads the environment a package names, for a verifier several projects share
   // @ts-expect-error -- the package's environment has no such secret.
   defineAuth<IdentityEnv>({ apiKey: (_key, { env }) => env.OTHER_KEY });
   // @ts-expect-error -- it is called apiKey.
-  expect(() => defineAuth<IdentityEnv>({ apikey: () => null })).toThrow(/^defineAuth does not take apikey\./);
+  expect(() => defineAuth<IdentityEnv>({ apikey: () => null })).toThrow(
+    /^defineAuth does not take apikey\./v,
+  );
 });
 
 it('narrows verified claims to selected OAuth clients and an explicit organization', () => {
@@ -239,7 +242,8 @@ describe('a signed token', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
-  const segment = (part: object) => btoa(JSON.stringify(part)).replaceAll('=', '');
+  const segment = (part: object) =>
+    new TextEncoder().encode(JSON.stringify(part)).toBase64({ alphabet: 'base64url', omitPadding: true });
   const token = `${segment({ alg: 'RS256' })}.${segment({ iss: ISSUER })}.c2ln`;
   const request = new Request('https://notes.example.test/api/v1/notes', {
     headers: { authorization: `Bearer ${token}` },

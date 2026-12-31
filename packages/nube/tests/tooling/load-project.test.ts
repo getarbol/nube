@@ -90,7 +90,7 @@ it('names the file whose own code throws, and keeps the original error for NUBE_
   };
   const error = await refusal(files);
   expect(error.message).toMatch(
-    /^routes\/v1\/notes\/\$noteId\.get\.ts:\d+:\d+: settings\.limit is not a function\b/,
+    /^routes\/v1\/notes\/\$noteId\.get\.ts:\d+:\d+: settings\.limit is not a function\b/v,
   );
   expect(error.stack).toContain('routes/v1/notes/$noteId.get.ts:');
   expect(error.stack).not.toContain('.nube/app.ts');
@@ -112,18 +112,18 @@ it.each([
   [
     'a contract that is wrong',
     notes('', "\n  errors: ['NOTE_LOCKED'],"),
-    /^routes\/v1\/notes\/\$noteId\.get\.ts: Operation "getNote": NOTE_LOCKED/,
+    /^routes\/v1\/notes\/\$noteId\.get\.ts: Operation "getNote": NOTE_LOCKED/v,
   ],
   [
     'a module that throws',
     notes("throw new Error('No titles.');"),
-    /^routes\/v1\/notes\/\$noteId\.get\.ts:\d+:\d+: No titles\.$/,
+    /^routes\/v1\/notes\/\$noteId\.get\.ts:\d+:\d+: No titles\.$/v,
   ],
   ['a syntax error', notes('const title = ;'), `${ROUTE}:2:15: Unexpected token`],
   [
     'a JSON file that is broken',
     { ...notes("import '../../../lib/limits.json';"), 'lib/limits.json': '{ "title": }' },
-    /^lib\/limits\.json: SyntaxError: .*JSON/,
+    /^lib\/limits\.json: SyntaxError: .*JSON/v,
   ],
   ['a file that does not exist', notes("import './missing';"), `${ROUTE}:2:8: Could not resolve './missing'`],
   [
@@ -213,7 +213,7 @@ const terms = readFileSync(new URL('terms.md', import.meta.url), 'utf-8');`;
   expect(app.operations.getNote?.title).toBe('Terms');
   expect(files).toContain(join(prepared.directory, ROUTE));
   expect(warn).toHaveBeenCalledExactlyOnceWith(
-    expect.stringMatching(/module by module, because as one it throws: ENOENT.*terms\.md/s),
+    expect.stringMatching(/module by module, because as one it throws: ENOENT.*terms\.md/sv),
   );
 });
 

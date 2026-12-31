@@ -177,7 +177,7 @@ describe('createOpenApi', () => {
         { examples?: object[]; allOf: { properties: Record<string, { const?: unknown }> }[] }
       >;
     };
-    const failures = Object.entries(schemas).filter(([name]) => /.Problem$/.test(name));
+    const failures = Object.entries(schemas).filter(([name]) => /.Problem$/v.test(name));
     expect(failures.length).toBeGreaterThan(5);
     for (const [, { examples, allOf }] of failures) {
       const { type, status, code } = allOf[1]?.properties ?? {};
@@ -191,7 +191,7 @@ describe('createOpenApi', () => {
         }),
       ]);
     }
-    expect(schemas['InvalidInputProblem']?.examples).toMatchObject([{ errors: [{ pointer: '/name' }] }]);
+    expect(schemas.InvalidInputProblem?.examples).toMatchObject([{ errors: [{ pointer: '/name' }] }]);
   });
 
   it('publishes the components it refers to, and no other', () => {
@@ -202,7 +202,7 @@ describe('createOpenApi', () => {
     );
     const text = JSON.stringify([paths, referable]);
     const referred = new Set(
-      [...text.matchAll(/"\$ref":"([^"]+)"/g)].flatMap(([, reference]) => reference ?? []),
+      [...text.matchAll(/"\$ref":"([^"]+)"/gv)].flatMap(([, reference]) => reference ?? []),
     );
     expect(published.toSorted()).toEqual<unknown>([...referred].toSorted());
   });

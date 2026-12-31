@@ -10,9 +10,9 @@ import { ANSWER_TIMEOUT_MILLISECONDS, answerTo } from './ask';
 import type { AskingCaller } from './ask';
 
 /** A feature's name in code: UPPER_SNAKE_CASE, such as `CALENDAR_SYNC`. */
-const FEATURE_NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
+const FEATURE_NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/v;
 /** A feature's slug, as the source of the answer names it: `calendar-sync`, `plan:analytics`. */
-const FEATURE_SLUG = /^[A-Za-z0-9][\w.:-]{0,63}$/;
+const FEATURE_SLUG = /^[A-Za-z0-9][\w.:\-]{0,63}$/v;
 /** The fields `defineFeatures` takes. */
 const CONFIG_FIELDS: ReadonlySet<string> = new Set(['features', 'resolve']);
 /** Where `defineFeatures` keeps the slugs and `resolve`, out of `Object.keys`. */
@@ -94,7 +94,10 @@ const featureEntries = (features: unknown): (readonly [string, string])[] => {
     slugs.add(slug);
     return [name, slug] as const;
   });
-  refuse(!entries.length, "defineFeatures: name at least one feature, such as { ANALYTICS: 'analytics' }.");
+  refuse(
+    entries.length === 0,
+    "defineFeatures: name at least one feature, such as { ANALYTICS: 'analytics' }.",
+  );
   return entries;
 };
 
@@ -222,7 +225,7 @@ export const featureAccess = <E>(
   const access: FeatureAccess = {
     enabled,
     async missing(required) {
-      if (!required.length) {
+      if (required.length === 0) {
         return [];
       }
       const on = await enabled();

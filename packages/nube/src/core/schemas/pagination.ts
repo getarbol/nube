@@ -23,7 +23,7 @@ import { withDefault } from './input';
 import type { SchemaKeywords } from './json-schema';
 
 /** A public schema name: an SDK type in every language generated from the document. */
-const LIST_ID = /^[A-Z][A-Za-z0-9]{0,127}$/;
+const LIST_ID = /^[A-Z][A-Za-z0-9]{0,127}$/v;
 
 /** `desc` lists the greatest id, the newest item, first; `asc` the oldest first. */
 export type ListOrder = 'asc' | 'desc';
@@ -73,7 +73,7 @@ export const ListLimit = (options: ListLimitOptions = {}): ListQueryFields['limi
 };
 
 /** The query fields every list takes, whose item ids match `Id`. */
-// oxlint-disable-next-line typescript/consistent-type-definitions -- a type alias keeps the index signature that TypeBox's TProperties asks for.
+// A type alias keeps the index signature that TypeBox's TProperties asks for.
 export type ListQueryFields<Id extends TSchema = TString> = {
   /** How many items a page holds. Its default makes it optional for the caller and a number for the handler. */
   limit: TInteger & {

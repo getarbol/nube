@@ -1,5 +1,5 @@
 /** Results: the explicit outcome of every operation, a success with its value or a failure with its error. */
-/* oxlint-disable nube/no-generic-name -- `Result` is a term of art here: what an operation returns, in the public API. */
+/* eslint-disable nube/no-generic-name -- `Result` is a term of art here: what an operation returns, in the public API. */
 import { Type } from 'typebox';
 import type { TLiteral, TObject, TSchema, TUnion } from 'typebox';
 

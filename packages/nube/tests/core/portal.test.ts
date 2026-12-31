@@ -212,7 +212,8 @@ describe('what it reads', () => {
   it('goes on in a later session with the cookies the first one left', async () => {
     const first = session();
     await first.visit('/login', { body: new URLSearchParams() });
-    const kept = JSON.parse(JSON.stringify(first.cookies()));
+    const text = JSON.stringify(first.cookies());
+    const kept = JSON.parse(text);
     asked = [];
     await session({ cookies: kept }).visit('/home');
     expect(sentCookies()).toEqual(['session=opened']);

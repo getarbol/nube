@@ -28,7 +28,7 @@ export const undescribed = (operation: OperationShape): string | undefined => {
   const { input, output, events, undescribedFields } = operation;
   const published = undescribedFields ? {} : { input: wireInput(input), output, events };
   const fields = Object.entries(published).flatMap(([place, schema]) => fieldsWithoutWords(schema, place));
-  return fields.length
+  return fields.length > 0
     ? `describe ${fields.join(', ')}. A contract whose texts must not change states undescribedFields: true.`
     : undefined;
 };
@@ -39,11 +39,10 @@ export const undescribed = (operation: OperationShape): string | undefined => {
  */
 export const namesIn = (contract: unknown, names: readonly string[]): string[] => {
   const said = JSON.stringify(contract) ?? '';
-  const words = `${said} ${said.replaceAll(/([\p{Ll}\p{N}])(\p{Lu})/gu, '$1 $2')}`;
-  return names.filter((name) => {
-    const text = name.replaceAll(/[\\^$.*+?()[\]{}|]/g, String.raw`\$&`);
-    return new RegExp(`(?<![\\p{L}\\p{N}])${text}(?![\\p{L}\\p{N}])`, 'iu').test(words);
-  });
+  const words = `${said} ${said.replaceAll(/([\p{Ll}\p{N}])(\p{Lu})/gv, '$1 $2')}`;
+  return names.filter((name) =>
+    new RegExp(`(?<![\\p{L}\\p{N}])${RegExp.escape(name)}(?![\\p{L}\\p{N}])`, 'iv').test(words),
+  );
 };
 
 /**
@@ -68,7 +67,8 @@ const shown = (name: string, { title, description, http, mcp, input, output, eve
 export const checkProject = async (directory: string, mode?: string) => {
   const { project: prepared, app } = await prepareConfiguredProject(directory, mode);
   const { forbiddenWords } = prepared;
-  const document = JSON.parse(readFileSync(join(prepared.directory, '.nube/openapi.json'), 'utf-8'));
+  const written = readFileSync(join(prepared.directory, '.nube/openapi.json'), 'utf-8');
+  const document = JSON.parse(written) as Record<string, unknown>;
   await assertValidOpenApi('openapi.json', document);
   const operations = Object.entries(app.operations).map(([name, operation]) => {
     const { http, mcp } = operation;
@@ -110,7 +110,7 @@ export const checkProject = async (directory: string, mode?: string) => {
     ...refuse('What openapi.json says of the service', { info: document.info, tags: document.tags }),
     ...refuse('What MCP clients read of the service', app.mcp),
   ];
-  if (faults.length) {
+  if (faults.length > 0) {
     throw new TypeError(faults.join('\n'));
   }
   const scopes = new Set(

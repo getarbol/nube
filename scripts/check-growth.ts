@@ -124,7 +124,7 @@ export const checkGrowth = (project: string): void => {
     }
     printed(project, 'nube', ['prepare']);
     const report = printed(project, 'tsc', ['--singleThreaded', '--extendedDiagnostics']);
-    const counted = /^Instantiations:\s+(\d+)$/m.exec(report);
+    const counted = /^Instantiations:\s+(\d+)$/mv.exec(report);
     assert.ok(
       counted,
       `\`tsc --extendedDiagnostics\` does not say how many types it instantiates:\n${report}`,

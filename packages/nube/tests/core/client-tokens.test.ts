@@ -183,7 +183,7 @@ describe('a token the API refuses', () => {
   it.each([null, 'old'])('is refused as it was when there is no other: %j', async (answer) => {
     const { api, sent } = openPage({ renew: async () => answer });
     const refusal = await api.notes.read({}).catch((error: unknown) => error);
-    expect(refusal).toMatchObject({ code: 'UNAUTHORIZED', requestId: expect.stringMatching(/./) });
+    expect(refusal).toMatchObject({ code: 'UNAUTHORIZED', requestId: expect.stringMatching(/./v) });
     expect(sent).toEqual(['Bearer old']);
   });
 

@@ -1,13 +1,14 @@
-/**
- * The language of a search: `status:'open' AND createdAt>='2026-01-31'`. It reads a text into conditions,
- * each checked by the schema of its field, so a handler never sees the text and no text becomes SQL.
- */
 import { Type } from 'typebox';
 import type { StaticDecode, TRecord, TSchema, TString } from 'typebox';
 
 import { refuse } from '../internal/checks';
 import { mapOf } from './bundle';
 import type { Day, Timestamp } from './dates';
+/**
+ * The language of a search: `status:'open' AND createdAt>='2026-01-31'`. It reads a text into conditions,
+ * each checked by the schema of its field, so a handler never sees the text and no text becomes SQL.
+ */
+import { schemaPattern } from './json-schema';
 import { admitsValue } from './typebox';
 import { decodeInput } from './validation';
 
@@ -72,7 +73,7 @@ type ConditionOn<Field extends string, Held> = [Timestamp] extends [Held]
     : IsCondition<Field, Held>;
 
 /** The fields a search takes, each with the schema of its value. */
-// oxlint-disable-next-line typescript/consistent-indexed-object-style -- an inferred type keeps the names of its fields.
+// eslint-disable-next-line typescript/consistent-indexed-object-style -- an inferred type keeps the names of its fields.
 export type SearchFields = { readonly [field: string]: TSchema };
 /** A condition of a search whose fields nobody named. */
 type AnyCondition =
@@ -131,7 +132,7 @@ const typesOf = (schema: TSchema): Set<unknown> =>
     membersOf(schema).flatMap((member): unknown[] => {
       const listed = listedValues(member).map((listing) => typeof listing);
       const { type } = member as { type?: unknown };
-      return listed.length ? listed : [type === 'integer' ? 'number' : type];
+      return listed.length > 0 ? listed : [type === 'integer' ? 'number' : type];
     }),
   );
 
@@ -157,7 +158,7 @@ export const searchField = (name: string, schema: TSchema): SearchField => {
   const types = typesOf(searched);
   const [type] = types;
   refuse(
-    !/^[A-Za-z]\w*$/u.test(name),
+    !/^[A-Za-z]\w*$/v.test(name),
     `SearchQuery: "${name}" is no name a query can write. Use letters, digits and underscores, the first a letter.`,
   );
   refuse(
@@ -182,12 +183,12 @@ export const searchField = (name: string, schema: TSchema): SearchField => {
  * between quotes, single or double, where `\` writes the next character as it is.
  */
 const CONDITION =
-  /(?<not>-)?(?<field>[A-Za-z]\w*)(?:\[(?<key>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\])?(?<operator>>=|<=|[:~<>])(?:(?<quoted>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(?<bare>[^\s'"]+))(?=\s|$)/suy;
+  /(?<not>-)?(?<field>[A-Za-z]\w*)(?:\[(?<key>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\])?(?<operator>>=|<=|[:~<>])(?:(?<quoted>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(?<bare>[^\s'"]+))(?=\s|$)/svy;
 /** What joins two conditions: `AND`, `OR` or spaces alone, which are an `AND`. */
-const JOIN = /\s+(?:(?<word>and|or)\s+)?/iuy;
+const JOIN = /\s+(?:(?<word>and|or)\s+)?/ivy;
 
 /** A text between quotes, without them. */
-const unquoted = (text: string): string => text.slice(1, -1).replaceAll(/\\(.)/gsu, '$1');
+const unquoted = (text: string): string => text.slice(1, -1).replaceAll(/\\(.)/gsv, '$1');
 
 /** Why no search reads a query: what was expected and where, and never what was written. */
 class SearchError extends Error {
@@ -241,7 +242,7 @@ const writtenConditions = (query: string): { match: 'all' | 'any'; written: Writ
   const { length } = query.trimEnd();
   const written: Written[] = [];
   const joins = new Set<'all' | 'any'>();
-  let position = query.search(/\S|$/u);
+  let position = query.search(/\S|$/v);
   while (position < length) {
     const condition = conditionAt(query, position);
     written.push(condition.written);
@@ -261,7 +262,7 @@ const writtenConditions = (query: string): { match: 'all' | 'any'; written: Writ
 const valueWords = ({ value, bare }: SearchField): string => {
   const { minLength, description } = value as { minLength?: number; description?: string };
   const listed = listedValues(value);
-  if (listed.length) {
+  if (listed.length > 0) {
     return `one of ${listed.join(', ')}`;
   }
   if (minLength) {
@@ -278,7 +279,7 @@ const literalOf = (text: string): unknown => {
   if (text === 'true' || text === 'false') {
     return text === 'true';
   }
-  return /^-?\d+(?:\.\d+)?$/u.test(text) ? Number(text) : text;
+  return /^-?\d+(?:\.\d+)?$/v.test(text) ? Number(text) : text;
 };
 
 /** A field's value from its text, as its schema decodes it. */
@@ -318,7 +319,7 @@ const readCondition = (
   );
   expect(keys !== undefined || key === undefined, `must not give ${name} a key`);
   expect(
-    keys === undefined || (key !== undefined && new RegExp(keys, 'u').test(key)),
+    keys === undefined || (key !== undefined && schemaPattern(keys).test(key)),
     `must name a key of ${name}: ${name}['reference']:'A-15'`,
   );
   expect(
@@ -353,7 +354,7 @@ export const readSearch = (fields: ReadonlyMap<string, SearchField>, query: stri
 const fieldWords = (name: string, field: SearchField): string => {
   const listed = field.value ? listedValues(field.value) : [];
   const written = field.keys === undefined ? name : `${name}['key']`;
-  const choices = listed.length && listed.length <= 12 ? ` ${listed.join(' | ')}` : '';
+  const choices = listed.length > 0 && listed.length <= 12 ? ` ${listed.join(' | ')}` : '';
   return `${written} (${field.operators.join(' ')}${choices}${field.nullable ? ' | null' : ''})`;
 };
 

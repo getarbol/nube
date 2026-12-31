@@ -1,10 +1,11 @@
+import { describe, expect, it } from 'bun:test';
+
 /**
  * `createMcpOAuth`: a service's OAuth connection to an external MCP server, against a fake authorization
  * server served by a stubbed `fetch` and an in-memory storage. Each guard has its own test: HTTPS only, the
  * issuer and the resource pinned, a callback used once, refreshes, and revocation on disconnect.
  */
-import { describe, expect, it } from 'bun:test';
-
+import { nowMs } from '../../src/core/internal/clock';
 import { createMcpOAuth, McpOAuthError } from '../../src/mcp/oauth';
 import type {
   McpOAuthGrant,
@@ -354,7 +355,7 @@ describe('createMcpOAuth: authorization', () => {
 
   it('keeps the pending authorization for ten minutes under an unguessable state', async () => {
     const context = setup();
-    const before = Date.now();
+    const before = nowMs();
     const { state } = await context.oauth.authorize({
       connection: 'conn_1',
       initiator: PERSON,
@@ -364,7 +365,7 @@ describe('createMcpOAuth: authorization', () => {
     const pending = context.pending.get(state);
     expect(pending?.codeVerifier).toBeTruthy();
     expect(pending?.expiresAt).toBeGreaterThanOrEqual(before + 10 * 60_000);
-    expect(pending?.expiresAt).toBeLessThanOrEqual(Date.now() + 10 * 60_000);
+    expect(pending?.expiresAt).toBeLessThanOrEqual(nowMs() + 10 * 60_000);
   });
 });
 
@@ -393,7 +394,7 @@ describe('createMcpOAuth: the callback', () => {
     });
     const pending = context.pending.get(state);
     if (pending) {
-      pending.expiresAt = Date.now() - 1;
+      pending.expiresAt = nowMs() - 1;
     }
     expect(await codeOf(context.oauth.complete(new URLSearchParams({ state, code: 'c' }), PERSON))).toBe(
       'UNKNOWN_AUTHORIZATION',
@@ -413,7 +414,7 @@ describe('createMcpOAuth: the callback', () => {
     expect(context.grants.size).toBe(0);
     await expect(
       context.oauth.authorize({ connection: 'conn_1', initiator: '', serverUrl: SERVER }),
-    ).rejects.toThrow(/needs the initiator/);
+    ).rejects.toThrow(/needs the initiator/v);
   });
 
   it('refuses a response that names another issuer', async () => {
@@ -509,7 +510,7 @@ describe('createMcpOAuth: access tokens and refresh', () => {
     await connect(context);
     const grant = context.grants.get('conn_1');
     if (grant) {
-      grant.expiresAt = Date.now() + 30_000;
+      grant.expiresAt = nowMs() + 30_000;
     }
     context.state.tokenAnswers.push(tokens('access-2'));
     expect(await context.oauth.accessToken('conn_1', SERVER)).toBe('access-2');
@@ -596,7 +597,9 @@ describe('createMcpOAuth: revocation', () => {
     await connect(context);
     await context.oauth.revoke('conn_1');
     const revocation = context.requests.find((request) => request.url.endsWith('/revoke'));
-    expect(revocation?.headers.get('authorization')).toBe(`Basic ${btoa('id%3A1:s%26ecret')}`);
+    expect(revocation?.headers.get('authorization')).toBe(
+      `Basic ${new TextEncoder().encode('id%3A1:s%26ecret').toBase64()}`,
+    );
     expect(new URLSearchParams(revocation?.body).get('client_id')).toBeNull();
   });
 

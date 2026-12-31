@@ -28,7 +28,7 @@ const MAX_DIMENSIONS = 32;
 const MAX_DIMENSION_LENGTH = 256;
 
 /** What a context is read as unless `defineCapture` names its type. */
-// oxlint-disable-next-line typescript/no-explicit-any -- a service reads its own context's fields by name.
+// eslint-disable-next-line typescript/no-explicit-any -- a service reads its own context's fields by name.
 export type AnyContext = Record<string, any>;
 
 /** What a `dimensions` callback learns of a call. */
@@ -132,7 +132,7 @@ const recordedInput = (schema: OperationShape['input'], admitted: ExecutionCall[
   }
   try {
     // Decoded values may be class instances: the record states what JSON makes of them.
-    // oxlint-disable-next-line unicorn/prefer-structured-clone
+    // eslint-disable-next-line unicorn/prefer-structured-clone
     const asJson: unknown = JSON.parse(JSON.stringify(admitted.decoded));
     return asJson;
   } catch {

@@ -54,7 +54,7 @@ const externalId = ({
 /** The most characters WorkOS takes in a resource's name, which only its own Dashboard shows. */
 const MAX_NAME_LENGTH = 48;
 /** A name as WorkOS takes it: its beginning, which never ends in half a character. */
-const shortName = (name: string): string => name.slice(0, MAX_NAME_LENGTH).replace(/[\uD800-\uDBFF]$/, '');
+const shortName = (name: string): string => name.slice(0, MAX_NAME_LENGTH).replace(/[\uD800-\uDBFF]$/v, '');
 
 /** A person as WorkOS answers one of the members, without what a person has not said. */
 const personOf = ({ user_id: id, user }: Readonly<Record<string, unknown>>): AccessPerson => {
@@ -100,12 +100,10 @@ const permissionNamed = (action: string, resource: string): string => `${resourc
  * each one names its own WorkOS environment.
  *
  * @example
- *   ```ts
  *   export default definePolicy({
  *     resources: { workspace: ['read'], project: ['read', 'edit'] },
  *     provider: workosPolicy((env) => ({ apiKey: env.WORKOS_API_KEY })),
  *   });
- *   ```;
  *
  * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#decide-with-workos)
  */
@@ -313,7 +311,7 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
           // `direct`, which it takes when nobody says, would leave out whoever may by a role further up.
           filters: { permission_slug: permission(action.name, resource.type), assignment: 'indirect' },
         }),
-        roles.length
+        roles.length > 0
           ? everyRecord(ask, `${path}/role_assignments`, { filters: {} }).catch(refuseUnlessLong)
           : [],
       ]);

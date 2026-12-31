@@ -56,7 +56,7 @@ export const apiKey = <E = RegisteredEnv>({
       env: E;
     },
   ): Promise<Admitted | Refused | null> => {
-    if (!key || !key.startsWith(prefix)) {
+    if (!key?.startsWith(prefix)) {
       return null;
     }
     return await cached({ credential: key, env, cacheTtlMs }, async () => {

@@ -271,7 +271,6 @@ describe('the callers of createTestWorkos', () => {
     });
     const { session, consent, machine, organizationKey } = other.tokens;
     for (const token of [session, consent, machine, organizationKey, stranger.tokens.consent, 'sk_unknown']) {
-      // oxlint-disable-next-line no-await-in-loop -- one caller at a time, so a failure says whose it is
       expect(await call(token)).toBe('401 UNAUTHORIZED');
     }
   });
@@ -282,7 +281,6 @@ describe('the callers of createTestWorkos', () => {
   ])('grants what the test says alone: %s', async (_name, permissions) => {
     const { tokens } = holding({ permissions });
     for (const kind of KINDS) {
-      // oxlint-disable-next-line no-await-in-loop -- one caller at a time, so a failure says whose it is
       expect(await call(tokens[kind])).toBe('403 FORBIDDEN');
     }
   });
@@ -335,7 +333,7 @@ describe('the callers of createTestWorkos', () => {
     const { asked, outage, tokens } = workos;
     await call(tokens.consent);
     expect(asked.toSorted()).toEqual([
-      expect.stringMatching(/^GET \/authorization\/organization_memberships\/om_\w+\/role_assignments$/),
+      expect.stringMatching(/^GET \/authorization\/organization_memberships\/om_\w+\/role_assignments$/v),
       'GET /authorization/organizations/org_TEST/roles',
       'GET /user_management/organization_memberships',
       'POST /oauth2/introspection',
@@ -353,9 +351,7 @@ describe('the callers of createTestWorkos', () => {
     const answering = workos.fetch(async (request) => new Response(`${request.url} ${await request.text()}`));
     const sent = { method: 'POST', body: 'Ana' };
     for (const url of ['https://api.workos.com/user_management/invitations', 'https://mail.example.test/']) {
-      // oxlint-disable-next-line no-await-in-loop -- one address at a time, so a failure says which
       expect(await (await answering(url, sent)).text()).toBe(`${url} Ana`);
-      // oxlint-disable-next-line no-await-in-loop -- the same address, with nobody else to answer
       await expect(workos.fetch()(url, sent)).rejects.toThrow(`Nothing answers POST ${url}`);
     }
   });

@@ -84,9 +84,7 @@ interface AccessVerbs {
    * something.
    *
    * @example
-   *   ```ts
    *   const canEdit = await access.check('edit', 'project', note.projectId);
-   *   ```;
    *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#ask-inside-a-handler)
    */
@@ -103,9 +101,7 @@ interface AccessVerbs {
    * whole list, never one per row. It fails rather than answer a part of them.
    *
    * @example
-   *   ```ts
    *   const ids = await access.list('read', 'project', { type: 'workspace', id: workspaceId });
-   *   ```;
    *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#ask-inside-a-handler)
    */
@@ -125,9 +121,7 @@ interface AccessVerbs {
    * will work.
    *
    * @example
-   *   ```ts
    *   const actions = await access.listActions('project', projectId);
-   *   ```;
    *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#show-who-has-access-and-what-will-work)
    */
@@ -142,9 +136,7 @@ interface AccessVerbs {
    * fails rather than answer a part of them.
    *
    * @example
-   *   ```ts
    *   const people = await access.listPeople('project', projectId, 'read');
-   *   ```;
    *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#show-who-has-access-and-what-will-work)
    */
@@ -161,9 +153,7 @@ interface AccessVerbs {
    * row exists, so no row is ever without its access.
    *
    * @example
-   *   ```ts
    *   await access.register('project', id, { parent: { type: 'workspace', id: workspaceId } });
-   *   ```;
    *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#say-what-exists-and-who-has-a-role)
    */
@@ -183,9 +173,7 @@ interface AccessVerbs {
    * is no error.
    *
    * @example
-   *   ```ts
    *   await access.unregister('project', projectId);
-   *   ```;
    *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#say-what-exists-and-who-has-a-role)
    */
@@ -200,9 +188,7 @@ interface AccessVerbs {
    * Someone who is not of the caller's organization is `INVALID_INPUT`.
    *
    * @example
-   *   ```ts
    *   await access.grant('project', projectId, { user: userId, role: 'project-editor' });
-   *   ```;
    *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#say-what-exists-and-who-has-a-role)
    */
@@ -218,9 +204,7 @@ interface AccessVerbs {
    * Takes back the role a person or a group was given on a resource. What they may do by other means stays.
    *
    * @example
-   *   ```ts
    *   await access.revoke('project', projectId, { user: userId });
-   *   ```;
    *
    * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#say-what-exists-and-who-has-a-role)
    */

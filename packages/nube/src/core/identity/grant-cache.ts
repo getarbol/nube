@@ -57,7 +57,7 @@ const keptGrant = ({ kept }: Grants, digest: string): Admitted | undefined => {
  */
 const answerUnderWay = async (grants: Grants, digest: string): Promise<Admitted | undefined> => {
   while ((grants.asking.get(digest) ?? 0) > nowMs()) {
-    // oxlint-disable-next-line no-await-in-loop -- Each look waits for the one before it.
+    // Each look waits for the one before it.
     await delay(LOOK_MS);
   }
   return keptGrant(grants, digest);

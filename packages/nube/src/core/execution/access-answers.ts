@@ -15,7 +15,7 @@ const observed = (answer: Promise<unknown>, onAwaited: () => void): Promise<unkn
     return answer[name].bind(answer) as Promise<unknown>[Name];
   };
   return {
-    // oxlint-disable-next-line unicorn/no-thenable -- it is a promise, and this is how it knows that somebody awaits it.
+    // eslint-disable-next-line unicorn/no-thenable -- it is a promise, and this is how it knows that somebody awaits it.
     get then() {
       return method('then');
     },

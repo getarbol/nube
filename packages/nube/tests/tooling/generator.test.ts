@@ -119,10 +119,10 @@ describe('prepareProject', () => {
     prepareProject(root, 'production', options());
     const app = generated(root, 'app.ts');
     expect(app).toMatch(
-      /bindRoute\(base, route_\d+, \{ method: "GET", path: "\/v1\/notes\/\{noteId\}", name: "getNote" \}\)/,
+      /bindRoute\(base, route_\d+, \{ method: "GET", path: "\/v1\/notes\/\{noteId\}", name: "getNote" \}\)/v,
     );
     expect(app).toMatch(
-      /bindRoute\(base, route_\d+, \{ method: "GET", path: "\/v1\/notes", name: "listNotes" \}\)/,
+      /bindRoute\(base, route_\d+, \{ method: "GET", path: "\/v1\/notes", name: "listNotes" \}\)/v,
     );
     expect(app).toContain('import route_0 from "../routes/v1/notes/[noteId].get";');
   });
@@ -138,7 +138,7 @@ describe('prepareProject', () => {
     expect(prepared.plainRoutes).toEqual(['/', '/hooks/lab-results', '/webhooks/{provider}/{account}']);
     expect(prepared.modules).toMatchObject({ routes: 1, plainRoutes: 4 });
     expect(generated(root, 'worker.ts')).toMatch(
-      /"\/hooks\/lab-results": \{ GET: plain_route_\d, POST: plain_route_\d \}/,
+      /"\/hooks\/lab-results": \{ GET: plain_route_\d, POST: plain_route_\d \}/v,
     );
     // It is no operation: no token, no contract, no client.
     expect(generated(root, 'app.ts')).not.toContain('lab-results');
@@ -151,44 +151,44 @@ describe('prepareProject', () => {
       'an API route left out of its version, which would answer without a token',
       'routes/notes/index.get.ts',
       route('List notes.'),
-      /routes\/notes\/index\.get\.ts declares an API route outside a version: move it below routes\/v1\//,
+      /routes\/notes\/index\.get\.ts declares an API route outside a version: move it below routes\/v1\//v,
     ],
     [
       'a path of its own the Worker answers',
       'routes/health.get.ts',
       'export default () => {};\n',
-      /answers \/health itself/,
+      /answers \/health itself/v,
     ],
-    ["the API's own path", 'routes/api/index.get.ts', 'export default () => {};\n', /answers \/api itself/],
+    ["the API's own path", 'routes/api/index.get.ts', 'export default () => {};\n', /answers \/api itself/v],
     [
       'a parameter in the first segment',
       'routes/$page.get.ts',
       'export default () => {};\n',
-      /starts with a fixed segment, such as/,
+      /starts with a fixed segment, such as/v,
     ],
     [
       'a parameter that could take a version of the API',
       'routes/api/$page.get.ts',
       'export default () => {};\n',
-      /answers \/api\/\{page\} itself/,
+      /answers \/api\/\{page\} itself/v,
     ],
     [
       'a file without a method',
       'routes/status.ts',
       'export default () => {};\n',
-      /Name a route file by its method/,
+      /Name a route file by its method/v,
     ],
     [
       'middleware that would wrap nothing',
       'routes/hooks/_middleware.ts',
       'export default {};\n',
-      /wraps no API route/,
+      /wraps no API route/v,
     ],
     [
       'the pages/ folder of an earlier version',
       'pages/hooks/lab-results.post.ts',
       'export default () => {};\n',
-      /move pages\/hooks\/lab-results\.post\.ts to routes\/hooks\/lab-results\.post\.ts/,
+      /move pages\/hooks\/lab-results\.post\.ts to routes\/hooks\/lab-results\.post\.ts/v,
     ],
   ])('refuses %s', (_, file, text, message) => {
     const root = notesProject();
@@ -214,8 +214,8 @@ describe('prepareProject', () => {
     prepareProject(root, 'production', options());
     const worker = generated(root, 'worker.ts');
     expect(worker).toContain('export default worker.handler;');
-    expect(worker).not.toMatch(/\bGatewayService\b/);
-    expect(worker).not.toMatch(/\bexport\b[^\n]*\bService\b/);
+    expect(worker).not.toMatch(/\bGatewayService\b/v);
+    expect(worker).not.toMatch(/\bexport\b[^\n]*\bService\b/v);
     expect(worker).not.toContain('NubeTasks');
   });
 
@@ -394,7 +394,7 @@ describe('prepareProject', () => {
     const queued = options();
     queued.application.meter = { queue: { binding: 'NUBE_USAGE', name: 'notes-usage' } };
     expect(() => prepareProject(notesProject(), 'production', queued)).toThrow(
-      /add meter\.ts with defineMeter/,
+      /add meter\.ts with defineMeter/v,
     );
   });
 
@@ -416,7 +416,7 @@ describe('prepareProject', () => {
     const root = notesProject();
     const elsewhere = temporaryDirectory();
     symlinkSync(elsewhere, join(root, '.nube'), 'dir');
-    expect(() => prepareProject(root, 'production', options())).toThrow(/symlink/);
+    expect(() => prepareProject(root, 'production', options())).toThrow(/symlink/v);
     expect(readdirSync(elsewhere)).toStrictEqual([]);
   });
 
@@ -424,7 +424,7 @@ describe('prepareProject', () => {
     const root = notesProject();
     write(root, 'index.html', '<!doctype html>');
     expect(() => prepareProject(root, 'production', options({ webApp: true }))).toThrow(
-      /TanStack Router.*app\/routes\/__root\.tsx/,
+      /TanStack Router.*app\/routes\/__root\.tsx/v,
     );
     expect(existsSync(join(root, '.nube'))).toBe(false);
     write(root, 'app/routes/__root.tsx', 'export const Route = {};\n');
@@ -437,7 +437,7 @@ describe('prepareProject', () => {
       const elsewhere = temporaryDirectory();
       symlinkSync(elsewhere, join(root, directory), 'dir');
       expect(() => prepareProject(root, 'production', options({ webApp: true })), directory).toThrow(
-        /symlink/,
+        /symlink/v,
       );
       expect(existsSync(join(root, '.nube')), directory).toBe(false);
     }
@@ -448,13 +448,13 @@ describe('prepareProject', () => {
     const routes = temporaryDirectory();
     write(routes, 'v1/notes/[noteId].get.ts', route('Read one note.'));
     symlinkSync(routes, join(linkedFolder, 'routes'), 'dir');
-    expect(() => prepareProject(linkedFolder, 'production', options())).toThrow(/symlink/);
+    expect(() => prepareProject(linkedFolder, 'production', options())).toThrow(/symlink/v);
 
     const linkedFile = notesProject();
     const source = join(temporaryDirectory(), 'list.get.ts');
     writeFileSync(source, route('List notes.'));
     symlinkSync(source, join(linkedFile, 'routes/v1/notes/index.get.ts'));
-    expect(() => prepareProject(linkedFile, 'production', options())).toThrow(/symlink/);
+    expect(() => prepareProject(linkedFile, 'production', options())).toThrow(/symlink/v);
   });
 
   it('names the files of two routes that match one path, and says what to rename', () => {
@@ -471,7 +471,7 @@ describe('prepareProject', () => {
     const app = generated(root, 'app.ts');
     // A route file must name its method.
     write(root, 'routes/v1/notes/archive.ts', route('Archive a note.'));
-    expect(() => prepareProject(root, 'production', options())).toThrow(/method/);
+    expect(() => prepareProject(root, 'production', options())).toThrow(/method/v);
     expect(generated(root, 'app.ts')).toBe(app);
   });
 });
@@ -587,7 +587,7 @@ describe.skipIf(!built)('scaffold', () => {
       'bun install --frozen-lockfile',
     );
     // The development token is the owner's alone.
-    expect(readFileSync(join(root, '.dev.vars'), 'utf-8')).toMatch(/^DEVELOPMENT_TOKEN=[0-9a-f]{64}\n$/);
+    expect(readFileSync(join(root, '.dev.vars'), 'utf-8')).toMatch(/^DEVELOPMENT_TOKEN=[0-9a-f]{64}\n$/v);
 
     const prepared = prepareProject(root, 'production', options());
     expect(prepared.mcp).toBe(true);
@@ -597,7 +597,7 @@ describe.skipIf(!built)('scaffold', () => {
     expect(generated(root, 'app.ts')).toContain(
       'method: "GET", path: "/v1/greetings", name: "listGreetings"',
     );
-    expect(generated(root, 'worker.ts')).not.toMatch(/\bGatewayService\b|\bexport\b[^\n]*\bService\b/);
+    expect(generated(root, 'worker.ts')).not.toMatch(/\bGatewayService\b|\bexport\b[^\n]*\bService\b/v);
     expect(prepareProject(root, 'production', options()).changed).toBe(false);
   });
 
@@ -640,7 +640,7 @@ describe.skipIf(!built)('scaffold', () => {
     expect(existsSync(join(root, '.github/workflows/ci.yml'))).toBe(true);
     expect(existsSync(join(root, 'apps/acme/.github'))).toBe(false);
     // Cloudflare's build reads it in its root directory, which is the app's folder.
-    expect(readFileSync(join(root, 'apps/acme/.node-version'), 'utf-8')).toMatch(/^26\./);
+    expect(readFileSync(join(root, 'apps/acme/.node-version'), 'utf-8')).toMatch(/^26\./v);
     expect(readFileSync(join(root, 'apps/acme/README.md'), 'utf-8')).toContain(
       '(../../.agents/skills/nube/SKILL.md)',
     );
@@ -656,7 +656,7 @@ describe.skipIf(!built)('scaffold', () => {
       'devDependencies',
     );
     expect(() => scaffold(join(root, 'tools/crm'), 'crm')).toThrow(
-      /none of the workspace's folders, apps\/\*, packages/,
+      /none of the workspace's folders, apps\/\*, packages/v,
     );
     // pnpm lists its workspace's folders in a file of its own.
     const pnpm = join(temporaryDirectory(), 'shop');
@@ -698,9 +698,9 @@ describe('nube gen for a piece of the platform', () => {
 
   it('refuses a name or a schedule nothing could run, and a file that exists', () => {
     const root = notesProject();
-    expect(() => generatePiece(root, 'workflow', 'ProcessLabRequest')).toThrow(/kebab-case/);
-    expect(() => generatePiece(root, 'email', 'help')).toThrow(/the address it receives/);
-    expect(() => generatePiece(root, 'cron', 'sweep', 'daily')).toThrow(/five cron fields/);
+    expect(() => generatePiece(root, 'workflow', 'ProcessLabRequest')).toThrow(/kebab-case/v);
+    expect(() => generatePiece(root, 'email', 'help')).toThrow(/the address it receives/v);
+    expect(() => generatePiece(root, 'cron', 'sweep', 'daily')).toThrow(/five cron fields/v);
     generatePiece(root, 'cron', 'sweep');
     expect(() => generatePiece(root, 'cron', 'sweep')).toThrow('crons/sweep.ts exists; edit it instead.');
   });
@@ -749,7 +749,7 @@ describe('the development token', () => {
       '.env.development.local',
     ]);
     const [, token] =
-      /^LAB_RESULTS_SECRET=whsec_local\nDEVELOPMENT_TOKEN=([0-9a-f]{64})\n$/.exec(
+      /^LAB_RESULTS_SECRET=whsec_local\nDEVELOPMENT_TOKEN=([0-9a-f]{64})\n$/v.exec(
         savedText(root, '.dev.vars'),
       ) ?? [];
     expect(token).toBeDefined();

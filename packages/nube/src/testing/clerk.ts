@@ -13,7 +13,7 @@ import type { TestAnswer } from './issuer';
 /** Where `/clerk` asks. */
 const API = 'https://api.clerk.com';
 /** Where it asks whether a person is a member of an organization, and what their role grants. */
-const MEMBERSHIPS = /^\/v1\/organizations\/(\w+)\/memberships$/;
+const MEMBERSHIPS = /^\/v1\/organizations\/(\w+)\/memberships$/v;
 /** The person, at the web app and through the application they allowed. */
 const PERSON = 'user_TEST';
 /** How long Clerk's tokens live, in seconds: a session's, and an application's. */

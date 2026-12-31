@@ -67,14 +67,14 @@ describe('meter queue', () => {
 
   it('refuses the old binding and features with their replacement', () => {
     expect(() => projectOptions(ROOT, options({ meter: { binding: 'USAGE' } as never }))).toThrow(
-      /takes only queue: true.*remove binding/,
+      /takes only queue: true.*remove binding/v,
     );
   });
 
   it('refuses an env binding of the same name', () => {
     expect(() =>
       projectOptions(ROOT, options({ env: { NUBE_USAGE: bindings.queue({ name: 'usage' }) } })),
-    ).toThrow(/NUBE_USAGE is Nube's own binding/);
+    ).toThrow(/NUBE_USAGE is Nube's own binding/v);
   });
 
   it('refuses a queue module that consumes the meter queue too', () => {
@@ -84,6 +84,6 @@ describe('meter queue', () => {
         queues: [{ name: 'lookups-usage', consumer: {} }],
         meter: true,
       }),
-    ).toThrow(/keep one of them/);
+    ).toThrow(/keep one of them/v);
   });
 });

@@ -78,7 +78,7 @@ it('stays within the rules Cloudflare reads and leaves a project the caching it 
   const files = Array.from({ length: 150 }, (_, index) => `assets/page-${index}.js`);
   const own =
     '# comment\n/*\n  X-Frame-Options: DENY\nhttps://preview.example.test/*\n  X-Robots-Tag: noindex\n';
-  expect(immutableRules(own, files).match(/^\//gm)).toHaveLength(98);
+  expect(immutableRules(own, files).match(/^\//gmv)).toHaveLength(98);
   // Cloudflare joins the values of every rule that matches, so any caching a project states for them wins.
   for (const stated of [
     '/assets/*\n  Cache-Control: no-cache\n',

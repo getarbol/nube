@@ -15,7 +15,7 @@ import { declaresTasks, MAX_TASK_ID_LENGTH, mcpTask, TASKS_EXTENSION } from '../
 import type { McpTask, TaskAccess, TaskState } from '../core/execution/tasks';
 import { isRecord } from '../core/internal/checks';
 import { nowMs } from '../core/internal/clock';
-import { delay } from '../core/internal/wait';
+import { delay, unheard } from '../core/internal/wait';
 
 export { MAX_TASK_ID_LENGTH } from '../core/execution/tasks';
 export { declaresTasks, mcpTask, TASKS_EXTENSION, toolResult } from '../core/execution/tasks';
@@ -197,7 +197,7 @@ const states = async function* states(tasks: TaskAccess, current: readonly TaskS
   const wait = (known: TaskState) => {
     const next = nextState(tasks, known, signal);
     // Its failure is read below, unless the reader leaves first and nobody asks for it.
-    next.catch(() => undefined);
+    void unheard(next);
     waiting.set(known.taskId, next);
   };
   for (const task of current) {

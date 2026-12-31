@@ -108,7 +108,7 @@ const inShapeOf = ({ $id = '', type }: Shape, fact: unknown): unknown => {
 /** The types a choice such as `value[x]` takes a fact in, the best first. */
 const choicesFor = (fact: unknown): readonly string[] => {
   if (typeof fact === 'string') {
-    const dates = /^\d{4}-\d{2}-\d{2}/u.test(fact) ? ['DateTime', 'Date'] : [];
+    const dates = /^\d{4}-\d{2}-\d{2}/v.test(fact) ? ['DateTime', 'Date'] : [];
     return [...dates, 'String', 'CodeableConcept'];
   }
   if (typeof fact === 'number') {
@@ -156,7 +156,7 @@ const absentFrom = (schema: TSchema, fields: Facts): Facts => {
   const { properties = {}, required = [] } = shapeOf(schema);
   const marks = required
     .filter((name) => !(name in fields) && !(`_${name}` in fields))
-    .map((name) => {
+    .map((name): [string, unknown] => {
       const { items, properties: parts } = shapeOf(properties[name]);
       return items ? [name, [UNKNOWN]] : [parts ? name : `_${name}`, UNKNOWN];
     });
@@ -222,7 +222,7 @@ const readerWith = (extensionUrl: string) => {
       ...taken,
       ...(kept.length > 0 ? { [name]: kept } : {}),
       extension: [
-        ...((taken['extension'] as Extension[] | undefined) ?? []),
+        ...((taken.extension as Extension[] | undefined) ?? []),
         ...left.flatMap((one) => extensionsOf(extensionUrl, name, one)),
       ],
     };

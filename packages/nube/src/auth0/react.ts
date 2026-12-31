@@ -61,7 +61,7 @@ export const auth0Session = ({ domain, clientId, ...options }: Auth0SessionOptio
     });
     /** Whose tokens the SDK holds, or null when it holds none. */
     const readPerson = async () => {
-      const claims = await auth0.getIdTokenClaims();
+      const claims = (await auth0.getIdTokenClaims()) as { sub: string; org_id?: string } | undefined;
       return claims ? { userId: claims.sub, organizationId: claims.org_id ?? null } : null;
     };
     /**

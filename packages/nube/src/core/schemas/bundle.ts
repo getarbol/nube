@@ -188,7 +188,7 @@ const standardTuple = (node: JsonSchema): JsonSchema => {
   const { items: positions, additionalItems, ...rest } = node;
   return {
     ...rest,
-    ...(positions.length ? { prefixItems: positions } : {}),
+    ...(positions.length > 0 ? { prefixItems: positions } : {}),
     ...(additionalItems === undefined ? {} : { items: additionalItems }),
   };
 };
@@ -238,7 +238,7 @@ const published = (
 };
 
 /** Plain identifiers TypeBox uses for Cyclic/Ref schemas; URLs and pointers are left untouched. */
-const SCHEMA_ID = /^[A-Za-z][A-Za-z0-9_.-]{0,127}$/;
+const SCHEMA_ID = /^[A-Za-z][A-Za-z0-9_.\-]{0,127}$/v;
 /** Use-site annotations: they describe one occurrence and do not change which values validate. */
 export const ANNOTATIONS: ReadonlySet<string> = new Set([
   'description',
@@ -600,7 +600,7 @@ export const standaloneSchema = (value: unknown): unknown => {
   const named = bundleSchemas([value]);
   const { values, components } =
     inlineLength(named) > LONGEST_INLINE ? named : bundleSchemas([inlineSchemaNames(value)]);
-  if (!Object.keys(components).length) {
+  if (Object.keys(components).length === 0) {
     return values[0];
   }
   const schema = local(values[0]) as Record<string, unknown>;

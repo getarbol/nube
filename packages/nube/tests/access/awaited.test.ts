@@ -1,5 +1,5 @@
 /** A call that answers without waiting for what it asked of access fails, and its log names what to correct. */
-/* oxlint-disable @typescript-eslint/no-floating-promises, @typescript-eslint/no-misused-promises -- the mistakes this file is about. */
+/* eslint-disable @typescript-eslint/no-floating-promises, @typescript-eslint/no-misused-promises -- the mistakes this file is about. */
 import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
 import type { AccessCheck, PolicyConfig, PolicyProvider } from '../../src';
@@ -39,7 +39,7 @@ const statusOf = async (useAccess: (access: AccessCheck, stop: () => never) => u
     description: 'Move a project.',
     permissions: false,
     async handler({ access: asked, errors }) {
-      // oxlint-disable-next-line react-hooks/rules-of-hooks -- it uses the access of a call, and is no hook of React.
+      // eslint-disable-next-line react-hooks/rules-of-hooks -- it uses the access of a call, and is no hook of React.
       await useAccess(asked, () => {
         throw errors.FORBIDDEN();
       });
@@ -59,7 +59,7 @@ const move = vi.fn<() => void>();
 it('fails a call that never awaited a decision, and names it in the log without the id', async () => {
   evaluate.mockImplementation(() => Promise.resolve(false));
   const status = await statusOf((access) => {
-    // oxlint-disable-next-line nube/await-access -- the mistake this is about.
+    // eslint-disable-next-line nube/await-access -- the mistake this is about.
     if (!access.check('edit', 'project', known.project(7))) {
       throw new Error('Never thrown: a promise is true.');
     }
@@ -92,7 +92,7 @@ it.each<[string, (access: AccessCheck) => unknown]>([
   [
     'a write',
     (access) => {
-      // oxlint-disable-next-line nube/await-access -- the mistake this is about.
+      // eslint-disable-next-line nube/await-access -- the mistake this is about.
       access.register('project', known.project(7));
     },
   ],
@@ -119,8 +119,10 @@ it.each<[string, (access: AccessCheck) => unknown]>([
       ]);
     },
   ],
+  // eslint-disable promise/prefer-await-to-then -- a project may follow the answer this way: that is the case.
   ['followed', (access) => access.register('project', known.project(7)).catch(() => {})],
   ['followed to its end', (access) => access.register('project', known.project(7)).finally(() => {})],
+  // eslint-enable promise/prefer-await-to-then
   [
     'left to end after the answer',
     (access) => background.waitUntil(access.register('project', known.project(7))),

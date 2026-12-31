@@ -22,9 +22,9 @@ interface ClientClass {
 
 /** The text a statement holds, its comments among it: a person's name can be in any. */
 const TEXT =
-  /--.*|\/\*[^]*?(?:\*\/|$)|\be'(?:\\[^]|[^'\\])*(?:'|$)|'[^']*(?:'|$)|\$([a-z_]\w*)?\$[^]*?(?:\$\1\$|$)/giu;
+  /--.*|\/\*[^]*?(?:\*\/|$)|\be'(?:\\[^]|[^'\\])*(?:'|$)|'[^']*(?:'|$)|\$([a-z_]\w*)?\$[^]*?(?:\$\1\$|$)/giv;
 const TABLE =
-  /(?:\b(?:from|join|into)|^\s*update)\s+(?:only\s+)?(?!lateral\b)((?:"[^"]+"|[a-z_]\w*)(?:\.(?:"[^"]+"|[a-z_]\w*))*)/giu;
+  /(?:\b(?:from|join|into)|^\s*update)\s+(?:only\s+)?(?!lateral\b)((?:"[^"]+"|[a-z_]\w*)(?:\.(?:"[^"]+"|[a-z_]\w*))*)/giv;
 
 /** What a query does and the tables it names, `SELECT notes authors`: never a value, which its text may hold. */
 export const querySummary = (sql: string): string => {
@@ -32,7 +32,7 @@ export const querySummary = (sql: string): string => {
     .replaceAll(TEXT, '')
     .split(';')
     .flatMap((statement) => {
-      const [command] = statement.match(/[a-z]+/iu) ?? [];
+      const [command] = /[a-z]+/iv.exec(statement) ?? [];
       const tables = [...statement.matchAll(TABLE)].map(([, table = '']) => table.replaceAll('"', ''));
       return command ? [command.toUpperCase(), ...new Set(tables)] : [];
     });
@@ -47,7 +47,7 @@ const observed = async (send: () => Promise<Answer | Answer[]>): Promise<Answer 
   try {
     const answer = await send();
     const returning = [answer].flat().filter(({ fields }) => fields.length);
-    if (returning.length) {
+    if (returning.length > 0) {
       const count = returning.reduce((total, { rows }) => total + rows.length, 0);
       annotateSpan({ attributes: { 'db.response.returned_rows': count } });
     }

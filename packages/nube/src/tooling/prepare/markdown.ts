@@ -47,7 +47,7 @@ const markdownFiles = (root: string, folder: string): MarkdownFile[] => {
 
 /** A guide: its title is the `# heading` it starts with, and its text the whole Markdown. */
 const guide = ({ name, path, text }: MarkdownFile): McpGuide => {
-  const title = /^# (.+)$/.exec(text.split(/\r?\n/, 1)[0] ?? '')?.[1]?.trim();
+  const title = /^# (.+)$/v.exec(text.split(/\r?\n/v, 1)[0] ?? '')?.[1]?.trim();
   if (!title) {
     throw new TypeError(`Start the guide with its # title: ${path}`);
   }
@@ -59,15 +59,15 @@ const guide = ({ name, path, text }: MarkdownFile): McpGuide => {
  * Skill's `SKILL.md` does; the Markdown after it is the instructions.
  */
 const skill = ({ name, path, text }: MarkdownFile): McpSkill => {
-  const document = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/.exec(text);
+  const document = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/v.exec(text);
   if (!document) {
     throw new TypeError(`Start the skill with frontmatter, ---, description: …, ---: ${path}`);
   }
   let description: string | undefined;
-  for (const line of (document[1] ?? '').split(/\r?\n/).filter((entry) => entry.trim())) {
-    const [, key, raw = ''] = /^([a-z-]+):\s*(.*?)\s*$/.exec(line) ?? [];
+  for (const line of (document[1] ?? '').split(/\r?\n/v).filter((entry) => entry.trim())) {
+    const [, key, raw = ''] = /^([a-z\-]+):\s*(.*?)\s*$/v.exec(line) ?? [];
     // A quoted value is the text between its quotes.
-    const unquoted = /^(["'])(.*)\1$/.exec(raw)?.[2] ?? raw;
+    const unquoted = /^(["'])(.*)\1$/v.exec(raw)?.[2] ?? raw;
     if (key === 'description') {
       description = unquoted || undefined;
     } else if (key !== 'name' || unquoted !== name) {
@@ -93,10 +93,10 @@ export const mcpMarkdown = (root: string): McpConfiguration | undefined => {
   checkMcpResourceNames({ guides, skills });
   const configuration: McpConfiguration = {
     ...(existsSync(instructions) ? { instructions: readFileSync(instructions, 'utf-8') } : {}),
-    ...(guides.length ? { guides } : {}),
-    ...(skills.length ? { skills } : {}),
+    ...(guides.length > 0 ? { guides } : {}),
+    ...(skills.length > 0 ? { skills } : {}),
   };
-  if (!Object.keys(configuration).length) {
+  if (Object.keys(configuration).length === 0) {
     return undefined;
   }
   return configuration;

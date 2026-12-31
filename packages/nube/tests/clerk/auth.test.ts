@@ -1,14 +1,15 @@
-/**
- * `clerkAuth`, through the admission every request takes: tokens really signed, against a stand-in for Clerk
- * that answers in the shapes of its Backend API. Each refusal changes one thing of a caller that is otherwise
- * admitted.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import { clerkAuth, organizationFeatures } from '../../src/clerk';
 import type { ClerkAuthSettings } from '../../src/clerk';
 import { createTokenAuthorization, refusalReason } from '../../src/core/identity/admission';
 import type { Claims } from '../../src/core/identity/principal';
+/**
+ * `clerkAuth`, through the admission every request takes: tokens really signed, against a stand-in for Clerk
+ * that answers in the shapes of its Backend API. Each refusal changes one thing of a caller that is otherwise
+ * admitted.
+ */
+import { nowMs } from '../../src/core/internal/clock';
 import { createTestIssuer } from '../../src/testing';
 
 const ISSUER = 'https://clerk.example.test';
@@ -54,7 +55,9 @@ let clerk: ReturnType<typeof initial>;
 let asked: { path: string; authorization: string | null; version: string | null }[];
 
 const claimsOf = (token: string): Record<string, unknown> =>
-  JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString());
+  JSON.parse(
+    new TextDecoder().decode(Uint8Array.fromBase64(token.split('.')[1] ?? '', { alphabet: 'base64url' })),
+  );
 
 /** What the stand-in answers about an application's token: those of a JWT are its own claims. */
 const verification = (token: string): object | undefined => {
@@ -108,7 +111,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const now = () => Math.floor(Date.now() / 1000);
+const now = () => Math.floor(nowMs() / 1000);
 /** A person's session, as Clerk signs one: a minute, and no mark of OAuth in its header. */
 const session = (changes: Claims = {}) =>
   issuer.sign(
@@ -204,7 +207,7 @@ describe('a session', () => {
     ['an ID token is no session', { sid: undefined, v: undefined, aud: 'client_APP' }, 'sid'],
     ["a JWT template's token is no session", { sid: undefined, v: undefined, aud: API }, 'sid'],
     ['only version 2 of the claims is read', { v: undefined, o: undefined, org_id: ACME }, 'v'],
-    ['a session lives a minute', { exp: Math.floor(Date.now() / 1000) + 3600 }, 'lifetime'],
+    ['a session lives a minute', { exp: Math.floor(nowMs() / 1000) + 3600 }, 'lifetime'],
     ['a session says when it was issued', { iat: undefined }, 'lifetime'],
     ['nobody acts in place of a person', { act: { iss: ISSUER, sub: 'user_STAFF' } }, 'act'],
     ['an AI agent is not the person', { agt: { id: 'agent_1' } }, 'agt'],
@@ -233,7 +236,6 @@ describe('a session', () => {
 
   it('comes from the origin a Preview or vp dev is reached at, or from one the settings add', async () => {
     for (const origin of ['https://feature-x-notebook.acme.workers.example', 'http://localhost:5173']) {
-      // oxlint-disable-next-line no-await-in-loop -- one origin after the other.
       expect(await admission(session({ azp: origin }), { origin })).toMatchObject({ actorId: ANA });
     }
     const app = session({ azp: 'https://app.example.com' });
@@ -582,7 +584,7 @@ describe('settings', () => {
     clerk.standing.revoked = true;
     expect(await admission('ak_acme', { policy })).toMatchObject({ actorId: ACME });
     expect(asked).toHaveLength(1);
-    vi.setSystemTime(Date.now() + 60_001);
+    vi.setSystemTime(nowMs() + 60_001);
     expect(await admission('ak_acme', { policy })).toBe('UNAUTHORIZED revoked');
   });
 });

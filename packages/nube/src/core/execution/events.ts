@@ -19,7 +19,7 @@ export interface EventSink<Event = unknown> {
    * Sends one event to the caller. It is checked against the operation's `events` schema and its size limit,
    * and one the schema refuses throws, as an invalid output does. Once the caller has gone it does nothing.
    */
-  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a helper that takes any call takes this one.
+  // eslint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a helper that takes any call takes this one.
   send(event: Event): void;
   /** Aborted when the caller stops reading, for work that need not finish without a reader. */
   readonly signal: AbortSignal;
@@ -69,14 +69,8 @@ export interface EventAnswer<Outcome> {
  */
 export const answerWithEvents = <Outcome>(answer: EventAnswer<Outcome>): Promise<Response> => {
   const { operation, schema, maxEventBytes, signal, background, run, respond, last } = answer;
-  let answerWith!: (response: Response) => void;
-  let failWith!: (reason: unknown) => void;
   // The response starts at the call's first event or at its end, whichever comes first: the sink settles it.
-  // oxlint-disable-next-line promise/avoid-new
-  const started = new Promise<Response>((resolve, reject) => {
-    answerWith = resolve;
-    failWith = reject;
-  });
+  const { promise: started, resolve: answerWith, reject: failWith } = Promise.withResolvers<Response>();
   let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
   let gone = false;
   const reader = new AbortController();

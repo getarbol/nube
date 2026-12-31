@@ -49,7 +49,7 @@ export type CorsOptions = (
 };
 
 /** The name of a method or a header. */
-const token = /^[!#$%&'*+.^_`|~0-9a-z-]+$/i;
+const token = /^[!#$%&'*+.^_`\|~0-9a-z\-]+$/iv;
 
 /** Compile the allowlist once. No returned header is copied from untrusted input without a match. */
 export const compileCors = (options: CorsOptions) => {
@@ -63,13 +63,13 @@ export const compileCors = (options: CorsOptions) => {
     }
   } else if (
     !Array.isArray(origin) ||
-    !origin.length ||
+    origin.length === 0 ||
     origin.some((listed) => {
       if (typeof listed !== 'string') {
         return true;
       }
       const url = URL.parse(listed);
-      return !url || url.origin !== listed || !['https:', 'http:'].includes(url.protocol);
+      return url?.origin !== listed || !['https:', 'http:'].includes(url.protocol);
     })
   ) {
     throw new TypeError('List exact browser origins for CORS.');
@@ -114,7 +114,7 @@ export const compileCors = (options: CorsOptions) => {
     if (credentials) {
       response.set('access-control-allow-credentials', 'true');
     }
-    if (expose.length) {
+    if (expose.length > 0) {
       response.set('access-control-expose-headers', expose.join(', '));
     }
     return true;
@@ -136,7 +136,7 @@ export const compileCors = (options: CorsOptions) => {
       });
     }
     response.set('access-control-allow-methods', method);
-    if (requested.length) {
+    if (requested.length > 0) {
       response.set('access-control-allow-headers', requested.join(', '));
     }
     response.set('access-control-max-age', String(maxAge));

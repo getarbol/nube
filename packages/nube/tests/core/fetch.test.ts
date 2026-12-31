@@ -64,8 +64,8 @@ describe('createFetch', () => {
       '/claims/..?full=1',
       '/claims/.#lines',
       '/claims/%2E%2e?full=1',
-      '/claims/..\\admin',
-      '/..\\admin',
+      String.raw`/claims/..\admin`,
+      String.raw`/..\admin`,
     ];
     for (const path of [...leaves, ...endsEarly]) {
       await expect(acme(path), path).rejects.toThrow(TypeError);

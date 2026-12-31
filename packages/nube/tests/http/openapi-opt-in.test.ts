@@ -70,7 +70,7 @@ describe('openapi: true', () => {
 
     const broken = { ...document, paths: { '/v1/notes': { get: { responses: 'none' } } } };
     await expect(assertValidOpenApi('openapi.json', broken)).rejects.toThrow(
-      /^openapi\.json is not valid OpenAPI 3\.1: /,
+      /^openapi\.json is not valid OpenAPI 3\.1: /v,
     );
   });
 

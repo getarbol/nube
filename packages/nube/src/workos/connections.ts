@@ -171,14 +171,14 @@ export const workosConnections = <E = RegisteredEnv>({
 
     const list = async ({ fresh = false } = {}): Promise<Connection[]> => {
       const known = fresh ? [] : await remembered();
-      if (known.length) {
+      if (known.length > 0) {
         return known;
       }
       const resources = await everyRecord(ask, '/authorization/resources', {
         filters: { organization_id: organizationId, resource_type_slug: RESOURCE_TYPE },
       });
       const connections = resources.flatMap((resource) => connectionOf(resource, provider, organizationId));
-      if (connections.length && !fresh) {
+      if (connections.length > 0 && !fresh) {
         await kept
           ?.put(name, JSON.stringify(connections), { expirationTtl: CACHE_SECONDS })
           .catch(() => undefined);
@@ -381,7 +381,9 @@ export const workosLogins = <L extends TSchema, E = RegisteredEnv>(
           const sealed = first && (await held(first));
           return (
             named ??
-            (first && sealed?.login?.account === account ? first : { id: null, key: all.length ? key : '' })
+            (first && sealed?.login?.account === account
+              ? first
+              : { id: null, key: all.length > 0 ? key : '' })
           );
         },
       };

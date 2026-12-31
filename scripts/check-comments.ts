@@ -8,15 +8,15 @@ import { existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } 
 import { basename } from 'node:path';
 
 const FOLDER = 'packages/nube/tests/types/.examples';
-const PAGE = /@see \[[^\]]+\]\(https:\/\/github\.com\/getarbol\/nube\/blob\/main\/([^)#]+)#?([^)]*)\)/g;
-const EXAMPLE = /@example\n([\s\S]*?)(?=\n@see|$)/g;
+const PAGE = /@see \[[^\]]+\]\(https:\/\/github\.com\/getarbol\/nube\/blob\/main\/([^\)#]+)#?([^\)]*)\)/gv;
+const EXAMPLE = /@example\n([\s\S]*?)(?=\n@see|$)/gv;
 
 /** The anchor GitHub gives a heading. */
 const anchorOf = (heading: string) =>
   heading
-    .replace(/^#+ /, '')
+    .replace(/^#+ /v, '')
     .toLowerCase()
-    .replaceAll(/[^\p{L}\p{N}\s_-]/gu, '')
+    .replaceAll(/[^\p{L}\p{N}\s_\-]/gv, '')
     .replaceAll(' ', '-');
 
 const sources = globSync('packages/nube/src/**/*.{ts,tsx}').map((file) => ({
@@ -31,26 +31,26 @@ const ambient = new Set([
   ...Object.getOwnPropertyNames(globalThis),
   ...[
     ...readFileSync('packages/nube/tests/types/examples.ts', 'utf-8').matchAll(
-      /^ *(?:var|const|function) (\w+)/gm,
+      /^ *(?:var|const|function) (\w+)/gmv,
     ),
   ].map(([, name]) => name),
 ]);
 /** The file that declares each name the package exports. */
 const declared = new Map(
   sources.flatMap(({ file, code }) =>
-    [...code.matchAll(/^export (?:const|function) (\w+)/gm)].map(
-      ([, name = '']) => [name, file.replaceAll(/^packages\/nube\/|\.tsx?$/g, '')] as const,
+    [...code.matchAll(/^export (?:const|function) (\w+)/gmv)].map(
+      ([, name = '']) => [name, file.replaceAll(/^packages\/nube\/|\.tsx?$/gv, '')] as const,
     ),
   ),
 );
 
 /** An example as a module: it imports what it takes from the package, as the reader's own file does. */
 const moduleOf = (example: string): string => {
-  const text = example.replaceAll(/^```\w*$/gm, '').trim();
-  const own = new Set([...text.matchAll(/\b(?:const|function) (\w+)/g)].map(([, name]) => name));
+  const text = example.replaceAll(/^```\w*$/gmv, '').trim();
+  const own = new Set([...text.matchAll(/\b(?:const|function) (\w+)/gv)].map(([, name]) => name));
   const imported = new Set(
     text
-      .match(/(?<![.\w'$])\w+(?![\w:'])/g)
+      .match(/(?<![.\w'$])\w+(?![\w:'])/gv)
       ?.filter((name) => declared.has(name) && !ambient.has(name) && !own.has(name)),
   );
   const imports = [...imported].map((name) => `import { ${name} } from '../../../${declared.get(name)}';`);
@@ -61,12 +61,12 @@ const moduleOf = (example: string): string => {
 const isPage = (page: string, anchor: string): boolean =>
   existsSync(page) &&
   (!anchor ||
-    (readFileSync(page, 'utf-8').match(/^#+ .*$/gm) ?? []).some((heading) => anchorOf(heading) === anchor));
+    (readFileSync(page, 'utf-8').match(/^#+ .*$/gmv) ?? []).some((heading) => anchorOf(heading) === anchor));
 
 const comments = sources.flatMap(({ file, code }) =>
-  [...code.matchAll(/^ *\/\*\*\n(?: *\*(?!\/).*\n)+/gm)].map(([comment]) => ({
+  [...code.matchAll(/^ *\/\*\*\n(?: *\*(?!\/).*\n)+/gmv)].map(([comment]) => ({
     file,
-    text: comment.replaceAll(/^ *(?:\/\*\*|\* ?)/gm, '').trim(),
+    text: comment.replaceAll(/^ *(?:\/\*\*|\* ?)/gmv, '').trim(),
   })),
 );
 const lost = comments.flatMap(({ file, text }) =>
@@ -74,7 +74,7 @@ const lost = comments.flatMap(({ file, text }) =>
     .filter(([, page = '', anchor = '']) => !isPage(page, anchor))
     .map(([link]) => `${file}: ${link} leads nowhere.`),
 );
-if (lost.length) {
+if (lost.length > 0) {
   throw new Error(lost.join('\n'));
 }
 

@@ -25,7 +25,7 @@ const MAX_PROPERTY_LENGTH = 256;
 /** How long a call waits for the meter's `check` before the failure policy answers for it. */
 const CHECK_TIMEOUT_MILLISECONDS = 3000;
 /** A feature name: a letter, then letters, digits, `_`, `-`, `.` or `:`, up to 64 characters. */
-const FEATURE = /^[A-Za-z][\w.:-]{0,63}$/;
+const FEATURE = /^[A-Za-z][\w.:\-]{0,63}$/v;
 
 /** What one usage event's `data` holds. */
 export interface UsageData {
@@ -105,13 +105,13 @@ export interface MeterConfig<E = unknown, Feature extends string = string> {
    */
   enabled?: boolean | ((env: E) => boolean);
   /** Forwards a batch of usage events to the billing provider, such as with `fetch`. */
-  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a meter typed by its features fits.
+  // eslint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a meter typed by its features fits.
   send(events: UsageEvent<Feature>[], env: E): Promise<unknown>;
   /**
    * Called for each event before `send`: enrich it, such as the provider's customer id for the organization,
    * or answer `null` to drop it.
    */
-  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a meter typed by its features fits.
+  // eslint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a meter typed by its features fits.
   onEvent?(
     event: UsageEvent<Feature>,
     env: E,
@@ -120,7 +120,7 @@ export interface MeterConfig<E = unknown, Feature extends string = string> {
    * Whether the organization can spend what a call would, before it runs: the provider's answer, or the
    * application's own wallet.
    */
-  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a meter typed by its features fits.
+  // eslint-disable-next-line typescript/method-signature-style -- a method's parameters are bivariant, so a meter typed by its features fits.
   check?(request: UsageRequest<Feature>, env: E): UsageVerdict | Promise<UsageVerdict>;
   /**
    * What a call does when `check` throws or takes longer than three seconds: `allow` lets it run and logs
@@ -481,7 +481,7 @@ const forward = async <E>(
       outgoing.push(forwarded);
     }
   }
-  if (outgoing.length) {
+  if (outgoing.length > 0) {
     await meter.send(outgoing, env);
   }
   return outgoing.length;
@@ -540,7 +540,7 @@ const scheduleDelivery = <E>(delivery: MeterDelivery<E>, events: () => UsageEven
         // A timer, not a microtask: the answer is built and sent before a declaration runs.
         await delay(0);
         const built = events();
-        if (built.length) {
+        if (built.length > 0) {
           await deliver(meter, env, built, fields);
         }
       } catch (error) {
@@ -741,7 +741,7 @@ export const deliverUsage = async <E>(
       message.retry();
     }
   }
-  if (!accepted.length) {
+  if (accepted.length === 0) {
     return;
   }
   const events = accepted.map(({ event }) => event);

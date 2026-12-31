@@ -50,7 +50,7 @@ const permissionName = (scope: string): string => {
 };
 /** `care-team` as a person reads it in the Dashboard: `Care team`. */
 const roleName = (role: string): string =>
-  (role[0] ?? '').toUpperCase() + role.slice(1).replaceAll(/[-_]/g, ' ');
+  (role[0] ?? '').toUpperCase() + role.slice(1).replaceAll(/[\-_]/gv, ' ');
 
 /** Compares what `auth.ts` declares with what an environment has. It only reads. */
 export const compareWorkos = async (
@@ -88,7 +88,7 @@ export const compareWorkos = async (
     const adds = declared.filter((scope) => !now.includes(scope));
     const removes = now.filter((slug) => isOwn(slug) && !declared.includes(slug));
     const permissions = [...now.filter((slug) => !removes.includes(slug)), ...adds];
-    return current && !adds.length && !removes.length
+    return current && adds.length === 0 && removes.length === 0
       ? []
       : [{ role, isNew: !current, adds, removes, permissions }];
   });
@@ -114,7 +114,7 @@ export const pushWorkos = async (ask: AskWorkos, { permissions, roles }: WorkosC
 
 /** Whether the environment already is as `auth.ts` says. */
 export const isCurrent = ({ permissions, roles }: WorkosChanges): boolean =>
-  !permissions.length && !roles.length;
+  permissions.length === 0 && roles.length === 0;
 
 /** The changes as a person reads them, one a line. */
 export const changesText = ({ permissions, roles, unknown }: WorkosChanges): string =>

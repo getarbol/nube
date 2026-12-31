@@ -12,6 +12,7 @@ import { createHttpHandler, defineErrors, nube, ok, t } from '../../src';
 import type { TokenPolicy } from '../../src';
 import { registerOperation } from '../../src/core/application/builder';
 import { publicOrigin, requestOrigin } from '../../src/core/http/origin';
+import { nowMs } from '../../src/core/internal/clock';
 import { mcp } from '../../src/mcp';
 
 /** Production's configured origin, which no request in these tests reaches. */
@@ -85,7 +86,7 @@ const handler = (tokens: Partial<TokenPolicy<Record<string, string>>> = {}, name
 
 /** An access token the issuer signs for an audience. */
 const accessToken = async (aud: string | string[], scope = NOTES_READ): Promise<string> => {
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.floor(nowMs() / 1000);
   return new SignJWT({
     iss: ISSUER,
     sub: 'user_1',
@@ -138,7 +139,6 @@ describe('two Previews of one Worker', () => {
   it('name their own resource in protected-resource metadata', async () => {
     const dispatch = handler();
     for (const origin of [PREVIEW_A, PREVIEW_B]) {
-      // oxlint-disable-next-line no-await-in-loop -- one origin after the other.
       const rest = await (
         await dispatch(requestTo(origin, '/.well-known/oauth-protected-resource/api'), {})
       ).json();
@@ -146,7 +146,6 @@ describe('two Previews of one Worker', () => {
         resource: `${origin}/api`,
         resource_documentation: `${origin}/api/openapi.json`,
       });
-      // oxlint-disable-next-line no-await-in-loop -- one origin after the other.
       const root = await (
         await dispatch(requestTo(origin, '/.well-known/oauth-protected-resource'), {})
       ).json();
@@ -157,13 +156,11 @@ describe('two Previews of one Worker', () => {
   it('point their challenges at their own metadata', async () => {
     const dispatch = handler();
     for (const origin of [PREVIEW_A, PREVIEW_B]) {
-      // oxlint-disable-next-line no-await-in-loop -- one origin after the other.
       const rest = await dispatch(requestTo(origin, '/api/v1/notes/count'), {});
       expect(rest.status).toBe(401);
       expect(rest.headers.get('www-authenticate')).toBe(
         `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/api", scope="${NOTES_READ}"`,
       );
-      // oxlint-disable-next-line no-await-in-loop -- one origin after the other.
       const tools = await dispatch(listTools(origin), {});
       expect(tools.status).toBe(401);
       expect(tools.headers.get('www-authenticate')).toContain(

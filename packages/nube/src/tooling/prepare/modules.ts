@@ -234,7 +234,7 @@ export const applicationModule = (
   ];
   const modules = [...routes, ...tools].map((module) => `      ${module},`);
   // One call for every module: a call copies what is mounted so far, at run time and in the types.
-  const mounted = modules.length ? ['  base', '    .mount(', ...modules, '    )'] : ['  base'];
+  const mounted = modules.length > 0 ? ['  base', '    .mount(', ...modules, '    )'] : ['  base'];
   const text = generatedModule(
     mode,
     [

@@ -96,9 +96,9 @@ describe('defineErrors', () => {
     vi.stubGlobal('NUBE_APPLICATION_CHECKED', true);
     const { noteLocked, status } = define();
     expect(status('noteLocked')).toBe(409);
-    expect(() => noteLocked.create({ minutes: 5, by: 'Ana' } as never)).toThrow(/by must not be present/);
+    expect(() => noteLocked.create({ minutes: 5, by: 'Ana' } as never)).toThrow(/by must not be present/v);
     vi.unstubAllGlobals();
-    expect(define).toThrow(/^noteLocked: code takes capitals/);
+    expect(define).toThrow(/^noteLocked: code takes capitals/v);
   });
 
   it('takes the fields of its data as a route takes those of its output, and admits no other', () => {
@@ -117,12 +117,12 @@ describe('defineErrors', () => {
       by: { name: 'Ana' },
     });
     // @ts-expect-error -- `minutes` is a number.
-    expect(() => errors.NOTE_LOCKED.create({ minutes: 'five' })).toThrow(/minutes must be integer/);
+    expect(() => errors.NOTE_LOCKED.create({ minutes: 'five' })).toThrow(/minutes must be integer/v);
     const person = { name: 'Ana', email: 'ana@example.test' };
     expect(() => errors.NOTE_LOCKED.create({ minutes: 5, by: person })).toThrow(
       'NOTE_LOCKED was given data its dataSchema does not declare: /by/email must not be present.',
     );
-    expect(() => errors.NOTE_BUSY.create({ minutes: 5, ...person })).toThrow(/name must not be present/);
+    expect(() => errors.NOTE_BUSY.create({ minutes: 5, ...person })).toThrow(/name must not be present/v);
     const list = { status: 409, dataSchema: t.Array(t.String()) };
     expect(() => defineErrors({ NOTE_BUSY: list as never })).toThrow(
       'NOTE_BUSY: dataSchema is an object that admits the fields it declares alone, such as { minutes: t.Integer() }.',

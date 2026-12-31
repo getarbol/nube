@@ -66,7 +66,7 @@ const ORGANIZATION = 'organization';
 /** The relation of an organization with its people, and of a group with its own. */
 const MEMBER = 'member';
 /** An id a store can hold, never the `*` that means everyone. */
-const HELD_ID = /^(?!\*$)[^\s:#\p{Cc}]+$/u;
+const HELD_ID = /^(?!\*$)[^\s:#\p{Cc}]+$/v;
 /**
  * The most characters a store holds of an object, its type among them, and of a user
  * (https://docs.fga.dev/api/service).
@@ -144,7 +144,7 @@ const isOrganization = (name: string): boolean => name.startsWith(`${ORGANIZATIO
 const lineOf = async (ask: AskFga, resource: Resource): Promise<ReadonlySet<string>> => {
   const names = new Set([nameOf(resource)]);
   for (const name of names) {
-    // oxlint-disable-next-line no-await-in-loop -- what one is in is known once it is read.
+    // What one is in is known once it is read.
     const written = isOrganization(name) ? [] : await everyTuple(ask, { object: name });
     for (const { user } of written.filter(isTyped)) {
       names.add(user);
@@ -243,7 +243,6 @@ const forget = async (
  * denied.
  *
  * @example
- *   ```ts
  *   export default definePolicy({
  *     resources: { workspace: ['read'], project: ['read', 'edit'] },
  *     provider: auth0Policy((env) => ({
@@ -253,7 +252,6 @@ const forget = async (
  *       clientSecret: env.FGA_CLIENT_SECRET,
  *     })),
  *   });
- *   ```;
  *
  * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#decide-with-auth0-fga)
  */
@@ -356,7 +354,7 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
       const permission = relation(action.name, resource.type);
       const [listed, written] = await Promise.all([
         peopleOf(ask, { ...resource, relation: permission }),
-        roles.length ? everyTuple(ask, { object: nameOf(resource) }) : [],
+        roles.length > 0 ? everyTuple(ask, { object: nameOf(resource) }) : [],
       ]);
       const given = written.filter((tuple) => roles.includes(tuple.relation));
       return await peopleOfOrganization(ask, principal, { listed, given, relation: permission });
@@ -373,7 +371,7 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
         everyTuple(ask, named),
         areOwn(ask, context.principal, [resource, parent]),
       ]);
-      if (!isParentOwn || (written.length && !isOwn && !(await isNobodys(ask, resource)))) {
+      if (!isParentOwn || (written.length > 0 && !isOwn && !(await isNobodys(ask, resource)))) {
         const other = isParentOwn ? type : parent.type;
         throw new ProjectError(
           `Auth0 FGA holds no such ${other} of this organization: register what a resource is in before it, and make each id with defineId.`,
@@ -444,7 +442,7 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
       const { ask } = storeOf(context);
       const [isOwn] = await areOwn(ask, context.principal, [resource]);
       // Somebody who is no longer of the organization keeps their roles, which are taken all the same.
-      if (isOwn && isHeld(subject, HOLDER_LENGTH[subject.type]) && roles.length) {
+      if (isOwn && isHeld(subject, HOLDER_LENGTH[subject.type]) && roles.length > 0) {
         await writeTuples(ask, { taken: roles.map(roleTuple(subject, resource)) });
       }
     },

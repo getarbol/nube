@@ -82,7 +82,7 @@ const productionOwns = (binding: unknown, service: string): string | undefined =
   if (kind === undefined || INHERITED.has(kind) || reachesOwnExport(binding, service)) {
     return undefined;
   }
-  const { id, name, exportName } = binding as { id?: unknown; name?: unknown; exportName?: unknown };
+  const { id, name, exportName } = binding as { id?: unknown; name?: unknown; exportName?: string };
   if (CREATED.has(kind) && id === undefined && name === undefined) {
     return undefined;
   }
@@ -94,7 +94,7 @@ const productionOwns = (binding: unknown, service: string): string | undefined =
     // entrypoints take whoever calls them.
     return exportName === undefined
       ? undefined
-      : `the shared entrypoint ${String(exportName)}, which no token guards and acts on production`;
+      : `the shared entrypoint ${exportName}, which no token guards and acts on production`;
   }
   if (kind === 'd1' || kind === 'kv' || kind === 'hyperdrive') {
     return `the shared ${kind} store, which holds production's data`;
@@ -160,10 +160,9 @@ const withStoredSecrets = <Stated extends EnvironmentOptions>({
       `${taken} is in env and in secretsStore.secrets of nube.config.ts: keep one of them.`,
     );
   }
-  const stored = secrets.map((secretName) => [
-    secretName,
-    bindings.secretsStoreSecret({ storeId, secretName }),
-  ]);
+  const stored = secrets.map(
+    (secretName) => [secretName, bindings.secretsStoreSecret({ storeId, secretName })] as const,
+  );
   return { ...options, env: { ...env, ...Object.fromEntries(stored) } };
 };
 
@@ -212,7 +211,7 @@ const bindingsApart = (
   ]);
   const env = { ...Object.fromEntries(kept), ...own };
   const faults = [...refused, ...(environment === PREVIEWS ? unnamedStores(env) : [])];
-  if (faults.length) {
+  if (faults.length > 0) {
     throw new TypeError(faults.join('\n'));
   }
   return env as NubeOptions['env'];

@@ -15,8 +15,8 @@ describe('defineResourceId', () => {
 
   it('names the resource, in the characters FHIR takes', () => {
     const id = RequestId.create();
-    expect(id).toMatch(/^service-request-[0-7][0-9a-hjkmnp-tv-z]{25}$/);
-    expect(id).toMatch(/^[A-Za-z0-9\-.]{1,64}$/);
+    expect(id).toMatch(/^service-request-[0-7][0-9a-hjkmnp-tv-z]{25}$/v);
+    expect(id).toMatch(/^[A-Za-z0-9\-.]{1,64}$/v);
     expect(RequestId.fromUuid(RequestId.toUuid(id))).toBe(id);
   });
 
@@ -28,9 +28,10 @@ describe('defineResourceId', () => {
 describe('defineId', () => {
   it('makes ids of its kind in the canonical form', () => {
     const id = NoteId.create();
-    expect(id).toMatch(/^note_[0-7][0-9a-hjkmnp-tv-z]{25}$/);
+    expect(id).toMatch(/^note_[0-7][0-9a-hjkmnp-tv-z]{25}$/v);
     expect(NoteId.is(id)).toBe(true);
-    expect(new RegExp((NoteId.schema as { pattern?: string }).pattern ?? '').test(id)).toBe(true);
+    // eslint-disable-next-line require-unicode-regexp -- the flag that JSON Schema names.
+    expect(new RegExp((NoteId.schema as { pattern?: string }).pattern ?? '', 'u').test(id)).toBe(true);
   });
 
   it('makes ids that are unique and sort in the order they were made', () => {
@@ -42,7 +43,7 @@ describe('defineId', () => {
   it('encodes a UUIDv7 and converts back to the same id', () => {
     const id = NoteId.create();
     const uuid = NoteId.toUuid(id);
-    expect(uuid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(uuid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/v);
     expect(NoteId.fromUuid(uuid)).toBe(id);
   });
 
@@ -76,7 +77,7 @@ describe('defineId', () => {
   });
 
   it('admits a prefix with inner underscores, up to 63 characters', () => {
-    expect(defineId('lab_request').create()).toMatch(/^lab_request_/);
+    expect(defineId('lab_request').create()).toMatch(/^lab_request_/v);
     expect(defineId('a'.repeat(63)).prefix).toHaveLength(63);
   });
 });
@@ -89,7 +90,7 @@ describe('timeOrderedUuid', () => {
     expect(new Set(made).size).toBe(made.length);
     expect(
       made.every((uuid) =>
-        /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(uuid),
+        /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/v.test(uuid),
       ),
     ).toBe(true);
   });

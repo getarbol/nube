@@ -15,7 +15,7 @@ import type { TaskOperations } from '../core/execution/tasks';
 import { mediaType, readJsonResponse } from '../core/http/json';
 import { isInputHeaderName, isPathParameterValue, operationPathParameters } from '../core/http/paths';
 import { matchesScopes } from '../core/identity/scopes';
-import { isRecord } from '../core/internal/checks';
+import { isPlain, isRecord } from '../core/internal/checks';
 import { isRequestId } from '../core/internal/identifiers';
 import { untilAborted } from '../core/internal/wait';
 import { pointerSegments } from '../core/schemas/json-schema';
@@ -41,7 +41,8 @@ export const can = (
   permissions: readonly string[],
   /** The method, such as `api.notes.update`. One that asks for no scope admits everybody signed in. */
   method: ScopedMethod,
-): boolean => !method.permissions.length || matchesScopes(method.permissions, permissions, method.scopeMatch);
+): boolean =>
+  method.permissions.length === 0 || matchesScopes(method.permissions, permissions, method.scopeMatch);
 
 /** A caller can cancel a request before its deadline, including while its response is streaming. */
 export interface CallOptions {
@@ -470,7 +471,7 @@ const withoutFalse =
         if (!paths) {
           return [[field, value]];
         }
-        return paths.length ? [[field, paths]] : [];
+        return paths.length > 0 ? [[field, paths]] : [];
       }),
     );
 
@@ -600,7 +601,7 @@ const fieldText = (field: string, value: unknown): string => {
     return String(value);
   }
   const entries: unknown[] = Array.isArray(value) ? value : [];
-  if (!entries.length || !entries.every((entry) => isScalar(entry) && /^[^,]+$/.test(String(entry)))) {
+  if (entries.length === 0 || !entries.every((entry) => isScalar(entry) && /^[^,]+$/v.test(String(entry)))) {
     throw new TypeError(
       `${field}: a query or header value is text, a finite number, a boolean, or a list of them with no empty text and no comma. Leave the field out to send none.`,
     );
@@ -612,8 +613,7 @@ const fieldText = (field: string, value: unknown): string => {
  * Whether a value is a range, `{ gte: '2026-01-01' }`, and not an object of a class, such as a `Temporal`
  * date.
  */
-const isRange = (value: unknown): value is Record<string, unknown> =>
-  isRecord(value) && Object.getPrototypeOf(value) === Object.prototype;
+const isRange = (value: unknown): value is Record<string, unknown> => isRecord(value) && isPlain(value);
 
 /** Each field with a value, and a range as a field for each bound: `createdAt[gte]`. */
 const sentFields = (fields: [string, unknown][]): [string, unknown][] =>
@@ -718,7 +718,7 @@ const decodeIssue = (issue: unknown): FieldIssue | null => {
     return null;
   }
   const { pointer, detail, code } = issue;
-  if ((pointer !== '' && !pointer.startsWith('/')) || /~(?![01])/.test(pointer)) {
+  if ((pointer !== '' && !pointer.startsWith('/')) || /~(?![01])/v.test(pointer)) {
     return null;
   }
   const path = pointerSegments(pointer);
@@ -767,13 +767,13 @@ export const formIssues = (
   /** The fields the form shows, by the names it gives them: `address.city`. */
   registered: ReadonlySet<string>,
 ) => {
-  const fields: Record<string, string> = Object.create(null);
+  const fields = Object.create(null) as Record<string, string>;
   const summary: string[] = [];
   for (const issue of error.issues) {
     const name = issue.path
-      .map((part, index) => (/^\d+$/.test(part) ? `[${part}]` : (index ? '.' : '') + part))
+      .map((part, index) => (/^\d+$/v.test(part) ? `[${part}]` : (index ? '.' : '') + part))
       .join('');
-    if (name && registered.has(name) && issue.path.every((part) => !/[.[\]]/.test(part))) {
+    if (name && registered.has(name) && issue.path.every((part) => !/[.\[\]]/v.test(part))) {
       fields[name] ??= issue.detail;
     } else if (!summary.includes(issue.detail)) {
       summary.push(issue.detail);
@@ -798,11 +798,16 @@ const tokenBearer = ({ problems }: Contract, options: ClientOptions) => {
     if (held !== refused) {
       return held;
     }
-    renewal ??= options.getAccessToken({ forceRefresh: true }).finally(() => {
-      renewal = undefined;
-    });
-    const token = await renewal;
-    return token === refused ? null : token;
+    renewal ??= options.getAccessToken({ forceRefresh: true });
+    const asked = renewal;
+    try {
+      const token = await asked;
+      return token === refused ? null : token;
+    } finally {
+      if (renewal === asked) {
+        renewal = undefined;
+      }
+    }
   };
   return async <T>(send: (token: string) => Promise<T>, signal: AbortSignal): Promise<T> => {
     const token = await untilAborted(options.getAccessToken({ forceRefresh: false }), signal);
@@ -844,7 +849,7 @@ const operation = (group: string, description: Description, { contract, options,
   }
   const asked = withoutFalse(inputFields(description.input));
   const base = new URL(contract.base, origin);
-  const prefix = base.pathname.replace(/\/$/u, '');
+  const prefix = base.pathname.replace(/\/$/v, '');
   const serviceUrl = (path: string) => new URL(`${prefix}${path}`, base.origin);
   const transport = options.fetch ?? fetch;
   /** Sends one request after the hooks: they add headers, never the bearer, method, body or deadline. */

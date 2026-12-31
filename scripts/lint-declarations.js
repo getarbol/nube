@@ -5,7 +5,7 @@
  */
 
 /** Types whose fields another one describes: a TypeBox schema has a `description`, and a failure its catalog. */
-const DESCRIBED_ELSEWHERE = /^(?:T[A-Z]\w*|Type|Failure|ReturnType)\b/;
+const DESCRIBED_ELSEWHERE = /^(?:T[A-Z]\w*|Type|Failure|ReturnType)\b/v;
 
 /** The doc comment just before a node, if it has one. */
 const docOf = (context, node) => {
@@ -15,7 +15,7 @@ const docOf = (context, node) => {
 
 /** The statements that name what a module holds. */
 const DECLARATION =
-  /^(?:TSInterfaceDeclaration|TSTypeAliasDeclaration|ClassDeclaration|TSDeclareFunction|VariableDeclaration)$/;
+  /^(?:TSInterfaceDeclaration|TSTypeAliasDeclaration|ClassDeclaration|TSDeclareFunction|VariableDeclaration)$/v;
 
 /**
  * The declaration that states a field, or undefined when nobody wrote it there: TypeScript infers the type of
@@ -32,7 +32,7 @@ const declarationOf = (context, node) => {
     (parent) =>
       parent.type === 'TSConditionalType' ||
       (parent.type === 'VariableDeclarator' && !isParameter) ||
-      (/^TS(?:TypeReference|InterfaceHeritage)$/.test(parent.type) &&
+      (/^TS(?:TypeReference|InterfaceHeritage)$/v.test(parent.type) &&
         DESCRIBED_ELSEWHERE.test(context.sourceCode.getText(parent))),
   );
   if (isUnwritten) {
@@ -50,7 +50,7 @@ const isPlain = ({ accessibility, computed, key, typeAnnotation }) =>
   computed ||
   key?.type === 'PrivateIdentifier' ||
   String(key?.value ?? '').startsWith('~') ||
-  /^TS(?:NeverKeyword|NullKeyword|LiteralType)$/.test(typeAnnotation?.typeAnnotation?.type);
+  /^TS(?:NeverKeyword|NullKeyword|LiteralType)$/v.test(typeAnnotation?.typeAnnotation?.type);
 
 const documentedMembers = {
   meta: {
@@ -64,7 +64,7 @@ const documentedMembers = {
       }
       const declaration = declarationOf(context, node);
       // The page `@see` names describes the fields of a standard, such as the keywords of JSON Schema.
-      if (declaration && !/@see https:/.test(docOf(context, declaration) ?? '')) {
+      if (declaration && !/@see https:/v.test(docOf(context, declaration) ?? '')) {
         const name = node.key?.name ?? node.key?.value ?? 'this field';
         context.report({ node: node.key ?? node, messageId: 'missing', data: { name } });
       }
@@ -78,4 +78,6 @@ const documentedMembers = {
   },
 };
 
-export default { meta: { name: 'repository' }, rules: { 'documented-members': documentedMembers } };
+const plugin = { meta: { name: 'repository' }, rules: { 'documented-members': documentedMembers } };
+
+export default plugin;

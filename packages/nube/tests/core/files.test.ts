@@ -38,7 +38,7 @@ const bucketOf = (stored: Record<string, { type: string; text: string; caching?:
         return await Promise.resolve(null);
       }
       const size = file.text.length;
-      const [asked, from = '', to = ''] = /^bytes=(\d*)-(\d*)$/.exec(range.get('range') ?? '') ?? [];
+      const [asked, from = '', to = ''] = /^bytes=(\d*)-(\d*)$/v.exec(range.get('range') ?? '') ?? [];
       const offset = from ? Number(from) : Math.max(size - Number(to || size), 0);
       const end = from && to ? Math.min(Number(to) + 1, size) : size;
       if (asked && offset >= end) {

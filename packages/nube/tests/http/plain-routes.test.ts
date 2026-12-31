@@ -12,7 +12,7 @@ import { signStandardWebhook, webhook } from '../../src/webhook';
 vi.mock('cloudflare:workers', () => import('../../src/config/cloudflare-workers'));
 
 const ORIGIN = 'https://clinic.example.test';
-const SECRET = `whsec_${btoa('a secret of the laboratory')}`;
+const SECRET = `whsec_${new TextEncoder().encode('a secret of the laboratory').toBase64()}`;
 
 const app = nube({
   name: 'clinic',
@@ -97,7 +97,9 @@ describe('a route outside a version', () => {
   it('verifies a webhook with the secret of the account its path names', async () => {
     const receive = webhook<unknown>({
       secret: (_env, { params }) =>
-        params.account === 'a1' ? SECRET : `whsec_${btoa('another secret here')}`,
+        params.account === 'a1'
+          ? SECRET
+          : `whsec_${new TextEncoder().encode('another secret here').toBase64()}`,
       handle: (_delivery, _env, { params }) => new Response(params.account),
     });
     const routes = { '/webhooks/{account}': { POST: receive } };

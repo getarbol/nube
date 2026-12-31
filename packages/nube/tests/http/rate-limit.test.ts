@@ -132,7 +132,7 @@ describe('rateLimit', () => {
     expect(response.status).toBe(429);
     expect(response.headers.get('content-type')).toBe('application/problem+json');
     expect(response.headers.get('retry-after')).toBe('60');
-    expect(response.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(response.headers.get('x-request-id')).toMatch(/^[0-9a-f\-]{36}$/v);
     expect(((await response.json()) as { code: string }).code).toBe('RATE_LIMITED');
     expect(runs).not.toHaveBeenCalled();
   });
@@ -153,7 +153,7 @@ describe('rateLimit', () => {
     }
     const [ana, again, ben, elsewhere] = keys;
     for (const key of keys) {
-      expect(key).toMatch(/^[0-9a-f]{64}$/);
+      expect(key).toMatch(/^[0-9a-f]{64}$/v);
       for (const id of ['user_ana', 'user_ben', 'org_acme', 'org_globex']) {
         expect(key).not.toContain(id);
       }
@@ -274,7 +274,6 @@ describe('rateLimit', () => {
     // The caller's own limit has another key than its address, and this limiter counts both together.
     expect(await from(address, 'sk_known_ana')).toBe(200);
     for (const key of ['sk_invented_1', 'sk_invented_2', 'sk_invented_3']) {
-      // oxlint-disable-next-line no-await-in-loop -- one after another, as one address presents them.
       expect(await from(address, key)).toBe(401);
     }
     expect(await from(address, 'sk_known_ana')).toBe(200);
@@ -313,7 +312,6 @@ describe('rateLimit', () => {
   it('never counts nor makes wait the address that Workers of other zones share', async () => {
     const { deltas, from } = keyed(1);
     for (const key of ['sk_invented_1', 'sk_invented_2', 'sk_invented_3']) {
-      // oxlint-disable-next-line no-await-in-loop -- one after another, as a gateway forwards them.
       expect(await from('2a06:98c0:3600::103', key)).toBe(401);
     }
     expect(deltas).toEqual([]);

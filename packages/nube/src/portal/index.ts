@@ -92,7 +92,7 @@ export interface PortalSession {
 
 /** A page's text in the charset its headers name. A name no decoder knows reads as UTF-8. */
 const textOf = (bytes: Uint8Array, contentType: string | null): string => {
-  const charset = /charset=["']?([^"';\s]+)/i.exec(contentType ?? '')?.[1];
+  const charset = /charset=["']?([^"';\s]+)/iv.exec(contentType ?? '')?.[1];
   try {
     return new TextDecoder(charset).decode(bytes);
   } catch {

@@ -64,7 +64,7 @@ const isListed = (filter: string | undefined, held: string | null): boolean =>
 /** Refuses an id that WorkOS would not write, of a caller whom `workosAuth` never admits. */
 const refuseForeignId = (kind: 'user' | 'org', id: string): void => {
   refuse(
-    !new RegExp(`^${kind}_[A-Za-z0-9]+$`).test(id),
+    !new RegExp(`^${kind}_[A-Za-z0-9]+$`, 'v').test(id),
     `createTestWorkos: ${id} is no id of WorkOS, which writes ${kind}_ and then letters or digits, such as ${kind}_TEST.`,
   );
 };

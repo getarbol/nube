@@ -33,7 +33,7 @@ export interface ClerkSessionOptions extends Omit<SessionOptions, 'provider'> {
 const loadClerk = async (publishableKey: string): Promise<HeadlessBrowserClerk> => {
   await loadClerkJSScript({ publishableKey, scriptLoadTimeout: TIMEOUT_MS });
   // Where Clerk's script leaves the SDK, made for this key.
-  const { Clerk: clerk } = window as Window & { Clerk?: HeadlessBrowserClerk };
+  const { Clerk: clerk } = globalThis as typeof globalThis & { Clerk?: HeadlessBrowserClerk };
   if (!clerk) {
     throw new TypeError('Clerk answered no SDK.');
   }

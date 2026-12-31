@@ -41,7 +41,7 @@ const failure = (reason: WebhookSignatureFailureReason): Result<never, WebhookSi
 /** The secret given, refusing an absent or empty one: the deployment's mistake, not the sender's. */
 const requireSecret = (secret: string | null | undefined): string => {
   // The key is what follows the optional prefix: `whsec_` alone is as empty as no secret.
-  if (typeof secret !== 'string' || !secret.replace(/^whsec_/, '')) {
+  if (typeof secret !== 'string' || !secret.replace(/^whsec_/v, '')) {
     throw new ProjectError('A webhook secret is required; check the binding that holds it.');
   }
   return secret;
@@ -80,7 +80,7 @@ export const verifyStandardWebhook = async (options: {
    * signature.
    */
   secret: string;
-  // oxlint-disable-next-line require-await -- a missing secret rejects, as every other failure to verify does.
+  // eslint-disable-next-line require-await -- a missing secret rejects, as every other failure to verify does.
 }): Promise<Result<{ id: string; timestamp: number }, WebhookSignatureFailure>> => {
   const secret = requireSecret(options.secret);
   /** A Standard Webhooks header, or its `svix-` spelling. */
@@ -92,7 +92,7 @@ export const verifyStandardWebhook = async (options: {
   if (!(id && timestamp && signature)) {
     return failure('missing');
   }
-  if (!/^\d{1,12}$/.test(timestamp) || id.length > 256 || /[\s.]/.test(id)) {
+  if (!/^\d{1,12}$/v.test(timestamp) || id.length > 256 || /[\s.]/v.test(id)) {
     return failure('malformed');
   }
   const signatures = signature.split(' ');
@@ -119,7 +119,7 @@ export const signStandardWebhook = (options: {
   /** The secret the receiver was given, `whsec_…`. */
   secret: string;
 }): Record<'webhook-id' | 'webhook-signature' | 'webhook-timestamp', string> => {
-  // `standardwebhooks` takes a `Date`.
+  // eslint-disable-next-line nube/no-legacy-api -- `standardwebhooks` takes a `Date`.
   const timestamp = new Date(options.now?.() ?? nowMs());
   const seconds = String(Math.floor(timestamp.getTime() / 1000));
   const signature = new Webhook(requireSecret(options.secret)).sign(options.id, timestamp, options.payload);

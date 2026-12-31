@@ -15,7 +15,7 @@ const LAST_DAYS = '(?:(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)';
 const DIVISIBLE_BY_FOUR = '(?:0[48]|[2468][048]|[13579][26])';
 const LEAP_YEAR = `(?:[0-9]{2}${DIVISIBLE_BY_FOUR}|${DIVISIBLE_BY_FOUR}00)`;
 const DAY = `(?:${YEAR}-(?:${MONTH}-${FIRST_28}|${LAST_DAYS})|${LEAP_YEAR}-02-29)`;
-const TIME = '(?:[01][0-9]|2[0-3]):[0-5][0-9]:(?:[0-5][0-9]|60)(?:\\.[0-9]+)?';
+const TIME = String.raw`(?:[01][0-9]|2[0-3]):[0-5][0-9]:(?:[0-5][0-9]|60)(?:\.[0-9]+)?`;
 const OFFSET = '(?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))';
 
 /** The largest number a FHIR `integer` holds. */

@@ -46,13 +46,13 @@ describe('a rule nothing keeps', () => {
 
   it('refuses a format nothing checks, and lists those that something does', () => {
     expect(checkField(t.String({ format: 'emial' }))).toThrow(
-      /input\.field: no format is called "emial", so any value passes\. Write date-time, date, .*uuid, password, .*, or a rule of yours with t\.Refine\.$/,
+      /input\.field: no format is called "emial", so any value passes\. Write date-time, date, .*uuid, password, .*, or a rule of yours with t\.Refine\.$/v,
     );
   });
 
   it('refuses a pattern no call could compile, and a mark that hides nothing', () => {
     expect(checkField(t.String({ pattern: '[' }))).toThrow(
-      /input\.field: its pattern does not compile: Invalid /,
+      /input\.field: its pattern does not compile: Invalid /v,
     );
     expect(checkField(t.String({ secret: 'yes' }))).toThrow('input.field: secret takes true, or nothing.');
   });
@@ -108,7 +108,7 @@ describe('a rule nothing keeps', () => {
   it('names every field at once, one on each line', () => {
     const input = t.Object({ tags: t.Array(t.String({ max: 3 })), done: t.Boolean({ min: 1 }) });
     expect(() => refuseWrongRules(OPERATION, { input })).toThrow(
-      /^Operation "createNote": input\.tags\[\]: max is .*\.\nOperation "createNote": input\.done: min is .*\.$/,
+      /^Operation "createNote": input\.tags\[\]: max is .*\.\nOperation "createNote": input\.done: min is .*\.$/v,
     );
   });
 
@@ -204,6 +204,7 @@ describe('a default', () => {
     ['a value of no choice', withDefault(Status, 'opened'), 'must be one of "open", "done"'],
     [
       'a Date for its text',
+      // eslint-disable-next-line nube/no-legacy-api -- the mistake this case is about.
       t.String({ format: 'date-time', default: new Date(0) as never }),
       'must be string',
     ],
