@@ -42,7 +42,8 @@ const isKnown = (name: string, value: unknown): boolean => {
     ['id', 'url', 'extension'].includes(name) ||
     (primitive
       ? isOf(primitive, value)
-      : isObject(value) && (VALUES.has(name) || PRIMITIVE_VALUES[name.slice(1)] !== undefined))
+      : isObject(value) &&
+        (VALUES.has(name) || (name.startsWith('_') && Object.hasOwn(PRIMITIVE_VALUES, name.slice(1)))))
   );
 };
 

@@ -7,19 +7,39 @@ import { named } from './named';
 /** How an instant is written: its offset is required. */
 const INSTANT = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$';
 
+/**
+ * Whether an instant is still in the years 0000 to 9999 once in UTC, the only ones RFC 3339 writes. In Bogotá,
+ * `9999-12-31T23:59:59-05:00` is not: `Temporal` writes it as `+010000-01-01T04:59:59Z`, which no `Timestamp` admits.
+ * A text that is no instant is for the pattern and the format to refuse.
+ */
+const staysInYears = (text: string): boolean => {
+  if (!/^(?:0000-01-01|9999-12-31)T/u.test(text)) {
+    return true;
+  }
+  try {
+    return /^\d{4}-/u.test(Temporal.Instant.from(text).toString());
+  } catch {
+    return true;
+  }
+};
+
 /** An instant: RFC 3339 text in JSON, a `Temporal.Instant` in code. Named `Timestamp`. */
 export const Timestamp = named(
-  Type.Codec(
-    Type.String({
-      $id: 'Timestamp',
-      format: 'date-time',
-      pattern: INSTANT,
-      description: 'An instant in RFC 3339 format.',
-      examples: ['2026-01-31T15:04:05Z'],
-    })
+  Type.Refine(
+    Type.Codec(
+      Type.String({
+        $id: 'Timestamp',
+        format: 'date-time',
+        pattern: INSTANT,
+        description: 'An instant in RFC 3339 format.',
+        examples: ['2026-01-31T15:04:05Z'],
+      })
+    )
+      .Decode((text) => Temporal.Instant.from(text))
+      .Encode((instant) => instant.toString()),
+    (text) => staysInYears(String(text)),
+    () => 'must be between the years 0000 and 9999 in UTC'
   )
-    .Decode((text) => Temporal.Instant.from(text))
-    .Encode((instant) => instant.toString())
 );
 /** An instant in code: a `Temporal.Instant`. */
 export type Timestamp = StaticDecode<typeof Timestamp>;
@@ -46,7 +66,7 @@ const readMoment = (text: string): Day | Timestamp | null => {
     if (/^\d{4}-\d{2}-\d{2}$/u.test(text)) {
       return Temporal.PlainDate.from(text);
     }
-    return new RegExp(INSTANT, 'u').test(text) ? Temporal.Instant.from(text) : null;
+    return new RegExp(INSTANT, 'u').test(text) && staysInYears(text) ? Temporal.Instant.from(text) : null;
   } catch {
     return null;
   }

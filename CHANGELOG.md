@@ -13,6 +13,19 @@ Existing Vite+ projects can continue to use the published format and lint preset
 - Generated apps run `cf dev` and `cf build` with the Worker and bindings from `nube.config.ts`.
   Existing apps can add the same [Cloudflare configuration](docs/reference/configuration.md) to use the CLI.
 
+### Contract
+
+- A `Timestamp` or a `Moment` that leaves the years 0000 to 9999 once in UTC is refused with a 400. In Bogotá, `9999-12-31T23:59:59-05:00` was admitted, and the answer that carried it was a 500. For «no
+  end», leave the field out or write the instant in UTC, `9999-12-31T23:59:59Z`.
+- `readSchema` and `checkSchema` refuse a list where a map whose keys have a pattern belongs, and name the field. They threw a `TypeError`, so the answer of a service in PHP, which writes an empty map as
+  `[]`, was a 500 and not `UPSTREAM_UNAVAILABLE`.
+
+### FHIR
+
+- FHIR R4 checks reject impossible calendar dates and misspelled primitive companions in extensions.
+  `readResource` keeps a source's reason for an absent required primitive, including a withheld value,
+  and preserves the positions in companion arrays such as `_given`.
+
 ## 4.2.0 - 2026-12-27
 
 It can refuse a build, though it is a minor: 4.0.0 came out the same day, and only the build of a Preview is refused, never one of production. What each service of an

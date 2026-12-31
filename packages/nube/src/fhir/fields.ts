@@ -5,9 +5,16 @@ import { Memory } from 'typebox/system';
 
 import { named } from '../core/schemas/named';
 
-const DATE = '(?:[0-9](?:[0-9](?:[0-9][1-9]|[1-9]0)|[1-9]00)|[1-9]000)';
+const YEAR = '(?:[0-9](?:[0-9](?:[0-9][1-9]|[1-9]0)|[1-9]00)|[1-9]000)';
 const MONTH = '(?:0[1-9]|1[0-2])';
-const DAY = '(?:0[1-9]|[1-2][0-9]|3[0-1])';
+// FHIR R4 datatypes, date and dateTime. A year or a month may stand alone. A full date must exist.
+// Keep the calendar in the pattern so OpenAPI, resource fields and Extension.valueDate agree.
+const SHORT_DATE = `${YEAR}(?:-${MONTH})?`;
+const FIRST_28 = '(?:0[1-9]|1[0-9]|2[0-8])';
+const LAST_DAYS = '(?:(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)';
+const DIVISIBLE_BY_FOUR = '(?:0[48]|[2468][048]|[13579][26])';
+const LEAP_YEAR = `(?:[0-9]{2}${DIVISIBLE_BY_FOUR}|${DIVISIBLE_BY_FOUR}00)`;
+const DAY = `(?:${YEAR}-(?:${MONTH}-${FIRST_28}|${LAST_DAYS})|${LEAP_YEAR}-02-29)`;
 const TIME = '(?:[01][0-9]|2[0-3]):[0-5][0-9]:(?:[0-5][0-9]|60)(?:\\.[0-9]+)?';
 const OFFSET = '(?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))';
 
@@ -42,7 +49,7 @@ export const base64Binary = Type.String({ pattern: '^[0-9A-Za-z+/=\\s]+$' });
 export const date = named(
   Type.String({
     $id: 'FhirDate',
-    pattern: `^${DATE}(?:-${MONTH}(?:-${DAY})?)?$`,
+    pattern: `^(?:${SHORT_DATE}|${DAY})$`,
     description: 'A day, or as much of it as is known: 1985, 1985-03 or 1985-03-21.',
   })
 );
@@ -50,7 +57,7 @@ export const date = named(
 export const dateTime = named(
   Type.String({
     $id: 'FhirDateTime',
-    pattern: `^${DATE}(?:-${MONTH}(?:-${DAY}(?:T${TIME}${OFFSET})?)?)?$`,
+    pattern: `^(?:${SHORT_DATE}|${DAY}(?:T${TIME}${OFFSET})?)$`,
     description:
       'A day, or as much of it as is known, or a moment: 2026-12, 2026-12-20 or 2026-12-20T10:00:00-05:00.',
   })
@@ -59,7 +66,7 @@ export const dateTime = named(
 export const instant = named(
   Type.String({
     $id: 'FhirInstant',
-    pattern: `^${DATE}-${MONTH}-${DAY}T${TIME}${OFFSET}$`,
+    pattern: `^${DAY}T${TIME}${OFFSET}$`,
     description: 'A moment, with its time zone: 2026-12-20T10:00:00-05:00.',
   })
 );

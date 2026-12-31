@@ -43,6 +43,18 @@ describe('schemas read', () => {
     ]);
   });
 
+  it('refuses a list where a map belongs, as PHP writes an empty one, and says where', () => {
+    const Stock = t.Object({ units: t.Record(t.String({ pattern: '^sku_' }), t.Integer()) });
+    expect(readSchema(Stock, { units: { sku_1: 3, other: 2 }, note: 'x' })).toStrictEqual({
+      units: { sku_1: 3 },
+    });
+    for (const units of [[], [1]]) {
+      expect(checkSchema(Stock, { units }).error?.issues).toMatchObject([
+        { message: 'must be object', path: ['units'] },
+      ]);
+    }
+  });
+
   it('fills a default, which the wire form leaves optional', () => {
     const Query = t.Object({ limit: withDefault(t.Integer(), 10), q: t.String() });
     expect(readSchema(Query, { q: 'x' })).toStrictEqual({ limit: 10, q: 'x' });

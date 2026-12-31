@@ -31,6 +31,44 @@ describe('the facts of a source as a resource', () => {
     expect(readResource(Patient, patient, FROM)).toStrictEqual(patient);
   });
 
+  it('keeps a repeated primitive extension beside the right given name', () => {
+    const given = ['Ana', 'Maria'];
+    const name = {
+      given,
+      _given: [null, { extension: [{ url: 'https://example.test/source', valueString: 'A' }] }],
+    };
+    const record = readResource(Patient, { name: [name, { given, _given: [null, null] }] }, FROM);
+    expect(record.name).toStrictEqual<unknown>([name, { given }]);
+    expect(Value.Check(Patient, record)).toBe(true);
+  });
+
+  it('keeps a missing given name distinct from the one that follows it', () => {
+    const name = { given: [null, 'Maria'], _given: [ABSENT, null] };
+    const extraBlanks = { given: [null, null, 'Maria'], _given: [null, ABSENT, null] };
+    const record = readResource(Patient, { name: [name, extraBlanks] }, FROM);
+    expect(record.name).toStrictEqual<unknown>([name, name]);
+    expect(Value.Check(Patient, record)).toBe(true);
+    for (const broken of [
+      { given: [null, 'Maria'] },
+      { given: [null, 'Maria'], _given: [null, ABSENT] },
+      { given: ['Maria'], _given: [null] },
+      { given: [null], _given: [ABSENT] },
+      { given: ['Maria'], _given: [ABSENT, null] },
+    ]) {
+      expect(Value.Check(Patient, { resourceType: 'Patient', name: [broken] })).toBe(false);
+    }
+  });
+
+  it('keeps the reason given for a missing required primitive', () => {
+    const reason = {
+      extension: [{ url: 'http://hl7.org/fhir/StructureDefinition/data-absent-reason', valueCode: 'masked' }],
+    };
+    const facts = { _status: reason, code: { text: 'Weight' } };
+    const partial = readResource(Observation, facts, FROM);
+    expect(partial).toStrictEqual({ resourceType: 'Observation', ...facts });
+    expect(Value.Check(Observation, partial)).toBe(false);
+  });
+
   it('writes a shorter shape whole', () => {
     const observation = readResource(
       Observation,

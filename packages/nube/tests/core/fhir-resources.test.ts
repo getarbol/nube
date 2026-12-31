@@ -103,6 +103,22 @@ describe('a resource', () => {
     expect(issuesOf(schema, written).join('\n')).toMatch(issue);
   });
 
+  it.each(['1900-02-29', '2025-02-29', '2026-04-31', '0000-02-29'])(
+    'refuses the nonexistent day %s',
+    (day) => {
+      expect(Value.Check(Patient, { ...patient, birthDate: day })).toBe(false);
+      expect(Value.Check(Condition, { ...condition, onsetDateTime: `${day}T12:00:00Z` })).toBe(false);
+      expect(Value.Check(Patient, { ...patient, meta: { lastUpdated: `${day}T00:00:00+05:00` } })).toBe(
+        false
+      );
+    }
+  );
+
+  it.each(['0004-02-29', '2000-02-29', '2024-02-29', '2026-04-30', '2026-12-31'])('takes %s', (day) => {
+    expect(Value.Check(Patient, { ...patient, birthDate: day })).toBe(true);
+    expect(Value.Check(Condition, { ...condition, onsetDateTime: `${day}T12:00:00Z` })).toBe(true);
+  });
+
   it('has no field but those of FHIR, and those `checkSchema` reads leave out', () => {
     const written = { ...patient, documento: '1' };
     expect(Value.Check(Patient, written)).toBe(false);
@@ -179,6 +195,8 @@ describe('an extension', () => {
     ['two values', { url, valueString: 'a', valueCode: 'a' }],
     ['a value and extensions', { url, valueString: 'a', extension: [{ url, valueString: 'b' }] }],
     ['a value of another type', { url, valueDate: 'ayer' }],
+    ['an impossible day', { url, valueDate: '2025-02-29' }],
+    ['a misspelled primitive companion', { url, xvalueString: { id: 'one' } }],
     ['a value of no type', { url, valor: 'a' }],
     ['extensions that hold nothing', { url, extension: [{ url }] }],
   ])('refuses %s', (_, extension) => {

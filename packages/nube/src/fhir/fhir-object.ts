@@ -4,6 +4,7 @@
  */
 import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
+import { Memory } from 'typebox/system';
 
 import { named } from '../core/schemas/named';
 
@@ -49,9 +50,35 @@ const besides = (fields: Record<string, TSchema>, element: TSchema): Record<stri
   return Object.fromEntries(
     Object.entries(fields).flatMap(([name, schema]): [string, TSchema][] => {
       const { items } = schema as { items?: TSchema };
-      return isPrimitive(items ?? schema) ? [[`_${name}`, items ? ofEach : element]] : [];
+      if (!isPrimitive(items ?? schema)) {
+        return [];
+      }
+      if (!items) {
+        return [[`_${name}`, element]];
+      }
+      // R4 JSON permits a placeholder on either side of a repeated primitive.
+      const list = Memory.Update(schema, {}, { items: Type.Union([items, Type.Null()]) }) as TSchema;
+      return [
+        [name, list],
+        [`_${name}`, ofEach],
+      ];
     })
   );
+};
+
+/** A null holds a place for the other list. An all-null list must be left out. */
+const positionsMatch = (list: unknown, other: unknown) =>
+  !Array.isArray(list) ||
+  (list.some((part) => part !== null) &&
+    list.every(
+      (part, index) =>
+        part !== null || (Array.isArray(other) && other[index] !== undefined && other[index] !== null)
+    ));
+
+const aligned = (written: Record<string, unknown>, name: string): boolean => {
+  const facts = written[name];
+  const details = written[`_${name}`];
+  return positionsMatch(facts, details) && positionsMatch(details, facts);
 };
 
 /** How many fields of a choice a value has. A primitive that has only extensions counts. */
@@ -92,6 +119,9 @@ export const fhirObject = <T>(
   const required = new Set(rules.required);
   const own = fields();
   const all = { ...common?.(), ...own, ...(element ? besides(own, element) : {}) };
+  const repeated = Object.entries(own)
+    .filter(([field, held]) => 'items' in held && Object.hasOwn(all, `_${field}`))
+    .map(([field]) => field);
   const schema = Type.Object(
     Object.fromEntries(
       Object.entries(all).map(([field, held]) => [field, required.has(field) ? held : Type.Optional(held)])
@@ -111,6 +141,14 @@ export const fhirObject = <T>(
           () =>
             [...choiceMessage(requiredChoices, 'one'), ...choiceMessage(choices, 'at most one')].join('; ')
         );
-  choicesOf.set(ruled, [...atMostOne, ...exactlyOne]);
-  return named(ruled) as unknown as FhirSchema<T>;
+  const checked =
+    repeated.length === 0
+      ? ruled
+      : Type.Refine(
+          ruled,
+          (written) => repeated.every((field) => aligned(written, field)),
+          () => 'a null in a repeated primitive needs an element in the same position in its companion list'
+        );
+  choicesOf.set(checked, [...atMostOne, ...exactlyOne]);
+  return named(checked) as unknown as FhirSchema<T>;
 };
