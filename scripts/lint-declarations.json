@@ -1,6 +1,0 @@
-{
-  "plugins": [],
-  "categories": { "correctness": "off" },
-  "jsPlugins": ["./lint-declarations.js"],
-  "overrides": [{ "files": ["**/*.d.ts"], "rules": { "repository/documented-members": "error" } }]
-}

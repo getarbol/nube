@@ -81,12 +81,12 @@ export const readJsonResponse = async (
  */
 export const readRetryAfter = (header: string | null, nowMs: number, maximum = 3600): number | undefined => {
   if (!header || !Number.isFinite(nowMs) || !Number.isSafeInteger(maximum) || maximum < 0) {
-    return;
+    return undefined;
   }
   // `Date.parse` reads the date of HTTP, `Sun, 27 Dec 2026 10:00:00 GMT`, and `Temporal` does not.
   const seconds = /^\d+$/.test(header.trim()) ? Number(header.trim()) : (Date.parse(header) - nowMs) / 1000;
   if (!Number.isFinite(seconds)) {
-    return;
+    return undefined;
   }
   return Math.min(maximum, Math.max(0, Math.ceil(seconds)));
 };

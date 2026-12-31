@@ -43,7 +43,7 @@ const consumer = async (kind: 'bun' | 'vite-plus'): Promise<typeof defineConfig>
   const installed = join(modules, '@arbol-ai/nube');
   const source = join(import.meta.dirname, '../..');
   mkdirSync(installed, { recursive: true });
-  for (const path of ['package.json', 'dist', 'config', 'templates/project/bun-lint.json.template']) {
+  for (const path of ['package.json', 'dist', 'config']) {
     cpSync(join(source, path), join(installed, path), { recursive: true });
   }
   const peers = ['oxfmt', 'oxlint', 'ultracite'];

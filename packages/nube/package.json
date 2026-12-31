@@ -194,10 +194,6 @@
       "types": "./config/bun-test.d.ts",
       "import": "./config/bun-test.js"
     },
-    "./bun-lint": {
-      "types": "./config/bun-lint.d.ts",
-      "import": "./config/bun-lint.js"
-    },
     "./lint-plugin": {
       "types": "./config/lint-plugin.d.ts",
       "import": "./config/lint-plugin.js"

@@ -4,9 +4,8 @@ New projects use Bun 1.5 or later and the Nube presets. Run `bun run check` for 
 `bun fmt --check` and `bun lint`. Run `bun run fix` to apply lint fixes and format the source.
 `bun run verify` also checks the types, runs the tests and builds the Worker and browser.
 
-The starter's `bunfig.toml` contains the formatting policy, the lint plugin families and the test preload.
-Its `bunfig.toml` selects `bun-lint.json`, the project's portable rule configuration. Bun runs the Nube rules
-and JSDoc checks with the project's installed JavaScript plugins. TypeScript checks types separately.
+The project's `bunfig.toml` is the only configuration: `[fmt]` for the format and `[lint]` for the rules. Bun runs its own
+rules natively and loads one plugin, `@arbol-ai/nube/lint-plugin`, with what only Nube can check. TypeScript checks types separately.
 The Vite+ pre-commit dispatcher runs `bun lint --fix` and `bun fmt` on staged files.
 Projects that configure Nube by hand receive the same staged commands. With the legacy preset peers installed,
 `defineConfig` keeps the Vite+ staged command unless the project sets its own. Use `vp hooks status` to inspect the dispatcher.
@@ -67,47 +66,44 @@ as `utils.ts`. It leaves alone a field another API names, as in `const { data } 
 `{ object: 'note' }`, a pair such as `[key, value]`, and a parameter typed `unknown` or `T`, of which nothing more
 is known.
 
-## The rest of the lint preset
+## The rest of the rules
 
-The preset is Ultracite's core rules with these changes, described below:
+`[lint.categories]` turns on four of Bun's groups, `correctness`, `suspicious`, `pedantic` and `perf`, as errors. `[lint.rules]`
+adds a few by name and turns off what those groups ask and Nube code does not. `flavor = "eslint"` asks for Bun's own rules: a
+project with `vite-plus` in its `package.json` gets the defaults of oxlint without it. `typeAware = false` leaves out the rules that
+read types, and Bun says how many on each run.
 
-- **Definitions keep their order.** `sort-keys` is off: a contract reads in its own order, its input before
-  its output.
-- **Modules read top-down.** `no-use-before-define`, `no-redeclare` and `import/no-named-as-default` are off, for a
-  function defined below the one that calls it and for a value and a type of one name, as `List` is both a schema
-  function and its type, with `unicorn/prefer-export-from`, `unicorn/prefer-ternary` and
-  `unicorn/no-useless-undefined`.
-- **Workers keep their shapes.** `class-methods-use-this` is off for entrypoints and Durable Objects, whose
-  methods need not use `this`; `typescript/consistent-type-definitions`, `typescript/no-empty-interface`
-  and `typescript/no-empty-object-type` are off for `Env` and the interfaces of Worker entrypoints.
-- **Protocol code works with bytes.** `require-unicode-regexp`, `prefer-named-capture-group`,
-  `unicorn/prefer-code-point` and `no-bitwise` are off.
-- **Some loops are sequential on purpose.** `no-await-in-loop` is off, for paginating a provider or retrying one
-  step at a time.
-- **Cleanup stays best effort.** `promise/prefer-await-to-then` and `no-empty-function` are off, so cancelling
-  a body never masks the original failure; `unicorn/import-style` and
-  `unicorn/no-object-as-default-parameter` are off as well, and fetch handlers may be `async`
-  (`oxc/no-async-endpoint-handlers`).
-- **Route files keep their names.** `unicorn/filename-case` asks for kebab-case, except for a file named by
-  its parameter, such as `routes/v1/notes/$noteId.get.ts` or `app/routes/notes/[noteId].tsx`, with or
-  without a `.dev` or `.prod` suffix.
+- **Modules read top-down.** `no-redeclare` and `import/no-named-as-default` are off, for a value and a type of one name, as
+  `List` is both a schema function and its type.
+- **Some loops are sequential on purpose.** `no-await-in-loop` is off, for paginating a provider or retrying one step at a time.
+- **Protocol code works with bytes.** `require-unicode-regexp` and `unicorn/prefer-code-point` are off.
+- **Fetch handlers may be `async`.** `oxc/no-async-endpoint-handlers` is off: it is about Express.
+- **A size is not a fault.** `max-lines`, `max-lines-per-function` and `import/max-dependencies` are off: the cognitive
+  measure says when a function is hard to follow.
+- **Route files keep their names.** `unicorn/filename-case` asks for kebab-case, except for a file named by its parameter,
+  such as `routes/v1/notes/$noteId.get.ts` or `app/routes/notes/[noteId].tsx`, with or without a `.dev` or `.prod` suffix.
 
-Lint leaves out what the project does not write: Ultracite's ignored files (dependencies, builds, coverage,
-lockfiles, generated code such as `routeTree.gen.ts`) and `.cloudflare`, `.nube`, `.wrangler`, `.private`,
-`.agents`, `.claude`, `.codex`, and what a web app's tools generate: `.tanstack` and `paraglide` folders.
+Bun leaves out `node_modules` and what `.gitignore` names, such as `dist`, `.nube` and `.wrangler`. `ignorePatterns` adds what is
+committed and nobody writes by hand: `.agents`, `.claude`, `.codex`, `*.gen.ts`, `worker-configuration.d.ts` and `paraglide`.
 
-## The format preset
+## The format
 
-Formatting is Ultracite's, two spaces, semicolons, trailing commas where ES5 allows them and sorted
-imports and Tailwind classes, including strings passed to `cn()`. The starter pins `tailwindcss` so Bun can read
-its class order. The preset makes three changes: single quotes, lines of 110 characters, and Markdown prose kept as written
-(`proseWrap: 'preserve'`). It leaves alone Ultracite's ignored files and `.private`, `.cloudflare`,
-`.nube`, `.wrangler`, `dist`, `.agents`, `.claude`, `.codex`, `.tanstack`, `paraglide`, `bun.lock`,
-`CLAUDE.md` and `AGENTS.md`.
+`[fmt]` states only what differs from Bun's defaults: lines of 110 characters, single quotes, trailing commas where ES5 allows
+them, and sorted imports, `package.json` keys and Tailwind classes, including strings passed to `cn()`. The starter pins
+`tailwindcss` so Bun can read its class order. `AGENTS.md`, `CLAUDE.md` and `openapi*.json` are left as they are.
 
-## Extend the lint preset
+## Change a rule
 
-Keep `nube.config.ts` for Worker options and Vite plugins. Edit the project's `bun-lint.json` to change a rule or override for specific files.
-The template includes the core syntax rules and the generated project's licenses folder carries their upstream notice. The Nube rules
-load from the installed `@arbol-ai/nube/lint-plugin` package entry.
-Existing Vite+ consumers can still import the `@arbol-ai/nube/oxlint` and `@arbol-ai/nube/oxfmt` presets.
+Edit `bunfig.toml`. A rule is `"off"`, `"warn"` or `"error"`, or a list with its options, and `[[lint.overrides]]` changes it for
+some files. `bun lint --explain <rule>` says what a rule asks, and Bun refuses a name it does not know:
+
+```toml
+[lint.rules]
+no-console = "error"
+
+[[lint.overrides]]
+files = ["scripts/**"]
+rules = { no-console = "off" }
+```
+
+Existing Vite+ projects can still import the `@arbol-ai/nube/oxlint` and `@arbol-ai/nube/oxfmt` presets, which keep their own rules.

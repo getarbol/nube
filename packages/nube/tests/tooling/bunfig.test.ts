@@ -1,0 +1,89 @@
+import { afterAll, describe, expect, it } from 'bun:test';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/**
+ * The `bunfig.toml` a new project receives: `bun lint` takes it as it is, refuses what the lint guide says, and this
+ * repository keeps the same rules.
+ */
+
+const PLUGIN = '@arbol-ai/nube/lint-plugin';
+const starter = readFileSync(
+  new URL('../../templates/project/bunfig.toml.template', import.meta.url),
+  'utf-8'
+);
+const plugin = fileURLToPath(new URL('../../config/lint-plugin.js', import.meta.url));
+
+const root = mkdtempSync(join(tmpdir(), 'nube-bunfig-'));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+writeFileSync(join(root, 'bunfig.toml'), starter.replace(PLUGIN, plugin));
+// With Vite+ among its dependencies, as every project has it, Bun would take the defaults of oxlint.
+writeFileSync(
+  join(root, 'package.json'),
+  '{ "type": "module", "devDependencies": { "vite-plus": "1.12.0" } }'
+);
+
+/** The format and the lint that a `bunfig.toml` states, which Bun imports as a module. */
+const sections = async (path: string): Promise<Record<'fmt' | 'lint', Record<string, unknown>>> => {
+  const { default: configuration } = (await import(path)) as {
+    default: Record<'fmt' | 'lint', Record<string, unknown>>;
+  };
+  return configuration;
+};
+
+/** The rules that a file of the project breaks, each once and in order. */
+const brokenRules = (path: string, code: string): string[] => {
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  writeFileSync(join(root, path), code);
+  const lint = spawnSync(process.execPath, ['lint', '--no-script', '-f', 'json', path], {
+    cwd: root,
+    encoding: 'utf-8',
+  });
+  expect(lint.status, lint.stderr).toBeLessThan(2);
+  const [report] = JSON.parse(lint.stdout) as { messages: { ruleId: string | null }[] }[];
+  // What says that a file is ignored has no rule.
+  const broken = new Set(report?.messages.flatMap(({ ruleId }) => ruleId ?? []));
+  return [...broken].toSorted();
+};
+
+describe("a new project's bunfig.toml", () => {
+  it('has the rules, the categories and the format of this repository', async () => {
+    const [ours, theirs] = await Promise.all([
+      sections(fileURLToPath(new URL('../../../../bunfig.toml', import.meta.url))),
+      sections(join(root, 'bunfig.toml')),
+    ]);
+    const { flavor, categories, rules } = theirs.lint;
+    expect(ours.lint).toMatchObject({ flavor, categories, rules });
+    const { ignorePatterns: _, ...style } = theirs.fmt;
+    expect(ours.fmt).toMatchObject(style);
+  });
+
+  it('accepts code that follows the guide', () => {
+    const code = "export const noteTitle = (title: string): string => title.trim() || 'Untitled';\n";
+    expect(brokenRules('lib/note.ts', code)).toStrictEqual([]);
+  });
+
+  it("refuses what breaks a Worker with Nube's rules and with Bun's own", () => {
+    const code = [
+      "import { z } from 'zod';",
+      'export const data = z;',
+      'export const issuer = process.env.ISSUER;',
+      "export const send = () => fetch('https://example.test', { redirect: 'error' });",
+      '',
+    ].join('\n');
+    expect(brokenRules('lib/broken.ts', code)).toStrictEqual([
+      '@typescript-eslint/no-restricted-imports',
+      'no-restricted-properties',
+      'nube/no-fetch-redirect-error',
+      'nube/no-generic-name',
+    ]);
+  });
+
+  it('lets a script read process.env and leaves generated files alone', () => {
+    expect(brokenRules('scripts/seed.ts', 'export const issuer = process.env.ISSUER;\n')).toStrictEqual([]);
+    expect(brokenRules('app/routeTree.gen.ts', 'export const data = 1;\n')).toStrictEqual([]);
+  });
+});

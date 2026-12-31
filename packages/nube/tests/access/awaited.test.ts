@@ -38,6 +38,7 @@ const statusOf = async (useAccess: (access: AccessCheck, stop: () => never) => u
     description: 'Move a project.',
     permissions: false,
     async handler({ access: asked, errors }) {
+      // oxlint-disable-next-line react-hooks/rules-of-hooks -- it uses the access of a call, and is no hook of React.
       await useAccess(asked, () => {
         throw errors.FORBIDDEN();
       });

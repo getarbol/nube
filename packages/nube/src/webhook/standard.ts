@@ -70,7 +70,6 @@ const refusalReason = (error: unknown): WebhookSignatureFailureReason => {
  * now either way. It reads the headers also in their `svix-` spelling, and refuses a malformed id, timestamp or
  * signature list.
  */
-// oxlint-disable-next-line require-await -- a missing secret rejects, as every other failure to verify does.
 export const verifyStandardWebhook = async (options: {
   /** The body as it came: parsed and written again, JSON no longer matches. */
   body: string | Uint8Array;
@@ -78,6 +77,7 @@ export const verifyStandardWebhook = async (options: {
   headers: Pick<Headers, 'get'>;
   /** The secret the sender gave, `whsec_…`. An empty one rejects, so a missing binding is never a valid signature. */
   secret: string;
+  // oxlint-disable-next-line require-await -- a missing secret rejects, as every other failure to verify does.
 }): Promise<Result<{ id: string; timestamp: number }, WebhookSignatureFailure>> => {
   const secret = requireSecret(options.secret);
   /** A Standard Webhooks header, or its `svix-` spelling. */

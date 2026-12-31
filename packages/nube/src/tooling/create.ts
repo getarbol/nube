@@ -291,10 +291,9 @@ export const scaffold = (directory: string, name: string, options: ScaffoldOptio
   }
   if (monorepo) {
     shareTools(appFiles, repository, version);
-    for (const [path, content] of appFiles) {
-      if (path === 'bunfig.toml' || path === 'bun-lint.json') {
-        repository.set(path, content);
-      }
+    const tools = appFiles.get('bunfig.toml');
+    if (tools !== undefined) {
+      repository.set('bunfig.toml', tools);
     }
   }
   if (joined === undefined) {

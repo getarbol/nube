@@ -34,7 +34,6 @@
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
     "vite-plus": "1.12.0",
     "bun-types": "1.5.0",
-    "eslint-plugin-jsdoc": "65.12.0",
     "tailwindcss": "4.3.5"
   },
   "overrides": {

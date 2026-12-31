@@ -7,7 +7,8 @@ together at one version. Dates are the dates of the release commits.
 
 New projects require Bun 1.5 for formatting, lint and tests. The generated `bunfig.toml` configures those tools.
 `bun run verify` checks the greeting contract and scope alongside the types and Worker build.
-The starter includes its lint rules in `bun-lint.json` and installs Tailwind CSS so Bun can order utility classes in JSX and `cn()`.
+The `[fmt]` and `[lint]` sections of `bunfig.toml` are the whole configuration: four of Bun's rule categories, a few rules by name and the Nube rules, which Bun loads from `@arbol-ai/nube/lint-plugin`. No other file or lint package is needed.
+The starter installs Tailwind CSS so Bun can order utility classes in JSX and `cn()`.
 Existing Vite+ projects can continue to use the published format and lint presets.
 
 - Generated apps run `cf dev` and `cf build` with the Worker and bindings from `nube.config.ts`.

@@ -8,10 +8,9 @@ if (!declarations.length) {
 const lint = Bun.spawnSync(
   [
     process.execPath,
+    '--config=scripts/lint-declarations.toml',
     'lint',
     '--no-script',
-    '-c',
-    'scripts/lint-declarations.json',
     '--no-ignore',
     ...declarations,
   ],

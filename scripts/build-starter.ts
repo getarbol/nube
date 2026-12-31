@@ -73,33 +73,30 @@ try {
   const configurations = () => sources.map((file) => readFileSync(join(cwd, file), 'utf-8'));
   const original = configurations();
   verify(cwd);
-  // A listed plugin may be inactive under Vite+. Exercise the rules in a generated app.
+  // Bun takes other rules in a project with Vite+ unless `bunfig.toml` asks for its own. Exercise them in a generated app.
   const probe = join(cwd, 'lib/lint-probe.ts');
   writeFileSync(
     probe,
-    `/** @param {String} wrong */
-export function doubled(value: Number) { debugger; return parseInt(value.toString()); }
+    `export function doubled(value: Number) { debugger; return parseInt(value.toString()); }
 export let mutable = 3.14159;
-export const pending = new Promise(() => {});
-export const directory = __dirname + '/fixtures';
 export const flat = [[2]].map((x) => x).flat();
 export const request = { redirect: 'error' };
 `
   );
   const lint = spawnSync('bun', ['lint', '--format', 'json', probe], { cwd, encoding: 'utf-8' });
   assert.equal(lint.status, 1, lint.stderr);
-  const { diagnostics } = JSON.parse(lint.stdout) as { diagnostics: { code: string; severity: string }[] };
-  const errors = new Set(diagnostics.filter(({ severity }) => severity === 'error').map(({ code }) => code));
+  const [report] = JSON.parse(lint.stdout) as { messages: { ruleId: string; severity: number }[] }[];
+  const errors = new Set(
+    report?.messages.filter(({ severity }) => severity === 2).map(({ ruleId }) => ruleId)
+  );
   for (const expected of [
-    'eslint(no-debugger)',
-    'typescript(no-wrapper-object-types)',
-    'unicorn(prefer-array-flat-map)',
-    'oxc(approx-constant)',
-    'import(no-mutable-exports)',
-    'node(no-path-concat)',
-    'promise(avoid-new)',
-    'documentation(require-param-description)',
-    'nube(no-fetch-redirect-error)',
+    'no-debugger',
+    'func-style',
+    '@typescript-eslint/no-wrapper-object-types',
+    'unicorn/prefer-array-flat-map',
+    'oxc/approx-constant',
+    'import/no-mutable-exports',
+    'nube/no-fetch-redirect-error',
   ]) {
     assert.ok(errors.has(expected), `bun lint did not report ${expected} in the starter`);
   }

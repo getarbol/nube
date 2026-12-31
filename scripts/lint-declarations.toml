@@ -1,0 +1,12 @@
+# Only the repository's own rule: what the build writes follows no other.
+[lint]
+flavor = "eslint"
+plugins = ["./lint-declarations.js"]
+
+[lint.rules]
+"@typescript-eslint/*" = "off"
+"bun:test/*" = "off"
+"eslint/*" = "off"
+"react-hooks/*" = "off"
+"react/*" = "off"
+"repository/documented-members" = "error"
