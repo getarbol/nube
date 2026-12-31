@@ -8,6 +8,15 @@ import { bindings } from 'cf/config';
 export default defineConfig({
   origin: 'https://clinic.example.com',
   compatibilityDate: '2026-12-21',
+  // Every log, invocation and trace is kept, with the query of each address.
+  observability: {
+    enabled: false,
+    headSamplingRate: 1,
+    redactQueryString: false,
+    logs: { enabled: true, headSamplingRate: 1, invocationLogs: true, persist: true },
+    traces: { enabled: true, headSamplingRate: 1, persist: true },
+    issues: { enabled: true },
+  },
   // Workers AI runs on Cloudflare alone. Remove this once you ran `cf auth login`, and `vp dev` calls it there.
   remoteBindings: false,
   // Skills agents read, which change in the bucket without a deployment.
