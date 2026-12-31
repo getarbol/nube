@@ -80,6 +80,10 @@ const importsLibrary = (root: string): boolean => {
   return existsSync(manifest) && readFileSync(manifest, 'utf-8').includes('"#lib/*"');
 };
 
+/** Where `lib/` has the id and the schema of a resource: in its folder, `notes/schemas`, or in its one file. */
+const findModule = (root: string, module: string): string =>
+  existsSync(join(root, 'lib', module, 'schemas.ts')) ? `${module}/schemas` : module;
+
 /**
  * What a collection holds, by its segment: `task-lists` holds a `TaskList`. Undefined for a segment that is
  * no collection.
@@ -102,10 +106,11 @@ const parentsOf = (root: string, segments: readonly string[]): Parent[] =>
     if (!key || !kind) {
       return key ? [{ key }] : [];
     }
-    const file = join(root, 'lib', `${kind.module}.ts`);
+    const module = findModule(root, kind.module);
+    const file = join(root, 'lib', `${module}.ts`);
     const name = `${kind.schema}Id`;
     const isDeclared = importsLibrary(root) && existsSync(file) && exportsConst(root, file, name);
-    return [isDeclared ? { key, kind: { module: kind.module, name } } : { key }];
+    return [isDeclared ? { key, kind: { module, name } } : { key }];
   });
 
 /** The resource of a path that ends in a collection or in one of its members; undefined for any other path. */
@@ -239,7 +244,8 @@ export const sketchRoute = (root: string, segments: readonly string[], method: s
   if (!sketch) {
     return plainSketch(root, segments);
   }
-  const { module, schema, parents } = resource;
+  const { schema, parents } = resource;
+  const module = findModule(root, resource.module);
   const names = [schema, `${schema}Id`].filter((name) =>
     sketch.lines.some((line) => new RegExp(`\\b${name}\\b`, 'v').test(line)),
   );

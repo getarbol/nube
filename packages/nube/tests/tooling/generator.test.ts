@@ -540,6 +540,21 @@ describe('nube gen route', () => {
     expect(under).not.toContain('t.String(');
   });
 
+  it('takes the id of a resource from its folder, and writes no second one', () => {
+    const root = temporaryDirectory();
+    write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
+    const schemas = "export const NoteId = defineId('note');\nexport const Note = t.Object({});\n";
+    write(root, 'lib/notes/schemas.ts', schemas);
+    const texts = [
+      ['delete', '/v1/notes/{noteId}'],
+      ['get', '/v1/notes/{noteId}/versions'],
+    ].map(([method = '', path = '']) => readFileSync(generateRoute(root, method, path).file, 'utf-8'));
+    for (const text of texts) {
+      expect(text).toContain("import { NoteId } from '#lib/notes/schemas';");
+    }
+    expect(existsSync(join(root, 'lib/notes.ts'))).toBe(false);
+  });
+
   it('writes the schema of a resource as the formatter does, whatever the length of its name', () => {
     const root = temporaryDirectory();
     write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
