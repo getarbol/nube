@@ -263,7 +263,7 @@ const GENERIC_WORDS = new Set(
     'data datum info item items thing things stuff object objects obj value values val',
     'result results res ret temp tmp misc foo bar baz arr str num fn cb',
     'helper helpers util utils utility utilities manager common shared',
-    'get set do process handle manage run execute perform load read check',
+    'get set do process handle manage run execute perform load read fetch check',
   ].flatMap((line) => line.split(' '))
 );
 /** Words that tell one value from another without saying what either is: `newItem` is as empty as `item`. */
@@ -279,8 +279,14 @@ const wordsOf = (name) =>
     .split(/[^a-z]+/)
     .filter(Boolean);
 
-/** Whether a name is made only of words that fit anything, such as `data`, `processData` or `newItem`. */
+/**
+ * Whether a name is made only of words that fit anything, such as `data`, `processData` or `newItem`. `fetch` alone
+ * is the platform's own function, or what stands in for it.
+ */
 const isGeneric = (name) => {
+  if (name === 'fetch') {
+    return false;
+  }
   const said = wordsOf(name).filter((word) => !QUALIFIERS.has(word));
   return said.length > 0 && said.every((word) => GENERIC_WORDS.has(word));
 };

@@ -152,9 +152,11 @@ describe('the Nube lint plugin', () => {
       // A field of the API's own vocabulary is not a declared name.
       "const note = { object: 'note', data: [] };",
       "import { data } from './notes.js';",
+      // What stands in for the platform's own function has its name.
+      { code: 'const fetch = async () => new Response();', filename: 'fetch.test.ts' },
     ],
     invalid: [
-      ...['data', 'newItem', 'processData', 'tempResult', 'RESULT', 'item2'].map((name) => ({
+      ...['data', 'newItem', 'processData', 'fetchData', 'tempResult', 'RESULT', 'item2'].map((name) => ({
         code: `const ${name} = listNotes();`,
         errors: [{ messageId: 'generic' }],
       })),

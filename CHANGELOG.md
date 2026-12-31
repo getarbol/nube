@@ -18,6 +18,12 @@ Existing Vite+ projects can continue to use the published format and lint preset
 - New projects start on Vite+ 1.12.0, which closes [GHSA-wjh6-3hx9-jchm](https://github.com/advisories/GHSA-wjh6-3hx9-jchm): a project's registry settings could run
   code on the machine of who develops it. An existing project raises `vite-plus` to 1.12.0 and every `@voidzero-dev/vite-plus-core` it pins to 8.4.5000, which go together.
 
+### Lint
+
+- Breaking, for lint alone: `nube/no-generic-name` refuses `fetchData`, `fetchItems` and any other name made only of `fetch` and words that fit
+  anything, as the skill already asked. Name what it answers, such as `listNotes`. `fetch` alone is still accepted, for what stands in for the
+  platform's own. The skill now lists the same verbs as the rule, with `get`, `set`, `check` and `perform`.
+
 ### Contract
 
 - A `Timestamp` or a `Moment` that leaves the years 0000 to 9999 once in UTC is refused with a 400. In Bogotá, `9999-12-31T23:59:59-05:00` was admitted, and the answer that carried it was a 500. For «no
