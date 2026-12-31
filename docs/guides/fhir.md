@@ -248,8 +248,11 @@ readResource(
 ```
 
 - What FHIR has no field for is an extension of its name. Nothing is lost.
-- A required field that the source did not say has HL7's [`data-absent-reason`](https://hl7.org/fhir/R4/extension-data-absent-reason.html).
-- FHIR has no `null`, no empty text and no empty list: a blank is left out.
+- A repeated primitive keeps its extensions in the same positions. For example, `_given: [null, detail]` describes the second given name.
+- A required primitive keeps the reason the source supplied in its companion field, such as `_status`. A required field the source omitted altogether gets HL7's [`data-absent-reason`](https://hl7.org/fhir/R4/extension-data-absent-reason.html).
+- Empty text and empty lists are left out. A `null` in either array holds a position when the other side has information. An array of only placeholders is left out.
+
+The result may be partial. Use `checkSchema(Observation, record)` before sending an observation. A reason in `_status` records what the source withheld. A required status code can still be missing.
 
 ## Store it
 
@@ -281,7 +284,7 @@ export const patients = snakeCase.table(
 
 The id of the row is the `id` of the resource, [`PatientId.create()`](ids.md#a-fhir-resource). Check what an older version wrote with `readSchema(Patient, row.resource)`.
 
-A date inside a resource is text, because FHIR lets it be a year alone: `1985`. Everywhere else it is [`Temporal`](schemas-and-validation.md#dates).
+A date inside a resource is text. FHIR allows a year or a month alone (`1985`, `1985-03`). A complete day must exist in the calendar, including in a `dateTime` or an `instant`. Everywhere else it is [`Temporal`](schemas-and-validation.md#dates).
 
 ## Give one to an agent
 
