@@ -1,6 +1,6 @@
 # Start a Nube project
 
-Use [Bun](https://bun.sh), with a Node.js version the generated package declares beside it. Choose a kebab-case name:
+Use [Bun](https://bun.sh) 1.5 or later, with a Node.js version the generated package declares beside it. Choose a kebab-case name:
 it is the Worker's and the scopes' name too.
 
 ```sh
@@ -38,13 +38,13 @@ The tracked pre-commit hook runs `vp staged` on staged files. Inspect existing G
 before installing in a shared checkout. If installation skipped lifecycle scripts, run
 `vp run prepare` in the project. See the [local workflow](../.agents/skills/nube/references/local.md).
 
-Use `vp lint` after editing a handler. The Nube lint rules check source locally without
+Use `bun lint` after editing a handler. The Nube lint rules check source locally without
 loading the app. To get feedback inside Codex or Claude Code, review the
 [agent hooks](../.agents/skills/nube/references/agent-hooks.md) and add their block to
 the client's project settings. Each client controls trust.
 
-The starter keeps tests out of installation, hooks and verification. When a project
-has an eligible suite, run `vp test` separately. The [Vite Plus testing guide](../.agents/skills/nube/references/testing.md)
+The starter verifies its greeting contract with `bun test` during `bun run verify`.
+Run `bun run test` to prepare the generated app and run its suite. The [testing guide](../.agents/skills/nube/references/testing.md)
 includes a first contract test and explains what needs an isolated Worker.
 
 The starter reads `GET /api/v1/greetings`, searches by `q`, and pages newest first: each next

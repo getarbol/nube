@@ -2,7 +2,7 @@
  * What the pages an agent reads say of who may call an operation, beside its scopes: in words, wherever the scopes are
  * listed, and only when its contract states `credentials` or `actorKinds`.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { defineHandler, nube } from '../../src';
 import { bindRoute } from '../../src/bind';

@@ -1,6 +1,7 @@
+import { afterEach, describe, expect, it, vi } from 'bun:test';
+
 /** Private files of R2: a link opens one file until it expires, and what a browser could run is only downloaded. */
 import { SignJWT } from 'jose';
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { privateFiles } from '../../src/files';
 

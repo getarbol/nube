@@ -1,6 +1,6 @@
 /** WorkOS's API as identity and access ask it: one bounded JSON request with the environment's key. */
 import { askService, everyPage, recordsOf } from '../access/service';
-import { ProjectError, hasDotSegment, isRecord } from '../core/internal/checks';
+import { hasDotSegment, isRecord, ProjectError } from '../core/internal/checks';
 
 /** Where WorkOS answers. */
 const API = 'https://api.workos.com';

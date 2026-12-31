@@ -1,19 +1,13 @@
-/**
- * The `nube` oxlint plugin: each rule run by oxlint's own rule tester, on synthetic sources.
- */
+/** The Nube lint rules, checked against synthetic projects by Bun's native linter. */
+import { afterAll, describe, expect, it } from 'bun:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-import { RuleTester } from 'oxlint/plugins-dev';
-import { afterAll, describe, it } from 'vite-plus/test';
-
-// @ts-expect-error The plugin is plain JavaScript, shipped as is.
-import plugin from '../../config/oxlint-plugin.js';
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-const tester = new RuleTester();
+import plugin from '../../config/lint-plugin.js';
 
 /** A project with a tenant table, `notes`, and a table without one, `countries`. */
 const root = mkdtempSync(join(tmpdir(), 'nube-lint-'));
@@ -30,8 +24,80 @@ writeFileSync(
 );
 const route = join(root, 'routes/v1/notes/index.get.ts');
 
-describe('the nube oxlint plugin', () => {
-  tester.run('throw-error', plugin.rules['throw-error'], {
+interface ExpectedDiagnostic {
+  messageId: string;
+  data?: Record<string, number>;
+  line?: number;
+  column?: number;
+}
+
+interface Sample {
+  code: string;
+  filename?: string;
+  settings?: object;
+  options?: unknown[];
+  errors?: ExpectedDiagnostic[];
+}
+
+interface LintDiagnostic {
+  code: string;
+  message: string;
+  labels: { span: { line: number; column: number } }[];
+}
+
+/** A case can ask for the message ID alone, or also require each value interpolated into it. */
+const matchesMessage = (template: string, argumentsByName: ExpectedDiagnostic['data']): RegExp => {
+  const parts = template.split(/\{\{\s*(\w+)\s*\}\}/);
+  const pattern = parts.map((part, index) => {
+    if (index % 2 === 0) {
+      return RegExp.escape(part);
+    }
+    return argumentsByName?.[part] === undefined ? '.+?' : RegExp.escape(String(argumentsByName[part]));
+  });
+  return new RegExp(`^${pattern.join('')}$`);
+};
+
+const checkSample = (rule: string, sample: Sample) => {
+  const filename = sample.filename ?? 'note.ts';
+  const expected = sample.errors ?? [];
+  writeFileSync(
+    join(root, 'rules.json'),
+    JSON.stringify({
+      plugins: [],
+      categories: { correctness: 'off' },
+      jsPlugins: [fileURLToPath(new URL('../../config/lint-plugin.js', import.meta.url))],
+      settings: sample.settings,
+      rules: { [`nube/${rule}`]: ['error', ...(sample.options ?? [])] },
+    })
+  );
+  const lint = spawnSync(
+    process.execPath,
+    ['lint', '--no-script', '-c', 'rules.json', '--stdin', '--stdin-filename', filename, '-f', 'json'],
+    { cwd: root, input: sample.code, encoding: 'utf-8' }
+  );
+  expect(lint.status, lint.stderr).toBe(expected.length ? 1 : 0);
+  const { diagnostics } = JSON.parse(lint.stdout) as { diagnostics: LintDiagnostic[] };
+  expect(diagnostics).toHaveLength(expected.length);
+  for (const [index, { messageId, data, ...position }] of expected.entries()) {
+    const diagnostic = diagnostics[index];
+    const template = plugin.rules[rule]?.meta.messages[messageId];
+    assert.ok(diagnostic && template);
+    expect(diagnostic.code).toBe(`nube(${rule})`);
+    expect(diagnostic.message).toMatch(matchesMessage(template, data));
+    expect(diagnostic.labels[0]?.span).toMatchObject(position);
+  }
+};
+
+const checkCases = (rule: string, cases: { valid: (Sample | string)[]; invalid: Sample[] }) =>
+  describe(rule, () => {
+    for (const entry of [...cases.valid, ...cases.invalid]) {
+      const sample = typeof entry === 'string' ? { code: entry } : entry;
+      it(sample.code, () => checkSample(rule, sample));
+    }
+  });
+
+describe('the Nube lint plugin', () => {
+  checkCases('throw-error', {
     valid: [
       'defineHandler({ handler: ({ errors }) => { if (!found) throw errors.NOTE_NOT_FOUND(); } });',
       // A callback inside the handler is its own function, and an unrelated errors is not the context's.
@@ -51,7 +117,7 @@ describe('the nube oxlint plugin', () => {
     ],
   });
 
-  tester.run('await-access', plugin.rules['await-access'], {
+  checkCases('await-access', {
     valid: [
       "async () => { if (!(await access.check('edit', 'note', id))) { throw errors.FORBIDDEN(); } };",
       "async () => { const allowed = access.check('edit', 'note', id); await save(); return await allowed; };",
@@ -75,7 +141,7 @@ describe('the nube oxlint plugin', () => {
     ].map((code) => ({ code, errors: [{ messageId: 'unawaited' }] })),
   });
 
-  tester.run('no-generic-name', plugin.rules['no-generic-name'], {
+  checkCases('no-generic-name', {
     valid: [
       'const noteItems = listNotes(); const handleBooking = () => {};',
       // The name a field already has, one of a pair, and what a type documents.
@@ -99,7 +165,7 @@ describe('the nube oxlint plugin', () => {
     ],
   });
 
-  tester.run('cognitive-complexity', plugin.rules['cognitive-complexity'], {
+  checkCases('cognitive-complexity', {
     valid: [
       // A flat list of checks reads one line at a time: six points, however many branches it has.
       {
@@ -130,7 +196,7 @@ describe('the nube oxlint plugin', () => {
     ],
   });
 
-  tester.run('no-generated-description', plugin.rules['no-generated-description'], {
+  checkCases('no-generated-description', {
     valid: ["defineHandler({ description: 'Returns one note of the caller organization.' });"],
     invalid: [
       {
@@ -140,7 +206,7 @@ describe('the nube oxlint plugin', () => {
     ],
   });
 
-  tester.run('tenant-filter', plugin.rules['tenant-filter'], {
+  checkCases('tenant-filter', {
     valid: [
       {
         filename: route,
@@ -177,7 +243,7 @@ describe('the nube oxlint plugin', () => {
     ],
   });
 
-  tester.run('tenant-input', plugin.rules['tenant-input'], {
+  checkCases('tenant-input', {
     valid: [
       {
         filename: route,
@@ -188,12 +254,12 @@ describe('the nube oxlint plugin', () => {
       {
         filename: route,
         code: 'db.select().from(notes).where(eq(notes.organizationId, input.organizationId));',
-        errors: [{ messageId: 'fromInput', column: 55 }],
+        errors: [{ messageId: 'fromInput', column: 56 }],
       },
     ],
   });
 
-  tester.run('no-fetch-redirect-error', plugin.rules['no-fetch-redirect-error'], {
+  checkCases('no-fetch-redirect-error', {
     valid: ["fetch(url, { redirect: 'manual' });"],
     invalid: [{ code: "fetch(url, { redirect: 'error' });", errors: [{ messageId: 'redirectError' }] }],
   });

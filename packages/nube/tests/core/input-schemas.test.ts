@@ -2,7 +2,7 @@
  * Schemas as a caller sends them against what a handler reads: TypeBox's own codecs and refinements run wherever a schema
  * is decoded, and a field with a default may be left out.
  */
-import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
+import { describe, expect, expectTypeOf, it } from 'bun:test';
 
 import { schemaOf } from '../../src/core/schemas/contract';
 import { wireInput } from '../../src/core/schemas/input';
@@ -99,7 +99,7 @@ describe('schemas read', () => {
       ok: true,
       value: { by: { note_1: 1 }, q: '' },
     });
-    expect(decodeInput(Query, { by: { cursor: 'c' } })).toStrictEqual({
+    expect(decodeInput(Query, { by: { cursor: 'c' } })).toStrictEqual<unknown>({
       ok: true,
       value: { by: { cursor: 'c', size: 10 }, q: '' },
     });
@@ -110,7 +110,7 @@ describe('schemas read', () => {
     expect(readSchema(Note, { title: 'a', extra: 1 })).toStrictEqual({ title: 'a' });
     expect(decodeInput(Note, { title: 'a', extra: 1 }).ok).toBe(false);
     const Loose = t.Object({ title: t.String() }, { additionalProperties: true });
-    expect(readSchema(Loose, { title: 'a', extra: 1 })).toStrictEqual({ title: 'a', extra: 1 });
+    expect(readSchema(Loose, { title: 'a', extra: 1 })).toStrictEqual<unknown>({ title: 'a', extra: 1 });
   });
 
   it('drops at any depth what an older version left in a stored record, and changes nothing in it', () => {

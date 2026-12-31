@@ -249,7 +249,12 @@ const checkProject = (root: string, output: string): void => {
  * Prepares the project at `directory` for a mode, `development` or `production`: discovers its modules, refuses what
  * would build a Worker other than the one its files describe, and writes `.nube/`, or leaves it as it was.
  */
-export const prepareProject = (directory: string, mode: string, project: ProjectOptions): PreparedProject => {
+export const prepareProject = (
+  directory: string,
+  mode: string,
+  project: ProjectOptions,
+  { write = true }: { write?: boolean } = {}
+): PreparedProject => {
   const root = resolve(directory);
   const output = join(root, '.nube');
   checkProject(root, output);
@@ -351,7 +356,7 @@ export const prepareProject = (directory: string, mode: string, project: Project
     ...(described ? { 'mcp.ts': markdownModule(mode, described) } : {}),
   };
   // Only a project with mcp/ Markdown has mcp.ts.
-  const changed = writeGenerated(output, generated, ['mcp.ts']);
+  const changed = write && writeGenerated(output, generated, ['mcp.ts']);
   const prepared: PreparedProject = {
     directory: root,
     basePath: project.worker.http.basePath,

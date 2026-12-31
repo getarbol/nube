@@ -111,7 +111,7 @@ export default defineConfig({
       // A project registers its names for a whole program, so the one with names is checked apart.
       typecheck: 'tsc --noEmit && tsc --noEmit -p tests/types',
       // Never part of `verify`: CI builds and checks without running tests.
-      test: { command: 'vp test run', cache: false },
+      test: { command: 'bun test --isolate ./tests', cache: false },
     },
   },
   pack: {

@@ -4,8 +4,8 @@
  * it compiles.
  */
 import type { AccessCheck } from '../../src';
-import { definePolicy, defineHandler, t } from '../../src';
-import { auth0Policy, auth0Auth } from '../../src/auth0';
+import { defineHandler, definePolicy, t } from '../../src';
+import { auth0Auth, auth0Policy } from '../../src/auth0';
 import { workosPolicy } from '../../src/workos';
 import { known } from '../ids';
 

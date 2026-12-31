@@ -18,6 +18,17 @@ export default defineConfig({
 export { default } from './nube.config';
 ```
 
+The Cloudflare CLI reads `cloudflare.config.ts`. New projects include the following file. Add it alongside
+`nube.config.ts` in an existing project to run `cf dev`, `cf build --mode production` and `cf build --mode preview`
+from the app directory. Cloudflare delegates the dev server and bundle to the same Vite plugins as `vp dev` and
+`vp build`. Declare the Worker and its bindings once in `nube.config.ts`.
+
+```ts
+import { cloudflareConfig } from '@arbol-ai/nube/config';
+
+export default cloudflareConfig(import.meta.dirname);
+```
+
 `defineConfig` takes the application's options below and, beside them, the Worker's settings as Cloudflare's
 `WorkerConfig` names them: `compatibilityDate`, `compatibilityFlags`, `triggers`, `domains`, `observability`,
 `assets` and the rest. Nube owns the Worker's entry and adds `nodejs_compat`.

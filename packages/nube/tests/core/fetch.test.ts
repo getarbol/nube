@@ -1,7 +1,6 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 /** Calls to a service that is not ours: what is sent, what is read and what each way of failing becomes. */
 import { once } from 'node:events';
-
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { createFetch, UpstreamError } from '../../src/fetch';
 import { t } from '../../src/schemas';

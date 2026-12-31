@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it } from 'bun:test';
 /**
  * What a file in `durable-objects/`, `workflows/`, `queues/` or `email/` gives a Worker with nothing declared: the
  * class it exports, the binding `env` holds and the trigger that runs it. Environments apart keep production's
@@ -8,7 +9,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { bindings, exports, triggers } from 'cf/config';
-import { afterEach, describe, expect, it } from 'vite-plus/test';
 
 import { queueName } from '../../src/config/file-bindings';
 import { projectOptions, workerConfig } from '../../src/config/options';

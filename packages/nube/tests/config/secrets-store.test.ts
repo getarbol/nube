@@ -1,6 +1,7 @@
+import { describe, expect, it } from 'bun:test';
+
 /** The secrets a Worker reads from the account's Secrets Store: `secretsStore` names them once, and each is a binding. */
 import { bindings } from 'cf/config';
-import { describe, expect, it } from 'vite-plus/test';
 
 import { workerConfig } from '../../src/config/options';
 import type { NubeOptions } from '../../src/config/options';

@@ -1,6 +1,7 @@
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'bun:test';
+
 /** These callbacks run after the transport has classified a bearer token. */
 import type { Static } from 'typebox';
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
 
 import { defineAuth, principalOf } from '../../src';
 import { apiKey, matchesSecret } from '../../src/api-key';
@@ -13,6 +14,7 @@ import {
 } from '../../src/core/identity/admission';
 import type { TokenPolicy } from '../../src/core/identity/admission';
 import type { Principal, Refused, TokenPrincipal } from '../../src/core/identity/principal';
+import { v8Error } from '../v8-error';
 
 const caller = {
   actorId: 'reader',
@@ -299,7 +301,9 @@ describe('a signed token', () => {
   it('says in the log why it admits nobody: the issuer has no keys, or principal breaks', async () => {
     const unreadable = await admit({}, () => Promise.reject(new TypeError('fetch failed')));
     expect(unreadable).toMatchObject({ ok: false, error: { code: 'UPSTREAM_UNAVAILABLE' } });
-    const principal = (read: unknown) => (read as { membership: { role: string } }).membership.role as never;
+    const principal = (read: unknown): never => {
+      throw v8Error('input.membership.role', read);
+    };
     const broken = await admit({ principal }, async () => claims);
     expect(broken).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } });
     const unnamed = await admit(

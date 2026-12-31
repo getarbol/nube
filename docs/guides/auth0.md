@@ -242,10 +242,11 @@ product and an account of its own. [Decide with Auth0 FGA](access.md#decide-with
 `createTestAuth0` stands in for your tenant, so a test proves whom your own `auth.ts` admits, without a network or an account:
 
 ```ts
+import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
+
 // tests/callers.test.ts
 import { mcp } from '@arbol-ai/nube/mcp';
 import { createTestAuth0, createTestHandler } from '@arbol-ai/nube/testing';
-import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
 import { app } from '../.nube/app';
 import { application, worker } from '../.nube/config';

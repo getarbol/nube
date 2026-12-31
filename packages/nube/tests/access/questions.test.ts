@@ -2,9 +2,9 @@
  * What a handler asks about one resource for a page to show: what the caller may do to it, and who else may. A provider that
  * only takes notes stands in for the policy service.
  */
-import { afterEach, expect, it, vi } from 'vite-plus/test';
+import { afterEach, expect, it, vi } from 'bun:test';
 
-import type { PolicyConfig, AccessPerson, PolicyProvider } from '../../src';
+import type { AccessPerson, PolicyConfig, PolicyProvider } from '../../src';
 import { definePolicy } from '../../src';
 import type { AccessCheckOf } from '../../src/core/execution/access-check';
 import { accessOf } from '../../src/core/execution/access-check';
@@ -39,7 +39,7 @@ const project = { type: 'project', id: known.project(1) };
 
 it('lists what the caller may do in one question, in the order of policy.ts', async () => {
   // A provider may answer whatever else it knows of the caller, which policy.ts has no name for.
-  searchActions.mockResolvedValue(['share', 'archive', 'read']);
+  searchActions.mockImplementation(() => Promise.resolve(['share', 'archive', 'read']));
   expect(await askedOf({ evaluate, searchActions }).listActions('project', known.project(1))).toEqual([
     'read',
     'share',
@@ -60,12 +60,14 @@ it('asks about each action a provider that answers one at a time, and none of th
 
 it('lists who may do something, with the roles policy.ts declares and no other', async () => {
   const sales = { id: 'group_sales', name: 'Sales' };
-  searchPeople.mockResolvedValue([
-    { id: 'user_ana', role: 'project-editor', name: 'Ana Ruiz', email: 'ana@acme.example' },
-    { id: 'user_luis', role: 'project-viewer', group: sales },
-    { id: 'user_eva', role: 'project-auditor', group: sales, name: 'Eva Sol' },
-    { id: 'user_ivan' },
-  ]);
+  searchPeople.mockImplementation(() =>
+    Promise.resolve([
+      { id: 'user_ana', role: 'project-editor', name: 'Ana Ruiz', email: 'ana@acme.example' },
+      { id: 'user_luis', role: 'project-viewer', group: sales },
+      { id: 'user_eva', role: 'project-auditor', group: sales, name: 'Eva Sol' },
+      { id: 'user_ivan' },
+    ])
+  );
   expect(await askedOf({ evaluate, searchPeople }).listPeople('project', known.project(1), 'read')).toEqual([
     { id: 'user_ana', role: 'project-editor', name: 'Ana Ruiz', email: 'ana@acme.example' },
     { id: 'user_luis', role: 'project-viewer', group: sales },
@@ -115,7 +117,7 @@ it('takes nothing else for an answer, in a log that names nobody', async () => {
 });
 
 it('refuses a type, an action or a provider that cannot answer', async () => {
-  evaluate.mockResolvedValue(false);
+  evaluate.mockImplementation(() => Promise.resolve(false));
   const only = definePolicy({ resources, provider: { evaluate } });
   const asked: AccessCheckOf<(typeof only)['provider']> = askedOf(only.provider) as never;
   expect(await asked.listActions('note', known.note(1))).toEqual([]);

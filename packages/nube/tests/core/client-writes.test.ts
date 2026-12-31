@@ -1,6 +1,7 @@
+import { expect, it, onTestFinished } from 'bun:test';
+
 /** What a write of the browser client refreshes: the page keeps its own callbacks, and the lists it changes are asked again. */
 import { MutationCache, MutationObserver, QueryClient, QueryObserver } from '@tanstack/react-query';
-import { expect, it, onTestFinished } from 'vite-plus/test';
 
 import { defineHandler, t } from '../../src';
 import { clientOf, refreshAfterWrite } from '../../src/client';

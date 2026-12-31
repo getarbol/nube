@@ -2,11 +2,11 @@
  * `createTestAuth0`: a project whose callers Auth0 signs in and whose access Auth0 FGA decides, tested as it would test itself,
  * with its own `auth0Auth` and `auth0Policy`.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import type { PolicyProvider } from '../../src';
-import { definePolicy, defineAuth, defineErrors, defineHandler, nube, t } from '../../src';
-import { auth0Policy, auth0Auth } from '../../src/auth0';
+import { defineAuth, defineErrors, defineHandler, definePolicy, nube, t } from '../../src';
+import { auth0Auth, auth0Policy } from '../../src/auth0';
 import type { Auth0AuthSettings } from '../../src/auth0';
 import { bindRoute } from '../../src/bind';
 import { mcp } from '../../src/mcp';

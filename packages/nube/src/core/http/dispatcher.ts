@@ -3,10 +3,10 @@
  * admitted alike: its token, the rate limit, its body, then the shared execution.
  */
 import {
+  declaredScopes,
   DEFAULT_MAX_BODY_BYTES,
   operationMatchesScopes,
   operationOutputLimit,
-  declaredScopes,
   operationScopes,
   ownName,
 } from '../application/manifest';
@@ -36,13 +36,13 @@ import {
   forbiddenFor,
   isIssuerToken,
   lackingScopes,
-  refusalReason,
   presentedToken,
+  refusalReason,
 } from '../identity/admission';
 import type {
   AdmissionRequirement,
-  TokenPrincipal,
   Principal,
+  TokenPrincipal,
   TokenResolutionContext,
 } from '../identity/admission';
 import { createAdmittedCallers } from '../identity/admitted-callers';

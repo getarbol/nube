@@ -1,5 +1,5 @@
 /** Names by resource: what `resourceNames` publishes in OpenAPI, what it refuses, and the web client that nests its methods. */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { defineErrors, defineHandler, defineId, List, nube, t } from '../../src';
 import { bindRoute } from '../../src/bind';

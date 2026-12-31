@@ -1,10 +1,11 @@
+import { describe, expect, it } from 'bun:test';
+
 /**
  * The output of an MCP tool, checked when the application is built: a schema a client cannot compile, and a
  * list an agent cannot page or bound, are refused with the field and what to write instead, so an operation
  * never reaches a host with an output agents cannot use.
  */
 import { Type } from 'typebox';
-import { describe, expect, it } from 'vite-plus/test';
 
 import { defineId, List, ListQuery, ok, SearchQuery, SearchResult, t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';

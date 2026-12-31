@@ -1,6 +1,7 @@
+import { describe, expect, it } from 'bun:test';
+
 /** A FHIR resource out of what a source writes its own way: what fits is in its field and the rest is kept. Everything is invented. */
 import { Value } from 'typebox/value';
-import { describe, expect, it } from 'vite-plus/test';
 
 import {
   Appointment,
@@ -37,7 +38,7 @@ describe('the facts of a source as a resource', () => {
       _given: [null, { extension: [{ url: 'https://example.test/source', valueString: 'A' }] }],
     };
     const record = readResource(Patient, { name: [name, { given, _given: [null, null] }] }, FROM);
-    expect(record.name).toStrictEqual([name, { given }]);
+    expect(record.name).toStrictEqual<unknown>([name, { given }]);
     expect(Value.Check(Patient, record)).toBe(true);
   });
 
@@ -45,7 +46,7 @@ describe('the facts of a source as a resource', () => {
     const name = { given: [null, 'Maria'], _given: [ABSENT, null] };
     const extraBlanks = { given: [null, null, 'Maria'], _given: [null, ABSENT, null] };
     const record = readResource(Patient, { name: [name, extraBlanks] }, FROM);
-    expect(record.name).toStrictEqual([name, name]);
+    expect(record.name).toStrictEqual<unknown>([name, name]);
     expect(Value.Check(Patient, record)).toBe(true);
     for (const broken of [
       { given: [null, 'Maria'] },
@@ -213,7 +214,7 @@ describe('the facts of a source as a resource', () => {
       { status: 'booked', participant: [{ actor: subject }, { actor: 'Dr. Ruiz', status: 'accepted' }] },
       FROM
     );
-    expect(appointment).toStrictEqual({
+    expect(appointment).toStrictEqual<unknown>({
       resourceType: 'Appointment',
       status: 'booked',
       participant: [

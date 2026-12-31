@@ -1,8 +1,9 @@
+import { describe, expect, it } from 'bun:test';
+
 /** One record, written as Colombia, the United States and any other country ask for it. Everything is invented. */
 import { Value } from 'typebox/value';
-import { describe, expect, it } from 'vite-plus/test';
 
-import { Bundle, Icd11, Patient, referenceTo, readResource, payerReference } from '../../../src/fhir';
+import { Bundle, Icd11, Patient, payerReference, readResource, referenceTo } from '../../../src/fhir';
 import type {
   CompositionSection,
   Encounter,
@@ -26,22 +27,22 @@ import {
 import { PatientIPS, SummaryIPS } from '../../../src/fhir/guides/international';
 import { UsCorePatient } from '../../../src/fhir/guides/united-states';
 import {
-  clinic,
   CLINIC,
+  clinic,
   composition,
   consultation,
-  dengue,
   DENGUE,
+  dengue,
   DOCUMENT,
   ENCOUNTER,
   epicrisis,
   everything,
-  gastroenteritis,
   GASTROENTERITIS,
-  insurer,
+  gastroenteritis,
   INSURER,
-  patient,
+  insurer,
   PATIENT,
+  patient,
   penicillin,
   practitioner,
   WEIGHT,

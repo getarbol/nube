@@ -2,9 +2,9 @@
  * What `.build()` refuses of one operation, and the sentence it says: each names the operation and the field, and what to
  * write. One valid route and one valid tool of a notes service are changed one field at a time, as their files would.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
-import { Attachment, List, defineHandler, defineTool, nube, t } from '../../src';
+import { Attachment, defineHandler, defineTool, List, nube, t } from '../../src';
 import { bindRoute, bindTool } from '../../src/bind';
 import type { ApplicationConfiguration } from '../../src/core/application/builder';
 import { defineErrors } from '../../src/core/errors/errors';

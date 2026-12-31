@@ -2,7 +2,7 @@
  * The routes of a project outside a version, as its Worker answers them: each at the path of its file, by the methods
  * it declares and with no token, while the API beside them still asks for one.
  */
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'bun:test';
 
 import { defineErrors, nube } from '../../src';
 import { createProjectWorker } from '../../src/project';

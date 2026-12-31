@@ -1,5 +1,5 @@
 /** What `nube check` finds in a contract: names a project keeps to itself, and what it leaves undescribed. */
-import { expect, it } from 'vite-plus/test';
+import { expect, it } from 'bun:test';
 
 import { t } from '../../src';
 import type { OperationShape } from '../../src/core/application/manifest';

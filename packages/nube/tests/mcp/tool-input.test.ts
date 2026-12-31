@@ -1,13 +1,14 @@
+import { describe, expect, it } from 'bun:test';
+
 /**
  * The input of an MCP tool as hosts read it: rewritten where that changes no meaning, and refused when the
  * application is built where a host would refuse it, naming the field and what to write instead.
  */
 import { Type } from 'typebox';
-import { describe, expect, it } from 'vite-plus/test';
 
 import { schemaOf } from '../../src/core/schemas/contract';
 import { checkToolInput, toolInputFaults, toolInputSchema } from '../../src/core/tools/input';
-import { withDefault, t } from '../../src/schemas';
+import { t, withDefault } from '../../src/schemas';
 
 const strict = <P extends Parameters<typeof t.Object>[0]>(fields: P) =>
   t.Object(fields, { additionalProperties: false });

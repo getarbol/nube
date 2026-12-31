@@ -15,7 +15,7 @@ import type { MachineTokenPolicy, TokenDevelopment } from '../core/identity/admi
 import { isKebabCase, isRecord } from '../core/internal/checks';
 import type { ProjectOptions } from '../tooling/prepare';
 import type { QueueConsumer } from '../tooling/prepare/source';
-import { PREVIEWS, isPreview, reachesOwnExport, readsOwnExport, resolveEnvironment } from './environments';
+import { isPreview, PREVIEWS, reachesOwnExport, readsOwnExport, resolveEnvironment } from './environments';
 import type { Environment } from './environments';
 import { boundQueues, consumedQueue, ownExports, withFileBindings, workerExports } from './file-bindings';
 
@@ -783,3 +783,14 @@ export const workerConfig = (
   };
   return config;
 };
+
+/** The Worker and Containers that belong to the selected environment. */
+export const deploymentOf = (
+  root: string,
+  options: NubeOptions,
+  discovered: DiscoveredWorker,
+  built: { phase: Phase; environment: string }
+) => ({
+  worker: workerConfig(root, options, discovered, built),
+  containers: containerConfigs(root, options, built.environment),
+});

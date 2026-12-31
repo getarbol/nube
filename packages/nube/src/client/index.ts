@@ -1,5 +1,5 @@
 /** Public, build-time metadata feeds the browser without loading Worker modules. */
-import { queryOptions, infiniteQueryOptions, mutationOptions, skipToken } from '@tanstack/react-query';
+import { infiniteQueryOptions, mutationOptions, queryOptions, skipToken } from '@tanstack/react-query';
 import type {
   InfiniteData,
   MutationCacheConfig,
@@ -12,14 +12,14 @@ import type { Static, TArray, TIntersect, TObject, TRecord, TSchema, TTuple, TUn
 
 import type { StandardCode } from '../core/errors/standard';
 import type { TaskOperations } from '../core/execution/tasks';
-import { readJsonResponse, mediaType } from '../core/http/json';
+import { mediaType, readJsonResponse } from '../core/http/json';
 import { isInputHeaderName, isPathParameterValue, operationPathParameters } from '../core/http/paths';
 import { matchesScopes } from '../core/identity/scopes';
 import { isRecord } from '../core/internal/checks';
 import { isRequestId } from '../core/internal/identifiers';
 import { untilAborted } from '../core/internal/wait';
 import { pointerSegments } from '../core/schemas/json-schema';
-import type { Answer, ExpandRule, Expanding } from './answers';
+import type { Answer, Expanding, ExpandRule } from './answers';
 
 /** What a method of the client says of who may call it. */
 export interface ScopedMethod {

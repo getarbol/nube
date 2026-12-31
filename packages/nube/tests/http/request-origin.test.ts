@@ -1,3 +1,5 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'bun:test';
+
 /**
  * The public origin a Worker names at runtime is the one each request reached, never the configured
  * `origin`: every Worker Preview has a URL of its own that no build knows. Protected-resource metadata, the
@@ -5,7 +7,6 @@
  * token must carry all follow the request, so a token issued for one host is refused on another.
  */
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { createHttpHandler, defineErrors, nube, ok, t } from '../../src';
 import type { TokenPolicy } from '../../src';

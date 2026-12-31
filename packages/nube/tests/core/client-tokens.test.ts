@@ -1,5 +1,5 @@
 /** Whose token a call carries: none when nobody is signed in, and another one after the API refuses it. */
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'bun:test';
 
 import { defineErrors, defineHandler, defineScopes, nube, t } from '../../src';
 import { bindRoute } from '../../src/bind';

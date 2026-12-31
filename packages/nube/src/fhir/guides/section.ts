@@ -3,9 +3,9 @@ import type {
   CodeableConcept,
   Composition,
   CompositionSection,
+  FhirResource,
   Narrative,
   Reference,
-  FhirResource,
 } from 'fhir/r4';
 
 import { sliceFor } from './agreement';

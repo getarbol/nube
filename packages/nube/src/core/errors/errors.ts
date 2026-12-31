@@ -1,6 +1,6 @@
 /** `@arbol-ai/nube/errors`: the standard errors, and a project's own with `defineErrors`. */
 import { Type } from 'typebox';
-import type { Static, TLiteral, TSchema, TObject, TProperties, TUnion } from 'typebox';
+import type { Static, TLiteral, TObject, TProperties, TSchema, TUnion } from 'typebox';
 
 import { isRecord, refuse, refuseMistake, refuseUnknownFields } from '../internal/checks';
 import type { BuiltWorker, Mistake, OnlyFieldsOf } from '../internal/checks';

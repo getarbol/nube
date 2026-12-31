@@ -3,7 +3,7 @@
  * extension and the skill tool. They are read when a client asks for skills, kept for a minute, and left as they were while
  * the bucket cannot be read.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import { ok, t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';
@@ -137,7 +137,7 @@ describe('mcp.skillsBucket', () => {
     const limits = await send(handler, bucket, 'resources/read', {
       uri: 'skill://request-lab-test/references/limits.md',
     });
-    expect(limits.contents).toEqual([
+    expect(limits.contents).toEqual<unknown>([
       { uri: 'skill://request-lab-test/references/limits.md', mimeType: 'text/markdown', text: '# Limits\n' },
     ]);
     const { resources } = (await send(handler, bucket, 'resources/list')) as unknown as {

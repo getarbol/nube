@@ -5,7 +5,7 @@ import { Type } from 'typebox';
 import { UNKNOWN_MODIFIER } from './element';
 import { Element, Extension } from './extension';
 import { fhirObject } from './fhir-object';
-import type { Fields, FhirSchema, Rules } from './fhir-object';
+import type { FhirSchema, Fields, Rules } from './fhir-object';
 import { code, id, many, one, uri } from './fields';
 import { Meta, Narrative } from './r4/datatypes';
 import { RESOURCE_TYPES } from './r4/resource-types';

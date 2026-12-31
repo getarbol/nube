@@ -1,5 +1,5 @@
 /** Direct composition uses the file project's declarations, permission defaults and execution pipeline. */
-import { expect, it, vi } from 'vite-plus/test';
+import { expect, it, vi } from 'bun:test';
 
 import { defineHandler, defineScopes, defineTool, nube, ok, standardErrors, t } from '../../src';
 import { bindRoute, bindTool } from '../../src/bind';

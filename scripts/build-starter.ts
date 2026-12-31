@@ -18,7 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
-import { checkApp } from './check-app';
+import { checkApp, checkService } from './check-app';
 import { checkGrowth } from './check-growth';
 
 const directory = mkdtempSync(join(tmpdir(), 'nube-build-'));
@@ -56,8 +56,54 @@ try {
   const laboratory = join(workspace, 'apps/laboratory');
   create(laboratory, [laboratory], '--no-web');
   verify(workspace);
+  // Workers Builds invokes verify from the app's directory. Its format and lint checks run there too.
+  const memberProbe = join(laboratory, 'lib/quality-probe.ts');
+  for (const [invalid, diagnostic] of [
+    ['export const total=1;\n', /quality-probe\.ts/],
+    ['debugger;\n', /no-debugger/],
+  ] as const) {
+    writeFileSync(memberProbe, invalid);
+    const refused = spawnSync('bun', ['run', 'verify'], { cwd: laboratory, encoding: 'utf-8', env });
+    assert.equal(refused.status, 1);
+    assert.match(refused.stdout + refused.stderr, diagnostic);
+  }
+  rmSync(memberProbe);
   create(cwd, [cwd], '--no-monorepo');
+  const sources = ['vite.config.ts', 'cloudflare.config.ts', 'package.json'];
+  const configurations = () => sources.map((file) => readFileSync(join(cwd, file), 'utf-8'));
+  const original = configurations();
   verify(cwd);
+  // A listed plugin may be inactive under Vite+. Exercise the rules in a generated app.
+  const probe = join(cwd, 'lib/lint-probe.ts');
+  writeFileSync(
+    probe,
+    `/** @param {String} wrong */
+export function doubled(value: Number) { debugger; return parseInt(value.toString()); }
+export let mutable = 3.14159;
+export const pending = new Promise(() => {});
+export const directory = __dirname + '/fixtures';
+export const flat = [[2]].map((x) => x).flat();
+export const request = { redirect: 'error' };
+`
+  );
+  const lint = spawnSync('bun', ['lint', '--format', 'json', probe], { cwd, encoding: 'utf-8' });
+  assert.equal(lint.status, 1, lint.stderr);
+  const { diagnostics } = JSON.parse(lint.stdout) as { diagnostics: { code: string; severity: string }[] };
+  const errors = new Set(diagnostics.filter(({ severity }) => severity === 'error').map(({ code }) => code));
+  for (const expected of [
+    'eslint(no-debugger)',
+    'typescript(no-wrapper-object-types)',
+    'unicorn(prefer-array-flat-map)',
+    'oxc(approx-constant)',
+    'import(no-mutable-exports)',
+    'node(no-path-concat)',
+    'promise(avoid-new)',
+    'documentation(require-param-description)',
+    'nube(no-fetch-redirect-error)',
+  ]) {
+    assert.ok(errors.has(expected), `bun lint did not report ${expected} in the starter`);
+  }
+  rmSync(probe);
   // AGENTS.md sends an agent to the pages TanStack Router ships, from an app's folder: they are there in both shapes.
   for (const project of [join(workspace, 'apps/workspace'), cwd]) {
     assert.ok(existsSync(join(project, 'node_modules/@tanstack/react-router/skills/react-router/SKILL.md')));
@@ -73,22 +119,26 @@ try {
   };
   checkSignIn('Nobody can sign in yet');
   // The build answers in Cloudflare's runtime as `scripts/cloud.ts` checks that it does once deployed.
-  const port = 5313;
-  const server = spawn(
-    join(cwd, 'node_modules/.bin/vp'),
-    ['preview', '--port', String(port), '--strictPort'],
+  for (const server of [
+    { cli: 'vp', args: ['preview'], port: 5313, check: checkApp },
     {
-      cwd,
-      detached: true,
-      stdio: 'ignore',
-    }
-  );
-  try {
-    await checkApp(`http://localhost:${port}`);
-  } finally {
-    // The group: vp, the server it starts and its runtime.
-    if (server.pid) {
-      process.kill(-server.pid);
+      cli: 'cf',
+      args: ['dev', '--mode', 'local-editor'],
+      port: 5314,
+      check: (url: string) => checkService(url, '/v1/greetings'),
+    },
+  ]) {
+    const address = '127.0.0.1';
+    const child = spawn(
+      join(cwd, 'node_modules/.bin', server.cli),
+      [...server.args, '--host', address, '--port', String(server.port), '--strictPort'],
+      { cwd, detached: true, stdio: 'ignore' }
+    );
+    assert.ok(child.pid);
+    try {
+      await server.check(`http://${address}:${server.port}`);
+    } finally {
+      process.kill(-child.pid);
     }
   }
   // Nube reads a sound project as one module, and says so when it cannot. The larger example is held to the same.
@@ -116,9 +166,10 @@ try {
   assert.match(refused.stdout, /built in/);
 
   // The first test the skill gives a project runs as it is, and its command generates what it imports.
+  mkdirSync(join(cwd, 'tests'), { recursive: true });
   cpSync(
     resolve('.agents/skills/nube/assets/greetings.test.ts.template'),
-    join(cwd, 'tests/greetings.test.ts')
+    join(cwd, 'tests/skill-greetings.test.ts')
   );
   rmSync(join(cwd, '.nube'), { recursive: true });
   execFileSync('bun', ['run', 'test'], { cwd, stdio: 'inherit' });
@@ -153,13 +204,15 @@ try {
   writeFileSync(
     join(cwd, 'nube.config.ts'),
     `import { defineConfig } from '@arbol-ai/nube/config';
+import { bindings } from 'cf/config';
 
 export default defineConfig({
   origin: 'https://starter.example.test',
   compatibilityDate: '2026-12-21',
   http: { cors: { origin: ['https://browser.example.test'] } },
   meter: { queue: true },
-  environments: { preview: {} },
+  env: { BUILD_TARGET: bindings.text('production') },
+  environments: { preview: { env: { BUILD_TARGET: bindings.text('preview') } } },
 });
 `
   );
@@ -177,6 +230,64 @@ export default defineMeter({ features: ['greetings'], send: async () => {} });
 export default defineCapture({ send: async () => {} });
 `
   );
+  // Both commands compile the installed project. The metering Queue belongs to production alone.
+  const cf = join(cwd, 'node_modules/.bin/cf');
+  for (const mode of ['production', 'preview']) {
+    execFileSync(cf, ['build', '--mode', mode], { cwd, stdio: 'inherit', env });
+    const output = JSON.parse(readFileSync(join(built, 'config.json'), 'utf-8'));
+    const worker = JSON.parse(readFileSync(join(built, 'workers/default/worker.config.json'), 'utf-8'));
+    assert.deepEqual(output.buildContext, { mode, isPreview: mode === 'preview' });
+    assert.deepEqual(worker.env.BUILD_TARGET, { type: 'text', value: mode });
+    assert.equal(worker.env.NUBE_USAGE?.type, mode === 'production' ? 'queue' : undefined);
+    assert.equal(worker.env.DEVELOPMENT_TOKEN, undefined);
+    // Outside Vite the Cloudflare config derives the same bindings directly from the project on disk.
+    const fromFile = execFileSync(
+      'node',
+      [
+        '--input-type=module',
+        '-e',
+        `
+      import describe from './cloudflare.config.ts';
+      const { worker } = await describe({ mode: process.argv[1], isPreview: process.argv[1] === 'preview' });
+      console.log(JSON.stringify(worker.env));
+    `,
+        mode,
+      ],
+      { cwd, encoding: 'utf-8' }
+    );
+    assert.deepEqual(JSON.parse(fromFile), worker.env);
+    assert.deepEqual(configurations(), original);
+  }
+  const previewBuild = { ...env, CLOUDFLARE_PREVIEW_BUILD: 'true' };
+  execFileSync(cf, ['build'], { cwd, stdio: 'inherit', env: previewBuild });
+  const automatic = JSON.parse(readFileSync(join(built, 'workers/default/worker.config.json'), 'utf-8'));
+  assert.deepEqual(automatic.env.BUILD_TARGET, { type: 'text', value: 'preview' });
+  assert.equal(automatic.env.NUBE_USAGE, undefined);
+  const productionPreview = spawnSync(cf, ['build', '--mode', 'production'], {
+    cwd,
+    env: previewBuild,
+    encoding: 'utf-8',
+  });
+  assert.notEqual(productionPreview.status, 0);
+  assert.match(
+    productionPreview.stdout + productionPreview.stderr,
+    /bindings, the secrets and the issuer of production/
+  );
+  // A different Cloudflare configuration would build another Worker from the one Nube described.
+  const bridge = join(cwd, 'cloudflare.config.ts');
+  const generated = readFileSync(bridge, 'utf-8');
+  writeFileSync(
+    bridge,
+    `import { cloudflareConfig } from '@arbol-ai/nube/config';
+export default async (context) => {
+  const config = await cloudflareConfig(import.meta.dirname)(context);
+  return { ...config, worker: { ...config.worker, name: 'other' } };
+};`
+  );
+  const competing = spawnSync(cf, ['build'], { cwd, encoding: 'utf-8' });
+  assert.notEqual(competing.status, 0);
+  assert.match(competing.stdout + competing.stderr, /use cloudflareConfig/);
+  writeFileSync(bridge, generated);
   // A rule names an operation the project has. `auth.ts` is part of the application, so its names cannot come from it.
   const auth = join(cwd, 'auth.ts');
   const scopes = readFileSync(auth, 'utf-8');
@@ -299,7 +410,7 @@ export const logins = workosLogins({
   typecheck();
   // `tsc --init` turns this on in a project that adopts Nube, whose generated modules nobody there can correct.
   typecheck('--exactOptionalPropertyTypes');
-  execFileSync(join(cwd, 'node_modules/.bin/vp'), ['check'], { cwd, stdio: 'inherit' });
+  execFileSync('bun', ['run', 'check'], { cwd, stdio: 'inherit' });
   checkGrowth(cwd);
 } finally {
   if (process.argv.includes('--keep')) {

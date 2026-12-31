@@ -7,15 +7,15 @@ import type { TSchema } from 'typebox';
 import { registerOperation } from '../core/application/builder';
 import type { ApplicationBuilder, KnownOperationFields } from '../core/application/builder';
 import {
-  OperationError,
   isContextDeclaration,
   isHandlerDeclaration,
   isToolDeclaration,
+  OperationError,
 } from '../core/application/handler';
 import type {
   ContextDeclaration,
-  HandlerDeclaration,
   FolderMiddleware,
+  HandlerDeclaration,
   HandlerOptions,
   RouteBody,
   ToolDeclaration,
@@ -36,7 +36,7 @@ import type { BinaryBody } from '../core/http/binary';
 import { formerName, routeGroup, toolName } from '../core/http/names';
 import type { HttpMethod } from '../core/http/names';
 import { requiredScope } from '../core/identity/auth';
-import { ProjectError, isKebabCase, refuse, refuseMistake } from '../core/internal/checks';
+import { isKebabCase, ProjectError, refuse, refuseMistake } from '../core/internal/checks';
 import { inSpan } from '../core/observability/telemetry';
 
 /** What the generated `#nube/routes/<folder>` modules build their `defineHandler` with. */

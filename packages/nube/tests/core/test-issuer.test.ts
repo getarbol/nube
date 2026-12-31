@@ -1,6 +1,7 @@
+import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
+
 /** `createTestIssuer`: tokens the core verifies as it does those of any issuer, with no identity provider in between. */
 import { decodeJwt, decodeProtectedHeader } from 'jose';
-import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
 import { defineAuth, defineErrors, defineHandler, nube, principalOf, t } from '../../src';
 import type { TokenPolicy } from '../../src';

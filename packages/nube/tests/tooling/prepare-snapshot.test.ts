@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it } from 'bun:test';
 /**
  * Characterization of `prepareProject`: the exact text of every module it writes for a minimal project and
  * for one that uses every convention, so that a change to how the modules are assembled shows up as a diff.
@@ -5,8 +6,6 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-
-import { afterEach, describe, expect, it } from 'vite-plus/test';
 
 import { prepareProject } from '../../src/tooling/prepare';
 import type { ProjectOptions } from '../../src/tooling/prepare';

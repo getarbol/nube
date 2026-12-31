@@ -1,5 +1,5 @@
 /** Scope names and matching: the namespaced form a scope takes and which grants admit a requirement. */
-import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
+import { describe, expect, expectTypeOf, it } from 'bun:test';
 
 import {
   defineScopes,

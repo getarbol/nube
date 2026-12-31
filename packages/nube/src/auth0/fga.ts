@@ -1,6 +1,6 @@
 import { askService, decisionOf, everyPage, recordsOf, serviceUrl } from '../access/service';
 import type { Page } from '../access/service';
-import { ProjectError, isRecord, refuseMistake } from '../core/internal/checks';
+import { isRecord, ProjectError, refuseMistake } from '../core/internal/checks';
 /**
  * Auth0 FGA over its own HTTP API, which is that of OpenFGA, the open source server it runs
  * (https://docs.fga.dev/api/service). What it holds are tuples: this user has this relation with this object.

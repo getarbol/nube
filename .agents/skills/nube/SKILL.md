@@ -34,12 +34,12 @@ vp toolchain
 If the skill has no project link yet, run the script with Node from the installed
 `node_modules/@arbol-ai/nube/skills/nube/scripts/` directory, keeping the project
 as the working directory. Follow the installation guide below to repair links.
-With a trusted package, run `vp lint` for source feedback while editing; the
+With a trusted package, run `bun lint` for source feedback while editing; the
 [agent hooks](references/agent-hooks.md) can run it after each edit in Codex and Claude Code.
 Compare the result with the requested behavior, caller and side effects. A clean lint
 alone cannot answer those questions. Use `vp exec nube check --json` for the declared routes
 and tools with their files, and
-`vp run verify` for the starter's static checks and build. Keep `vp test` separate.
+`bun run verify` for the starter's checks, tests and build.
 
 ## Design the feature
 
@@ -99,7 +99,7 @@ for paths, names, query, body, pagination, status codes and failures.
 | Check an agent's work during a turn, inspect diagnostics or change project hooks | [Codex and Claude Code hooks](references/agent-hooks.md) |
 | Reviewing a boundary before shipping an HTTP endpoint, tool or web app | [Security review](references/security.md) |
 | Package managers, Nube presets, generated types, Vite Plus hooks, build checks | [Toolchain](references/toolchain.md) |
-| Add a test, watch a file, use coverage or diagnose a Worker-only failure | [Testing with Vite Plus](references/testing.md) |
+| Add a test, watch a file, use coverage or diagnose a Worker-only failure | [Testing with Bun](references/testing.md) |
 | Installing this package, linking the skill and turning features on or off | [Installation and activation](references/activation.md) |
 | TypeBox, Drizzle, handlers, context and folder middleware | [Typed HTTP routes](references/routes.md) |
 | Token issuer, audiences, claim mapping, custom credentials, scopes, features and resource checks | [Identity and permissions](references/identity.md) |

@@ -1,9 +1,10 @@
+import { describe, expect, it } from 'bun:test';
+
 /**
  * What a web app's build adds to Vite's: few files for the first page, no `data:` its security policy refuses, and
  * a year of caching for exactly the files the build holds.
  */
 import type { Plugin } from 'vite';
-import { describe, expect, it } from 'vite-plus/test';
 
 import {
   admitInlineScripts,

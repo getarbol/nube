@@ -1,5 +1,5 @@
 /** Writes a resource as a guide asks for it. Nothing is made up: what nobody said is in `missing`. */
-import type { Observation, FhirResource } from 'fhir/r4';
+import type { FhirResource, Observation } from 'fhir/r4';
 
 import { agreement, DISAGREES, sliceFor } from './agreement';
 import { fixedList, fixedValue, withFixed, withNames } from './fixed';

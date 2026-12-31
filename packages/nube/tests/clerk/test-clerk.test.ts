@@ -1,5 +1,5 @@
 /** `createTestClerk`: a project whose callers Clerk signs in, tested as it would test itself, with its own `clerkAuth`. */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import { defineAuth, defineErrors, defineHandler, nube, t } from '../../src';
 import { bindRoute } from '../../src/bind';

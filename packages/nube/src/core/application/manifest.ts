@@ -4,14 +4,14 @@
  */
 import type { Static, TSchema } from 'typebox';
 
-import type { Failure, ErrorCatalog } from '../errors/errors';
+import type { ErrorCatalog, Failure } from '../errors/errors';
 import type { Result } from '../errors/result';
 import { STANDARD_ERRORS } from '../errors/standard';
 import type { AccessCheck } from '../execution/access-check';
 import type { EventSink } from '../execution/events';
 import type { DefinedFeatures, FeatureCheck } from '../execution/features';
 import type { MeterConfig, OperationMeterInput, UsageTracker } from '../execution/metering';
-import type { PolicyConfig, AccessRule } from '../execution/policy';
+import type { AccessRule, PolicyConfig } from '../execution/policy';
 import type { BinaryBody } from '../http/binary';
 import type { ProblemTypes } from '../http/problems';
 import type { Principal, TokenPolicy } from '../identity/admission';
@@ -20,7 +20,7 @@ import type { Claims, Credential } from '../identity/principal';
 import { matchesScopes } from '../identity/scopes';
 import type { ScopeMatch } from '../identity/scopes';
 import type { CaptureConfig } from '../observability/capture';
-import type { TelemetryConfig, BackgroundContext } from '../observability/telemetry';
+import type { BackgroundContext, TelemetryConfig } from '../observability/telemetry';
 import { expandFields } from '../schemas/expand';
 import type { StaticDecode } from '../schemas/json-schema';
 

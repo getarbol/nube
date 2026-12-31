@@ -2,7 +2,7 @@
  * The paths of a web app's origin that run the Worker before Cloudflare's static assets: everything else is
  * served from the build without invoking it.
  */
-import { expect, it } from 'vite-plus/test';
+import { expect, it } from 'bun:test';
 
 import { workerFirstPaths } from '../../src/config/options';
 

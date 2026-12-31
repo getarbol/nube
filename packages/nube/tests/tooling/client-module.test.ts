@@ -1,10 +1,10 @@
+import { afterEach, expect, expectTypeOf, it } from 'bun:test';
 /** The browser client `nube prepare` writes: the routes it calls, published or not, and where the types of each come from. */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { TObject, TString } from 'typebox';
-import { afterEach, expect, expectTypeOf, it } from 'vite-plus/test';
 
 import type { AddedRoutes, BinaryCallOptions, ClientRoute } from '../../src/client';
 import { generateContract } from '../../src/tooling/contract';

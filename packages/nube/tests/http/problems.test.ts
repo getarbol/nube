@@ -2,7 +2,7 @@
  * RFC 9457 problems: the `type` that names a failure across locales, and the fields to correct, the only failure
  * data that crosses the HTTP boundary beside the features an organization lacks.
  */
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 
 import { defineErrors, defineHandler, nube } from '../../src';
 import { bindRoute } from '../../src/bind';

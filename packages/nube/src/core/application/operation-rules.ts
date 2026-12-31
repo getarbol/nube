@@ -22,7 +22,7 @@ import { holdsSecrets } from '../schemas/secrets';
 import { hasCodec } from '../schemas/typebox';
 import { checkToolInput } from '../tools/input';
 import { checkToolOutput } from '../tools/output';
-import { MAX_BODY_BYTES_CEILING, STANDARD_CODES, occasionalScopes, operationScopes } from './manifest';
+import { MAX_BODY_BYTES_CEILING, occasionalScopes, operationScopes, STANDARD_CODES } from './manifest';
 import type { OperationShape } from './manifest';
 
 /** What the rules of one operation read of its application. */

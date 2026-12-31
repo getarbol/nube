@@ -1,3 +1,5 @@
+import { expectTypeOf } from 'bun:test';
+
 /** What a page reads: an answer follows what its `expand` asks, and a list is its items. */
 import {
   MutationCache,
@@ -9,7 +11,6 @@ import {
   useSuspenseInfiniteQuery,
   useSuspenseQuery,
 } from '@tanstack/react-query';
-import { expectTypeOf } from 'vite-plus/test';
 
 import {
   defineHandler,

@@ -1,39 +1,15 @@
 # Lint and format
 
-Every project lints with the Nube preset for oxlint and formats with its preset for oxfmt: Ultracite's
-rules, plus the guardrails a Nube service needs. This guide covers how a project gets them, what they
-enforce and how to extend them.
+New projects use Bun 1.5 or later and the Nube presets. Run `bun run check` for the contract,
+`bun fmt --check` and `bun lint`. Run `bun run fix` to apply lint fixes and format the source.
+`bun run verify` also checks the types, runs the tests and builds the Worker and browser.
 
-## Run them
-
-| Command         | Runs                                                                     |
-| --------------- | ------------------------------------------------------------------------ |
-| `vp run check`  | `nube check && vp check` validates the contract, formatting and lint.    |
-| `vp run fix`    | `vp check --fix`: formats the files and applies the fixes lint can make. |
-| `vp run verify` | The contract, format and lint, then the types and the build at once.     |
-
-The starter installs `oxlint`, `oxfmt` and `ultracite` beside Vite+, as optional peers of
-`@arbol-ai/nube`.
-
-`defineConfig` sets `staged: { '*': 'vp check --fix' }`, and new projects include an executable
-`.vite-hooks/pre-commit` running `vp staged`. The project prepare step installs the
-dispatcher with `vp config --no-agent`. Check `vp hooks status` before adopting the hook
-in an existing project. Preserve commit guards and ignore the generated `.vite-hooks/_/`.
-
-## Where the presets come from
-
-`defineConfig` in `nube.config.ts` puts the presets in the configuration that `vp check`, `vp lint` and
-`vp fmt` read, without loading the project's Vite plugins:
-
-- `lint`: `@arbol-ai/nube/oxlint`. oxlint runs its type-aware rules only when `options: { typeAware: true }`
-  asks for them, and `tsc` checks the types in `vp run typecheck`.
-- `fmt`: `@arbol-ai/nube/oxfmt`.
-
-Each one applies unless the project sets its own under `vite`: a configuration with its own `vite.lint` keeps
-it, and still receives the `fmt` preset, and the reverse. A `vite.lint` that does not extend the preset drops the guardrails
-below, and every `vp` command says so. When oxlint, oxfmt or Ultracite is not installed,
-Vite+'s own defaults apply instead; a preset that fails to load for any other reason fails the
-configuration, so its guardrails never drop out unnoticed.
+The starter's `bunfig.toml` contains the formatting policy, the lint plugin families and the test preload.
+Its `bunfig.toml` selects `bun-lint.json`, the project's portable rule configuration. Bun runs the Nube rules
+and JSDoc checks with the project's installed JavaScript plugins. TypeScript checks types separately.
+The Vite+ pre-commit dispatcher runs `bun lint --fix` and `bun fmt` on staged files.
+Projects that configure Nube by hand receive the same staged commands. With the legacy preset peers installed,
+`defineConfig` keeps the Vite+ staged command unless the project sets its own. Use `vp hooks status` to inspect the dispatcher.
 
 ## The guardrails
 
@@ -93,7 +69,7 @@ is known.
 
 ## The rest of the lint preset
 
-The preset is Ultracite's core rules with these changes, each explained beside it in the preset:
+The preset is Ultracite's core rules with these changes, described below:
 
 - **Definitions keep their order.** `sort-keys` is off: a contract reads in its own order, its input before
   its output.
@@ -123,49 +99,15 @@ lockfiles, generated code such as `routeTree.gen.ts`) and `.cloudflare`, `.nube`
 ## The format preset
 
 Formatting is Ultracite's, two spaces, semicolons, trailing commas where ES5 allows them and sorted
-imports, with three changes: single quotes, lines of 110 characters, and Markdown prose kept as written
+imports and Tailwind classes, including strings passed to `cn()`. The starter pins `tailwindcss` so Bun can read
+its class order. The preset makes three changes: single quotes, lines of 110 characters, and Markdown prose kept as written
 (`proseWrap: 'preserve'`). It leaves alone Ultracite's ignored files and `.private`, `.cloudflare`,
 `.nube`, `.wrangler`, `dist`, `.agents`, `.claude`, `.codex`, `.tanstack`, `paraglide`, `bun.lock`,
 `CLAUDE.md` and `AGENTS.md`.
 
-## Extend a preset
+## Extend the lint preset
 
-To change a preset, set `vite.lint` or `vite.fmt` in `nube.config.ts` from the preset. Extend the lint preset, and repeat its `ignorePatterns`, which oxlint does not carry through
-`extends`; spread the format preset:
-
-```ts
-// nube.config.ts
-import { defineConfig } from '@arbol-ai/nube/config';
-import fmt from '@arbol-ai/nube/oxfmt';
-import lint from '@arbol-ai/nube/oxlint';
-import { bindings } from 'cf/config';
-import react from 'ultracite/oxlint/react';
-
-export default defineConfig({
-  origin: 'https://notes.example.com',
-  env: { NOTES: bindings.kv() },
-  compatibilityDate: '2026-10-27',
-  vite: {
-    // The Nube preset and Ultracite's React rules. oxlint does not carry ignorePatterns through extends.
-    lint: {
-      extends: [lint, react],
-      ignorePatterns: [...lint.ignorePatterns, 'app/generated/**'],
-    },
-    fmt: { ...fmt, ignorePatterns: [...fmt.ignorePatterns, 'app/generated/**'] },
-  },
-});
-```
-
-To turn a guardrail off for some files, add an override to that `vite.lint`, and say why:
-
-```ts
-overrides: [
-  {
-    // These scripts run in Node, which honors redirect: 'error' and reads its own environment.
-    files: ['tools/**'],
-    rules: { 'nube/no-fetch-redirect-error': 'off', 'no-restricted-properties': 'off' },
-  },
-],
-```
-
-The `nube` rules run through oxlint's JavaScript plugins, which the preset loads itself.
+Keep `nube.config.ts` for Worker options and Vite plugins. Edit the project's `bun-lint.json` to change a rule or override for specific files.
+The template includes the core syntax rules and the generated project's licenses folder carries their upstream notice. The Nube rules
+load from the installed `@arbol-ai/nube/lint-plugin` package entry.
+Existing Vite+ consumers can still import the `@arbol-ai/nube/oxlint` and `@arbol-ai/nube/oxfmt` presets.

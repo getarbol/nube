@@ -4,16 +4,16 @@
  */
 import { OperationError } from '../application/handler';
 import { standardErrors } from '../errors/errors';
-import { ProjectError, isRecord, refuseMistake } from '../internal/checks';
+import { isRecord, ProjectError, refuseMistake } from '../internal/checks';
 import { inLanes } from '../internal/wait';
 import { answerTo } from './ask';
 import type { AskingCaller } from './ask';
 import { parentsOf, statedOf } from './policy';
 import type {
-  PolicyConfig,
   AccessResource,
   AccessRule,
   DeclaredRole,
+  PolicyConfig,
   ProjectProvider,
   ResourceAction,
   ResourceName,

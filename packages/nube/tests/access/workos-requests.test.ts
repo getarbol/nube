@@ -2,7 +2,7 @@
  * What `workosPolicy` sends WorkOS when a handler says what exists and who has a role, and when it asks about one resource:
  * each request by its method, path and body, against a stand-in that answers from a table.
  */
-import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
 import type { AccessContext, AccessGrant } from '../../src';
 import { workosPolicy } from '../../src/workos';

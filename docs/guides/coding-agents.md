@@ -49,7 +49,7 @@ repository root.
   `.agents/skills/nube` and `.claude/skills/nube`. They never replace a file or folder they did not
   make. See
   [installation](../../.agents/skills/nube/references/activation.md).
-- Nube never writes client settings. The skill ships a hooks block that runs `vp lint` after each
+- Nube never writes client settings. The skill ships a hooks block that runs `bun lint` after each
   edit, and the contract, type and lint checks before the agent stops; copy it into `.claude/settings.json` or `.codex/hooks.json` to use it.
   See [agent hooks](../../.agents/skills/nube/references/agent-hooks.md).
 

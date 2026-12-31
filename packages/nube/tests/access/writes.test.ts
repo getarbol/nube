@@ -2,10 +2,10 @@
  * What a handler says of access: that a resource exists, where it is and who has a role on it. `accessOf` is what a handler
  * holds as `access`; a provider that only takes notes stands in for the policy service.
  */
-import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
 import type { PolicyConfig, PolicyProvider } from '../../src';
-import { definePolicy, defineHandler, nube, standardErrors, t } from '../../src';
+import { defineHandler, definePolicy, nube, standardErrors, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import type { AccessCheckOf } from '../../src/core/execution/access-check';
 import { accessOf } from '../../src/core/execution/access-check';
@@ -23,9 +23,9 @@ const provider = {
   revoke: vi.fn<Provider['revoke']>(),
 };
 beforeEach(() => {
-  provider.evaluate.mockResolvedValue(true);
-  provider.search.mockResolvedValue([]);
-  provider.grant.mockResolvedValue(true);
+  provider.evaluate.mockImplementation(() => Promise.resolve(true));
+  provider.search.mockImplementation(() => Promise.resolve([]));
+  provider.grant.mockImplementation(() => Promise.resolve(true));
 });
 afterEach(() => {
   vi.resetAllMocks();
@@ -109,12 +109,14 @@ it('asks again whatever it had asked before a write, done or not', async () => {
   await handler.check('edit', 'project', known.project(1));
   await handler.check('edit', 'project', known.project(1));
   expect(provider.evaluate).toHaveBeenCalledTimes(1);
-  provider.evaluate.mockResolvedValue(false);
+  provider.evaluate.mockImplementation(() => Promise.resolve(false));
   await handler.revoke('project', known.project(1), { user: 'user_ana' });
   expect(await handler.check('edit', 'project', known.project(1))).toBe(false);
   vi.spyOn(console, 'warn').mockImplementation(() => {});
-  provider.evaluate.mockResolvedValue(true);
-  provider.grant.mockRejectedValueOnce(new Error('no answer, which may have been done'));
+  provider.evaluate.mockImplementation(() => Promise.resolve(true));
+  provider.grant.mockImplementationOnce(() =>
+    Promise.reject(new Error('no answer, which may have been done'))
+  );
   const granted = handler.grant('project', known.project(1), { user: 'user_ana', role: 'project-editor' });
   await expect(granted).rejects.toThrow('was not answered');
   expect(await handler.check('edit', 'project', known.project(1))).toBe(true);
@@ -146,7 +148,10 @@ it('writes six at a time, however many it is told at once, and one that fails ho
 it('fails the call when a write has no answer, in a log that names no id', async () => {
   const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const failures = [
-    () => provider.grant.mockRejectedValueOnce(new Error(`user_luis of ${known.project(1)}`)),
+    () =>
+      provider.grant.mockImplementationOnce(() =>
+        Promise.reject(new Error(`user_luis of ${known.project(1)}`))
+      ),
     () => provider.grant.mockResolvedValueOnce(undefined as never),
   ];
   for (const fail of failures) {
@@ -243,7 +248,7 @@ it('answers INVALID_INPUT for someone who is not of the organization, over HTTP 
   const dispatch = createTestHandler(app, {
     verify: async () => ({ sub: 'user_ana', org_id: 'org_acme', client_id: 'client_app', sid: 'session_1' }),
   });
-  provider.grant.mockResolvedValueOnce(false);
+  provider.grant.mockImplementationOnce(() => Promise.resolve(false));
   const response = await dispatch(
     new Request(`${origin}/v1/projects/${known.project(1)}/people/user_nobody`, {
       method: 'PUT',
@@ -258,7 +263,7 @@ it('answers INVALID_INPUT for someone who is not of the organization, over HTTP 
       { pointer: '', detail: 'must name an active member of the organization', code: 'NOT_IN_ORGANIZATION' },
     ],
   });
-  provider.grant.mockResolvedValueOnce(false);
+  provider.grant.mockImplementationOnce(() => Promise.resolve(false));
   const toGroup = asked().grant('project', known.project(1), {
     group: 'group_other',
     role: 'project-viewer',

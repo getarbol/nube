@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, expect, it } from 'bun:test';
 /**
  * What an editor shows of the names a project writes and calls, asked of TypeScript's own language server: a type that is
  * mapped or inferred on its way to a project can lose its comments, and every other check still passes.
@@ -7,8 +8,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-
-import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 
 import { generateContract } from '../../src/tooling/contract';
 import type { PreparedProject } from '../../src/tooling/prepare';

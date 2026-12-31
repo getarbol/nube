@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 /**
  * A route that changed its method or its path: a file that only exports the route it became keeps the former address
  * answering, with that route's contract, scope and effect, and its name for every rule. No document or tool names it.
@@ -5,8 +6,6 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { defineErrors, defineHandler, nube, principalOf, t } from '../../src';
 import { bindRoute } from '../../src/bind';

@@ -1,9 +1,10 @@
+import { expect, expectTypeOf, it } from 'bun:test';
+
 /**
  * What the compiler says about a contract as a person writes it: `tsc` checks this file, and each
  * `@ts-expect-error` fails it once the mistake below it compiles.
  */
 import type { TObject, TProperties } from 'typebox';
-import { expect, expectTypeOf, it } from 'vite-plus/test';
 
 import { routeDeclarations } from '../../src/core/application/handler';
 import type { OperationErrors } from '../../src/core/application/handler';

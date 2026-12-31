@@ -5,7 +5,7 @@
  * runs, and a resolution that fails or outlasts three seconds fails the call closed. MCP lists only the tools
  * whose features are enabled, and the documents say what each operation requires.
  */
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 
 import { ok, t } from '../../src';
 import { bindRoute, bindTool } from '../../src/bind';

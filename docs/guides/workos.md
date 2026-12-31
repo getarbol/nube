@@ -312,10 +312,11 @@ an organization have no membership, and no role on a project either: give them s
 `createTestWorkos` stands in for your environment, so a test proves whom your own `auth.ts` admits, without a network or an account:
 
 ```ts
+import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
+
 // tests/callers.test.ts
 import { mcp } from '@arbol-ai/nube/mcp';
 import { createTestHandler, createTestWorkos } from '@arbol-ai/nube/testing';
-import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
 import { app } from '../.nube/app';
 import { application, worker } from '../.nube/config';

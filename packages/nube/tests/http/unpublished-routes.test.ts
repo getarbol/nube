@@ -2,7 +2,7 @@
  * A route without `openapi: true` stays out of the published contract and nothing else: it is served,
  * scope-checked and named in OAuth discovery like any other, whatever its path.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { defineErrors, nube, ok, t } from '../../src';
 import { registerOperation } from '../../src/core/application/builder';

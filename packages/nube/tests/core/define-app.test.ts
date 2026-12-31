@@ -2,7 +2,7 @@
  * What `.build()` refuses of an application: every rule its options keep, each a TypeError that says what to write. One
  * valid notes service is changed one option at a time. `operation-rules.test.ts` holds the rules of one operation.
  */
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 
 import { t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';

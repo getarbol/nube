@@ -2,7 +2,7 @@
  * Standard Webhooks: what the specification's package signs is admitted, and anything else is refused with a closed
  * reason and nothing else, by the verifier alone and by a POST page.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import type { RouteContext } from '../../src';
 import { t } from '../../src/schemas';

@@ -1,5 +1,10 @@
 # Cloudflare delivery
 
+From the app directory, `bun run dev` starts the local Worker and `bunx cf build --mode production` builds it.
+New apps include `cloudflare.config.ts`. To add it to an existing app, follow the
+[configuration reference](https://github.com/getarbol/nube/blob/main/docs/reference/configuration.md).
+Keep bindings and environment overrides in `nube.config.ts`.
+
 ## Deploy with Workers Builds
 
 Workers Builds is the recommended way to deploy a Nube project. Connect the Git repository
@@ -19,7 +24,7 @@ another CI system. Name the Worker after the project's `name`, the package's by 
 
 `bun run` and `bunx` run the app's own scripts and pinned `cf`; Workers Builds installs with the committed lockfile. The build command verifies
 and builds once and the deploy command uploads exactly that build. `deploy:preview` is
-`vp build --mode preview && cf previews deploy --prebuilt`: it builds the branch with what the
+`cf build --mode preview && cf previews deploy --prebuilt`: it builds the branch with what the
 [`preview` environment](#previews) states and uploads it. Workers Builds runs Node.js
 24 by default, which has no `Temporal`, and Nube refuses to build on it: keep the `.node-version` that a new project has
 beside `nube.config.ts`, or set `NODE_VERSION`. Runtime secrets belong to

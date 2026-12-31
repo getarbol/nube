@@ -4,7 +4,7 @@
     "lib": ["ES2026"],
     "module": "preserve",
     "moduleResolution": "bundler",
-    "types": ["node", "@cloudflare/workers-types", "vite/client"],
+    "types": ["bun-types/test", "node", "@cloudflare/workers-types", "vite/client"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
@@ -34,6 +34,7 @@
     "env.d.ts",
     "nube.config.ts",
     "vite.config.ts",
+    "cloudflare.config.ts",
     "tests",
     ".nube/*.ts"
   ]

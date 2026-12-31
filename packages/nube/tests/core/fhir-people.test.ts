@@ -1,6 +1,7 @@
+import { describe, expect, it } from 'bun:test';
+
 /** How a person is named and identified in Colombia and in the United States. The people and the numbers are invented. */
 import { Value } from 'typebox/value';
-import { describe, expect, it } from 'vite-plus/test';
 
 import { toolInputSchema } from '../../src/core/tools/input';
 import {

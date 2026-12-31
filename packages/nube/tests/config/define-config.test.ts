@@ -1,14 +1,15 @@
+import { afterAll, afterEach, describe, expect, it, vi } from 'bun:test';
 /**
  * `defineConfig`: `nube.config.ts` is the project's one configuration. Vite+ reads it through the line in
  * `vite.config.ts` and the `nube` command through `loadOptions`, so both follow the same options, and reading
  * them runs no plugin. Each test configures a project in a directory of its own and removes it.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import type { UserConfig } from 'vite-plus';
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { defineConfig } from '../../src/config';
 import type { NubeConfig } from '../../src/config';
@@ -19,7 +20,7 @@ const BRIDGE = "export { default } from './nube.config';\n";
 const SOURCE = join(import.meta.dirname, '../../src/config/index.ts');
 
 const made: string[] = [];
-afterEach(() => {
+afterAll(() => {
   for (const directory of made.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -35,16 +36,53 @@ const project = (files: Record<string, string>): string => {
   return root;
 };
 
+/** Imports the published configuration in a project whose installed peers belong to that project alone. */
+const consumer = async (kind: 'bun' | 'vite-plus'): Promise<typeof defineConfig> => {
+  const root = project({ 'consumer.mjs': "export { defineConfig } from '@arbol-ai/nube/config';" });
+  const modules = join(root, 'node_modules');
+  const installed = join(modules, '@arbol-ai/nube');
+  const source = join(import.meta.dirname, '../..');
+  mkdirSync(installed, { recursive: true });
+  for (const path of ['package.json', 'dist', 'config', 'templates/project/bun-lint.json.template']) {
+    cpSync(join(source, path), join(installed, path), { recursive: true });
+  }
+  const peers = ['oxfmt', 'oxlint', 'ultracite'];
+  for (const name of readdirSync(join(source, 'node_modules'))) {
+    if (!name.startsWith('.') && !peers.includes(name)) {
+      symlinkSync(join(source, 'node_modules', name), join(modules, name), 'dir');
+    }
+  }
+  if (kind === 'vite-plus') {
+    for (const peer of peers) {
+      symlinkSync(join(source, 'tests/fixtures/vite-plus/node_modules', peer), join(modules, peer), 'dir');
+    }
+  }
+  const imported = (await import(
+    pathToFileURL(join(root, 'consumer.mjs')).href
+  )) as typeof import('../../src/config');
+  return imported.defineConfig;
+};
+
 /** What `vp` reads from a configuration. */
-const resolved = async (config: NubeConfig): Promise<UserConfig> =>
-  await defineConfig(config)({ command: 'build', mode: 'production' });
+const resolved = async (config: NubeConfig, configure = defineConfig): Promise<UserConfig> =>
+  await configure(config)({ command: 'build', mode: 'production' });
 
 describe('defineConfig', () => {
   it("states Nube's lint and format presets, which vp check reads without running a plugin", async () => {
-    const config = await resolved(OPTIONS);
+    const config = await resolved(OPTIONS, await consumer('vite-plus'));
     expect(config.lint?.jsPlugins).toBeDefined();
     expect(config.fmt?.ignorePatterns).toContain('**/.nube/**');
     expect(config.staged).toStrictEqual({ '*': 'vp check --fix' });
+  });
+
+  it('runs staged checks with Bun in a project without the Vite+ preset peers', async () => {
+    const configure = await consumer('bun');
+    const config = await resolved(OPTIONS, configure);
+    expect(config.lint).toBeUndefined();
+    expect(config.fmt).toBeUndefined();
+    expect(config.staged).toStrictEqual({ '*': ['bun lint --fix', 'bun fmt'] });
+    const staged = { '*.ts': 'bun lint' };
+    expect((await resolved({ ...OPTIONS, vite: { staged } }, configure)).staged).toStrictEqual(staged);
   });
 
   it('gives Vite+ what vite states, over the presets', async () => {
@@ -57,12 +95,13 @@ describe('defineConfig', () => {
   });
 
   it('says when a lint configuration drops the guardrails of the preset', async () => {
+    const configure = await consumer('vite-plus');
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { lint } = await resolved(OPTIONS);
-    await resolved({ ...OPTIONS, vite: { lint: { extends: [lint ?? {}] } } });
-    await resolved({ ...OPTIONS, vite: { lint: { ...lint } } });
+    const { lint } = await resolved(OPTIONS, configure);
+    await resolved({ ...OPTIONS, vite: { lint: { extends: [lint ?? {}] } } }, configure);
+    await resolved({ ...OPTIONS, vite: { lint: { ...lint } } }, configure);
     expect(warned).not.toHaveBeenCalled();
-    await resolved({ ...OPTIONS, vite: { lint: { rules: { eqeqeq: 'off' } } } });
+    await resolved({ ...OPTIONS, vite: { lint: { rules: { eqeqeq: 'off' } } } }, configure);
     expect(warned).toHaveBeenCalledWith(expect.stringContaining('extends: [lint]'));
     warned.mockRestore();
   });

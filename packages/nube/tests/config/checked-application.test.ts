@@ -1,10 +1,11 @@
+import { afterEach, expect, it, vi } from 'bun:test';
+
 /**
  * The Worker's bundle says that its application is checked, so it starts without checking it again. Only a build says
  * so, and only of the Worker: `vp dev` and the browser's code keep every check they have.
  */
 import { build as bundle } from 'vite';
 import type { Plugin, Rollup } from 'vite';
-import { afterEach, expect, it, vi } from 'vite-plus/test';
 
 import { nubePlugins } from '../../src/config/plugins';
 

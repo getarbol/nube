@@ -1,4 +1,4 @@
-# Testing Nube with Vite Plus
+# Testing Nube with Bun
 
 ## Decide what you need to prove
 
@@ -10,37 +10,21 @@ before adding tests. Report static evidence separately.
 | --- | --- | --- |
 | Does the contract compile? | `vp run typecheck` and `vp exec nube check --json` | Generated application, tool names, effects and resolved grants |
 | Can the app ship? | `vp run verify` on the starter | Static checks plus a Worker and browser build where applicable |
-| Does a pure decision behave correctly? | `vp test run tests/permissions.test.ts` | Allowed and refused inputs, boundary cases, deterministic results |
+| Does a pure decision behave correctly? | `bun test tests/permissions.test.ts` | Allowed and refused inputs, boundary cases, deterministic results |
 | Does `auth.ts` admit who it should? | `createTestHandler` over `createTestIssuer`, or your provider's own stand-in, without `verify` | The status each kind of caller gets, on tokens really signed |
 | Does the Worker behave correctly? | A separately authorized local exercise in [the local workflow](local.md) | A request, response and observed effect with isolated bindings |
 | Who can discover a tool? | Authorized local MCP client with two synthetic callers | `tools/list` and `tools/call` agree with the actual access policy |
 
-## Give a new project its first test
+## Test a generated project
 
-Use the starter with MCP and its original greeting operation for this example. The
-[contract test template](../assets/greetings.test.ts.template) uses the generated app,
-the real routing metadata and the same scope matcher as admission. It checks the route,
-tool name and missing-grant case. It makes no requests and creates no identity. Adapt
-the operation and grant when copying to another service. Use an unused destination.
+A new project ships with `tests/greetings.test.ts`. Run `bun run test` to prepare the generated
+application and execute the suite with file isolation. The test reads the actual operation, its HTTP
+contract, the tool name when MCP is enabled and the scope required for admission. The
+[contract test template](../assets/greetings.test.ts.template) can also be used in existing MCP projects.
 
-```sh
-# Only on an eligible change in a project that wants a suite
-mkdir -p tests
-cp -n .agents/skills/nube/assets/greetings.test.ts.template tests/greetings.test.ts
-vp test run tests/greetings.test.ts
-```
-
-`vp test` generates `.nube/` before it runs, as `vp dev` does, so nothing prepares it first.
-
-Keep tests in `tests/` outside file-based route discovery. `tsc` checks them when `tsconfig.json` includes `tests`, as a new
-project's does: add it to an older one. Import `it`, `expect` and `vi` from `vite-plus/test`.
-Vite Plus supplies Vitest. Start with its defaults. Put any necessary `test` options
-under `vite` in `nube.config.ts`. For a project that deliberately keeps every test
-under one folder, `vite: { test: { include: ['tests/**/*.test.ts'] } }` restricts discovery there.
-Check existing files before narrowing a glob. Avoid a second test configuration.
-
-The project's configuration detects Vitest and uses Node with a stand-in for
-`cloudflare:workers`. The generated application can be imported without starting a
+Keep tests in `tests/` outside route discovery and include them in `tsconfig.json`. Import the test API
+from `bun:test`. The starter's `bunfig.toml` preloads `@arbol-ai/nube/testing/bun` for the in-process
+`cloudflare:workers` stand-in. The generated application can be imported without starting a
 Worker. This does not exercise real Durable Object scheduling, network routing,
 production storage or your identity provider. Provide explicit fakes at the actual
 dependency boundary. Favor a real pure function over a mock. Restore timers and spies after
@@ -88,7 +72,7 @@ it. Never use a real token.
 ```ts
 import { mcp } from '@arbol-ai/nube/mcp';
 import { createTestHandler, createTestIssuer } from '@arbol-ai/nube/testing';
-import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
 import { app } from '../.nube/app';
 import { application, worker } from '../.nube/config';
@@ -139,7 +123,7 @@ production, with no network:
 
 ```ts
 import { createTestHandler, createTestWorkos } from '@arbol-ai/nube/testing';
-import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
 import { app } from '../.nube/app';
 import { application, worker } from '../.nube/config';
@@ -187,16 +171,13 @@ minute, so write `clerk.tokens.session` where the test sends it, never once for 
 
 | Goal | Command |
 | --- | --- |
-| Run once | `vp test` |
-| Watch one file while editing | `vp test watch tests/greetings.test.ts` |
-| Run just the missing-grant scenario | `vp test run tests/greetings.test.ts -t 'requires the greeting grant'` |
-| Run the suite, locally or in CI | `vp test run` |
-| Collect coverage with an approved, installed provider | `vp test run --coverage` |
+| Run once | `bun test` |
+| Watch one file while editing | `bun test --watch tests/greetings.test.ts` |
+| Run just the missing-grant scenario | `bun test tests/greetings.test.ts -t 'requires the greeting grant'` |
+| Run the suite, locally or in CI | `bun test` |
+| Collect coverage with an approved, installed provider | `bun test --coverage` |
 
-The built-in `vp test` is separate from `vp run test`, which invokes a package task.
-Inspect that task before using it. Keep tests separate from `prepare`, `vp staged`,
-the production build and Preview delivery. Avoid silently installing a coverage provider
-during automation. See [Vite Plus test](https://viteplus.dev/guide/test).
+Run `bun run test` once to prepare the app before using focused or watch commands. Bun collects coverage directly.
 
 ## Extend coverage around product risk
 

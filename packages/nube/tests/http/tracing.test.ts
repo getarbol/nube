@@ -5,9 +5,8 @@
  * code or asks another service has a span of its own, and nothing here makes up a trace id. A host that traces on its
  * own is told of each call through `annotate`.
  */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
-
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { t } from '../../src';
 import type { RecordedSpan } from '../../src/config/cloudflare-workers';
@@ -337,7 +336,10 @@ describe('annotate', () => {
       organizationId: 'org_1',
       name: 'GET /api/v1/notes/{noteId}',
     };
-    expect(calls).toEqual([call, { ...call, outcome: { ok: true }, durationMs: expect.any(Number) }]);
+    expect(calls).toEqual<unknown>([
+      call,
+      { ...call, outcome: { ok: true }, durationMs: expect.any(Number) },
+    ]);
   });
 
   it("reports a failure's code and status", async () => {

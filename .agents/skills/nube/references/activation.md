@@ -73,7 +73,7 @@ vp exec nube skills
 | Local development token | Use the starter's loopback-only development facility when appropriate | `tokens: { development: false }` for real admission. Never ship a development bearer |
 | Token verification | Set `tokens: { issuer }` in `nube.config.ts`. Give `auth.ts` a default export, `defineAuth`, to map an issuer's own claims or to admit another credential | Without an issuer or an `apiKey`, only the local development token admits a caller. Scopes remain enforced |
 | Vite Plus hook | Install after reviewing the tracked hook, then inspect `vp hooks status` | `vp hooks disable` changes this checkout's dispatcher. Use only for an authorized removal and preserve other guards |
-| [Agent lint hooks](agent-hooks.md) | Review the packaged block and copy it into `.claude/settings.json` or `.codex/hooks.json`, then trust it in each client | Delete the two groups from the settings file. `vp lint` stays available |
+| [Agent lint hooks](agent-hooks.md) | Review the packaged block and copy it into `.claude/settings.json` or `.codex/hooks.json`, then trust it in each client | Delete the two groups from the settings file. `bun lint` stays available |
 | Framework diagnostics | Default `observability` in `nube.config.ts` | `observability: { enabled: false }` drops Nube's lines with the Worker's other logs and traces |
 | Preview consumers | Declare isolated bindings and triggers for the named build | Exclude schedules, live email, paid providers and production queues from Previews |
 

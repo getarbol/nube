@@ -1,10 +1,11 @@
+import { describe, expect, it } from 'bun:test';
+
 /**
  * What an environment apart from production inherits of its bindings: nothing that reaches production's data. It
  * states its own stores; a binding to the service's own classes follows the environment's Worker, and a Worker
  * Preview reads its own from `exports`, since by name Cloudflare binds what production deployed.
  */
 import { bindings } from 'cf/config';
-import { describe, expect, it } from 'vite-plus/test';
 
 import { projectOptions, workerConfig } from '../../src/config/options';
 import type { NubeOptions } from '../../src/config/options';

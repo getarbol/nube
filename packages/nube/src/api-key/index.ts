@@ -1,6 +1,6 @@
 /** Opaque bearer keys for auth.ts. Nube routes issuer JWTs through its own verification path. */
 import type { RegisteredEnv } from '../core/application/handler';
-import { DEFAULT_CACHE_TTL_MS, checkCacheTtl, createGrantCache } from '../core/identity/grant-cache';
+import { checkCacheTtl, createGrantCache, DEFAULT_CACHE_TTL_MS } from '../core/identity/grant-cache';
 import { isRefused } from '../core/identity/principal';
 import type { Admitted, Refused } from '../core/identity/principal';
 

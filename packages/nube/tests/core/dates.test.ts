@@ -1,5 +1,5 @@
 /** A date is `Temporal` in a handler and text for its caller, whichever of the two the handler answers. */
-import { expect, it } from 'vite-plus/test';
+import { expect, it } from 'bun:test';
 
 import { Bounds, Day, defineErrors, defineHandler, isInBounds, nube, t, Timestamp } from '../../src';
 import type { Static, StaticEncode } from '../../src';

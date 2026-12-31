@@ -4,12 +4,13 @@ A Bun and Vite+ workspace. Each folder of `apps/` is one Cloudflare Worker, and 
 
 ```sh
 __PACKAGE_MANAGER__ install
-vp dev            # the app, or a list to choose from once there are several
-vp run verify     # lint, format, types and the build of every app
-vp run test       # every app's tests
+__RUN__ dev            # the app, or a list to choose from once there are several
+__RUN__ verify     # lint, format, tests, types and the build of every app
+__RUN__ test       # every app's tests
 ```
 
-Without a global Vite Plus CLI, run the scripts through the package manager, such as `__RUN__ dev`.
+The root verification checks shared files and runs every app’s full verification. Workers Builds runs that same app verification from its folder.
+Each app has its own Worker. Run `__EXEC__ cf dev` or `__EXEC__ cf build --mode production` from that app's directory.
 
 ## Add another app
 
@@ -24,10 +25,10 @@ Binding, and shares types through a package of `packages/`.
 
 ```sh
 cd apps/__PROJECT_NAME__
-vp exec nube gen route POST /v1/notes --tool create_note
-vp exec nube gen cron nightly-report '0 7 * * *'
-vp exec nube gen workflow process-lab-request
+__EXEC__ nube gen route POST /v1/notes --tool create_note
+__EXEC__ nube gen cron nightly-report '0 7 * * *'
+__EXEC__ nube gen workflow process-lab-request
 ```
 
-`vp exec nube --help` lists the others. [`apps/__PROJECT_NAME__/README.md`](apps/__PROJECT_NAME__/README.md) says how
+`__EXEC__ nube --help` lists the others. [`apps/__PROJECT_NAME__/README.md`](apps/__PROJECT_NAME__/README.md) says how
 the app is configured and deployed.

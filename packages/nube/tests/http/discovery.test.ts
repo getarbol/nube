@@ -3,7 +3,7 @@
  * Metadata Document and the MCP Server Card. Each is public, cacheable, built from configuration and the origin the
  * request reached, and can be turned off.
  */
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'bun:test';
 
 import { ok, t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';

@@ -1,6 +1,7 @@
+import { expect, it } from 'bun:test';
+
 /** What the app may send a route and what it reads: a path field is the text of the browser's address, every other field its schema's type. */
 import { skipToken } from '@tanstack/react-query';
-import { expect, it } from 'vite-plus/test';
 
 import { Attachment, defineHandler, nube, standardErrors, t } from '../../src';
 import { bindRoute } from '../../src/bind';
@@ -97,8 +98,8 @@ it('gives a query that waits, from skipToken, the key its reads share', () => {
   const note = api.notes.get.queryOptions({ noteId: known.note(1) });
   const waiting = api.notes.get.queryOptions(skipToken);
   expect(waiting.queryFn).toBe(skipToken);
-  expect(waiting.queryKey).toEqual(['notes', 'getNote']);
-  expect(note.queryKey).toEqual([...waiting.queryKey, { noteId: known.note(1) }]);
+  expect(waiting.queryKey).toEqual<unknown>(['notes', 'getNote']);
+  expect(note.queryKey).toEqual<unknown>([...waiting.queryKey, { noteId: known.note(1) }]);
 });
 
 it('types an input by the name of its operation as its method takes it', () => {
@@ -107,7 +108,7 @@ it('types an input by the name of its operation as its method takes it', () => {
   const sent: Sent = { ...params, after: known.note(2) };
   // @ts-expect-error -- only the path field is any text.
   const refused: Sent = { ...params, after: 'user_2' };
-  expect([sent.after, refused.after]).toEqual([known.note(2), 'user_2']);
+  expect([sent.after, refused.after]).toEqual<unknown>([known.note(2), 'user_2']);
 });
 
 it('sends each field as text the service reads back as the same value, and names one that has none', async () => {

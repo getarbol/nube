@@ -1,9 +1,8 @@
+import { afterEach, describe, expect, it } from 'bun:test';
 /** The settings a queue module states beside its code, which preparation reads without running it. */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-import { afterEach, describe, expect, it } from 'vite-plus/test';
 
 import { queueConsumer } from '../../src/tooling/prepare/source';
 

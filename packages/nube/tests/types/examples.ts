@@ -1,3 +1,5 @@
+import type { vi as vitest } from 'bun:test';
+
 /**
  * The project that the examples of the doc comments are part of: each finds the names below as a file of it does. They are
  * what `scripts/check-comments.ts` has the type check compile them with, so an example that needs another name of the
@@ -5,12 +7,11 @@
  */
 import type { MutationCache as QueryMutationCache } from '@tanstack/react-query';
 import type { bindings as cloudflare } from 'cf/config';
-import type { vi as vitest } from 'vite-plus/test';
 
 import type {
   AccessCheck,
-  AppManifest,
   ApplicationBuilder,
+  AppManifest,
   Auth,
   Invocation,
   List,

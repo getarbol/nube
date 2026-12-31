@@ -467,10 +467,11 @@ type UndeclaredKeys<Answer extends object, Declared, Below extends readonly unkn
   never,
 ]
   ? never
-  : | Exclude<SentKey<Answer>, AnyKey<Declared>>
-    | {
-        [K in SentKey<Answer>]: `${K}.${UndeclaredBelow<Answer[K], FieldOf<Declared, K>, Below>}`;
-      }[SentKey<Answer>];
+  :
+      | Exclude<SentKey<Answer>, AnyKey<Declared>>
+      | {
+          [K in SentKey<Answer>]: `${K}.${UndeclaredBelow<Answer[K], FieldOf<Declared, K>, Below>}`;
+        }[SentKey<Answer>];
 /** `UndeclaredFields` of what a field or a list holds. One declared as `object` alone says nothing of its own. */
 type UndeclaredBelow<Answer, Declared, Below extends readonly unknown[]> = [object] extends [Declared]
   ? never

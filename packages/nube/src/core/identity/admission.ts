@@ -16,7 +16,7 @@ import { checkAccessToken, isJwtShaped, namesIssuer, principalOf } from './acces
 import type { AccessTokenPolicy } from './access-tokens';
 import { httpsIdentifier, isScopeToken } from './oauth';
 import type { OAuthResource } from './oauth';
-import { Refused, TokenPrincipal, isRefused, takesCredential } from './principal';
+import { isRefused, Refused, takesCredential, TokenPrincipal } from './principal';
 import type { Admitted, Claims, Credential, Principal } from './principal';
 import { matchesScopes, sharedGrants } from './scopes';
 import type { ScopeMatch } from './scopes';

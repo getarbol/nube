@@ -8,7 +8,7 @@ import { standardErrors } from '../errors/errors';
 import type { Failure } from '../errors/errors';
 import type { Result } from '../errors/result';
 import type { Principal } from '../identity/admission';
-import { ProjectError, isRecord } from '../internal/checks';
+import { isRecord, ProjectError } from '../internal/checks';
 import { delay, untilAborted } from '../internal/wait';
 import { annotateSpan, inSpan, logFailure, showFinished, switchedOn } from '../observability/telemetry';
 import type { BackgroundContext, LogFields } from '../observability/telemetry';

@@ -4,7 +4,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
@@ -338,6 +338,11 @@ const ROUTER = {
 export const writeRouteTree = async (root: string): Promise<void> => {
   const { Generator, getConfig } = await import('@tanstack/router-generator');
   const config = getConfig({ ...ROUTER, disableLogging: true }, root);
+  // TanStack resolves its default against process.cwd(), but renames from it onto the route tree's filesystem.
+  const cache = '.tanstack/tmp';
+  if (!process.env.TSR_TMP_DIR && config.tmpDir === resolve(cache)) {
+    config.tmpDir = join(dirname(config.generatedRouteTree), cache);
+  }
   await new Generator({ config, root, writeRouteFiles: false }).run();
 };
 

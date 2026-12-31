@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
+
 /** Clerk as the provider of a web app: what the app asks of Clerk's SDK, and what it makes of each answer. */
 import type { loadClerkJSScript } from '@clerk/shared/loadClerkJsScript';
 import type { HeadlessBrowserClerk } from '@clerk/shared/types';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { clerkSession } from '../../src/clerk/react';
 import { stubTabs } from '../react/tabs';

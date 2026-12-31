@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, setDefaultTimeout, vi } from 'bun:test';
 /**
  * A project as the plugin serves and builds it: every file its contract is made of reaches the client, and what a command
  * loads of `.nube/` is its own, whatever another one writes there. Vite's server, build and watchers are the real ones. A
@@ -9,6 +10,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -18,7 +20,6 @@ import { dirname, join } from 'node:path';
 
 import { build, createServer, isRunnableDevEnvironment, resolveConfig } from 'vite';
 import type { InlineConfig, Plugin, Rolldown, ViteDevServer } from 'vite';
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { nubePlugins } from '../../src/config/plugins';
 import { openProject } from '../../src/config/project';
@@ -58,7 +59,7 @@ afterEach(async () => {
 
 /** A project on disk, and how to write and read its files. */
 const notesProject = () => {
-  const root = mkdtempSync(join(tmpdir(), 'nube-open-'));
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'nube-open-'));
   directories.push(root);
   const write = (name: string, text: string) => {
     mkdirSync(dirname(join(root, name)), { recursive: true });
@@ -115,7 +116,9 @@ const serve = async (root: string) => {
 
 const built = existsSync(join(packageDirectory(), 'dist/index.js'));
 
-describe.skipIf(!built)('an open project', { timeout: 30_000 }, () => {
+setDefaultTimeout(30_000);
+
+describe.skipIf(!built)('an open project', () => {
   it('admits the development token while another command prepares it for production', async () => {
     const { root } = notesProject();
     const { seen, loads } = await serve(root);

@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
+
 /** Whom a web app is shown to, whose token its calls carry, and what a page kept for Back shows again. */
 import { act, StrictMode } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { defineSession } from '../../src/react';
 import type { DefinedSession, SessionProvider, SessionToken } from '../../src/react';
@@ -218,7 +219,7 @@ describe('the token of a call', () => {
     // A preload may call before anything is rendered.
     expect(await getAccessToken()).toBe('token-of-ana');
     expect(await getAccessToken({ forceRefresh: true })).toBe('token-of-ana');
-    expect(provider.getToken.mock.calls).toEqual([
+    expect(provider.getToken.mock.calls).toEqual<unknown>([
       [{ forceRefresh: false }],
       [{ forceRefresh: false }],
       [{ forceRefresh: true }],

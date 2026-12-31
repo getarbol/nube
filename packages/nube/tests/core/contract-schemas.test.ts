@@ -2,7 +2,7 @@
  * The objects of a contract, each closed to the fields it does not declare whatever holds it, and the ones that say what
  * else they take.
  */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'bun:test';
 
 import { bindRoute } from '../../src/bind/index';
 import { createOpenApi } from '../../src/core/documents/openapi';

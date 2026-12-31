@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
+
 /**
  * WorkOS as the provider of a web app: what the app asks of WorkOS, and what it makes of each answer. WorkOS's own SDK runs
  * here as it is, over an invented WorkOS, so what the app relies on in it is tested too.
  */
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { workosSession } from '../../src/workos/react';
 import { stubTabs } from '../react/tabs';

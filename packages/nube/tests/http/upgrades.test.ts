@@ -3,7 +3,8 @@
  * `upgrades/` handler on an admitted origin, another origin answers `NOT_FOUND` without reaching it, and a
  * handler that throws answers `INTERNAL_ERROR` as a problem with the request's id.
  */
-import { describe, expect, it, vi } from 'vite-plus/test';
+
+import { describe, expect, it, vi } from 'bun:test';
 
 import { t } from '../../src';
 import { nube, registerOperation } from '../../src/core/application/builder';
@@ -89,7 +90,7 @@ describe('project upgrades', () => {
       expect(response.headers.get('content-type')).toBe('application/problem+json');
       const body = (await response.json()) as { code: string; requestId: string };
       expect(body.code).toBe('INTERNAL_ERROR');
-      expect(body.requestId).toBe(response.headers.get('x-request-id'));
+      expect(body.requestId).toBe<unknown>(response.headers.get('x-request-id'));
       expect(JSON.stringify(body)).not.toContain('ticket store');
     } finally {
       quiet.mockRestore();

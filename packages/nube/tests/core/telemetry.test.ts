@@ -4,14 +4,15 @@
  * mistake of the project says what to correct, in names of code alone. The Worker's observability settings, not Nube,
  * decide whether either is kept; durable work keeps a correlation with the request that started it.
  */
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 
 import { describeError, durableCorrelation, reportUnexpected, t } from '../../src';
 import { ProjectError } from '../../src/core/internal/checks';
-import { observeThrough, logAdmission } from '../../src/core/observability/telemetry';
+import { logAdmission, observeThrough } from '../../src/core/observability/telemetry';
 import type { NativeRuntime } from '../../src/core/observability/telemetry';
 import { refuseMismatch } from '../../src/core/schemas/issues';
 import { known } from '../ids';
+import { v8Error } from '../v8-error';
 
 const REQUEST_ID = '0b6c1f9e-3d2a-4c8b-9f1e-2a7d5c4b3e10';
 const TRACE_PARENT = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
@@ -95,7 +96,7 @@ describe('reportUnexpected', () => {
     // The same frames as the one thrown, so a source map points at the line that threw it.
     expect(error?.stack).toMatch(/\n {4}at .*telemetry\.test\.ts:\d+:\d+/);
     expect(`${error?.stack}`).not.toMatch(/ana@example|secret/);
-    expect(recorded).toEqual([error]);
+    expect(recorded).toEqual<unknown>([error]);
     expect(lines).toEqual([
       expect.objectContaining({
         event: 'nube.unexpected',
@@ -109,18 +110,12 @@ describe('reportUnexpected', () => {
 
   it("keeps the engine's message when it names only code", () => {
     const { errors } = logged();
-    const note = undefined as unknown as { owner: { email: string } };
-    const failures = [
-      () => note.owner,
-      () => JSON.parse('ana@example.test') as unknown,
-      () => new Date(Number.NaN).toISOString(),
-    ];
-    for (const fail of failures) {
-      try {
-        fail();
-      } catch (error) {
-        reportUnexpected(error, 'queue');
-      }
+    for (const expression of [
+      'const note = undefined; note.owner',
+      "JSON.parse('ana@example.test')",
+      'new Date(NaN).toISOString()',
+    ]) {
+      reportUnexpected(v8Error(expression), 'queue');
     }
     expect(errors.map(({ message }) => message)).toEqual([
       "Cannot read properties of undefined (reading 'owner')",

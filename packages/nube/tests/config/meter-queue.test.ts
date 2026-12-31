@@ -1,10 +1,11 @@
+import { describe, expect, it } from 'bun:test';
+
 /**
  * What `meter` declares in `nube.config.ts`. `meter: { queue: true }` gives production the Queue
  * binding `NUBE_USAGE` for `<name>-usage` and, with `meter.ts`, a consumer of it with `<name>-usage-dlq` as
  * its dead letter queue; an environment apart sends after the response.
  */
 import { bindings } from 'cf/config';
-import { describe, expect, it } from 'vite-plus/test';
 
 import { projectOptions, workerConfig } from '../../src/config/options';
 import type { NubeOptions } from '../../src/config/options';

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /** A page left open during a deployment loads the app again only when the site serves other files. */
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import { reloadIfReplaced } from '../../src/client';
 import { delay } from '../../src/core/internal/wait';
@@ -31,6 +31,7 @@ describe('reloadIfReplaced', () => {
     vi.spyOn(location, 'reload').mockImplementation(reload);
     vi.stubGlobal('fetch', site);
     reload.mockClear();
+    site.mockClear();
   });
 
   it('loads the app again when the site names another entry, or another map', async () => {

@@ -1,7 +1,8 @@
+import { describe, expect, it } from 'bun:test';
+
 import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
 import { Value } from 'typebox/value';
-import { describe, expect, it } from 'vite-plus/test';
 
 import { preparedSchema } from '../../src/core/schemas/prepared';
 import { admitsValue, fillDefaults } from '../../src/core/schemas/typebox';

@@ -8,7 +8,7 @@ import { join, relative } from 'node:path';
 import { checkMcpResourceNames } from '../../core/application/define-app';
 import type { McpConfiguration, McpGuide, McpSkill } from '../../core/application/manifest';
 import { isKebabCase } from '../../core/internal/checks';
-import { conventionFolder, compareNames } from './files';
+import { compareNames, conventionFolder } from './files';
 
 /** A guide's or a skill's name, from its file: lowercase letters and digits joined by single hyphens. */
 const NAME = { max: 64 };

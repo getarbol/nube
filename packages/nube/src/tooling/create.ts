@@ -65,6 +65,7 @@ export const workersStandIn = (): string => {
 
 /** A package.json, as far as a new project reads and writes it. */
 interface Manifest {
+  packageManager?: string;
   workspaces?: readonly string[] | { packages?: readonly string[] };
   scripts?: Record<string, string>;
   dependencies?: Record<string, string>;
@@ -123,18 +124,27 @@ const without = (fields: Record<string, string> = {}, kept: Record<string, strin
   Object.fromEntries(Object.entries(fields).filter(([name]) => !Object.hasOwn(kept, name)));
 
 /** An app's package.json in a workspace, whose root holds the tools, the overrides, the hooks and the lint. */
-const memberManifest = (app: Manifest, tools: Record<string, string>): Manifest => {
+const memberManifest = (
+  app: Manifest,
+  tools: Record<string, string>,
+  workspaceManager?: string
+): Manifest => {
   const own = without(app.devDependencies, tools);
   const member: Manifest = {
     ...app,
+    ...(workspaceManager && { packageManager: workspaceManager }),
     scripts: {
       ...without(app.scripts, { check: '', fix: '', typecheck: '' }),
       prepare: 'nube prepare',
-      verify: 'nube check && vp run --no-bail --log grouped types-and-build',
     },
     devDependencies: own,
   };
-  const rootOnly = new Set(['overrides', 'engines', ...(Object.keys(own).length ? [] : ['devDependencies'])]);
+  const rootOnly = new Set([
+    'overrides',
+    'engines',
+    ...(workspaceManager?.startsWith('bun@') ? [] : ['packageManager']),
+    ...(Object.keys(own).length ? [] : ['devDependencies']),
+  ]);
   return Object.fromEntries(Object.entries(member).filter(([field]) => !rootOnly.has(field)));
 };
 
@@ -184,9 +194,14 @@ const starterFiles = (
     __EXEC__: COMMANDS[packageManager].exec,
     __CREATE__: COMMANDS[packageManager].create,
     __PACKAGE_MANAGER__: packageManager,
+    __CI_INSTALL__: packageManager === 'bun' ? 'bun' : 'vp',
     // Where the repository's own files are, from the app's.
     __ROOT__: root ? `${root}/` : '',
     // The greeting route is a tool too when the project serves MCP: one contract, both surfaces.
+    __MCP_EXPECTATION__:
+      options.mcp === false
+        ? 'expect(list.mcp).toBeUndefined();'
+        : "expect(list.mcp?.name).toBe('list_greetings');",
     __MCP_TOOL__: options.mcp === false ? '' : "  mcp: 'list_greetings',\n",
   };
   const layers: Layer[] = [
@@ -194,6 +209,7 @@ const starterFiles = (
     ...(options.mcp === false ? [] : [{ template: 'mcp', removes: [] }]),
     // index.html's app answers `/`, which the API starter's plain route answered.
     ...(options.web === false ? [] : [{ template: 'web', removes: ['routes/index.get.ts'] }]),
+    ...(packageManager === 'bun' ? [{ template: 'bun', removes: [] }] : []),
     // Only for pnpm: Vite Plus takes a pnpm-workspace.yaml for a pnpm project, even beside another lockfile.
     ...(packageManager === 'pnpm' ? [{ template: 'pnpm', removes: [] }] : []),
   ];
@@ -227,9 +243,10 @@ const shareTools = (app: Map<string, string>, repository: Map<string, string>, v
     devDependencies: { ...tools, '@arbol-ai/nube': version },
     overrides: manifest.overrides,
     engines: manifest.engines,
+    ...(manifest.packageManager && { packageManager: manifest.packageManager }),
   };
   repository.set('package.json', `${formatJson(workspace)}\n`);
-  app.set('package.json', `${formatJson(memberManifest(manifest, tools))}\n`);
+  app.set('package.json', `${formatJson(memberManifest(manifest, tools, manifest.packageManager))}\n`);
   const pnpm = repository.get('pnpm-workspace.yaml');
   if (pnpm !== undefined) {
     repository.set('pnpm-workspace.yaml', `packages:\n  - 'apps/*'\n  - 'packages/*'\n\n${pnpm}`);
@@ -238,7 +255,7 @@ const shareTools = (app: Map<string, string>, repository: Map<string, string>, v
 
 /** What to run once the files are there. */
 const nextSteps = (packageManager: PackageManager, app: string): string =>
-  `Run ${packageManager} install, then vp run verify and vp dev; without a global vp, ${packageManager} run verify and ${packageManager} run dev. Set origin and tokens.issuer in ${join(app, 'nube.config.ts')} before deploying.`;
+  `Run ${packageManager} install, then ${packageManager} run verify and ${packageManager} run dev. Set origin and tokens.issuer in ${join(app, 'nube.config.ts')} before deploying.`;
 
 /**
  * Writes a new app into a directory that does not exist yet. `mcp`, `web` and `monorepo` leave out a part when they
@@ -267,13 +284,18 @@ export const scaffold = (directory: string, name: string, options: ScaffoldOptio
   });
   if (joined !== undefined) {
     checkMembership(joined, target);
-    const { dependencies, devDependencies } = manifestOf(joined) ?? {};
+    const { dependencies, devDependencies, packageManager } = manifestOf(joined) ?? {};
     const manifest = JSON.parse(appFiles.get('package.json') ?? '{}') as Manifest;
-    const member = memberManifest(manifest, { ...dependencies, ...devDependencies });
+    const member = memberManifest(manifest, { ...dependencies, ...devDependencies }, packageManager);
     appFiles.set('package.json', `${formatJson(member)}\n`);
   }
   if (monorepo) {
     shareTools(appFiles, repository, version);
+    for (const [path, content] of appFiles) {
+      if (path === 'bunfig.toml' || path === 'bun-lint.json') {
+        repository.set(path, content);
+      }
+    }
   }
   if (joined === undefined) {
     writeFiles(root, repository);

@@ -1,10 +1,11 @@
+import { expect, it } from 'bun:test';
+
 /** A service with health data, as an application meets it: one resource, a list, a diagnosis it takes and what a payer answered. */
 import { validate } from '@scalar/openapi-parser';
-import { expect, it } from 'vite-plus/test';
 
 import { createOpenApi, defineErrors, defineHandler, List, ListQuery, nube, sliceList } from '../../src';
 import { bindRoute } from '../../src/bind';
-import { ColombianDocument, documentIdentifier, Condition, Diagnosis, Patient } from '../../src/fhir';
+import { ColombianDocument, Condition, Diagnosis, documentIdentifier, Patient } from '../../src/fhir';
 import { Affiliation, Authorization, defineId } from '../../src/schemas';
 import { createTestHandler } from '../../src/testing';
 
