@@ -16,7 +16,7 @@ import { callTool, checkApp, checkService, eventually, isBehindAccess } from './
 /** Outside this repository, whose workspace a project of its own cannot be in. */
 const DIRECTORY = join(tmpdir(), 'nube-cloud');
 const ARCHIVE = join(DIRECTORY, 'nube.tgz');
-const STARTER = join(DIRECTORY, 'nube-starter');
+const STARTER = join(DIRECTORY, 'project-nube-starter');
 const EXAMPLES = join(DIRECTORY, 'examples');
 /** The secrets the examples declare. Each build makes new ones, so only the check that follows it can come in. */
 const SECRETS = join(DIRECTORY, 'secrets.json');
@@ -50,7 +50,7 @@ const buildStarter = (): void => {
       resolve('packages/create-nube/dist/index.js'),
       STARTER,
       '--name',
-      'nube-starter',
+      'project-nube-starter',
       '--yes',
       '--no-monorepo',
     ],
@@ -60,7 +60,7 @@ const buildStarter = (): void => {
   const manifest = JSON.parse(readFileSync(file, 'utf-8'));
   manifest.dependencies['@arbol-ai/nube'] = `file:${ARCHIVE}`;
   writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
-  rewrite(join(STARTER, 'nube.config.ts'), { 'nube-starter.example.com': originOf('nube-starter') });
+  rewrite(join(STARTER, 'nube.config.ts'), { 'nube-starter.example.com': originOf('project-nube-starter') });
   inherit('bun', ['install', '--ignore-scripts'], STARTER);
   inherit('bun', ['run', 'verify'], STARTER);
 };
@@ -82,12 +82,12 @@ const buildExample = (example: string): void => {
       '"@arbol-ai/nube": "workspace:*"': `"@arbol-ai/nube": "file:${ARCHIVE}"`,
     });
     rewrite(join(copy, 'nube.config.ts'), {
-      'defineConfig({': `defineConfig({\n  name: 'nube-${name}',\n  namespace: '${name}',`,
-      [`${name}.example.com`]: originOf(`nube-${name}`),
+      'defineConfig({': `defineConfig({\n  name: 'project-nube-${name}',\n  namespace: '${name}',`,
+      [`${name}.example.com`]: originOf(`project-nube-${name}`),
     });
   }
   rewrite(join(EXAMPLES, 'clinic/nube.config.ts'), {
-    "worker: 'payer'": "worker: 'nube-payer'",
+    "worker: 'payer'": "worker: 'project-nube-payer'",
     "name: 'clinic-": "name: 'nube-clinic-",
   });
   cpSync(resolve('examples/tsconfig.json'), join(EXAMPLES, 'tsconfig.json'));
