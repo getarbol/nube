@@ -3,14 +3,10 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
-## 5.0.0 - 2026-12-31
+## 4.3.0 - 2026-12-31
 
-It is a major for old browsers and for `nube/no-generic-name`, and nothing it exports is gone. A project that upgrades keeps the lint and the format it has: for the new ones, follow
+It can refuse a name, though it is a minor: only lint does, never a build or a service that runs. A project that upgrades keeps the lint and the format it has: for the new ones, follow
 [Move from the presets](docs/guides/lint-and-format.md#move-from-the-presets).
-
-### Web client
-
-- Breaking, for old browsers alone: the client and the session need Chrome 119, Firefox 121 or Safari 17.4, of March 2024. See [Browsers](docs/guides/web-apps.md#browsers).
 
 ### New projects
 
@@ -29,7 +25,7 @@ It is a major for old browsers and for `nube/no-generic-name`, and nothing it ex
 
 ### Lint
 
-- Deprecated: `@arbol-ai/nube/oxlint` and `@arbol-ai/nube/oxfmt`, with the optional peers `oxlint`, `oxfmt` and `ultracite`. They work as they did and print a warning, and 6.0.0
+- Deprecated: `@arbol-ai/nube/oxlint` and `@arbol-ai/nube/oxfmt`, with the optional peers `oxlint`, `oxfmt` and `ultracite`. They work as they did and print a warning, and 5.0.0
   removes them. See [Move from the presets](docs/guides/lint-and-format.md#move-from-the-presets).
 - Breaking, for lint alone: `nube/no-generic-name` refuses `fetchData`, `fetchItems` and any other name made only of `fetch` and words that fit
   anything, as the skill already asked. Name what it answers, such as `listNotes`. `fetch` alone is still accepted, for what stands in for the
