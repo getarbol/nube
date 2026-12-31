@@ -35,7 +35,8 @@ authorization: the scope is, whether the route is listed or not.
 | Failure code        | UPPER_SNAKE_CASE, resource then state                        | `NOTE_NOT_FOUND`, `NOTE_ARCHIVED`    |
 | Schema `$id`        | A PascalCase noun; a list is `<Item>List`                    | `Note`, `NoteList`                   |
 | Schema constant     | The same PascalCase name as its `$id`, without `Schema`      | `const Note`, `type Note`            |
-| Schema builder      | PascalCase, as `t.Object`; value helpers stay camelCase      | `List(Note)`, `Deleted(NoteId)`      |
+| Schema builder      | PascalCase, as `t.Object`: what it makes is a schema         | `List(Note)`, `Deleted(NoteId)`      |
+| Value helper        | camelCase: what it makes is a value, as a `Reference` is     | `referenceTo('Patient', patientId)`  |
 | Input of a write    | `Create<Item>`, `Update<Item>`, from the item's projection   | `CreateNote`, `UpdateNote`           |
 | Object type         | `object`: the kind in snake_case, the same as the id prefix  | `object: 'note'`, `'care_plan'`      |
 | Field               | camelCase; an ID crossing a boundary names its resource      | `noteId`, `createdAt`                |

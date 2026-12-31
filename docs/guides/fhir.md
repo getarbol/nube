@@ -45,7 +45,7 @@ A service that asks a payer whether somebody is covered needs no clinical record
 | Answers a payer's coverage and authorizations  | `Affiliation`, `Authorization`, `payerMapping`      |                 17 KB |
 | Keeps patients                                 | `Patient`                                           |                 17 KB |
 | Keeps patients, conditions, visits and results | The four resources                                  |                 32 KB |
-| Sends Colombia's summary of care               | `AmbulatoryRDA`                                     |                132 KB |
+| Sends Colombia's summary of care               | `AmbulatoryRDA`                                     |                135 KB |
 
 The whole of FHIR is 590 KB, which no Worker carries unless it uses all of it.
 

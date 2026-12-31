@@ -96,7 +96,8 @@ The document does not go out. The route answers 409 `RECORD_INCOMPLETE`, which n
   "code": "RECORD_INCOMPLETE",
   "errors": [
     { "pointer": "/addendumDocuments", "code": "MISSING", "detail": "must have at least one" },
-    { "pointer": "/patient/birthDate", "code": "MISSING", "detail": "must be present" }
+    { "pointer": "/patient/birthDate", "code": "MISSING", "detail": "must be present" },
+    { "pointer": "/encounter/period/start", "code": "INVALID", "detail": "must not be before 2025-12-31" }
   ]
 }
 ```
@@ -122,7 +123,10 @@ async handler({ input, auth }) {
 With no issues the document can go out. Nube fills in what the guide fixes, such as an address, a title or the words of an empty section. It never makes up what the clinic did
 not say.
 
-The RDA takes a visit that is over and of the last year. One to come, one of more than a year ago, one that ends before it starts or one of today without its hour is `INVALID`, at `/encounter/period/start` or `/end`. Nube counts from the `timestamp` of the document, which is now when you give none. Once you send a document, keep that moment and give it as `timestamp`: it reads the same years later.
+The RDA takes a visit that is over and of the last year. One to come, one of more than a year ago, one that ends before it starts or one of today without its hour is `INVALID`,
+at `/encounter/period/start` or `/end`. Nube counts from the `timestamp` of the document, which is now when you give none. Once you send a document, keep that moment and give it
+as `timestamp`: it reads the same years later. To know if an old one can still be sent, ask with today's: `guideIssues(AmbulatoryRDA, { ...visit, timestamp:
+Temporal.Now.instant() })`.
 
 What the guide has no place for, such as a phone, stays with you and stops nothing. `leftOutOf(AmbulatoryRDA, visit)` says what it is: `['/patient/telecom']`.
 
@@ -174,14 +178,22 @@ A list of more than 40 codes, such as the routes of a medicine or the municipali
 
 ## What only one country asks for
 
-It is an extension of the guide, in the record you keep. Its function takes the value, and TypeScript knows the codes:
+It is an extension of the guide, in the record you keep. Its function has the name that the guide gives it, and writes the address and the system of the code:
 
 ```ts
+import { extensionPatientDisability, extensionPatientNationality } from '@arbol-ai/nube/fhir/colombia';
+
 export const ana: Patient = {
   resourceType: 'Patient',
-  extension: [extensionPatientNationality('170', 'Colombia'), extensionPatientDisability('08')],
+  extension: [
+    extensionPatientDisability('08'), //  TypeScript knows the codes of a short list
+    extensionPatientNationality('170'), // of a long one, such as the countries, it takes any
+  ],
 };
 ```
+
+The name of a code of a long list is yours to give, if you want it to go: `extensionPatientNationality('170', 'Colombia')`. Each starts with a small letter, as `referenceTo` does,
+since it makes a value. `PatientRDA`, a schema, has a capital.
 
 ## What it does not do
 
