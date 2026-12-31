@@ -3,6 +3,13 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## Unreleased
+
+- `nube crons` says which crons of the deployed Worker differ from those of its build, and `nube crons --push` leaves it with those of
+  the build. `cf deploy` keeps the crons of a Worker whose last one was deleted, and each call then fails with `Handler does not export
+  a scheduled() function`. Nothing changes until a project adds it to its deploy command. See
+  [Remove the last cron](docs/guides/background-work.md#remove-the-last-cron).
+
 ## 4.3.0 - 2026-12-31
 
 It can refuse a name, though it is a minor: only lint does, never a build or a service that runs. A project that upgrades keeps the lint and the format it has: for the new ones, follow
