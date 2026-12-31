@@ -74,7 +74,8 @@ commit: `main` deploys them, and every other branch gets a Preview of each, whos
 Its build command is `bun run cloud:build <project>`, its deploy command `bun run cloud:deploy <project>` and its Preview command
 `bun run cloud:preview <project>`. A build fails unless the API and the MCP server answer there, and the page and its files too for the
 starter; an example also has to answer a tool to an agent with an API key, which each build makes anew. Nobody can sign in to them,
-and none holds anything real. In a new account, first deploy each once, `payer` before `clinic`, and create the buckets
+and none holds anything real. A Preview behind Cloudflare Access, which only the team opens, is checked no further than its deployment, and
+its log says so. In a new account, first deploy each once, `payer` before `clinic`, and create the buckets
 `nube-clinic-reports-preview` and `nube-clinic-skills-preview`. A Preview has no queue, no Workflow and no key of another
 Worker, so `bun run examples` is what follows a lab request from start to end.
 
