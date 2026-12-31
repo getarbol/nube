@@ -62,7 +62,7 @@ const shown = (name: string, { title, description, http, mcp, input, output, eve
 
 /**
  * `nube check`: prepares the project as a build would and answers what it declares. What only the source
- * shows is for the Nube preset of `vp lint`.
+ * shows is for the Nube rules of `bun lint`.
  */
 export const checkProject = async (directory: string, mode?: string) => {
   const { project: prepared, app } = await prepareConfiguredProject(directory, mode);

@@ -4,6 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'oxlint';
 import core from 'ultracite/oxlint/core';
 
+process.emitWarning(
+  '@arbol-ai/nube/oxlint is deprecated, and the next major version removes it. Move to bunfig.toml: https://github.com/getarbol/nube/blob/main/docs/guides/lint-and-format.md#move-from-the-presets',
+  { type: 'DeprecationWarning', code: 'NUBE_OXLINT_PRESET' },
+);
+
 /** Why an import of another HTTP router is refused. */
 const ONE_ROUTER =
   'Nube serves HTTP and MCP from one definition; a second router splits the contract. Use plain routes or mounts for anything else.';
@@ -22,6 +27,9 @@ const OUTSIDE_WORKERS = [
  * Lint for code built on Nube: Ultracite's core rules, the framework's guardrails (each names the mistake it
  * prevents) and the few relaxations Nube code needs. Use it as is, `export { default } from
  * '@arbol-ai/nube/oxlint'`, or extend it with your framework's preset. See docs/guides/lint-and-format.md.
+ *
+ * @deprecated The next major version removes it. Write lint and format in `bunfig.toml`: see
+ *   [Move from the presets](https://github.com/getarbol/nube/blob/main/docs/guides/lint-and-format.md#move-from-the-presets).
  */
 export default defineConfig({
   extends: [core],

@@ -1,7 +1,7 @@
 # From a route to a running Worker
 
 `nube.config.ts` configures the whole project. Its `defineConfig` returns the configuration Vite+ reads:
-the lint and format presets, TanStack Router's and React's plugins for a web app, Nube's own plugin, which
+TanStack Router's and React's plugins for a web app, Nube's own plugin, which
 prepares `.nube/`, and Cloudflare's, which builds the Worker. `vite.config.ts` only re-exports it, because
 Vite+ finds its configuration under that name. `nube prepare` and the build read the same options and
 discover the same project files.

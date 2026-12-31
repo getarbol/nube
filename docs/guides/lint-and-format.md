@@ -1,13 +1,13 @@
 # Lint and format
 
-New projects use Bun 1.5 or later and the Nube presets. Run `bun run check` for the contract,
+New projects use Bun 1.5 or later. Run `bun run check` for the contract,
 `bun fmt --check` and `bun lint`. Run `bun run fix` to apply lint fixes and format the source.
 `bun run verify` also checks the types, runs the tests and builds the Worker and browser.
 
 The project's `bunfig.toml` is the only configuration: `[fmt]` for the format and `[lint]` for the rules. Bun runs its own
 rules natively and loads one plugin, `@arbol-ai/nube/lint-plugin`, with what only Nube can check. TypeScript checks types separately.
 The Vite+ pre-commit dispatcher runs `bun lint --fix` and `bun fmt` on staged files.
-Projects that configure Nube by hand receive the same staged commands. With the legacy preset peers installed,
+Projects that configure Nube by hand receive the same staged commands. With the peers of the deprecated presets installed,
 `defineConfig` keeps the Vite+ staged command unless the project sets its own. Use `vp hooks status` to inspect the dispatcher.
 
 ## The guardrails
@@ -151,4 +151,15 @@ files = ["scripts/**"]
 rules = { no-console = "off" }
 ```
 
-Existing Vite+ projects can still import the `@arbol-ai/nube/oxlint` and `@arbol-ai/nube/oxfmt` presets, which keep their own rules.
+## Move from the presets
+
+`@arbol-ai/nube/oxlint` and `@arbol-ai/nube/oxfmt` are deprecated. They work as they did, with their own rules and a warning, and the
+next major version removes them. In a project that has them:
+
+1. Copy the configuration: `cp node_modules/@arbol-ai/nube/templates/project/bunfig.toml.template bunfig.toml`. Keep what the
+   project's own `bunfig.toml` said.
+2. Delete `oxlint.config.ts` and `oxfmt.config.ts`, and in `nube.config.ts` the imports of the presets with `vite.lint` and `vite.fmt`.
+   Write the project's own rules in `bunfig.toml`.
+3. Remove `oxlint`, `oxfmt` and `ultracite` from `package.json`, and write `bun fmt --check` and `bun lint` where a script says `vp check`,
+   `vp lint` or `vp fmt`. Without a preset those run the defaults of Vite+, with no rule of Nube.
+4. Run `bun lint --fix`, then `bun fmt`, and correct what is left.

@@ -148,10 +148,13 @@ export const send = () => { fetch('https://example.test'); };
     }
   }
   // Nube reads a sound project as one module, and says so when it cannot. The larger example is held to the same.
-  for (const project of [join(workspace, 'apps/workspace'), laboratory, cwd, resolve('examples/clinic')]) {
+  const example = resolve('examples/clinic');
+  for (const project of [join(workspace, 'apps/workspace'), laboratory, cwd, example]) {
     const { status, stderr } = spawnSync('bun', ['x', 'nube', 'prepare'], {
       cwd: project,
       encoding: 'utf-8',
+      // This repository installs the peers of the deprecated presets, for their tests. A new project has none.
+      env: { ...process.env, ...(project === example && { NODE_OPTIONS: '--no-deprecation' }) },
     });
     assert.deepEqual({ status, stderr }, { status: 0, stderr: '' });
   }

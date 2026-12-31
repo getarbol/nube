@@ -251,7 +251,7 @@ const shareTools = (app: Map<string, string>, repository: Map<string, string>, v
   const tools = without(manifest.devDependencies, Object.fromEntries(webApp.map((tool) => [tool, ''])));
   const workspace = {
     ...root,
-    // The root reads Nube's lint and format presets, and links its skill.
+    // The root loads Nube's lint plugin, and links its skill.
     devDependencies: { ...tools, '@arbol-ai/nube': version },
     overrides: manifest.overrides,
     engines: manifest.engines,

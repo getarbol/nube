@@ -13,7 +13,6 @@ Every rule is an error, and what newer JavaScript replaced is refused: see [Noth
 The format sorts imports, `package.json` and Tailwind classes, formats JSDoc and its examples, and puts trailing commas everywhere.
 A new project's `tsconfig.json` adds `exactOptionalPropertyTypes`, `noImplicitReturns` and `erasableSyntaxOnly`.
 The starter installs Tailwind CSS so Bun can order utility classes in JSX and `cn()`.
-Existing Vite+ projects can continue to use the published format and lint presets.
 
 - Generated apps run `cf dev` and `cf build` with the Worker and bindings from `nube.config.ts`.
   Existing apps can add the same [Cloudflare configuration](docs/reference/configuration.md) to use the CLI.
@@ -22,6 +21,8 @@ Existing Vite+ projects can continue to use the published format and lint preset
 
 ### Lint
 
+- Deprecated: `@arbol-ai/nube/oxlint` and `@arbol-ai/nube/oxfmt`, with the optional peers `oxlint`, `oxfmt` and `ultracite`. They work as they did and print a warning, and the
+  next major version removes them. See [Move from the presets](docs/guides/lint-and-format.md#move-from-the-presets).
 - Breaking, for lint alone: `nube/no-generic-name` refuses `fetchData`, `fetchItems` and any other name made only of `fetch` and words that fit
   anything, as the skill already asked. Name what it answers, such as `listNotes`. `fetch` alone is still accepted, for what stands in for the
   platform's own. The skill now lists the same verbs as the rule, with `get`, `set`, `check` and `perform`.
