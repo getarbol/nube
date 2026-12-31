@@ -28,10 +28,11 @@ Name a helper by what it returns or decides, so a reader never opens it to find 
 | Projects public fields            | `presentNote(row)`                    | `formatNote`, `mapNote`, `toDto`       |
 
 `bun lint` refuses a declared name made only of such words (`nube/no-generic-name`).
-Never use a verb that fits every function: `read`, `load`, `fetch`, `handle`, `process`, `manage`,
-`do`, `run` or `execute` on their own, and never a noun such as `data`, `info`, `item`, `object` or
-`result` as the whole name. A filename such as `lib/notes/visibility.ts` already supplies context:
-avoid both `processData` and `processOrganizationNoteVisibilityDataForCurrentUser`. Keep `id`
+Never use a verb that fits every function: `get`, `set`, `read`, `load`, `fetch`, `check`, `handle`,
+`process`, `manage`, `do`, `run`, `execute` or `perform` on their own, and never a noun such as `data`,
+`info`, `item`, `object` or `result` as the whole name. Only what stands in for the platform's `fetch` is
+called `fetch`. A filename such as `lib/notes/visibility.ts` already supplies context: avoid both
+`processData` and `processOrganizationNoteVisibilityDataForCurrentUser`. Keep `id`
 local to an unambiguous object. Use `noteId` across a boundary with several IDs.
 
 In a database module, each function says which rows it touches and what it answers:

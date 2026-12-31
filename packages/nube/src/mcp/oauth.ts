@@ -357,7 +357,7 @@ const authenticate = (
  * const token = await oauth.accessToken(connection, serverUrl);
  */
 export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
-  const { fetch: fetchFn, storage, clientMetadata, clientMetadataUrl } = options;
+  const { fetch, storage, clientMetadata, clientMetadataUrl } = options;
   const redirectUrl = secureUrl(options.redirectUrl, 'The redirect URL').href;
   if (clientMetadataUrl !== undefined) {
     secureUrl(clientMetadataUrl, 'The client metadata document');
@@ -367,7 +367,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
   const authorizationServer = async (issuer: string): Promise<AuthorizationServerMetadata> => {
     secureUrl(issuer, 'The issuer');
     const metadata = await attempt(
-      discoverAuthorizationServerMetadata(issuer, { fetchFn }),
+      discoverAuthorizationServerMetadata(issuer, { fetchFn: fetch }),
       'The authorization server publishes no metadata'
     );
     if (!metadata) {
@@ -391,7 +391,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
     }
     const metadataOptions = resourceMetadataUrl ? { resourceMetadataUrl } : {};
     const published = await attempt(
-      discoverOAuthProtectedResourceMetadata(server, metadataOptions, fetchFn),
+      discoverOAuthProtectedResourceMetadata(server, metadataOptions, fetch),
       'The MCP server publishes no protected-resource metadata'
     );
     const { resource } = published;
@@ -433,7 +433,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
         redirect_uris: [redirectUrl],
       },
       ...(scope ? { scope } : {}),
-      fetchFn,
+      fetchFn: fetch,
     });
     const registered = await attempt(
       registration,
@@ -507,7 +507,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
       codeVerifier: pending.codeVerifier,
       redirectUri: pending.redirectUrl,
       resource,
-      fetchFn,
+      fetchFn: fetch,
     });
     const tokens = await attempt(
       exchange,
@@ -545,7 +545,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
         clientInformation: grant.client,
         refreshToken: grant.refreshToken,
         resource: grant.resource,
-        fetchFn,
+        fetchFn: fetch,
       });
       const tokens = await attempt(
         refresh,
@@ -588,7 +588,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
       .revocation_endpoint_auth_methods_supported;
     authenticate(grant.client, own ?? metadata.token_endpoint_auth_methods_supported ?? [], headers, body);
     // A redirect is not followed: the token goes to the endpoint the metadata names, or nowhere.
-    const answer = await fetchFn(endpoint, { method: 'POST', headers, body, redirect: 'manual' });
+    const answer = await fetch(endpoint, { method: 'POST', headers, body, redirect: 'manual' });
     await answer.body?.cancel();
     return answer.ok;
   };
