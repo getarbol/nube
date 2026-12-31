@@ -17,6 +17,7 @@ import type { GuideIssue, GuideNote, Written } from '../../core/schemas/writer';
 import type { FhirSchema } from '../fhir-object';
 import { Bundle } from '../r4/bundle';
 import { bestOf } from './agreement';
+import { momentOf } from './dates';
 import { issuesOfSchema, leftOut, missing, refused } from './issues';
 import { addressOf, idsIn, plainId, referencesIn, withLinks, withPlainIds } from './page';
 import type { Page } from './page';
@@ -41,7 +42,10 @@ export interface DocumentParts extends Pick<
   title?: string;
   /** When it was signed: a `Temporal.Instant`, or the text of FHIR. */
   date: Temporal.Instant | string;
-  /** When it was put together. By default, now. */
+  /**
+   * When it was put together, by default now. A guide that takes no old visit counts from here, so a document
+   * that you keep with its moment reads the same years later.
+   */
   timestamp?: Temporal.Instant | string;
   /** Who it is about. */
   patient: Patient;
@@ -175,7 +179,7 @@ interface Placed {
   readonly page?: Page;
   readonly notes: readonly GuideNote[];
 }
-const placedOf = (plan: Plan, given: Given): Placed => {
+const placedOf = (plan: Plan, given: Given, now: Temporal.Instant): Placed => {
   const { at, resource, takes = [] } = given;
   const [way, ...others] = waysFor(plan, given);
   if (way === undefined) {
@@ -187,7 +191,7 @@ const placedOf = (plan: Plan, given: Given): Placed => {
     return { notes: [missing(`${at}/meta/profile`, `must say which it is: ${urls.join(' or ')}`)] };
   }
   const isPlain = typeof way === 'string';
-  const { json, notes } = isPlain ? inWordsOf(plan.page, resource, at) : writeChecked(way, resource, at);
+  const { json, notes } = isPlain ? inWordsOf(plan.page, resource, at) : writeChecked(way, resource, at, now);
   return { page: { at, profile: isPlain ? way : way.name, resource: json as FhirResource }, notes };
 };
 
@@ -295,15 +299,16 @@ const writeDocument = (plan: Plan, visit: Said): Written => {
   // The ids of these are read inside the document alone, so nobody looks for one by what it was.
   const said = registeredId ? { ...(withPlainIds(visit) as Said), id: plainId(visit.id ?? '') } : visit;
   const { id, url, language, timestamp = Temporal.Now.instant() } = said;
+  const now = momentOf(timestamp);
   const given = givenOf(plan, said);
-  const placed = given.map((one) => ({ address: addressOf(one.resource), ...placedOf(plan, one) }));
+  const placed = given.map((one) => ({ address: addressOf(one.resource), ...placedOf(plan, one, now) }));
   // What is in several places goes once, as the first of them asks for it.
   const once = placed.filter(
     ({ address, page: one }, index) =>
       !one || placed.findIndex((other) => other.address === address) === index,
   );
   const pages = new Map(once.flatMap(({ address, page: one }) => (one ? [[address, one] as const] : [])));
-  const first = writeWith(page, firstPageOf(plan, said));
+  const first = writeWith(page, firstPageOf(plan, said), '', now);
   const reached = reachedFrom(referencesIn(first.json), pages);
   const held = [...pages].flatMap(([address, one]) => (reached.has(address) ? [one] : []));
   const unread = [...pages].flatMap(([address, { at }]) => (reached.has(address) ? [] : [at]));

@@ -313,6 +313,49 @@ describe('a document as a guide asks for it', () => {
     expect([...links].filter(([, link = '']) => !ids.has(link))).toStrictEqual([]);
   });
 
+  // HL7's validator says the same of each, with the files of the Ministry's guide.
+  it.each([
+    ['an hour ago', '2026-12-01T15:00:00-05:00', '2026-12-01T16:00:00-05:00', []],
+    ['days ago, with no hour', '2026-11-28', '2026-11-28', []],
+    ['a year ago to the day', '2025-12-01', '2026-11-28', []],
+    ['more than a year ago', '2025-11-30', '2026-11-28', ['start']],
+    ['not over yet', '2026-12-01T16:00:00-05:00', '2026-12-01T22:00:00-05:00', ['end']],
+    ['to come', '2026-12-05', '2026-12-06', ['start', 'end']],
+    // It is the next day in UTC already.
+    ['of today, with no hour', '2026-12-01', '2026-12-01', ['start', 'end']],
+    ['over before it starts', '2026-11-29', '2026-11-28', ['end']],
+    ['with an hour at one end alone', '2026-11-28', '2026-11-28T10:00:00-05:00', ['end']],
+    ['of a month', '2026-11', '2026-11', ['start', 'end']],
+  ])('says what the RDA does not take of a visit %s', (_name, start, end, refused) => {
+    const said = (path: string, document: TSchema, held: object): void => {
+      const issues = guideIssues(document, { ...held, timestamp: '2026-12-01T20:30:00-05:00' });
+      expect(issues.map((issue) => `${issue.code} ${issue.path}`)).toStrictEqual(
+        refused.map((name) => `INVALID ${path}/${name}`),
+      );
+    };
+    const period = { start, end };
+    said('/encounter/period', AmbulatoryRDA, { ...visit, encounter: { ...consultation, period } });
+    const [event] = statement.event ?? [];
+    said('/event/0/period', PatientStatementRDA, { ...statement, event: [{ ...event, period }] });
+  });
+
+  it('counts the year of a visit from now, or from the moment that the document was put together', () => {
+    const period = { start: '2020-03-02T10:00:00-05:00', end: '2020-03-02T10:30:00-05:00' };
+    const old: AmbulatoryRDA = { ...visit, encounter: { ...consultation, period } };
+    const { timestamp: _, ...unsent } = old;
+    expect(guideIssues(AmbulatoryRDA, unsent).map(({ path }) => path)).toStrictEqual([
+      '/encounter/period/start',
+      '/encounter/period/end',
+    ]);
+    // One that was sent then, and an encounter alone, read the same years later.
+    expect(guideIssues(AmbulatoryRDA, { ...old, timestamp: '2020-03-02T15:31:00Z' })).toStrictEqual([]);
+    expect(guideIssues(EncounterAmbulatoryRDA, old.encounter)).toStrictEqual([]);
+    const backwards = { ...consultation, period: { start: period.end, end: period.start } };
+    expect(guideIssues(EncounterAmbulatoryRDA, backwards).map(({ path }) => path)).toStrictEqual([
+      '/period/end',
+    ]);
+  });
+
   it('takes the ids of defineId, which FHIR would not, and its references with them', () => {
     const renamed = JSON.parse(
       JSON.stringify(visit).replaceAll(PATIENT, 'patient_01jfw8c3'),

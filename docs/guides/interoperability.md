@@ -122,6 +122,8 @@ async handler({ input, auth }) {
 With no issues the document can go out. Nube fills in what the guide fixes, such as an address, a title or the words of an empty section. It never makes up what the clinic did
 not say.
 
+The RDA takes a visit that is over and of the last year. One to come, one of more than a year ago, one that ends before it starts or one of today without its hour is `INVALID`, at `/encounter/period/start` or `/end`. Nube counts from the `timestamp` of the document, which is now when you give none. Once you send a document, keep that moment and give it as `timestamp`: it reads the same years later.
+
 What the guide has no place for, such as a phone, stays with you and stops nothing. `leftOutOf(AmbulatoryRDA, visit)` says what it is: `['/patient/telecom']`.
 
 ## Where it goes
@@ -184,7 +186,7 @@ export const ana: Patient = {
 ## What it does not do
 
 - It sends nothing: call the other system with [`createFetch`](calling-services.md).
-- It does not check the rules a guide writes in FHIRPath, nor its lists of more than 40 codes. Use the guide's own validator before your first document.
+- Of the rules a guide writes in FHIRPath it checks those of dates. It checks no other, nor its lists of more than 40 codes. Use the guide's own validator before your first document.
 - The [HL7 validator](https://github.com/hapifhir/org.hl7.fhir.core/releases) reports errors in every RDA, since version 1.0.3 of the guide contradicts itself. It asks for the extension of the
   biological sex in `gender` and forbids it there, forbids the `contentType` that FHIR asks for, and closes the list of resources without the `Encounter` that it asks for. The `#id` links of the
   manual are not those of a FHIR document either.

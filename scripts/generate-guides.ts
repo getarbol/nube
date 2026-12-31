@@ -12,6 +12,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { PeriodRule } from '../packages/nube/src/fhir/guides/rules';
 import * as fhir from '../packages/nube/src/fhir/index';
 
 const OUTPUT = 'packages/nube/src/fhir/guides';
@@ -36,6 +37,8 @@ interface Element {
   slicing?: { rules?: string };
   isModifier?: boolean;
   binding?: { strength: string; valueSet?: string };
+  /** Its rules in FHIRPath, each with the definition that it is of. */
+  constraint?: { key: string; expression?: string; source?: string }[];
   [value: `fixed${string}` | `pattern${string}`]: unknown;
 }
 interface Definition {
@@ -210,6 +213,40 @@ const PRIMITIVES: Record<string, string> = {
   positiveInt: 'number',
   unsignedInt: 'number',
 };
+
+/** The rules that a guide writes in FHIRPath of a period, as the `PeriodRule` of `rules.ts`. */
+const PERIOD_RULES: Record<string, PeriodRule> = {
+  "(start.exists() implies start.toString().matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}.*')) and (end.exists() implies end.toString().matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}.*'))":
+    { days: true },
+  'start.exists() and end.exists() and start <= end and start <= now() and end <= now()': {
+    past: true,
+    timeZone: 'America/Bogota',
+  },
+  'start.toDate() >= today() - 1 year and end.toDate() >= today() - 1 year': {
+    years: 1,
+    timeZone: 'America/Bogota',
+  },
+};
+/** What a profile asks of each of its periods. A rule that nobody has read here stops the script. */
+const periodsOf = ({ snapshot }: Definition): Record<string, PeriodRule> =>
+  Object.fromEntries(
+    snapshot.element.flatMap(({ id, type, constraint = [] }) => {
+      const own = constraint.filter(
+        ({ source }) => source?.startsWith('http://hl7.org/fhir/Struct') === false,
+      );
+      if (type?.[0]?.code !== 'Period' || own.length === 0) {
+        return [];
+      }
+      const rules = own.map(({ key, expression = '' }) => {
+        const rule = PERIOD_RULES[expression];
+        if (!rule) {
+          throw new Error(`${id} has a rule that this script does not know, ${key}: ${expression}`);
+        }
+        return rule;
+      });
+      return [[id.slice(id.indexOf('.') + 1), Object.assign({}, ...rules) as PeriodRule] as const];
+    }),
+  );
 
 const PARALLEL = 4;
 /** Downloads files of a site into a folder, a few at a time. */
@@ -666,10 +703,12 @@ export const ${name}: ${type} = defineExtension(${name}Rule);`;
       profileNames.add(name);
       schemas.add(type);
       const { parts = {} } = ruleOf(definition);
+      const periods = periodsOf(definition);
+      const asked = Object.keys(periods).length > 0 ? `, periods: ${JSON.stringify(periods)}` : '';
       exported.push(
         `/** \`${type}\` as \`${id}\` asks for it: ${url}. */
 export type ${name} = ${type};
-export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${name}', url: '${url}'${guide.renames ? ', renames' : ''}, parts: ${rules.fieldsOf(parts)} });`,
+export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${name}', url: '${url}'${guide.renames ? ', renames' : ''}, parts: ${rules.fieldsOf(parts)}${asked} });`,
       );
     }
     return name;

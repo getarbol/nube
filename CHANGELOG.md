@@ -22,6 +22,7 @@ together at one version. Dates are the dates of the release commits.
 
 - A visit is typed: TypeScript asks for each section, and takes in each the resources that go there. A resource is checked as FHIR has it too, so a `birthDate` of `ayer` no longer goes out.
 - The resources of the RDA have the ids of the Ministry's manual, `CC-1020304050` or `Condition-0`, and link to each other by `#id`. Yours can be any, those of `defineId` too. An empty section goes out with the code and the text that the manual fixes, and nobody writes them.
+- The RDA says which dates the Ministry refuses: a visit to come, of more than a year ago, that ends before it starts, or of today without its hour. It counts from the `timestamp` of the document, by default now.
 - An extension of US Core or the RDA with several parts takes each by its name, and one with a code is a `valueCoding`. It was a text.
 - `/fhir/colombia` has the short lists of codes of the RDA, such as `EntornoAtencion`: `.coding('05')` writes one with its address and its name, `.Code` is its schema and `.names` has the name of each.
 - A document of the RDA says its `language`, when you give it.

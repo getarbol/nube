@@ -5,6 +5,7 @@ import type { GuideNote, Written } from '../../core/schemas/writer';
 import type { FhirSchema } from '../fhir-object';
 import type { ResourceType } from '../resource';
 import { agreement, DISAGREES, sliceFor } from './agreement';
+import { issuesOfPeriods } from './dates';
 import { fixedList, fixedValue, withFixed, withNames } from './fixed';
 import { issuesOfSchema, leftOut, missing, refused } from './issues';
 import { anyKindOf, isObject, partsOf, requiredRule, slicesOf, WORDING } from './rules';
@@ -270,11 +271,15 @@ export const inWordsOf = (
   return translate(resource, at);
 };
 
-/** A resource by the rules of a profile, with the notes of all that did not go as it was said. */
+/**
+ * A resource by the rules of a profile, with the notes of all that did not go as it was said. `now` is the
+ * moment of the document that it goes in. One alone has none, so it reads the same however old it is.
+ */
 export const writeWith = <R extends FhirResource>(
   profile: ProfileGuide,
   resource: R,
   at = '',
+  now?: Temporal.Instant,
 ): Written<R> => {
   const { resourceType, url } = profile;
   const words = inWordsOf(profile, resource, at);
@@ -287,7 +292,7 @@ export const writeWith = <R extends FhirResource>(
       ...fields,
       meta: { profile: [url] },
     } as unknown as R,
-    notes: [...words.notes, ...notes],
+    notes: [...words.notes, ...notes, ...issuesOfPeriods(profile, resource, at, now)],
   };
 };
 /** The same, with what FHIR itself does not take of it. */
@@ -295,8 +300,9 @@ export const writeChecked = (
   profile: ProfileGuide,
   resource: FhirResource,
   at = '',
+  now?: Temporal.Instant,
 ): Written<FhirResource> => {
-  const { json, notes } = writeWith(profile, resource, at);
+  const { json, notes } = writeWith(profile, resource, at, now);
   const issues: GuideNote[] = issuesOfSchema(profile.schema, resource, at);
   return { json, notes: [...issues, ...notes] };
 };

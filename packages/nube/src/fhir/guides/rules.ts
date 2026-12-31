@@ -38,6 +38,18 @@ export interface ElementRule {
   readonly modifies?: true;
 }
 
+/** What a guide asks of the dates of a period. */
+export interface PeriodRule {
+  /** Whether each says its day, and not a month or a year alone. */
+  readonly days?: true;
+  /** Whether both are in the past, and in order. */
+  readonly past?: true;
+  /** How many years ago they were at most. */
+  readonly years?: number;
+  /** Where its days are counted: `America/Bogota`. By default, `UTC`. */
+  readonly timeZone?: string;
+}
+
 /** What a guide asks of one type of resource. */
 export interface ProfileRules {
   /** The name the guide gives it. */
@@ -48,6 +60,8 @@ export interface ProfileRules {
   readonly renames?: Readonly<Record<string, string>>;
   /** What it asks of each field. */
   readonly parts: Readonly<Record<string, ElementRule>>;
+  /** What it asks of each period, by its place: `event.period`. */
+  readonly periods?: Readonly<Record<string, PeriodRule>>;
 }
 
 /** What a guide asks of one type of resource, and the schema of that type. */

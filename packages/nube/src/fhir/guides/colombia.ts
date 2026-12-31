@@ -1415,6 +1415,7 @@ export const CompositionAmbulatoryRDA: FhirSchema<CompositionAmbulatoryRDA> = de
       },
     },
   },
+  periods: { 'event.period': { days: true } },
 });
 const systemRule4: ElementRule = { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v2-0203' };
 const InternationalCodeRule: ElementRule = { min: 1, max: 1, parts: { system: systemRule4, code: { min: 1, only: 'PN' }, display: { min: 1, only: 'Person number' } } };
@@ -2849,6 +2850,7 @@ export const EncounterAmbulatoryRDA: FhirSchema<EncounterAmbulatoryRDA> = define
     location: locationRule,
     serviceProvider: { targets: ['CareDeliveryOrganizationRDA'] },
   },
+  periods: { period: { past: true, timeZone: 'America/Bogota', years: 1, days: true } },
 });
 const performerRule: ElementRule = { list: true, min: 1, max: 1, targets: ['PractitionerRDA'] };
 /** `Observation` as `ObservationClarificationNoteRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/ObservationClarificationNoteRDA. */
@@ -3134,6 +3136,7 @@ export const CompositionEmergencyRDA: FhirSchema<CompositionEmergencyRDA> = defi
       },
     },
   },
+  periods: { 'event.period': { days: true } },
 });
 /** `Observation` as `ObservationTriageRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/ObservationTriageRDA. */
 export type ObservationTriageRDA = Observation;
@@ -3568,6 +3571,7 @@ export const EncounterEmergencyRDA: FhirSchema<EncounterEmergencyRDA> = definePr
     location: locationRule,
     serviceProvider: { targets: ['CareDeliveryOrganizationRDA'] },
   },
+  periods: { period: { past: true, timeZone: 'America/Bogota', years: 1, days: true } },
 });
 /** What the document `BundleEmergencyRDA` is written of: https://fhir.minsalud.gov.co/rda/StructureDefinition/BundleEmergencyRDA. */
 export interface EmergencyRDA extends DocumentParts {
@@ -3706,6 +3710,7 @@ export const CompositionHospitalizationRDA: FhirSchema<CompositionHospitalizatio
       },
     },
   },
+  periods: { 'event.period': { days: true } },
 });
 /** `Encounter` as `EncounterHospitalizationRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/EncounterHospitalizationRDA. */
 export type EncounterHospitalizationRDA = Encounter;
@@ -3760,6 +3765,7 @@ export const EncounterHospitalizationRDA: FhirSchema<EncounterHospitalizationRDA
     location: locationRule,
     serviceProvider: { targets: ['CareDeliveryOrganizationRDA'] },
   },
+  periods: { period: { past: true, timeZone: 'America/Bogota', years: 1, days: true } },
 });
 /** What the document `BundleHospitalizationRDA` is written of: https://fhir.minsalud.gov.co/rda/StructureDefinition/BundleHospitalizationRDA. */
 export interface HospitalizationRDA extends DocumentParts {
@@ -3930,6 +3936,7 @@ export const CompositionPatientStatementRDA: FhirSchema<CompositionPatientStatem
       },
     },
   },
+  periods: { 'event.period': { past: true, timeZone: 'America/Bogota', years: 1, days: true } },
 });
 const ICD10Rule: ElementRule = { max: 1, parts: { system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-10' }, code: { min: 1 }, display: { min: 1 } } };
 /** `Condition` as `ConditionStatementRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/ConditionStatementRDA. */
