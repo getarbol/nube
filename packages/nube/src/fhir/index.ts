@@ -17,8 +17,8 @@ export {
 } from './people';
 export type { KnownOrganization } from './people';
 export { ColombianDocumentType, UsDocumentType } from '../core/schemas/documents';
-export { defineDocument } from './guides/document';
-export type { DocumentParts, DocumentSchema } from './guides/document';
+export { defineDocument } from './guides/document/document';
+export type { DocumentParts, DocumentSchema } from './guides/document/parts';
 export { defineExtension } from './guides/extension';
 export type { CodeExtension, GuideExtension } from './guides/extension';
 export { RecordIncompleteError } from './guides/issues';

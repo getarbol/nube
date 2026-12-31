@@ -880,7 +880,7 @@ const renames = ${JSON.stringify(guide.renames)};`;
 ${typed.length > 0 ? `import type { ${typed.join(', ')} } from 'fhir/r4';\n` : ''}
 import type { FhirSchema } from '../fhir-object';
 ${imported.join('\n')}
-${documents ? `import { defineDocument } from './document';\nimport type { DocumentParts, DocumentSchema } from './document';\n` : ''}${kinds.length > 0 ? `import { defineExtension } from './extension';\nimport type { ${kinds.toSorted().join(', ')} } from './extension';\n` : ''}${isNamed('defineCodeList(') ? "import { defineCodeList } from './code-list';\nimport type { CodeList } from './code-list';\n" : ''}import { defineProfile } from './profile';
+${documents ? `import { defineDocument } from './document/document';\nimport type { DocumentParts, DocumentSchema } from './document/parts';\n` : ''}${kinds.length > 0 ? `import { defineExtension } from './extension';\nimport type { ${kinds.toSorted().join(', ')} } from './extension';\n` : ''}${isNamed('defineCodeList(') ? "import { defineCodeList } from './code-list';\nimport type { CodeList } from './code-list';\n" : ''}import { defineProfile } from './profile';
 ${guide.registeredIds ? `import { registeredId } from '${guide.registeredIds}';\n` : ''}import type { ${isNamed(': Codes') ? 'Codes, ' : ''}ElementRule } from './rules';
 ${isNamed('EmptyReason;') ? "import type { EmptyReason } from './section';\n" : ''}${isNamed(' VitalSigns,') ? "import { VitalSigns } from './vital-signs';\n" : ''}
 ${[...(guide.renames ? [renames] : []), ...all].join('\n')}
