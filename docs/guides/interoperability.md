@@ -73,6 +73,7 @@ export const getVisit = async (organizationId: string, encounterId: string): Pro
   that there is none or that the patient declared nothing. The RDA has no other code for what nobody asked.
 - **TypeScript asks for each section** that the guide asks for, so none goes out empty because somebody forgot it, and takes in each only the resources that go there.
 - **`included`** holds what the others point to and has no section, such as the place. It never goes out if nothing points to it.
+- **An id is one of yours.** The RDA takes those of [`defineId`](ids.md) too: `patient_01jfw8c3` goes out as `patient-01jfw8c3`, since FHIR takes no `_`, and so does each reference to it.
 
 One visit serves every guide. The IPS asks for two things more: the address of your FHIR, and why a section is empty. HL7 takes `nilknown` only from who asked the patient, so
 Nube does not say it for you:
@@ -146,6 +147,27 @@ import { Value } from '@arbol-ai/nube';
 
 const bundle = Value.Encode(AmbulatoryRDA, visit);
 ```
+
+## The codes of a guide
+
+Each short list of codes of the RDA comes with it, typed, so no service keeps a copy. The name is the one the guide gives it:
+
+```ts
+import { EntornoAtencion } from '@arbol-ai/nube/fhir/colombia';
+
+EntornoAtencion.coding('05'); //                 { system: 'https://…/EntornoAtencion', code: '05', display: 'Institucional' }
+EntornoAtencion.names; //                        the name of each code, for a list that a person chooses from
+input: { careSetting: EntornoAtencion.Code }, // an enum in the contract, with its names in the description
+```
+
+When your database has words of its own, one table takes them to the codes, and TypeScript refuses a code that is not in the list:
+
+```ts
+const careSettings = { home: '01', institution: '05' } as const;
+const setting = { coding: [EntornoAtencion.coding(careSettings[visit.careSetting])] };
+```
+
+A list of more than 40 codes, such as the routes of a medicine or the municipalities, is not in Nube: keep it in a table, as you keep CUPS.
 
 ## What only one country asks for
 

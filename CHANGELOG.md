@@ -23,12 +23,14 @@ together at one version. Dates are the dates of the release commits.
 - A visit is typed: TypeScript asks for each section, and takes in each the resources that go there. A resource is checked as FHIR has it too, so a `birthDate` of `ayer` no longer goes out.
 - The resources of the RDA link to each other by `#id`, as the Ministry's manual asks. An empty section goes out with the code and the text that the manual fixes, and nobody writes them.
 - An extension of US Core or the RDA with several parts takes each by its name, and one with a code is a `valueCoding`. It was a text.
+- `/fhir/colombia` has the short lists of codes of the RDA, such as `EntornoAtencion`: `.coding('05')` writes one with its address and its name, `.Code` is its schema and `.names` has the name of each.
+- A document of the RDA takes the ids of `defineId`, with a `-` where they have a `_`, and its `language`.
 - `FieldIssues` is also a type, and has a description of its own.
 - `@arbol-ai/nube` exports the `Value` of TypeBox beside `t`, so a project needs no `typebox` of its own to write a guide outside a route.
 
 ### One object, one name
 
-- Breaking: the build refuses an object of four fields or more that two places say without a `$id`, and says where. The OpenAPI document wrote it whole in each: name it once, and use it in both.
+- Breaking: the build refuses an object of four fields or more that two places say without a `$id`, and says where, every one at once. The OpenAPI document wrote it whole in each: name it once, and use it in both.
 
 ## 4.3.0 - 2026-12-31
 

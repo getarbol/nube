@@ -33,6 +33,7 @@ import {
   ConditionRDA,
   EmergencyRDA,
   EncounterAmbulatoryRDA,
+  EntornoAtencion,
   extensionDiagnosisType,
   extensionDischargeDisposition,
   extensionPatientDisability,
@@ -313,6 +314,32 @@ describe('a document as a guide asks for it', () => {
     expect([...links].filter(([, link = '']) => !ids.has(link))).toStrictEqual([]);
   });
 
+  it('takes the ids of defineId, which FHIR would not, and its references with them', () => {
+    const renamed = JSON.parse(
+      JSON.stringify(visit).replaceAll(PATIENT, 'patient_01jfw8c3'),
+    ) as AmbulatoryRDA;
+    const document = Value.Encode(AmbulatoryRDA, { ...renamed, id: 'care_summary_1', language: 'es-CO' });
+    expect(document).toMatchObject({
+      id: 'care-summary-1',
+      language: 'es-CO',
+      identifier: { value: 'care_summary_1' },
+    });
+    const [first, second] = document.entry ?? [];
+    expect(first?.resource).toMatchObject({
+      id: 'care-summary-1',
+      subject: { reference: '#patient-01jfw8c3' },
+    });
+    expect(second?.resource?.id).toBe('patient-01jfw8c3');
+    expect(JSON.stringify(document)).not.toContain('patient_01jfw8c3');
+    // The address of the IPS is one that others ask for, so it goes as it is or not at all.
+    const elsewhere: SummaryIPS = {
+      ...renamed,
+      url: 'https://api.acme.example/fhir',
+      medications: 'notasked',
+    };
+    expect(stopping(SummaryIPS, elsewhere)).toStrictEqual(['INVALID /patient/id']);
+  });
+
   it('takes the date as code has it', () => {
     const { date: _, ...undated } = visit;
     const date = Temporal.Instant.from('2026-12-01T15:30:00Z');
@@ -503,5 +530,19 @@ describe('a document as a guide asks for it', () => {
     expect(found).toContain('MISSING /patient');
     expect(found).toContain('MISSING /author');
     expect(payerReference({ country: 'CO', name: 'EPS Ejemplo' }).display).toBe('EPS Ejemplo');
+  });
+});
+
+describe('a list of codes of a guide', () => {
+  it('writes a code with its address and its name, and is the schema of one', () => {
+    expect(EntornoAtencion.coding('05')).toStrictEqual({
+      system: `${RDA}/CodeSystem/EntornoAtencion`,
+      code: '05',
+      display: 'Institucional',
+    });
+    expect([...EntornoAtencion.names.keys()]).toStrictEqual(['01', '02', '03', '04', '05']);
+    expect(EntornoAtencion.Code).toHaveProperty('$id', 'EntornoAtencionCode');
+    expect(Value.Check(EntornoAtencion.Code, '05')).toBe(true);
+    expect(Value.Check(EntornoAtencion.Code, '99')).toBe(false);
   });
 });

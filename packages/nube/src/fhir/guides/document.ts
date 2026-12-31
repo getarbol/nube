@@ -18,7 +18,7 @@ import type { FhirSchema } from '../fhir-object';
 import { Bundle } from '../r4/bundle';
 import { bestOf } from './agreement';
 import { issuesOfSchema, leftOut, missing, refused } from './issues';
-import { addressOf, referencesIn, withLinks } from './page';
+import { addressOf, plainId, referencesIn, withLinks, withPlainIds } from './page';
 import type { Page } from './page';
 import { inWordsOf, writeChecked, writeWith } from './profile';
 import { partsOf, slicesOf } from './rules';
@@ -33,9 +33,9 @@ import type { Section } from './section';
  */
 export interface DocumentParts extends Pick<
   Composition,
-  'status' | 'confidentiality' | 'event' | 'relatesTo'
+  'language' | 'status' | 'confidentiality' | 'event' | 'relatesTo'
 > {
-  /** The id of the document, a UUID of yours: the same document has the same one. */
+  /** The id of the document, one of yours: the same document has the same one. */
   id: string;
   /** What whoever opens it reads first. By default, the title that the guide gives it. */
   title?: string;
@@ -67,6 +67,7 @@ const NAMED = { patient: 'subject', encounter: 'encounter', author: 'author', cu
 /** The others that every document may have. */
 const FIELDS = [
   'id',
+  'language',
   'status',
   'title',
   'date',
@@ -290,9 +291,11 @@ const issuesOfRequired = (
     .map((name) => missing('/included', `must have a ${name}`));
 
 /** A visit as the document that a guide asks for. */
-const writeDocument = (plan: Plan, said: Said): Written => {
+const writeDocument = (plan: Plan, visit: Said): Written => {
   const { page, takes, linksById, identifierSystem: system } = plan;
-  const { id, url, timestamp = Temporal.Now.instant() } = said;
+  // The ids of these are read inside the document alone, so nobody looks for one by what it was.
+  const said = linksById ? { ...(withPlainIds(visit) as Said), id: plainId(visit.id ?? '') } : visit;
+  const { id, url, language, timestamp = Temporal.Now.instant() } = said;
   const given = givenOf(plan, said);
   const placed = given.map((one) => ({ address: addressOf(one.resource), ...placedOf(plan, one) }));
   // What is in several places goes once, as the first of them asks for it.
@@ -314,7 +317,8 @@ const writeDocument = (plan: Plan, said: Said): Written => {
     json: {
       resourceType: 'Bundle',
       id,
-      identifier: { system: system ?? 'urn:ietf:rfc:3986', value: system ? id : `urn:uuid:${id}` },
+      ...(language && { language }),
+      identifier: { system: system ?? 'urn:ietf:rfc:3986', value: system ? visit.id : `urn:uuid:${id}` },
       type: 'document',
       timestamp: textOf(timestamp),
       entry: resources.map((resource) => ({

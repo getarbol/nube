@@ -24,6 +24,8 @@ import { Practitioner } from '../r4/practitioner';
 import { Procedure } from '../r4/procedure';
 import { RiskAssessment } from '../r4/risk-assessment';
 import { ServiceRequest } from '../r4/service-request';
+import { defineCodeList } from './code-list';
+import type { CodeList } from './code-list';
 import { defineDocument } from './document';
 import type { DocumentParts, DocumentSchema } from './document';
 import { defineExtension } from './extension';
@@ -82,6 +84,12 @@ const codesColombianEthnicGroupCodes: Codes = [
   ['6', 'Otras etnias'],
   ['99', 'Ninguna de las anteriores'],
 ];
+/** The codes of `ColombianEthnicGroup`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianEthnicGroup. */
+export const ColombianEthnicGroup: CodeList<'1' | '2' | '3' | '4' | '5' | '6' | '99'> = defineCodeList(
+  'ColombianEthnicGroup',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianEthnicGroup',
+  codesColombianEthnicGroupCodes,
+);
 const extensionPatientEthnicityRule: ElementRule = {
   parts: {
     extension: { list: true, max: 0 },
@@ -120,6 +128,12 @@ const codesColombianDisabilityClassificationCodes: Codes = [
   ['07', 'Discapacidad múltiple'],
   ['08', 'Sin discapacidad'],
 ];
+/** The codes of `ColombianDisabilityClassification`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDisabilityClassification. */
+export const ColombianDisabilityClassification: CodeList<'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08'> = defineCodeList(
+  'ColombianDisabilityClassification',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDisabilityClassification',
+  codesColombianDisabilityClassificationCodes,
+);
 const extensionPatientDisabilityRule: ElementRule = {
   parts: {
     extension: { list: true, max: 0 },
@@ -146,6 +160,12 @@ const codesColombianGenderIdentityCodes: Codes = [
   ['04', 'Neutro'],
   ['05', 'No lo declara'],
 ];
+/** The codes of `ColombianGenderIdentity`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianGenderIdentity. */
+export const ColombianGenderIdentity: CodeList<'01' | '02' | '03' | '04' | '05'> = defineCodeList(
+  'ColombianGenderIdentity',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianGenderIdentity',
+  codesColombianGenderIdentityCodes,
+);
 const extensionPatientGenderIdentityRule: ElementRule = {
   parts: {
     extension: { list: true, max: 0 },
@@ -208,6 +228,12 @@ const codesColombianGenderGroupCodes: Codes = [
   ['02', 'Mujer'],
   ['03', 'Indeterminado o Intersexual'],
 ];
+/** The codes of `ColombianGenderGroup`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianGenderGroup. */
+export const ColombianGenderGroup: CodeList<'01' | '02' | '03'> = defineCodeList(
+  'ColombianGenderGroup',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianGenderGroup',
+  codesColombianGenderGroupCodes,
+);
 const extensionBiologicalGenderRule: ElementRule = {
   parts: {
     extension: { list: true, max: 0 },
@@ -240,6 +266,12 @@ const codesColombianResidenceZoneCodes: Codes = [
   ['01', 'Urbana'],
   ['02', 'Rural'],
 ];
+/** The codes of `ColombianResidenceZone`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianResidenceZone. */
+export const ColombianResidenceZone: CodeList<'01' | '02'> = defineCodeList(
+  'ColombianResidenceZone',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianResidenceZone',
+  codesColombianResidenceZoneCodes,
+);
 const extensionResidenceZoneRule: ElementRule = {
   parts: {
     id: { only: 'ExtensionResidenceZone' },
@@ -286,6 +318,12 @@ const codesColombianOrganizationIdentifierCodes: Codes = [
   ['CodigoPrestador', 'Código de habilitación de prestador de servicios de salud'],
   ['EAPB', 'Entidad Administradora de Planes de Beneficios'],
 ];
+/** The codes of `ColombianOrganizationIdentifiers`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianOrganizationIdentifiers. */
+export const ColombianOrganizationIdentifiers: CodeList<'NIT' | 'CodigoPrestador' | 'EAPB'> = defineCodeList(
+  'ColombianOrganizationIdentifiers',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianOrganizationIdentifiers',
+  codesColombianOrganizationIdentifierCodes,
+);
 const codesColombianProviderClassCodes: Codes = [
   ['IPS', 'Institución Prestadora de Servicios de Salud'],
   ['TEP', 'Transporte Especial de Pacientes'],
@@ -293,18 +331,36 @@ const codesColombianProviderClassCodes: Codes = [
   ['GFA', 'Gestor Farmacéutico'],
   ['IND', 'Profesional Independiente'],
 ];
+/** The codes of `ColombianProviderClass`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianProviderClass. */
+export const ColombianProviderClass: CodeList<'IPS' | 'TEP' | 'OTHER' | 'GFA' | 'IND'> = defineCodeList(
+  'ColombianProviderClass',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianProviderClass',
+  codesColombianProviderClassCodes,
+);
 const codesColombianLegalNatureTypeCodes: Codes = [
   ['PRIV', 'Privada'],
   ['PUB', 'Pública'],
   ['ESE', 'Empresa Social del Estado'],
   ['MIX', 'Mixta'],
 ];
+/** The codes of `ColombianLegalNatureType`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLegalNatureType. */
+export const ColombianLegalNatureType: CodeList<'PRIV' | 'PUB' | 'ESE' | 'MIX'> = defineCodeList(
+  'ColombianLegalNatureType',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLegalNatureType',
+  codesColombianLegalNatureTypeCodes,
+);
 const codesColombianHealthcareLevelCodes: Codes = [
   ['1', 'Nivel I'],
   ['2', 'Nivel II'],
   ['3', 'Nivel III'],
   ['4', 'Nivel IV'],
 ];
+/** The codes of `ColombianHealthcareLevel`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthcareLevel. */
+export const ColombianHealthcareLevel: CodeList<'1' | '2' | '3' | '4'> = defineCodeList(
+  'ColombianHealthcareLevel',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthcareLevel',
+  codesColombianHealthcareLevelCodes,
+);
 const codesDIVIPOLAdepartments: Codes = [
   ['05', 'ANTIOQUIA'],
   ['08', 'ATLÁNTICO'],
@@ -392,6 +448,12 @@ const codesTipoAlergiaCodigos: Codes = [
   ['05', 'Picadura de insectos'],
   ['06', 'Otra'],
 ];
+/** The codes of `TipoAlergia`: https://fhir.minsalud.gov.co/rda/CodeSystem/TipoAlergia. */
+export const TipoAlergia: CodeList<'01' | '02' | '03' | '04' | '05' | '06'> = defineCodeList(
+  'TipoAlergia',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/TipoAlergia',
+  codesTipoAlergiaCodigos,
+);
 const codesColombianHealthTechnologyMedicationCodes: Codes = [
   ['02', 'Medicamento con registro sanitario'],
   ['03', 'Medicamento vital no disponible'],
@@ -469,6 +531,43 @@ const codesRIPSFinalidadConsultaVersion2Codigos: Codes = [
   ['43', 'MODIFICACION DE LA ESTETICA CORPORAL FINES ESTETICOS'],
   ['44', 'OTRA'],
 ];
+/** The codes of `RIPSFinalidadConsultaVersion2`: https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSFinalidadConsultaVersion2. */
+export const RIPSFinalidadConsultaVersion2: CodeList<
+  | '11'
+  | '12'
+  | '13'
+  | '14'
+  | '15'
+  | '16'
+  | '17'
+  | '18'
+  | '19'
+  | '20'
+  | '21'
+  | '22'
+  | '23'
+  | '24'
+  | '25'
+  | '26'
+  | '27'
+  | '28'
+  | '29'
+  | '30'
+  | '31'
+  | '32'
+  | '33'
+  | '34'
+  | '35'
+  | '36'
+  | '37'
+  | '38'
+  | '39'
+  | '40'
+  | '41'
+  | '42'
+  | '43'
+  | '44'
+> = defineCodeList('RIPSFinalidadConsultaVersion2', 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSFinalidadConsultaVersion2', codesRIPSFinalidadConsultaVersion2Codigos);
 const codesMipresSpecialInstructionCodes: Codes = [
   ['1', 'Administración en dosis única'],
   ['2', 'Administración inmediata'],
@@ -481,6 +580,12 @@ const codesMipresSpecialInstructionCodes: Codes = [
   ['9', 'Perfusión'],
   ['10', 'Sin indicación Especial'],
 ];
+/** The codes of `MipresSpecialInstruction`: https://fhir.minsalud.gov.co/rda/CodeSystem/MipresSpecialInstruction. */
+export const MipresSpecialInstruction: CodeList<'1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10'> = defineCodeList(
+  'MipresSpecialInstruction',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresSpecialInstruction',
+  codesMipresSpecialInstructionCodes,
+);
 const codesMedicationTimeCodes: Codes = [
   ['1', 'Minutos'],
   ['2', 'Horas'],
@@ -490,6 +595,12 @@ const codesMedicationTimeCodes: Codes = [
   ['6', 'Año'],
   ['7', 'Según respuesta al tratamiento'],
 ];
+/** The codes of `MedicationTime`: https://fhir.minsalud.gov.co/rda/CodeSystem/MedicationTime. */
+export const MedicationTime: CodeList<'1' | '2' | '3' | '4' | '5' | '6' | '7'> = defineCodeList(
+  'MedicationTime',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/MedicationTime',
+  codesMedicationTimeCodes,
+);
 const codesMipresDoseFormCodes: Codes = [
   ['C28944', 'CREMA'],
   ['C29167', 'LOCION'],
@@ -531,6 +642,48 @@ const codesMipresDoseFormCodes: Codes = [
   ['COLFF009', 'GRANULOS DE LIBERACION NO MODIFICADA'],
   ['COLFF010', 'GRANULOS DE LIBERACION MODIFICADA'],
 ];
+/** The codes of `MipresDoseForm`: https://fhir.minsalud.gov.co/rda/CodeSystem/MipresDoseForm. */
+export const MipresDoseForm: CodeList<
+  | 'C28944'
+  | 'C29167'
+  | 'C29269'
+  | 'C42887'
+  | 'C42909'
+  | 'C42912'
+  | 'C42932'
+  | 'C42933'
+  | 'C42938'
+  | 'C42941'
+  | 'C42942'
+  | 'C42948'
+  | 'C42953'
+  | 'C42966'
+  | 'C42967'
+  | 'C42968'
+  | 'C42969'
+  | 'C42983'
+  | 'C42989'
+  | 'C42993'
+  | 'C42994'
+  | 'C42996'
+  | 'C43000'
+  | 'C47913'
+  | 'C47914'
+  | 'C47915'
+  | 'C64898'
+  | 'C69031'
+  | 'C91199'
+  | 'COLFF001'
+  | 'COLFF002'
+  | 'COLFF003'
+  | 'COLFF004'
+  | 'COLFF005'
+  | 'COLFF006'
+  | 'COLFF007'
+  | 'COLFF008'
+  | 'COLFF009'
+  | 'COLFF010'
+> = defineCodeList('MipresDoseForm', 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresDoseForm', codesMipresDoseFormCodes);
 const extensionMedicationDispenseQuantityRule: ElementRule = {
   parts: {
     extension: { list: true, max: 0 },
@@ -553,16 +706,34 @@ const codesColombianLicenseScopeCodes: Codes = [
   ['01', 'Nueva'],
   ['02', 'Prórroga'],
 ];
+/** The codes of `ColombianLicenseScope`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLicenseScope. */
+export const ColombianLicenseScope: CodeList<'01' | '02'> = defineCodeList(
+  'ColombianLicenseScope',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLicenseScope',
+  codesColombianLicenseScopeCodes,
+);
 const codesColombianRetroactiveReasonCodes: Codes = [
   ['1', 'Internación del paciente'],
   ['2', 'Trastorno de Memoria'],
   ['3', 'Evento catastrófico y terrorista'],
 ];
+/** The codes of `ColombianRetroactiveReason`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianRetroactiveReason. */
+export const ColombianRetroactiveReason: CodeList<'1' | '2' | '3'> = defineCodeList(
+  'ColombianRetroactiveReason',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianRetroactiveReason',
+  codesColombianRetroactiveReasonCodes,
+);
 const codesColombianMemoryDisorderCodes: Codes = [
   ['1', 'Confusión mental'],
   ['2', 'Desorientación en persona tiempo y lugar'],
   ['3', 'Otras alteraciones de la esfera psíquica, orgánica o funcional'],
 ];
+/** The codes of `ColombianMemoryDisorder`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianMemoryDisorder. */
+export const ColombianMemoryDisorder: CodeList<'1' | '2' | '3'> = defineCodeList(
+  'ColombianMemoryDisorder',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianMemoryDisorder',
+  codesColombianMemoryDisorderCodes,
+);
 const codesFactorRiesgoCodigos: Codes = [
   ['01', 'Químicos'],
   ['02', 'Físicos'],
@@ -571,6 +742,12 @@ const codesFactorRiesgoCodigos: Codes = [
   ['05', 'Biológicos'],
   ['06', 'Otro'],
 ];
+/** The codes of `FactorRiesgo`: https://fhir.minsalud.gov.co/rda/CodeSystem/FactorRiesgo. */
+export const FactorRiesgo: CodeList<'01' | '02' | '03' | '04' | '05' | '06'> = defineCodeList(
+  'FactorRiesgo',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/FactorRiesgo',
+  codesFactorRiesgoCodigos,
+);
 const codesColombianHealthTechnologyCodes: Codes = [
   ['01', 'Procedimiento en salud'],
   ['02', 'Medicamento con registro sanitario'],
@@ -586,6 +763,12 @@ const codesColombianHealthTechnologyCodes: Codes = [
   ['12', 'Producto Soporte Nutricional'],
   ['13', 'Servicio complementario'],
 ];
+/** The codes of `ColombianHealthTechnologyCategory`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthTechnologyCategory. */
+export const ColombianHealthTechnologyCategory: CodeList<'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '10' | '11' | '12' | '13'> = defineCodeList(
+  'ColombianHealthTechnologyCategory',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthTechnologyCategory',
+  codesColombianHealthTechnologyCodes,
+);
 const codesColombianOtherHealthTechnologyCategoryCodes: Codes = [
   ['06', 'Dispositivo médico'],
   ['07', 'Componentes sanguíneos'],
@@ -683,6 +866,12 @@ const codesCondicionyDestinoUsuarioEgresoCodigos: Codes = [
   ['07', 'DERIVADO A SERVICIO SOCIAL'],
   ['08', 'PACIENTE CONTINUA EN EL SERVICIO (CORTE FACTURACION)'],
 ];
+/** The codes of `CondicionyDestinoUsuarioEgreso`: https://fhir.minsalud.gov.co/rda/CodeSystem/CondicionyDestinoUsuarioEgreso. */
+export const CondicionyDestinoUsuarioEgreso: CodeList<'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08'> = defineCodeList(
+  'CondicionyDestinoUsuarioEgreso',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/CondicionyDestinoUsuarioEgreso',
+  codesCondicionyDestinoUsuarioEgresoCodigos,
+);
 const systemRule2: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CondicionyDestinoUsuarioEgreso' };
 const extensionDischargeDispositionRule: ElementRule = {
   parts: {
@@ -732,6 +921,12 @@ const codesColombianTechModalityCodes: Codes = [
   ['08', 'Telemedicina - Telexperticia'],
   ['09', 'Telemedicina - Telemonitoreo'],
 ];
+/** The codes of `ColombianTechModality`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianTechModality. */
+export const ColombianTechModality: CodeList<'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09'> = defineCodeList(
+  'ColombianTechModality',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianTechModality',
+  codesColombianTechModalityCodes,
+);
 const codesGrupoServiciosCodigos: Codes = [
   ['01', 'Consulta externa'],
   ['02', 'Apoyo diagnóstico y complementación terapéutica'],
@@ -739,6 +934,12 @@ const codesGrupoServiciosCodigos: Codes = [
   ['04', 'Quirúrgico'],
   ['05', 'Atención inmediata'],
 ];
+/** The codes of `GrupoServicios`: https://fhir.minsalud.gov.co/rda/CodeSystem/GrupoServicios. */
+export const GrupoServicios: CodeList<'01' | '02' | '03' | '04' | '05'> = defineCodeList(
+  'GrupoServicios',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/GrupoServicios',
+  codesGrupoServiciosCodigos,
+);
 const codesEntornoAtencionCodigos: Codes = [
   ['01', 'Hogar'],
   ['02', 'Comunitario'],
@@ -746,6 +947,12 @@ const codesEntornoAtencionCodigos: Codes = [
   ['04', 'Laboral'],
   ['05', 'Institucional'],
 ];
+/** The codes of `EntornoAtencion`: https://fhir.minsalud.gov.co/rda/CodeSystem/EntornoAtencion. */
+export const EntornoAtencion: CodeList<'01' | '02' | '03' | '04' | '05'> = defineCodeList(
+  'EntornoAtencion',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/EntornoAtencion',
+  codesEntornoAtencionCodigos,
+);
 const codesMipresAmbitosAtencionAmbulatorio: Codes = [
   ['11', 'Ambulatorio - priorizado'],
   ['12', 'Ambulatorio - no priorizado'],
@@ -781,11 +988,49 @@ const codesRIPSCausaExternaVersion2Codigos: Codes = [
   ['48', 'OTRA VICTIMA DE CONFLICTO ARMADO COLOMBIANO'],
   ['49', 'IVE POR DECISION O MANIFESTACION DE VOLUNTAD DE LA PERSONA GESTANTE HASTA LA SEMANA 24 DE GESTACION'],
 ];
+/** The codes of `RIPSCausaExternaVersion2`: https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSCausaExternaVersion2. */
+export const RIPSCausaExternaVersion2: CodeList<
+  | '21'
+  | '22'
+  | '23'
+  | '24'
+  | '25'
+  | '26'
+  | '27'
+  | '28'
+  | '29'
+  | '30'
+  | '31'
+  | '32'
+  | '33'
+  | '34'
+  | '35'
+  | '36'
+  | '37'
+  | '38'
+  | '39'
+  | '40'
+  | '41'
+  | '42'
+  | '43'
+  | '44'
+  | '45'
+  | '46'
+  | '47'
+  | '48'
+  | '49'
+> = defineCodeList('RIPSCausaExternaVersion2', 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSCausaExternaVersion2', codesRIPSCausaExternaVersion2Codigos);
 const codesRIPSTipoDiagnosticoPrincipalVersion2Codigos: Codes = [
   ['01', 'Impresión Diagnóstica'],
   ['02', 'Confirmado Nuevo'],
   ['03', 'Confirmado Repetido'],
 ];
+/** The codes of `RIPSTipoDiagnosticoPrincipalVersion2`: https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSTipoDiagnosticoPrincipalVersion2. */
+export const RIPSTipoDiagnosticoPrincipalVersion2: CodeList<'01' | '02' | '03'> = defineCodeList(
+  'RIPSTipoDiagnosticoPrincipalVersion2',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSTipoDiagnosticoPrincipalVersion2',
+  codesRIPSTipoDiagnosticoPrincipalVersion2Codigos,
+);
 const extensionDiagnosisTypeRule: ElementRule = {
   parts: {
     id: { only: 'SurgicalMethod' },
@@ -814,6 +1059,12 @@ const codesColombianDiagnosisRoleCodes: Codes = [
   ['52870002', 'diagnóstico de ingreso'],
   ['263718001', 'complicación'],
 ];
+/** The codes of `ColombianDiagnosisRole`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole. */
+export const ColombianDiagnosisRole: CodeList<'8319008' | '398192003' | '89100005' | '16100001' | '52870002' | '263718001'> = defineCodeList(
+  'ColombianDiagnosisRole',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
+  codesColombianDiagnosisRoleCodes,
+);
 const codesClaseTriageCodigos: Codes = [
   ['01', 'Triage I'],
   ['02', 'Triage II'],
@@ -821,6 +1072,12 @@ const codesClaseTriageCodigos: Codes = [
   ['04', 'Triage IV'],
   ['05', 'Triage V'],
 ];
+/** The codes of `ClaseTriage`: https://fhir.minsalud.gov.co/rda/CodeSystem/ClaseTriage. */
+export const ClaseTriage: CodeList<'01' | '02' | '03' | '04' | '05'> = defineCodeList(
+  'ClaseTriage',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ClaseTriage',
+  codesClaseTriageCodigos,
+);
 const systemRule3: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/UMM' };
 const extensionMedicationQuantityRule: ElementRule = {
   parts: {
@@ -857,6 +1114,12 @@ const codesColombianSurgicalMethodCodes: Codes = [
   ['4', 'Múltiple o bilateral, diferente vía, diferente especialidad'],
   ['5', 'Múltiple o bilateral, diferente vía, igual especialidad'],
 ];
+/** The codes of `ColombianSurgicalMethod`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianSurgicalMethod. */
+export const ColombianSurgicalMethod: CodeList<'1' | '2' | '3' | '4' | '5'> = defineCodeList(
+  'ColombianSurgicalMethod',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianSurgicalMethod',
+  codesColombianSurgicalMethodCodes,
+);
 const extensionSurgicalMethodRule: ElementRule = {
   parts: {
     id: { only: 'SurgicalMethod' },
@@ -897,6 +1160,12 @@ const codesColombianDischargeDeceasedStatusCodes: Codes = [
   ['1', 'Vivo (a)'],
   ['2', 'Muerto (a)'],
 ];
+/** The codes of `ColombianDischargeDeceasedStatus`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDischargeDeceasedStatus. */
+export const ColombianDischargeDeceasedStatus: CodeList<'1' | '2'> = defineCodeList(
+  'ColombianDischargeDeceasedStatus',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDischargeDeceasedStatus',
+  codesColombianDischargeDeceasedStatusCodes,
+);
 const extensionDischargeDeceasedStatusRule: ElementRule = {
   parts: {
     extension: { list: true, max: 0 },
@@ -932,6 +1201,12 @@ const codesViaIngresoCodigos: Codes = [
   ['13', 'REFERIDO DE OTRA INSTITUCION'],
   ['14', 'CONTRAREFERIDO DE OTRA INSTITUCION'],
 ];
+/** The codes of `ViaIngreso`: https://fhir.minsalud.gov.co/rda/CodeSystem/ViaIngreso. */
+export const ViaIngreso: CodeList<'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '10' | '11' | '12' | '13' | '14'> = defineCodeList(
+  'ViaIngreso',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ViaIngreso',
+  codesViaIngresoCodigos,
+);
 const codesMipresAmbitosAtencionHospitalario: Codes = [
   ['21', 'Hospitalario - domiciliario'],
   ['22', 'Hospitalario - internación'],
@@ -972,6 +1247,12 @@ const codesParentescoAntecedenteCodigos: Codes = [
   ['03', 'Tíos'],
   ['04', 'Abuelos'],
 ];
+/** The codes of `ParentescoAntecedente`: https://fhir.minsalud.gov.co/rda/CodeSystem/ParentescoAntecedente. */
+export const ParentescoAntecedente: CodeList<'01' | '02' | '03' | '04'> = defineCodeList(
+  'ParentescoAntecedente',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/ParentescoAntecedente',
+  codesParentescoAntecedenteCodigos,
+);
 const subjectRule: ElementRule = { min: 1, targets: ['PatientRDA'], parts: { reference: { min: 1 } } };
 const authorRule: ElementRule = { list: true, min: 1, max: 1, targets: ['CareDeliveryOrganizationRDA', 'PractitionerRDA'] };
 const attesterRule: ElementRule = { list: true, max: 1, parts: { mode: { min: 1, only: 'legal' }, party: { targets: ['CareDeliveryOrganizationRDA', 'PractitionerRDA'] } } };

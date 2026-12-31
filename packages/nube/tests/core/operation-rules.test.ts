@@ -283,12 +283,24 @@ describe('the schemas of an operation', () => {
     expect(() => buildRoute({ output })).not.toThrow();
   });
 
-  it('refuses an object that two places say whole, and asks for its name', () => {
+  it('refuses every object that several places say whole, and asks for their names', () => {
     const address = (options = {}) =>
       t.Object({ line: t.String(), city: t.String(), state: t.String(), country: t.String() }, options);
-    const output = { home: address(), offices: t.Array(address({ description: 'Where they work.' })) };
+    const person = () => t.Object({ name: t.String(), age: t.String(), role: t.String(), team: t.String() });
+    const output = {
+      home: address(),
+      offices: t.Array(address({ description: 'Where they work.' })),
+      author: person(),
+      editor: person(),
+      reviewer: person(),
+      approver: person(),
+    };
     expect(() => buildRoute({ output })).toThrow(
-      'The same object is written in 2 places and has no name, so the OpenAPI document says it whole in each one: listNotes.output.home, listNotes.output.offices[]. Declare it once, with its name',
+      [
+        "Declare it once, with its name: Type.Object({ … }, { $id: 'Patient' }).",
+        'listNotes.output.home, listNotes.output.offices[]',
+        'listNotes.output.author, listNotes.output.editor, listNotes.output.reviewer and 1 more',
+      ].join('\n- '),
     );
     const Address = address({ $id: 'Address' });
     expect(() => buildRoute({ output: { home: Address, offices: t.Array(Address) } })).not.toThrow();

@@ -11,6 +11,8 @@ export interface Page {
   readonly profile: string;
 }
 
+/** The address of a resource beside this one, `Patient/1`, and not one of another system. */
+const LOCAL = /^[A-Z][A-Za-z]+\/[^\/]+$/v;
 /** Where a resource is, from the address of the rest: `Patient/1`. */
 export const addressOf = ({ resourceType, id = '' }: FhirResource): string => `${resourceType}/${id}`;
 
@@ -24,6 +26,24 @@ export const referencesIn = (said: unknown): string[] => {
         name === 'reference' && typeof held === 'string' ? [held] : referencesIn(held),
       )
     : [];
+};
+
+/** An id as FHIR takes it, with a `-` where the ids of `defineId` have a `_`. */
+export const plainId = (id: string): string => id.replaceAll('_', '-');
+/** A copy of a visit whose resources have ids that FHIR takes, and whose references follow them. */
+export const withPlainIds = (said: unknown): unknown => {
+  if (Array.isArray(said)) {
+    return said.map(withPlainIds);
+  }
+  if (!isObject(said) || said instanceof Temporal.Instant) {
+    return said;
+  }
+  const { id, reference } = said;
+  return {
+    ...Object.fromEntries(Object.entries(said).map(([field, held]) => [field, withPlainIds(held)])),
+    ...('resourceType' in said && typeof id === 'string' && { id: plainId(id) }),
+    ...(typeof reference === 'string' && LOCAL.test(reference) && { reference: plainId(reference) }),
+  };
 };
 
 /** A copy of a value whose references are written another way: `#1`, for `Patient/1`. */

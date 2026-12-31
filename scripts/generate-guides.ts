@@ -519,6 +519,20 @@ const moduleOf = (guide: Guide, resources: Resource[]): string => {
     const name = `codes${pascal(lastOf(url))}`;
     codesIn.set(name, codes as [string, string][]);
     constants.set(name, `const ${name}: Codes = ${JSON.stringify(codes)};`);
+    // One that the guide makes and takes whole is also of whoever writes a visit, once for each system.
+    const list = pascal(lastOf(system?.url ?? ''));
+    if (
+      system?.url.startsWith(new URL('/', RDA).href) &&
+      codes.length === all.length &&
+      !constants.has(list)
+    ) {
+      const type = codes.map(([code]) => `'${code}'`).join(' | ');
+      constants.set(
+        list,
+        `/** The codes of \`${list}\`: ${system.url}. */
+export const ${list}: CodeList<${type}> = defineCodeList('${list}', '${system.url}', ${name});`,
+      );
+    }
     return { [CONSTANT]: name };
   };
 
@@ -822,7 +836,7 @@ const renames = ${JSON.stringify(guide.renames)};`;
 ${typed.length > 0 ? `import type { ${typed.join(', ')} } from 'fhir/r4';\n` : ''}
 import type { FhirSchema } from '../fhir-object';
 ${imported.join('\n')}
-${documents ? `import { defineDocument } from './document';\nimport type { DocumentParts, DocumentSchema } from './document';\n` : ''}${kinds.length > 0 ? `import { defineExtension } from './extension';\nimport type { ${kinds.toSorted().join(', ')} } from './extension';\n` : ''}import { defineProfile } from './profile';
+${documents ? `import { defineDocument } from './document';\nimport type { DocumentParts, DocumentSchema } from './document';\n` : ''}${kinds.length > 0 ? `import { defineExtension } from './extension';\nimport type { ${kinds.toSorted().join(', ')} } from './extension';\n` : ''}${isNamed('defineCodeList(') ? "import { defineCodeList } from './code-list';\nimport type { CodeList } from './code-list';\n" : ''}import { defineProfile } from './profile';
 import type { ${isNamed(': Codes') ? 'Codes, ' : ''}ElementRule } from './rules';
 ${isNamed('EmptyReason;') ? "import type { EmptyReason } from './section';\n" : ''}${isNamed(' VitalSigns,') ? "import { VitalSigns } from './vital-signs';\n" : ''}
 ${[...(guide.renames ? [renames] : []), ...all].join('\n')}
