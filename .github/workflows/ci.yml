@@ -37,9 +37,19 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
           PR_BODY: ${{ github.event.pull_request.body }}
   verify:
-    name: Build, check types, lint, format, build the starter and test
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      # Each one ends, so a mistake of lint does not hide a test that fails.
+      fail-fast: false
+      matrix:
+        include:
+          - name: Build, check types, lint, format and build the starter
+            run: bun run verify
+          # Built first, so the tests that scaffold a project find the package.
+          - name: Test
+            run: bun run build && bun run test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,6 +58,4 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.pull_request &&
             format('refs/pull/{0}/merge', inputs.pull_request) || github.ref }}
       - uses: ./.github/actions/setup
-      - run: bun run verify
-      # After verify, so the tests that scaffold a project find the built package.
-      - run: bun run test
+      - run: ${{ matrix.run }}

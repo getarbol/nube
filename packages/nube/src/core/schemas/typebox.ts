@@ -76,6 +76,18 @@ const toFill = (schema: unknown): unknown => {
 export const fillDefaults = (schema: TSchema, copy: unknown): unknown =>
   declaresDefault(schema) ? Value.Default(toFill(schema) as TSchema, copy) : copy;
 
+/**
+ * A copy of a value without the keys its schema does not admit. TypeBox 1.4 throws where a map holds a list, which is how PHP
+ * writes an empty one. The value stays as it came then, so the check refuses it and names the field.
+ */
+export const withoutUnknownKeys = (schema: TSchema, input: unknown): unknown => {
+  try {
+    return Value.Clean(schema, Value.Clone(input));
+  } catch {
+    return Value.Clone(input);
+  }
+};
+
 const codecs = new WeakMap<object, boolean>();
 /** Whether a schema or one below it has a codec, which TypeBox looks for in all of it. */
 export const hasCodec = (schema: TSchema): boolean => {

@@ -5,6 +5,7 @@ import { Bounds, Day, defineErrors, defineHandler, isInBounds, nube, t, Timestam
 import type { Static, StaticEncode } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { workerConfig } from '../../src/config/options';
+import { checkSchema } from '../../src/schemas';
 import { createTestHandler } from '../../src/testing';
 
 const Visit = t.Object({ day: Day, startedAt: Timestamp }, { $id: 'Visit' });
@@ -33,6 +34,13 @@ const routes = {
       day: input.day.add({ days: 7 }),
       startedAt: Temporal.Instant.from(STORED.startedAt),
     }),
+  }),
+  opened: defineHandler({
+    description: 'Answer the instant it is asked.',
+    permissions: false,
+    input: { startedAt: Timestamp },
+    output: { startedAt: Timestamp },
+    handler: ({ input }) => input,
   }),
   found: defineHandler({
     description: 'Count the visits of some days.',
@@ -65,6 +73,7 @@ const app = base
   .mount(
     bindRoute(base, routes.stored, { method: 'GET', path: '/v1/stored', name: 'readStored' }),
     bindRoute(base, routes.next, { method: 'GET', path: '/v1/next', name: 'readNext' }),
+    bindRoute(base, routes.opened, { method: 'GET', path: '/v1/opened', name: 'readOpened' }),
     bindRoute(base, routes.found, { method: 'GET', path: '/v1/found', name: 'countVisits' }),
     bindRoute(base, routes.taken, { method: 'POST', path: '/v1/taken', name: 'takeDay' })
   )
@@ -92,6 +101,18 @@ it('gives a handler a Temporal date and its caller a text', async () => {
     code: 'INVALID_INPUT',
     errors: [{ pointer: '/day' }],
   });
+});
+
+it('refuses an instant that leaves the years of RFC 3339 once in UTC, which no answer could carry', async () => {
+  const ask = (text: string) => call(`/v1/opened?startedAt=${encodeURIComponent(text)}`);
+  expect(await ask('9999-12-31T18:59:59-05:00')).toEqual({ startedAt: '9999-12-31T23:59:59Z' });
+  for (const text of ['9999-12-31T23:59:59-05:00', '0000-01-01T00:00:00+14:00']) {
+    expect(await ask(text)).toMatchObject({ code: 'INVALID_INPUT', errors: [{ pointer: '/startedAt' }] });
+  }
+  expect(checkSchema(Timestamp, '9999-12-31T23:59:59-05:00').error?.issues).toEqual([
+    { code: 'custom', message: 'must be between the years 0000 and 9999 in UTC', path: [] },
+  ]);
+  expect(checkSchema(Timestamp, '9999-12-31T25:00:00Z').error?.issues).toHaveLength(1);
 });
 
 it('filters by the days a caller asks', async () => {
