@@ -1,11 +1,15 @@
 import { expect, it } from 'bun:test';
 
+import { Value } from '@arbol-ai/nube';
+import { guideIssues } from '@arbol-ai/nube/fhir';
+import { AmbulatoryRDA } from '@arbol-ai/nube/fhir/colombia';
 import { readSchema } from '@arbol-ai/nube/schemas';
 import { operationScopes } from '@arbol-ai/nube/testing';
 
 import { findLabRequests, isAskedIn, SearchLabRequests } from '#lib/lab-request-search';
 import { countByStatus, newLabRequest, newLabResult, newPatient, PatientId } from '#lib/records';
 import type { LabRequest } from '#lib/records';
+import { getVisit } from '#lib/visits';
 
 import { app } from '../.nube/app';
 import { Scope } from '../auth';
@@ -54,4 +58,27 @@ it('finds requests by status, patient and day of the clinic', () => {
   expect(found("authoredOn>='2026-12-02'")).toEqual([done]);
   expect(found("-authoredOn>='2026-12-02' OR status:'completed'")).toEqual([done, late]);
   expect(isAskedIn(late, { lte: Temporal.PlainDate.from('2026-12-01') })).toBe(true);
+});
+
+/** One of the two invented visits: Ana's is 1 and Luis's is 2. */
+const visitOf = (number: 1 | 2) => {
+  const visit = getVisit('org_example', `encounter-01jgfjjz00e00800000000000${number}`);
+  if (!visit) {
+    throw new Error(`Visit ${number} is missing.`);
+  }
+  return visit;
+};
+
+it("writes Ana's visit as Colombia asks for it, with the ids of the Ministry's manual", () => {
+  const { type, entry = [] } = Value.Encode(AmbulatoryRDA, visitOf(1));
+  expect(type).toBe('document');
+  expect(entry.map(({ resource }) => resource?.id)).toContain('CC-1020304050');
+});
+
+it("says what Luis's visit lacks, and shows no visit to another organization", () => {
+  const visit = visitOf(2);
+  expect(guideIssues(AmbulatoryRDA, visit)).toEqual([
+    { code: 'MISSING', path: '/patient/birthDate', message: 'must be present' },
+  ]);
+  expect(getVisit('org_another', visit.encounter.id ?? '')).toBeUndefined();
 });

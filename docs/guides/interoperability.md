@@ -20,6 +20,9 @@ export default defineHandler({
 });
 ```
 
+[`examples/clinic`](../../examples/README.md#read-a-visit-as-colombia-asks-for-it) runs it, with a visit that has everything
+and one that lacks something.
+
 It is a schema and a type of the same name, as `Timestamp` is: one thing in your code and its JSON outside.
 
 | Name                          | In your code                          | In JSON                                                      |

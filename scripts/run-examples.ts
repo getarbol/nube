@@ -138,6 +138,21 @@ try {
     await callTool(`http://localhost:${CLINIC.port}`, clinicKey, name, input);
   assert.match(await askAgent('get_lab_request', { serviceRequestId: id }), /completed/v);
 
+  // One visit goes out as Colombia's RDA. The other lacks a day of birth, and an agent can ask so before.
+  const summaryOf = async (visit: number) =>
+    await call(`/api/v1/encounters/encounter-01jgfjjz00e00800000000000${visit}/summary`);
+  const written = await summaryOf(1);
+  assert.equal(written.status, 200);
+  assert.equal(((await written.json()) as { resourceType: string }).resourceType, 'Bundle');
+  const incomplete = await summaryOf(2);
+  assert.equal(incomplete.status, 409);
+  assert.match(await incomplete.text(), /RECORD_INCOMPLETE.*\/patient\/birthDate/v);
+  assert.equal((await summaryOf(3)).status, 404);
+  assert.match(
+    await askAgent('check_visit_summary', { encounterId: 'encounter-01jgfjjz00e008000000000002' }),
+    /birthDate/v,
+  );
+
   // A search and its next page, then a range of days, as a person writes them in an address.
   type Page = {
     object: string;

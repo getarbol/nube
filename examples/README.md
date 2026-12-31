@@ -2,10 +2,10 @@
 
 Two services of a clinic, in files short enough to read whole:
 
-| Example            | What it is                                                                                                                            |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| [`payer`](payer)   | **An integration.** It asks a payer's portal who is covered and what is authorized. The smallest service there is: it stores nothing. |
-| [`clinic`](clinic) | **A health record** in [FHIR](../docs/guides/fhir.md). It keeps patients and their tests, and uses each piece of Cloudflare once.     |
+| Example            | What it is                                                                                                                                                           |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`payer`](payer)   | **An integration.** It asks a payer's portal who is covered and what is authorized. The smallest service there is: it stores nothing.                                |
+| [`clinic`](clinic) | **A health record** in [FHIR](../docs/guides/fhir.md). It keeps patients and their tests, answers a visit as Colombia's RDA, and uses each piece of Cloudflare once. |
 
 They run on your machine with no account, and everything in them is invented:
 
@@ -32,6 +32,20 @@ stored data, at the address it shows.
 CI does this on every pull request. A branch also gets a [Preview](../docs/guides/staging.md) of each on Cloudflare, as
 [CONTRIBUTING.md](../CONTRIBUTING.md#check-your-change) says.
 
+## Read a visit as Colombia asks for it
+
+Two invented visits are in [`lib/invented-visits.ts`](clinic/lib/invented-visits.ts). With the clinic running, ask for
+each from its folder, with the key that `bun run examples` left in `.dev.vars`:
+
+```sh
+source .dev.vars
+curl -H "authorization: Bearer $CLINIC_API_KEY" localhost:5173/api/v1/encounters/encounter-01jgfjjz00e008000000000001/summary
+```
+
+- Ana's, which ends in `1`, is the whole document, a `Bundle`.
+- Luis's, which ends in `2`, lacks his day of birth: 409 `RECORD_INCOMPLETE`, at `/patient/birthDate`. The tool
+  `check_visit_summary` says the same to an agent, before anything goes out.
+
 ## An integration
 
 | I want to see                                   | In                                                                                                    |
@@ -51,6 +65,8 @@ CI does this on every pull request. A branch also gets a [Preview](../docs/guide
 | List by a range of days                                 | [`service-requests/index.get.ts`](clinic/routes/v1/service-requests/index.get.ts)                                                                         |                                                            |
 | Search by conditions, with a total when asked for       | [`service-requests/search.get.ts`](clinic/routes/v1/service-requests/search.get.ts), with [`lib/lab-request-search.ts`](clinic/lib/lab-request-search.ts) |                                                            |
 | Only some fields of a FHIR resource                     | [`lib/records.ts`](clinic/lib/records.ts)                                                                                                                 |                                                            |
+| A visit as Colombia's RDA                               | [`$encounterId/summary.get.ts`](clinic/routes/v1/encounters/$encounterId/summary.get.ts), with [`lib/visits.ts`](clinic/lib/visits.ts)                    |                                                            |
+| What a visit lacks for it, told to an agent             | [`mcp/tools/check-visit-summary.ts`](clinic/mcp/tools/check-visit-summary.ts)                                                                             | `nube gen tool check-visit-summary`                        |
 | Ids with their kind                                     | [`lib/records.ts`](clinic/lib/records.ts), with [`defineResourceId`](../docs/guides/ids.md#a-fhir-resource)                                               |                                                            |
 | Error of my own                                         | [`errors.ts`](clinic/errors.ts), thrown in [`$patientId/index.get.ts`](clinic/routes/v1/patients/$patientId/index.get.ts)                                 |                                                            |
 | Workflow: wait for an event, retry, never repeat a step | [`workflows/process-lab-request.ts`](clinic/workflows/process-lab-request.ts)                                                                             | `nube gen workflow process-lab-request`                    |
