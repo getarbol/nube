@@ -17,7 +17,7 @@ together at one version. Dates are the dates of the release commits.
   | `resources: [...]`, `composition`, `empty: { sectionAllergies }` | One field for each section: `allergies: []`        |
   | `missing`, and a `RECORD_INCOMPLETE` of your own in `errors.ts`  | 409 `RECORD_INCOMPLETE` by itself, with each field |
   | `missing`, to show it                                            | `guideIssues(AmbulatoryRDA, visit)`                |
-  | `leftOut`                                                        | `leftOutOf(AmbulatoryRDA, visit)`                  |
+  | `leftOut`                                                        | `guideOmissions(AmbulatoryRDA, visit)`             |
   | `ExtensionPatientNationality.write('170', 'Colombia')`           | `extensionPatientNationality('170', 'Colombia')`   |
 
 - A visit is typed: TypeScript asks for each section, and takes in each the resources that go there. A resource is checked as FHIR has it too, so a `birthDate` of `ayer` no longer goes out.

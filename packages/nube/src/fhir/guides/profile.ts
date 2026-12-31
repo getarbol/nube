@@ -5,10 +5,10 @@ import type { GuideNote, Written } from '../../core/schemas/writer';
 import type { FhirSchema } from '../fhir-object';
 import type { ResourceType } from '../resource';
 import { agreement, DISAGREES, sliceFor } from './agreement';
-import { issuesOfPeriods } from './dates';
+import { findResourceDateIssues } from './dates';
 import { fixedList, fixedValue, withFixed, withNames } from './fixed';
-import { issuesOfSchema, leftOut, missing, refused } from './issues';
-import { anyKindOf, isObject, partsOf, requiredRule, slicesOf, WORDING } from './rules';
+import { findSchemaIssues, leftOut, missing, refused } from './issues';
+import { fieldRules, isObject, requiredRule, sliceRules, withoutSlices, WORDING } from './rules';
 import type { ElementRule, Fields, ProfileGuide, ProfileRules } from './rules';
 import { guideSchema } from './schema';
 
@@ -52,7 +52,7 @@ const isWhole = ({ only, codes, parts }: ElementRule): boolean =>
 
 /** An object with each field as its rule asks. */
 const writeFields = (rule: ElementRule, said: Fields, path: string): Written<Fields> => {
-  const fields = partsOf(rule).map(([name, part]) => writeField(name, part, { rule, said, path }));
+  const fields = fieldRules(rule).map(([name, part]) => writeField(name, part, { rule, said, path }));
   return {
     json: withoutBlanks(
       Object.fromEntries([said, ...fields.map(({ json }) => json)].flatMap(Object.entries<unknown>)),
@@ -117,7 +117,7 @@ const writeBeside = (name: string, part: ElementRule, owner: Owner): Written<Fie
 };
 
 /** The type a field of a choice has, `DateTime` of `onsetDateTime`, or `undefined` for any other field. */
-const typeOf = (field: string, start: string): string | undefined => {
+const choiceType = (field: string, start: string): string | undefined => {
   const from = start.length + (field.startsWith('_') ? 1 : 0);
   return field.startsWith(start, from - start.length) && /^[A-Z]/v.test(field.slice(from))
     ? field.slice(from)
@@ -126,9 +126,9 @@ const typeOf = (field: string, start: string): string | undefined => {
 /** A choice, whose field has the name of its type: `onsetDateTime` is of `onset[x]`. */
 const writeChoice = (start: string, rule: ElementRule, owner: Owner): Written<Fields> => {
   const { min = 0, max, types } = rule;
-  const said = Object.keys(owner.said).filter((field) => typeOf(field, start) !== undefined);
+  const said = Object.keys(owner.said).filter((field) => choiceType(field, start) !== undefined);
   const isTaken = (field: string): boolean =>
-    max !== 0 && types?.includes(typeOf(field, start) ?? '') !== false;
+    max !== 0 && types?.includes(choiceType(field, start) ?? '') !== false;
   const { json, notes } = leaveOut(
     said.filter((field) => !isTaken(field)),
     rule,
@@ -175,36 +175,36 @@ const writeOne = (rule: ElementRule, said: unknown, path: string): Written => {
 };
 
 /** A value of a list, and the kind it is of. */
-interface Kept extends Written {
+interface WrittenValue extends Written {
   readonly kind: string;
 }
-const countOf = (kept: readonly Kept[], kind: string): number =>
+const countKind = (kept: readonly WrittenValue[], kind: string): number =>
   kept.filter((one) => one.kind === kind && !isBlank(one.json)).length;
 
 /** The values of a list, each as the kind it is of. A kind takes as many as the guide says. */
-const keptOf = (rule: ElementRule, said: readonly unknown[], path: string): Kept[] => {
-  const slices = slicesOf(rule);
-  const kept: Kept[] = [];
+const writeValues = (rule: ElementRule, said: readonly unknown[], path: string): WrittenValue[] => {
+  const slices = sliceRules(rule);
+  const kept: WrittenValue[] = [];
   for (const [index, one] of said.entries()) {
-    const free = slices.filter(([kind, { max = Infinity }]) => countOf(kept, kind) < max);
+    const free = slices.filter(([kind, { max = Infinity }]) => countKind(kept, kind) < max);
     const [kind = '', slice] = sliceFor(free, one) ?? [];
     const place = `${path}/${index}`;
     const isRefused = !slice && slices.length > 0 && rule.closed;
     const written = isRefused
       ? { json: undefined, notes: [leftOut(place)] }
-      : writeOne(slice ?? anyKindOf(rule), one, place);
+      : writeOne(slice ?? withoutSlices(rule), one, place);
     kept.push({ kind, ...written });
   }
   return kept;
 };
 
 /** What a list still lacks: the value that the guide leaves alone for it, or the note that asks for it. */
-const lackedBy = (rule: ElementRule, kept: readonly Kept[], path: string): Written[] => {
+const fillRequired = (rule: ElementRule, kept: readonly WrittenValue[], path: string): Written[] => {
   const orAsk = (only: unknown, kind?: string): Written => ({
     json: only,
     notes: only === undefined ? [missing(path, kind && `must have ${kind}`)] : [],
   });
-  const slices = slicesOf(rule).filter(([kind, { min = 0 }]) => countOf(kept, kind) < min);
+  const slices = sliceRules(rule).filter(([kind, { min = 0 }]) => countKind(kept, kind) < min);
   if (slices.length > 0) {
     return slices.map(([kind, slice]) => orAsk(fixedValue(slice), kind));
   }
@@ -217,9 +217,9 @@ const lackedBy = (rule: ElementRule, kept: readonly Kept[], path: string): Writt
 
 const writeList = (rule: ElementRule, said: readonly unknown[], path: string): Written<unknown[]> => {
   const { max = Infinity } = rule;
-  const kept = keptOf(rule, said, path);
+  const kept = writeValues(rule, said, path);
   const written = kept.map(({ json }) => json).filter((one) => !isBlank(one));
-  const lacked = lackedBy(rule, kept, path);
+  const lacked = fillRequired(rule, kept, path);
   return {
     json: [...written.slice(0, max), ...lacked.flatMap(({ json }) => (json === undefined ? [] : [json]))],
     notes: [
@@ -230,25 +230,25 @@ const writeList = (rule: ElementRule, said: readonly unknown[], path: string): W
 };
 
 /** Says a value in the names of a guide, without the extensions that only its own service knows. */
-export const inWordsOf = (
+export const translateToGuide = (
   { renames = {}, url }: Pick<ProfileRules, 'renames' | 'url'>,
   resource: FhirResource,
   at: string,
 ): Written => {
   const guide = url.slice(0, url.lastIndexOf('/') + 1);
-  const nameOf = (address: string): string => renames[address] ?? address;
+  const guideName = (address: string): string => renames[address] ?? address;
   /** Whether a receiver knows an extension: HL7's, the guide's, and those inside another. */
   const isKnown = (extension: unknown): boolean => {
     const address = isObject(extension) ? extension.url : undefined;
     return (
       typeof address === 'string' &&
-      (!address.includes(':') || [HL7, guide].some((start) => nameOf(address).startsWith(start)))
+      (!address.includes(':') || [HL7, guide].some((start) => guideName(address).startsWith(start)))
     );
   };
   const translate = (said: unknown, path: string, name = ''): Written => {
     if (typeof said !== 'object' || said === null) {
       const isAddress = typeof said === 'string' && (name === 'system' || name === 'url');
-      return { json: isAddress ? nameOf(said) : said, notes: [] };
+      return { json: isAddress ? guideName(said) : said, notes: [] };
     }
     const parts = Object.entries(said).map(([field, held]: [string, unknown]): [string, Written] => {
       const place = `${path}/${field}`;
@@ -282,7 +282,7 @@ export const writeWith = <R extends FhirResource>(
   now?: Temporal.Instant,
 ): Written<R> => {
   const { resourceType, url } = profile;
-  const words = inWordsOf(profile, resource, at);
+  const words = translateToGuide(profile, resource, at);
   const { json, notes } = writeFields(profile, words.json as Fields, at);
   const { id, ...fields } = json;
   return {
@@ -292,7 +292,7 @@ export const writeWith = <R extends FhirResource>(
       ...fields,
       meta: { profile: [url] },
     } as unknown as R,
-    notes: [...words.notes, ...notes, ...issuesOfPeriods(profile, resource, at, now)],
+    notes: [...words.notes, ...notes, ...findResourceDateIssues(profile, resource, at, now)],
   };
 };
 /** The same, with what FHIR itself does not take of it. */
@@ -303,7 +303,7 @@ export const writeChecked = (
   now?: Temporal.Instant,
 ): Written<FhirResource> => {
   const { json, notes } = writeWith(profile, resource, at, now);
-  const issues: GuideNote[] = issuesOfSchema(profile.schema, resource, at);
+  const issues: GuideNote[] = findSchemaIssues(profile.schema, resource, at);
   return { json, notes: [...issues, ...notes] };
 };
 

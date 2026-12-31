@@ -12,7 +12,7 @@ import { HasCodec, Value } from 'typebox/value';
 import { isRecord } from '../internal/checks';
 import { mapOf, schemasIn } from './bundle';
 import { declaresDefault, preparedSchema } from './prepared';
-import { stops, throughWriters } from './writer';
+import { applyWriters, stops } from './writer';
 import type { GuideIssue } from './writer';
 
 export { Value } from 'typebox/value';
@@ -125,7 +125,7 @@ export const inJson = (schema: TSchema, value: unknown): unknown =>
   hasCodec(schema) ? datesAsText(value) : value;
 /** The same of an answer, with each part that a guide writes as the guide asks for it, and what it lacks. */
 export const writtenIn = (schema: TSchema, value: unknown): { json: unknown; issues: GuideIssue[] } => {
-  const { json, notes } = throughWriters(schema, value);
+  const { json, notes } = applyWriters(schema, value);
   return { json: inJson(schema, json), issues: notes.filter(stops) };
 };
 

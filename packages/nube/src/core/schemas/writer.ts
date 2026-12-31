@@ -40,7 +40,7 @@ export const onceEach = (notes: readonly GuideNote[]): GuideNote[] => [
 
 /** Where a schema keeps it. TypeBox copies it with the schema. */
 export const WRITER = '~writer';
-export const writerOf = (schema: object): Writer | undefined =>
+export const getWriter = (schema: object): Writer | undefined =>
   (Object.getOwnPropertyDescriptor(schema, WRITER) as { value: Writer } | undefined)?.value;
 
 const holders = new WeakMap<object, boolean>();
@@ -54,7 +54,7 @@ export const holdsWriter = (schema: TSchema): boolean => {
   holders.set(schema, false);
   const { properties = {}, items } = schema as SchemaKeywords;
   const answer =
-    writerOf(schema) !== undefined ||
+    getWriter(schema) !== undefined ||
     [...Object.values(properties), ...[items ?? []].flat()].some((held) => holdsWriter(held));
   holders.set(schema, answer);
   return answer;
@@ -70,8 +70,8 @@ export const hidesWriter = (schema: SchemaKeywords): boolean => {
 };
 
 /** A copy of a value with each part that is of a guide written, and the notes of all, each with its place. */
-export const throughWriters = (schema: TSchema, held: unknown, at = ''): Written => {
-  const writer = writerOf(schema);
+export const applyWriters = (schema: TSchema, held: unknown, at = ''): Written => {
+  const writer = getWriter(schema);
   if (writer) {
     const { json, notes } = writer.write(held as never);
     return { json, notes: notes.map((note) => ({ ...note, path: `${at}${note.path}` })) };
@@ -84,7 +84,7 @@ export const throughWriters = (schema: TSchema, held: unknown, at = ''): Written
     Array.isArray(held) ? [items ?? []].flat()[0] : properties[name];
   const parts = Object.entries(held as Record<string, unknown>).map(([name, one]) => {
     const own = schemaAt(name);
-    return [name, own ? throughWriters(own, one, `${at}/${name}`) : { json: one, notes: [] }] as const;
+    return [name, own ? applyWriters(own, one, `${at}/${name}`) : { json: one, notes: [] }] as const;
   });
   const fields = parts.map(([name, { json }]) => [name, json] as const);
   return {

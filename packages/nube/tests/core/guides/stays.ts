@@ -57,7 +57,7 @@ const role = (code: string, condition: string, rank: number) => ({
   rank,
 });
 /** A visit to a clinic with beds, of the class that each guide asks for. */
-const stayOf = (code: string, group: string): Encounter => ({
+const createStay = (code: string, group: string): Encounter => ({
   ...consultation,
   class: { system: `${TERMS}/v3-ActCode`, code },
   type: [
@@ -246,13 +246,13 @@ const stay = {
 export const emergency: EmergencyRDA = {
   ...stay,
   title: 'Atención de urgencias',
-  encounter: stayOf('EMER', '05'),
+  encounter: createStay('EMER', '05'),
   triage: [triage],
 };
 export const hospitalization: HospitalizationRDA = {
   ...stay,
   title: 'Hospitalización',
-  encounter: stayOf('IMP', '03'),
+  encounter: createStay('IMP', '03'),
   author: [registered],
   included: [office, practitioner],
 };

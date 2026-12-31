@@ -116,7 +116,7 @@ interface Guide {
   /** Its documents: the name each is exported by, and its Bundle. */
   documents: Record<string, string>;
   /** The title of a document, out of what its guide says of the title in short. */
-  titleOf: (short: string) => string;
+  documentTitle: (short: string) => string;
   /**
    * The file that knows the ids of what the country has in its registries: its resources point to one another
    * by id.
@@ -156,7 +156,7 @@ const GUIDES: Record<string, Guide> = {
       PatientStatementRDA: 'BundlePatientStatementRDA',
     },
     // `RDA Consulta`, or `Fixed Value: '…'`.
-    titleOf: (short) => short.replace(/^Fixed Value: '(?<title>.+)'$/v, '$<title>'),
+    documentTitle: (short) => short.replace(/^Fixed Value: '(?<title>.+)'$/v, '$<title>'),
     registeredIds: './rda-ids',
     // Rule 5.4 of its operations manual, version 1.5: no file of the guide has it.
     emptyText: 'No existen elementos conocidos para esta lista y/o el paciente no declara información',
@@ -176,7 +176,7 @@ const GUIDES: Record<string, Guide> = {
     nameOf: ({ id, name, type }) => `${casedAs(pascal(id.replace('-uv-ips', '')), name, type)}IPS`,
     profiles: () => false,
     documents: { SummaryIPS: 'Bundle-uv-ips' },
-    titleOf: () => 'International Patient Summary',
+    documentTitle: () => 'International Patient Summary',
   },
   'united-states': {
     file: 'united-states.ts',
@@ -187,7 +187,7 @@ const GUIDES: Record<string, Guide> = {
     nameOf: ({ id, name, type }) => `UsCore${casedAs(pascal(id.replace('us-core-', '')), name, type)}`,
     profiles: ({ type }) => type !== 'Extension',
     documents: {},
-    titleOf: (short) => short,
+    documentTitle: (short) => short,
   },
 };
 
@@ -228,7 +228,7 @@ const PERIOD_RULES: Record<string, PeriodRule> = {
   },
 };
 /** What a profile asks of each of its periods. A rule that nobody has read here stops the script. */
-const periodsOf = ({ snapshot }: Definition): Record<string, PeriodRule> =>
+const listPeriodRules = ({ snapshot }: Definition): Record<string, PeriodRule> =>
   Object.fromEntries(
     snapshot.element.flatMap(({ id, type, constraint = [] }) => {
       const own = constraint.filter(
@@ -591,8 +591,8 @@ export const ${list}: CodeList<${type}> = defineCodeList('${list}', '${system.ur
           return [guide.nameOf(definition)];
         }
         const name = HL7_PROFILES[target.split('|')[0] ?? ''] ?? lastOf(target);
-        const isOfFirstPage = id.startsWith('Composition.') && name !== 'Resource';
-        return isOfFirstPage && (name in fhir || name === 'VitalSigns') ? [name] : [];
+        const isInComposition = id.startsWith('Composition.') && name !== 'Resource';
+        return isInComposition && (name in fhir || name === 'VitalSigns') ? [name] : [];
       });
     return [...new Set(named)];
   };
@@ -703,7 +703,7 @@ export const ${name}: ${type} = defineExtension(${name}Rule);`;
       profileNames.add(name);
       schemas.add(type);
       const { parts = {} } = ruleOf(definition);
-      const periods = periodsOf(definition);
+      const periods = listPeriodRules(definition);
       const asked = Object.keys(periods).length > 0 ? `, periods: ${JSON.stringify(periods)}` : '';
       exported.push(
         `/** \`${type}\` as \`${id}\` asks for it: ${url}. */
@@ -738,11 +738,11 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
     return all.join(' | ');
   };
   /** The fields of a document, as an interface: what its first page names, and each of its sections. */
-  const fieldsOfDocument = ({ snapshot }: Definition): string[] => {
+  const documentFields = ({ snapshot }: Definition): string[] => {
     const elementAt = (id: string): Element | undefined =>
       snapshot.element.find((held) => held.id === `Composition.${id}`);
     const isAsked = (id: string): boolean => (elementAt(id)?.min ?? 0) > 0;
-    const listOf = (type: string): string => (type.includes(' | ') ? `(${type})[]` : `${type}[]`);
+    const arrayType = (type: string): string => (type.includes(' | ') ? `(${type})[]` : `${type}[]`);
     /** A field with what an editor says of it. */
     const said = (words: string, field: string): string => `/** ${words} */\n${field}`;
     const only = fixedOf(elementAt('status') ?? ({} as Element));
@@ -769,7 +769,7 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
       ...(typeof only === 'string' ? [said('The one that the guide takes.', `status: '${only}';`)] : []),
       ...refused.map((id) => said('The guide has no place for it.', `${id}?: never;`)),
       ...(isAsked('encounter') ? [said('The visit it tells of.', 'encounter: Encounter;')] : []),
-      said('Who wrote it.', `author: ${listOf(author)};`),
+      said('Who wrote it.', `author: ${arrayType(author)};`),
       ...(isAsked('custodian') ? [said('The clinic that keeps it.', 'custodian: Organization;')] : []),
       ...(isAsked('event')
         ? [said('The care it tells of, and when it was.', 'event: CompositionEvent[];')]
@@ -792,7 +792,7 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
             new RegExp(`^Composition\\.${name}\\.entry:\\w+$`, 'v').test(held.id),
         );
         const sliced = entries.filter((held) => held.id !== entry?.id);
-        const type = listOf(pointedTypes(sliced.length > 0 ? sliced : entries));
+        const type = arrayType(pointedTypes(sliced.length > 0 ? sliced : entries));
         // When the guide fixes the reason, an empty list says it.
         const fixedReason = fixedOf(elementAt(`${name}.emptyReason.coding.code`) ?? ({} as Element));
         const takesReason =
@@ -847,9 +847,9 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
     exported.push(
       `/** What the document \`${id}\` is written of: ${url}. */
 export interface ${name} extends DocumentParts {
-${fieldsOfDocument(first).join('\n')}
+${documentFields(first).join('\n')}
 }
-export const ${name}: DocumentSchema<${name}> = defineDocument({ name: '${name}', url: '${url}', title: ${JSON.stringify(guide.titleOf(short))}, composition: ${composition}, profiles: [${[...new Set(profiles)].join(', ')}], required: ${JSON.stringify(required)}${isClosed ? ', closed: true' : ''}${guide.registeredIds ? ', registeredId' : ''}${system ? `, identifierSystem: ${JSON.stringify(system)}` : ''}${guide.emptyText ? `, emptyText: ${JSON.stringify(guide.emptyText)}` : ''} });`,
+export const ${name}: DocumentSchema<${name}> = defineDocument({ name: '${name}', url: '${url}', title: ${JSON.stringify(guide.documentTitle(short))}, composition: ${composition}, profiles: [${[...new Set(profiles)].join(', ')}], required: ${JSON.stringify(required)}${isClosed ? ', closed: true' : ''}${guide.registeredIds ? ', registeredId' : ''}${system ? `, identifierSystem: ${JSON.stringify(system)}` : ''}${guide.emptyText ? `, emptyText: ${JSON.stringify(guide.emptyText)}` : ''} });`,
     );
   };
 

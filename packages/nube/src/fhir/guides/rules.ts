@@ -133,15 +133,15 @@ const oncePerRule = <Made>(make: (rule: ElementRule) => Made): ((rule: ElementRu
 const wholeRules = (rules: ElementRule['parts'] = {}): readonly Named[] =>
   Object.entries(rules).map(([name, rule]) => [name, wholeRule(rule)]);
 /** The fields a rule asks for. */
-export const partsOf = oncePerRule(({ parts }) => wholeRules(parts));
+export const fieldRules = oncePerRule(({ parts }) => wholeRules(parts));
 /** The kinds of value a list has. */
-export const slicesOf = oncePerRule(({ slices }) => wholeRules(slices));
+export const sliceRules = oncePerRule(({ slices }) => wholeRules(slices));
 /** What a list asks of a value of any kind. */
-export const anyKindOf = oncePerRule(({ slices: _, ...rule }) => rule);
+export const withoutSlices = oncePerRule(({ slices: _, ...rule }) => rule);
 /** The same rule, of what must be there. */
 export const requiredRule = oncePerRule((rule) => ({ ...rule, min: 1 }));
 /** The kinds a value of a list may be of: the list's own rule when it names none. */
-export const kindsOf = (rule: ElementRule): ElementRule[] => {
-  const slices = slicesOf(rule).map(([, slice]) => slice);
+export const listKinds = (rule: ElementRule): ElementRule[] => {
+  const slices = sliceRules(rule).map(([, slice]) => slice);
   return slices.length > 0 ? slices : [rule];
 };

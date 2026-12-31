@@ -165,14 +165,14 @@ export const schemaPlaces = (listing: unknown, root: string): SchemaPlace[] => {
 /** The fewest fields with which an object that two places say needs a name. A smaller one says itself. */
 const NAMED_FROM = 4;
 /** What a schema admits, as text: two that differ only in their words have the same one. */
-const shapeOf = (value: unknown): unknown => {
+const withoutAnnotations = (value: unknown): unknown => {
   if (Array.isArray(value)) {
-    return value.map(shapeOf);
+    return value.map(withoutAnnotations);
   }
   return isRecord(value)
     ? Object.fromEntries(
         Object.entries(value).flatMap(([key, held]) =>
-          ANNOTATIONS.has(key) && typeof held !== 'object' ? [] : [[key, shapeOf(held)]],
+          ANNOTATIONS.has(key) && typeof held !== 'object' ? [] : [[key, withoutAnnotations(held)]],
         ),
       )
     : value;
@@ -191,7 +191,7 @@ export const repeatedObjects = (schemas: readonly SchemaAt[]): string[][] => {
     if (typeof node.$id === 'string') {
       named.add(node.$id);
     } else if (Object.keys(isRecord(node.properties) ? node.properties : {}).length >= NAMED_FROM) {
-      const shape = canonical(shapeOf(node));
+      const shape = canonical(withoutAnnotations(node));
       const known = places.getOrInsert(shape, []);
       known.push(path);
       // What is inside one that repeats, repeats with it.

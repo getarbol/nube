@@ -131,7 +131,7 @@ at `/encounter/period/start` or `/end`. Nube counts from the `timestamp` of the 
 as `timestamp`: it reads the same years later. To know if an old one can still be sent, ask with today's: `guideIssues(AmbulatoryRDA, { ...visit, timestamp:
 Temporal.Now.instant() })`.
 
-What the guide has no place for, such as a phone, stays with you and stops nothing. `leftOutOf(AmbulatoryRDA, visit)` says what it is: `['/patient/telecom']`.
+What the guide has no place for, such as a phone, stays with you and stops nothing. `guideOmissions(AmbulatoryRDA, visit)` says what it is: `['/patient/telecom']`.
 
 ## Where it goes
 

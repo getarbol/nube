@@ -16,7 +16,7 @@ export type GuideExtension<Value> = (value: Value) => Extension;
 export type CodeExtension = (code: string, display?: string) => Extension;
 
 /** A code with the system and the name that the guide gives it. */
-const codingOf = (rule: ElementRule | undefined, said: unknown, display?: string): Coding => {
+const completeCoding = (rule: ElementRule | undefined, said: unknown, display?: string): Coding => {
   const { code, ...own } = typeof said === 'string' ? { code: said, display } : (said as Coding);
   const name = rule?.codes?.find(([known]) => known === code)?.[1] ?? own.display;
   const system = (rule?.parts?.system?.only as string | undefined) ?? (own as Coding).system;
@@ -36,9 +36,12 @@ const writeExtension = (rule: ElementRule, said: unknown, display?: string): Ext
   const held = parts[field];
   if (field === 'valueCodeableConcept') {
     const rules = { ...held?.parts?.coding, ...(held?.codes && { codes: held.codes }) };
-    return { url: url as string, valueCodeableConcept: { coding: [codingOf(rules, said, display)] } };
+    return { url: url as string, valueCodeableConcept: { coding: [completeCoding(rules, said, display)] } };
   }
-  return { url: url as string, [field]: field === 'valueCoding' ? codingOf(held, said, display) : said };
+  return {
+    url: url as string,
+    [field]: field === 'valueCoding' ? completeCoding(held, said, display) : said,
+  };
 };
 
 /**

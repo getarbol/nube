@@ -26,6 +26,11 @@ Name a helper by what it returns or decides, so a reader never opens it to find 
 | Calls a provider                  | `requestProviderReport(env, id)`      | `callApi`, `doRequest`, `readReport`   |
 | Checks a wire format              | `parseProviderReport(body)`           | `processReport`, `handleReport`        |
 | Projects public fields            | `presentNote(row)`                    | `formatNote`, `mapNote`, `toDto`       |
+| Makes a value out of others       | `createVisit(patient)`                | `visitOf`, `visitFrom`, `newOne`       |
+
+Do not end a helper in `Of`: `idOf` and `textOf` say neither what they do nor what they answer. Look first for whether it is
+needed, as a field, a template or the library's own call may say it: `campaign.agent`, and not `idOf(campaign.agent)`. The names
+that Nube already publishes so, such as `listOf`, stay.
 
 `bun lint` refuses a declared name made only of such words (`nube/no-generic-name`).
 Never use a verb that fits every function: `get`, `set`, `read`, `load`, `fetch`, `check`, `handle`,

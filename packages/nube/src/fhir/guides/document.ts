@@ -16,16 +16,16 @@ import type { TSchema, Type } from 'typebox';
 import type { GuideIssue, GuideNote, Written } from '../../core/schemas/writer';
 import type { FhirSchema } from '../fhir-object';
 import { Bundle } from '../r4/bundle';
-import { bestOf } from './agreement';
-import { momentOf } from './dates';
-import { issuesOfSchema, leftOut, missing, refused } from './issues';
-import { addressOf, idsIn, plainId, referencesIn, withLinks, withPlainIds } from './page';
+import { findClosest } from './agreement';
+import { parseTimestampOrNow } from './dates';
+import { findSchemaIssues, leftOut, missing, refused } from './issues';
+import { assignIds, plainId, referencesIn, relativeUrl, withLinks, withPlainIds } from './page';
 import type { Page } from './page';
-import { inWordsOf, writeChecked, writeWith } from './profile';
-import { partsOf, slicesOf } from './rules';
+import { translateToGuide, writeChecked, writeWith } from './profile';
+import { fieldRules, sliceRules } from './rules';
 import type { DocumentRules, ElementRule, ProfileGuide } from './rules';
-import { guideSchema, rulesOf } from './schema';
-import { askOf, sectionsOf, sectionWith } from './section';
+import { getProfileRules, guideSchema } from './schema';
+import { emptySectionMessage, listSections, writeSection } from './section';
 import type { Section } from './section';
 
 /**
@@ -83,7 +83,7 @@ const FIELDS = [
   'included',
 ];
 
-type Said = DocumentParts & { readonly url?: string } & Readonly<Record<string, unknown>>;
+type Visit = DocumentParts & { readonly url?: string } & Readonly<Record<string, unknown>>;
 
 /** The rules of a document as writing one needs them, which are read once. */
 interface Plan extends DocumentRules {
@@ -91,7 +91,7 @@ interface Plan extends DocumentRules {
   readonly page: ProfileGuide;
   readonly sections: readonly Section[];
   /** The rules of each resource. */
-  readonly ways: readonly ProfileGuide[];
+  readonly profileRules: readonly ProfileGuide[];
   /** The types of the resources that go as FHIR has them. */
   readonly plain: ReadonlySet<string>;
   /** The names of the profiles that each field takes. */
@@ -102,17 +102,17 @@ interface Plan extends DocumentRules {
 /** The references that a rule writes itself. */
 const fixedReferences = (rule: ElementRule): string[] => [
   ...referencesIn(rule.only),
-  ...[...partsOf(rule), ...slicesOf(rule)].flatMap(([name, part]) =>
+  ...[...fieldRules(rule), ...sliceRules(rule)].flatMap(([name, part]) =>
     name === 'reference' && typeof part.only === 'string' ? [part.only] : fixedReferences(part),
   ),
 ];
-const planOf = (rules: DocumentRules): Plan => {
-  const page = rulesOf(rules.composition);
+const planDocument = (rules: DocumentRules): Plan => {
+  const page = getProfileRules(rules.composition);
   if (!page) {
     throw new TypeError(`${rules.name} needs the profile of its Composition.`);
   }
-  const sections = sectionsOf(page);
-  const ways = rules.profiles.flatMap((profile) => rulesOf(profile) ?? []);
+  const sections = listSections(page);
+  const profileRules = rules.profiles.flatMap((profile) => getProfileRules(profile) ?? []);
   const named = Object.entries(NAMED).map(
     ([field, name]) => [field, page.parts[name]?.targets ?? []] as const,
   );
@@ -120,34 +120,36 @@ const planOf = (rules: DocumentRules): Plan => {
     ...rules,
     page,
     sections,
-    ways,
+    profileRules,
     plain: new Set(
-      rules.profiles.flatMap((held) => (rulesOf(held) ? [] : [(held as { $id?: string }).$id ?? ''])),
+      rules.profiles.flatMap((held) => (getProfileRules(held) ? [] : [(held as { $id?: string }).$id ?? ''])),
     ),
     takes: Object.fromEntries([...named, ...sections.map(({ field, takes }) => [field, takes] as const)]),
-    known: new Set(ways.flatMap(fixedReferences)),
+    known: new Set(profileRules.flatMap(fixedReferences)),
   };
 };
 
 /** A resource where a visit has it, with the profiles that its place takes, or any. */
-interface Given extends Pick<Page, 'at' | 'resource'> {
+interface VisitResource extends Pick<Page, 'at' | 'resource'> {
   readonly takes?: readonly string[] | undefined;
 }
-const givenIn = (at: string, held: unknown, takes?: readonly string[]): Given[] => {
+const listResourcesAt = (at: string, held: unknown, takes?: readonly string[]): VisitResource[] => {
   if (Array.isArray(held)) {
-    return held.flatMap((one, index) => givenIn(`${at}/${index}`, one, takes));
+    return held.flatMap((one, index) => listResourcesAt(`${at}/${index}`, one, takes));
   }
   return typeof held === 'object' && held !== null ? [{ at, resource: held as FhirResource, takes }] : [];
 };
 /** Every resource of a visit, in the order of the document. One may be in several places. */
-const givenOf = ({ page, sections, takes }: Plan, said: Said): Given[] => {
+const listResources = ({ page, sections, takes }: Plan, visit: Visit): VisitResource[] => {
   const party = page.parts.attester?.parts?.party?.targets;
-  const inField = (field: string) => givenIn(`/${field}`, said[field], takes[field]);
+  const inField = (field: string) => listResourcesAt(`/${field}`, visit[field], takes[field]);
   return [
     ...Object.keys(NAMED).flatMap(inField),
-    ...(said.attester ?? []).flatMap((one, index) => givenIn(`/attester/${index}/party`, one.party, party)),
+    ...(visit.attester ?? []).flatMap((one, index) =>
+      listResourcesAt(`/attester/${index}/party`, one.party, party),
+    ),
     ...sections.flatMap(({ field }) => inField(field)),
-    ...givenIn('/included', said.included),
+    ...listResourcesAt('/included', visit.included),
   ];
 };
 
@@ -155,55 +157,55 @@ const givenOf = ({ page, sections, takes }: Plan, said: Said): Given[] => {
  * The rules by which a guide may write a resource: those it names in `meta.profile`, or those it says most
  * of. The name of its type, when the guide takes it as FHIR has it.
  */
-const waysFor = (
-  { ways, plain, closed }: Plan,
-  { resource, takes }: Given,
+const chooseProfiles = (
+  { profileRules, plain, closed }: Plan,
+  { resource, takes }: VisitResource,
 ): readonly (ProfileGuide | string)[] => {
   const { resourceType, meta } = resource;
-  const candidates = ways.filter(
-    (way) => way.resourceType === resourceType && takes?.includes(way.name) !== false,
+  const candidates = profileRules.filter(
+    (profile) => profile.resourceType === resourceType && takes?.includes(profile.name) !== false,
   );
-  const said = meta?.profile?.map((address) => address.split('|')[0]);
-  const named = candidates.find(({ url }) => said?.includes(url));
+  const declared = meta?.profile?.map((address) => address.split('|')[0]);
+  const named = candidates.find(({ url }) => declared?.includes(url));
   if (named || candidates.length === 1) {
     return named ? [named] : candidates;
   }
-  const { best, most } = bestOf(candidates, resource);
+  const { best, most } = findClosest(candidates, resource);
   const goesPlain =
     takes?.includes(resourceType) ?? (plain.has(resourceType) || (candidates.length === 0 && !closed));
   return goesPlain && most <= 0 ? [resourceType] : best;
 };
 
 /** A resource as the guide writes it, or none when its place does not take it. */
-interface Placed {
+interface WrittenResource {
   readonly page?: Page;
   readonly notes: readonly GuideNote[];
 }
-const placedOf = (plan: Plan, given: Given, now: Temporal.Instant): Placed => {
+const writeResource = (plan: Plan, given: VisitResource, now: Temporal.Instant): WrittenResource => {
   const { at, resource, takes = [] } = given;
-  const [way, ...others] = waysFor(plan, given);
-  if (way === undefined) {
+  const [profile, ...others] = chooseProfiles(plan, given);
+  if (profile === undefined) {
     return { notes: [refused(at, `must be ${takes.join(' or ')}`)] };
   }
   if (others.length > 0) {
-    // The guide writes it in several ways, and nothing in it says which.
-    const urls = [way, ...others].map((held) => (typeof held === 'string' ? held : held.url));
+    // The guide writes it by several profiles, and nothing in it says which.
+    const urls = [profile, ...others].map((held) => (typeof held === 'string' ? held : held.url));
     return { notes: [missing(`${at}/meta/profile`, `must say which it is: ${urls.join(' or ')}`)] };
   }
-  const isPlain = typeof way === 'string';
-  const { json, notes } = isPlain ? inWordsOf(plan.page, resource, at) : writeChecked(way, resource, at, now);
-  return { page: { at, profile: isPlain ? way : way.name, resource: json as FhirResource }, notes };
+  const isPlain = typeof profile === 'string';
+  const { json, notes } = isPlain
+    ? translateToGuide(plan.page, resource, at)
+    : writeChecked(profile, resource, at, now);
+  return { page: { at, profile: isPlain ? profile : profile.name, resource: json as FhirResource }, notes };
 };
 
-const linkTo = (resource: FhirResource): Reference => ({ reference: addressOf(resource) });
-const textOf = (date: Temporal.Instant | string | undefined): string | undefined =>
-  date === undefined ? undefined : String(date);
+const linkTo = (resource: FhirResource): Reference => ({ reference: relativeUrl(resource) });
 
 /** The first page of a document: who and when, and what each section has. */
-const firstPageOf = ({ title: own, sections, emptyText }: Plan, said: Said): FhirResource => {
-  const { id, status, title = own, date, confidentiality, event, relatesTo, attester } = said;
+const buildComposition = ({ title: own, sections, emptyText }: Plan, visit: Visit): FhirResource => {
+  const { id, status, title = own, date, confidentiality, event, relatesTo, attester } = visit;
   const named = Object.entries(NAMED).map(([field, name]) => {
-    const held = said[field] as FhirResource | FhirResource[] | undefined;
+    const held = visit[field] as FhirResource | FhirResource[] | undefined;
     return [name, Array.isArray(held) ? held.map(linkTo) : held && linkTo(held)] as const;
   });
   return {
@@ -211,21 +213,21 @@ const firstPageOf = ({ title: own, sections, emptyText }: Plan, said: Said): Fhi
     id,
     status,
     title,
-    date: textOf(date),
+    date: date && String(date),
     confidentiality,
     event,
     relatesTo,
     ...Object.fromEntries(named),
     attester: attester?.map(({ party, ...one }) => ({ ...one, ...(party && { party: linkTo(party) }) })),
-    section: sections.flatMap((section) => sectionWith(section, said[section.field], emptyText)),
+    section: sections.flatMap((section) => writeSection(section, visit[section.field], emptyText)),
   } as unknown as FhirResource;
 };
 
 const IN_SECTION = /^\/section(?:\/(?<index>\d+)(?:\/entry\/(?<entry>\d+))?|$)/v;
 /** A note of the first page, by the field of the visit it is of. */
-const noteOfFirst = ({ sections }: Plan, said: Said, note: GuideNote): GuideNote => {
+const relocateNote = ({ sections }: Plan, visit: Visit, note: GuideNote): GuideNote => {
   const { index, entry } = IN_SECTION.exec(note.path)?.groups ?? {};
-  const written = sections.filter((section) => sectionWith(section, said[section.field]).length > 0);
+  const written = sections.filter((section) => writeSection(section, visit[section.field]).length > 0);
   const section =
     index === undefined
       ? sections.find(({ name }) => note.message === `must have ${name}`)
@@ -235,7 +237,7 @@ const noteOfFirst = ({ sections }: Plan, said: Said, note: GuideNote): GuideNote
   }
   const at = `/${section.field}`;
   return note.code === 'MISSING'
-    ? missing(at, askOf(section))
+    ? missing(at, emptySectionMessage(section))
     : refused(entry === undefined ? at : `${at}/${entry}`);
 };
 
@@ -256,31 +258,38 @@ const reachedFrom = (
 };
 
 /** The resources of a document that have no id, and those that its registry has under the id of another. */
-const issuesOfIds = (held: readonly Page[], ids: ReadonlyMap<string, string> = new Map()) => {
-  const idOf = ({ resource }: Page) => ids.get(addressOf(resource)) ?? addressOf(resource);
-  const twice = held.filter((one, index) => held.findIndex((other) => idOf(other) === idOf(one)) < index);
+const findIdIssues = (held: readonly Page[], ids: ReadonlyMap<string, string> = new Map()) => {
+  const finalId = ({ resource }: Page) => ids.get(relativeUrl(resource)) ?? relativeUrl(resource);
+  const twice = held.filter(
+    (one, index) => held.findIndex((other) => finalId(other) === finalId(one)) < index,
+  );
   return [
     ...held.filter(({ resource }) => resource.id === undefined).map(({ at }) => missing(`${at}/id`)),
     ...twice.map(({ at }) => refused(`${at}/identifier`, 'must be of one resource alone')),
   ];
 };
 /** What the resources of a document point to, and it does not have. */
-const issuesOfLinks = (plan: Plan, said: Said, given: readonly Given[], held: readonly Page[]) => {
+const findBrokenLinks = (
+  plan: Plan,
+  visit: Visit,
+  given: readonly VisitResource[],
+  held: readonly Page[],
+) => {
   if (!plan.registeredId) {
     return [];
   }
   // What clarifies the document points to its first page.
-  const own = [`Composition/${said.id}`, ...given.map(({ resource }) => addressOf(resource))];
-  const asked = referencesIn([held.map(({ resource }) => resource), said.event]);
+  const own = [`Composition/${visit.id}`, ...given.map(({ resource }) => relativeUrl(resource))];
+  const asked = referencesIn([held.map(({ resource }) => resource), visit.event]);
   const lost = new Set(asked.filter((address) => /^[A-Z][A-Za-z]+\/./v.test(address)))
     .difference(new Set(own))
     .difference(plan.known);
   return [...lost].map((address) => missing('/included', `must have ${address}`));
 };
 /** What a guide always has, and nothing of the visit is. An empty field is told where it is, and not here. */
-const issuesOfRequired = (
+const findMissingResources = (
   { required, takes }: Plan,
-  said: Said,
+  visit: Visit,
   held: readonly Page[],
 ): readonly GuideIssue[] =>
   required
@@ -288,58 +297,63 @@ const issuesOfRequired = (
     .filter(
       (name) =>
         !Object.entries(takes).some(
-          ([field, taken]) => taken.includes(name) && givenIn(field, said[field]).length === 0,
+          ([field, taken]) => taken.includes(name) && listResourcesAt(field, visit[field]).length === 0,
         ),
     )
     .map((name) => missing('/included', `must have a ${name}`));
 
 /** A visit as the document that a guide asks for. */
-const writeDocument = (plan: Plan, visit: Said): Written => {
+const writeDocument = (plan: Plan, original: Visit): Written => {
   const { page, takes, registeredId, identifierSystem: system } = plan;
   // The ids of these are read inside the document alone, so nobody looks for one by what it was.
-  const said = registeredId ? { ...(withPlainIds(visit) as Said), id: plainId(visit.id ?? '') } : visit;
-  const { id, url, language, timestamp = Temporal.Now.instant() } = said;
-  const now = momentOf(timestamp);
-  const given = givenOf(plan, said);
-  const placed = given.map((one) => ({ address: addressOf(one.resource), ...placedOf(plan, one, now) }));
+  const visit = registeredId
+    ? { ...(withPlainIds(original) as Visit), id: plainId(original.id ?? '') }
+    : original;
+  const { id, url, language, timestamp = Temporal.Now.instant() } = visit;
+  const now = parseTimestampOrNow(timestamp);
+  const given = listResources(plan, visit);
+  const written = given.map((one) => ({
+    address: relativeUrl(one.resource),
+    ...writeResource(plan, one, now),
+  }));
   // What is in several places goes once, as the first of them asks for it.
-  const once = placed.filter(
+  const once = written.filter(
     ({ address, page: one }, index) =>
-      !one || placed.findIndex((other) => other.address === address) === index,
+      !one || written.findIndex((other) => other.address === address) === index,
   );
   const pages = new Map(once.flatMap(({ address, page: one }) => (one ? [[address, one] as const] : [])));
-  const first = writeWith(page, firstPageOf(plan, said), '', now);
+  const first = writeWith(page, buildComposition(plan, visit), '', now);
   const reached = reachedFrom(referencesIn(first.json), pages);
   const held = [...pages].flatMap(([address, one]) => (reached.has(address) ? [one] : []));
   const unread = [...pages].flatMap(([address, { at }]) => (reached.has(address) ? [] : [at]));
   const own = new Set([...FIELDS, ...Object.keys(takes), ...(registeredId ? [] : ['url'])]);
-  const others = Object.keys(said).filter((name) => !own.has(name));
+  const others = Object.keys(visit).filter((name) => !own.has(name));
 
   const resources = [first.json, ...held.map(({ resource }) => resource)];
-  const ids = registeredId && idsIn(resources, registeredId);
+  const ids = registeredId && assignIds(resources, registeredId);
   const links = new Map([...(ids ?? [])].map(([address, one]) => [address, `#${one}`]));
   return {
     json: {
       resourceType: 'Bundle',
       id,
       ...(language && { language }),
-      identifier: { system: system ?? 'urn:ietf:rfc:3986', value: system ? visit.id : `urn:uuid:${id}` },
+      identifier: { system: system ?? 'urn:ietf:rfc:3986', value: system ? original.id : `urn:uuid:${id}` },
       type: 'document',
-      timestamp: textOf(timestamp),
+      timestamp: String(timestamp),
       entry: resources.map((resource) =>
         ids
-          ? { resource: { ...withLinks(resource, links), id: ids.get(addressOf(resource)) } }
-          : { fullUrl: `${url}/${addressOf(resource)}`, resource },
+          ? { resource: { ...withLinks(resource, links), id: ids.get(relativeUrl(resource)) } }
+          : { fullUrl: `${url}/${relativeUrl(resource)}`, resource },
       ),
     },
     notes: [
       ...(ids || url !== undefined ? [] : [missing('/url')]),
-      ...first.notes.map((note) => noteOfFirst(plan, said, note)),
-      ...issuesOfSchema(page.schema, first.json).filter(({ path }) => !path.startsWith('/section')),
+      ...first.notes.map((note) => relocateNote(plan, visit, note)),
+      ...findSchemaIssues(page.schema, first.json).filter(({ path }) => !path.startsWith('/section')),
       ...once.flatMap(({ notes }) => notes),
-      ...issuesOfIds(held, ids),
-      ...issuesOfLinks(plan, said, given, held),
-      ...issuesOfRequired(plan, said, held),
+      ...findIdIssues(held, ids),
+      ...findBrokenLinks(plan, visit, given, held),
+      ...findMissingResources(plan, visit, held),
       ...[...others.map((name) => `/${name}`), ...unread].map(leftOut),
     ],
   };
@@ -356,8 +370,8 @@ export const defineDocument = <Parts extends DocumentParts>(
   rules: DocumentRules,
 ): DocumentSchema<Parts> => {
   let plan: Plan | undefined;
-  return guideSchema(Bundle as TSchema, rules, (said: Said) => {
-    plan ??= planOf(rules);
-    return writeDocument(plan, said);
+  return guideSchema(Bundle as TSchema, rules, (visit: Visit) => {
+    plan ??= planDocument(rules);
+    return writeDocument(plan, visit);
   }) as unknown as DocumentSchema<Parts>;
 };

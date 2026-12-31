@@ -172,12 +172,12 @@ const luis: Patient = {
 };
 
 /** A visit to Laura for an upset stomach, on the first of December. `number` ends the id of each record. */
-const visitOf = (patient: Patient, number: 1 | 2) => {
-  const idOf = (type: string): string => `${type}-01jgfjjz00e00800000000000${number}`;
+const createVisit = (patient: Patient, number: 1 | 2) => {
+  const suffix = `01jgfjjz00e00800000000000${number}`;
   const subject = linkTo(patient);
   const gastroenteritis: Condition = {
     resourceType: 'Condition',
-    id: idOf('condition'),
+    id: `condition-${suffix}`,
     clinicalStatus: { coding: [{ system: `${HL7}/condition-clinical`, code: 'active' }] },
     verificationStatus: { coding: [{ system: `${HL7}/condition-ver-status`, code: 'confirmed' }] },
     code: {
@@ -188,7 +188,7 @@ const visitOf = (patient: Patient, number: 1 | 2) => {
   };
   const encounter: Encounter = {
     resourceType: 'Encounter',
-    id: idOf('encounter'),
+    id: `encounter-${suffix}`,
     status: 'finished',
     class: { system: `${HL7}/v3-ActCode`, code: 'AMB' },
     type: [{ coding: [ColombianTechModality.coding('01')] }, { coding: [EntornoAtencion.coding('05')] }],
@@ -215,7 +215,7 @@ const visitOf = (patient: Patient, number: 1 | 2) => {
   };
   const penicillin: AllergyIntolerance = {
     resourceType: 'AllergyIntolerance',
-    id: idOf('allergy-intolerance'),
+    id: `allergy-intolerance-${suffix}`,
     clinicalStatus: { coding: [{ system: `${HL7}/allergyintolerance-clinical`, code: 'active' }] },
     verificationStatus: {
       coding: [{ system: `${HL7}/allergyintolerance-verification`, code: 'confirmed' }],
@@ -225,7 +225,7 @@ const visitOf = (patient: Patient, number: 1 | 2) => {
   };
   const dischargeSummary: DocumentReference = {
     resourceType: 'DocumentReference',
-    id: idOf('document-reference'),
+    id: `document-reference-${suffix}`,
     masterIdentifier: { system: `${MINISTRY}/NamingSystem/EPI`, value: `EPI-${number}` },
     status: 'current',
     subject,
@@ -237,7 +237,7 @@ const visitOf = (patient: Patient, number: 1 | 2) => {
   };
   return {
     organizationId: 'org_example',
-    documentId: idOf('composition'),
+    documentId: `composition-${suffix}`,
     signedAt: '2026-12-01T10:30:00-05:00',
     sentAt: '2026-12-01T10:31:00-05:00',
     patient,
@@ -252,4 +252,4 @@ const visitOf = (patient: Patient, number: 1 | 2) => {
   };
 };
 
-export const inventedVisits = [visitOf(ana, 1), visitOf(luis, 2)];
+export const inventedVisits = [createVisit(ana, 1), createVisit(luis, 2)];

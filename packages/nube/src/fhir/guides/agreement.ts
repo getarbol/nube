@@ -1,5 +1,5 @@
 /** How well what was said agrees with what a guide asks for: which of its rules a value is of. */
-import { isObject, kindsOf, partsOf, WORDING } from './rules';
+import { fieldRules, isObject, listKinds, WORDING } from './rules';
 import type { Codes, ElementRule, Fields, Named } from './rules';
 
 /** Whether a value has all that a guide fixes for it, but for how it words it. */
@@ -31,7 +31,9 @@ export const agreement = (rule: ElementRule, said: unknown): number => {
   if ((only !== undefined && !holds(said, only)) || (codes && !hasCode(codes, said))) {
     return DISAGREES;
   }
-  const fields = isObject(said) ? partsOf(rule).map(([name, part]) => fieldAgreement(name, part, said)) : [];
+  const fields = isObject(said)
+    ? fieldRules(rule).map(([name, part]) => fieldAgreement(name, part, said))
+    : [];
   const agreed = [only === undefined ? 0 : 1, codes ? 1 : 0, ...fields];
   return fields.includes(DISAGREES) ? DISAGREES : agreed.reduce((sum, one) => sum + one, 0);
 };
@@ -50,13 +52,13 @@ const fieldAgreement = (name: string, part: ElementRule, said: Fields): number =
 };
 /** The same of a list, which agrees when one of its values does. */
 const listAgreement = (rule: ElementRule, said: unknown): number => {
-  const kinds = kindsOf(rule);
+  const kinds = listKinds(rule);
   const agreed = [said].flat().map((one) => Math.max(...kinds.map((kind) => agreement(kind, one))));
   const takesOthers = agreed.length === 0 || (rule.slices !== undefined && !rule.closed);
   return Math.max(...agreed, takesOthers ? 0 : DISAGREES);
 };
 /** The kinds a value says most of, none that it contradicts, and how much it says. */
-export const bestOf = <Kind extends ElementRule>(
+export const findClosest = <Kind extends ElementRule>(
   kinds: readonly Kind[],
   said: unknown,
 ): { readonly best: readonly Kind[]; readonly most: number } => {
@@ -66,7 +68,7 @@ export const bestOf = <Kind extends ElementRule>(
 };
 /** The kind of a list that a value is of. */
 export const sliceFor = (slices: readonly Named[], said: unknown): Named | undefined => {
-  const [slice] = bestOf(
+  const [slice] = findClosest(
     slices.map(([, rule]) => rule),
     said,
   ).best;

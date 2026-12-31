@@ -88,7 +88,7 @@ export default class HealthRecords extends DurableObject<Env> {
   }
 
   /** How many units of a feature were used. */
-  usageOf(feature: string): number {
+  totalUsage(feature: string): number {
     return this.ctx.storage.sql
       .exec<{ units: number }>(
         'SELECT coalesce(sum(value), 0) AS units FROM usage WHERE feature = ?',

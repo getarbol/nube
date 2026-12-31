@@ -138,7 +138,7 @@ export const defineApp =
   };
 
 /** The first places that say the same object, for whoever has to name it. */
-const placesOf = (places: readonly string[]): string =>
+const summarizePlaces = (places: readonly string[]): string =>
   `${places.slice(0, 3).join(', ')}${places.length > 3 ? ` and ${places.length - 3} more` : ''}`;
 
 /** Every rule, in a fixed order, so an application that breaks several always meets the same refusal first. */
@@ -191,7 +191,7 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
     repeated.length > 0,
     [
       "Each of these objects is written in several places and has no name, so the OpenAPI document says it whole in each one. Declare it once, with its name: Type.Object({ … }, { $id: 'Patient' }).",
-      ...repeated.map(placesOf),
+      ...repeated.map(summarizePlaces),
     ].join('\n- '),
   );
   checkGuidance(mcp, claimed.tools);

@@ -23,13 +23,13 @@ const isInOrder = (first: string, second: string): boolean => {
 };
 
 /** The moment that a document says it was put together, or now when it says none that FHIR takes. */
-export const momentOf = (timestamp: unknown): Temporal.Instant => {
+export const parseTimestampOrNow = (timestamp: unknown): Temporal.Instant => {
   const said = String(timestamp);
   return admitsValue(instant, said) ? Temporal.Instant.from(said) : Temporal.Now.instant();
 };
 
 /** What a guide does not take of one date, as of a moment if there is one. */
-const issuesOfDate = (
+const findDateIssues = (
   { days, past, years, timeZone = 'UTC' }: PeriodRule,
   date: string,
   path: string,
@@ -51,7 +51,7 @@ const issuesOfDate = (
   ];
 };
 
-const issuesOfPeriod = (
+const findPeriodIssues = (
   rule: PeriodRule,
   period: unknown,
   path: string,
@@ -66,7 +66,7 @@ const issuesOfPeriod = (
   const isBackwards =
     rule.past && first && last && last.date.length >= DAY && !isInOrder(first.date, last.date);
   return [
-    ...dates.flatMap(({ at, date }) => issuesOfDate(rule, date, at, now)),
+    ...dates.flatMap(({ at, date }) => findDateIssues(rule, date, at, now)),
     ...(isBackwards
       ? [refused(last.at, 'must not be before the start, and have its hour if that does')]
       : []),
@@ -86,7 +86,7 @@ const valuesAt = (said: unknown, fields: readonly string[], path: string): [stri
 };
 
 /** What a guide does not take of the periods of a resource, as of a moment if there is one. */
-export const issuesOfPeriods = (
+export const findResourceDateIssues = (
   { periods = {} }: ProfileRules,
   resource: unknown,
   at: string,
@@ -94,6 +94,6 @@ export const issuesOfPeriods = (
 ): GuideIssue[] =>
   Object.entries(periods).flatMap(([place, rule]) =>
     valuesAt(resource, place.split('.'), at).flatMap(([path, period]) =>
-      issuesOfPeriod(rule, period, path, now),
+      findPeriodIssues(rule, period, path, now),
     ),
   );

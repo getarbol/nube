@@ -14,7 +14,7 @@ export interface Page {
 /** The address of a resource beside this one, `Patient/1`, and not one of another system. */
 const LOCAL = /^(?<type>[A-Z][A-Za-z]+)\/(?<id>[^\/]+)$/v;
 /** Where a resource is, from the address of the rest: `Patient/1`. */
-export const addressOf = ({ resourceType, id = '' }: FhirResource): string => `${resourceType}/${id}`;
+export const relativeUrl = ({ resourceType, id = '' }: FhirResource): string => `${resourceType}/${id}`;
 
 /** Every reference inside a value. */
 export const referencesIn = (said: unknown): string[] => {
@@ -31,7 +31,7 @@ export const referencesIn = (said: unknown): string[] => {
 /** An id as FHIR takes it, with a `-` in place of what it does not, such as the `_` of `defineId`. */
 export const plainId = (id: string): string => id.replaceAll(/[^A-Za-z0-9\-.]/gv, '-');
 /** The id of each resource of a document, by its address: the one it is registered by, or its type and number. */
-export const idsIn = (
+export const assignIds = (
   resources: readonly FhirResource[],
   registeredId: (resource: FhirResource) => string | undefined,
 ): ReadonlyMap<string, string> =>
@@ -42,7 +42,7 @@ export const idsIn = (
       const before = resources
         .slice(0, index)
         .filter((other) => other.resourceType === resourceType && registeredId(other) === undefined);
-      return [addressOf(resource), own === undefined ? `${resourceType}-${before.length}` : plainId(own)];
+      return [relativeUrl(resource), own === undefined ? `${resourceType}-${before.length}` : plainId(own)];
     }),
   );
 /** A copy of a visit whose resources have ids that FHIR takes, and whose references follow them. */

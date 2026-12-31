@@ -1,4 +1,5 @@
 import { expect, it } from 'bun:test';
+import { strict as assert } from 'node:assert';
 
 import { Value } from '@arbol-ai/nube';
 import { guideIssues } from '@arbol-ai/nube/fhir';
@@ -60,25 +61,20 @@ it('finds requests by status, patient and day of the clinic', () => {
   expect(isAskedIn(late, { lte: Temporal.PlainDate.from('2026-12-01') })).toBe(true);
 });
 
-/** One of the two invented visits: Ana's is 1 and Luis's is 2. */
-const visitOf = (number: 1 | 2) => {
-  const visit = getVisit('org_example', `encounter-01jgfjjz00e00800000000000${number}`);
-  if (!visit) {
-    throw new Error(`Visit ${number} is missing.`);
-  }
-  return visit;
-};
-
 it("writes Ana's visit as Colombia asks for it, with the ids of the Ministry's manual", () => {
-  const { type, entry = [] } = Value.Encode(AmbulatoryRDA, visitOf(1));
+  const visit = getVisit('org_example', 'encounter-01jgfjjz00e008000000000001');
+  assert(visit);
+  const { type, entry = [] } = Value.Encode(AmbulatoryRDA, visit);
   expect(type).toBe('document');
   expect(entry.map(({ resource }) => resource?.id)).toContain('CC-1020304050');
 });
 
 it("says what Luis's visit lacks, and shows no visit to another organization", () => {
-  const visit = visitOf(2);
+  const encounterId = 'encounter-01jgfjjz00e008000000000002';
+  const visit = getVisit('org_example', encounterId);
+  assert(visit);
   expect(guideIssues(AmbulatoryRDA, visit)).toEqual([
     { code: 'MISSING', path: '/patient/birthDate', message: 'must be present' },
   ]);
-  expect(getVisit('org_another', visit.encounter.id ?? '')).toBeUndefined();
+  expect(getVisit('org_another', encounterId)).toBeUndefined();
 });

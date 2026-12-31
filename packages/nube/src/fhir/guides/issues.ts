@@ -30,7 +30,7 @@ export const leftOut = (path: string): GuideNote => ({
 });
 
 /** What FHIR itself does not take of a value. */
-export const issuesOfSchema = (schema: TSchema, value: unknown, at = ''): GuideIssue[] =>
+export const findSchemaIssues = (schema: TSchema, value: unknown, at = ''): GuideIssue[] =>
   valueIssues(schema, value).map(({ path, message }) =>
     (message === 'must be present' ? missing : refused)(
       `${at}${jsonPointer(path)}`,

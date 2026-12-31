@@ -10,8 +10,8 @@ import { Value } from 'typebox/value';
 import {
   Bundle,
   guideIssues,
+  guideOmissions,
   Icd11,
-  leftOutOf,
   Patient,
   payerReference,
   readResource,
@@ -80,16 +80,16 @@ const written = <R>(schema: FhirSchema<R>, said: R): R =>
 it('takes the same visit for another country, and says what it has no place for', () => {
   const abroad: SummaryIPS = { ...visit, url: 'https://api.acme.example/fhir', medications: 'notasked' };
   expect(stopping(SummaryIPS, abroad)).toStrictEqual([]);
-  expect(leftOutOf(SummaryIPS, abroad)).toContain('/payers');
+  expect(guideOmissions(SummaryIPS, abroad)).toContain('/payers');
   // @ts-expect-error The RDA links by id, and has no address.
   const withAddress: AmbulatoryRDA = { ...visit, url: 'https://api.acme.example/fhir' };
-  expect(leftOutOf(AmbulatoryRDA, withAddress)).toContain('/url');
+  expect(guideOmissions(AmbulatoryRDA, withAddress)).toContain('/url');
 });
 
 describe('a resource as a guide asks for it', () => {
   it('writes the patient of the RDA with nothing missing', () => {
     expect(stopping(PatientRDA, patient)).toStrictEqual([]);
-    expect(leftOutOf(PatientRDA, patient)).toStrictEqual(['/extension/3', '/telecom']);
+    expect(guideOmissions(PatientRDA, patient)).toStrictEqual(['/extension/3', '/telecom']);
     const resource = written(PatientRDA, patient);
     expect(Value.Check(Patient, resource)).toBe(true);
     expect(resource).toMatchObject({
@@ -379,14 +379,14 @@ describe('a document as a guide asks for it', () => {
   it('names each resource as the manual of the Ministry does, whatever its id is in your database', () => {
     const second: Condition = { ...gastroenteritis, id: 'condition_2' };
     const { entry = [] } = Value.Encode(AmbulatoryRDA, { ...visit, problems: [gastroenteritis, second] });
-    const idsOf = (type: string) =>
+    const listIds = (type: string) =>
       entry.flatMap(({ resource }) => (resource?.resourceType === type ? [resource.id] : []));
-    expect(idsOf('Composition')).toStrictEqual(['Composition-0']);
-    expect(idsOf('Patient')).toStrictEqual(['CC-1020304050']);
-    expect(idsOf('Practitioner')).toStrictEqual(['CC-52000111']);
-    expect(idsOf('Organization')).toStrictEqual(['0500100000', 'EPS000']);
-    expect(idsOf('Location')).toStrictEqual(['0500100000-01']);
-    expect(idsOf('Condition')).toStrictEqual(['Condition-0', 'Condition-1']);
+    expect(listIds('Composition')).toStrictEqual(['Composition-0']);
+    expect(listIds('Patient')).toStrictEqual(['CC-1020304050']);
+    expect(listIds('Practitioner')).toStrictEqual(['CC-52000111']);
+    expect(listIds('Organization')).toStrictEqual(['0500100000', 'EPS000']);
+    expect(listIds('Location')).toStrictEqual(['0500100000-01']);
+    expect(listIds('Condition')).toStrictEqual(['Condition-0', 'Condition-1']);
     // Two of one registry number would be one to whoever reads it.
     const same = { ...insurer, id: 'another' };
     expect(stopping(AmbulatoryRDA, { ...visit, payers: [insurer, same] })).toStrictEqual([
@@ -426,15 +426,15 @@ describe('a document as a guide asks for it', () => {
   });
 
   it('goes with the title of the guide, unless the visit has its own', () => {
-    const titleOf = (document: Bundle) => (document.entry?.[0]?.resource as Composition).title;
-    expect(titleOf(Value.Encode(AmbulatoryRDA, visit))).toBe('RDA Consulta');
-    expect(titleOf(Value.Encode(AmbulatoryRDA, { ...visit, title: 'Control' }))).toBe('Control');
+    const getTitle = (document: Bundle) => (document.entry?.[0]?.resource as Composition).title;
+    expect(getTitle(Value.Encode(AmbulatoryRDA, visit))).toBe('RDA Consulta');
+    expect(getTitle(Value.Encode(AmbulatoryRDA, { ...visit, title: 'Control' }))).toBe('Control');
     // The guide refuses any other title in this one.
-    expect(titleOf(Value.Encode(PatientStatementRDA, { ...statement, title: 'Antecedentes' }))).toBe(
+    expect(getTitle(Value.Encode(PatientStatementRDA, { ...statement, title: 'Antecedentes' }))).toBe(
       'Resumen Digital de Atención en Salud - RDA de antecedentes manifestados por el paciente',
     );
     const { title: _, ...untitled } = summary;
-    expect(titleOf(Value.Encode(SummaryIPS, untitled))).toBe('International Patient Summary');
+    expect(getTitle(Value.Encode(SummaryIPS, untitled))).toBe('International Patient Summary');
   });
 
   it('asks for a section that nobody gave, and for the one that is never empty', () => {
@@ -511,9 +511,9 @@ describe('a document as a guide asks for it', () => {
       message: `must have Location/${OFFICE}`,
     });
     const other = { ...practitioner, id: 'other' };
-    expect(leftOutOf(AmbulatoryRDA, { ...visit, included: [...(visit.included ?? []), other] })).toContain(
-      '/included/1',
-    );
+    expect(
+      guideOmissions(AmbulatoryRDA, { ...visit, included: [...(visit.included ?? []), other] }),
+    ).toContain('/included/1');
     const ofAnother = { ...gastroenteritis, subject: referenceTo('Patient', 'another') };
     expect(guideIssues(AmbulatoryRDA, { ...visit, problems: [ofAnother] })).toContainEqual({
       code: 'MISSING',

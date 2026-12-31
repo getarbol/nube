@@ -19,7 +19,7 @@ const { allergies: _allergies, ...rest } = visit;
 const unsigned: AmbulatoryRDA = { ...visit, addendumDocuments: [] };
 const { birthDate: _birthDate, ...unborn } = patient;
 
-const serviceOf = (
+const createService = (
   path: string,
   handler: ReturnType<typeof defineHandler>,
   method: 'GET' | 'POST' = 'GET',
@@ -36,7 +36,7 @@ const serviceOf = (
   return base.mount(bindRoute(base, handler, { method, path: '/v1/answer', name: path })).build();
 };
 const ask = async (handler: unknown, body?: unknown) => {
-  const app = serviceOf('getAnswer', handler as never, body === undefined ? 'GET' : 'POST');
+  const app = createService('getAnswer', handler as never, body === undefined ? 'GET' : 'POST');
   const dispatch = createTestHandler(app, {
     verify: async () =>
       await Promise.resolve({ sub: 'user_ana', org_id: 'org_acme', client_id: 'client_app' }),
@@ -127,13 +127,13 @@ it('refuses a guide in the input of a route, as it only says how a record goes o
     output: { id: Type.String() },
     handler: ({ input: { document } }) => ({ id: document.id }),
   });
-  expect(() => serviceOf('takeVisit', take as never, 'POST')).toThrow('its input holds a guide');
+  expect(() => createService('takeVisit', take as never, 'POST')).toThrow('its input holds a guide');
 });
 
 describe('the document of an API with guides', () => {
-  const specOf = (output: unknown) =>
+  const createSpec = (output: unknown) =>
     createOpenApi(
-      serviceOf(
+      createService(
         'getAnswer',
         defineHandler({
           ...open,
@@ -144,13 +144,13 @@ describe('the document of an API with guides', () => {
       ),
     );
 
-  const schemasOf = (spec: object): Record<string, unknown> =>
+  const listSchemas = (spec: object): Record<string, unknown> =>
     (spec as { components: { schemas: Record<string, unknown> } }).components.schemas;
 
   it('has the schemas that FHIR has, and none of a guide', async () => {
-    const plain = schemasOf(specOf(Bundle));
-    const guided = specOf({ consultation: AmbulatoryRDA, summary: SummaryIPS });
-    const { RecordIncompleteProblem, ...schemas } = schemasOf(guided);
+    const plain = listSchemas(createSpec(Bundle));
+    const guided = createSpec({ consultation: AmbulatoryRDA, summary: SummaryIPS });
+    const { RecordIncompleteProblem, ...schemas } = listSchemas(guided);
     expect(RecordIncompleteProblem).toBeDefined();
     const { Bundle: bundle } = schemas;
     expect(bundle).toStrictEqual(plain.Bundle);
@@ -162,8 +162,8 @@ describe('the document of an API with guides', () => {
   });
 
   it('says that a record may lack something, only where a guide writes it', () => {
-    expect(JSON.stringify(specOf(AmbulatoryRDA))).toContain('RECORD_INCOMPLETE');
-    expect(JSON.stringify(specOf({ patients: Type.Array(PatientRDA) }))).toContain('RECORD_INCOMPLETE');
-    expect(JSON.stringify(specOf(Bundle))).not.toContain('RECORD_INCOMPLETE');
+    expect(JSON.stringify(createSpec(AmbulatoryRDA))).toContain('RECORD_INCOMPLETE');
+    expect(JSON.stringify(createSpec({ patients: Type.Array(PatientRDA) }))).toContain('RECORD_INCOMPLETE');
+    expect(JSON.stringify(createSpec(Bundle))).not.toContain('RECORD_INCOMPLETE');
   });
 });
