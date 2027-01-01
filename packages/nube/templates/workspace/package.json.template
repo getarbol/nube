@@ -10,7 +10,7 @@
   "scripts": {
     "check": "bun fmt --check && bun lint",
     "deploy:check": "vp run -r deploy:check",
-    "dev": "vp dev",
+    "dev": "nube dev",
     "fix": "bun lint --fix && bun fmt",
     "prepare": "vp config --no-agent",
     "test": "bun run --workspaces --if-present test",

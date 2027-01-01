@@ -1,5 +1,9 @@
 # Local development and verification
 
+From the generated workspace root, `bun run dev` starts its only app. When there are several, pass its folder to
+`bunx nube dev apps/<name>` in scripts. A root-level `nube check --json` returns the paths and argument arrays
+for checking each app. To inspect a live MCP tool, follow the Inspector command the dev server prints.
+
 ## Pick a safe level first
 
 Read the project's instructions, Vite config, hooks, package commands and invoked scripts.

@@ -27,7 +27,9 @@ traces, logs, crons and stored data. `__EXEC__ nube gen cron nightly-report '0 7
 Read the [installed skill](__ROOT__.agents/skills/nube/SKILL.md) for local workflows. If a link to it
 goes missing, `__EXEC__ nube skills` links it again; read
 [skill installation](__ROOT__.agents/skills/nube/references/activation.md) for the package's install script.
-See the [Nube guides](https://github.com/getarbol/nube/blob/main/docs/README.md).
+Read the [guides for the installed Nube version](__ROOT__.agents/skills/nube/docs/README.md).
+The [first call](__ROOT__.agents/skills/nube/docs/getting-started.md#make-the-first-call) uses the local token.
+Run `__RUN__ test` for the private greeting example with an owner, another member and a second organization.
 
 ## Deploy with Workers Builds
 

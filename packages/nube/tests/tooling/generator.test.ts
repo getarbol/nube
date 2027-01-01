@@ -18,7 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { packageDirectory, scaffold } from '../../src/tooling/create';
+import { packageDirectory, projectExecutor, scaffold } from '../../src/tooling/create';
 import { ensureDevelopmentToken } from '../../src/tooling/development';
 import { generatePiece, generateRoute } from '../../src/tooling/generate';
 import { prepareProject } from '../../src/tooling/prepare';
@@ -679,6 +679,23 @@ export const createNote = async ({ auth }: Context, title: string): Promise<Note
 });
 
 describe.skipIf(!built)('scaffold', () => {
+  it('points each workspace at its own package runner and keeps the isolation example HTTP-only when requested', () => {
+    for (const [packageManager, command] of [
+      ['bun', ['bunx']],
+      ['pnpm', ['pnpm', 'exec']],
+      ['npm', ['npx']],
+    ] as const) {
+      const root = join(temporaryDirectory(), 'notebook');
+      const { app } = scaffold(root, 'notebook', { packageManager, web: false, mcp: false });
+      expect(projectExecutor(root)).toEqual([...command]);
+      expect(existsSync(join(app, 'tests/private-greeting.test.ts'))).toBe(true);
+      expect(existsSync(join(app, 'tests/private-greeting-mcp.test.ts'))).toBe(false);
+      expect(readFileSync(join(app, 'tests/fixtures/private-greeting.ts'), 'utf-8')).not.toContain(
+        'mcp: true',
+      );
+    }
+  });
+
   it('lays out a project on its own that prepares as it is', () => {
     const root = join(temporaryDirectory(), 'notes');
     const scaffolded = scaffold(root, 'notes', { web: false, monorepo: false });

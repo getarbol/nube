@@ -3,6 +3,14 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## Unreleased
+
+- `bun run dev` starts a workspace's only app or lets you choose among several. Running `nube check --json`
+  at the workspace root gives the commands to check each app.
+- The dev server prints a command to open MCP Inspector when the app serves MCP. The starter guide walks
+  through the same page of greetings over HTTP and MCP, and its tests show who can read a private greeting
+  in two organizations.
+
 ## 4.4.0 - 2027-01-01
 
 ### Guides are schemas

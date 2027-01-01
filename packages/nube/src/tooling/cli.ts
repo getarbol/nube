@@ -7,6 +7,7 @@ import { basename, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { checkNode } from './node';
+import { checkDirectory, runDev, WorkspaceError } from './workspace';
 
 /** The help the command prints for `--help` or a usage mistake. */
 const USAGE = [
@@ -17,6 +18,7 @@ const USAGE = [
   "       nube gen cron <name> ['0 8 * * *'] [--root <directory>]",
   '       nube gen queue|workflow|durable-object <name> [--root <directory>]',
   '       nube gen email <address> [--root <directory>]',
+  '       nube dev [app] [-- <vite options>]',
   '       nube skills [directory]',
   '       nube check [directory] [--mode <environment>] [--json]',
   '       nube prepare [directory] [--mode production|development|<environment>]',
@@ -100,7 +102,11 @@ interface Report {
 const counted = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 /** `nube check` */
-const checkContract = async ([directory = '.']: readonly string[], { mode }: Flags): Promise<Report> => {
+const checkContract = async (
+  [directory = '.']: readonly string[],
+  { mode, json }: Flags,
+): Promise<Report> => {
+  checkDirectory(directory, [...(mode ? ['--mode', mode] : []), ...(json ? ['--json'] : [])]);
   const { checkProject } = await import('./project-check');
   const details = await checkProject(directory, mode);
   const { operations, routes, tools } = details;
@@ -266,6 +272,10 @@ const COMMANDS = new Map(
 /** Runs the command the arguments name; an unknown or incomplete option is a refusal like any other. */
 const main = async (): Promise<void> => {
   checkNode();
+  if (process.argv[2] === 'dev' && !process.argv.slice(3).includes('--help')) {
+    await runDev(process.argv.slice(3));
+    return;
+  }
   const { values: flags, positionals } = parseArgs({
     allowPositionals: true,
     allowNegative: true,
@@ -296,7 +306,9 @@ try {
   // NUBE_DEBUG=1 shows the stack.
   const message = error instanceof Error ? error.message : String(error);
   if (process.argv.includes('--json')) {
-    console.info(JSON.stringify({ error: message }));
+    console.info(
+      JSON.stringify({ error: message, ...(error instanceof WorkspaceError && error.diagnostic) }),
+    );
   }
   console.error(process.env.NUBE_DEBUG ? error : `nube: ${message}`);
   process.exitCode = 1;

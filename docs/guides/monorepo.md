@@ -34,7 +34,7 @@ It gets the app's files alone: the tools, the hooks, the lint and CI are already
 
 | From the root               | Does                                                               |
 | --------------------------- | ------------------------------------------------------------------ |
-| `vp dev`                    | Starts the app, or asks which one when there are several           |
+| `bun run dev`               | Starts the only app, or prompts for its name in a terminal         |
 | `vp -C apps/laboratory dev` | Starts that one                                                    |
 | `vp run -r --parallel dev`  | Starts all of them                                                 |
 | `vp run verify`             | Lints and formats once, then checks the types and builds every app |
