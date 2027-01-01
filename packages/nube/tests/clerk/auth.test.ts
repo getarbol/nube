@@ -54,7 +54,7 @@ const initial = () => ({
 let clerk: ReturnType<typeof initial>;
 let asked: { path: string; authorization: string | null; version: string | null }[];
 
-const claimsOf = (token: string): Record<string, unknown> =>
+const decodeClaims = (token: string): Record<string, unknown> =>
   JSON.parse(
     new TextDecoder().decode(Uint8Array.fromBase64(token.split('.')[1] ?? '', { alphabet: 'base64url' })),
   );
@@ -64,7 +64,7 @@ const verification = (token: string): object | undefined => {
   if (token.startsWith('oat_')) {
     return clerk.opaque[token] && { ...clerk.opaque[token], ...clerk.standing };
   }
-  const { sub, client_id, org_id, scope, aud } = claimsOf(token);
+  const { sub, client_id, org_id, scope, aud } = decodeClaims(token);
   const scopes = String(scope).split(' ');
   return { id: 'oat_1', subject: sub, client_id, org_id, scopes, aud, ...clerk.standing };
 };

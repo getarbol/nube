@@ -4,13 +4,8 @@
  */
 import type { Static, TObject, TSchema } from 'typebox';
 
-import type {
-  CreateArguments,
-  ErrorDefinition,
-  Failure,
-  StandardDefinitions,
-  standardErrors,
-} from '../errors/errors';
+import type { CreateArguments, ErrorDefinition, StandardDefinitions, standardErrors } from '../errors/errors';
+import type { OperationError } from '../errors/operation-error';
 import type { StandardCode } from '../errors/standard';
 import type { EventSink } from '../execution/events';
 import type { FeatureName } from '../execution/features';
@@ -18,10 +13,13 @@ import type { MeterFeature, OperationMeterInput } from '../execution/metering';
 import type { AccessRule } from '../execution/policy';
 import type { TokenPolicy } from '../identity/admission';
 import { refuse, refuseUnknownFields } from '../internal/checks';
-import type { OnlyFieldsOf } from '../internal/checks';
-import { schemaOf } from '../schemas/contract';
-import type { SchemaOf, SchemaOrFields } from '../schemas/contract';
+import type { OnlyKnownFields } from '../internal/checks';
+import { toContractSchema } from '../schemas/contract';
+import type { ContractSchema, SchemaOrFields } from '../schemas/contract';
 import type { StaticDecode, StaticEncode } from '../schemas/json-schema';
+import type { Page } from '../schemas/page';
+import type { ListQuery, TList } from '../schemas/pagination';
+import type { TSearchResult } from '../schemas/search';
 import type { ApplicationBuilder } from './builder';
 import type { Exposure, Invocation, OperationShape } from './manifest';
 
@@ -59,28 +57,6 @@ type ErrorArguments<Definition> = string extends CatalogCode
 /** The domain errors a contract lists. */
 type ListedErrors<X> = X extends { errors: readonly (infer C extends string)[] } ? C : never;
 
-/**
- * An error of the catalog, which ends the call with its status and code: `throw errors.NOTE_NOT_FOUND()`.
- * Thrown inside a database transaction, it rolls it back. Any other exception is unexpected:
- * `INTERNAL_ERROR`.
- */
-export class OperationError<Code extends string = string> extends Error {
-  /** The code callers branch on. */
-  readonly code: Code;
-  /** What the call answers. */
-  readonly failure: Failure;
-  constructor(
-    failure: Failure & {
-      /** The code `code` then has. */
-      code: Code;
-    },
-  ) {
-    super(failure.code);
-    this.name = 'OperationError';
-    this.code = failure.code;
-    this.failure = failure;
-  }
-}
 /**
  * The standard errors a handler, a context or middleware may answer itself, whatever its contract lists. The
  * others are answered before any of them runs, or by reading a body.
@@ -172,19 +148,40 @@ type DeclaredEvents<X> = X extends { events: infer Event }
        * Sends an event to a caller that asked for them, and is undefined for any other: `events?.send({ …
        * })`.
        */
-      readonly events?: EventSink<StaticDecode<SchemaOf<Event>>>;
+      readonly events?: EventSink<StaticDecode<ContractSchema<Event>>>;
     }
   : unknown;
+/** Whether an input has the fields of a `ListQuery`, which asks for pages. */
+type AsksPages<I extends TSchema> = [
+  keyof Pick<ListQuery, 'limit' | 'startingAfter' | 'endingBefore'>,
+] extends [keyof StaticDecode<I>]
+  ? true
+  : false;
+/** The page that a `ListQuery` asks for. */
+type AskedPage<I extends TSchema> =
+  StaticDecode<I> extends { startingAfter?: infer Id }
+    ? {
+        /**
+         * Which rows to read, for the query: `findMany({ ...page, where: { ...page.where, organizationId }
+         * })`.
+         */
+        readonly page: Page<Extract<Id, string>>;
+      }
+    : never;
 /**
  * What a handler receives: the prepared context, its decoded input, `errors` and what its contract declares,
- * a byte body or events.
+ * a page, a byte body or events.
  */
-export type HandlerArguments<C, I extends TSchema, X> = Omit<C, 'input' | 'body' | CallEvents<C>> & {
+export type HandlerArguments<C, I extends TSchema, X> = Omit<
+  C,
+  'input' | 'body' | CallEvents<C> | (AsksPages<I> extends true ? 'page' : never)
+> & {
   /** The input, decoded against its schema. */
   readonly input: StaticDecode<I>;
   /** The errors it may answer, by code: `throw errors.TASK_NOT_FOUND()`. */
   readonly errors: OperationErrors<ListedErrors<X>>;
-} & (X extends { http: { body: 'bytes' } } ? { readonly body: RouteBody } : unknown) &
+} & (AsksPages<I> extends true ? AskedPage<I> : unknown) &
+  (X extends { http: { body: 'bytes' } } ? { readonly body: RouteBody } : unknown) &
   DeclaredEvents<X>;
 /**
  * An output with its dates in `Temporal` or, whole, as JSON has it: what a store or a Durable Object holds
@@ -192,12 +189,56 @@ export type HandlerArguments<C, I extends TSchema, X> = Omit<C, 'input' | 'body'
  */
 type Answered<O extends TSchema> =
   StaticEncode<O> extends StaticDecode<O> ? StaticDecode<O> : StaticDecode<O> | StaticEncode<O>;
-/** What a handler answers: its output, at once or as a promise. */
-export type HandlerAnswer<O extends TSchema> = Answered<O> | Promise<Answered<O>>;
+/** The name that an `object` field always has, which no table stores. */
+type FixedName<T> = T extends { object: infer Name extends string }
+  ? string extends Name
+    ? never
+    : 'object'
+  : never;
+/**
+ * What a store or another API holds of a value: an instant as a `Date` or text, a day as text and no
+ * `object`.
+ */
+type Stored<T> = T extends Temporal.Instant
+  ? T | Date | string
+  : T extends Temporal.PlainDate
+    ? T | string
+    : T extends readonly (infer Item)[]
+      ? readonly Stored<Item>[]
+      : T extends object
+        ? { [K in keyof T as Exclude<K, FixedName<T>>]: Stored<T[K]> } & {
+            [K in keyof T as Extract<K, FixedName<T>>]?: T[K];
+          }
+        : T;
+/** The items of a page, as their schema has them or as a store does. */
+type Rows<Item extends TSchema> = readonly (Answered<Item> | Stored<StaticDecode<Item>>)[];
+/**
+ * What a list or a search may answer in place of its whole output, which Nube completes: its page or, when it
+ * takes a `ListQuery`, the rows of its query.
+ */
+type PageAnswer<I extends TSchema, O> =
+  O extends TList<infer Item>
+    ?
+        | { object?: 'list'; data: Rows<Item>; hasMore: boolean }
+        | (AsksPages<I> extends true ? Rows<Item> : never)
+    : O extends TSearchResult<infer Item>
+      ? {
+          object?: 'search_result';
+          data: Rows<Item>;
+          hasMore?: boolean;
+          nextPage: string | null | undefined;
+          totalCount?: number;
+        }
+      : never;
+/** What a handler answers: its output, or what Nube completes of a page, at once or as a promise. */
+export type HandlerAnswer<I extends TSchema, O extends TSchema> =
+  | Answered<O>
+  | PageAnswer<I, O>
+  | Promise<Answered<O> | PageAnswer<I, O>>;
 /** The empty strict object a route answers when it declares no output. */
 type NoOutput = TObject<Record<never, never>>;
 /** The output schema a declaration stands for: the one it declares, or the empty object. */
-type OutputSchema<O> = [O] extends [never] ? NoOutput : SchemaOf<O>;
+type OutputSchema<O> = [O] extends [never] ? NoOutput : ContractSchema<O>;
 /** A property no value has. */
 declare const unanswerable: unique symbol;
 /** An answer no handler gives, which keeps `object: 'note'` a literal until the `output` checks it. */
@@ -208,15 +249,17 @@ interface KeptLiterals {
 /** What a handler that declares no output returns: nothing, or the empty object. A field reads what to do. */
 // A route without output returns nothing.
 type Nothing = Readonly<Record<string, 'declare this field in output'>> | KeptLiterals | void;
-/** What a handler returns: its declared output or, when it declares none, nothing at all. */
-type OutputValue<O> = [O] extends [never] ? Nothing : Answered<SchemaOf<O>>;
+/** What a handler returns: its declared output, what Nube completes of a page or, with no output, nothing. */
+type OutputValue<I, O> = [O] extends [never]
+  ? Nothing
+  : Answered<ContractSchema<O>> | PageAnswer<ContractSchema<I>, ContractSchema<O>>;
 
 /** The HTTP options a route may set: its path and method come from its filename. */
 export type HandlerHttp = Omit<NonNullable<Exposure['http']>, 'method' | 'path'>;
 /** Use the object form when a tool needs custom MCP hints. */
 export interface HandlerMcp {
-  /** The published tool name, in snake_case. */
-  name: string;
+  /** The published tool name, in snake_case. By default, the operation's: `getNote` is `get_note`. */
+  name?: string;
   /** Whether repeating a call is safe; by default, as its HTTP method is (GET, PUT and DELETE are). */
   idempotent?: boolean;
   /**
@@ -290,8 +333,11 @@ export interface HandlerOptions {
   openapi?: boolean;
   /** The HTTP options besides the path and method. */
   http?: HandlerHttp;
-  /** Publish a named tool, e.g. `mcp: 'get_note'`. Omit for HTTP only. */
-  mcp?: string | HandlerMcp | false;
+  /**
+   * `true` publishes the route as an MCP tool too, with the operation's name: `getNote` is `get_note`. A text
+   * names it otherwise. Omit for HTTP only.
+   */
+  mcp?: string | HandlerMcp | boolean;
   /** `true`, or `{ ttlMs }`: a call that outlasts one second may answer a task instead of its result. */
   task?: Exposure['task'];
   /** The largest request body it accepts, in bytes: its JSON body, or its byte body. */
@@ -327,14 +373,14 @@ export interface HandlerDeclaration<
   /** The output schema. */
   readonly output: O;
   /** Answers one call. */
-  readonly handler: (args: HandlerArguments<C, I, X>) => HandlerAnswer<O>;
+  readonly handler: (args: HandlerArguments<C, I, X>) => HandlerAnswer<I, O>;
 }
 
 /**
  * A contract's `meter`: a feature the project lists, and functions of the contract's own output and decoded
  * input.
  */
-type ContractMeter<I, O> = OperationMeterInput<Static<OutputSchema<O>>, StaticDecode<SchemaOf<I>>>;
+type ContractMeter<I, O> = OperationMeterInput<Static<OutputSchema<O>>, StaticDecode<ContractSchema<I>>>;
 
 /** What a route and a tool state alike, with the types their handler reads. */
 interface TypedContract<I, O, F, Handler> {
@@ -349,10 +395,10 @@ interface TypedContract<I, O, F, Handler> {
   /** The access the caller must have to the resource an input field identifies. */
   access?: AccessRule & {
     /** The input field that holds the id of the resource: `'noteId'`. */
-    readonly id: AnyKey<Static<SchemaOf<I>>>;
+    readonly id: AnyKey<Static<ContractSchema<I>>>;
   };
   /** Answers one call: its output, or a thrown `errors.CODE()`. */
-  handler: Handler & OnlyDeclaredFields<Handler, O>;
+  handler: Handler & OnlyDeclaredFields<Handler, I, O>;
 }
 /** What `defineHandler` takes: the route's contract and its handler. */
 interface RouteContract<I, O, F, H, M, E, N, V, Handler>
@@ -365,9 +411,12 @@ interface RouteContract<I, O, F, H, M, E, N, V, Handler>
   /** What the route does, for people and agents. */
   description: string;
   /** The HTTP options besides the path and method, which its file names: `{ successStatus: 201 }`. */
-  http?: H & HandlerHttp & OnlyFieldsOf<HandlerHttp, H>;
-  /** Publishes the same operation as an MCP tool, by its name: `mcp: 'get_note'`. */
-  mcp?: M & (string | HandlerMcp | false) & OnlyFieldsOf<HandlerMcp, M>;
+  http?: H & HandlerHttp & OnlyKnownFields<HandlerHttp, H>;
+  /**
+   * `true` publishes the same operation as an MCP tool, with its name: `getNote` is `get_note`. A text names
+   * it otherwise, `mcp: 'read_note'`.
+   */
+  mcp?: M & (string | HandlerMcp | boolean) & OnlyKnownFields<HandlerMcp, M>;
   /** Whether it reads, writes or deletes: by default, GET reads, DELETE deletes and the rest write. */
   effect?: E;
   /**
@@ -424,11 +473,11 @@ const declare = (helperName: 'defineHandler' | 'defineTool', contract: Declarati
     typeof description !== 'string' || !description.trim(),
     `${helperName} needs a description: a sentence that says what the operation does, for people and agents.`,
   );
-  const events = options.events && schemaOf(options.events);
+  const events = options.events && toContractSchema(options.events);
   const declaration = Object.freeze({
     options: Object.freeze({ ...options, ...(events ? { events } : {}) }),
-    input: schemaOf(input ?? {}),
-    output: schemaOf(output ?? {}),
+    input: toContractSchema(input ?? {}),
+    output: toContractSchema(output ?? {}),
     handler: output === undefined ? async (args: never) => (await handler(args)) ?? {} : handler,
   });
   return declaration;
@@ -455,14 +504,16 @@ const CONTRACT_FIELDS = {
  * where it is written.
  */
 type RouteHandler<C, I, O, X> = [O] extends [infer Output]
-  ? (args: HandlerArguments<C, SchemaOf<I>, X>) => OutputValue<Output> | Promise<OutputValue<Output>>
+  ? (
+      args: HandlerArguments<C, ContractSchema<I>, X>,
+    ) => OutputValue<I, Output> | Promise<OutputValue<I, Output>>
   : never;
 /** Every key of a type, or of each member of a union. */
 type AnyKey<T> = T extends unknown ? keyof T : never;
 /** What a type holds in one key, or each member of a union that has it. */
-type FieldOf<T, K> = T extends unknown ? (K extends keyof T ? T[K] : never) : never;
+type FieldValue<T, K> = T extends unknown ? (K extends keyof T ? T[K] : never) : never;
 /** The rows of a list, or of each member of a union that is one. */
-type RowOf<T> = T extends readonly (infer Row)[] ? Row : never;
+type ListRow<T> = T extends readonly (infer Row)[] ? Row : never;
 /**
  * The fields of an answer that JSON sends. Symbols and methods are none: what a Durable Object answers
  * carries `Symbol.dispose`, and an instance of a class its functions.
@@ -482,7 +533,7 @@ type UndeclaredFields<Answer, Declared, Below extends readonly unknown[] = Depth
   ? never
   : Below extends readonly [unknown, ...infer Rest]
     ? Answer extends readonly (infer Row)[]
-      ? UndeclaredBelow<Row, RowOf<Declared>, Rest>
+      ? UndeclaredBelow<Row, ListRow<Declared>, Rest>
       : Answer extends object
         ? UndeclaredKeys<Answer, Extract<Declared, object>, Rest>
         : never
@@ -495,17 +546,17 @@ type UndeclaredKeys<Answer extends object, Declared, Below extends readonly unkn
   :
       | Exclude<SentKey<Answer>, AnyKey<Declared>>
       | {
-          [K in SentKey<Answer>]: `${K}.${UndeclaredBelow<Answer[K], FieldOf<Declared, K>, Below>}`;
+          [K in SentKey<Answer>]: `${K}.${UndeclaredBelow<Answer[K], FieldValue<Declared, K>, Below>}`;
         }[SentKey<Answer>];
 /** `UndeclaredFields` of what a field or a list holds. One declared as `object` alone says nothing of its own. */
 type UndeclaredBelow<Answer, Declared, Below extends readonly unknown[]> = [object] extends [Declared]
   ? never
   : UndeclaredFields<Answer, Declared, Below>;
 /** Refuses a handler that answers a field its output does not declare, which would answer `INTERNAL_ERROR`. */
-type OnlyDeclaredFields<H, O> = [O] extends [never]
+type OnlyDeclaredFields<H, I, O> = [O] extends [never]
   ? unknown
   : H extends (args: never) => infer Answer
-    ? NamedFields<UndeclaredFields<Awaited<Answer>, OutputValue<O>>>
+    ? NamedFields<UndeclaredFields<Awaited<Answer>, OutputValue<I, O>>>
     : unknown;
 /**
  * The type no handler has, which names the fields; none for `any`, whose own mistake TypeScript reports where
@@ -523,7 +574,7 @@ export type DeclareRoute<C> = <
   I extends SchemaOrFields = TObject<Record<never, never>>,
   const F extends readonly ListedCode[] = never,
   const H extends HandlerHttp = never,
-  const M extends string | HandlerMcp | false = never,
+  const M extends string | HandlerMcp | boolean = never,
   const E extends OperationShape['effect'] = never,
   const N extends string = never,
   V extends SchemaOrFields = never,
@@ -535,7 +586,7 @@ export type DeclareRoute<C> = <
   >,
 >(
   contract: RouteContract<I, O, F, H, M, E, N, V, Handler>,
-) => HandlerDeclaration<SchemaOf<I>, OutputSchema<O>, DeclaredFields<F, H, M, E, N>, C>;
+) => HandlerDeclaration<ContractSchema<I>, OutputSchema<O>, DeclaredFields<F, H, M, E, N>, C>;
 
 /** The fields a folder's middleware adds to what its handlers receive, read from what it passes to `next`. */
 export type MiddlewareData<M> = M extends { handler: (...args: never[]) => infer R }
@@ -589,7 +640,7 @@ export interface FolderMiddleware<C = RegisteredContext> {
  * @see [.agents/skills/nube/references/routes.md](https://github.com/getarbol/nube/blob/main/.agents/skills/nube/references/routes.md)
  */
 export const defineMiddleware = <const M extends FolderMiddleware>(
-  middleware: M & FolderMiddleware & OnlyFieldsOf<FolderMiddleware, M>,
+  middleware: M & FolderMiddleware & OnlyKnownFields<FolderMiddleware, M>,
 ): M => {
   refuseUnknownFields('defineMiddleware', middleware, ['errors', 'handler']);
   refuse(
@@ -682,7 +733,7 @@ type DeclareTool = <
   Handler extends ToolHandler<I, O, F, E> = ToolHandler<I, O, F, E>,
 >(
   contract: ToolContract<I, O, F, E, Handler>,
-) => ToolDeclaration<SchemaOf<I>, OutputSchema<O>, ToolFields<F, E>>;
+) => ToolDeclaration<ContractSchema<I>, OutputSchema<O>, ToolFields<F, E>>;
 
 /** Declares a tool: the one function behind every type `defineTool` has. */
 const tool = (contract: DeclarationInput) => {
@@ -716,6 +767,31 @@ export const isHandlerDeclaration = (value: unknown): boolean =>
 /** Whether a module's default export came from `defineTool`. */
 export const isToolDeclaration = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && tools.has(value);
+
+/**
+ * What a function of `lib/` takes from the operation that calls it: all that its handler receives, less the
+ * input, and the errors it may throw. An operation that calls one and does not list its `errors` does not
+ * compile. A function that a Workflow or a cron calls too takes what it uses: `Pick<Context, 'env'>`.
+ *
+ * @example
+ *   // lib/notes/notes.ts
+ *   export const getNote = async ({ auth, db, errors }: Context<'NOTE_NOT_FOUND'>, noteId: string) => {
+ *     const note = await findNote(db, auth.organizationId, noteId);
+ *     if (!note) {
+ *       throw errors.NOTE_NOT_FOUND();
+ *     }
+ *     return note;
+ *   };
+ *
+ * @see [Divide by resource](https://github.com/getarbol/nube/blob/main/.agents/skills/nube/references/project.md#divide-by-resource)
+ */
+export type Context<Code extends ListedCode = never> = Omit<
+  HandlerArguments<RegisteredContext, TSchema, unknown>,
+  'input' | 'errors'
+> & {
+  /** The errors it may throw, by code: `throw errors.NOTE_NOT_FOUND()`. */
+  readonly errors: OperationErrors<Code>;
+};
 
 /** What preparing a call's context receives: the verified invocation and `errors`. */
 export type ContextArguments<E = RegisteredEnv> = Invocation<E> & {
@@ -787,7 +863,7 @@ const AUTH_FIELDS: ReadonlySet<string> = new Set([
  *   // auth.ts
  *   export default defineAuth({
  *     principal(claims) {
- *       const caller = principalOf(claims);
+ *       const caller = readPrincipal(claims);
  *       return caller && typeof claims.tenant === 'string'
  *         ? { ...caller, organizationId: claims.tenant }
  *         : null;
@@ -797,7 +873,7 @@ const AUTH_FIELDS: ReadonlySet<string> = new Set([
  * @see [docs/guides/authentication-and-scopes.md](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md#map-another-issuers-claims)
  */
 export const defineAuth = <E = RegisteredEnv, const A extends AuthOptions<E> = AuthOptions<E>>(
-  auth: A & OnlyFieldsOf<AuthOptions, A>,
+  auth: A & OnlyKnownFields<AuthOptions, A>,
 ): A => {
   refuseUnknownFields(
     'defineAuth',

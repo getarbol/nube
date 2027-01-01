@@ -22,9 +22,11 @@ import type {
   SearchConditions,
   SearchQuery,
   TokenPrincipal,
+  TypeId,
 } from '../../src';
 import { defineErrors, defineId, defineScopes, t } from '../../src';
 import type { ScopedMethod } from '../../src/client';
+import type { AmbulatoryRDA } from '../../src/fhir/guides/colombia';
 import type { McpOAuthStorage } from '../../src/mcp/oauth';
 import type { Static } from '../../src/schemas';
 import type { createTestHandler } from '../../src/testing';
@@ -94,6 +96,7 @@ declare global {
   }
   const t: typeof schemas;
   const NoteId: typeof noteId;
+  type NoteId = TypeId<'note'>;
   const Note: typeof noteSchema;
   const NoteStatus: typeof noteStatus;
   const UserId: typeof userIdKind;
@@ -122,6 +125,7 @@ declare global {
   const findKey: (binding: Hyperdrive, key: string) => Promise<TokenPrincipal | null>;
   const acceptDelivery: (env: ExampleEnv, id: string | null, event: object) => Promise<void>;
   // What it has read of a record, a form or an address.
+  const visit: AmbulatoryRDA;
   const note: Row & { projectId: string };
   const row: { token: string; organizationId: string };
   const id: string;

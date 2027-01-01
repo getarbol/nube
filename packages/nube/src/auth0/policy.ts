@@ -15,14 +15,14 @@ import type { Principal } from '../core/identity/principal';
 import { ProjectError, refuseMistake } from '../core/internal/checks';
 import type { Secret } from '../core/internal/secrets';
 import { refuseUnknownSettings } from '../core/internal/settings';
-import type { OnlySettingsOf } from '../core/internal/settings';
+import type { OnlyKnownSettings } from '../core/internal/settings';
 import {
   createFgaClient,
   everyTuple,
   holds,
-  objectsOf,
+  listObjects,
+  listPeople,
   pageOfTuples,
-  peopleOf,
   takeInOrder,
   writeTuples,
 } from './fga';
@@ -77,14 +77,15 @@ const USER_LENGTH = 512;
 const HOLDER_LENGTH = { user: USER_LENGTH, group: OBJECT_LENGTH };
 
 /** A resource or a person as a tuple names them. */
-const nameOf = ({ type, id }: Resource): string => `${type}:${id}`;
+const toTupleName = ({ type, id }: Resource): string => `${type}:${id}`;
 /** Whether a store can hold it. Nobody was ever granted, nor given, what it cannot. */
 const isHeld = (named: Resource, length = OBJECT_LENGTH): boolean =>
-  HELD_ID.test(named.id) && nameOf(named).length <= length;
+  HELD_ID.test(named.id) && toTupleName(named).length <= length;
 /** The id in such a name. */
 const idIn = (name: string): string => name.slice(name.indexOf(':') + 1);
 /** Who calls, as a tuple names them: `user:auth0|ana`, or `service:<client id>`. */
-const callerName = ({ actorKind, actorId }: Principal): string => nameOf({ type: actorKind, id: actorId });
+const callerName = ({ actorKind, actorId }: Principal): string =>
+  toTupleName({ type: actorKind, id: actorId });
 /** Whether a store can hold who calls. */
 const isCallerHeld = ({ actorKind, actorId }: Principal): boolean =>
   isHeld({ type: actorKind, id: actorId }, USER_LENGTH);
@@ -94,7 +95,7 @@ const holderName = ({ type, id }: AccessGrant['subject']): string =>
 /** What says that somebody has a role on a resource. */
 const roleTuple =
   (subject: AccessGrant['subject'], resource: Resource) =>
-  (role: string): Tuple => ({ user: holderName(subject), relation: role, object: nameOf(resource) });
+  (role: string): Tuple => ({ user: holderName(subject), relation: role, object: toTupleName(resource) });
 /**
  * Whether a tuple's relation is the type of its user, as in `workspace:sales` is the `workspace` of
  * `project:atlas`.
@@ -111,10 +112,10 @@ const areOwn = async (
   { organizationId }: Principal,
   resources: readonly Resource[],
 ): Promise<boolean[]> => {
-  const user = nameOf({ type: ORGANIZATION, id: organizationId });
+  const user = toTupleName({ type: ORGANIZATION, id: organizationId });
   const asked = resources
     .filter((resource) => resource.type !== ORGANIZATION && isHeld(resource))
-    .map(nameOf);
+    .map(toTupleName);
   const answers = await holds(
     ask,
     asked.map((resource) => ({ user, relation: ORGANIZATION, object: resource })),
@@ -123,7 +124,7 @@ const areOwn = async (
   return resources.map((resource) =>
     resource.type === ORGANIZATION
       ? resource.id === organizationId
-      : answers[asked.indexOf(nameOf(resource))] === true,
+      : answers[asked.indexOf(toTupleName(resource))] === true,
   );
 };
 
@@ -141,8 +142,8 @@ const typesAbove = (type: string, parents: AccessPlacement['parents']): Readonly
 /** Whether a name is an organization's, which is in nothing. */
 const isOrganization = (name: string): boolean => name.startsWith(`${ORGANIZATION}:`);
 /** The names of a resource and of all it is in, up to its organization, or up to where nothing more is held. */
-const lineOf = async (ask: AskFga, resource: Resource): Promise<ReadonlySet<string>> => {
-  const names = new Set([nameOf(resource)]);
+const collectLineage = async (ask: AskFga, resource: Resource): Promise<ReadonlySet<string>> => {
+  const names = new Set([toTupleName(resource)]);
   for (const name of names) {
     // What one is in is known once it is read.
     const written = isOrganization(name) ? [] : await everyTuple(ask, { object: name });
@@ -157,7 +158,7 @@ const lineOf = async (ask: AskFga, resource: Resource): Promise<ReadonlySet<stri
  * that it is gone, settles it.
  */
 const isNobodys = async (ask: AskFga, resource: Resource): Promise<boolean> => {
-  const line = await lineOf(ask, resource);
+  const line = await collectLineage(ask, resource);
   return ![...line].some(isOrganization);
 };
 
@@ -180,7 +181,7 @@ const peopleOfOrganization = async (
   const groups = isEveryoneNamed ? [] : given.filter(({ user }) => user.startsWith('group:'));
   // The caller's token says that they are of it, whether the store was told or not.
   const others = listed.filter((id) => id !== actorId);
-  const organization = nameOf({ type: ORGANIZATION, id: organizationId });
+  const organization = toTupleName({ type: ORGANIZATION, id: organizationId });
   const answers = await holds(ask, [
     ...others.map((id) => ({ user: `user:${id}`, relation: MEMBER, object: organization })),
     ...groups.map(({ user, object }) => ({ user, relation, object })),
@@ -191,7 +192,7 @@ const peopleOfOrganization = async (
   const ofGroups = await Promise.all(
     able.map(async ({ user, relation: role }) => {
       const id = idIn(user).replace(`#${MEMBER}`, '');
-      const people = await peopleOf(ask, { type: 'group', id, relation: MEMBER });
+      const people = await listPeople(ask, { type: 'group', id, relation: MEMBER });
       // A store knows a group by its id alone.
       return people.map((person) => [person, { role, group: { id, name: id } }] as const);
     }),
@@ -209,7 +210,7 @@ const forget = async (
   resource: Resource,
   { parents, seen }: { parents: AccessPlacement['parents']; seen: Set<string> },
 ): Promise<void> => {
-  const name = nameOf(resource);
+  const name = toTupleName(resource);
   seen.add(name);
   for (const type of Object.keys(parents).filter((one) => parents[one]?.includes(resource.type))) {
     let isMore: boolean;
@@ -256,15 +257,15 @@ const forget = async (
  * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#decide-with-auth0-fga)
  */
 export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = Auth0PolicySettings>(
-  settings: (env: E) => S & OnlySettingsOf<Auth0PolicySettings, S>,
+  settings: (env: E) => S & OnlyKnownSettings<Auth0PolicySettings, S>,
 ): Required<PolicyProvider<E>> => {
-  const clientOf = createFgaClient();
+  const getFgaClient = createFgaClient();
 
   /**
    * The store of a request's environment, asked within the request's time, and the relation each action is
    * there.
    */
-  const storeOf = ({ env, signal }: AccessContext<E>) => {
+  const openStore = ({ env, signal }: AccessContext<E>) => {
     const stated: Auth0PolicySettings = settings(env);
     refuseUnknownSettings('auth0Policy', stated, [
       'url',
@@ -276,7 +277,7 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
       'relation',
     ]);
     const { relation = (action: string) => action } = stated;
-    return { ask: clientOf(stated, signal), relation };
+    return { ask: getFgaClient(stated, signal), relation };
   };
 
   /** Which of these actions the caller may do to a resource, which is of its organization or allows none. */
@@ -294,11 +295,11 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
     ) {
       return [];
     }
-    const { ask, relation } = storeOf(context);
-    const named = { object: nameOf(resource) };
+    const { ask, relation } = openStore(context);
+    const named = { object: toTupleName(resource) };
     const own = {
       ...named,
-      user: nameOf({ type: ORGANIZATION, id: principal.organizationId }),
+      user: toTupleName({ type: ORGANIZATION, id: principal.organizationId }),
       relation: ORGANIZATION,
     };
     const asked = actions.map((action) => ({
@@ -324,28 +325,28 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
       if (!isCallerHeld(principal) || (parent && !isHeld(parent))) {
         return [];
       }
-      const { ask, relation } = storeOf(context);
-      const organization = nameOf({ type: ORGANIZATION, id: principal.organizationId });
+      const { ask, relation } = openStore(context);
+      const organization = toTupleName({ type: ORGANIZATION, id: principal.organizationId });
       /** What is in the parent, and nothing further down; without one, all that the organization has. */
       const inside = async (): Promise<string[]> => {
         if (!parent) {
-          return await objectsOf(ask, { user: organization, relation: ORGANIZATION, type });
+          return await listObjects(ask, { user: organization, relation: ORGANIZATION, type });
         }
         const [placed, [isOwn]] = await Promise.all([
-          everyTuple(ask, { user: nameOf(parent), relation: parent.type, object: `${type}:` }),
+          everyTuple(ask, { user: toTupleName(parent), relation: parent.type, object: `${type}:` }),
           areOwn(ask, principal, [parent]),
         ]);
         return isOwn ? placed.map(({ object }) => idIn(object)) : [];
       };
       const [reached, own] = await Promise.all([
-        objectsOf(ask, { user: callerName(principal), relation: relation(action.name, type), type }),
+        listObjects(ask, { user: callerName(principal), relation: relation(action.name, type), type }),
         inside(),
       ]);
       const held = new Set(own);
       return reached.filter((id) => held.has(id));
     },
     async searchPeople({ action, resource, roles }, context) {
-      const { ask, relation } = storeOf(context);
+      const { ask, relation } = openStore(context);
       const { principal } = context;
       const [isOwn] = await areOwn(ask, principal, [resource]);
       if (!isOwn) {
@@ -353,8 +354,8 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
       }
       const permission = relation(action.name, resource.type);
       const [listed, written] = await Promise.all([
-        peopleOf(ask, { ...resource, relation: permission }),
-        roles.length > 0 ? everyTuple(ask, { object: nameOf(resource) }) : [],
+        listPeople(ask, { ...resource, relation: permission }),
+        roles.length > 0 ? everyTuple(ask, { object: toTupleName(resource) }) : [],
       ]);
       const given = written.filter((tuple) => roles.includes(tuple.relation));
       return await peopleOfOrganization(ask, principal, { listed, given, relation: permission });
@@ -365,8 +366,8 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
         !isHeld(resource) || !isHeld(parent),
         `Auth0 FGA holds no id with a space, a colon or a #, nor one of over ${OBJECT_LENGTH} characters with its type: this ${type} or its parent has one.`,
       );
-      const { ask } = storeOf(context);
-      const named = { object: nameOf(resource) };
+      const { ask } = openStore(context);
+      const named = { object: toTupleName(resource) };
       const [written, [isOwn, isParentOwn]] = await Promise.all([
         everyTuple(ask, named),
         areOwn(ask, context.principal, [resource, parent]),
@@ -377,12 +378,12 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
           `Auth0 FGA holds no such ${other} of this organization: register what a resource is in before it, and make each id with defineId.`,
         );
       }
-      const placed: Tuple = { user: nameOf(parent), relation: parent.type, ...named };
+      const placed: Tuple = { user: toTupleName(parent), relation: parent.type, ...named };
       const taken = written.filter(
         (tuple) => isPlacement(tuple, parents[type]) && tuple.user !== placed.user,
       );
       const mayHoldIt = taken.length > 0 && typesAbove(parent.type, parents).has(type);
-      const line = mayHoldIt ? await lineOf(ask, parent) : undefined;
+      const line = mayHoldIt ? await collectLineage(ask, parent) : undefined;
       if (line?.has(named.object)) {
         throw new ProjectError(
           `A ${type} cannot be in a ${parent.type} that is in it: move that ${parent.type} out of it first.`,
@@ -395,7 +396,7 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
       if (!isHeld(resource)) {
         return;
       }
-      const { ask } = storeOf(context);
+      const { ask } = openStore(context);
       const [isOwn] = await areOwn(ask, context.principal, [resource]);
       if (isOwn || (await isNobodys(ask, resource))) {
         await forget(ask, resource, { parents, seen: new Set() });
@@ -406,7 +407,7 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
       if (!isHeld(subject, HOLDER_LENGTH[subject.type])) {
         return false;
       }
-      const { ask } = storeOf(context);
+      const { ask } = openStore(context);
       const organization = { type: ORGANIZATION, id: principal.organizationId };
       const isCaller = subject.type === 'user' && subject.id === principal.actorId;
       /** Whether whoever is given the role is of the organization. The caller's token says that they are. */
@@ -418,7 +419,7 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
           subject.type === 'group'
             ? await areOwn(ask, principal, [subject])
             : await holds(ask, [
-                { user: holderName(subject), relation: MEMBER, object: nameOf(organization) },
+                { user: holderName(subject), relation: MEMBER, object: toTupleName(organization) },
               ]);
         return is;
       };
@@ -431,15 +432,15 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
       if (!isMember) {
         return false;
       }
-      const tupleOf = roleTuple(subject, resource);
+      const createTuple = roleTuple(subject, resource);
       await writeTuples(ask, {
-        added: [tupleOf(role)],
-        taken: roles.filter((other) => other !== role).map(tupleOf),
+        added: [createTuple(role)],
+        taken: roles.filter((other) => other !== role).map(createTuple),
       });
       return true;
     },
     async revoke({ subject, resource, roles }, context) {
-      const { ask } = storeOf(context);
+      const { ask } = openStore(context);
       const [isOwn] = await areOwn(ask, context.principal, [resource]);
       // Somebody who is no longer of the organization keeps their roles, which are taken all the same.
       if (isOwn && isHeld(subject, HOLDER_LENGTH[subject.type]) && roles.length > 0) {

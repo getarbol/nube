@@ -6,7 +6,7 @@ import { Type as t } from 'typebox';
 import type { TSchema } from 'typebox';
 
 import type { ErrorCatalog } from '../errors/errors';
-import { statedOf } from '../execution/policy';
+import { findStatedResource } from '../execution/policy';
 import type { PolicyConfig } from '../execution/policy';
 import { MAX_TASK_TTL_MS } from '../execution/tasks';
 import { isAttachmentSchema } from '../http/binary';
@@ -23,6 +23,7 @@ import type { SchemaKeywords } from '../schemas/json-schema';
 import { refuseWrongRules } from '../schemas/rules';
 import { holdsSecrets } from '../schemas/secrets';
 import { hasCodec } from '../schemas/typebox';
+import { hidesWriter, holdsWriter } from '../schemas/writer';
 import { checkToolInput } from '../tools/input';
 import { checkToolOutput } from '../tools/output';
 import { MAX_BODY_BYTES_CEILING, occasionalScopes, operationScopes, STANDARD_CODES } from './manifest';
@@ -39,7 +40,7 @@ export interface OperationApplication {
   features: readonly string[] | undefined;
   meter: { features?: readonly string[]; check?: unknown } | undefined;
   /** The routes and tool names earlier operations took. */
-  claimed: { routes: Set<string>; tools: Map<string, OperationShape[]> };
+  claimed: { routes: Set<string>; tools: Map<string, (readonly [name: string, op: OperationShape])[]> };
   /** Whether a scope is one the application may require. */
   allowsScope: (scope: string) => boolean;
 }
@@ -240,6 +241,16 @@ const checkSchemas = (name: string, op: OperationShape): void => {
     events !== undefined && (!http || http.response === 'attachment'),
     `Operation "${name}": only a route with a JSON answer sends events, and this is ${http ? 'a route that answers a file' : 'an MCP tool'}. Remove events.`,
   );
+  refuse(
+    holdsWriter(input),
+    `Operation "${name}": its input holds a guide, such as AmbulatoryRDA, which says how a record goes out and reads none. Take what another system sends as FHIR has it, such as a Bundle.`,
+  );
+  const places = Object.entries(schemas).flatMap(([place, schema]) => schemaPlaces(schema, place));
+  const hidden = places.find(({ node }) => isRecord(node) && hidesWriter(node));
+  refuse(
+    hidden,
+    `Operation "${name}": ${hidden?.path} holds a guide, such as AmbulatoryRDA, in a union or a map, where a value does not say which guide writes it. Give each guide a field or a route of its own, or answer Bundle and write it yourself: Value.Encode(AmbulatoryRDA, visit).`,
+  );
   // A $id names the schema's type in OpenAPI and every SDK.
   const misnamed = [...schemaIds(Object.values(schemas))].filter((id) => !/^[A-Z][A-Za-z0-9]*$/v.test(id));
   refuse(
@@ -385,7 +396,7 @@ const checkAccessRule = (
     `Operation "${name}" asks access to ${resource}, but the application declares none: add policy.ts with \`export default definePolicy({ resources, provider })\`.`,
   );
   refuse(
-    !statedOf(declared?.resources ?? {}, resource)?.actions.includes(action),
+    !findStatedResource(declared?.resources ?? {}, resource)?.actions.includes(action),
     `Operation "${name}" asks to ${action} a ${resource}, which policy.ts does not declare.`,
   );
   const { required, properties }: SchemaKeywords = input;
@@ -510,11 +521,12 @@ const checkTool = (name: string, op: OperationShape, { claimed }: OperationAppli
     `Operation "${name}": "${mcp.name}" is not a tool name every host takes. Use up to 64 letters, digits and underscores, the first a lowercase letter, such as get_note.`,
   );
   const namesakes = tools.get(mcp.name) ?? [];
+  const rival = namesakes.find(([, namesake]) => !areAlternatives(namesake, op));
   refuse(
-    !namesakes.every((namesake) => areAlternatives(namesake, op)),
-    `Operation "${name}": another operation is the MCP tool ${mcp.name}. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: '${mcp.name}', unless: Feature.… }.`,
+    rival !== undefined,
+    `Operations "${rival?.[0]}" and "${name}" are both the MCP tool ${mcp.name}. Give one of them a name of its own, mcp: 'another_name'. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: '${mcp.name}', unless: Feature.… }.`,
   );
-  tools.set(mcp.name, [...namesakes, op]);
+  tools.set(mcp.name, [...namesakes, [name, op]]);
   // An MCP client sends only a token issued for this very server, which a session in a web app is not: "Token Handling",
   // https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization (read on 2026-12-25).
   refuse(

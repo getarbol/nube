@@ -1,4 +1,4 @@
-import { countByStatus } from '#lib/records';
+import { countByStatus } from '#lib/service-requests/service-requests';
 
 /** Every night at 7:00 UTC. */
 export const cron = '0 7 * * *';

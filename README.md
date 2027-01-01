@@ -25,34 +25,32 @@ A file under `routes/` is an HTTP endpoint and a typed call in the browser clien
 Worker's MCP server. Both are opt-in. `routes/v1/notes/$noteId.get.ts`:
 
 ```ts
-import { defineHandler, t } from '@arbol-ai/nube';
+import { defineHandler } from '@arbol-ai/nube';
 
 import { Scope } from '#auth';
-import { getNote, NoteId } from '#lib/notes'; // NoteId = defineId('note')
+import { getNote } from '#lib/notes/notes';
+import { Note, NoteId } from '#lib/notes/schemas';
 
 export default defineHandler({
   description: 'Read one note of the organization.',
   permissions: [Scope.NOTES_READ],
   openapi: true,
-  mcp: 'get_note',
+  mcp: true,
   input: { noteId: NoteId.schema },
-  output: t.Object({ id: NoteId.schema, object: NoteId.object, text: t.String() }, { $id: 'Note' }),
+  output: Note,
   errors: ['NOTE_NOT_FOUND'],
-  async handler({ input, auth, env, errors }) {
-    const note = await getNote(env, auth.organizationId, input.noteId);
-    if (!note) {
-      throw errors.NOTE_NOT_FOUND();
-    }
-    return note;
-  },
+  handler: ({ input, ...context }) => getNote(context, input.noteId),
 });
 ```
+
+`nube gen route get '/v1/notes/$noteId' --mcp` writes it, with the schemas and the function it calls in
+[a folder of `lib/` for the resource](.agents/skills/nube/references/project.md#divide-by-resource).
 
 `Scope` names the project's scopes once, in `auth.ts`:
 `defineScopes('notebook', { notes: ['read', 'write'] })` makes `Scope.NOTES_READ` the scope
 `notebook:notes:read`, and `permissions` accept only the scopes it names. The framework checks the token and its scopes, decodes the input, runs the handler and checks the
-output, once, for HTTP and MCP alike. `NOTE_NOT_FOUND` is declared in the project's
-`errors.ts`, and every failure is answered as problem details (`application/problem+json`). Lists
+output, once, for HTTP and MCP alike. `NOTE_NOT_FOUND`, which `getNote` throws, is declared in the project's
+`errors.ts`: a route that does not list it does not compile. Every failure is answered as problem details (`application/problem+json`). Lists
 follow Stripe's contract: `limit`, `startingAfter` and `endingBefore` in, `{ object: 'list', data, hasMore }` out.
 
 ## One file, one piece of Cloudflare

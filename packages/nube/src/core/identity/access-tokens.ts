@@ -106,7 +106,7 @@ const keySets = new Map<string, KeySet>();
  * The issuer's key set. Only a discovered one is kept, never a pending discovery: a request does not wait on
  * another request's I/O, and a failed discovery is tried again by the next token.
  */
-const keysOf = async (issuer: string, jwksUri: string | undefined): Promise<KeySet> => {
+const loadKeySet = async (issuer: string, jwksUri: string | undefined): Promise<KeySet> => {
   const id = `${issuer}\n${jwksUri ?? ''}`;
   const known = keySets.get(id);
   if (known) {
@@ -140,7 +140,7 @@ export const checkAccessToken = async (
   token: string,
   policy: AccessTokenPolicy,
 ): Promise<Result<Claims, Lowercase<string>>> => {
-  const keys = await keysOf(policy.issuer, policy.jwksUri);
+  const keys = await loadKeySet(policy.issuer, policy.jwksUri);
   try {
     const { payload } = await jwtVerify(token, keys, {
       issuer: policy.issuer,
@@ -196,7 +196,7 @@ const granted = (value: unknown): string[] => {
  * The caller a verified token names. A subject that is its own client is a `machine` (RFC 9068, section 2.2).
  * Nothing says whether a person signed in here or allowed an application.
  */
-export const principalOf = (claims: Claims): TokenPrincipal | null => {
+export const readPrincipal = (claims: Claims): TokenPrincipal | null => {
   const actorId = text(claims.sub);
   const clientId = text(claims.client_id) ?? text(claims.azp);
   if (!actorId || !clientId) {

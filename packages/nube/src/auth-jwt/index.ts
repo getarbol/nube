@@ -1,5 +1,5 @@
 /** Extra claim requirements for auth.ts, after issuer, signature, expiry and audience verification. */
-import { principalOf } from '../core/identity/access-tokens';
+import { readPrincipal } from '../core/identity/access-tokens';
 import type { Claims, TokenPrincipal } from '../core/identity/principal';
 import { refuseUnsetNames } from '../core/internal/settings';
 
@@ -42,7 +42,7 @@ export const authJwt = (options: AuthJwtOptions = {}) => {
     if (options.requireOrganization && (typeof claims.org_id !== 'string' || !claims.org_id.trim())) {
       return null;
     }
-    const caller = principalOf(claims);
+    const caller = readPrincipal(claims);
     if (!caller || (clients && (!caller.clientId || !clients.has(caller.clientId)))) {
       return null;
     }

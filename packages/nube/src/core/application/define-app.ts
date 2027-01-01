@@ -13,7 +13,7 @@ import { httpsIdentifier } from '../identity/oauth';
 import { isNamespacedScope, isScopeName } from '../identity/scopes';
 import { isHttpsOrigin, isToolName, refuse } from '../internal/checks';
 import type { BuiltWorker } from '../internal/checks';
-import { bundleSchemas } from '../schemas/bundle';
+import { bundleSchemas, repeatedObjects } from '../schemas/bundle';
 import { refuseWrongFields } from '../schemas/declaration';
 import { Value } from '../schemas/typebox';
 import { declaredScopes } from './manifest';
@@ -137,6 +137,10 @@ export const defineApp =
     return manifest;
   };
 
+/** The first places that say the same object, for whoever has to name it. */
+const summarizePlaces = (places: readonly string[]): string =>
+  `${places.slice(0, 3).join(', ')}${places.length > 3 ? ` and ${places.length - 3} more` : ''}`;
+
 /** Every rule, in a fixed order, so an application that breaks several always meets the same refusal first. */
 const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   manifest: AppManifest<Env, C, Ops>,
@@ -148,7 +152,10 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
     definePolicy(policy);
   }
   const externalScopes = new Set(manifest.externalScopes);
-  const claimed = { routes: new Set<string>(), tools: new Map<string, OperationShape[]>() };
+  const claimed = {
+    routes: new Set<string>(),
+    tools: new Map<string, (readonly [name: string, op: OperationShape])[]>(),
+  };
   const application = {
     namespace,
     fields: operationFields(),
@@ -177,6 +184,18 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   bundleSchemas(
     schemas.map(([, schema]) => schema),
     schemas.map(([name]) => name),
+  );
+  const repeated = repeatedObjects(
+    Object.entries(operations).flatMap(([name, op]) =>
+      (['input', 'output', 'events'] as const).map((part) => [op[part], `${name}.${part}`] as const),
+    ),
+  );
+  refuse(
+    repeated.length > 0,
+    [
+      "Each of these objects is written in several places and has no name, so the OpenAPI document says it whole in each one. Declare it once, with its name: Type.Object({ … }, { $id: 'Patient' }).",
+      ...repeated.map(summarizePlaces),
+    ].join('\n- '),
   );
   checkGuidance(mcp, claimed.tools);
   checkTokenPolicy(tokens);

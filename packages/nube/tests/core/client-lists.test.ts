@@ -7,7 +7,7 @@ import { describe, expect, it } from 'bun:test';
 import { InfiniteQueryObserver, QueryClient, skipToken } from '@tanstack/react-query';
 
 import { defineHandler, List, ListQuery, t } from '../../src';
-import { clientOf } from '../../src/client';
+import { createApiClient } from '../../src/client';
 import type { ClientRoute } from '../../src/client';
 import { GreetingId, known } from '../ids';
 
@@ -64,7 +64,7 @@ interface Api {
 /** The client of a service, and a cache that asks nothing twice by itself. */
 const pageOver = (service: typeof fetch) => ({
   queryClient: new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } }),
-  api: clientOf<Api>(contract, {
+  api: createApiClient<Api>(contract, {
     origin: 'https://service.test',
     getAccessToken: () => Promise.resolve('token'),
     fetch: service,
@@ -158,7 +158,7 @@ it('gives the fields to correct of any error that lists them', async () => {
     title: 'Not complete.',
     retryable: false,
   };
-  const api = clientOf<{ greetings: { list: (input: object) => Promise<unknown> } }>(
+  const api = createApiClient<{ greetings: { list: (input: object) => Promise<unknown> } }>(
     { ...contract, problems: { GREETING_INCOMPLETE: problem } },
     {
       origin: 'https://service.test',
@@ -190,7 +190,7 @@ describe('a read that fails', () => {
       title: 'Not now.',
       retryable: status === 503,
     };
-    const api = clientOf<{ greetings: { list: { queryOptions: (input: object) => never } } }>(
+    const api = createApiClient<{ greetings: { list: { queryOptions: (input: object) => never } } }>(
       { ...contract, problems: { [code]: problem } },
       {
         origin: 'https://service.test',

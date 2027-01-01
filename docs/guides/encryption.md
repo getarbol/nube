@@ -18,7 +18,7 @@ export const connect = async ({ auth, db, env }: Context, token: string) => {
 };
 
 /** That token, for the request that needs it. */
-export const tokenOf = async (env: Env, { organizationId: owner, token }: Connection) =>
+export const readToken = async (env: Env, { organizationId: owner, token }: Connection) =>
   await decrypt(token, { key: env.CREDENTIALS_KEY, owner });
 ```
 

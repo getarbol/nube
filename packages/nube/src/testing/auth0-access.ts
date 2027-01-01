@@ -34,9 +34,9 @@ const USER_LENGTH = 512;
 const ORGANIZATION = 'organization';
 const MEMBER = 'member';
 
-const nameOf = ({ type, id }: Named): string => `${type}:${id}`;
-const typeOf = (name: string): string => name.slice(0, name.indexOf(':'));
-const idOf = (name: string): string => name.slice(name.indexOf(':') + 1);
+const toName = ({ type, id }: Named): string => `${type}:${id}`;
+const readType = (name: string): string => name.slice(0, name.indexOf(':'));
+const readId = (name: string): string => name.slice(name.indexOf(':') + 1);
 /** Refuses a name, `<type>:<id>`, that no store takes. */
 const checkName = (name: string, length = OBJECT_LENGTH): void => {
   refuse(
@@ -69,14 +69,14 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
 
   /** Whether a tuple says what its object is in, by the type of that. A role may be named like a type. */
   const isPlacement = ({ user, relation }: Tuple): boolean =>
-    typeOf(user) === relation && !user.includes('#') && !isKnownRole(relation);
+    readType(user) === relation && !user.includes('#') && !isKnownRole(relation);
 
   /** Whether the model would declare the relation of a tuple. */
   const isDeclared = (tuple: Tuple): boolean =>
     isPlacement(tuple) || tuple.relation === MEMBER || isKnownRole(tuple.relation);
 
   /** A resource and all it is in, up to its organization. */
-  const lineOf = (name: string): readonly string[] => {
+  const collectLineage = (name: string): readonly string[] => {
     const line = new Set([name]);
     // A set gives what is added to it while it is read, and each once: two may be in each other.
     for (const one of line) {
@@ -87,7 +87,7 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
     return [...line];
   };
   /** The names a role may have been given to that reach somebody: theirs, and that of each group they are in. */
-  const namesOf = (user: string): readonly string[] => [
+  const listNames = (user: string): readonly string[] => [
     user,
     ...tuples
       .filter((tuple) => tuple.user === user && tuple.relation === MEMBER)
@@ -98,11 +98,11 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
    * any of those.
    */
   const holds = ({ user, relation, object: resource }: Tuple): boolean => {
-    const [names, line] = [namesOf(user), lineOf(resource)];
+    const [names, line] = [listNames(user), collectLineage(resource)];
     if (relation === ORGANIZATION) {
       return line.includes(user);
     }
-    const permission = `${typeOf(resource)}:${relation}`;
+    const permission = `${readType(resource)}:${relation}`;
     return tuples.some(
       (tuple) =>
         names.includes(tuple.user) &&
@@ -121,14 +121,14 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
       const known = [...new Set(tuples.map(({ object: resource }) => resource))];
       return {
         objects: known.filter(
-          (resource) => typeOf(resource) === type && holds({ user, relation, object: resource }),
+          (resource) => readType(resource) === type && holds({ user, relation, object: resource }),
         ),
       };
     },
     'list-users': ({ object: resource = { type: '', id: '' }, relation = '' }) => {
-      const known = [...new Set(tuples.map(({ user }) => user))].filter((user) => typeOf(user) === 'user');
-      const found = known.filter((user) => holds({ user, relation, object: nameOf(resource) }));
-      return { users: found.map((user) => ({ object: { type: 'user', id: idOf(user) } })) };
+      const known = [...new Set(tuples.map(({ user }) => user))].filter((user) => readType(user) === 'user');
+      const found = known.filter((user) => holds({ user, relation, object: toName(resource) }));
+      return { users: found.map((user) => ({ object: { type: 'user', id: readId(user) } })) };
     },
     read: ({ tuple_key: about = {}, page_size: size = 50, continuation_token: from = '0' }) => {
       const found = tuples.filter((tuple) => isAbout(tuple, about));
@@ -152,7 +152,7 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
     },
   };
 
-  const homeName = nameOf({ type: ORGANIZATION, id: home });
+  const homeName = toName({ type: ORGANIZATION, id: home });
   /** Puts a person in an organization, which a store has to be told. */
   const join = (userId: string, organizationId = home): void => {
     checkName(`user:${userId}`, USER_LENGTH);
@@ -171,19 +171,19 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
         ...(writes?.tuple_keys ?? []),
         ...(deletes?.tuple_keys ?? []),
         about,
-        { user, object: sent.object ? nameOf(sent.object) : '' },
+        { user, object: sent.object ? toName(sent.object) : '' },
       ];
       return named.every(isShort) ? answers[asked]?.(sent) : undefined;
     },
     join,
     register(resource: Named, parent: Named | undefined): void {
-      const [name, within] = [nameOf(resource), parent ? nameOf(parent) : homeName];
+      const [name, within] = [toName(resource), parent ? toName(parent) : homeName];
       checkName(name);
-      if (!lineOf(within).includes(homeName) || lineOf(within).includes(name)) {
+      if (!collectLineage(within).includes(homeName) || collectLineage(within).includes(name)) {
         throw new TypeError(`This test cannot put ${name} in ${within}: register what holds it first.`);
       }
       tuples = tuples.filter((tuple) => tuple.object !== name || !isPlacement(tuple));
-      add({ user: within, relation: typeOf(within), object: name });
+      add({ user: within, relation: readType(within), object: name });
     },
     group(id: string, people: readonly string[]): void {
       const group = `group:${id}`;
@@ -195,9 +195,9 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
       }
     },
     grant(resource: Named, { user, group, role }: AccessHolder & { role: string }): void {
-      const name = nameOf(resource);
+      const name = toName(resource);
       refuse(
-        !lineOf(name).includes(homeName),
+        !collectLineage(name).includes(homeName),
         `This test has no ${name}: register it before giving a role on it.`,
       );
       refuse(
@@ -205,7 +205,7 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
         `createTestAuth0 knows no role ${role}: state in roles what it lets people do.`,
       );
       refuse(
-        group !== undefined && !lineOf(`group:${group}`).includes(homeName),
+        group !== undefined && !collectLineage(`group:${group}`).includes(homeName),
         `This test has no group ${group}: group() makes one.`,
       );
       if (user !== undefined) {

@@ -7,7 +7,7 @@ import {
   STANDARD_CODES,
 } from '../application/manifest';
 import type { AppManifest, InvocationAuthority, OperationShape } from '../application/manifest';
-import { standardErrors } from '../errors/errors';
+import { MAX_FIELD_ISSUES, standardErrors } from '../errors/errors';
 import type { ErrorCatalog, Failure } from '../errors/errors';
 import { err, ok } from '../errors/result';
 import type { Result } from '../errors/result';
@@ -24,10 +24,10 @@ import type { BackgroundContext } from '../observability/telemetry';
 import { askedScopes } from '../schemas/expand';
 import { refuseMismatch } from '../schemas/issues';
 import { saysUrl } from '../schemas/pagination';
-import { inJson } from '../schemas/typebox';
+import { writtenIn } from '../schemas/typebox';
 import { admitInput } from '../schemas/validation';
 import { awaitedAccess } from './access-answers';
-import { accessOf, hasAccess } from './access-check';
+import { createAccess, hasAccess } from './access-check';
 import type { AccessCheck } from './access-check';
 import { UnansweredError } from './ask';
 import type { AskingCaller } from './ask';
@@ -49,7 +49,7 @@ export const callerAnswers = <E, C, O extends Record<string, OperationShape>>(
   caller: AskingCaller<E>,
 ): CallerAnswers => {
   const features = featureAccess(manifest.features, caller);
-  const access = accessOf(manifest.policy, caller);
+  const access = createAccess(manifest.policy, caller);
   return { features, access };
 };
 
@@ -176,7 +176,7 @@ const trustedAuthority = (authority: InvocationAuthority | undefined): Invocatio
 };
 
 /** What the operation's context, middleware and handler receive of the call. */
-const invocationOf = <E, C, O extends Record<string, OperationShape>>(
+const createInvocation = <E, C, O extends Record<string, OperationShape>>(
   execution: Execution<E, C, O>,
   { features, access }: CallerAnswers,
   input: unknown,
@@ -293,7 +293,7 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
 ): Promise<Answer> => {
   const { manifest, operation, call } = execution;
   const { access, refuseUnawaited } = awaitedAccess(answers.access);
-  const invocation = invocationOf(execution, { ...answers, access }, admitted);
+  const invocation = createInvocation(execution, { ...answers, access }, admitted);
   const called: Called = { name: operationName(manifest.operations, operation), operation };
   // Read before any project code runs, which could put another value in its place that no schema checked.
   const { input } = invocation;
@@ -315,7 +315,11 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
     return err(declaredFailure(manifest.errors, called, answer.error));
   }
   refuseUnawaited();
-  const output = withUrl(operation.output, inJson(operation.output, answer.value), call?.path);
+  const { json, issues } = writtenIn(operation.output, answer.value);
+  if (issues.length > 0) {
+    return err(standardErrors.RECORD_INCOMPLETE.create({ issues: issues.slice(0, MAX_FIELD_ISSUES) }));
+  }
+  const output = withUrl(operation.output, json, call?.path);
   checkOutput(called, output, operationOutputLimit(manifest, operation));
   return ok(output);
 };

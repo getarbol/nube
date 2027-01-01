@@ -81,6 +81,16 @@ export const exportsConst = (root: string, file: string, name: string): boolean 
       ),
   );
 
+/** Whether a module exports a type named `name`, such as the `Note` beside the schema `Note`. */
+export const exportsType = (root: string, file: string, name: string): boolean =>
+  readProjectModule(root, file, 'route').program.body.some(
+    (node) =>
+      node.type === 'ExportNamedDeclaration' &&
+      (node.declaration?.type === 'TSTypeAliasDeclaration' ||
+        node.declaration?.type === 'TSInterfaceDeclaration') &&
+      node.declaration.id.name === name,
+  );
+
 /** Whether a module has a default export, its own or one it passes on, such as the `defineAuth` of `auth.ts`. */
 export const exportsDefault = (root: string, file: string): boolean =>
   readProjectModule(root, file, 'config').program.body.some(
@@ -100,7 +110,7 @@ type Exported =
   | Extract<Statement, { type: 'VariableDeclaration' }>['declarations'][number]['init'];
 
 /** The `const` declarators a statement holds at the top level of its module, exported or not. */
-const constantsOf = (node: Statement) => {
+const listConstants = (node: Statement) => {
   const declaration = node.type === 'ExportNamedDeclaration' ? node.declaration : node;
   const isConst = declaration?.type === 'VariableDeclaration' && declaration.kind === 'const';
   return isConst ? declaration.declarations : [];
@@ -109,7 +119,7 @@ const constantsOf = (node: Statement) => {
 /** The initializer of a top-level `const` of the module, exported or not. */
 const constInitializer = (body: readonly Statement[], name: string): Exported | undefined => {
   const declarator = body
-    .flatMap(constantsOf)
+    .flatMap(listConstants)
     .findLast(({ id }) => id.type === 'Identifier' && id.name === name);
   return declarator?.init;
 };

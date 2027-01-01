@@ -21,7 +21,7 @@ const skill = (name: string, description: string, instructions: string) =>
   `---\nname: ${name}\ndescription: ${description}\n---\n\n${instructions}\n`;
 
 /** A bucket of these files, as R2 answers it, which counts what is read. */
-const bucketOf = (files: Record<string, string>) => {
+const createBucket = (files: Record<string, string>) => {
   const list = vi.fn(async ({ limit }: { limit: number }) => {
     const keys = Object.keys(files).toSorted();
     const stored = keys
@@ -127,7 +127,7 @@ const request = skill('request-lab-test', 'Request a lab test.', 'Read reference
 describe('mcp.skillsBucket', () => {
   it('serves the skills of the bucket beside those of the code, each with its files', async () => {
     const handler = service();
-    const { bucket } = bucketOf({
+    const { bucket } = createBucket({
       'request-lab-test/SKILL.md': request,
       'request-lab-test/references/limits.md': '# Limits\n',
     });
@@ -149,7 +149,7 @@ describe('mcp.skillsBucket', () => {
 
   it('reads the bucket for no call that asks for no skill', async () => {
     const handler = service();
-    const { bucket, list } = bucketOf({ 'request-lab-test/SKILL.md': request });
+    const { bucket, list } = createBucket({ 'request-lab-test/SKILL.md': request });
     expect(await send(handler, bucket, 'tools/call', { name: 'list_notes', arguments: {} })).toMatchObject({
       structuredContent: { count: 0 },
     });
@@ -159,7 +159,7 @@ describe('mcp.skillsBucket', () => {
 
   it('serves a change within a minute, and reads again only what changed', async () => {
     const handler = service();
-    const { bucket, files, list, download } = bucketOf({
+    const { bucket, files, list, download } = createBucket({
       'request-lab-test/SKILL.md': request,
       'cancel-visit/SKILL.md': skill('cancel-visit', 'Cancel a visit.', 'Ask why.'),
     });
@@ -178,14 +178,14 @@ describe('mcp.skillsBucket', () => {
   });
 
   it('gives a skill of the bucket the place of the one with its name in the code', async () => {
-    const { bucket } = bucketOf({
+    const { bucket } = createBucket({
       'find-notes/SKILL.md': skill('find-notes', 'Find notes by date.', 'Use the date.'),
     });
     expect(await listed(service(), bucket)).toEqual([['find-notes', 'Find notes by date.']]);
   });
 
   it('leaves out a skill that hosts would refuse, says so in the log and serves the rest', async () => {
-    const { bucket } = bucketOf({
+    const { bucket } = createBucket({
       'broken/SKILL.md': 'No frontmatter.',
       'request-lab-test/SKILL.md': request,
       'request-lab-test/': '',
@@ -199,13 +199,13 @@ describe('mcp.skillsBucket', () => {
 
   it('keeps the skills it read while the bucket does not answer, and fails when it never did', async () => {
     const handler = service({ skillsBucket: 'SKILLS', skillTool: 'read_skill' });
-    const { bucket, list } = bucketOf({ 'request-lab-test/SKILL.md': request });
+    const { bucket, list } = createBucket({ 'request-lab-test/SKILL.md': request });
     const before = await listed(handler, bucket);
     list.mockRejectedValue(new Error('R2 is away'));
     vi.setSystemTime(nowMs() + 60_000);
     expect(await listed(handler, bucket)).toEqual(before);
 
-    const { bucket: away, list: never } = bucketOf({});
+    const { bucket: away, list: never } = createBucket({});
     never.mockRejectedValue(new Error('R2 is away'));
     expect(await send(handler, away, 'skills/list')).toMatchObject({ message: 'Internal error' });
     // No other tool is taken away, and the skill tool still has those of the code.
@@ -215,7 +215,7 @@ describe('mcp.skillsBucket', () => {
 
   it('reads a skill of the bucket with the skill tool', async () => {
     const handler = service({ skillsBucket: 'SKILLS', skillTool: 'read_skill' });
-    const { bucket } = bucketOf({ 'request-lab-test/SKILL.md': request });
+    const { bucket } = createBucket({ 'request-lab-test/SKILL.md': request });
     const { tools } = (await send(handler, bucket, 'tools/list')) as unknown as {
       tools: { name: string; description: string }[];
     };
@@ -238,7 +238,7 @@ describe('mcp.skillsBucket', () => {
     const crowded = Object.fromEntries(
       Array.from({ length: 501 }, (_, index) => [`exports/${index}.csv`, 'a']),
     );
-    expect(await send(service(), bucketOf(crowded).bucket, 'skills/list')).toMatchObject({
+    expect(await send(service(), createBucket(crowded).bucket, 'skills/list')).toMatchObject({
       message: 'Internal error',
     });
     expect(logged).toContain('keep nothing but skills in it');

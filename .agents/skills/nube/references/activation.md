@@ -68,7 +68,7 @@ vp exec nube skills
 
 | Capability | Enable | Disable or limit |
 | --- | --- | --- |
-| MCP | Set `mcp: 'get_note'` on the intended route and have the issuer issue tokens for `<origin>/mcp` | Omit the exposure for one route. To retire a server, check standalone tools and MCP Markdown too |
+| MCP | Set `mcp: true` on the intended route and have the issuer issue tokens for `<origin>/mcp` | Omit the exposure for one route. To retire a server, check standalone tools and MCP Markdown too |
 | Browser | Start with the web template. An `index.html` at the project root makes the project a web app | `--no-web` for a new headless service. Preserve existing client routes until their consumers move |
 | Local development token | Use the starter's loopback-only development facility when appropriate | `tokens: { development: false }` for real admission. Never ship a development bearer |
 | Token verification | Set `tokens: { issuer }` in `nube.config.ts`. Give `auth.ts` a default export, `defineAuth`, to map an issuer's own claims or to admit another credential | Without an issuer or an `apiKey`, only the local development token admits a caller. Scopes remain enforced |

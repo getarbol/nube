@@ -88,9 +88,9 @@ const WHOLE = {
   '/mm3': 'xmm3|por mm3',
 } as const;
 
-type UnitsOf<Classes> = { [Class in keyof Classes]: keyof Classes[Class] & string }[keyof Classes];
+type UnitNames<Classes> = { [Class in keyof Classes]: keyof Classes[Class] & string }[keyof Classes];
 /** A unit of UCUM that stands alone, such as `mg` or `mm[Hg]`. Two or more join with `/`: `mg/dL`. */
-export type Unit = UnitsOf<typeof UNITS>;
+export type Unit = UnitNames<typeof UNITS>;
 
 /** A unit as it is compared: `µg`, `μg` and `ΜG` are one. */
 const folded = (written: string): string =>

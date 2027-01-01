@@ -13,7 +13,7 @@ import { Value } from './typebox';
  * What is wrong with the fields of a declaration: one the table does not know, else each that holds something
  * else.
  */
-const faultsOf = (stated: Record<string, unknown>, table: TProperties, owner = ''): string[] => {
+const listFieldFaults = (stated: Record<string, unknown>, table: TProperties, owner = ''): string[] => {
   const fields = Object.entries<SchemaKeywords>(table);
   const unknown = Object.keys(stated).filter((name) => !Object.hasOwn(table, name));
   if (unknown.length > 0) {
@@ -28,7 +28,7 @@ const faultsOf = (stated: Record<string, unknown>, table: TProperties, owner = '
       return [];
     }
     if (field.properties && isRecord(held)) {
-      return faultsOf(held, field.properties, path);
+      return listFieldFaults(held, field.properties, path);
     }
     return Value.Check(field, held) ? [] : [`${path} takes ${field.description}`];
   });
@@ -36,6 +36,6 @@ const faultsOf = (stated: Record<string, unknown>, table: TProperties, owner = '
 
 /** Refuses a declaration whose fields are not what its table says, naming every one and what it takes. */
 export const refuseWrongFields = (declaration: string, stated: object, table: TProperties): void => {
-  const faults = faultsOf(stated as Record<string, unknown>, table);
+  const faults = listFieldFaults(stated as Record<string, unknown>, table);
   refuse(faults.length, `${declaration}: ${faults.join('; ')}.`);
 };

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'bun:test';
 
 import { defineErrors, defineHandler, defineScopes, nube, t } from '../../src';
 import { bindRoute } from '../../src/bind';
-import { clientOf } from '../../src/client';
+import { createApiClient } from '../../src/client';
 import type { ClientOptions, ClientRoute } from '../../src/client';
 import { problemType } from '../../src/core/http/problems';
 import { createTestHandler } from '../../src/testing';
@@ -122,7 +122,7 @@ const openPage = ({
     verify: async (bearer) =>
       bearer === 'new' ? { sub: 'user_1', client_id: 'web', org_id: 'org_1', scope: '' } : null,
   });
-  const api = clientOf<Api>(contract, {
+  const api = createApiClient<Api>(contract, {
     origin: 'https://notes.example.test',
     async getAccessToken({ forceRefresh }) {
       if (forceRefresh) {

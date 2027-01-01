@@ -72,15 +72,15 @@ export const setRole = async (
   role?: string,
 ): Promise<void> => {
   const named = { resource_type_slug: resource.type, resource_external_id: resource.id };
-  const entryOf = (slug: string) => ({ role_slug: slug, ...named });
-  const add = role === undefined ? [] : [entryOf(role)];
+  const createEntry = (slug: string) => ({ role_slug: slug, ...named });
+  const add = role === undefined ? [] : [createEntry(role)];
   const change = async (remove: readonly string[]): Promise<void> => {
     if (add.length === 0 && remove.length === 0) {
       return;
     }
     const changed = await ask(path, {
       method: 'PATCH',
-      body: { add, remove: remove.map(entryOf) },
+      body: { add, remove: remove.map(createEntry) },
       mayBeAbsent: true,
       repeat: true,
     });

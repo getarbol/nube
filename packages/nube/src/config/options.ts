@@ -396,7 +396,7 @@ export const workerFirstPaths = (
 };
 
 /** The project's package.json, or an empty one. */
-const manifestOf = (root: string): Record<string, unknown> => {
+const readManifest = (root: string): Record<string, unknown> => {
   const path = join(root, 'package.json');
   const manifest: unknown = existsSync(path) ? JSON.parse(readFileSync(path, 'utf-8')) : {};
   return isRecord(manifest) ? manifest : {};
@@ -404,7 +404,7 @@ const manifestOf = (root: string): Record<string, unknown> => {
 
 /** Whether the project depends on `pg`, and not only for its scripts. */
 const usesPostgres = (root: string): boolean => {
-  const { dependencies } = manifestOf(root);
+  const { dependencies } = readManifest(root);
   return isRecord(dependencies) && Object.hasOwn(dependencies, 'pg');
 };
 
@@ -432,7 +432,7 @@ const showsMessages = ({ errorMessages = 'withheld', ...worker }: NubeOptions): 
 
 /** The service's name and version: the options', else the package's, its name without a scope. */
 const identity = (root: string, options: NubeOptions): { name: string; version: string } => {
-  const { name: packageName, version: packageVersion } = manifestOf(root);
+  const { name: packageName, version: packageVersion } = readManifest(root);
   const name =
     options.name ?? (typeof packageName === 'string' ? packageName.replace(/^@[^\/]+\//v, '') : undefined);
   if (name === undefined || !isKebabCase(name, SERVICE_NAME)) {
@@ -837,7 +837,7 @@ export const workerConfig = (
 };
 
 /** The Worker and Containers that belong to the selected environment. */
-export const deploymentOf = (
+export const selectDeployment = (
   root: string,
   options: NubeOptions,
   discovered: DiscoveredWorker,

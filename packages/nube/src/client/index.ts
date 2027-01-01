@@ -374,7 +374,7 @@ interface Asks<O, E> {
   /** A list, page by page. */
   pages: ReturnType<typeof pagesOptions<O, E>>;
   /** The whole of a list. */
-  all: ReturnType<typeof readOptions<ItemOf<O>[], E>>;
+  all: ReturnType<typeof readOptions<PageItem<O>[], E>>;
 }
 /** The options of a query that may wait for its input, by what it reads. */
 interface Waits<O, E> {
@@ -383,7 +383,7 @@ interface Waits<O, E> {
   /** A list, page by page. */
   pages: ReturnType<typeof waitingPages<O, E>>;
   /** The whole of a list. */
-  all: ReturnType<typeof waitingOptions<ItemOf<O>[], E>>;
+  all: ReturnType<typeof waitingOptions<PageItem<O>[], E>>;
 }
 /** The options of a query, from its input or from `skipToken` until the page knows it. */
 type Options<I, O, E, Path extends string, Kind extends keyof Asks<O, E>> = [Path] extends [never]
@@ -420,36 +420,36 @@ interface Page {
   nextPage?: string | null;
 }
 /** What a page holds. */
-type ItemOf<O> = O extends { data: readonly (infer Item)[] } ? Item : never;
+type PageItem<O> = O extends { data: readonly (infer Item)[] } ? Item : never;
 /** What asks for the page after this one: a search's `nextPage` or the last id of a list. */
 const pageAfter = ({ data: shown, hasMore, nextPage }: Page): string | undefined => {
   const next = nextPage === undefined ? shown.at(-1)?.id : nextPage;
   return hasMore && typeof next === 'string' ? next : undefined;
 };
 /** The items of the pages read. One function for every query, so Query runs it again only for other pages. */
-const itemsOf = <O>({ pages }: InfiniteData<O>): ItemOf<O>[] =>
-  (pages as Page[]).flatMap((page) => page.data) as ItemOf<O>[];
+const flattenPages = <O>({ pages }: InfiniteData<O>): PageItem<O>[] =>
+  (pages as Page[]).flatMap((page) => page.data) as PageItem<O>[];
 /** The options of a list read a page at a time. */
 const pagesOptions = <O, E>(
   queryKey: QueryKey,
   ask: (after: string | undefined, signal: AbortSignal) => Promise<O>,
 ) =>
-  infiniteQueryOptions<O, E, ItemOf<O>[], QueryKey, string | undefined>({
+  infiniteQueryOptions<O, E, PageItem<O>[], QueryKey, string | undefined>({
     queryKey,
     queryFn: ({ pageParam, signal }) => ask(pageParam, signal),
     initialPageParam: undefined,
     getNextPageParam: (page) => pageAfter(page as Page),
-    select: itemsOf,
+    select: flattenPages,
     retry: retryOnce,
   });
 /** The options of a list that waits for its input. */
 const waitingPages = <O, E>(queryKey: QueryKey) =>
-  infiniteQueryOptions<O, E, ItemOf<O>[], QueryKey, string | undefined>({
+  infiniteQueryOptions<O, E, PageItem<O>[], QueryKey, string | undefined>({
     queryKey,
     queryFn: skipToken,
     initialPageParam: undefined,
     getNextPageParam: (page) => pageAfter(page as Page),
-    select: itemsOf,
+    select: flattenPages,
     retry: retryOnce,
   });
 
@@ -944,7 +944,7 @@ const resourceClient = (
  * The client of a contract: a method per route, by group, as the generated module types them. The `queryKey`
  * of a group names all that is kept of its reads.
  */
-export const clientOf = <Api>(contract: Contract, options: ClientOptions): Api => {
+export const createApiClient = <Api>(contract: Contract, options: ClientOptions): Api => {
   const connection = { contract, options, withToken: tokenBearer(contract, options) };
   return Object.fromEntries(
     Object.entries(contract.groups).map(([name, routes]) => [

@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 /** What `queues/reminders.ts` states with these lines above its handler. */
-const consumerOf = (...lines: string[]) => {
+const readConsumer = (...lines: string[]) => {
   const root = mkdtempSync(join(tmpdir(), 'nube-queue-'));
   made.push(root);
   const file = join(root, 'queues/reminders.ts');
@@ -26,15 +26,15 @@ const consumerOf = (...lines: string[]) => {
 describe('the consumer of a queue module', () => {
   it('is what the module exports, as literals', () => {
     expect(
-      consumerOf(
+      readConsumer(
         "export const consumer = { maxBatchSize: 10, maxBatchTimeout: 0, deadLetterQueue: 'reminders-dead' };",
       ),
     ).toEqual({ maxBatchSize: 10, maxBatchTimeout: 0, deadLetterQueue: 'reminders-dead' });
-    expect(consumerOf('export const consumer = { maxRetries: 5 } as const;')).toEqual({ maxRetries: 5 });
+    expect(readConsumer('export const consumer = { maxRetries: 5 } as const;')).toEqual({ maxRetries: 5 });
   });
 
   it("leaves Cloudflare's defaults when the module exports none", () => {
-    expect(consumerOf('const consumer = { maxRetries: 5 };')).toEqual({});
+    expect(readConsumer('const consumer = { maxRetries: 5 };')).toEqual({});
   });
 
   it.each([
@@ -43,6 +43,6 @@ describe('the consumer of a queue module', () => {
     ['a value of another type', "export const consumer = { maxBatchSize: '10' };"],
     ['what is no object', 'export const consumer = 10;'],
   ])('refuses %s', (_, line) => {
-    expect(() => consumerOf(line)).toThrow('queues/reminders.ts: write consumer as an object of literals');
+    expect(() => readConsumer(line)).toThrow('queues/reminders.ts: write consumer as an object of literals');
   });
 });

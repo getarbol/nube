@@ -19,7 +19,7 @@ const CAPACITY = 1024;
 const WORKERS_ADDRESS = '2a06:98c0:3600::103';
 
 /** The block one customer of a network is given: an IPv4 address, or the first 64 bits of an IPv6 one. */
-const blockOf = (address: string): string => {
+const toNetworkBlock = (address: string): string => {
   const [head = ''] = address.split('::');
   return address.includes(':') ? [...head.split(':'), '', '', ''].slice(0, 4).join(':') : address;
 };
@@ -38,9 +38,9 @@ export const createRefusedKeys = () => {
   const waiting = new Map<string, number>();
   return {
     /** Whether an address presented too many and has to wait before a key not admitted before is looked at. */
-    waits: (address: string): boolean => (waiting.get(blockOf(address)) ?? 0) > nowMs(),
+    waits: (address: string): boolean => (waiting.get(toNetworkBlock(address)) ?? 0) > nowMs(),
     refuse: async (address: string, limiter: Limiter): Promise<void> => {
-      const block = blockOf(address);
+      const block = toNetworkBlock(address);
       const { success } = await limiter.limit({ key: await sha256Hex(`refused:${block}`) });
       if (!success) {
         keepLatest(waiting, CAPACITY, block, nowMs() + WAIT_MS);

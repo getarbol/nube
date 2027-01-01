@@ -11,7 +11,7 @@ import {
   Metadata,
   Moment,
   Nullable,
-  searchOf,
+  searchPage,
   SearchQuery,
   searchRange,
   SearchResult,
@@ -208,7 +208,7 @@ describe('the pages of a search', () => {
     const asking = readSchema(Search, input);
     const { after, limit } = searchRange(asking);
     const start = after === undefined ? 0 : notes.findIndex(({ id }) => id === after) + 1;
-    return searchOf(notes.slice(start, start + limit), asking);
+    return searchPage(notes.slice(start, start + limit), asking);
   };
 
   it('go on until none remains', () => {
@@ -248,7 +248,7 @@ describe('the pages of a search', () => {
 
   it('go on from a position of the order, and count when asked', () => {
     const asking = readSchema(Search, { sort: 'updated', limit: 1 });
-    const page = searchOf(notes, asking, {
+    const page = searchPage(notes, asking, {
       position: ({ updatedOn, id }) => `${updatedOn} ñ ${id}`,
       totalCount: 5,
     });

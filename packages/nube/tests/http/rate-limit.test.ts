@@ -105,7 +105,7 @@ const callers: Record<string, Record<string, unknown>> = {
 };
 
 /** The handler of `app`, whose verifier answers the claims of the tokens above. */
-const handlerOf = (app: ReturnType<typeof application>['app']) =>
+const createHandler = (app: ReturnType<typeof application>['app']) =>
   createTestHandler(app, {
     transports: [mcp()],
     verify: async (token) => callers[token] ?? null,
@@ -119,7 +119,7 @@ describe('rateLimit', () => {
   it('admits a call the binding admits', async () => {
     const { app, runs } = application();
     const { binding } = limiter();
-    const response = await handlerOf(app)(listNotes('ana-token'), { LIMITER: binding });
+    const response = await createHandler(app)(listNotes('ana-token'), { LIMITER: binding });
     expect(response.status).toBe(200);
     expect(binding.limit).toHaveBeenCalledOnce();
     expect(runs).toHaveBeenCalledOnce();
@@ -128,7 +128,7 @@ describe('rateLimit', () => {
   it('answers RATE_LIMITED with Retry-After when the binding refuses, and never runs the operation', async () => {
     const { app, runs } = application();
     const { binding } = limiter(0);
-    const response = await handlerOf(app)(listNotes('ana-token'), { LIMITER: binding });
+    const response = await createHandler(app)(listNotes('ana-token'), { LIMITER: binding });
     expect(response.status).toBe(429);
     expect(response.headers.get('content-type')).toBe('application/problem+json');
     expect(response.headers.get('retry-after')).toBe('60');
@@ -139,7 +139,7 @@ describe('rateLimit', () => {
 
   it("sends the application's retryAfter as Retry-After", async () => {
     const { app } = application(5);
-    const response = await handlerOf(app)(listNotes('ana-token'), { LIMITER: limiter(0).binding });
+    const response = await createHandler(app)(listNotes('ana-token'), { LIMITER: limiter(0).binding });
     expect(response.status).toBe(429);
     expect(response.headers.get('retry-after')).toBe('5');
   });
@@ -147,7 +147,7 @@ describe('rateLimit', () => {
   it('keys the limit by a digest of the organization and actor, never their ids', async () => {
     const { app } = application();
     const { binding, keys } = limiter();
-    const dispatch = handlerOf(app);
+    const dispatch = createHandler(app);
     for (const token of ['ana-token', 'ana-token', 'ben-token', 'ana-elsewhere-token']) {
       expect((await dispatch(listNotes(token), { LIMITER: binding })).status).toBe(200);
     }
@@ -168,7 +168,7 @@ describe('rateLimit', () => {
   it('asks the binding only for a verified caller with the scope', async () => {
     const { app, runs } = application();
     const { binding } = limiter();
-    const dispatch = handlerOf(app);
+    const dispatch = createHandler(app);
     expect((await dispatch(listNotes(), { LIMITER: binding })).status).toBe(401);
     expect((await dispatch(listNotes('unknown-token'), { LIMITER: binding })).status).toBe(401);
     expect((await dispatch(listNotes('writer-token'), { LIMITER: binding })).status).toBe(403);
@@ -179,7 +179,7 @@ describe('rateLimit', () => {
   it('never limits the liveness check or the contract', async () => {
     const { app } = application();
     const { binding } = limiter(0);
-    const dispatch = handlerOf(app);
+    const dispatch = createHandler(app);
     expect((await dispatch(new Request(`${ORIGIN}/health`), { LIMITER: binding })).status).toBe(200);
     expect((await dispatch(new Request(`${ORIGIN}/openapi.json`), { LIMITER: binding })).status).toBe(200);
     expect(binding.limit).not.toHaveBeenCalled();
@@ -194,7 +194,7 @@ describe('rateLimit', () => {
     };
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
-      const response = await handlerOf(app)(listNotes('ana-token'), { LIMITER: failing });
+      const response = await createHandler(app)(listNotes('ana-token'), { LIMITER: failing });
       expect(response.status).toBe(500);
       expect(((await response.json()) as { code: string }).code).toBe('INTERNAL_ERROR');
       expect(runs).not.toHaveBeenCalled();
@@ -223,14 +223,14 @@ describe('rateLimit', () => {
       });
     // The request is admitted as one, then the two messages it carries beyond the first in one call of delta 2.
     const refusing = limiter(1);
-    const refused = await handlerOf(app)(batch(), { LIMITER: refusing.binding });
+    const refused = await createHandler(app)(batch(), { LIMITER: refusing.binding });
     expect(refused.status).toBe(429);
     expect(refused.headers.get('retry-after')).toBe('60');
     expect(refusing.deltas).toEqual([1, 2]);
     expect(runs).not.toHaveBeenCalled();
     // Within the limit, the whole batch was admitted before any of its messages ran.
     const admitting = limiter(3);
-    await handlerOf(app)(batch(), { LIMITER: admitting.binding });
+    await createHandler(app)(batch(), { LIMITER: admitting.binding });
     expect(admitting.deltas).toEqual([1, 2]);
     expect(new Set(admitting.keys).size).toBe(1);
   });

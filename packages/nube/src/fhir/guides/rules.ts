@@ -1,5 +1,6 @@
 /** What a guide asks for, as data that scripts/generate-guides.ts writes out of the guide. */
-import type { Composition, FhirResource } from 'fhir/r4';
+import type { FhirResource } from 'fhir/r4';
+import type { TSchema } from 'typebox';
 
 import type { ResourceType } from '../resource';
 
@@ -37,36 +38,64 @@ export interface ElementRule {
   readonly modifies?: true;
 }
 
+/** What a guide asks of the dates of a period. */
+export interface PeriodRule {
+  /** Whether each says its day, and not a month or a year alone. */
+  readonly days?: true;
+  /** Whether both are in the past, and in order. */
+  readonly past?: true;
+  /** How many years ago they were at most. */
+  readonly years?: number;
+  /** Where its days are counted: `America/Bogota`. By default, `UTC`. */
+  readonly timeZone?: string;
+}
+
 /** What a guide asks of one type of resource. */
-export interface ProfileRules<R extends FhirResource = FhirResource> {
+export interface ProfileRules {
   /** The name the guide gives it. */
   readonly name: string;
-  /** The type of resource it is about. */
-  readonly resourceType: R['resourceType'];
   /** Its address, which a resource says in `meta.profile`. */
   readonly url: string;
   /** What the guide names in another way than HL7 and WHO do. */
   readonly renames?: Readonly<Record<string, string>>;
   /** What it asks of each field. */
   readonly parts: Readonly<Record<string, ElementRule>>;
+  /** What it asks of each period, by its place: `event.period`. */
+  readonly periods?: Readonly<Record<string, PeriodRule>>;
+}
+
+/** What a guide asks of one type of resource, and the schema of that type. */
+export interface ProfileGuide extends ProfileRules {
+  readonly resourceType: ResourceType;
+  readonly schema: TSchema;
 }
 
 /** What a guide asks of a document. */
 export interface DocumentRules {
   /** The name of the document. */
   readonly name: string;
+  /** Its address in the guide. */
+  readonly url: string;
+  /** The title that the guide gives it, which goes when the visit says none. */
+  readonly title?: string;
   /** How it writes its first page: who, when, and its sections. */
-  readonly composition: ProfileRules<Composition>;
-  /** How it writes each resource, or the types it takes as they are. */
-  readonly profiles: readonly (ProfileRules | ResourceType)[];
+  readonly composition: TSchema;
+  /** How it writes each resource: a profile of the guide, or the resource as FHIR has it. */
+  readonly profiles: readonly TSchema[];
   /** The profiles of which it always has a resource. */
   readonly required: readonly string[];
   /** Whether it takes no other resource. */
   readonly closed?: true;
-  /** The section of the conditions that are over, when it has one. */
-  readonly past?: string;
+  /**
+   * The id that a resource has in a registry of the country, if it is in one. With it, the resources of the
+   * document point to one another by their id alone, `#CC-1234567890`, and Nube numbers the rest:
+   * `#Condition-0`.
+   */
+  readonly registeredId?: (resource: FhirResource) => string | undefined;
   /** Where its number is from, in `Bundle.identifier.system`. */
   readonly identifierSystem?: string;
+  /** What a section with nothing tells who reads it, when the guide has its own words for that. */
+  readonly emptyText?: string;
 }
 
 /** An object of a resource. */
@@ -104,15 +133,15 @@ const oncePerRule = <Made>(make: (rule: ElementRule) => Made): ((rule: ElementRu
 const wholeRules = (rules: ElementRule['parts'] = {}): readonly Named[] =>
   Object.entries(rules).map(([name, rule]) => [name, wholeRule(rule)]);
 /** The fields a rule asks for. */
-export const partsOf = oncePerRule(({ parts }) => wholeRules(parts));
+export const fieldRules = oncePerRule(({ parts }) => wholeRules(parts));
 /** The kinds of value a list has. */
-export const slicesOf = oncePerRule(({ slices }) => wholeRules(slices));
+export const sliceRules = oncePerRule(({ slices }) => wholeRules(slices));
 /** What a list asks of a value of any kind. */
-export const anyKindOf = oncePerRule(({ slices: _, ...rule }) => rule);
+export const withoutSlices = oncePerRule(({ slices: _, ...rule }) => rule);
 /** The same rule, of what must be there. */
 export const requiredRule = oncePerRule((rule) => ({ ...rule, min: 1 }));
 /** The kinds a value of a list may be of: the list's own rule when it names none. */
-export const kindsOf = (rule: ElementRule): ElementRule[] => {
-  const slices = slicesOf(rule).map(([, slice]) => slice);
+export const listKinds = (rule: ElementRule): ElementRule[] => {
+  const slices = sliceRules(rule).map(([, slice]) => slice);
   return slices.length > 0 ? slices : [rule];
 };

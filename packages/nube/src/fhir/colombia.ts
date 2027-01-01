@@ -4,7 +4,7 @@
  */
 import type { Static } from 'typebox';
 
-import { ColombianDocumentType, documentOf } from '../core/schemas/documents';
+import { ColombianDocumentType, createDocumentSchema } from '../core/schemas/documents';
 import { IDENTIFIER_TYPES } from './code-systems';
 import type { Country } from './people';
 
@@ -13,7 +13,7 @@ const RDA = 'https://fhir.minsalud.gov.co/rda';
 const DOCUMENTS = `${RDA}/CodeSystem/ColombianPersonIdentifier`;
 
 /** A person's identity document in Colombia, as an operation takes it, named `ColombianDocument`. */
-export const ColombianDocument = documentOf(ColombianDocumentType, {
+export const ColombianDocument = createDocumentSchema(ColombianDocumentType, {
   $id: 'ColombianDocument',
   additionalProperties: false,
   description: "A person's identity document in Colombia.",

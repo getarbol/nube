@@ -14,7 +14,6 @@ import {
 } from '../../../src/fhir';
 import type {
   AllergyIntolerance,
-  Composition,
   Condition,
   DocumentReference,
   Encounter,
@@ -26,20 +25,24 @@ import type {
   Practitioner,
 } from '../../../src/fhir';
 import {
-  ExtensionBiologicalGender,
-  ExtensionCountryCode,
-  ExtensionDiagnosisType,
-  ExtensionDivipolaMunicipality,
-  ExtensionPatientDisability,
-  ExtensionPatientEthnicity,
-  ExtensionPatientNationality,
-  ExtensionResidenceZone,
+  extensionBiologicalGender,
+  extensionCountryCode,
+  extensionDiagnosisType,
+  extensionDivipolaMunicipality,
+  extensionPatientDisability,
+  extensionPatientEthnicity,
+  extensionPatientNationality,
+  extensionResidenceZone,
 } from '../../../src/fhir/guides/colombia';
+import type { AmbulatoryRDA } from '../../../src/fhir/guides/colombia';
+import type { SummaryIPS } from '../../../src/fhir/guides/international';
 
 const RDA = 'https://fhir.minsalud.gov.co/rda';
 const TERMS = 'http://terminology.hl7.org/CodeSystem';
 /** A concept of the Ministry's lists, by its code alone. */
-const listed = (list: string, code: string) => ({ coding: [{ system: `${RDA}/CodeSystem/${list}`, code }] });
+export const listed = (list: string, code: string) => ({
+  coding: [{ system: `${RDA}/CodeSystem/${list}`, code }],
+});
 const organizationIdentifier = (
   type: string,
   code: string,
@@ -69,35 +72,35 @@ export const INSURER = '01941f29-7c00-7000-8000-000000000010';
 export const OFFICE = '01941f29-7c00-7000-8000-000000000011';
 export const DOCUMENT = '01941f29-7c00-7000-8000-000000000012';
 
-const subject = referenceTo('Patient', PATIENT);
-const encounter = referenceTo('Encounter', ENCOUNTER);
+export const subject = referenceTo('Patient', PATIENT);
+export const encounter = referenceTo('Encounter', ENCOUNTER);
 
 export const patient: Patient = {
   resourceType: 'Patient',
   id: PATIENT,
   active: true,
   extension: [
-    ExtensionPatientNationality.write('170', 'Colombia'),
-    ExtensionPatientEthnicity.write('6'),
-    ExtensionPatientDisability.write('08'),
+    extensionPatientNationality('170', 'Colombia'),
+    extensionPatientEthnicity('6'),
+    extensionPatientDisability('08'),
     { url: 'https://acme.example/fhir/loyaltyLevel', valueString: 'gold' },
   ],
   identifier: [documentIdentifier({ documentType: 'CC', documentNumber: '1020304050' })],
   name: [personName({ given: ['Ana', 'María'], family: ['Rojas', 'Díaz'] })],
   gender: 'female',
-  _gender: { extension: [ExtensionBiologicalGender.write('02')] },
+  _gender: { extension: [extensionBiologicalGender('02')] },
   birthDate: '1985-03-14',
   deceasedBoolean: false,
   telecom: [{ system: 'phone', value: '+573001112233' }],
   address: [
     {
-      extension: [ExtensionResidenceZone.write('01')],
+      extension: [extensionResidenceZone('01')],
       use: 'home',
       type: 'physical',
       city: 'Medellín',
-      _city: { extension: [ExtensionDivipolaMunicipality.write('05001', 'MEDELLÍN')] },
+      _city: { extension: [extensionDivipolaMunicipality('05001', 'MEDELLÍN')] },
       country: 'Colombia',
-      _country: { extension: [ExtensionCountryCode.write('170', 'Colombia')] },
+      _country: { extension: [extensionCountryCode('170', 'Colombia')] },
     },
   ],
 };
@@ -119,7 +122,7 @@ export const practitioner: Practitioner = {
         },
       ],
       code: {
-        coding: [{ system: `${RDA}/CodeSystem/RETHUSqualification`, code: 'P01', display: 'MEDICINA' }],
+        coding: [{ system: `${RDA}/CodeSystem/RETHUSqualification`, code: '003', display: 'Medicina' }],
       },
     },
   ],
@@ -132,7 +135,7 @@ export const clinic: Organization = {
   name: 'Clínica Acme',
   identifier: [
     organizationIdentifier('TAX', 'NIT', 'DIAN', '900123456'),
-    organizationIdentifier('PRN', 'CodigoPrestador', 'REPS', '050010000001'),
+    organizationIdentifier('PRN', 'CodigoPrestador', 'REPS', '0500100000'),
   ],
 };
 export const insurer: Organization = {
@@ -147,7 +150,7 @@ export const office: Location = {
   id: OFFICE,
   status: 'active',
   name: 'Consultorio 201',
-  identifier: [{ system: `${RDA}/NamingSystem/REPS`, value: '050010000001-01' }],
+  identifier: [{ system: `${RDA}/NamingSystem/REPS`, value: '050010000001' }],
   managingOrganization: referenceTo('Organization', CLINIC),
 };
 
@@ -174,7 +177,7 @@ export const consultation: Encounter = {
   reasonCode: [listed('RIPSCausaExternaVersion2', '38')],
   diagnosis: [
     {
-      extension: [ExtensionDiagnosisType.write('02')],
+      extension: [extensionDiagnosisType('02')],
       condition: referenceTo('Condition', GASTROENTERITIS),
       use: listed('ColombianDiagnosisRole', '8319008'),
       rank: 1,
@@ -237,23 +240,57 @@ export const epicrisis: DocumentReference = {
   context: { encounter: [encounter] },
 };
 
-/** What a document says of itself, for any guide. */
-export const composition: Partial<Composition> = {
+/** The clinic with what the Ministry also asks of a provider. */
+export const registered: Organization = {
+  ...clinic,
+  type: [{ coding: [{ system: `${RDA}/CodeSystem/ColombianProviderClass`, code: 'IPS' }] }],
+  address: [
+    {
+      use: 'work',
+      type: 'physical',
+      text: 'Calle 1 # 2-3, Medellín',
+      line: ['Calle 1 # 2-3'],
+      city: 'Medellín',
+      state: 'Antioquia',
+      country: 'CO',
+    },
+  ],
+};
+
+/** The consultation, as the RDA is written of it. */
+export const visit: AmbulatoryRDA = {
+  id: DOCUMENT,
   status: 'final',
   date: '2026-12-01T10:30:00-05:00',
-  title: 'Consulta de medicina general',
-  author: [referenceTo('Practitioner', PRACTITIONER)],
-};
-export const everything = [
+  timestamp: '2026-12-01T15:31:00Z',
   patient,
-  practitioner,
-  clinic,
-  insurer,
-  office,
-  consultation,
-  gastroenteritis,
-  dengue,
-  penicillin,
-  weight,
-  epicrisis,
-];
+  encounter: consultation,
+  author: [practitioner],
+  custodian: registered,
+  payers: [insurer],
+  historyOfOccupation: [],
+  attendanceAllowance: [],
+  medications: [],
+  allergies: [penicillin],
+  problems: [gastroenteritis],
+  riskFactors: [],
+  serviceRequests: [],
+  addendumDocuments: [epicrisis],
+  included: [office],
+};
+/** The same consultation, as the summary for any country is written of it. */
+export const summary: SummaryIPS = {
+  id: DOCUMENT,
+  url: 'https://api.acme.example/fhir',
+  status: 'final',
+  title: 'Consulta de medicina general',
+  date: '2026-12-01T10:30:00-05:00',
+  timestamp: '2026-12-01T15:31:00Z',
+  patient,
+  author: [practitioner],
+  problems: [gastroenteritis],
+  allergies: [penicillin],
+  medications: 'notasked',
+  pastProblems: [dengue],
+  vitalSigns: [weight],
+};

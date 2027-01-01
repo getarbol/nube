@@ -184,7 +184,7 @@ export interface HttpRouteMatch<D> {
  */
 export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
   definitions: readonly D[],
-  parametersOf = operationPathParameters,
+  listParameters = operationPathParameters,
 ) => {
   const router = createRouter<Route<D>>();
   const fixed = new Set<string>();
@@ -196,7 +196,7 @@ export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
     }
     const { method, path } = definition.http;
     refuse(!HTTP_METHODS.has(method), `Operation routes require a supported HTTP method: ${method} ${path}`);
-    const names = parametersOf(path);
+    const names = listParameters(path);
     const segments = path.slice(1).split('/');
     const route: Route<D> = { definition, path };
     if (names.length === 0) {
@@ -220,7 +220,7 @@ export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
     refuseOverlaps(declared);
   }
   /** The route for a method and the path's segments. */
-  const routeOf = (method: string, segments: readonly string[], params = false) => {
+  const matchRoute = (method: string, segments: readonly string[], params = false) => {
     if (segments.some((segment) => !segment)) {
       return undefined;
     }
@@ -242,7 +242,7 @@ export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
       }
       segments.push(decoded);
     }
-    const found = routeOf(method, segments, true);
+    const found = matchRoute(method, segments, true);
     if (!found) {
       return null;
     }
@@ -258,7 +258,7 @@ export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
     /** Whether any route answers a declared path, so a transport cannot claim an operation's path. */
     ownsPath(path: string): boolean {
       const segments = path.slice(1).split('/');
-      return [...HTTP_METHODS].some((method) => routeOf(method, segments) !== undefined);
+      return [...HTTP_METHODS].some((method) => matchRoute(method, segments) !== undefined);
     },
   };
 };

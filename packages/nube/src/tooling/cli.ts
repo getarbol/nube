@@ -12,7 +12,7 @@ import { checkNode } from './node';
 const USAGE = [
   'Usage: nube init <new-directory> [--name <name>] [--no-web] [--no-mcp] [--no-monorepo]',
   '                                 [--package-manager bun|pnpm|npm]',
-  '       nube gen route <method> <path> [--tool <mcp_tool_name>] [--root <directory>]',
+  '       nube gen route <method> <path> [--mcp | --tool <mcp_tool_name>] [--root <directory>]',
   '       nube gen tool <name> [--root <directory>]',
   "       nube gen cron <name> ['0 8 * * *'] [--root <directory>]",
   '       nube gen queue|workflow|durable-object <name> [--root <directory>]',
@@ -71,7 +71,7 @@ const shown = (path: string): string => relative(process.cwd(), path) || '.';
 const OPTIONS = {
   name: { type: 'string' },
   web: { type: 'boolean', default: true },
-  mcp: { type: 'boolean', default: true },
+  mcp: { type: 'boolean' },
   monorepo: { type: 'boolean', default: true },
   'package-manager': { type: 'string', default: 'bun' },
   tool: { type: 'string' },
@@ -127,7 +127,7 @@ const init = async ([target]: readonly string[], flags: Flags): Promise<Report> 
   }
   const name = flags.name ?? basename(resolve(target));
   const { mcp, web, monorepo } = flags;
-  const details = scaffold(target, name, { mcp, web, monorepo, packageManager });
+  const details = scaffold(target, name, { mcp: mcp !== false, web, monorepo, packageManager });
   const serves = details.mcp ? 'an API and its MCP server' : 'an API';
   const app = details.web ? ' with a web app' : '';
   return {
@@ -137,21 +137,25 @@ const init = async ([target]: readonly string[], flags: Flags): Promise<Report> 
 };
 
 /** `nube gen`: a route, a tool or a piece of the platform. */
-const gen = async ([kind, ...args]: readonly string[], { root, tool }: Flags): Promise<Report> => {
+const gen = async (
+  [kind, ...args]: readonly string[],
+  { root, mcp: isTool, tool }: Flags,
+): Promise<Report> => {
   const { generatePiece, generateRoute, generateTool, isPieceKind } = await import('./generate');
   if (kind === 'route' && args.length === 2) {
     const [method = '', path = ''] = args;
-    const details = generateRoute(root, method, path, tool);
+    const details = generateRoute(root, method, path, tool ?? isTool);
     const { http, mcp, client } = details.serves;
     const sentence = [
-      ...(details.resource
-        ? [`Wrote ${shown(details.resource)}: the id and the schema its routes and tools share.`]
-        : []),
+      ...details.library.map(
+        ({ file, names, isNew }) =>
+          `${isNew ? 'Wrote' : 'Added to'} ${shown(file)}: ${new Intl.ListFormat('en').format(names)}.`,
+      ),
       `Wrote ${shown(details.file)}. Its one contract serves:`,
       `  HTTP  ${http}`,
-      mcp ? `  MCP   ${mcp}` : "  MCP   nothing yet: add mcp: 'tool_name' to publish it to agents",
+      mcp ? `  MCP   ${mcp}` : '  MCP   nothing yet: add mcp: true to publish it to agents',
       ...(client ? [`  App   ${client}, from #nube/client`] : []),
-      'Write its description, input and output first, then the handler.',
+      `Write its description, input and output first, then ${details.calls ?? 'the handler'}.`,
     ].join('\n');
     return { details, sentence };
   }
@@ -159,7 +163,7 @@ const gen = async ([kind, ...args]: readonly string[], { root, tool }: Flags): P
     const details = generateTool(root, args[0] ?? '');
     const sentence = [
       `Wrote ${shown(details.file)}: the MCP tool ${details.tool}, which only agents call.`,
-      'When the app or another service needs it too, write a route with --tool instead: one contract serves both.',
+      'When the app or another service needs it too, write a route with --mcp instead: one contract serves both.',
     ].join('\n');
     return { details, sentence };
   }
@@ -236,9 +240,10 @@ const roles = async ([directory = '.']: readonly string[], flags: Flags): Promis
       'Set WORKOS_API_KEY, in the environment or in .dev.vars, to an API key of the WorkOS environment.',
     );
   }
-  const { changesText, compareWorkos, environmentOf, isCurrent, pushWorkos } = await import('./workos-roles');
+  const { changesText, compareWorkos, connectEnvironment, isCurrent, pushWorkos } =
+    await import('./workos-roles');
   const environment = `the WorkOS environment of the key ${KEY_KIND.exec(key)?.[0] ?? ''}…`;
-  const ask = environmentOf(key);
+  const ask = connectEnvironment(key);
   const details = await compareWorkos(ask, declared);
   const listed = changesText(details);
   const said = listed ? `${listed}\n` : '';

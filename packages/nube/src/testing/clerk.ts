@@ -5,9 +5,9 @@
 import { decodeJwt } from 'jose';
 
 import { isDevelopment } from '../clerk/api';
-import { permissionOf } from '../clerk/permissions';
+import { toPermission } from '../clerk/permissions';
 import { nowMs } from '../core/internal/clock';
-import { createTestIssuer, fetchOf } from './issuer';
+import { createTestFetch, createTestIssuer } from './issuer';
 import type { TestAnswer } from './issuer';
 
 /** Where `/clerk` asks. */
@@ -62,7 +62,7 @@ const after = (seconds: number): number => Math.floor(nowMs() / 1000) + seconds;
  * What a role grants, as a session lists it: the features, the actions once, and for each feature a number
  * whose bits say which of those actions, the first the lowest.
  */
-const grantsOf = (permissions: readonly string[]) => {
+const encodeGrants = (permissions: readonly string[]) => {
   const parts = permissions.map((permission) => permission.split(':').slice(1));
   const features = [...new Set(parts.map(([feature]) => feature))];
   const actions = [...new Set(parts.map(([, action]) => action))];
@@ -82,7 +82,7 @@ const grantsOf = (permissions: readonly string[]) => {
  * What Clerk answers about an application's token: what the token itself says, and that it stands. It knows
  * no opaque one.
  */
-const consentOf = (token: string): object | null => {
+const describeConsent = (token: string): object | null => {
   if (token.startsWith('oat_')) {
     return null;
   }
@@ -113,8 +113,8 @@ export const createTestClerk = ({
   audience = [`${origin}/api`, `${origin}/mcp`],
 }: TestClerkOptions) => {
   const signer = createTestIssuer(issuer);
-  const granted = permissions.map(permissionOf);
-  const { fea, ...grants } = grantsOf(granted);
+  const granted = permissions.map(toPermission);
+  const { fea, ...grants } = encodeGrants(granted);
   const organizationKey = `ak_${organizationId}`;
   const secretKey = `sk_${isDevelopment(issuer) ? 'test' : 'live'}_TEST`;
   const asked: string[] = [];
@@ -135,7 +135,7 @@ export const createTestClerk = ({
     }
     if (path === '/v1/oauth_applications/access_tokens/verify') {
       const { access_token: token } = (await request.json()) as { access_token: string };
-      return consentOf(token);
+      return describeConsent(token);
     }
     const [, id] = MEMBERSHIPS.exec(path) ?? [];
     if (id === undefined) {
@@ -199,6 +199,6 @@ export const createTestClerk = ({
      * The `fetch` of a test: Clerk answers what `/clerk` asks, and `others` everything else, what your own
      * code asks Clerk too. Without `others`, that fails as it does without a network.
      */
-    fetch: fetchOf(answer),
+    fetch: createTestFetch(answer),
   };
 };

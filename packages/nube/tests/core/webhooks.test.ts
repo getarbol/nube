@@ -22,12 +22,12 @@ const NOW = 1_800_000_000_000;
 const now = () => NOW;
 
 /** A signing secret in the specification's spelling. */
-const secretOf = (key: string) => `whsec_${new TextEncoder().encode(key).toBase64()}`;
+const createSecret = (key: string) => `whsec_${new TextEncoder().encode(key).toBase64()}`;
 const reason = (verification: { ok: boolean; error?: { data: { reason: string } } }) =>
   verification.ok ? 'ok' : verification.error?.data.reason;
 
 describe('verifyStandardWebhook', () => {
-  const secret = secretOf('standard-webhooks-secret');
+  const secret = createSecret('standard-webhooks-secret');
   const delivery = () => new Headers(signStandardWebhook({ id: 'msg_1', now, payload: BODY, secret }));
   // The package checks the timestamp against the clock, so the clock is the delivery's.
   beforeEach(() => {
@@ -50,7 +50,7 @@ describe('verifyStandardWebhook', () => {
   });
 
   it('refuses another body, another id, another secret and an old delivery', async () => {
-    const other = secretOf('another-secret');
+    const other = createSecret('another-secret');
     expect(reason(await verifyStandardWebhook({ body: `${BODY} `, headers: delivery(), secret }))).toBe(
       'mismatch',
     );
@@ -115,7 +115,7 @@ describe('verifyStandardWebhook', () => {
 });
 
 /** The HMAC-SHA256 of a text, in hexadecimal. */
-const hmacOf = async (secret: string, text: string): Promise<string> => {
+const signHmac = async (secret: string, text: string): Promise<string> => {
   const algorithm = { name: 'HMAC', hash: 'SHA-256' };
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), algorithm, false, [
     'sign',
@@ -129,7 +129,7 @@ describe('senders with a signature of their own', () => {
   const secret = 'a-shared-secret';
 
   it('checks an HMAC of the body, alone or after its algorithm', async () => {
-    const signature = await hmacOf(secret, BODY);
+    const signature = await signHmac(secret, BODY);
     expect(await verifyHmacSignature({ body, secret, signature })).toBe(true);
     expect(await verifyHmacSignature({ body, secret, signature: `sha256=${signature}` })).toBe(true);
     expect(await verifyHmacSignature({ body, secret: 'another', signature })).toBe(false);
@@ -140,13 +140,13 @@ describe('senders with a signature of their own', () => {
 
   it('checks a signature of a timestamp and the body, while it is fresh', async () => {
     const at = Math.floor(nowMs() / 1000);
-    const signature = `t=${at},v1=${await hmacOf('the-old-secret', `${at}.${BODY}`)},v1=${await hmacOf(secret, `${at}.${BODY}`)}`;
+    const signature = `t=${at},v1=${await signHmac('the-old-secret', `${at}.${BODY}`)},v1=${await signHmac(secret, `${at}.${BODY}`)}`;
     const signedNow = { body, label: 'v1', secret, signature };
     expect(await verifyTimestampedSignature(signedNow)).toBe(true);
     expect(await verifyTimestampedSignature({ ...signedNow, label: 'v0' })).toBe(false);
     expect(await verifyTimestampedSignature({ ...signedNow, signature: null })).toBe(false);
     const late = at - 400;
-    const old = { ...signedNow, signature: `t=${late},v1=${await hmacOf(secret, `${late}.${BODY}`)}` };
+    const old = { ...signedNow, signature: `t=${late},v1=${await signHmac(secret, `${late}.${BODY}`)}` };
     expect(await verifyTimestampedSignature(old)).toBe(false);
     expect(await verifyTimestampedSignature({ ...old, toleranceSeconds: 600 })).toBe(true);
   });
@@ -154,7 +154,7 @@ describe('senders with a signature of their own', () => {
 
 describe('webhook POST pages', () => {
   const payload = '{"note":"✓"}\n';
-  const env = { secret: secretOf('the-current-secret') };
+  const env = { secret: createSecret('the-current-secret') };
   const context = { requestId: 'request_1' } as RouteContext;
   const lines: string[] = [];
   beforeEach(() => {
@@ -175,14 +175,14 @@ describe('webhook POST pages', () => {
   it('authenticates the original bytes with a rotated secret before parsing JSON', async () => {
     const onDelivery = vi.fn(({ event }: { event: unknown }) => Response.json(event));
     const receive = webhook<typeof env>({
-      secret: ({ secret }) => Promise.resolve([secretOf('the-old-secret'), secret]),
+      secret: ({ secret }) => Promise.resolve([createSecret('the-old-secret'), secret]),
       handle: onDelivery,
     });
-    const statusOf = async (sent: Request) => (await receive(sent, env, context)).status;
-    expect(await statusOf(request({}))).toBe(401);
-    expect(await statusOf(request(signed(), payload.trim()))).toBe(401);
-    expect(await statusOf(request(signed(), '{'))).toBe(401);
-    expect(await statusOf(request({ ...signed(), 'webhook-id': 'delivery_2' }))).toBe(401);
+    const readStatus = async (sent: Request) => (await receive(sent, env, context)).status;
+    expect(await readStatus(request({}))).toBe(401);
+    expect(await readStatus(request(signed(), payload.trim()))).toBe(401);
+    expect(await readStatus(request(signed(), '{'))).toBe(401);
+    expect(await readStatus(request({ ...signed(), 'webhook-id': 'delivery_2' }))).toBe(401);
     expect(onDelivery).not.toHaveBeenCalled();
     expect(JSON.parse(lines[0] ?? '')).toEqual({
       event: 'nube.webhook.rejected',
@@ -216,7 +216,7 @@ describe('webhook POST pages', () => {
       handle: ({ event }) => Response.json({ event }),
     });
     const send = async (text: string) =>
-      await receive(request({ 'x-signature': await hmacOf('shared', text) }, text), undefined, context);
+      await receive(request({ 'x-signature': await signHmac('shared', text) }, text), undefined, context);
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await (await send('{"note":"a","extra":1}')).json()).toEqual({ event: { note: 'a' } });
     expect((await send('{"note":1}')).status).toBe(400);

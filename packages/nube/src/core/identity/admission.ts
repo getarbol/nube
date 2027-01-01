@@ -12,7 +12,7 @@ import { isRecord, refuse } from '../internal/checks';
 import { reportUnexpected } from '../observability/telemetry';
 import type { BackgroundContext } from '../observability/telemetry';
 import { refuseMismatch } from '../schemas/issues';
-import { checkAccessToken, isJwtShaped, namesIssuer, principalOf } from './access-tokens';
+import { checkAccessToken, isJwtShaped, namesIssuer, readPrincipal } from './access-tokens';
 import type { AccessTokenPolicy } from './access-tokens';
 import { httpsIdentifier, isScopeToken } from './oauth';
 import type { OAuthResource } from './oauth';
@@ -494,7 +494,7 @@ export const createTokenAuthorization = <E>(
   http: HttpAudiences = { basePath: null, others: [] },
 ) => {
   /** The local developer, when the request presents the development token to a local host. */
-  const developerOf = async (
+  const findDeveloper = async (
     request: Request,
     context: TokenResolutionContext<E> | undefined,
   ): Promise<TokenPrincipal | undefined> => {
@@ -518,7 +518,10 @@ export const createTokenAuthorization = <E>(
   };
 
   /** What the configuration expects of the token of a request, or undefined when it names no issuer. */
-  const expectedOf = ({ request, surface }: TokenResolutionContext<E>): AccessTokenContext<E>['expected'] => {
+  const readExpected = ({
+    request,
+    surface,
+  }: TokenResolutionContext<E>): AccessTokenContext<E>['expected'] => {
     const { issuer, jwksUri } = policy;
     return issuer
       ? {
@@ -542,18 +545,18 @@ export const createTokenAuthorization = <E>(
     if (machine) {
       return await checkAccessToken(token, machine);
     }
-    const expected = expectedOf(context);
+    const expected = readExpected(context);
     return expected ? await checkAccessToken(token, expected) : err('iss');
   };
 
   /** The caller verified claims name, by the project's mapping or the standard one, or their refusal. */
-  const callerOf = async (
+  const resolveCaller = async (
     claims: Claims,
     machine: MachineTokenPolicy | undefined,
     context: TokenResolutionContext<E>,
   ): Promise<TokenPrincipal | Refused | null> => {
     if (!machine) {
-      return policy.principal ? await policy.principal(claims, context) : principalOf(claims);
+      return policy.principal ? await policy.principal(claims, context) : readPrincipal(claims);
     }
     const grant = machineGrant(machine, claims);
     if (!grant) {
@@ -570,7 +573,7 @@ export const createTokenAuthorization = <E>(
     context: TokenResolutionContext<E>,
   ): Promise<Result<Admitted, Failure>> => {
     const admission = await admitAnswered(
-      () => verifier(token, { ...context, expected: expectedOf(context) }),
+      () => verifier(token, { ...context, expected: readExpected(context) }),
       strictAdmission(requirement),
     );
     if (admission.ok) {
@@ -603,7 +606,7 @@ export const createTokenAuthorization = <E>(
     }
     try {
       const admit = strictAdmission(requirement);
-      const admission = admit(await callerOf(checked.value, machine, context), checked.value);
+      const admission = admit(await resolveCaller(checked.value, machine, context), checked.value);
       if (admission.ok) {
         issuerTokens.add(admission.value);
       }
@@ -626,7 +629,7 @@ export const createTokenAuthorization = <E>(
     if (request.headers.has('x-api-key')) {
       return refused('missing');
     }
-    const developer = await developerOf(request, context);
+    const developer = await findDeveloper(request, context);
     if (developer) {
       return admitTo(requirement, developer);
     }
@@ -645,6 +648,6 @@ export const createTokenAuthorization = <E>(
     if (!apiKey) {
       return refused('opaque');
     }
-    return await admitAnswered(() => apiKey(token, { ...context, expected: expectedOf(context) }), admit);
+    return await admitAnswered(() => apiKey(token, { ...context, expected: readExpected(context) }), admit);
   };
 };

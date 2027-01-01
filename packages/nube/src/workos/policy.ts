@@ -3,7 +3,7 @@
  * organization and whose resources are named by the project's own ids.
  */
 import { LongListError } from '../access/long-list';
-import { decisionOf } from '../access/service';
+import { readDecision } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
 import type {
   AccessContext,
@@ -17,7 +17,7 @@ import { isRecord, ProjectError } from '../core/internal/checks';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
 import { refuseUnknownSettings } from '../core/internal/settings';
-import type { OnlySettingsOf } from '../core/internal/settings';
+import type { OnlyKnownSettings } from '../core/internal/settings';
 import { activeMembership, anyMembership, everyRecord, isMembershipId, workosClient } from './api';
 import type { AskWorkos } from './api';
 import { roleByMembership, rolesOn, setRole } from './roles';
@@ -57,7 +57,7 @@ const MAX_NAME_LENGTH = 48;
 const shortName = (name: string): string => name.slice(0, MAX_NAME_LENGTH).replace(/[\uD800-\uDBFF]$/v, '');
 
 /** A person as WorkOS answers one of the members, without what a person has not said. */
-const personOf = ({ user_id: id, user }: Readonly<Record<string, unknown>>): AccessPerson => {
+const toPerson = ({ user_id: id, user }: Readonly<Record<string, unknown>>): AccessPerson => {
   const { name, email } = isRecord(user) ? user : {};
   return {
     id: String(id),
@@ -69,9 +69,9 @@ const personOf = ({ user_id: id, user }: Readonly<Record<string, unknown>>): Acc
 /** Where WorkOS answers about a membership, whose id was checked or came from it. */
 const memberPath = (membership: string): string => `/authorization/organization_memberships/${membership}`;
 /** Where WorkOS keeps the roles of a membership. */
-const rolesPathOf = (membership: string): string => `${memberPath(membership)}/role_assignments`;
+const buildRolesPath = (membership: string): string => `${memberPath(membership)}/role_assignments`;
 /** Where WorkOS keeps a resource, named by the project's own id. */
-const pathOf = ({ type, id }: Resource, { organizationId }: Principal): string =>
+const buildResourcePath = ({ type, id }: Resource, { organizationId }: Principal): string =>
   `/authorization/organizations/${encodeURIComponent(organizationId)}/resources/${encodeURIComponent(type)}/${encodeURIComponent(id)}`;
 
 /** Leaves out a list that is too long to be read whole, and no other failure. */
@@ -108,10 +108,10 @@ const permissionNamed = (action: string, resource: string): string => `${resourc
  * @see [docs/guides/access.md](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#decide-with-workos)
  */
 export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings = WorkosPolicySettings>(
-  settings: (env: E) => S & OnlySettingsOf<WorkosPolicySettings, S>,
+  settings: (env: E) => S & OnlyKnownSettings<WorkosPolicySettings, S>,
 ): Required<PolicyProvider<E>> => {
   /** The settings of a request's environment, which only a call has. */
-  const settingsOf = ({ env }: AccessContext<E>): WorkosPolicySettings => {
+  const readSettings = ({ env }: AccessContext<E>): WorkosPolicySettings => {
     const stated: WorkosPolicySettings = settings(env);
     refuseUnknownSettings('workosPolicy', stated, ['apiKey', 'permission', 'membershipClaim']);
     return stated;
@@ -121,38 +121,38 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
   const asking =
     (context: AccessContext<E>): AskWorkos =>
     async (path, question) => {
-      const key = await secretText('workosPolicy: apiKey', settingsOf(context).apiKey);
+      const key = await secretText('workosPolicy: apiKey', readSettings(context).apiKey);
       return await workosClient(key, context.signal)(path, question);
     };
 
   /** The id of the caller's active membership of its organization, or undefined when it has none. */
-  const activeMembershipOf = oncePerRequest(async (context: AccessContext<E>) => {
+  const findActiveMembership = oncePerRequest(async (context: AccessContext<E>) => {
     const { actorId: userId, organizationId } = context.principal;
     const membership = await activeMembership(asking(context), { userId, organizationId });
     return membership?.id;
   });
 
   /** The membership the verified token names for this very caller, or else the one WorkOS answers. */
-  const membershipOf = async (context: AccessContext<E>): Promise<string | undefined> => {
+  const findMembership = async (context: AccessContext<E>): Promise<string | undefined> => {
     const { principal, claims } = context;
     // Only a person is a member: a service's client or an API key is no subject WorkOS decides about.
     if (principal.actorKind !== 'user') {
       return undefined;
     }
-    const { membershipClaim = 'organization_membership_id' } = settingsOf(context);
+    const { membershipClaim = 'organization_membership_id' } = readSettings(context);
     const claimed = claims[membershipClaim];
     const ownClaims = claims.sub === principal.actorId && claims.org_id === principal.organizationId;
     if (ownClaims && isMembershipId(claimed)) {
       return claimed;
     }
-    return await activeMembershipOf(context);
+    return await findActiveMembership(context);
   };
 
   /**
    * The id WorkOS gave the resource of the caller's organization. It is found by its type, since its external
    * id may be another (https://github.com/workos/emulate/blob/main/docs/behavior.md).
    */
-  const organizationResourceOf = oncePerRequest(async (context: AccessContext<E>) => {
+  const findOrganizationResource = oncePerRequest(async (context: AccessContext<E>) => {
     const { organizationId } = context.principal;
     const [own] = await everyRecord(asking(context), '/authorization/resources', {
       filters: { organization_id: organizationId, resource_type_slug: 'organization' },
@@ -177,18 +177,18 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
       body: {
         permission_slug: slug,
         ...(isItself(resource, context.principal)
-          ? { resource_id: await organizationResourceOf(context) }
+          ? { resource_id: await findOrganizationResource(context) }
           : { resource_type_slug: resource.type, resource_external_id: resource.id }),
       },
     });
     // A resource WorkOS does not know is denied like any other, so an answer never says which ids exist.
-    return answer ? decisionOf(answer.authorized) : false;
+    return answer ? readDecision(answer.authorized) : false;
   };
 
   /** The id WorkOS gave a resource of the caller's organization, or undefined for one it does not hold. */
-  const resourceIdOf = async (named: Resource, context: AccessContext<E>): Promise<string | undefined> => {
+  const findResourceId = async (named: Resource, context: AccessContext<E>): Promise<string | undefined> => {
     if (isItself(named, context.principal)) {
-      return await organizationResourceOf(context);
+      return await findOrganizationResource(context);
     }
     const { type, id } = named;
     const { organizationId } = context.principal;
@@ -223,14 +223,14 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
     // The caller's own is in its token; anyone else's is looked up.
     const isCaller = id === actorId;
     const found = isCaller ? undefined : await find(ask, { userId: id, organizationId });
-    const membership = isCaller ? await membershipOf(context) : found?.id;
-    return membership && rolesPathOf(membership);
+    const membership = isCaller ? await findMembership(context) : found?.id;
+    return membership && buildRolesPath(membership);
   };
 
   return {
     async evaluate({ action, resource }, context) {
-      const { permission = permissionNamed } = settingsOf(context);
-      const membership = await membershipOf(context);
+      const { permission = permissionNamed } = readSettings(context);
+      const membership = await findMembership(context);
       const slug = permission(action.name, resource.type);
       return membership ? await isAuthorized({ membership, slug, resource }, context) : false;
     },
@@ -240,15 +240,15 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
           `WorkOS lists the ${type} resources of a parent: name it, such as its workspace, or say in policy.ts that they are directly in the organization with ${type}: { actions: [...] }.`,
         );
       }
-      const membership = await membershipOf(context);
+      const membership = await findMembership(context);
       if (!membership) {
         return [];
       }
-      const { permission = permissionNamed } = settingsOf(context);
+      const { permission = permissionNamed } = readSettings(context);
       const slug = permission(action.name, type);
       const [mayOnAll, parentId] = await Promise.all([
         isAuthorized({ membership, slug, resource: parent }, context),
-        resourceIdOf(parent, context),
+        findResourceId(parent, context),
       ]);
       if (!parentId) {
         return [];
@@ -280,13 +280,13 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
         .map(externalId);
     },
     async searchActions({ resource, actions }, context) {
-      const membership = await membershipOf(context);
+      const membership = await findMembership(context);
       if (!membership) {
         return [];
       }
       const { type, id } = resource;
       const named = isItself(resource, context.principal)
-        ? encodeURIComponent(await organizationResourceOf(context))
+        ? encodeURIComponent(await findOrganizationResource(context))
         : `${encodeURIComponent(type)}/${encodeURIComponent(id)}`;
       // Those it answers are the ones a check on the resource would allow, whichever type each one was made for.
       const permitted = await everyRecord(
@@ -294,18 +294,18 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
         `${memberPath(membership)}/resources/${named}/permissions`,
         { mayBeAbsent: true, filters: {} },
       );
-      const { permission = permissionNamed } = settingsOf(context);
+      const { permission = permissionNamed } = readSettings(context);
       const slugs = new Set(permitted.map(({ slug }) => slug));
       return actions.filter((action) => slugs.has(permission(action, type)));
     },
     async searchPeople({ action, resource, roles }, context) {
       const { principal } = context;
-      const { permission = permissionNamed } = settingsOf(context);
+      const { permission = permissionNamed } = readSettings(context);
       const ask = asking(context);
-      const itself = isItself(resource, principal) ? await organizationResourceOf(context) : undefined;
+      const itself = isItself(resource, principal) ? await findOrganizationResource(context) : undefined;
       const path = itself
         ? `/authorization/resources/${encodeURIComponent(itself)}`
-        : pathOf(resource, principal);
+        : buildResourcePath(resource, principal);
       const [members, everyRole] = await Promise.all([
         everyRecord(ask, `${path}/organization_memberships`, {
           // `direct`, which it takes when nobody says, would leave out whoever may by a role further up.
@@ -322,12 +322,12 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
         ? { resource_id: itself }
         : { resource_type_slug: resource.type, resource_external_id: resource.id };
       // Many more may have a role there than may do this. Where all those roles are too many, each person's are read.
-      const roleOf = everyRole && roleByMembership(everyRole, roles);
+      const findRole = everyRole && roleByMembership(everyRole, roles);
       return await Promise.all(
         people.map(async (member) => {
           const id = String(member.id);
-          const own = roleOf ?? roleByMembership(await rolesOn(ask, rolesPathOf(id), named), roles);
-          return { ...personOf(member), ...own.get(id) };
+          const own = findRole ?? roleByMembership(await rolesOn(ask, buildRolesPath(id), named), roles);
+          return { ...toPerson(member), ...own.get(id) };
         }),
       );
     },
@@ -350,18 +350,18 @@ export const workosPolicy = <E = RegisteredEnv, S extends WorkosPolicySettings =
       });
       if (!created) {
         // It holds one by this id, which is now where it is said to be.
-        await ask(pathOf({ type, id }, principal), {
+        await ask(buildResourcePath({ type, id }, principal), {
           method: 'PATCH',
           body: {
             ...(name ? { name: shortName(name) } : {}),
-            ...(isTop ? { parent_resource_id: await organizationResourceOf(context) } : within),
+            ...(isTop ? { parent_resource_id: await findOrganizationResource(context) } : within),
           },
           repeat: true,
         });
       }
     },
     async unregister(resource, context) {
-      await asking(context)(`${pathOf(resource, context.principal)}?cascade_delete=true`, {
+      await asking(context)(`${buildResourcePath(resource, context.principal)}?cascade_delete=true`, {
         method: 'DELETE',
         mayBeAbsent: true,
         repeat: true,

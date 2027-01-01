@@ -12,7 +12,7 @@ const STATES =
   'AL1 AK2 AZ4 AR5 CA6 CO8 CT9 DE10 DC11 FL12 GA13 HI15 ID16 IL17 IN18 IA19 KS20 KY21 LA22 ME23 MD24 MA25 MI26 MN27 MS28 MO29 MT30 NE31 NV32 NH33 NJ34 NM35 NY36 NC37 ND38 OH39 OK40 OR41 PA42 RI44 SC45 SD46 TN47 TX48 UT49 VT50 VA51 WA53 WV54 WI55 WY56';
 const stateNumber = (state: string): string | undefined =>
   new RegExp(`\\b${state}(\\d+)`, 'v').exec(STATES)?.[1];
-const stateOf = (number: string): string | undefined =>
+const findState = (number: string): string | undefined =>
   new RegExp(`([A-Z]{2})${number}\\b`, 'v').exec(STATES)?.[1];
 
 /** What HL7 calls a type of document, and how its number is written. */
@@ -140,7 +140,7 @@ export const unitedStates: Country<UsDocument> = {
     const issuer = system?.slice(DOCUMENTS[documentType].system?.length) ?? '';
     const issuers: Partial<Record<UsDocumentType, string | undefined>> = {
       MA: assigner?.display,
-      DL: stateOf(issuer),
+      DL: findState(issuer),
       PPN: issuer,
     };
     const issuedBy = issuers[documentType];
