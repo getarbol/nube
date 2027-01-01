@@ -53,7 +53,7 @@ const Shape = {
 };
 
 /** The document of a service that takes every shape, answers it and says it of an error. */
-const documentOf = () => {
+const createDocument = () => {
   const errors = defineErrors({
     NOTE_LOCKED: { status: 409, dataSchema: { pair: Shape.pair } },
   });
@@ -95,7 +95,7 @@ const documentOf = () => {
 };
 
 /** Every schema of a document: its components, and what each body, answer and parameter says of itself. */
-const schemasOf = (node: unknown, path: string): [path: string, schema: unknown][] => {
+const collectSchemas = (node: unknown, path: string): [path: string, schema: unknown][] => {
   if (!isRecord(node) && !Array.isArray(node)) {
     return [];
   }
@@ -105,16 +105,16 @@ const schemasOf = (node: unknown, path: string): [path: string, schema: unknown]
     }
     return key === 'schemas'
       ? Object.entries(held as object).map(([name, schema]): [string, unknown] => [name, schema])
-      : schemasOf(held, `${path}/${key}`);
+      : collectSchemas(held, `${path}/${key}`);
   });
 };
 
 it('publishes every shape as OpenAPI 3.1 and JSON Schema 2020-12 define it', async () => {
-  const document = documentOf();
+  const document = createDocument();
   const { valid, errors, version } = await validate(structuredClone(document));
   expect({ valid, errors, version }).toEqual({ valid: true, errors: [], version: '3.1' });
   const ajv = new Ajv2020({ strict: false, validateFormats: false });
-  const schemas = schemasOf(document, '');
+  const schemas = collectSchemas(document, '');
   const wrong = schemas.flatMap(([path, schema]) =>
     ajv.validateSchema(schema as object) === true ? [] : [`${path}: ${ajv.errorsText()}`],
   );
@@ -123,7 +123,7 @@ it('publishes every shape as OpenAPI 3.1 and JSON Schema 2020-12 define it', asy
 });
 
 it('publishes a tuple as a schema for each position and nothing after them', () => {
-  const text = JSON.stringify(documentOf());
+  const text = JSON.stringify(createDocument());
   expect(text).toContain('"minItems":2,"prefixItems":[{"type":"number"}');
   expect(text).not.toContain('additionalItems');
 });

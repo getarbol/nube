@@ -34,7 +34,7 @@ export interface DecryptionOptions extends EncryptionOptions {
 }
 
 /** The key a secret stands for here: the same secret used for anything else opens nothing. */
-const keyOf = async (secret: Secret): Promise<CryptoKey> => {
+const createCryptoKey = async (secret: Secret): Promise<CryptoKey> => {
   const text = await secretText('The key of encryption', secret);
   refuseMistake(text.length < 32, 'The key of encryption has at least 32 characters.');
   const bytes = new TextEncoder().encode(text);
@@ -68,7 +68,7 @@ export const encrypt = async (
   await new EncryptJWT({ credential })
     .setProtectedHeader(HEADER)
     .setSubject(owner)
-    .encrypt(await keyOf(key));
+    .encrypt(await createCryptoKey(key));
 
 /**
  * The credential `encrypt` was given. It throws when no key opens the text or it belongs to another: a stored
@@ -85,7 +85,7 @@ export const decrypt = async (
   { key, formerKeys = [], owner }: DecryptionOptions,
 ): Promise<string> => {
   for (const secret of [key, ...formerKeys]) {
-    const opened = await jwtDecrypt(encrypted, await keyOf(secret), {
+    const opened = await jwtDecrypt(encrypted, await createCryptoKey(secret), {
       subject: owner,
       keyManagementAlgorithms: [HEADER.alg],
       contentEncryptionAlgorithms: [HEADER.enc],

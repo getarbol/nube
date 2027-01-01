@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
-import { askService, recordsOf } from '../access/service';
+import { askService, readRecords } from '../access/service';
 import { isRecord } from '../core/internal/checks';
 
 /** Where Cloudflare answers. */
@@ -61,7 +61,7 @@ const readBuilt = (root: string, name: string): Readonly<Record<string, unknown>
 };
 
 /** The cron of a trigger, and none for one of another kind. */
-const cronOf = (trigger: unknown): string[] => {
+const readCron = (trigger: unknown): string[] => {
   if (!isRecord(trigger) || !TRIGGERS.has(trigger.type)) {
     throw new TypeError('The build states a trigger that Nube does not know, so no cron was changed.');
   }
@@ -96,7 +96,7 @@ export const readBuiltCrons = (directory: string): BuiltCrons => {
   const account = isRecord(settings) ? settings.accountId : undefined;
   return {
     worker: name,
-    crons: [...new Set(triggers.flatMap(cronOf))],
+    crons: [...new Set(triggers.flatMap(readCron))],
     ...(typeof account === 'string' ? { account } : {}),
   };
 };
@@ -104,7 +104,7 @@ export const readBuiltCrons = (directory: string): BuiltCrons => {
 /** The crons in an answer of Cloudflare, refused when it lists none it can read: unknown is not none. */
 const cronsIn = (answer: Readonly<Record<string, unknown>> | null): string[] => {
   const listed = answer?.result;
-  return recordsOf(isRecord(listed) ? listed.schedules : undefined).map(({ cron }) => {
+  return readRecords(isRecord(listed) ? listed.schedules : undefined).map(({ cron }) => {
     if (typeof cron !== 'string') {
       throw new TypeError('Cloudflare answered a cron without its schedule.');
     }

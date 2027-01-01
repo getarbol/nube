@@ -1,5 +1,5 @@
 /** WorkOS's API as identity and access ask it: one bounded JSON request with the environment's key. */
-import { askService, everyPage, recordsOf } from '../access/service';
+import { askService, everyPage, readRecords } from '../access/service';
 import { hasDotSegment, isRecord, ProjectError } from '../core/internal/checks';
 
 /** Where WorkOS answers. */
@@ -77,7 +77,7 @@ export const everyRecord = async (
     }
     const page = answer?.list_metadata;
     return {
-      found: answer ? recordsOf(answer.data) : [],
+      found: answer ? readRecords(answer.data) : [],
       next: isRecord(page) && typeof page.after === 'string' ? page.after : undefined,
     };
   });
@@ -107,7 +107,7 @@ const membershipIn = async (
     statuses: statuses.join(','),
   });
   const answer = await ask(`/user_management/organization_memberships?${query}`);
-  const found = recordsOf(answer?.data).find(
+  const found = readRecords(answer?.data).find(
     ({ status, user_id: member, organization_id: organization }) =>
       statuses.includes(String(status)) && member === userId && organization === organizationId,
   );

@@ -5,7 +5,7 @@
  */
 import { clientMethod, resourceMethod } from '../http/names';
 import { refuse } from '../internal/checks';
-import { isPageOf } from '../schemas/pagination';
+import { isPageKind } from '../schemas/pagination';
 import type { AppManifest, OperationShape } from './manifest';
 
 /** What says how an application names its routes. */
@@ -24,7 +24,7 @@ export const clientPath = (
     return undefined;
   }
   if (resourceNames) {
-    return resourceMethod(name, http, isPageOf('list', output));
+    return resourceMethod(name, http, isPageKind('list', output));
   }
   const { group, method } = clientMethod(name, http.path);
   return [group, method];

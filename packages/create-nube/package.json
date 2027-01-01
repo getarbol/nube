@@ -1,6 +1,6 @@
 {
   "name": "create-nube",
-  "version": "4.3.0",
+  "version": "4.4.0",
   "description": "Create a Nube project: a typed API, MCP tools and a single-page app on one Cloudflare Worker.",
   "keywords": [
     "cloudflare-workers",

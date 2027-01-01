@@ -56,7 +56,7 @@ const childSchemas = (node: SchemaNode): readonly unknown[] => [
 ];
 
 /** A schema's tree: what `$ref` may name in it, and whether it marks anything secret. */
-const treeOf = (schema: object): SchemaTree => {
+const getTree = (schema: object): SchemaTree => {
   const known = trees.get(schema);
   if (known) {
     return known;
@@ -93,7 +93,7 @@ const treeOf = (schema: object): SchemaTree => {
 
 /** Whether a schema marks any value secret, at any depth. */
 export const holdsSecrets = (schema: TSchema): boolean => {
-  const { secret } = treeOf(schema);
+  const { secret } = getTree(schema);
   return secret;
 };
 
@@ -273,6 +273,6 @@ export const withoutSecrets = (
   /** What the schema describes. It is copied, never changed. */
   value: unknown,
 ): unknown => {
-  const kept = visit([schema], value, treeOf(schema));
+  const kept = visit([schema], value, getTree(schema));
   return kept === REMOVED ? undefined : kept;
 };

@@ -153,8 +153,8 @@ rules = { no-console = "off" }
 
 ## Move from the presets
 
-`@arbol-ai/nube/oxlint` and `@arbol-ai/nube/oxfmt` are deprecated. They work as they did, with their own rules and a warning, and the
-next major version removes them. In a project that has them:
+`@arbol-ai/nube/oxlint` and `@arbol-ai/nube/oxfmt` are deprecated. They work as they did, with their own rules and a warning, and a
+later version removes them. In a project that has them:
 
 1. Copy the configuration: `cp node_modules/@arbol-ai/nube/templates/project/bunfig.toml.template bunfig.toml`. Keep what the
    project's own `bunfig.toml` said.

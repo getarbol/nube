@@ -91,16 +91,16 @@ describe('problemTypes of nube.config.ts', () => {
       code: 'NOTE_LOCKED',
     });
     expect(await call({})).toMatchObject({ type: unauthorized, code: 'UNAUTHORIZED' });
-    const addressOf = documented(app);
-    expect([addressOf('NoteLockedProblem'), addressOf('UnauthorizedProblem')]).toEqual([
+    const findAddress = documented(app);
+    expect([findAddress('NoteLockedProblem'), findAddress('UnauthorizedProblem')]).toEqual([
       locked,
       unauthorized,
     ]);
   });
 
   it('leaves the other ones at their URN', () => {
-    const addressOf = documented(openNote({ project: 'https://docs.example.test/notes/' }));
-    expect(addressOf('UnauthorizedProblem')).toBe('urn:nube:problem:nube:unauthorized');
+    const findAddress = documented(openNote({ project: 'https://docs.example.test/notes/' }));
+    expect(findAddress('UnauthorizedProblem')).toBe('urn:nube:problem:nube:unauthorized');
   });
 
   it.each([

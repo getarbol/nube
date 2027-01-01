@@ -2,7 +2,7 @@
  * `nube roles --workos`: what a WorkOS environment lacks of the scopes and roles of `auth.ts`, and with
  * `--push`, what creates it. It deletes nothing.
  */
-import { recordsOf } from '../access/service';
+import { readRecords } from '../access/service';
 import { everyRecord, workosClient } from '../workos/api';
 import type { AskWorkos } from '../workos/api';
 import type { DeclaredAccess } from './roles';
@@ -77,7 +77,7 @@ export const compareWorkos = async (
     );
   }
   const present = new Map(
-    recordsOf(environment?.data).map(({ slug, permissions }) => [
+    readRecords(environment?.data).map(({ slug, permissions }) => [
       String(slug),
       Array.isArray(permissions) ? permissions.map(String) : [],
     ]),
@@ -131,4 +131,5 @@ export const changesText = ({ permissions, roles, unknown }: WorkosChanges): str
   ].join('\n');
 
 /** Asks the WorkOS environment that an API key belongs to. */
-export const environmentOf = (key: string): AskWorkos => workosClient(key, AbortSignal.timeout(TIMEOUT_MS));
+export const connectEnvironment = (key: string): AskWorkos =>
+  workosClient(key, AbortSignal.timeout(TIMEOUT_MS));

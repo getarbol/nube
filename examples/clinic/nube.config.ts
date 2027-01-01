@@ -8,6 +8,8 @@ import { bindings } from 'cf/config';
 export default defineConfig({
   origin: 'https://clinic.example.com',
   compatibilityDate: '2026-12-21',
+  // `patients.list` and `encounters.summary.get`, in OpenAPI and in the client.
+  resourceNames: true,
   // Every log, invocation and trace is kept, with the query of each address.
   observability: {
     enabled: false,

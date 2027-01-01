@@ -87,7 +87,7 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
    * The resource a request names, by WorkOS's id or by the project's own. `parent_` reads the one it says
    * that is in.
    */
-  const resourceOf = (asked: Asked, prefix: '' | 'parent_' = ''): TestResource | undefined => {
+  const findResource = (asked: Asked, prefix: '' | 'parent_' = ''): TestResource | undefined => {
     const id = asked[`${prefix}resource_id`];
     if (id !== undefined) {
       return resources.get(id);
@@ -102,12 +102,12 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
     );
   };
   /** A resource of the test's organization, by the project's own id. */
-  const ownOf = (type: string, id: string): TestResource | undefined =>
-    resourceOf({ organization_id: home, resource_type_slug: type, resource_external_id: id });
+  const findOwnResource = (type: string, id: string): TestResource | undefined =>
+    findResource({ organization_id: home, resource_type_slug: type, resource_external_id: id });
   /** The resource and all it is in, up to the organization. */
-  const lineOf = (resource: TestResource | undefined): readonly TestResource[] =>
-    resource ? [resource, ...lineOf(resources.get(resource.parent_resource_id ?? ''))] : [];
-  const childrenOf = ({ id }: TestResource): TestResource[] =>
+  const listLineage = (resource: TestResource | undefined): readonly TestResource[] =>
+    resource ? [resource, ...listLineage(resources.get(resource.parent_resource_id ?? ''))] : [];
+  const listChildren = ({ id }: TestResource): TestResource[] =>
     [...resources.values()].filter(({ parent_resource_id: parent }) => parent === id);
 
   const hold = (resource: Omit<TestResource, 'updated_at'>): TestResource => {
@@ -116,10 +116,10 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
     return held;
   };
   /** The resource of an organization itself, which WorkOS makes with it. */
-  const rootOf = (organizationId: string): TestResource => {
+  const getRoot = (organizationId: string): TestResource => {
     const own = { organization_id: organizationId, resource_type_slug: 'organization' };
     return (
-      resourceOf({ ...own, resource_external_id: organizationId }) ??
+      findResource({ ...own, resource_external_id: organizationId }) ??
       hold({
         ...own,
         id: newId('authz_resource'),
@@ -134,8 +134,8 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
    * in the resource.
    */
   const place = (asked: Asked, parent: TestResource | undefined): TestResource | undefined => {
-    const held = resourceOf(asked);
-    if (!parent || (held && lineOf(parent).includes(held))) {
+    const held = findResource(asked);
+    if (!parent || (held && listLineage(parent).includes(held))) {
       return undefined;
     }
     const { organization_id = '', resource_type_slug = '', resource_external_id: external_id = '' } = asked;
@@ -149,13 +149,13 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
     });
   };
   /** What a request says that a resource is in, or `current` when it says nothing of it. */
-  const parentOf = (asked: Asked, current: TestResource | undefined): TestResource | undefined =>
+  const findParent = (asked: Asked, current: TestResource | undefined): TestResource | undefined =>
     (asked.parent_resource_id ?? asked.parent_resource_type_slug) === undefined
       ? current
-      : resourceOf(asked, 'parent_');
+      : findResource(asked, 'parent_');
   /** Removes a resource, all that is in it and every role on them. */
   const remove = (resource: TestResource): 204 => {
-    for (const child of childrenOf(resource)) {
+    for (const child of listChildren(resource)) {
       remove(child);
     }
     resources.delete(resource.id);
@@ -185,7 +185,7 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
       entries.map((entry) => ({
         role: entry.role_slug ?? '',
         type: entry.resource_type_slug ?? '',
-        on: resourceOf({ ...asked, ...entry })?.id ?? '',
+        on: findResource({ ...asked, ...entry })?.id ?? '',
       }));
     const given = named(add);
     const changed = [...given, ...named(taken)];
@@ -243,8 +243,8 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
       (member) => isListed(user, member.user_id) && isListed(organization, member.organization_id),
     );
   /** A membership as WorkOS answers it, with the role it has in the organization itself. */
-  const membershipOf = (member: TestMember) => {
-    const { id: root } = rootOf(member.organization_id);
+  const describeMembership = (member: TestMember) => {
+    const { id: root } = getRoot(member.organization_id);
     const role = grants.find(({ holder, on }) => holder === member.id && on === root)?.role;
     const user = { name: member.user_id, email: `${member.user_id}@example.test` };
     return { ...member, status: 'active', role: { slug: role }, user };
@@ -253,7 +253,7 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
   /** A question about one resource, which WorkOS answers at two addresses. */
   const about = (question: string, answer: (resource: TestResource, asked: Asked) => Answer): TestRoutes => {
     const answered = (asked: Asked): Answer => {
-      const resource = resourceOf(asked);
+      const resource = findResource(asked);
       return resource && answer(resource, asked);
     };
     return {
@@ -262,11 +262,11 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
     };
   };
   const permissions = (asked: Asked): Answer => {
-    const resource = resourceOf(asked);
-    return resource && permissionsOn(asked.member, lineOf(resource)).map((slug) => ({ id: slug, slug }));
+    const resource = findResource(asked);
+    return resource && permissionsOn(asked.member, listLineage(resource)).map((slug) => ({ id: slug, slug }));
   };
   const routes: TestRoutes = {
-    'GET /user_management/organization_memberships': (asked) => membersIn(asked).map(membershipOf),
+    'GET /user_management/organization_memberships': (asked) => membersIn(asked).map(describeMembership),
     // WorkOS answers this list whole, and keeps each role for one type of resource. Here it counts wherever it was given.
     'GET /authorization/organizations/{organization_id}/roles': () => ({
       data: Object.entries(roles).map(([slug, granted]) => ({
@@ -289,37 +289,39 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
       ),
     [`POST ${RESOURCES}`]: ({ external_id: externalId, ...asked }) => {
       const stated = { ...asked, resource_external_id: externalId };
-      return resourceOf(stated) ? 409 : place(stated, parentOf(asked, rootOf(asked.organization_id ?? '')));
+      return findResource(stated)
+        ? 409
+        : place(stated, findParent(asked, getRoot(asked.organization_id ?? '')));
     },
     [`PATCH ${OWN}`]: (asked) => {
-      const held = resourceOf(asked);
-      return held && place(asked, parentOf(asked, resources.get(held.parent_resource_id ?? '')));
+      const held = findResource(asked);
+      return held && place(asked, findParent(asked, resources.get(held.parent_resource_id ?? '')));
     },
     [`DELETE ${OWN}`]: (asked) => {
-      const held = resourceOf(asked);
+      const held = findResource(asked);
       return held && remove(held);
     },
     ...about('role_assignments', ({ id }) => assignments().filter(({ resource }) => resource.id === id)),
     ...about('organization_memberships', (resource, { permission_slug: permission = '', assignment }) => {
       // `direct`, which WorkOS takes when nobody says, leaves out whoever may by a role further up.
-      const places = assignment === 'indirect' ? lineOf(resource) : [resource];
+      const places = assignment === 'indirect' ? listLineage(resource) : [resource];
       return [...members.values()]
         .filter(({ id }) => permissionsOn(id, places).includes(permission))
-        .map(membershipOf);
+        .map(describeMembership);
     }),
     [`POST ${MEMBERSHIP}/check`]: (asked) => {
       const { member, permission_slug: permission = '' } = asked;
-      const resource = resourceOf(asked);
-      return resource && { authorized: permissionsOn(member, lineOf(resource)).includes(permission) };
+      const resource = findResource(asked);
+      return resource && { authorized: permissionsOn(member, listLineage(resource)).includes(permission) };
     },
     [`GET ${MEMBERSHIP}/resources`]: (asked) => {
       const { member, permission_slug: permission = '' } = asked;
-      const parent = resourceOf(asked, 'parent_');
+      const parent = findResource(asked, 'parent_');
       // It counts a role on the parent or on the one listed, and none further up
       // (https://workos.com/docs/fga/resource-discovery).
       return (
         parent &&
-        childrenOf(parent).filter((child) => permissionsOn(member, [child, parent]).includes(permission))
+        listChildren(parent).filter((child) => permissionsOn(member, [child, parent]).includes(permission))
       );
     },
     [`GET ${MEMBERSHIP}/resources/{resource_id}/permissions`]: permissions,
@@ -354,7 +356,7 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
     members.set(member.id, member);
     if (role !== undefined || !known) {
       refuseUnknownRole(role ?? MEMBER);
-      give(member.id, rootOf(organizationId), role ?? MEMBER);
+      give(member.id, getRoot(organizationId), role ?? MEMBER);
     }
     return member.id;
   };
@@ -367,7 +369,7 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
      */
     signIn: (userId: string, organizationId?: string, role?: string) => {
       const member = join(userId, organizationId, role);
-      const root = rootOf(organizationId ?? home);
+      const root = getRoot(organizationId ?? home);
       const held = assignments()
         .filter(({ organization_membership_id: owner, resource }) => owner === member && resource === root)
         .map((assignment) => assignment.role.slug);
@@ -378,7 +380,7 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
       id: string,
       { parent, name }: { parent?: { type: string; id: string }; name?: string } = {},
     ): string {
-      const within = parent ? ownOf(parent.type, parent.id) : rootOf(home);
+      const within = parent ? findOwnResource(parent.type, parent.id) : getRoot(home);
       const stated = { organization_id: home, resource_type_slug: type, resource_external_id: id, name };
       const placed = place(stated, within);
       if (!placed) {
@@ -398,7 +400,7 @@ export const createTestAuthorization = (roles: Readonly<Record<string, readonly 
       return id;
     },
     grant(type: string, id: string, { user, group, role }: AccessHolder & { role: string }): void {
-      const resource = ownOf(type, id);
+      const resource = findOwnResource(type, id);
       if (!resource) {
         throw new TypeError(`This test has no ${type} ${id}: register it before giving a role on it.`);
       }

@@ -2,13 +2,13 @@
  * Access to one resource, asked before a route's handler runs and inside it. A denial is `FORBIDDEN`, and no
  * answer is never a grant.
  */
-import { OperationError } from '../application/handler';
 import { standardErrors } from '../errors/errors';
+import { OperationError } from '../errors/operation-error';
 import { isRecord, ProjectError, refuseMistake } from '../internal/checks';
 import { inLanes } from '../internal/wait';
 import { answerTo } from './ask';
 import type { AskingCaller } from './ask';
-import { parentsOf, statedOf } from './policy';
+import { findStatedResource, listParents } from './policy';
 import type {
   AccessResource,
   AccessRule,
@@ -233,18 +233,20 @@ interface NeededMethod {
  * The verbs a provider can answer. Any other is a function nobody can call, whose parameter says what is
  * missing.
  */
-export type AccessCheckOf<Provider> = {
+export type ProviderAccessCheck<Provider> = {
   readonly [Verb in keyof AccessVerbs]: NeededMethod[Verb] extends keyof Provider
     ? AccessVerbs[Verb]
     : (...missing: `the provider of policy.ts has no ${NeededMethod[Verb]}`[]) => never;
 };
 /** What a handler asks, and says, of access to the resources of `policy.ts`. */
-export type AccessCheck = AccessCheckOf<ProjectProvider>;
+export type AccessCheck = ProviderAccessCheck<ProjectProvider>;
 
 /** What a method of a provider is given. */
-type RequestOf<Method extends keyof PolicyProvider> = Parameters<NonNullable<PolicyProvider[Method]>>[0];
+type MethodRequest<Method extends keyof PolicyProvider> = Parameters<NonNullable<PolicyProvider[Method]>>[0];
 /** What a method of a provider answers. */
-type AnswerOf<Method extends keyof PolicyProvider> = Awaited<ReturnType<NonNullable<PolicyProvider[Method]>>>;
+type MethodAnswer<Method extends keyof PolicyProvider> = Awaited<
+  ReturnType<NonNullable<PolicyProvider[Method]>>
+>;
 /**
  * How a method is asked for: the verb of a handler, the log line of a missing answer, and what counts as an
  * answer.
@@ -252,7 +254,7 @@ type AnswerOf<Method extends keyof PolicyProvider> = Awaited<ReturnType<NonNulla
 interface Asked<Method extends keyof PolicyProvider> {
   readonly verb: keyof AccessVerbs;
   readonly event: string;
-  readonly isAnswer: (answer: unknown) => answer is AnswerOf<Method>;
+  readonly isAnswer: (answer: unknown) => answer is MethodAnswer<Method>;
 }
 /** Whether an answer is a decision, and nothing that only looks like one. */
 const isDecision = (answer: unknown): answer is boolean => typeof answer === 'boolean';
@@ -263,7 +265,7 @@ const areTexts = (answer: unknown): answer is readonly string[] =>
 const arePeople = (answer: unknown): answer is readonly AccessPerson[] =>
   Array.isArray(answer) && answer.every((person) => isRecord(person) && typeof person.id === 'string');
 /** A write that ended is done, whatever it answers. */
-const isDone = (_answer: unknown): _answer is AnswerOf<'register'> => true;
+const isDone = (_answer: unknown): _answer is MethodAnswer<'register'> => true;
 /** Each method of a provider, and how it is asked for. */
 const ASKED: { readonly [Method in keyof PolicyProvider]-?: Asked<Method> } = {
   evaluate: { verb: 'check', event: 'nube.access.check_failed', isAnswer: isDecision },
@@ -282,7 +284,7 @@ const ASKED: { readonly [Method in keyof PolicyProvider]-?: Asked<Method> } = {
 const WRITES_AT_ONCE = 6;
 
 /** A person or a group, as a provider reads it. */
-const subjectOf = ({ user, group }: AccessHolder): AccessGrant['subject'] =>
+const toSubject = ({ user, group }: AccessHolder): AccessGrant['subject'] =>
   user === undefined ? { type: 'group', id: group } : { type: 'user', id: user };
 /**
  * The answer to a role for someone the organization does not have. The core does not know which field named
@@ -298,7 +300,7 @@ const notInOrganization = ({ type }: AccessGrant['subject']): OperationError => 
  * The access of one request's caller, as `policy` (what `definePolicy` returned) decides it. Each question is
  * asked once per request, whoever repeats it, until the request writes something.
  */
-export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCaller<E>): AccessCheck => {
+export const createAccess = <E>(policy: PolicyConfig | undefined, caller: AskingCaller<E>): AccessCheck => {
   const { principal } = caller;
   const subject: AccessEntity = {
     type: principal.actorKind,
@@ -319,8 +321,8 @@ export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCall
     return policy;
   };
   /** What it states of a resource type, which the compiler says first is one of its own. */
-  const resourceOf = (type: string): AccessResource => {
-    const stated = statedOf(declared().resources, type);
+  const requireResource = (type: string): AccessResource => {
+    const stated = findStatedResource(declared().resources, type);
     if (!stated) {
       throw new ProjectError(`policy.ts declares no ${type}.`);
     }
@@ -329,7 +331,7 @@ export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCall
   /** What each type may be in, for a provider that has to find what is in a resource. */
   const parentsByType = (): AccessPlacement['parents'] => {
     const { resources } = declared();
-    return Object.fromEntries(Object.keys(resources).map((type) => [type, parentsOf(resources, type)]));
+    return Object.fromEntries(Object.keys(resources).map((type) => [type, listParents(resources, type)]));
   };
   /**
    * Asks the provider one thing, or tells it one, about a resource type and an action that `policy.ts`
@@ -337,11 +339,11 @@ export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCall
    */
   const ask = async <Method extends keyof PolicyProvider>(
     method: Method,
-    request: RequestOf<Method>,
+    request: MethodRequest<Method>,
     { resource, action }: { resource: string; action?: string },
-  ): Promise<AnswerOf<Method>> => {
+  ): Promise<MethodAnswer<Method>> => {
     const { provider } = declared();
-    const { actions } = resourceOf(resource);
+    const { actions } = requireResource(resource);
     refuseMistake(
       action !== undefined && !actions.includes(action),
       `policy.ts declares no action ${action} of ${resource}.`,
@@ -365,9 +367,9 @@ export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCall
    */
   const write = async <Method extends 'register' | 'unregister' | 'grant' | 'revoke'>(
     method: Method,
-    request: RequestOf<Method>,
+    request: MethodRequest<Method>,
     { type, id }: Resource,
-  ): Promise<AnswerOf<Method>> => {
+  ): Promise<MethodAnswer<Method>> => {
     refuseMistake(!id, `access.${method} takes the id of a ${type}, and it was given an empty text.`);
     try {
       return await inTurn(async () => await ask(method, request, { resource: type }));
@@ -392,14 +394,14 @@ export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCall
   const verbs = {
     check: decide,
     async list(action: string, resource: string, parent?: Resource): Promise<readonly string[]> {
-      const isTop = parentsOf(declared().resources, resource).includes('organization');
+      const isTop = listParents(declared().resources, resource).includes('organization');
       const within = parent ?? (isTop ? organization : undefined);
       const searched = { type: resource, ...(within ? { parent: within } : {}) };
       const request = { subject, action: { name: action }, resource: searched };
       return await ask('search', request, { action, resource });
     },
     async listActions(type: string, id: string): Promise<string[]> {
-      const { actions } = resourceOf(type);
+      const { actions } = requireResource(type);
       if (!declared().provider.searchActions) {
         const answers = await Promise.all(actions.map(async (action) => await decide(action, type, id)));
         return actions.filter((_, index) => answers[index]);
@@ -409,7 +411,7 @@ export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCall
       return actions.filter((action) => allowed.includes(action));
     },
     async listPeople(type: string, id: string, action: string): Promise<AccessPerson[]> {
-      const { roles = [] } = resourceOf(type);
+      const { roles = [] } = requireResource(type);
       const request = { action: { name: action }, resource: { type, id }, roles };
       const people = id ? await ask('searchPeople', request, { action, resource: type }) : [];
       // A role that policy.ts does not declare is none a page could name or change, so whoever has it may by other means.
@@ -436,8 +438,8 @@ export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCall
       { role, ...holder }: AccessHolder & { role: string },
     ): Promise<void> {
       const resource = { type, id };
-      const granted = subjectOf(holder);
-      const { roles = [] } = resourceOf(type);
+      const granted = toSubject(holder);
+      const { roles = [] } = requireResource(type);
       // The compiler says so first. A role that a cast let through never reaches the policy service, which may have it.
       refuseMistake(!roles.includes(role), `policy.ts declares no such role of ${type}.`);
       refuseMistake(
@@ -449,9 +451,9 @@ export const accessOf = <E>(policy: PolicyConfig | undefined, caller: AskingCall
       }
     },
     async revoke(type: string, id: string, holder: AccessHolder): Promise<void> {
-      const { roles = [] } = resourceOf(type);
+      const { roles = [] } = requireResource(type);
       const resource = { type, id };
-      await write('revoke', { subject: subjectOf(holder), resource, roles }, resource);
+      await write('revoke', { subject: toSubject(holder), resource, roles }, resource);
     },
   };
   return verbs satisfies Record<keyof AccessVerbs, unknown> as AccessCheck;

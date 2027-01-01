@@ -25,7 +25,7 @@ vi.mock('@clerk/shared/loadClerkJsScript', () => ({ loadClerkJSScript: loadScrip
 
 const getToken = vi.fn<Session['getToken']>();
 /** Clerk's session of a person, in the organization they chose. */
-const sessionOf = (userId: string, lastActiveOrganizationId: string | null = 'org_Acme'): Session => ({
+const createSession = (userId: string, lastActiveOrganizationId: string | null = 'org_Acme'): Session => ({
   status: 'active',
   user: { id: userId },
   lastActiveOrganizationId,
@@ -33,7 +33,7 @@ const sessionOf = (userId: string, lastActiveOrganizationId: string | null = 'or
 });
 /** The session of somebody who has yet to choose an organization. */
 const pending: Session = {
-  ...sessionOf('user_ana', null),
+  ...createSession('user_ana', null),
   status: 'pending',
   currentTask: { key: 'choose-organization' },
 };
@@ -112,7 +112,7 @@ const backTo = (page: string) => `${location.origin}/callback?${new URLSearchPar
 
 describe('clerkSession', () => {
   it("loads the instance's SDK once somebody must sign in, without its telemetry", async () => {
-    const sdk = serve(sessionOf('user_ana'));
+    const sdk = serve(createSession('user_ana'));
     const { getAccessToken } = clerkSession(settings);
     expect(loadScript).not.toHaveBeenCalled();
     expect(await getAccessToken()).toBe('token-of-ana');
@@ -125,12 +125,12 @@ describe('clerkSession', () => {
   });
 
   it('says who is signed in, and in which organization', async () => {
-    serve(sessionOf('user_ana'));
+    serve(createSession('user_ana'));
     await show();
     expect(document.body.textContent).toBe('user_ana of org_Acme');
     expect(getToken).toHaveBeenLastCalledWith({ skipCache: false, organizationId: 'org_Acme' });
 
-    serve(sessionOf('user_ana', null));
+    serve(createSession('user_ana', null));
     await show();
     expect(document.body.textContent).toBe('user_ana of null');
     expect(getToken).toHaveBeenLastCalledWith({ skipCache: false });
@@ -142,7 +142,7 @@ describe('clerkSession', () => {
     expect(sdk.redirectToSignIn).toHaveBeenCalledExactlyOnceWith({ redirectUrl: backTo(PAGE) });
 
     history.replaceState(null, '', backTo(PAGE));
-    serve(sessionOf('user_ana'));
+    serve(createSession('user_ana'));
     await show();
     expect(location.href).toBe(`${location.origin}${PAGE}`);
     expect(document.body.textContent).toBe('user_ana of org_Acme');
@@ -170,7 +170,7 @@ describe('clerkSession', () => {
     'starts at the first page when it comes back to none of the app: %s',
     async (address) => {
       history.replaceState(null, '', address);
-      serve(sessionOf('user_ana'));
+      serve(createSession('user_ana'));
       await show();
       expect(location.href).toBe(`${location.origin}/`);
       expect(document.body.textContent).toBe('user_ana of org_Acme');
@@ -179,7 +179,7 @@ describe('clerkSession', () => {
 
   it('reads the address after Clerk has taken its own from it', async () => {
     history.replaceState(null, '', `${backTo('/notes')}&__clerk_db_jwt=dvb_TEST`);
-    const sdk = serve(sessionOf('user_ana'));
+    const sdk = serve(createSession('user_ana'));
     const start = sdk.load.getMockImplementation();
     sdk.load.mockImplementation(async () => {
       history.replaceState(null, '', backTo('/notes'));
@@ -190,14 +190,14 @@ describe('clerkSession', () => {
   });
 
   it('asks for a new token when a call asks for one, and otherwise takes the one Clerk holds', async () => {
-    serve(sessionOf('user_ana'));
+    serve(createSession('user_ana'));
     const { getAccessToken } = clerkSession(settings);
     await getAccessToken({ forceRefresh: true });
     expect(getToken).toHaveBeenLastCalledWith({ skipCache: true, organizationId: 'org_Acme' });
   });
 
   it('has no token once Clerk answers that the session ended', async () => {
-    const sdk = serve(sessionOf('user_ana'));
+    const sdk = serve(createSession('user_ana'));
     const { getAccessToken } = clerkSession(settings);
     await getAccessToken();
     getToken.mockImplementation(() => {
@@ -210,7 +210,7 @@ describe('clerkSession', () => {
   });
 
   it('fails the call when Clerk does not answer, and waits ten seconds for it', async () => {
-    serve(sessionOf('user_ana'));
+    serve(createSession('user_ana'));
     const { getAccessToken } = clerkSession(settings);
     await getAccessToken();
     getToken.mockRejectedValueOnce(new TypeError('Failed to fetch'));
@@ -256,19 +256,19 @@ describe('clerkSession', () => {
   });
 
   it('starts the app again for another person or another organization', async () => {
-    const sdk = serve(sessionOf('user_ana'));
+    const sdk = serve(createSession('user_ana'));
     const { getAccessToken } = clerkSession(settings);
     await getAccessToken();
-    sdk.session = sessionOf('user_luis');
+    sdk.session = createSession('user_luis');
     expect(await getAccessToken()).toBeNull();
     expect(reload).toHaveBeenCalledOnce();
-    sdk.session = sessionOf('user_ana', 'org_Other');
+    sdk.session = createSession('user_ana', 'org_Other');
     expect(await getAccessToken()).toBeNull();
     expect(reload).toHaveBeenCalledTimes(2);
   });
 
   it('signs out at Clerk too, and comes back to the app, whoever ended the session', async () => {
-    const sdk = serve(sessionOf('user_ana'));
+    const sdk = serve(createSession('user_ana'));
     await show();
     await click();
     expect(sdk.signOut).toHaveBeenCalledExactlyOnceWith({ redirectUrl: '/' });

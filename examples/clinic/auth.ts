@@ -4,6 +4,7 @@ import { apiKey, matchesSecret } from '@arbol-ai/nube/api-key';
 /** What a caller may do here, such as `Scope.PATIENTS_READ`. */
 export const Scope = defineScopes('clinic', {
   patients: ['read', 'write'],
+  encounters: ['read'],
   'service-requests': ['read', 'write'],
   usage: ['read'],
 });

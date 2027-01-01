@@ -41,7 +41,7 @@ const descendants = function* descendants(node) {
 };
 
 /** The name an identifier holds, or the property a member expression reads: `auth.organizationId`. */
-const nameOf = (node) => {
+const readName = (node) => {
   if (node?.type === 'Identifier') {
     return node.name;
   }
@@ -55,8 +55,8 @@ const nameOf = (node) => {
 const namesOrganization = (node) =>
   [...descendants(node)].some(
     (part) =>
-      (part.type === 'MemberExpression' && nameOf(part) === 'organizationId') ||
-      (part.type === 'Property' && nameOf(part.key) === 'organizationId'),
+      (part.type === 'MemberExpression' && readName(part) === 'organizationId') ||
+      (part.type === 'Property' && readName(part.key) === 'organizationId'),
   );
 
 /** What a handler asks and says of access, each one answered by a promise: the verbs of `AccessCheck`. */
@@ -113,7 +113,7 @@ const field = (literal, name) => {
   if (literal?.type !== 'ObjectExpression') {
     return undefined;
   }
-  const found = literal.properties.find((entry) => entry.type === 'Property' && nameOf(entry.key) === name);
+  const found = literal.properties.find((entry) => entry.type === 'Property' && readName(entry.key) === name);
   return found?.value;
 };
 
@@ -205,21 +205,21 @@ const query = (node) => {
   if (node.callee.type !== 'MemberExpression') {
     return undefined;
   }
-  const verb = nameOf(node.callee);
+  const verb = readName(node.callee);
   const receiver = node.callee.object;
-  const isRelational = receiver.type === 'MemberExpression' && nameOf(receiver.object) === 'query';
+  const isRelational = receiver.type === 'MemberExpression' && readName(receiver.object) === 'query';
   if (isRelational && (verb === 'findFirst' || verb === 'findMany')) {
-    return { table: nameOf(receiver), predicate: field(node.arguments[0], 'where') };
+    return { table: readName(receiver), predicate: field(node.arguments[0], 'where') };
   }
   if (verb !== 'from' && verb !== 'update' && verb !== 'delete') {
     return undefined;
   }
   const chained = chainedCalls(node);
-  if (chained.some((call) => nameOf(call.callee)?.toLowerCase().endsWith('join'))) {
+  if (chained.some((call) => readName(call.callee)?.toLowerCase().endsWith('join'))) {
     return undefined;
   }
-  const filter = chained.findLast((call) => nameOf(call.callee) === 'where');
-  return { table: nameOf(node.arguments[0]), predicate: filter?.arguments[0] };
+  const filter = chained.findLast((call) => readName(call.callee) === 'where');
+  return { table: readName(node.arguments[0]), predicate: filter?.arguments[0] };
 };
 
 /** Calls `onQuery` with each query of a tenant table in the file, and the predicate that filters it. */
@@ -254,7 +254,7 @@ const receivesErrors = (handler) => {
     context?.type === 'ObjectPattern' &&
     context.properties.some(
       (entry) =>
-        entry.type === 'Property' && nameOf(entry.key) === 'errors' && nameOf(entry.value) === 'errors',
+        entry.type === 'Property' && readName(entry.key) === 'errors' && readName(entry.value) === 'errors',
     );
   return receives;
 };
@@ -274,7 +274,7 @@ const QUALIFIERS = new Set(
 );
 
 /** The words of a camelCase, PascalCase, UPPER_SNAKE_CASE or kebab-case name, in lowercase and without digits. */
-const wordsOf = (name) =>
+const splitWords = (name) =>
   name
     .replaceAll(/([a-z0-9])([A-Z])|([A-Z])([A-Z][a-z])/gv, '$1$3 $2$4')
     .toLowerCase()
@@ -289,7 +289,7 @@ const isGeneric = (name) => {
   if (name === 'fetch') {
     return false;
   }
-  const said = wordsOf(name).filter((word) => !QUALIFIERS.has(word));
+  const said = splitWords(name).filter((word) => !QUALIFIERS.has(word));
   return said.length > 0 && said.every((word) => GENERIC_WORDS.has(word));
 };
 
@@ -307,9 +307,9 @@ const saysNothing = (type, node) => {
   if (type?.type === 'TSUnknownKeyword') {
     return true;
   }
-  const name = type?.type === 'TSTypeReference' && nameOf(type.typeName);
+  const name = type?.type === 'TSTypeReference' && readName(type.typeName);
   const declares = (outer) =>
-    outer.typeParameters?.params?.some((parameter) => nameOf(parameter.name) === name);
+    outer.typeParameters?.params?.some((parameter) => readName(parameter.name) === name);
   return Boolean(name) && Boolean(enclosing(node, declares));
 };
 
@@ -325,7 +325,7 @@ const isHonest = (identifier) => {
     return true;
   }
   if (parent?.type === 'Property' && parent.parent?.type === 'ObjectPattern') {
-    return nameOf(parent.key) === identifier.name;
+    return readName(parent.key) === identifier.name;
   }
   return saysNothing(identifier.typeAnnotation?.typeAnnotation, identifier);
 };
@@ -353,7 +353,7 @@ const opensCondition = (node) =>
   node.type === 'LogicalExpression' && node.operator !== '??' && node.parent.operator !== node.operator;
 
 /** The nodes directly below another. */
-const childrenOf = (node) =>
+const listChildren = (node) =>
   Object.entries(node)
     .filter(([key]) => key !== 'parent')
     .flatMap(([, child]) => child)
@@ -366,20 +366,20 @@ const childrenOf = (node) =>
  *
  * @yields {{ node: object; points: number }} Each part that costs something.
  */
-const costsOf = function* costsOf(node, depth) {
+const findCosts = function* findCosts(node, depth) {
   if (node.type.includes('Function')) {
     return;
   }
   if (node.type === 'IfStatement') {
     const isElseIf = node.parent.type === 'IfStatement' && node.parent.alternate === node;
     yield { node, points: isElseIf ? 1 : 1 + depth };
-    yield* costsOf(node.test, depth);
-    yield* costsOf(node.consequent, depth + 1);
+    yield* findCosts(node.test, depth);
+    yield* findCosts(node.consequent, depth + 1);
     if (node.alternate?.type === 'IfStatement') {
-      yield* costsOf(node.alternate, depth);
+      yield* findCosts(node.alternate, depth);
     } else if (node.alternate) {
       yield { node: node.alternate, points: 1 };
-      yield* costsOf(node.alternate, depth + 1);
+      yield* findCosts(node.alternate, depth + 1);
     }
     return;
   }
@@ -387,8 +387,8 @@ const costsOf = function* costsOf(node, depth) {
   if (nests || opensCondition(node)) {
     yield { node, points: nests ? 1 + depth : 1 };
   }
-  for (const child of childrenOf(node)) {
-    yield* costsOf(child, nests ? depth + 1 : depth);
+  for (const child of listChildren(node)) {
+    yield* findCosts(child, nests ? depth + 1 : depth);
   }
 };
 
@@ -499,7 +499,7 @@ const plugin = {
       create(context) {
         const max = context.options[0]?.max ?? 15;
         const limit = (node) => {
-          const costs = node.body ? [...costsOf(node.body, 0)] : [];
+          const costs = node.body ? [...findCosts(node.body, 0)] : [];
           const total = costs.reduce((sum, { points }) => sum + points, 0);
           if (total > max) {
             const [heaviest] = costs.toSorted((left, right) => right.points - left.points);
@@ -608,8 +608,8 @@ const plugin = {
         return {
           CallExpression(node) {
             const { callee } = node;
-            const verb = callee.type === 'MemberExpression' ? nameOf(callee) : undefined;
-            if (ACCESS_VERBS.has(verb) && nameOf(callee.object) === 'access' && isUnawaited(node)) {
+            const verb = callee.type === 'MemberExpression' ? readName(callee) : undefined;
+            if (ACCESS_VERBS.has(verb) && readName(callee.object) === 'access' && isUnawaited(node)) {
               context.report({ node, messageId: 'unawaited', data: { verb } });
             }
           },
@@ -669,9 +669,9 @@ const plugin = {
         return tenantQueries(context, (_node, predicate) => {
           for (const part of descendants(predicate)) {
             if (
-              nameOf(part) === 'organizationId' &&
+              readName(part) === 'organizationId' &&
               part.type === 'MemberExpression' &&
-              nameOf(part.object) === 'input'
+              readName(part.object) === 'input'
             ) {
               context.report({ node: part, messageId: 'fromInput' });
             }

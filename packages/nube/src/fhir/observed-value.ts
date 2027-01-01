@@ -29,7 +29,7 @@ const numbersWith = (decimal: '.' | ',', thousands?: '.' | ',') => {
     alone: new RegExp(`^(<=|>=|[<>≤≥])?\\s*([+\\-]?)${amount}(?!\\d)\\s*(.*)$`, 'sv'),
     range: new RegExp(`^${amount}\\s*[\\-–]\\s*${amount}(?!\\d)\\s*(.*)$`, 'sv'),
     ratio: new RegExp(`^${amount}\\s*:\\s*${amount}$`, 'v'),
-    numberOf: (text: string) => Number(text.replaceAll(thousands ?? ' ', '').replace(decimal, '.')),
+    parseNumber: (text: string) => Number(text.replaceAll(thousands ?? ' ', '').replace(decimal, '.')),
   };
 };
 
@@ -54,24 +54,26 @@ export const readObservedValue = (
   if (!text) {
     return {};
   }
-  const { alone, range, ratio, numberOf } = decimal
+  const { alone, range, ratio, parseNumber } = decimal
     ? numbersWith(decimal, decimal === ',' ? '.' : ',')
     : numbersWith('.');
 
   const [, low = '', high = '', rangeUnit] = range.exec(text) ?? [];
-  if (low && numberOf(low) <= numberOf(high) && isUnit(rangeUnit)) {
-    const bound = (amount: string) => quantity(numberOf(amount), rangeUnit || unit);
+  if (low && parseNumber(low) <= parseNumber(high) && isUnit(rangeUnit)) {
+    const bound = (amount: string) => quantity(parseNumber(amount), rangeUnit || unit);
     return { valueRange: { low: bound(low), high: bound(high) } };
   }
   const [, part, whole = ''] = ratio.exec(text) ?? [];
   if (part) {
-    return { valueRatio: { numerator: { value: numberOf(part) }, denominator: { value: numberOf(whole) } } };
+    return {
+      valueRatio: { numerator: { value: parseNumber(part) }, denominator: { value: parseNumber(whole) } },
+    };
   }
   const [, comparator, sign = '', amount, ownUnit] = alone.exec(text) ?? [];
   return amount && isUnit(ownUnit)
     ? {
         valueQuantity: {
-          ...quantity(Number(`${sign}${numberOf(amount)}`), ownUnit || unit),
+          ...quantity(Number(`${sign}${parseNumber(amount)}`), ownUnit || unit),
           ...(comparator ? { comparator: COMPARATORS[comparator as keyof typeof COMPARATORS] } : {}),
         },
       }

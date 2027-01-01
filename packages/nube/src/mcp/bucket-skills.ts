@@ -59,7 +59,7 @@ export interface LibrarySource {
 const libraries = new WeakMap<SkillsBucket, Library>();
 
 /** The R2 binding `mcp.skillsBucket` names. */
-export const skillsBucketOf = (name: string, binding: unknown): SkillsBucket => {
+export const requireSkillsBucket = (name: string, binding: unknown): SkillsBucket => {
   if (!isRecord(binding) || typeof binding.list !== 'function' || typeof binding.get !== 'function') {
     throw new ProjectError(`mcp.skillsBucket names an R2 binding of env, and ${name} is none.`);
   }
@@ -95,7 +95,7 @@ const readStored = async (
 };
 
 /** A file as the extension sends it: its text, or its bytes when it is none. */
-const contentOf = (path: string, bytes: Uint8Array): SkillReadResult => {
+const createContent = (path: string, bytes: Uint8Array): SkillReadResult => {
   try {
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
     return path.endsWith('.md') ? { text, mimeType: 'text/markdown' } : { text };
@@ -132,10 +132,10 @@ const readLibrary = async (
       .flatMap(({ uri }) => {
         const path = uri.slice(SCHEME.length);
         const bytes = files[path];
-        return bytes ? [[uri, contentOf(path, bytes)] as const] : [];
+        return bytes ? [[uri, createContent(path, bytes)] as const] : [];
       }),
   );
-  const instructionsOf = (uri: string): string => {
+  const readInstructions = (uri: string): string => {
     const content = contents.get(uri);
     return content && 'text' in content ? content.text.replace(FRONTMATTER, '') : '';
   };
@@ -147,7 +147,7 @@ const readLibrary = async (
     skills: entries.map(({ uri, frontmatter: { name, description } }) => ({
       name,
       description,
-      text: instructionsOf(uri),
+      text: readInstructions(uri),
     })),
   };
 };

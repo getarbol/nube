@@ -85,7 +85,7 @@ describe('a diagnosis', () => {
     expect(Value.Check(Diagnosis, { coding, text: 'Diarrea aguda' })).toBe(true);
   });
 
-  const issuesOf = (value: unknown) => {
+  const listIssues = (value: unknown) => {
     const checked = checkSchema(Diagnosis, value);
     return checked.success
       ? []
@@ -110,17 +110,17 @@ describe('a diagnosis', () => {
       '/coding must have one code of each classification at most',
     ],
   ])('refuses %s', (_, coding, issue) => {
-    expect(issuesOf({ coding })).toStrictEqual([issue]);
+    expect(listIssues({ coding })).toStrictEqual([issue]);
   });
 
   it('names the code that is written wrong, by the classification it says it is of', () => {
-    expect(issuesOf({ coding: [{ system: Icd10.system, code: '1A03.0' }] })).toStrictEqual([
+    expect(listIssues({ coding: [{ system: Icd10.system, code: '1A03.0' }] })).toStrictEqual([
       expect.stringMatching(/^\/coding\/0\/code must match pattern/v),
     ]);
-    expect(issuesOf({ coding: [{ system: Icd10Cm.system, code: 'E119' }] })).toStrictEqual([
+    expect(listIssues({ coding: [{ system: Icd10Cm.system, code: 'E119' }] })).toStrictEqual([
       expect.stringMatching(/^\/coding\/0\/code must match pattern/v),
     ]);
-    expect(issuesOf({ coding: [GASTROENTERITIS, { system: Icd11.system, code: 'A09.0' }] })).toStrictEqual([
+    expect(listIssues({ coding: [GASTROENTERITIS, { system: Icd11.system, code: 'A09.0' }] })).toStrictEqual([
       expect.stringMatching(/^\/coding\/1\/code must match pattern/v),
     ]);
   });

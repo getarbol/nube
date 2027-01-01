@@ -21,8 +21,8 @@ renders the title, while the agent can use the ID for a later authorized action.
 ## Give agents MCP and developers the same contract
 
 1. In the owning route declare a clear description, bounded input, output, permission,
-   effect and recoverable failures. Write `mcp: 'get_note'` on `getNote`: the agent sees exactly
-   that name, even if the operation is later renamed.
+   effect and recoverable failures. Write `mcp: true` on `getNote`: the agent sees `get_note`. Before you
+   rename an operation whose tool agents already call, state the name it has, `mcp: 'get_note'`.
 2. Use one handler with the same checks for HTTP, MCP and the UI. A tool without an HTTP
    operation is a `defineTool` in `mcp/tools/`. If another service owns the MCP tool, verify it
    forwards only credentials accepted for the target and follows the provider contract. Avoid
@@ -39,8 +39,8 @@ renders the title, while the agent can use the ID for a later authorized action.
 
 | Goal | Declare | Expect from `vp exec nube check --json` |
 | --- | --- | --- |
-| A tool and a browser endpoint | `mcp: 'get_note'` in the GET route | `tools` contains `get_note` and operation `getNote` |
-| Published name with a custom retry hint | `mcp: { name: 'send_note', idempotent: false }` | Same public name, effect from the underlying operation |
+| A tool and a browser endpoint | `mcp: true` in the GET route | `tools` contains `get_note` and operation `getNote` |
+| A tool with a custom retry hint | `mcp: { idempotent: false }` on `sendNote` | `tools` contains `send_note`, effect from the underlying operation |
 | One name, another input by organization | `mcp: { name: 'send_note', unless: Feature.TEAMS }`, beside a route with `requires: Feature.TEAMS` and `mcp: 'send_note'` | Each organization is offered one of the two |
 | HTTP-only provider behind another service | Omit `mcp` | No tool entry for the provider operation |
 | A tool without a public HTTP operation | `defineTool` under `mcp/tools/find-notes.ts` | Tool `find_notes` and operation `findNotes` |
@@ -48,7 +48,7 @@ renders the title, while the agent can use the ID for a later authorized action.
 From a project with the local CLI installed, choose **one** starting point.
 
 ```sh
-vp exec nube gen route get '/v1/notes/$noteId' --tool get_note
+vp exec nube gen route get '/v1/notes/$noteId' --mcp
 vp exec nube gen tool find-notes
 ```
 

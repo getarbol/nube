@@ -14,7 +14,7 @@ const SECRET = 'a-secret-of-at-least-32-characters';
  * A bucket in memory. As R2 does, it says which bytes it answers, of the whole file too, and throws at a
  * range it has none of.
  */
-const bucketOf = (stored: Record<string, { type: string; text: string; caching?: string }>) => {
+const createBucket = (stored: Record<string, { type: string; text: string; caching?: string }>) => {
   const describeFile = (key: string) => {
     const file = stored[key];
     return (
@@ -50,7 +50,7 @@ const bucketOf = (stored: Record<string, { type: string; text: string; caching?:
   } as unknown as R2Bucket;
 };
 
-const media = bucketOf({
+const media = createBucket({
   'org_1/photo': { type: 'image/png', text: '0123456789' },
   'org_1/empty': { type: 'audio/mpeg', text: '' },
   'org_1/page': { type: 'text/html', text: '<script>' },
@@ -185,7 +185,7 @@ describe('privateFiles', () => {
   });
 
   it('opens nothing with a token of another purpose, secret, bucket or file', async () => {
-    const tokenOf = async (secret: string, audience: string, bucket: string, key: string) =>
+    const signToken = async (secret: string, audience: string, bucket: string, key: string) =>
       await new SignJWT({ bucket })
         .setProtectedHeader({ alg: 'HS256' })
         .setSubject(key)
@@ -195,10 +195,10 @@ describe('privateFiles', () => {
     for (const token of [
       '',
       'x.y.z',
-      await tokenOf(SECRET, 'something-else', 'media', 'org_1/photo'),
-      await tokenOf('another-secret-of-32-characters-or-more', 'nube:files', 'media', 'org_1/photo'),
-      await tokenOf(SECRET, 'nube:files', 'other', 'org_1/photo'),
-      await tokenOf(SECRET, 'nube:files', 'media', 'org_1/missing'),
+      await signToken(SECRET, 'something-else', 'media', 'org_1/photo'),
+      await signToken('another-secret-of-32-characters-or-more', 'nube:files', 'media', 'org_1/photo'),
+      await signToken(SECRET, 'nube:files', 'other', 'org_1/photo'),
+      await signToken(SECRET, 'nube:files', 'media', 'org_1/missing'),
     ]) {
       expect((await open(`https://notebook.example.com/files?token=${token}`)).status).toBe(404);
     }

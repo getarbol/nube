@@ -201,6 +201,10 @@ export const routeName = (method: HttpMethod, path: string): string => {
 export const toolName = (file: string): string =>
   file.replaceAll(/[\-_](.)/gv, (_, letter: string) => letter.toUpperCase());
 
+/** An operation's name as agents call it, in snake_case: `getNote` is `get_note`. */
+export const snakeCase = (operation: string): string =>
+  operation.replaceAll(/[A-Z]/gv, (letter) => `_${letter.toLowerCase()}`);
+
 /**
  * The name of a route's former address, by the method it answers: `getNote` at the POST it once was is
  * `getNoteByPost`.

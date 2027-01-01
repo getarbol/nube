@@ -25,7 +25,7 @@ Binding, and shares types through a package of `packages/`.
 
 ```sh
 cd apps/__PROJECT_NAME__
-__EXEC__ nube gen route POST /v1/notes --tool create_note
+__EXEC__ nube gen route POST /v1/notes --mcp
 __EXEC__ nube gen cron nightly-report '0 7 * * *'
 __EXEC__ nube gen workflow process-lab-request
 ```

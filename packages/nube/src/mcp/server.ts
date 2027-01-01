@@ -7,7 +7,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 
 import { MAX_BODY_BYTES_CEILING, mcpOpenWorld, operationMatchesScopes } from '../core/application/manifest';
 import type { OperationShape } from '../core/application/manifest';
-import { iconOf } from '../core/documents/discovery';
+import { describeIcon } from '../core/documents/discovery';
 import { standardErrors } from '../core/errors/errors';
 import type { Failure } from '../core/errors/errors';
 import { err } from '../core/errors/result';
@@ -19,7 +19,7 @@ import { takesCredential } from '../core/identity/principal';
 import { reportUnexpected } from '../core/observability/telemetry';
 import { toolInputSchema } from '../core/tools/input';
 import { toolOutputSchema } from '../core/tools/output';
-import { librarySkills, skillLibrary, skillsBucketOf } from './bucket-skills';
+import { librarySkills, requireSkillsBucket, skillLibrary } from './bucket-skills';
 import { readSkill, skillCatalog, skillTool } from './skills';
 import {
   declaresTasks,
@@ -183,7 +183,7 @@ export const handleMcp = async ({
     });
     return subscriptionResponse;
   }
-  const icon = iconOf(application);
+  const icon = describeIcon(application);
   const {
     instructions,
     guides = [],
@@ -197,7 +197,11 @@ export const handleMcp = async ({
     skillsBucket === undefined
       ? undefined
       : async () =>
-          await skillLibrary({ bucket: skillsBucketOf(skillsBucket, binding(skillsBucket)), skills, report });
+          await skillLibrary({
+            bucket: requireSkillsBucket(skillsBucket, binding(skillsBucket)),
+            skills,
+            report,
+          });
 
   /** The skills the tool reads: those of the code, and of the bucket when there is one. */
   const servedSkills = async () => {

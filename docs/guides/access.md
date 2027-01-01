@@ -47,7 +47,7 @@ Your own code is an object with `{ evaluate, search }`, such as one that reads a
 import { defineHandler, t } from '@arbol-ai/nube';
 
 import { Scope } from '#auth';
-import { Project, ProjectId } from '#lib/projects';
+import { Project, ProjectId } from '#lib/projects/schemas';
 
 export default defineHandler({
   description: 'Rename a project.',
@@ -534,15 +534,15 @@ const statusFor = async (session: string) => {
 };
 
 it('says who has access to a project only to whoever may share it', async () => {
-  expect(await statusFor(workos.sessionOf('user_ANA'))).toBe(200);
-  expect(await statusFor(workos.sessionOf('user_LUIS'))).toBe(403);
-  expect(await statusFor(workos.sessionOf('user_ANA', { organizationId: 'org_OTHER' }))).toBe(403);
+  expect(await statusFor(workos.createSession('user_ANA'))).toBe(200);
+  expect(await statusFor(workos.createSession('user_LUIS'))).toBe(403);
+  expect(await statusFor(workos.createSession('user_ANA', { organizationId: 'org_OTHER' }))).toBe(403);
 });
 ```
 
 - **Callers act in `org_TEST`**, which is `workos.organizationId`, unless the test names another. Your handlers read rows under
   `auth.organizationId`, so give that one to those the test makes.
-- **`permissions`** are the scopes of everybody, through the role `member`. `workos.sessionOf('user_EVA', { role })` gives one
+- **`permissions`** are the scopes of everybody, through the role `member`. `workos.createSession('user_EVA', { role })` gives one
   person another role in the whole organization.
 - **A role is for one type of resource**, as at WorkOS: the stand-in refuses `project-viewer` on a workspace once it was given on a
   project.
@@ -551,12 +551,12 @@ it('says who has access to a project only to whoever may share it', async () => 
 - **A group** exists only in WorkOS, so the test makes it: `workos.group('Sales', ['user_LUIS'])` answers the id to grant.
 - **`workos.outage.isDown = true`** makes WorkOS stop answering, and each route then answers `UPSTREAM_UNAVAILABLE`.
 
-When Auth0 FGA decides, `createTestAuth0` takes the same place, with the same names: `roles`, `register`, `grant`, `group`, `sessionOf`
+When Auth0 FGA decides, `createTestAuth0` takes the same place, with the same names: `roles`, `register`, `grant`, `group`, `createSession`
 and `outage`. Three things differ:
 
-- **People** have the ids of Auth0: `auth0.sessionOf('auth0|ANA')`. Whoever the test names is a member of the organization from then on.
+- **People** have the ids of Auth0: `auth0.createSession('auth0|ANA')`. Whoever the test names is a member of the organization from then on.
 - **`auth0.group('sales', ['auth0|LUIS'])`** takes the id of the group, which is all that a store knows of it.
-- **`permissions`** are the scopes of everybody. `auth0.sessionOf('auth0|EVA', { permissions })` gives one person others.
+- **`permissions`** are the scopes of everybody. `auth0.createSession('auth0|EVA', { permissions })` gives one person others.
 
 With another provider, name one of your own in the test, such as `{ evaluate: async () => false }`. No stand-in knows the roles
 of your Dashboard or your authorization model: try them in [an isolated environment](staging.md).

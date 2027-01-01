@@ -279,7 +279,7 @@ it.each([
 ```
 
 - **`permissions`** are the scopes that all three have. With `[]`, each is a caller who may do nothing.
-- **`auth0.sessionOf('auth0|ANA')`** is the session of anybody else. Its second argument gives them other `permissions`, or another
+- **`auth0.createSession('auth0|ANA')`** is the session of anybody else. Its second argument gives them other `permissions`, or another
   `organizationId`, such as `org_OTHER`, who must not read the first one's notes.
 - **`namesOrganization: false`** is for an `auth.ts` that states `organizationId`: no token names one. State the same
   `organizationId` in the test.

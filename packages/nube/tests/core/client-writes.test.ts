@@ -7,7 +7,7 @@ import { expect, it, onTestFinished } from 'bun:test';
 import { MutationCache, MutationObserver, QueryClient, QueryObserver } from '@tanstack/react-query';
 
 import { defineHandler, t } from '../../src';
-import { clientOf, refreshAfterWrite } from '../../src/client';
+import { createApiClient, refreshAfterWrite } from '../../src/client';
 import type { ClientRoute } from '../../src/client';
 import { known, NoteId } from '../ids';
 
@@ -44,7 +44,7 @@ interface Api {
 /** A page that shows three groups of reads and renames a note, and what happens in it, in order. */
 const page = async (answer: () => Response, reread: () => Promise<undefined> = async () => undefined) => {
   const events: string[] = [];
-  const api = clientOf<Api>(contract, {
+  const api = createApiClient<Api>(contract, {
     origin: 'https://notes.example.test',
     getAccessToken: () => Promise.resolve('token'),
     fetch: async () => answer(),

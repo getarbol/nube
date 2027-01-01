@@ -159,11 +159,11 @@ const wrongDefault = (node: JsonSchema): string[] => {
  * come first, since a default is read by those beside it.
  */
 export const refuseWrongRules = (declaration: string, schemas: Record<string, unknown>): void => {
-  for (const faultsOf of [wrongRules, wrongDefault]) {
+  for (const findFaults of [wrongRules, wrongDefault]) {
     const faults = Object.entries(schemas)
       .flatMap(([place, schema]) => schemaPlaces(schema, place))
       .flatMap(({ node, path }) =>
-        isRecord(node) ? faultsOf(node).map((fault) => `${declaration}: ${path}: ${fault}.`) : [],
+        isRecord(node) ? findFaults(node).map((fault) => `${declaration}: ${path}: ${fault}.`) : [],
       );
     refuse(faults.length, faults.join('\n'));
   }

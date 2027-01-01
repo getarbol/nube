@@ -2,7 +2,7 @@ import { Affiliation } from '@arbol-ai/nube';
 import { createFetch } from '@arbol-ai/nube/fetch';
 import { readDocuments } from '@arbol-ai/nube/fhir';
 
-import type { ClinicPatient } from '#lib/records';
+import type { ClinicPatient } from '#lib/patients/schemas';
 
 /**
  * Asks the payer's API about a patient, or answers undefined for one without a Colombian document. The call

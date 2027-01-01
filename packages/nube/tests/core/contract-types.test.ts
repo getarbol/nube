@@ -383,11 +383,11 @@ it('types the events a handler sends with those its contract declares', () => {
 });
 
 it("leaves alone what context.ts prepares under the name `events`, which is a project's own", () => {
-  const withCalendar = routeDeclarations<{ events: { listOf: (day: string) => string[] } }>();
+  const withCalendar = routeDeclarations<{ events: { listEvents: (day: string) => string[] } }>();
   const agenda = withCalendar({
     ...contract,
     handler: ({ events }) => {
-      const names: string[] = events.listOf('2026-12-24');
+      const names: string[] = events.listEvents('2026-12-24');
       return names.length > 0 ? {} : {};
     },
   });

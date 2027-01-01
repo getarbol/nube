@@ -1,4 +1,4 @@
-import { askService, decisionOf, recordsOf } from '../access/service';
+import { askService, readDecision, readRecords } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
 import { checkAccessToken, namesIssuer } from '../core/identity/access-tokens';
 import type { AccessTokenContext, TokenPolicy } from '../core/identity/admission';
@@ -6,7 +6,7 @@ import { checkCacheTtl, createGrantCache, DEFAULT_CACHE_TTL_MS } from '../core/i
 import { isRefused } from '../core/identity/principal';
 import type { Admitted, Claims, Credential, Refused } from '../core/identity/principal';
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
-import { elementsOf, isRecord, ProjectError, refuseMistake } from '../core/internal/checks';
+import { isRecord, ProjectError, readList, refuseMistake } from '../core/internal/checks';
 /**
  * Callers WorkOS signs in: a session, an application a person allowed, a machine and an API key. A token says
  * the most it may do and WorkOS what is left of that, so a removed role stops working.
@@ -17,7 +17,7 @@ import { keepLatest } from '../core/internal/latest';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
 import { refuseUnknownSettings, refuseUnsetNames } from '../core/internal/settings';
-import type { OnlySettingsOf } from '../core/internal/settings';
+import type { OnlyKnownSettings } from '../core/internal/settings';
 import { activeMembership, everyRecord, isMembershipId, workosClient } from './api';
 import type { AskWorkos } from './api';
 
@@ -171,7 +171,7 @@ const CHECKS: Readonly<Record<'session' | 'consent', ClaimChecks>> = {
 };
 
 /** The person that verified claims name, or the first claim that says it is not a credential of this kind. */
-const personOf = (
+const readPerson = (
   credential: 'session' | 'consent',
   claims: Claims,
   expected: Expected,
@@ -214,7 +214,7 @@ const consentStands = async (
   };
   const answer = await askService(`${String(iss)}/oauth2/introspection`, request, { repeat: true });
   return (
-    decisionOf(answer?.active) &&
+    readDecision(answer?.active) &&
     answer?.token_type === 'access_token' &&
     answer.iss === iss &&
     answer.sub === sub &&
@@ -225,7 +225,7 @@ const consentStands = async (
 };
 
 /** The slugs of roles, as a membership and an assignment hold them. */
-const slugsOf = (roles: readonly unknown[]): string[] =>
+const listSlugs = (roles: readonly unknown[]): string[] =>
   roles.flatMap((role) => (isRecord(role) && typeof role.slug === 'string' ? [role.slug] : []));
 
 /** The slugs of the organization roles a membership was assigned, directly or through a group. */
@@ -239,7 +239,7 @@ const assignedRoles = async (ask: AskWorkos, membershipId: string): Promise<stri
     ({ resource, organization_membership_id: owner }) =>
       owner === membershipId && isRecord(resource) && resource.resource_type_slug === 'organization',
   );
-  return slugsOf(ofOrganization.map(({ role }) => role));
+  return listSlugs(ofOrganization.map(({ role }) => role));
 };
 
 /** How many memberships are remembered: past it, the oldest goes. */
@@ -280,10 +280,10 @@ const currentMember = async (
   }
   keepLatest(lastMemberships, REMEMBERED, inOrganization, member.id);
   const held = new Set([
-    ...slugsOf([member.role, ...elementsOf(member.roles)]),
+    ...listSlugs([member.role, ...readList(member.roles)]),
     ...((member.id === expected ? expectedRoles : undefined) ?? (await assignedRoles(ask, member.id))),
   ]);
-  const granted = recordsOf(organizationRoles?.data)
+  const granted = readRecords(organizationRoles?.data)
     .filter(({ slug, resource_type_slug: type }) => type === 'organization' && held.has(String(slug)))
     .flatMap(({ permissions }) => answeredPermissions(permissions));
   const caller: Admitted = {
@@ -299,7 +299,7 @@ const currentMember = async (
       org_id: organizationId,
       organization_membership_id: member.id,
       // By the names a session gives them. A token's own are those of the moment it was signed.
-      role: slugsOf([member.role])[0],
+      role: listSlugs([member.role])[0],
       roles: [...held],
     },
   };
@@ -446,7 +446,7 @@ const checkSettings = (stated: WorkosAuthSettings): void => {
  * @see [docs/guides/workos.md](https://github.com/getarbol/nube/blob/main/docs/guides/workos.md)
  */
 export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = WorkosAuthSettings>(
-  settings: (env: E) => S & OnlySettingsOf<WorkosAuthSettings, S>,
+  settings: (env: E) => S & OnlyKnownSettings<WorkosAuthSettings, S>,
 ): Required<Pick<TokenPolicy<E>, 'accessToken' | 'apiKey'>> => {
   const cached = createGrantCache();
   /** Each environment's own: the same person has another membership in another WorkOS environment. */
@@ -493,7 +493,7 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
     if (surface !== 'http') {
       return { refused: 'aud' as const };
     }
-    const person = personOf('session', verified.value, { audience, clients });
+    const person = readPerson('session', verified.value, { audience, clients });
     return isRefused(person)
       ? person
       : await current(token, (workos) => currentMember(workos, person, known));
@@ -522,7 +522,7 @@ export const workosAuth = <E = RegisteredEnv, S extends WorkosAuthSettings = Wor
     }
     // A person chooses their own MCP client, so the list holds the HTTP API alone.
     const clients = surface === 'http' ? connect?.clients : undefined;
-    const person = personOf('consent', claims, { audience, clients });
+    const person = readPerson('consent', claims, { audience, clients });
     if (isRefused(person)) {
       return person;
     }

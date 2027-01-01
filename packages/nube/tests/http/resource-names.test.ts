@@ -6,7 +6,7 @@ import { describe, expect, it } from 'bun:test';
 
 import { defineErrors, defineHandler, defineId, List, nube, t } from '../../src';
 import { bindRoute } from '../../src/bind';
-import { clientOf } from '../../src/client';
+import { createApiClient } from '../../src/client';
 import { createOpenApi } from '../../src/core/documents/openapi';
 import type { HttpMethod } from '../../src/core/http/names';
 import { routeName } from '../../src/core/http/names';
@@ -15,7 +15,7 @@ const EditId = defineId('edit');
 const Edit = t.Object({ id: EditId.schema, object: EditId.object }, { $id: 'Edit' });
 
 /** An application of these routes, published, by method and path. */
-const applicationOf = (
+const createApplication = (
   routes: readonly (readonly [method: HttpMethod, path: string, operationId?: string])[],
   resourceNames?: boolean,
 ) => {
@@ -47,7 +47,7 @@ const applicationOf = (
   return base.mount(...(bound as unknown as [never])).build();
 };
 /** The `operationId` of each operation of the document. */
-const idsOf = (app: ReturnType<typeof applicationOf>) => {
+const listIds = (app: ReturnType<typeof createApplication>) => {
   const { paths } = createOpenApi(app) as unknown as {
     paths: Record<string, Record<string, { operationId: string }>>;
   };
@@ -66,8 +66,8 @@ const ROUTES = [
 
 describe('resourceNames', () => {
   it('names each route by its resources in OpenAPI, and its schemas as before', () => {
-    const app = applicationOf(ROUTES, true);
-    expect(idsOf(app)).toEqual([
+    const app = createApplication(ROUTES, true);
+    expect(listIds(app)).toEqual([
       'notes.list',
       'notes.versions.get',
       'notes.history.list',
@@ -80,8 +80,8 @@ describe('resourceNames', () => {
 
   it('changes no name unless a project asks', () => {
     const names = ['listNotes', 'getNoteVersion', 'getNoteHistory', 'archiveNote', 'createNoteSummary'];
-    expect(idsOf(applicationOf(ROUTES))).toEqual(names);
-    expect(idsOf(applicationOf(ROUTES, false))).toEqual(names);
+    expect(listIds(createApplication(ROUTES))).toEqual(names);
+    expect(listIds(createApplication(ROUTES, false))).toEqual(names);
   });
 
   it('refuses two routes with one name', () => {
@@ -89,7 +89,7 @@ describe('resourceNames', () => {
       ['GET', '/v1/notes/{noteId}/versions'],
       ['GET', '/v1/notes/versions'],
     ] as const;
-    expect(() => applicationOf(routes, true)).toThrow(
+    expect(() => createApplication(routes, true)).toThrow(
       'Operations "listNoteVersions" and "listNotesVersions" are both notes.versions.list by resource. Give one of them an operationId of its own.',
     );
   });
@@ -99,10 +99,10 @@ describe('resourceNames', () => {
       ['GET', '/v1/notes/{noteId}/summary'],
       ['POST', '/v1/notes/{noteId}/summary'],
     ] as const;
-    expect(() => applicationOf(summary, true)).toThrow(
+    expect(() => createApplication(summary, true)).toThrow(
       'Operation "summaryNote": notes.summary is also a resource with operations of its own. Give the operation an operationId of its own.',
     );
-    expect(() => applicationOf(summary)).not.toThrow();
+    expect(() => createApplication(summary)).not.toThrow();
   });
 });
 
@@ -123,7 +123,7 @@ it('gives the web client a method in the resource of each route, whose queries b
   };
   type Call = (input: object) => Promise<unknown>;
   type Options = { queryKey: readonly unknown[]; queryFn: () => Promise<unknown> };
-  const api = clientOf<{
+  const api = createApiClient<{
     notes: {
       queryKey: string[];
       versions: {

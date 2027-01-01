@@ -8,7 +8,7 @@ import { skipToken } from '@tanstack/react-query';
 
 import { Attachment, defineHandler, nube, standardErrors, t } from '../../src';
 import { bindRoute } from '../../src/bind';
-import { clientOf } from '../../src/client';
+import { createApiClient } from '../../src/client';
 import type { ClientRoute } from '../../src/client';
 import { defineId } from '../../src/schemas';
 import { createTestHandler } from '../../src/testing';
@@ -75,7 +75,7 @@ interface Api {
 
 it('takes a route parameter as the address gives it, and other ids as their schema types them', async () => {
   const sent: [string, unknown][] = [];
-  const api = clientOf<Api>(contract, {
+  const api = createApiClient<Api>(contract, {
     origin: 'https://notes.example.test',
     getAccessToken: () => Promise.resolve('token'),
     fetch: async (input, init) => {
@@ -94,7 +94,7 @@ it('takes a route parameter as the address gives it, and other ids as their sche
 });
 
 it('gives a query that waits, from skipToken, the key its reads share', () => {
-  const api = clientOf<Api>(contract, {
+  const api = createApiClient<Api>(contract, {
     origin: 'https://notes.example.test',
     getAccessToken: () => Promise.resolve('token'),
   });
@@ -158,7 +158,7 @@ it('sends each field as text the service reads back as the same value, and names
       headers: { name: 'x-name', years: 'x-years' },
     },
   } as const;
-  const api = clientOf<{
+  const api = createApiClient<{
     notes: {
       search: ClientRoute<typeof search, (typeof notes)['search']>['method'];
       upload: ClientRoute<typeof upload, (typeof notes)['upload']>['method'];
@@ -208,7 +208,7 @@ it('answers the file of a route whose output is Attachment as its Response', asy
   } as const;
   const exports = { base: '/api', problems: {}, groups: { notes: { export: described } } };
   type Exported = { notes: { export: ClientRoute<typeof exported, typeof described>['method'] } };
-  const api = clientOf<Exported>(exports, {
+  const api = createApiClient<Exported>(exports, {
     origin: 'https://notes.example.test',
     getAccessToken: () => Promise.resolve('token'),
     fetch: (address, init) => dispatch(new Request(address, init), {}),

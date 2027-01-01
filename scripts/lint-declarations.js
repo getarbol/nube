@@ -8,7 +8,7 @@
 const DESCRIBED_ELSEWHERE = /^(?:T[A-Z]\w*|Type|Failure|ReturnType)\b/v;
 
 /** The doc comment just before a node, if it has one. */
-const docOf = (context, node) => {
+const readDocComment = (context, node) => {
   const comment = context.sourceCode.getCommentsBefore(node).at(-1);
   return comment?.value.startsWith('*') ? comment.value : undefined;
 };
@@ -21,7 +21,7 @@ const DECLARATION =
  * The declaration that states a field, or undefined when nobody wrote it there: TypeScript infers the type of
  * a constant, all but the parameters of a function, and a conditional type has patterns.
  */
-const declarationOf = (context, node) => {
+const findDeclaration = (context, node) => {
   const ancestors = context.sourceCode.getAncestors(node);
   const index = ancestors.findLastIndex(({ type }) => DECLARATION.test(type));
   const around = [...ancestors.slice(index + 1), node];
@@ -59,12 +59,12 @@ const documentedMembers = {
   },
   create: (context) => {
     const checkField = (node) => {
-      if (docOf(context, node) || isPlain(node)) {
+      if (readDocComment(context, node) || isPlain(node)) {
         return;
       }
-      const declaration = declarationOf(context, node);
+      const declaration = findDeclaration(context, node);
       // The page `@see` names describes the fields of a standard, such as the keywords of JSON Schema.
-      if (declaration && !/@see https:/v.test(docOf(context, declaration) ?? '')) {
+      if (declaration && !/@see https:/v.test(readDocComment(context, declaration) ?? '')) {
         const name = node.key?.name ?? node.key?.value ?? 'this field';
         context.report({ node: node.key ?? node, messageId: 'missing', data: { name } });
       }

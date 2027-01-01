@@ -168,7 +168,7 @@ const callers: Record<string, Record<string, unknown>> = {
 };
 
 /** The service's handler, whose verifier answers the claims of the tokens above. */
-const handlerOf = (app = application()) =>
+const createHandler = (app = application()) =>
   createTestHandler(app, { verify: async (token) => callers[token] ?? null });
 
 /** A request as `token`: a JSON body when `body` is given. */
@@ -188,7 +188,7 @@ const exportCall = (token = 'ana-token') =>
   request('/v1/exports', token, { body: { format: 'csv' }, prefer: 'respond-async' });
 
 /** The code of a problem response. */
-const codeOf = async (response: Response) => ((await response.json()) as { code: string }).code;
+const readCode = async (response: Response) => ((await response.json()) as { code: string }).code;
 
 /** A task record as the Worker hands it to the store, started by `principal` at `createdAt`. */
 const taskRecord = (principal: Principal, overrides: Partial<TaskRecord> = {}): TaskRecord => {
@@ -231,7 +231,7 @@ describe('tasks without a store', () => {
   });
 
   it('runs the call inline, whatever the caller prefers', async () => {
-    const response = await handlerOf()(exportCall(), {});
+    const response = await createHandler()(exportCall(), {});
     expect(response.status).toBe(200);
     expect(response.headers.get('preference-applied')).toBeNull();
     expect(await response.json()).toStrictEqual({ rows: 3, organization: 'org_acme' });
@@ -239,19 +239,19 @@ describe('tasks without a store', () => {
   });
 
   it('knows no task', async () => {
-    const response = await handlerOf()(
+    const response = await createHandler()(
       request(`/v1/operation-tasks/notes.${crypto.randomUUID()}`, 'ana-token'),
       {},
     );
     expect(response.status).toBe(400);
-    expect(await codeOf(response)).toBe('INVALID_INPUT');
+    expect(await readCode(response)).toBe('INVALID_INPUT');
   });
 });
 
 describe('tasks in the store', () => {
   it('answers a call that finishes within the wait with its result', async () => {
     const { namespace } = taskNamespace();
-    const response = await handlerOf()(exportCall(), { NUBE_TASKS: namespace });
+    const response = await createHandler()(exportCall(), { NUBE_TASKS: namespace });
     expect(response.status).toBe(200);
     expect(await response.json()).toStrictEqual({ rows: 3, organization: 'org_acme' });
     expect(namespace.get).toHaveBeenCalledOnce();
@@ -261,7 +261,7 @@ describe('tasks in the store', () => {
   it('runs inline a call that does not prefer respond-async', async () => {
     const { namespace } = taskNamespace();
     const call = request('/v1/exports', 'ana-token', { body: { format: 'csv' } });
-    expect((await handlerOf()(call, { NUBE_TASKS: namespace })).status).toBe(200);
+    expect((await createHandler()(call, { NUBE_TASKS: namespace })).status).toBe(200);
     expect(namespace.get).not.toHaveBeenCalled();
   });
 
@@ -270,7 +270,7 @@ describe('tasks in the store', () => {
     exports.waitFor = slow.opened;
     const { namespace } = taskNamespace();
     const env = { NUBE_TASKS: namespace };
-    const dispatch = handlerOf();
+    const dispatch = createHandler();
     const accepted = await dispatch(exportCall(), env);
     expect(accepted.status).toBe(202);
     expect(accepted.headers.get('preference-applied')).toBe('respond-async');
@@ -287,7 +287,7 @@ describe('tasks in the store', () => {
     for (const stranger of ['ben-token', 'ana-globex-token']) {
       const refused = await dispatch(request(path, stranger), env);
       expect(refused.status).toBe(400);
-      expect(await codeOf(refused)).toBe('INVALID_INPUT');
+      expect(await readCode(refused)).toBe('INVALID_INPUT');
       const cancel = await dispatch(request(`${path}/cancel`, stranger, { body: {} }), env);
       expect(cancel.status).toBe(400);
     }
@@ -355,7 +355,7 @@ describe('tasks in the store', () => {
 
   it('refuses an id of another namespace, or one that is no UUID, without asking the store', async () => {
     const { namespace } = taskNamespace();
-    const dispatch = handlerOf();
+    const dispatch = createHandler();
     const uuid = crypto.randomUUID();
     for (const taskId of [
       `laboratory.${uuid}`,
@@ -368,7 +368,7 @@ describe('tasks in the store', () => {
         NUBE_TASKS: namespace,
       });
       expect(response.status, taskId).toBe(400);
-      expect(await codeOf(response)).toBe('INVALID_INPUT');
+      expect(await readCode(response)).toBe('INVALID_INPUT');
     }
     expect(namespace.get).not.toHaveBeenCalled();
   });

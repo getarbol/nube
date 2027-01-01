@@ -69,7 +69,7 @@ const application = (
 };
 
 /** A dispatcher that admits one person of an organization. */
-const dispatcherOf = (app = application()) =>
+const createDispatcher = (app = application()) =>
   createTestHandler(app, {
     transports: [mcp({ scope: false })],
     verify: async () => ({ sub: 'user_ana', org_id: 'org_acme', client_id: 'client_app', sid: 'session_1' }),
@@ -99,7 +99,7 @@ const renameTool = (projectId: string = known.project(7)) =>
 it('asks who may touch the resource the input names, once per question, before the handler', async () => {
   evaluate.mockImplementation(() => Promise.resolve(true));
   search.mockImplementation(() => Promise.resolve([known.note(1), known.note(2)]));
-  const response = await dispatcherOf()(rename(), { KEY: 'secret' });
+  const response = await createDispatcher()(rename(), { KEY: 'secret' });
   expect(await response.json()).toEqual({ readable: [known.note(1), known.note(2)] });
   const subject = { type: 'user', id: 'user_ana', properties: { organization_id: 'org_acme' } };
   const [asked, context] = evaluate.mock.calls[0] ?? [];
@@ -125,7 +125,7 @@ it('asks who may touch the resource the input names, once per question, before t
 
 it('refuses a denied caller over HTTP and MCP without running the handler', async () => {
   evaluate.mockImplementation(() => Promise.resolve(false));
-  const dispatch = dispatcherOf();
+  const dispatch = createDispatcher();
   const response = await dispatch(rename(), {});
   expect(response.status).toBe(403);
   expect(await response.json()).toMatchObject({ code: 'FORBIDDEN' });
@@ -138,7 +138,7 @@ it('refuses a denied caller over HTTP and MCP without running the handler', asyn
 it('never takes a missing or malformed answer for a decision', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  const dispatch = dispatcherOf();
+  const dispatch = createDispatcher();
   evaluate.mockImplementationOnce(() => Promise.reject(new Error('the service is down: secret detail')));
   for (const unread of ['true', 1, undefined, { decision: true }]) {
     evaluate.mockResolvedValueOnce(unread as never);
@@ -155,13 +155,13 @@ it('never takes a missing or malformed answer for a decision', async () => {
 });
 
 it('denies an empty id without asking anyone', async () => {
-  const response = await dispatcherOf()(renameTool(''), {});
+  const response = await createDispatcher()(renameTool(''), {});
   expect(await response.text()).toContain('FORBIDDEN');
   expect(evaluate).not.toHaveBeenCalled();
 });
 
 it('says in OpenAPI which access a route needs', async () => {
-  const document = (await (await dispatcherOf()(new Request(`${origin}/openapi.json`), {})).json()) as {
+  const document = (await (await createDispatcher()(new Request(`${origin}/openapi.json`), {})).json()) as {
     paths: Record<string, { put: Record<string, unknown> }>;
   };
   expect(document.paths['/v1/projects/{projectId}']?.put['x-access']).toEqual({

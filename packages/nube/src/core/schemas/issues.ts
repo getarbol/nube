@@ -74,6 +74,10 @@ export const schemaIssues = (errors: readonly TLocalizedValidationError[]): Sche
     .flatMap(errorIssues)
     .slice(0, MAX_ISSUES);
 
+/** What a schema refuses of a value, or nothing. */
+export const valueIssues = (schema: TSchema, value: unknown): SchemaIssue[] =>
+  admitsValue(schema, value) ? [] : schemaIssues(Value.Errors(schema, value));
+
 /** The issues of a refused decode, at most `MAX_ISSUES`, or null when a codec threw something of its own. */
 export const decodeIssues = (error: unknown): SchemaIssue[] | null => {
   if (error instanceof SchemaValidationError) {
@@ -123,7 +127,8 @@ export const schemaMistake = (
 
 /** Throws the mistake of a value the project's own code gave, when its schema refuses it. */
 export const refuseMismatch = (opening: string, schema: TSchema, value: unknown): void => {
-  if (!admitsValue(schema, value)) {
-    throw schemaMistake(opening, schema, schemaIssues(Value.Errors(schema, value)));
+  const issues = valueIssues(schema, value);
+  if (issues.length > 0) {
+    throw schemaMistake(opening, schema, issues);
   }
 };

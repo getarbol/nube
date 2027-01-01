@@ -9,7 +9,7 @@ import { readAuthorizations } from '#lib/portal';
 export default defineHandler({
   description: 'List what the payer authorized for a person, newest first.',
   permissions: [Scope.AUTHORIZATIONS_READ],
-  mcp: 'list_authorizations',
+  mcp: true,
   input: ListQuery(Authorization.properties.id, ColombianDocument),
   output: List(authorization.schema, { $id: 'PayerAuthorizationList' }),
   handler({ input }) {

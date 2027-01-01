@@ -35,11 +35,11 @@ const warnUnguarded = (lint: UserConfig['lint']): void => {
 
 /**
  * Selects the deprecated Vite+ presets for projects with the optional peers, and Bun's staged checks
- * otherwise. The next major version keeps Bun's alone.
+ * otherwise. A later version keeps Bun's alone.
  */
 const presets = async (): Promise<Pick<UserConfig, 'fmt' | 'lint' | 'staged'>> => {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- a project keeps its presets until the next major version.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- a project keeps its presets until a later version.
     const [{ default: fmt }, { default: lint }] = await Promise.all([
       import('@arbol-ai/nube/oxfmt'),
       import('@arbol-ai/nube/oxlint'),
