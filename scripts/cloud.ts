@@ -177,7 +177,7 @@ const PROJECTS: Readonly<Record<string, CloudProject>> = {
   clinic: exampleProject('clinic', {
     path: '/v1/patients',
     key: 'CLINIC_API_KEY',
-    tool: 'register_patient',
+    tool: 'create_patient',
     // Invented, as everything the examples hold.
     input: {
       document: { documentType: 'CC', documentNumber: '1020304050' },

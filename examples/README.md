@@ -23,7 +23,7 @@ stored data, at the address it shows.
 
 ## Follow one lab request
 
-1. An agent, or a person's system, registers a patient and asks for a test: `register_patient`, then `request_lab_test`.
+1. An agent, or a person's system, creates a patient and asks for a test: `create_patient`, then `request_lab_test`.
 2. The clinic starts a Workflow, which asks the payer's API whether the person is covered.
 3. The laboratory sends the result in a signed webhook, and the Workflow goes on.
 4. The result is kept as an `Observation`, the report goes to R2, and a queue tells the team.
@@ -74,7 +74,7 @@ curl -H "authorization: Bearer $CLINIC_API_KEY" localhost:5173/api/v1/encounters
 
 | I want to see                                           | In                                                                                                                                                                  | Made with                                                                                        |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Route that is also an MCP tool                          | [`patients/index.post.ts`](clinic/routes/v1/patients/index.post.ts)                                                                                                 | `nube gen route POST /v1/patients --tool register_patient`                                       |
+| Route that is also an MCP tool                          | [`patients/index.post.ts`](clinic/routes/v1/patients/index.post.ts)                                                                                                 | `nube gen route POST /v1/patients --tool create_patient`                                         |
 | List with pages                                         | [`patients/index.get.ts`](clinic/routes/v1/patients/index.get.ts)                                                                                                   | `nube gen route GET /v1/patients`                                                                |
 | List by a range of days                                 | [`service-requests/index.get.ts`](clinic/routes/v1/service-requests/index.get.ts)                                                                                   |                                                                                                  |
 | Search by conditions, with a total when asked for       | [`service-requests/search.get.ts`](clinic/routes/v1/service-requests/search.get.ts), with [`lib/service-requests/search.ts`](clinic/lib/service-requests/search.ts) |                                                                                                  |
