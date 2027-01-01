@@ -46,6 +46,8 @@ together at one version. Dates are the dates of the release commits.
 - The type `Context` is what a function of `lib/` takes from its route: the caller, the bindings, what `context.ts` prepares and the errors it may throw, `Context<'NOTE_NOT_FOUND'>`. A route that calls
   it and does not declare that error does not compile.
 - New projects come with `lib/greetings/` divided so, and so is `examples/clinic`. See [Divide by resource](.agents/skills/nube/references/project.md#divide-by-resource).
+- Fixed, a new project starts on the `compatibilityDate` that the Cloudflare packages it pins know. It took the date of the day, and from 2027-01-01 those packages refused it: `vp dev` and `vp preview` did not start.
+  In a project that fails so, write `compatibilityDate: '2026-12-21'` in `nube.config.ts`.
 - The `tsconfig.json` of a new project adds `ESNext.Date`, which has the `toTemporalInstant()` that the guides use. In a project that you have, add it to `lib`.
 
 ## 4.3.0 - 2026-12-31
