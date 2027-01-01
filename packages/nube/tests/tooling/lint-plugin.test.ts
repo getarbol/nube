@@ -218,6 +218,10 @@ describe('the Nube lint plugin', () => {
         filename: route,
         code: 'db.query.notes.findMany({ where: { organizationId: auth.organizationId } });',
       },
+      {
+        filename: route,
+        code: 'db.query.notes.findMany({ ...page, where: { ...page.where, organizationId: auth.organizationId } });',
+      },
       { filename: route, code: 'db.select().from(countries);' },
       // A join can filter through the other table; a person reviews it.
       { filename: route, code: 'db.select().from(notes).innerJoin(members, on);' },
@@ -234,6 +238,13 @@ describe('the Nube lint plugin', () => {
       {
         filename: route,
         code: 'db.query.notes.findFirst({ where: { id } });',
+        errors: [{ messageId: 'unscoped' }],
+      },
+      // A page holds ids, and no organization.
+      { filename: route, code: 'db.query.notes.findMany({ ...page });', errors: [{ messageId: 'unscoped' }] },
+      {
+        filename: route,
+        code: 'db.query.notes.findMany({ ...page, where: { ...page.where } });',
         errors: [{ messageId: 'unscoped' }],
       },
       {

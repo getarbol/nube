@@ -31,7 +31,7 @@ environment needs its own machine configuration.
 A refused token is 401 `UNAUTHORIZED`, a missing scope 403 `FORBIDDEN`, and unreadable issuer
 metadata or keys 503 `UPSTREAM_UNAVAILABLE`: never a refusal, never an admission. The
 [authentication guide](https://github.com/getarbol/nube/blob/main/docs/guides/authentication-and-scopes.md) is the reference for the audiences, the claims
-`principalOf` reads (`sub`, `client_id`, `org_id`, `scope`), `jwksUri`, the development token and
+`readPrincipal` reads (`sub`, `client_id`, `org_id`, `scope`), `jwksUri`, the development token and
 OAuth discovery.
 
 ### Extend verification in code

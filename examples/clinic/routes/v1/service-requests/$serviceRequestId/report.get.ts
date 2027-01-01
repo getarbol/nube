@@ -1,25 +1,16 @@
 import { Attachment, defineHandler } from '@arbol-ai/nube';
 
 import { Scope } from '#auth';
-import { ServiceRequestId } from '#lib/records';
+import { ServiceRequestId } from '#lib/service-requests/schemas';
+import { getLabReport } from '#lib/service-requests/service-requests';
 
-/** GET /api/v1/service-requests/{serviceRequestId}/report: the file the Workflow left in R2, streamed. */
+/** GET /api/v1/service-requests/{serviceRequestId}/report. */
 export default defineHandler({
   description: 'Download the report of a completed request.',
   permissions: [Scope.SERVICE_REQUESTS_READ],
+  openapi: true,
   input: { serviceRequestId: ServiceRequestId.schema },
   output: Attachment,
   errors: ['REPORT_NOT_READY'],
-  async handler({ input: { serviceRequestId }, env, auth, errors }) {
-    const report = await env.REPORTS.get(`${auth.organizationId}/${serviceRequestId}.txt`);
-    if (!report) {
-      throw errors.REPORT_NOT_READY();
-    }
-    return {
-      body: report.body,
-      contentType: 'text/plain',
-      filename: `${serviceRequestId}.txt`,
-      byteLength: report.size,
-    };
-  },
+  handler: ({ input, ...context }) => getLabReport(context, input.serviceRequestId),
 });

@@ -109,7 +109,7 @@ header is refused: every credential travels as a bearer token.
 
 ## Who the token names
 
-The default mapping, `principalOf`, reads the actor from `sub`, the client from `client_id`, else `azp`,
+The default mapping, `readPrincipal`, reads the actor from `sub`, the client from `client_id`, else `azp`,
 the organization from `org_id`, else the subject, and the scopes from `scope`, `scp` and `permissions`
 together. A token whose subject is its client was issued with the client credentials grant: the caller is
 a `service`, any other a `user`. A token without a subject or a client is refused, and so is one whose
@@ -214,7 +214,7 @@ scopes, `Only a person signed in to this service's own app`. They do for `actorK
 Who verifies the caller says what it presented:
 
 - [The entry of your provider](identity-providers.md#provider-notes), such as `clerkAuth`, says it of every caller.
-- `principalOf`, the default mapping, says `machine` of a token whose subject is its client, and `tokens.machine` of each of
+- `readPrincipal`, the default mapping, says `machine` of a token whose subject is its client, and `tokens.machine` of each of
   its own. Of a person they say nothing: the standard claims do not tell a session from a consent.
 - [`apiKey`](#look-up-only-your-own-keys-and-cache-them) of `/api-key` says `api_key`, unless your `verify` says another.
 - Your own `principal`, `accessToken` or `apiKey` states `credential` in its answer.
@@ -224,11 +224,11 @@ web app or by an application they allowed, the client tells which:
 
 ```ts
 // auth.ts
-import { defineAuth, principalOf } from '@arbol-ai/nube';
+import { defineAuth, readPrincipal } from '@arbol-ai/nube';
 
 export default defineAuth({
   principal(claims) {
-    const caller = principalOf(claims);
+    const caller = readPrincipal(claims);
     if (!caller || caller.credential) {
       return caller;
     }
@@ -270,12 +270,12 @@ verifies the signature, issuer, audience and expiry; `principal` only reads the 
 
 ```ts
 // auth.ts
-import { defineAuth, principalOf } from '@arbol-ai/nube';
+import { defineAuth, readPrincipal } from '@arbol-ai/nube';
 
 export default defineAuth({
   // This issuer names the organization in a claim of its own.
   principal(claims) {
-    const caller = principalOf(claims);
+    const caller = readPrincipal(claims);
     const tenant = claims['https://example.com/tenant'];
     if (typeof tenant !== 'string') {
       return { refused: 'tenant' };
@@ -285,7 +285,7 @@ export default defineAuth({
 });
 ```
 
-`principal(claims, context)` returns a `TokenPrincipal`, or `null` to refuse the token. `principalOf`
+`principal(claims, context)` returns a `TokenPrincipal`, or `null` to refuse the token. `readPrincipal`
 is the default mapping, exported so a project can start from it. `context` carries `env`, the
 `request`, the `surface`, the `operation` an HTTP request reaches, by its name, and `applicationScopes`, every scope the
 application declares. Write a rule about one operation by its name, never by `request.url`: `/v1/note%73` reaches the same
@@ -320,7 +320,7 @@ export default defineAuth({
 });
 ```
 
-It maps the verified claims with `principalOf`, refuses a token without its own `org_id` and admits only the
+It maps the verified claims with `readPrincipal`, refuses a token without its own `org_id` and admits only the
 `client_id` or `azp` listed. An empty list refuses every caller. Keep the permissions on each operation and
 check who owns each record in the project.
 
@@ -417,14 +417,14 @@ request's token may name:
 
 ```ts
 // auth.ts
-import { defineAuth, principalOf, verifyAccessToken } from '@arbol-ai/nube';
+import { defineAuth, readPrincipal, verifyAccessToken } from '@arbol-ai/nube';
 
 import { isSuspended } from '#lib/members';
 
 export default defineAuth({
   async accessToken(token, { env, expected }) {
     const claims = expected && (await verifyAccessToken(token, expected));
-    const caller = claims ? principalOf(claims) : null;
+    const caller = claims ? readPrincipal(claims) : null;
     if (!claims || !caller) {
       return null;
     }
@@ -441,7 +441,7 @@ place. See [Testing](../../.agents/skills/nube/references/testing.md).
 
 `verifyAccessToken(token, { issuer, audience?, jwksUri? })` answers the verified claims of an access
 token, or `null` for a token it refuses, and throws when the issuer's metadata or keys cannot be read. Take the
-issuer and the audience from trusted configuration. `principalOf` only reads claims: alone it verifies nothing.
+issuer and the audience from trusted configuration. `readPrincipal` only reads claims: alone it verifies nothing.
 The root also exports the types `AccessTokenPolicy`, `AccessTokenContext`, `Admitted`, `Refused`, `Claims`, `Credential`,
 `TokenPrincipal` and `TokenPolicy`. [Connect your identity provider](identity-providers.md#when-the-provider-uses-claims-of-its-own)
 shows `principal` for a provider that names the organization in a claim of its own.

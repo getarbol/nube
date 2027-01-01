@@ -6,12 +6,7 @@ import type { TSchema } from 'typebox';
 
 import { registerOperation } from '../core/application/builder';
 import type { ApplicationBuilder, KnownOperationFields } from '../core/application/builder';
-import {
-  isContextDeclaration,
-  isHandlerDeclaration,
-  isToolDeclaration,
-  OperationError,
-} from '../core/application/handler';
+import { isContextDeclaration, isHandlerDeclaration, isToolDeclaration } from '../core/application/handler';
 import type {
   ContextDeclaration,
   FolderMiddleware,
@@ -29,15 +24,17 @@ import type {
   OperationShape,
 } from '../core/application/manifest';
 import type { ErrorCatalog, Failure } from '../core/errors/errors';
+import { OperationError } from '../core/errors/operation-error';
 import { err, ok } from '../core/errors/result';
 import type { Attachment } from '../core/http/attachment';
 import { isAttachmentSchema } from '../core/http/binary';
 import type { BinaryBody } from '../core/http/binary';
-import { formerName, routeGroup, toolName } from '../core/http/names';
+import { formerName, routeGroup, snakeCase, toolName } from '../core/http/names';
 import type { HttpMethod } from '../core/http/names';
 import { requiredScope } from '../core/identity/auth';
 import { isKebabCase, ProjectError, refuse, refuseMistake } from '../core/internal/checks';
 import { inSpan } from '../core/observability/telemetry';
+import { openPage } from '../core/schemas/page';
 
 /** What the generated `#nube/routes/<folder>` modules build their `defineHandler` with. */
 export { routeDeclarations } from '../core/application/handler';
@@ -86,7 +83,7 @@ type BoundRoute<X, O, M extends HttpMethod, P extends string, W> = Pick<
   effect: RouteEffect<X, W extends Successor ? W['method'] : M>;
 } & (W extends Successor ? unknown : BoundRouteTool<X>);
 /** The MCP tool of a bound route that declares one. */
-type BoundRouteTool<X> = X extends { mcp: infer T extends string | object }
+type BoundRouteTool<X> = X extends { mcp: infer T extends string | object | true }
   ? { mcp: (T extends object ? T : unknown) & { name: T extends string ? T : string; idempotent: boolean } }
   : unknown;
 /** The name of a route that moved: that of the one it became, and the method it still answers. */
@@ -117,15 +114,17 @@ const methodEffect = (method: HttpMethod): 'read' | 'write' | 'delete' => {
 const IDEMPOTENT_METHODS: ReadonlySet<HttpMethod> = new Set(['GET', 'PUT', 'DELETE']);
 
 /**
- * The tool a route also is, for a contract that names one: only that adds an HTTP operation to what agents
- * discover. Repeating its call is as safe as its HTTP method says, unless the contract says otherwise.
+ * The tool a route also is, for a contract that says so: only that adds an HTTP operation to what agents
+ * discover. It has the operation's name and repeating its call is as safe as its HTTP method says, unless the
+ * contract says otherwise.
  */
-const routeTool = (mcp: HandlerOptions['mcp'], method: HttpMethod) => {
+const routeTool = (mcp: HandlerOptions['mcp'], method: HttpMethod, operation: string) => {
   if (mcp === undefined || mcp === false) {
     return {};
   }
-  const tool = typeof mcp === 'string' ? { name: mcp } : mcp;
-  return { mcp: { ...tool, idempotent: tool.idempotent ?? IDEMPOTENT_METHODS.has(method) } };
+  const name = snakeCase(operation);
+  const stated = typeof mcp === 'object' ? mcp : { name: mcp === true ? name : mcp };
+  return { mcp: { name, idempotent: IDEMPOTENT_METHODS.has(method), ...stated } };
 };
 
 /** `complete_task` as `Complete task`: a tool's default title. */
@@ -159,7 +158,7 @@ const thrownErrors = new WeakMap<
   Readonly<Record<string, (data?: unknown) => OperationError>>
 >();
 /** The errors of a catalog by code, each building one with the data its code declares. */
-const errorsOf = (catalog: ErrorCatalog) =>
+const buildErrors = (catalog: ErrorCatalog) =>
   thrownErrors.getOrInsertComputed(catalog, () => {
     const factories = catalog as unknown as Record<string, { create: (data?: unknown) => Failure }>;
     const builders = Object.entries(catalog.definitions).flatMap(([name, { code }]) => {
@@ -173,7 +172,7 @@ const errorsOf = (catalog: ErrorCatalog) =>
  * What project code answers, or the catalog error it threw. Anything else it throws is unexpected and goes
  * on.
  */
-const answerOf = async <T>(project: () => T | Promise<T>): Promise<T | OperationError> => {
+const callProject = async <T>(project: () => T | Promise<T>): Promise<T | OperationError> => {
   try {
     return await project();
   } catch (error) {
@@ -199,16 +198,20 @@ const routeBody = (body: BinaryBody): RouteBody => ({
  * Runs a declaration's handler as an operation: its output answers a success and a thrown `errors.CODE()`
  * that error. The execution path checks the declared errors and the output once, as for every operation.
  */
-const operationOf = (
+const createOperation = (
   catalog: ErrorCatalog,
-  handler: (args: never) => unknown,
+  declaration: { input: TSchema; output: TSchema; handler: (args: never) => unknown },
   middleware: readonly FolderMiddleware[] = [],
 ) => {
-  const errors = errorsOf(catalog);
-  const runFrom = async (index: number, current: object): Promise<unknown> => {
+  const errors = buildErrors(catalog);
+  const runFrom = async (
+    index: number,
+    current: object,
+    close: (answer: unknown) => unknown,
+  ): Promise<unknown> => {
     const step = middleware[index];
     if (!step) {
-      return await inSpan('handler', () => answerOf(() => handler(current as never)));
+      return close(await inSpan('handler', () => callProject(() => declaration.handler(current as never))));
     }
     let pending: Promise<unknown> | undefined;
     let settled = false;
@@ -223,7 +226,7 @@ const operationOf = (
         taken.length,
         `A middleware gave next ${taken.join(', ')}, which the context already has. Name what it adds something else.`,
       );
-      pending = runFrom(index + 1, { ...current, ...fields });
+      pending = runFrom(index + 1, { ...current, ...fields }, close);
       const downstream = await pending;
       const answer = { fields, value: downstream };
       continuation = answer;
@@ -231,7 +234,7 @@ const operationOf = (
     };
     let answer;
     try {
-      answer = await inSpan('middleware', () => answerOf(() => step.handler(current as never, next)));
+      answer = await inSpan('middleware', () => callProject(() => step.handler(current as never, next)));
     } finally {
       settled = true;
       // The call ends once what the middleware wraps has. Its failure already reached the middleware through `next`,
@@ -249,8 +252,15 @@ const operationOf = (
     return continuation.value;
   };
   return async (context: { body?: BinaryBody }, input: unknown) => {
-    const args = { ...context, input, errors, ...(context.body ? { body: routeBody(context.body) } : {}) };
-    const answer = await runFrom(0, args);
+    const { page, close } = openPage(declaration, input);
+    const args = {
+      ...context,
+      input,
+      errors,
+      ...(page ? { page } : {}),
+      ...(context.body ? { body: routeBody(context.body) } : {}),
+    };
+    const answer = await runFrom(0, args, close);
     if (answer instanceof OperationError) {
       return err(answer.failure);
     }
@@ -272,12 +282,12 @@ export const bindContext = <E, D extends object>(
   if (!isContextDeclaration(declaration)) {
     throw new TypeError("context.ts's default export must come from defineContext.");
   }
-  const errors = errorsOf(base.definition.errors);
+  const errors = buildErrors(base.definition.errors);
   type Prepared = Parameters<typeof declaration.prepare>[0];
   const contextBuilder = base.derive(async (invocation) => {
     // These hold every code of the catalog, which the declaration's type narrows to the registered ones.
     const answer = await inSpan('context', () =>
-      answerOf(() => declaration.prepare({ ...invocation, errors } as unknown as Prepared)),
+      callProject(() => declaration.prepare({ ...invocation, errors } as unknown as Prepared)),
     );
     if (answer instanceof OperationError) {
       return err(answer.failure);
@@ -388,7 +398,7 @@ export const bindRoute = <
       method,
       path,
     },
-    ...(became ? { became: operationId } : routeTool(mcp, method)),
+    ...(became ? { became: operationId } : routeTool(mcp, method, operation)),
   };
   const bound = registerOperation<E, C, Record<never, never>, Name, I, O, Bound>(
     base,
@@ -398,7 +408,7 @@ export const bindRoute = <
     definition as unknown as OperationDefinition<I, O, Bound> & KnownOperationFields<Bound>,
     // Its handler takes the context this base prepares (the declaration's type requires it) and answers a
     // value the execution path checks against the output schema.
-    operationOf(base.definition.errors, declaration.handler, middleware) as OperationHandler<C, I, O, Bound>,
+    createOperation(base.definition.errors, declaration, middleware) as OperationHandler<C, I, O, Bound>,
   );
   return bound;
 };
@@ -456,7 +466,7 @@ export const bindTool = <E, C, I extends TSchema, O extends TSchema, X, const F 
     operation as ToolName<F>,
     // As for a route: the declaration's checked fields and the derived ones.
     definition as unknown as OperationDefinition<I, O, Bound> & KnownOperationFields<Bound>,
-    operationOf(base.definition.errors, declaration.handler) as OperationHandler<C, I, O, Bound>,
+    createOperation(base.definition.errors, declaration) as OperationHandler<C, I, O, Bound>,
   );
   return bound;
 };

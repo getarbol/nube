@@ -29,13 +29,14 @@ authorization: the scope is, whether the route is listed or not.
 | Operation ID        | Verb and resource in camelCase, derived from method and path | `listNotes`, `getNote`, `createNote` |
 | Title (summary)     | Declared, or the first sentence of the description           | `title: 'Get a note'`                |
 | Group (OpenAPI tag) | The first segment after the version, in words                | `Notes`                              |
-| MCP tool            | `verb_noun` in snake_case, declared explicitly               | `mcp: 'get_note'`                    |
+| MCP tool            | The operation ID in snake_case, with `mcp: true`             | `get_note`                           |
 | Scope value         | `<namespace>:<resource>:<action>`, lowercase                 | `notebook:notes:read`                |
 | Scope key           | Resource and action in UPPER_SNAKE_CASE, from `defineScopes` | `Scope.NOTES_READ`                   |
 | Failure code        | UPPER_SNAKE_CASE, resource then state                        | `NOTE_NOT_FOUND`, `NOTE_ARCHIVED`    |
 | Schema `$id`        | A PascalCase noun; a list is `<Item>List`                    | `Note`, `NoteList`                   |
 | Schema constant     | The same PascalCase name as its `$id`, without `Schema`      | `const Note`, `type Note`            |
-| Schema builder      | PascalCase, as `t.Object`; value helpers stay camelCase      | `List(Note)`, `Deleted(NoteId)`      |
+| Schema builder      | PascalCase, as `t.Object`: what it makes is a schema         | `List(Note)`, `Deleted(NoteId)`      |
+| Value helper        | camelCase: what it makes is a value, as a `Reference` is     | `referenceTo('Patient', patientId)`  |
 | Input of a write    | `Create<Item>`, `Update<Item>`, from the item's projection   | `CreateNote`, `UpdateNote`           |
 | Object type         | `object`: the kind in snake_case, the same as the id prefix  | `object: 'note'`, `'care_plan'`      |
 | Field               | camelCase; an ID crossing a boundary names its resource      | `noteId`, `createdAt`                |
@@ -61,7 +62,7 @@ A small set of plain words, each with one meaning, as Google asks of its own API
 | ---------------------------------------- | --------------------------------------------------- |
 | `colombianIdentifier`, `usIdentifier`    | `documentIdentifier({ documentType: 'CC', … })`     |
 | `colombianInsurer`, `usInsurer`          | `payerReference({ country: 'US', … })`              |
-| `toDocument(AmbulatoryRDA, visit)`       | `AmbulatoryRDA.write(visit)`                        |
+| `toDocument(AmbulatoryRDA, visit)`       | `output: AmbulatoryRDA`, and the handler returns the visit |
 
 ## Fields
 
@@ -209,48 +210,59 @@ There is no offset, page number, opaque cursor or total. What needs them, or com
 | `startingAfter` | An item id: the page starts after it. Send a page's last id for the next one  |
 | `endingBefore`  | An item id: the page ends before it. Send a page's first id for the previous |
 
-The answer is `{ object: 'list', data, hasMore }`. Ids from `defineId` sort by the time they were
+The answer is `{ object: 'list', url, data, hasMore }`, where `url` is the path that was read. Ids from `defineId` sort by the time they were
 made, so ordering by id is ordering by time, and `id < startingAfter` still finds the next page
 after that item was deleted. A malformed id is `INVALID_INPUT` from its schema: there is no
 cursor failure to declare. Filters are flat query fields beside these three (`status`, `q`).
 
-The route is one line; the query lives in a named function beside the table.
+The handler answers the rows, and Nube makes the page. The route is one line; the query lives in a named function of the resource.
 
 ```ts
 // routes/v1/notes/index.get.ts → GET /api/v1/notes
-import { defineHandler, List, ListQuery } from '@arbol-ai/nube';
+import { defineHandler, List } from '@arbol-ai/nube';
 
 import { Scope } from '#auth';
-import { listNotes, Note, NoteId } from '#lib/notes';
+import { listNotes } from '#lib/notes/notes';
+import { ListNotes, Note } from '#lib/notes/schemas';
 
 export default defineHandler({
   description: 'List the notes of the current organization, newest first.',
   permissions: [Scope.NOTES_READ],
-  mcp: 'list_notes',
-  input: ListQuery(NoteId),
+  mcp: true,
+  input: ListNotes, // ListQuery(NoteId)
   output: List(Note), // NoteList, named after Note
-  handler: ({ auth, db, input }) => listNotes(db, auth.organizationId, input),
+  handler: ({ page, ...context }) => listNotes(context, page),
 });
 ```
 
-`listNotes` in `lib/notes.ts` reads one page with `listRange` and `listOf`, as the
-[database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof) shows in full:
+```ts
+// lib/notes/notes.ts
+export const listNotes = ({ auth, db }: Context, page: Page<NoteId>) =>
+  db.query.notes.findMany({
+    ...page,
+    columns: { id: true, title: true, createdAt: true },
+    where: { ...page.where, organizationId: auth.organizationId },
+  });
+```
 
-- `listRange(query)` answers the id bounds (`{ lt }`, `{ gt }`, both or none), the order, and
-  `limit + 1` rows to read. `listOf(rows, query)` keeps `limit` of them, turns a page read backward
-  back into the list's order and sets `hasMore`. The bounds fit Drizzle's and Prisma's where
-  objects as they are; in SQL they are `id < $1`, `id > $2` and `ORDER BY id DESC LIMIT $3`.
+The [database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list) has the schemas too:
+
+- `...page` has the order and `limit + 1` rows to read, and `...page.where` the id bounds. A list whose query leaves one out fails at its first rows, and the log says
+  what to write. Nube writes `object`, `url` and `hasMore`, the `object` of each row and its dates, and puts a page read backward in order.
+- `columns` says what goes out: one that the output does not have does not compile.
 - Index the tenant and the id together: `index().on(table.organizationId, table.id)`.
 - A list held whole in memory, such as a provider's complete answer, is `sliceList(items, input)`, which orders it by
   id, newest first, and cuts the page. [Workers KV](https://github.com/getarbol/nube/blob/main/docs/guides/bindings.md#keep-a-small-list-in-kv)
   pages its keys this way.
-- `listRange(query, { order: 'asc' })` lists oldest first, for a thread or a timeline.
-- Filters are the second argument: `input: ListQuery(NoteId, { status: t.Optional(NoteStatus) })`.
+- A page that another API cut is `{ data, hasMore }`, or `{ data, nextPage }` with `SearchResult(Note)` when that API has a cursor of its own.
+  Nube writes the rest. Never answer its rows alone: they do not say whether there are more.
+- `ListQuery(NoteId, {}, { order: 'asc' })` lists oldest first, for a thread or a timeline.
+- Filters are the second argument: `input: ListQuery(NoteId, { status: t.Optional(NoteStatus) })`, and the handler takes them from `input`.
   A filter named `limit`, `startingAfter` or `endingBefore` throws.
 - `ListQuery` takes the id kind, so `startingAfter` and `endingBefore` accept only `note_…` ids, and
   `List(Note)` takes its name, `NoteList`, from the item's `$id`.
 - The generated client's `infiniteQueryOptions` asks each next page with the last item's id, and its `allQueryOptions` reads a short list whole.
-- `List(Note, { url: true })` also answers the path it was read at, which Nube fills. Behind a gateway that serves it elsewhere, the gateway rewrites it.
+- Behind a gateway that serves a list elsewhere, the gateway rewrites its `url`. An agent gets none over MCP.
 
 ## Searches
 
@@ -264,15 +276,15 @@ export const SearchNotes = SearchQuery(
 // routes/v1/notes/search.get.ts
 input: SearchNotes,
 output: SearchResult(Note), // { object: 'search_result', url, data, hasMore, nextPage, totalCount? }
-handler: ({ auth, db, input }) => searchNotes(db, auth.organizationId, input),
+handler: ({ input, ...context }) => searchNotes(context, input),
 ```
 
 - The schema of a field says what a query may ask of it: `SearchText` takes `~`, an instant `>`, `>=`, `<` and `<=`, a day or a number those and `:`, and
   anything else `:`. A comma gives several values, `null` none, a `-` the opposite, and `AND` or `OR` joins them, never both.
 - `input.query` is `{ match: 'all' | 'any', conditions }`. Each condition is told apart by its `field`, then by its `operator`, and holds values already checked. Turn each into your
   store's own expression, with the tenant outside of them, as the
-  [database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#search-with-searchrange-and-searchof) does. Never build SQL from text.
-- `searchRange(input)` answers `after` and `limit`, and `searchOf(rows, input)` the page. The caller sends `nextPage` as `page` with the same query. For an order that is not the
+  [database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#search-with-searchrange-and-searchpage) does. Never build SQL from text.
+- `searchRange(input)` answers `after` and `limit`, and `searchPage(rows, input)` the page. The caller sends `nextPage` as `page` with the same query. For an order that is not the
   id's, a field named `sort` names it and `position` says where a row is: what it compares, then the id, with no personal data.
 - Answer `totalCount` only when `expand` asks for it, and stop counting at a number you document.
 
@@ -299,26 +311,23 @@ Field names are camelCase, the house standard, where Stripe uses snake_case.
 ```ts
 // routes/v1/notes/$noteId/archive.post.ts → POST /api/v1/notes/{noteId}/archive
 import { Scope } from '#auth';
-import { archiveNote, Note, NoteId } from '#lib/notes';
+import { archiveNote } from '#lib/notes/notes';
+import { Note, NoteId } from '#lib/notes/schemas';
 import { defineHandler } from '#nube/routes/v1/notes/$noteId';
 
 export default defineHandler({
   description: 'Archive a note so that it leaves the default list.',
   permissions: [Scope.NOTES_WRITE],
-  mcp: 'archive_note',
+  mcp: true,
   input: { noteId: NoteId.schema },
   output: Note,
   errors: ['NOTE_ARCHIVED', 'NOTE_NOT_FOUND'],
-  async handler({ auth, note, db, errors }) {
+  handler({ note, ...context }) {
     if (note.archivedAt) {
-      throw errors.NOTE_ARCHIVED();
+      throw context.errors.NOTE_ARCHIVED();
     }
-    // Undefined when the note was deleted after the middleware loaded it.
-    const archived = await archiveNote(db, auth.organizationId, note.id);
-    if (!archived) {
-      throw errors.NOTE_NOT_FOUND();
-    }
-    return archived;
+    // It throws NOTE_NOT_FOUND when the note was deleted after the middleware loaded it.
+    return archiveNote(context, note.id);
   },
 });
 ```
@@ -370,7 +379,8 @@ answered and what a caller does.
 - `resourceNames: true` in `nube.config.ts` names operations by resource, `notes.versions.get`, in OpenAPI and as `api.notes.versions.get()`. Choose it before an SDK is
   published: it renames every method.
 - Both documents are generated from the declarations; never write either by hand. A named schema
-  becomes one component; reuse a `$id` only for the same shape.
+  becomes one component; reuse a `$id` only for the same shape. The build refuses an object of four fields or more that two places
+  say without a `$id`: name it once and use it in both.
 - `vp exec nube prepare` regenerates the types and client; `vp exec nube check --json` lists
   the tools and permissions to review.
 

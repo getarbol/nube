@@ -3,6 +3,97 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## 4.4.0 - 2027-01-01
+
+### Guides are schemas
+
+- Breaking: what a country asks for is a schema and a type of one name, as `Timestamp` is, and `.write` is gone. Name it in the contract, `output: AmbulatoryRDA`, and the handler answers the visit: see
+  [Exchange records with other systems](docs/guides/interoperability.md).
+
+  | Before                                                           | Now                                                |
+  | ---------------------------------------------------------------- | -------------------------------------------------- |
+  | `output: Bundle` and `AmbulatoryRDA.write({ … })`                | `output: AmbulatoryRDA` and `return visit`         |
+  | `PatientRDA.write(patient).resource`                             | `output: PatientRDA` and `return patient`          |
+  | `resources: [...]`, `composition`, `empty: { sectionAllergies }` | One field for each section: `allergies: []`        |
+  | `missing`, and a `RECORD_INCOMPLETE` of your own in `errors.ts`  | 409 `RECORD_INCOMPLETE` by itself, with each field |
+  | `missing`, to show it                                            | `guideIssues(AmbulatoryRDA, visit)`                |
+  | `leftOut`                                                        | `guideOmissions(AmbulatoryRDA, visit)`             |
+  | `ExtensionPatientNationality.write('170', 'Colombia')`           | `extensionPatientNationality('170', 'Colombia')`   |
+
+- A visit is typed: TypeScript asks for each section, and takes in each the resources that go there. A resource is checked as FHIR has it too, so a `birthDate` of `ayer` no longer goes out.
+- The resources of the RDA have the ids of the Ministry's manual, `CC-1020304050` or `Condition-0`, and link to each other by `#id`. Yours can be any, those of `defineId` too. An empty section goes out with the code and the text that the manual fixes, and nobody writes them.
+- The RDA says which dates the Ministry refuses: a visit to come, of more than a year ago, that ends before it starts, or of today without its hour. It counts from the `timestamp` of the document, by default now.
+- An extension of US Core or the RDA with several parts takes each by its name, and one with a code is a `valueCoding`. It was a text.
+- `/fhir/colombia` has the short lists of codes of the RDA, such as `EntornoAtencion`: `.coding('05')` writes one with its address and its name, `.Code` is its schema and `.names` has the name of each.
+- A document of the RDA says its `language`, when you give it.
+- `FieldIssues` is also a type, and has a description of its own.
+- `@arbol-ai/nube` exports the `Value` of TypeBox beside `t`, so a project needs no `typebox` of its own to write a guide outside a route.
+
+### A list answers its rows
+
+- The handler of a list receives `page`, spreads it in its query and answers the rows. Nube makes the page: `object`, `url`, `hasMore`, the `object` of each row, its dates as text, and the order of
+  a page read backward. See [List](docs/guides/database.md#list).
+
+  ```ts
+  // Before
+  const range = listRange(input);
+  const rows = await db.query.notes.findMany({
+    columns: { id: true, title: true },
+    where: { organizationId, id: range.id },
+    orderBy: { id: range.order },
+    limit: range.limit,
+  });
+  return listPage(rows.map(presentNote), input);
+
+  // Now
+  return db.query.notes.findMany({
+    ...page,
+    columns: { id: true, title: true },
+    where: { ...page.where, organizationId },
+  });
+  ```
+
+- A list whose query leaves out a part of `page` fails at its first rows, and the log says what to write. TypeScript refuses a column that the output does not declare.
+- `ListQuery(NoteId, {}, { order: 'asc' })` lists the oldest first.
+- A list of what another API answers is its page: `{ data, hasMore }` or, when that API has a cursor of its own, `{ data, nextPage }` with `SearchResult(Claim)`. Nube writes the `object` of the page and of
+  each item, and the `hasMore` of the second. See [A provider that pages itself](docs/guides/provider-integrations.md#a-provider-that-pages-itself).
+- `listRange`, `listPage` and `sliceList` work as they did, and so does a handler that answers a whole page.
+- Breaking: every `List` says its `url`, as a search does and as Stripe has it, never over MCP. Write `List(Note)` where you had `List(Note, { url: true })`. The type `ListOptions` is gone.
+
+### One object, one name
+
+- Breaking: the build refuses an object of four fields or more that two places say without a `$id`, and says where, every one at once. The OpenAPI document wrote it whole in each: name it once, and use it in both.
+
+### Names that say what they do
+
+- Breaking: Nube exports no name that ends in `Of`. What each one does and takes is the same, and the compiler stops at every old name:
+
+  | Before                                    | Now                                            | From                |
+  | ----------------------------------------- | ---------------------------------------------- | ------------------- |
+  | `listOf(rows, query)`                     | `listPage(rows, query)`                        | `/schemas` and Nube |
+  | `searchOf(rows, query)`                   | `searchPage(rows, query)`                      | `/schemas` and Nube |
+  | `principalOf(claims)`                     | `readPrincipal(claims)`                        | Nube                |
+  | `SchemaOf<typeof input>`                  | `ContractSchema<typeof input>`                 | Nube                |
+  | `workos.sessionOf(id)`, `auth0.sessionOf` | `workos.createSession(id)`, `.createSession`   | `/testing`          |
+  | `clientOf`, in the generated `client.ts`  | `createApiClient`, which `nube prepare` writes | `/client`           |
+
+### A tool has the name of its operation
+
+- `mcp: true` publishes a route as an MCP tool named after its operation: `getNote` is `get_note`. An object takes the same name when it has none, `mcp: { openWorld: false }`. A text still names
+  it otherwise, so the tools that you have keep their names. `nube gen route` takes `--mcp`. See [Serve operations to agents](docs/guides/mcp.md).
+- The build, which refuses two tools of one name, now says both operations.
+
+### A folder for each resource
+
+- `nube gen route` writes a resource in a folder: its schemas in `lib/notes/schemas.ts`, a function for the operation in `lib/notes/notes.ts` and a route whose handler calls it. A later route adds
+  its own at the end of both, and changes nothing that is there. A resource that is one file, `lib/notes.ts`, stays one until you divide it.
+- The type `Context` is what a function of `lib/` takes from its route: the caller, the bindings, what `context.ts` prepares and the errors it may throw, `Context<'NOTE_NOT_FOUND'>`. A route that calls
+  it and does not declare that error does not compile.
+- New projects come with `lib/greetings/` divided so, and so is `examples/clinic`. See [Divide by resource](.agents/skills/nube/references/project.md#divide-by-resource).
+- Fixed, a new project starts on the `compatibilityDate` that the Cloudflare packages it pins know. It took the date of the day, and from 2027-01-01 those packages refused it: `vp dev` and `vp preview` did not start.
+  In a project that fails so, write `compatibilityDate: '2026-12-21'` in `nube.config.ts`.
+- The `tsconfig.json` of a new project adds `ESNext.Date`, which has the `toTemporalInstant()` that the guides use. In a project that you have, add it to `lib`.
+
 ## 4.3.0 - 2026-12-31
 
 It can refuse a name, though it is a minor: only lint does, never a build or a service that runs. A project that upgrades keeps the lint and the format it has: for the new ones, follow
@@ -109,7 +200,7 @@ It asks an app for changes, though it is a minor: 4.0.0 came out the same day. A
 
 - `SearchQuery({ status: NoteStatus, createdAt: Moment, text: SearchText })` reads `query=status:'open' AND createdAt>='2026-01-31'` into conditions typed by their field, so
   a handler never sees the text. `SearchResult(Note)` answers `nextPage`, and `totalCount` when asked. `searchRange` and `searchOf` read and make a page. See
-  [Search](docs/guides/database.md#search-with-searchrange-and-searchof).
+  [Search](docs/guides/database.md#search-with-searchrange-and-searchpage).
 - The web client pages a search with `infiniteQueryOptions`, and a build refuses an MCP tool that answers one without `limit` and `page`. A list that says its `nextPage`, such as
   a feed of changes, is asked for with `page` too.
 

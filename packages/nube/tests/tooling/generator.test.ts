@@ -488,6 +488,9 @@ describe('nube gen route', () => {
     const api = generateRoute(root, 'get', '/v1/reports/{reportId}', 'get_report');
     expect(api.serves).toEqual({ http: 'GET /api/v1/reports/{reportId}', mcp: 'get_report' });
     expect(readFileSync(api.file, 'utf-8')).toContain("mcp: 'get_report'");
+    const listed = generateRoute(root, 'get', '/v1/reports', true);
+    expect(listed.serves.mcp).toBe('list_reports');
+    expect(readFileSync(listed.file, 'utf-8')).toContain('  mcp: true,\n');
     // A project with a web app calls it through the generated client.
     write(root, 'index.html', '<div id="root"></div>');
     const calls = [
@@ -521,23 +524,127 @@ describe('nube gen route', () => {
       'routes/v1/task-lists/$listId/archive.post.ts',
       'routes/v1/projects/$projectId/task-lists/index.get.ts',
     ]);
-    // The first one writes the resource's module, which the others share.
-    expect(files.map(({ resource }) => resource?.slice(root.length + 1))).toEqual<unknown>([
-      'lib/task-lists.ts',
-      ...Array.from({ length: 5 }),
+    // The first one writes the folder of the resource, and each adds what it needs at the end.
+    expect(files.map(({ library }) => library.flatMap(({ names }) => names))).toEqual([
+      ['TaskListId', 'TaskList', 'ListTaskLists', 'listTaskLists'],
+      ['CreateTaskList', 'createTaskList'],
+      ['getTaskList'],
+      ['DeletedTaskList', 'deleteTaskList'],
+      ['archiveTaskList'],
+      ['ListProjectTaskLists', 'listProjectTaskLists'],
     ]);
-    const texts = files.map(({ file }) => readFileSync(file, 'utf-8'));
-    expect([readFileSync(join(root, 'lib/task-lists.ts'), 'utf-8'), ...texts].join('\n')).toMatchSnapshot();
+    const written = ['lib/task-lists/schemas.ts', 'lib/task-lists/task-lists.ts'].map((file) =>
+      join(root, file),
+    );
+    const texts = [...written, ...files.map(({ file }) => file)].map((file) => readFileSync(file, 'utf-8'));
+    expect(texts.join('\n')).toMatchSnapshot();
+  });
+
+  it('adds to a resource and leaves what its author wrote as it is', () => {
+    const root = temporaryDirectory();
+    write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
+    generateRoute(root, 'get', '/v1/notes');
+    const file = join(root, 'lib/notes/notes.ts');
+    const own = `import type { Context, Static as Known } from '@arbol-ai/nube';
+
+import type { Note } from './schemas';
+
+/** Mine. */
+export const createNote = async ({ auth }: Context, title: string): Promise<Note> => save(auth, title);
+`;
+    writeFileSync(file, own);
+    // A function that is there is called, and not written again.
+    expect(generateRoute(root, 'post', '/v1/notes').library.flatMap(({ names }) => names)).toEqual([
+      'CreateNote',
+    ]);
+    expect(readFileSync(file, 'utf-8')).toBe(own);
+    generateRoute(root, 'get', '/v1/notes/{noteId}/versions');
+    generateRoute(root, 'get', '/v1/notes/{noteId}');
+    const extended = readFileSync(file, 'utf-8');
+    // One name more in an import of its author, and one function more below theirs.
+    expect(extended.startsWith(own.replace('{ Note }', '{ Note, NoteId }'))).toBe(true);
+    expect(extended).toContain(
+      'export const getNote = (_context: Context, _noteId: NoteId): Promise<Note> => {',
+    );
+  });
+
+  it('imports no name twice, whatever way its author imports it', () => {
+    const root = temporaryDirectory();
+    write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
+    generateRoute(root, 'get', '/v1/notes');
+    const file = join(root, 'lib/notes/notes.ts');
+    writeFileSync(
+      file,
+      "import { type Context, sliceList } from '@arbol-ai/nube';\nimport { NoteId, type Note } from './schemas';\n",
+    );
+    generateRoute(root, 'get', '/v1/notes/{noteId}');
+    const extended = readFileSync(file, 'utf-8');
+    expect(extended.match(/^import .*$/gmv)).toEqual([
+      "import { type Context, sliceList } from '@arbol-ai/nube';",
+      "import { NoteId, type Note } from './schemas';",
+    ]);
+    expect(extended).toContain('export const getNote');
+  });
+
+  it('writes nothing when a module of the resource does not parse or is a symlink', () => {
+    const root = temporaryDirectory();
+    write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
+    generateRoute(root, 'get', '/v1/notes');
+    const file = join(root, 'lib/notes/notes.ts');
+    writeFileSync(file, 'export const listNotes = (;\n');
+    expect(() => generateRoute(root, 'post', '/v1/notes')).toThrow(/^lib\/notes\/notes\.ts:1:/v);
+    const elsewhere = join(temporaryDirectory(), 'notes.ts');
+    writeFileSync(elsewhere, '');
+    rmSync(file);
+    symlinkSync(elsewhere, file);
+    expect(() => generateRoute(root, 'post', '/v1/notes')).toThrow(/symlink: lib\/notes\/notes\.ts/v);
+    expect(existsSync(join(root, 'routes/v1/notes/index.post.ts'))).toBe(false);
+    expect(readFileSync(join(root, 'lib/notes/schemas.ts'), 'utf-8')).not.toContain('CreateNote');
+    expect(readFileSync(elsewhere, 'utf-8')).toBe('');
+  });
+
+  it('keeps a resource of one file in it, until somebody divides it', () => {
+    const root = temporaryDirectory();
+    write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
+    const own =
+      "import { defineId, t } from '@arbol-ai/nube';\n\nexport const NoteId = defineId('note');\nexport const Note = t.Object({});\n";
+    write(root, 'lib/notes.ts', own);
+    const { file } = generateRoute(root, 'post', '/v1/notes');
+    expect(readFileSync(file, 'utf-8')).toContain(
+      "import { createNote, CreateNote, Note } from '#lib/notes';",
+    );
+    expect(readFileSync(join(root, 'lib/notes.ts'), 'utf-8')).toContain(
+      'export const createNote = (_context: Context',
+    );
+    expect(existsSync(join(root, 'lib/notes'))).toBe(false);
   });
 
   it('takes the id of what a resource is under from the module that has it', () => {
     const root = temporaryDirectory();
     write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
     generateRoute(root, 'get', '/v1/projects');
-    const under = readFileSync(generateRoute(root, 'get', '/v1/projects/{projectId}/tasks').file, 'utf-8');
-    expect(under).toContain("import { ProjectId } from '#lib/projects';");
+    generateRoute(root, 'get', '/v1/projects/{projectId}/tasks');
+    const under = readFileSync(join(root, 'lib/tasks/schemas.ts'), 'utf-8');
+    expect(under).toContain("import { ProjectId } from '#lib/projects/schemas';");
     expect(under).toContain('projectId: ProjectId.schema');
     expect(under).not.toContain('t.String(');
+  });
+
+  it('takes the id of a resource from its folder, and writes no second one', () => {
+    const root = temporaryDirectory();
+    write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
+    const schemas = "export const NoteId = defineId('note');\nexport const Note = t.Object({});\n";
+    write(root, 'lib/notes/schemas.ts', schemas);
+    const { file } = generateRoute(root, 'delete', '/v1/notes/{noteId}');
+    generateRoute(root, 'get', '/v1/notes/{noteId}/versions');
+    expect(readFileSync(file, 'utf-8')).toContain(
+      "import { DeletedNote, NoteId } from '#lib/notes/schemas';",
+    );
+    expect(readFileSync(join(root, 'lib/versions/schemas.ts'), 'utf-8')).toContain(
+      "import { NoteId } from '#lib/notes/schemas';",
+    );
+    expect(readFileSync(join(root, 'lib/notes/schemas.ts'), 'utf-8').match(/const NoteId/gv)).toHaveLength(1);
+    expect(existsSync(join(root, 'lib/notes.ts'))).toBe(false);
   });
 
   it('writes the schema of a resource as the formatter does, whatever the length of its name', () => {
@@ -545,10 +652,10 @@ describe('nube gen route', () => {
     write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
     generateRoute(root, 'get', '/v1/notes');
     generateRoute(root, 'get', '/v1/appointment-reminders');
-    expect(readFileSync(join(root, 'lib/notes.ts'), 'utf-8')).toContain(
+    expect(readFileSync(join(root, 'lib/notes/schemas.ts'), 'utf-8')).toContain(
       "export const Note = t.Object({ id: NoteId.schema, object: NoteId.object }, { $id: 'Note' });\n",
     );
-    expect(readFileSync(join(root, 'lib/appointment-reminders.ts'), 'utf-8')).toContain(
+    expect(readFileSync(join(root, 'lib/appointment-reminders/schemas.ts'), 'utf-8')).toContain(
       [
         'export const AppointmentReminder = t.Object(',
         '  { id: AppointmentReminderId.schema, object: AppointmentReminderId.object },',
@@ -563,8 +670,8 @@ describe('nube gen route', () => {
     write(root, 'package.json', '{ "imports": { "#lib/*": "./lib/*.ts" } }');
     write(root, 'lib/visits.ts', 'export const total = 1;\n');
     for (const path of ['/v1/visits/{visitId}', '/v1/me', '/v1/search', '/v1/s3-buckets']) {
-      const { file, resource } = generateRoute(root, 'get', path);
-      expect(resource, path).toBeUndefined();
+      const { file, library } = generateRoute(root, 'get', path);
+      expect(library, path).toEqual([]);
       expect(readFileSync(file, 'utf-8'), path).not.toContain('#lib/');
     }
     expect(readFileSync(join(root, 'lib/visits.ts'), 'utf-8')).toBe('export const total = 1;\n');
@@ -601,12 +708,17 @@ describe.skipIf(!built)('scaffold', () => {
     expect(prepareProject(root, 'production', options()).changed).toBe(false);
   });
 
-  it('gives a route generated in a new project the schema of the one it came with', () => {
+  it('adds a route generated in a new project to the resource it came with', () => {
     const root = join(temporaryDirectory(), 'notes');
     scaffold(root, 'notes', { web: false, monorepo: false });
-    const { file, resource } = generateRoute(root, 'post', '/v1/greetings');
-    expect(resource).toBeUndefined();
-    expect(readFileSync(file, 'utf-8')).toContain("import { Greeting } from '#lib/greetings';");
+    const { file, library } = generateRoute(root, 'post', '/v1/greetings');
+    expect(library).toEqual([
+      { file: join(root, 'lib/greetings/schemas.ts'), names: ['CreateGreeting'], isNew: false },
+      { file: join(root, 'lib/greetings/greetings.ts'), names: ['createGreeting'], isNew: false },
+    ]);
+    expect(readFileSync(file, 'utf-8')).toContain(
+      "import { CreateGreeting, Greeting } from '#lib/greetings/schemas';",
+    );
   });
 
   it('never overwrites an existing directory, and takes only a kebab-case name', () => {

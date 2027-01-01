@@ -5,7 +5,7 @@ import { defineConfig } from 'oxlint';
 import core from 'ultracite/oxlint/core';
 
 process.emitWarning(
-  '@arbol-ai/nube/oxlint is deprecated, and the next major version removes it. Move to bunfig.toml: https://github.com/getarbol/nube/blob/main/docs/guides/lint-and-format.md#move-from-the-presets',
+  '@arbol-ai/nube/oxlint is deprecated, and a later version removes it. Move to bunfig.toml: https://github.com/getarbol/nube/blob/main/docs/guides/lint-and-format.md#move-from-the-presets',
   { type: 'DeprecationWarning', code: 'NUBE_OXLINT_PRESET' },
 );
 
@@ -28,7 +28,7 @@ const OUTSIDE_WORKERS = [
  * prevents) and the few relaxations Nube code needs. Use it as is, `export { default } from
  * '@arbol-ai/nube/oxlint'`, or extend it with your framework's preset. See docs/guides/lint-and-format.md.
  *
- * @deprecated The next major version removes it. Write lint and format in `bunfig.toml`: see
+ * @deprecated A later version removes it. Write lint and format in `bunfig.toml`: see
  *   [Move from the presets](https://github.com/getarbol/nube/blob/main/docs/guides/lint-and-format.md#move-from-the-presets).
  */
 export default defineConfig({

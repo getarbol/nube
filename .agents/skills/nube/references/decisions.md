@@ -2,39 +2,44 @@
 
 ## One operation, one query
 
-For a single consumer, start with a direct query in the handler. This is the single-route
+The function of the operation has its query, its absence policy and its projection. This is the single-route
 alternative to the folder middleware in [typed routes](routes.md). Use one or the other.
 It assumes the same `Note` projection, `NoteId`, Drizzle database and error catalog.
+
+```ts
+// lib/notes/notes.ts
+export const getNote = async ({ auth, db, errors }: Context<'NOTE_NOT_FOUND'>, noteId: NoteId): Promise<Note> => {
+  const row = await db.query.notes.findFirst({
+    where: { organizationId: auth.organizationId, id: noteId },
+    columns: { id: true, title: true },
+  });
+  if (!row) {
+    throw errors.NOTE_NOT_FOUND();
+  }
+  return { id: row.id, object: 'note', title: row.title };
+};
+```
 
 ```ts
 // routes/v1/notes/$noteId/index.get.ts
 import { defineHandler } from '@arbol-ai/nube';
 
 import { Scope } from '#auth';
-import { Note, NoteId } from '#lib/notes';
+import { getNote } from '#lib/notes/notes';
+import { Note, NoteId } from '#lib/notes/schemas';
 
 export default defineHandler({
   description: 'Read one note in the current organization.',
   permissions: [Scope.NOTES_READ],
-  mcp: 'get_note',
+  mcp: true,
   input: { noteId: NoteId.schema },
   output: Note,
   errors: ['NOTE_NOT_FOUND'],
-  async handler({ auth, db, errors, input }) {
-    const row = await db.query.notes.findFirst({
-      where: { organizationId: auth.organizationId, id: input.noteId },
-      columns: { id: true, title: true },
-    });
-    if (!row) {
-      throw errors.NOTE_NOT_FOUND();
-    }
-    const note: Note = { id: row.id, object: 'note', title: row.title };
-    return note;
-  },
+  handler: ({ input, ...context }) => getNote(context, input.noteId),
 });
 ```
 
-You can read the tenant, projection, absence policy and result without leaving the route.
+The route says what callers read, and one function says the tenant, the projection, the absence policy and the result.
 A `NoteService.get` that forwards to `NoteRepository.find` that forwards to `findFirst`
 adds no decision. Keep the query visible. Do the same with a provider SDK lookup, an R2 read
 or a generated API call when the direct call expresses the complete operation.
@@ -43,7 +48,7 @@ or a generated API call when the direct call expresses the complete operation.
 
 | New fact | Smallest useful move |
 | --- | --- |
-| One short decision used by this handler | Keep it inline |
+| One short decision used by this function | Keep it inline |
 | A long calculation with a business name and no I/O | Use a private pure function in the same file. Pass domain values, return a value |
 | Several child routes load the same authorized note | Put the lookup and refusal in `$noteId/_middleware.ts`. Share the typed result via `next` |
 | Every admitted operation needs one database | Open it through `context.ts`. Avoid loading every possible parent |
@@ -51,9 +56,9 @@ or a generated API call when the direct call expresses the complete operation.
 | A provider's wire format, cursor or session protocol has independent failure modes | Isolate that protocol in `lib/provider/` even with one caller. Keep vendor fields and exceptions private |
 | Two independent packages need the same stable infrastructure contract | Check for a native API, SDK, Nube entry or shared package. Publish a library only with clear ownership, supported runtimes and a version boundary |
 
-A shared query should take `db` and the verified organization explicitly. It should have a
-domain name such as `listOverdueNotes` and own the actual predicate and projection. Avoid
-passing the entire invocation or accepting a free-form filter that can remove tenant scope.
+A query that a queue or a Workflow shares should take what it uses, `Pick<Context, 'db'>` and the verified organization, since
+neither has a caller. It should have a domain name such as `listOverdueNotes` and own the actual predicate and projection.
+Avoid a free-form filter that can remove tenant scope.
 Keep two similar queries separate when they enforce different visibility or locking rules.
 
 ## Return or throw?

@@ -1,7 +1,7 @@
 /** `@arbol-ai/nube/meter`: what `meter.ts` declares, the one file metering needs. */
 import type { RegisteredEnv } from '../core/application/handler';
 import type { MeterConfig } from '../core/execution/metering';
-import { elementsOf, refuseUnknownFields } from '../core/internal/checks';
+import { readList, refuseUnknownFields } from '../core/internal/checks';
 
 export { deliverUsage } from '../core/execution/metering';
 export type {
@@ -72,7 +72,7 @@ export const defineMeter = <E = RegisteredEnv, const F extends string = string>(
   if (
     meter.features !== undefined &&
     (!Array.isArray(meter.features) ||
-      !elementsOf(meter.features).every((feature) => typeof feature === 'string' && FEATURE.test(feature)))
+      !readList(meter.features).every((feature) => typeof feature === 'string' && FEATURE.test(feature)))
   ) {
     throw new TypeError(
       'meter.ts: features are names of a letter, then letters, digits, _, -, . or :, up to 64 characters.',

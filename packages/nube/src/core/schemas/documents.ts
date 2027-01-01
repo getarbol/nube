@@ -135,7 +135,10 @@ const NUMBERS: Readonly<Partial<Record<string, NumberRule>>> = {
 };
 
 /** A document of Colombia of some types, whose number is checked by its type. */
-export const documentOf = <Code extends string>(documentType: TEnum<Code[]>, options: TObjectOptions) =>
+export const createDocumentSchema = <Code extends string>(
+  documentType: TEnum<Code[]>,
+  options: TObjectOptions,
+) =>
   Type.Refine(
     Type.Object(
       {
@@ -172,7 +175,7 @@ export const PayerDocument = <const Code extends keyof typeof TAKEN>(
   /** The types that the payer can look for, by their code here and not in its portal. */
   types: readonly Code[],
 ) =>
-  documentOf(
+  createDocumentSchema(
     Type.Enum([...types], {
       description: `The type of the identity document. ${types.map((type) => `${type}: ${TAKEN[type]}.`).join(' ')}`,
     }),

@@ -8,7 +8,7 @@ import type { Claims, Refused, TokenPrincipal } from '../core/identity/principal
 import { sharedGrants } from '../core/identity/scopes';
 import { refuseMistake } from '../core/internal/checks';
 import { refuseUnknownSettings, refuseUnsetNames } from '../core/internal/settings';
-import type { OnlySettingsOf } from '../core/internal/settings';
+import type { OnlyKnownSettings } from '../core/internal/settings';
 
 /**
  * A person's id: the connection they signed in through, and their id there. A visitor, an agent or a client
@@ -46,20 +46,20 @@ export interface Auth0AuthSettings {
 }
 
 /** The client a token was issued to: `client_id` in the RFC 9068 profile, and `azp` in Auth0's own. */
-const clientOf = ({ client_id: named, azp }: Claims): unknown => named ?? azp;
+const readClient = ({ client_id: named, azp }: Claims): unknown => named ?? azp;
 /**
  * Whether a token is a machine's, whose subject is its own client. Auth0 adds `@clients` to it unless the API
  * says not to.
  */
 const isMachine = (claims: Claims): boolean =>
-  claims.sub === clientOf(claims) || claims.sub === `${String(clientOf(claims))}@clients`;
+  claims.sub === readClient(claims) || claims.sub === `${String(readClient(claims))}@clients`;
 
 /**
  * What a token must say to be its caller's own, by the name a log gives each: the first that does not hold is
  * why it is refused.
  */
 const OWN_TOKEN: readonly (readonly [name: Lowercase<string>, holds: (claims: Claims) => boolean])[] = [
-  ['client_id', (claims) => typeof clientOf(claims) === 'string' && clientOf(claims) !== ''],
+  ['client_id', (claims) => typeof readClient(claims) === 'string' && readClient(claims) !== ''],
   // Someone in the person's place, such as an AI agent.
   ['act', ({ act }) => act === undefined],
   // A key whose proof should come with the token, which Nube does not check.
@@ -77,7 +77,7 @@ const OWN_TOKEN: readonly (readonly [name: Lowercase<string>, holds: (claims: Cl
  * The organization a token's caller acts in, or undefined for a token that does not say it as this service
  * expects.
  */
-const organizationOf = ({ org_id: named }: Claims, only: string | undefined): string | undefined => {
+const readOrganization = ({ org_id: named }: Claims, only: string | undefined): string | undefined => {
   if (only !== undefined) {
     return named === undefined ? only : undefined;
   }
@@ -100,7 +100,7 @@ const personalGrant = (
   { sessions, connect }: Auth0AuthSettings,
   surface: TokenResolutionContext['surface'],
 ): Pick<TokenPrincipal, 'credential' | 'scopes'> | Refused => {
-  const clientId = String(clientOf(claims));
+  const clientId = String(readClient(claims));
   const held = heldPermissions(claims);
   if (surface === 'http' && sessions?.clients.includes(clientId)) {
     return { credential: 'session', scopes: held };
@@ -147,7 +147,7 @@ const checkSettings = (stated: Auth0AuthSettings): void => {
  * @see [docs/guides/auth0.md](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md)
  */
 export const auth0Auth = <E = RegisteredEnv, S extends Auth0AuthSettings = Auth0AuthSettings>(
-  settings: (env: E) => S & OnlySettingsOf<Auth0AuthSettings, S>,
+  settings: (env: E) => S & OnlyKnownSettings<Auth0AuthSettings, S>,
 ): Required<Pick<TokenPolicy<E>, 'principal'>> => ({
   principal(claims, { env, surface }) {
     const stated: Auth0AuthSettings = settings(env);
@@ -156,11 +156,11 @@ export const auth0Auth = <E = RegisteredEnv, S extends Auth0AuthSettings = Auth0
     if (wrong) {
       return { refused: wrong };
     }
-    const organizationId = organizationOf(claims, stated.organizationId);
+    const organizationId = readOrganization(claims, stated.organizationId);
     if (organizationId === undefined) {
       return { refused: 'org_id' };
     }
-    const clientId = String(clientOf(claims));
+    const clientId = String(readClient(claims));
     if (isMachine(claims)) {
       const scopes = givenScopes(claims);
       // Its client, and not `sub`, whose `@clients` goes when the API's settings change.

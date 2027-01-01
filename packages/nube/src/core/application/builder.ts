@@ -43,17 +43,17 @@ interface ResourceModule<E> {
   };
 }
 /** The operations a builder declares. */
-type OperationsOf<B> = B extends { readonly definition: { readonly operations: infer O } } ? O : never;
+type DeclaredOperations<B> = B extends { readonly definition: { readonly operations: infer O } } ? O : never;
 /** The operations of every module mounted together. */
-type MountedOperations<M extends readonly unknown[]> = Intersection<OperationsOf<M[number]>>;
+type MountedOperations<M extends readonly unknown[]> = Intersection<DeclaredOperations<M[number]>>;
 /**
  * Refuses, in the type, a module that declares an operation the builder already has: `.mount()` would throw
  * on it. The property names the operations the two declare.
  */
 type DistinctOperations<Ops, M> = {
-  readonly [I in keyof M]: [Extract<keyof OperationsOf<M[I]>, keyof Ops>] extends [never]
+  readonly [I in keyof M]: [Extract<keyof DeclaredOperations<M[I]>, keyof Ops>] extends [never]
     ? unknown
-    : { readonly 'Operations declared twice': Extract<keyof OperationsOf<M[I]>, keyof Ops> };
+    : { readonly 'Operations declared twice': Extract<keyof DeclaredOperations<M[I]>, keyof Ops> };
 };
 /** Refuses a definition field no operation has, such as a misspelled one, which would otherwise do nothing. */
 export type KnownOperationFields<X> = Readonly<Record<Exclude<keyof X, keyof OperationShape>, never>>;

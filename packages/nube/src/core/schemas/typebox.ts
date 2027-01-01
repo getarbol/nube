@@ -10,8 +10,10 @@ import { Settings } from 'typebox/system';
 import { HasCodec, Value } from 'typebox/value';
 
 import { isRecord } from '../internal/checks';
-import { mapOf, schemasIn } from './bundle';
+import { readMap, schemasIn } from './bundle';
 import { declaresDefault, preparedSchema } from './prepared';
+import { applyWriters, stops } from './writer';
+import type { GuideIssue } from './writer';
 
 export { Value } from 'typebox/value';
 
@@ -51,7 +53,7 @@ const toFill = (schema: unknown): unknown => {
     return known;
   }
   const { additionalProperties: others, patternProperties: _patterns, ...rules } = schema;
-  const map = mapOf(schema);
+  const map = readMap(schema);
   if (map && others === false) {
     const [pattern, held] = map;
     // A union is filled in as the first of its choices that takes the value, so this one still refuses the keys the map does.
@@ -114,13 +116,21 @@ export const datesAsText = (held: unknown): unknown => {
   if (isTemporal(held)) {
     return held.toJSON();
   }
+  if (held instanceof Date) {
+    return Temporal.Instant.fromEpochMilliseconds(held.getTime()).toJSON();
+  }
   return isRecord(held)
     ? Object.fromEntries(Object.entries(held).map(([name, child]) => [name, datesAsText(child)]))
     : held;
 };
-/** A value of the project's code as JSON carries it: each `Temporal` date as its text. */
+/** A value of the project's code as JSON carries it: each date as its text. */
 export const inJson = (schema: TSchema, value: unknown): unknown =>
   hasCodec(schema) ? datesAsText(value) : value;
+/** The same of an answer, with each part that a guide writes as the guide asks for it, and what it lacks. */
+export const writtenIn = (schema: TSchema, value: unknown): { json: unknown; issues: GuideIssue[] } => {
+  const { json, notes } = applyWriters(schema, value);
+  return { json: inJson(schema, json), issues: notes.filter(stops) };
+};
 
 /**
  * Whether a schema admits a value, as `Value.Check` answers and sooner. `Value.Errors` says why one is

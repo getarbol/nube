@@ -4,6 +4,7 @@
  */
 export { Type, Type as t } from 'typebox';
 export type { TSchema } from 'typebox';
+export { Value } from '../core/schemas/typebox';
 export type {
   SchemaKeywords,
   StaticDecode,
@@ -20,7 +21,7 @@ export { withoutSecrets } from '../core/schemas/secrets';
 export { Attachment } from '../core/http/attachment';
 export { defineId } from '../core/schemas/ids';
 export type { IdKind, TypeId } from '../core/schemas/ids';
-export { List, ListQuery, ListLimit, listOf, listRange, sliceList } from '../core/schemas/pagination';
+export { List, ListQuery, ListLimit, listPage, listRange, sliceList } from '../core/schemas/pagination';
 export { DocumentNumber, DocumentType, PayerDocument } from '../core/schemas/documents';
 export {
   AffiliateType,
@@ -32,7 +33,7 @@ export {
 export { Day, Moment, readDay, readTimestamp, Timestamp } from '../core/schemas/dates';
 export { Bounds, instantBounds, isInBounds } from '../core/schemas/bounds';
 export { Expand, Expandable } from '../core/schemas/expand';
-export { searchOf, SearchQuery, searchRange, SearchResult } from '../core/schemas/search';
+export { searchPage, SearchQuery, searchRange, SearchResult } from '../core/schemas/search';
 export { SearchText } from '../core/schemas/search-query';
 export type { SearchCondition, SearchConditions, SearchFields } from '../core/schemas/search-query';
 export { readName } from '../core/schemas/names';

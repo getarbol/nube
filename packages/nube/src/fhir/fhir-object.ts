@@ -29,7 +29,7 @@ export interface Rules {
 }
 
 /** The fields of each choice of a type, by its schema: a value has one of them at most. */
-export const choicesOf = new WeakMap<object, readonly (readonly string[])[]>();
+export const typeChoices = new WeakMap<object, readonly (readonly string[])[]>();
 
 /** The names a message lists of a choice, which may have fifty. */
 const LISTED = 12;
@@ -82,7 +82,7 @@ const aligned = (written: Record<string, unknown>, name: string): boolean => {
 };
 
 /** How many fields of a choice a value has. A primitive that has only extensions counts. */
-const countOf = (written: object, names: readonly string[]): number =>
+const countFields = (written: object, names: readonly string[]): number =>
   names.filter((name) => Object.hasOwn(written, name) || Object.hasOwn(written, `_${name}`)).length;
 
 /** What a value that breaks the rule of a choice is told. */
@@ -136,8 +136,8 @@ export const fhirObject = <T>(
       : Type.Refine(
           schema,
           (written) =>
-            atMostOne.every((names) => countOf(written, names) <= 1) &&
-            exactlyOne.every((names) => countOf(written, names) === 1),
+            atMostOne.every((names) => countFields(written, names) <= 1) &&
+            exactlyOne.every((names) => countFields(written, names) === 1),
           () =>
             [...choiceMessage(requiredChoices, 'one'), ...choiceMessage(choices, 'at most one')].join('; '),
         );
@@ -149,6 +149,6 @@ export const fhirObject = <T>(
           (written) => repeated.every((field) => aligned(written, field)),
           () => 'a null in a repeated primitive needs an element in the same position in its companion list',
         );
-  choicesOf.set(checked, [...atMostOne, ...exactlyOne]);
+  typeChoices.set(checked, [...atMostOne, ...exactlyOne]);
   return named(checked) as unknown as FhirSchema<T>;
 };

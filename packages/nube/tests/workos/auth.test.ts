@@ -9,7 +9,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
 import { createTokenAuthorization, refusalReason } from '../../src/core/identity/admission';
 import { nowMs } from '../../src/core/internal/clock';
-import { pageOf } from '../../src/testing/workos';
+import { createPage } from '../../src/testing/workos';
 import { workosAuth } from '../../src/workos';
 import type { WorkosAuthSettings } from '../../src/workos';
 
@@ -100,7 +100,7 @@ let workos: ReturnType<typeof initial>;
 /** Every request that reached WorkOS, but for its public metadata and keys. */
 let asked: { path: string; form?: Record<string, string> }[];
 
-const claimsOf = (token: string): Record<string, unknown> =>
+const decodeClaims = (token: string): Record<string, unknown> =>
   JSON.parse(
     new TextDecoder().decode(Uint8Array.fromBase64(token.split('.')[1] ?? '', { alphabet: 'base64url' })),
   );
@@ -118,7 +118,7 @@ const answerAt = ({ pathname: path, searchParams: query }: URL, sent: string): u
       id: `role_${index}`,
       ...assignment,
     }));
-    return pageOf(assignments, query);
+    return createPage(assignments, query);
   }
   if (path === '/api_keys/validations') {
     const { value } = JSON.parse(sent) as { value: string };
@@ -138,7 +138,7 @@ const introspection = (form: Record<string, string>): Response => {
   if (workos.introspectors[form.client_id ?? ''] !== form.client_secret) {
     return new Response(null, { status: 401 });
   }
-  const { iss, sub, org_id: organization, client_id: client } = claimsOf(form.token ?? '');
+  const { iss, sub, org_id: organization, client_id: client } = decodeClaims(form.token ?? '');
   // An application with a secret answers for itself alone, as WorkOS documents.
   const isOwn = client === form.client_id || client !== 'client_CHAT';
   return Response.json(
@@ -305,14 +305,14 @@ describe('people', () => {
   });
 
   it('tells a handler the roles the person has now, whatever they presented and whatever it says', async () => {
-    const rolesOf = async (bearer: string) => {
+    const readRoles = async (bearer: string) => {
       const caller = await admission(bearer);
       const { role, roles } = (typeof caller === 'object' && caller.claims) || {};
       return { role, roles };
     };
     const demoted = await signed({ ...session, role: 'owner', roles: ['owner', 'editor'] });
     const bearers = [demoted, await signed({ ...consent, aud: API }), 'sk_ana'];
-    expect(await Promise.all(bearers.map(rolesOf))).toEqual(
+    expect(await Promise.all(bearers.map(readRoles))).toEqual(
       bearers.map(() => ({ role: 'member', roles: ['member'] })),
     );
     workos.membership.roles = [{ slug: 'member' }, { slug: 'auditor' }];
@@ -324,7 +324,7 @@ describe('people', () => {
         source: { type: 'group' },
       },
     ];
-    expect(await rolesOf(demoted)).toEqual({ role: 'member', roles: ['member', 'auditor', 'editor'] });
+    expect(await readRoles(demoted)).toEqual({ role: 'member', roles: ['member', 'auditor', 'editor'] });
   });
 
   it('admits what a wildcard role covers, up to what the credential allows', async () => {
@@ -399,14 +399,14 @@ describe('people', () => {
   });
 
   it('asks the first-party application about a public client, and one with a secret about itself', async () => {
-    const formOf = async (client: string) => {
+    const listAskedClients = async (client: string) => {
       asked = [];
       const admitted = await admission(await signed({ ...consent, client_id: client }), { surface: 'mcp' });
       expect(admitted).toMatchObject({ clientId: client });
       return asked.flatMap(({ form }) => form?.client_id ?? []);
     };
-    expect(await formOf(consent.client_id)).toEqual(['client_GATEWAY']);
-    expect(await formOf('client_CHAT')).toEqual(['client_CHAT']);
+    expect(await listAskedClients(consent.client_id)).toEqual(['client_GATEWAY']);
+    expect(await listAskedClients('client_CHAT')).toEqual(['client_CHAT']);
   });
 
   it('reads the roles of a key beside the rest once it knows whose membership it is, and never of another', async () => {

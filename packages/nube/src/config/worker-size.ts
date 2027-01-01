@@ -21,7 +21,7 @@ const LARGE = 100;
 const OWN = new Set(['@arbol-ai/nube', 'typebox']);
 
 /** The package a module is of, such as `pdf-lib` or `@scope/name`; none for one of the project. */
-const packageOf = (path: string): string | undefined =>
+const readPackageName = (path: string): string | undefined =>
   /^.*[\\\/]node_modules[\\\/]((?:@[^\\\/]+[\\\/])?[^\\\/]+)/v.exec(path)?.[1]?.replace('\\', '/');
 
 /**
@@ -50,7 +50,7 @@ export const largePackages = (files: readonly BuiltFile[]): [name: string, kilob
   const sizes = new Map<string, number>();
   for (const { modules = {} } of startingFiles(files)) {
     for (const [path, { renderedLength }] of Object.entries(modules)) {
-      const name = packageOf(path);
+      const name = readPackageName(path);
       if (name && !OWN.has(name)) {
         sizes.set(name, (sizes.get(name) ?? 0) + renderedLength / 1000);
       }

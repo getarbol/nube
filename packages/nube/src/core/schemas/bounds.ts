@@ -86,18 +86,18 @@ export const isInBounds = <Value extends number | Day | Timestamp>(
   (lte === undefined || compare(value, lte) <= 0);
 
 /** The instant a day of a time zone begins, or the one it ends at when `after` is 1. An instant is itself. */
-const edgeOf = (moment: Day | Timestamp, timeZone: string, after = 0): Timestamp =>
+const toDayEdge = (moment: Day | Timestamp, timeZone: string, after = 0): Timestamp =>
   moment instanceof Temporal.PlainDate
     ? moment.add({ days: after }).toZonedDateTime(timeZone).toInstant()
     : moment;
 
 /** The instants an upper bound that includes its value stops at: a day includes all of itself. */
 const upTo = (moment: Day | Timestamp, timeZone: string): Bounds<Timestamp> =>
-  moment instanceof Temporal.PlainDate ? { lt: edgeOf(moment, timeZone, 1) } : { lte: moment };
+  moment instanceof Temporal.PlainDate ? { lt: toDayEdge(moment, timeZone, 1) } : { lte: moment };
 
 /** The instants a lower bound that leaves its value out starts at: a day leaves out all of itself. */
 const past = (moment: Day | Timestamp, timeZone: string): Bounds<Timestamp> =>
-  moment instanceof Temporal.PlainDate ? { gte: edgeOf(moment, timeZone, 1) } : { gt: moment };
+  moment instanceof Temporal.PlainDate ? { gte: toDayEdge(moment, timeZone, 1) } : { gt: moment };
 
 /**
  * A range of days, or of days and instants, as the instants it covers: a day is whole, from its midnight in
@@ -117,8 +117,8 @@ export const instantBounds = (
   const { gt, gte, lt, lte } = bounds ?? {};
   return {
     ...(gt && past(gt, timeZone)),
-    ...(gte && { gte: edgeOf(gte, timeZone) }),
-    ...(lt && { lt: edgeOf(lt, timeZone) }),
+    ...(gte && { gte: toDayEdge(gte, timeZone) }),
+    ...(lt && { lt: toDayEdge(lt, timeZone) }),
     ...(lte && upTo(lte, timeZone)),
   };
 };

@@ -313,7 +313,7 @@ const usable = (client: McpOAuthClientInformation): boolean => {
 };
 
 /** The grant a token answer makes, with what the previous one had that this one leaves out. */
-const grantOf = (base: McpOAuthConnection, tokens: OAuthTokens): McpOAuthGrant => {
+const createGrant = (base: McpOAuthConnection, tokens: OAuthTokens): McpOAuthGrant => {
   if (tokens.token_type.toLowerCase() !== 'bearer') {
     throw new McpOAuthError('SERVER_UNAVAILABLE', 'The authorization server issued a token of another type');
   }
@@ -528,7 +528,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
       whenEnded('AUTHORIZATION_DENIED'),
     );
     const base = { serverUrl, resource, issuer, client, ...(scope ? { scope } : {}) };
-    const grant = grantOf(base, tokens);
+    const grant = createGrant(base, tokens);
     await storage.putGrant(pending.connection, grant);
     return { connection: pending.connection, grant };
   };
@@ -565,7 +565,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
         'The authorization server did not refresh the connection',
         whenEnded('AUTHORIZATION_REQUIRED'),
       );
-      const renewed = grantOf(grant, tokens);
+      const renewed = createGrant(grant, tokens);
       await storage.putGrant(connection, renewed);
       return renewed.accessToken;
     });

@@ -17,12 +17,13 @@ export {
 } from './people';
 export type { KnownOrganization } from './people';
 export { ColombianDocumentType, UsDocumentType } from '../core/schemas/documents';
-export { defineDocument } from './guides/document';
-export type { DocumentGuide, DocumentParts } from './guides/document';
+export { defineDocument } from './guides/document/document';
+export type { DocumentParts, DocumentSchema } from './guides/document/parts';
 export { defineExtension } from './guides/extension';
-export type { ExtensionProfile } from './guides/extension';
+export type { CodeExtension, GuideExtension } from './guides/extension';
+export { RecordIncompleteError } from './guides/issues';
 export { defineProfile } from './guides/profile';
-export type { Profile, Written } from './guides/profile';
+export { guideIssues, guideOmissions } from './guides/schema';
 export type { DocumentRules, ElementRule, ProfileRules } from './guides/rules';
 export type { EmptyReason } from './guides/section';
 export { readResource } from './read-resource';

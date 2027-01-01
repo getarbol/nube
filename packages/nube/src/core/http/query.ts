@@ -51,7 +51,7 @@ const alternatives = (schema: Record<string, unknown>): unknown[] | undefined =>
 };
 
 /** The literals a schema lists, null aside, or none when it lists no literal. */
-const literalsOf = (schema: Record<string, unknown>): unknown[] => {
+const listLiterals = (schema: Record<string, unknown>): unknown[] => {
   const listed = 'const' in schema ? [schema.const] : schema.enum;
   return Array.isArray(listed) ? listed.filter((literal: unknown) => literal !== null) : [];
 };
@@ -59,7 +59,7 @@ const literalsOf = (schema: Record<string, unknown>): unknown[] => {
 /** The one kind of value a schema admits, from the type it states or the literals it lists, or null. */
 const scalarKind = (schema: Record<string, unknown>): Scalar | null => {
   const types =
-    schema.type === undefined ? literalsOf(schema).map((literal) => typeof literal) : [schema.type];
+    schema.type === undefined ? listLiterals(schema).map((literal) => typeof literal) : [schema.type];
   const [kind] = types;
   const isScalar = kind === 'string' || kind === 'integer' || kind === 'number' || kind === 'boolean';
   return isScalar && types.every((type) => type === kind) ? kind : null;
@@ -173,7 +173,7 @@ const fieldsOutsidePath = (op: OperationShape): [string, SchemaKeywords][] => {
  * The keys of a query string that carry one field: a list has two, `tags` and `tags[]`, and a range one for
  * each bound.
  */
-const keysOf = (name: string, schema: unknown): [string, QueryKey][] => {
+const listQueryKeys = (name: string, schema: unknown): [string, QueryKey][] => {
   const field = queryField(schema);
   if (field) {
     const whole = { ...field, path: [name], repeats: false } as const;
@@ -193,7 +193,7 @@ const keysOf = (name: string, schema: unknown): [string, QueryKey][] => {
 
 /** How each key that carries an input field outside the path is read; a field with no kind has none. */
 export const queryKeys = (op: OperationShape): ReadonlyMap<string, QueryKey> =>
-  new Map(fieldsOutsidePath(op).flatMap(([name, schema]) => keysOf(name, schema)));
+  new Map(fieldsOutsidePath(op).flatMap(([name, schema]) => listQueryKeys(name, schema)));
 
 /** The input field a key of a query string names: `createdAt` for `createdAt[gte]`, and `tags` for `tags[]`. */
 export const fieldOfKey = (key: string): string => key.replace(/\[\w*\]$/v, '');
@@ -279,7 +279,7 @@ const mayBeText = (schema: unknown): boolean => {
   if (Array.isArray(schema.allOf)) {
     return schema.allOf.every(mayBeText);
   }
-  const literals = literalsOf(schema);
+  const literals = listLiterals(schema);
   return schema.type === undefined
     ? literals.length === 0 || literals.some((literal) => typeof literal === 'string')
     : schema.type === 'string';

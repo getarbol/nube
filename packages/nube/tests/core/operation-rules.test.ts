@@ -12,7 +12,8 @@ import { defineErrors } from '../../src/core/errors/errors';
 import { defineFeatures } from '../../src/core/execution/features';
 import { definePolicy } from '../../src/core/execution/policy';
 import type { HttpMethod } from '../../src/core/http/names';
-import { Resource } from '../../src/fhir';
+import { Patient, Resource } from '../../src/fhir';
+import { AmbulatoryRDA, EmergencyRDA, PatientRDA } from '../../src/fhir/guides/colombia';
 import { NoteId } from '../ids';
 
 type Fields = Record<string, unknown>;
@@ -116,7 +117,7 @@ describe('the fields of an operation', () => {
       "access.id takes the input field that identifies the resource, such as 'projectId'.",
     ],
     [{ undescribedFields: false }, 'undescribedFields takes true, or nothing.'],
-    [{ mcp: true }, "mcp.name takes the tool's name, as in mcp: 'get_note' or mcp: { name: 'get_note' }."],
+    [{ mcp: 5 }, "mcp.name takes the tool's name, as in mcp: 'get_note' or mcp: { name: 'get_note' }."],
     [
       { mcp: { name: 'list_notes', idempotnt: true } },
       'mcp does not take idempotnt. It takes name, idempotent, openWorld, unless.',
@@ -265,6 +266,49 @@ describe('the schemas of an operation', () => {
     expect(() => buildRoute({ output: List(Note) })).not.toThrow();
     expect(() => buildRoute({ output: Attachment })).not.toThrow();
     expect(() => buildRoute({ output: Attachment, http: { response: 'attachment' } })).not.toThrow();
+  });
+
+  it('refuses a guide where a value does not say which one it is', () => {
+    const sentence = (place: string) =>
+      refusal(
+        `${place} holds a guide, such as AmbulatoryRDA, in a union or a map, where a value does not say which guide writes it. Give each guide a field or a route of its own, or answer Bundle and write it yourself: Value.Encode(AmbulatoryRDA, visit).`,
+      );
+    const either = t.Union([AmbulatoryRDA, EmergencyRDA]);
+    expect(() => buildRoute({ output: either })).toThrow(sentence('output'));
+    expect(() => buildRoute({ output: { summary: either } })).toThrow(sentence('output.summary'));
+    expect(() => buildRoute({ output: { patients: t.Record(t.String(), PatientRDA) } })).toThrow(
+      sentence('output.patients'),
+    );
+    const output = { patient: t.Optional(PatientRDA), visits: t.Array(AmbulatoryRDA), other: Patient };
+    expect(() => buildRoute({ output })).not.toThrow();
+  });
+
+  it('refuses every object that several places say whole, and asks for their names', () => {
+    const address = (options = {}) =>
+      t.Object({ line: t.String(), city: t.String(), state: t.String(), country: t.String() }, options);
+    const person = () => t.Object({ name: t.String(), age: t.String(), role: t.String(), team: t.String() });
+    const output = {
+      home: address(),
+      offices: t.Array(address({ description: 'Where they work.' })),
+      author: person(),
+      editor: person(),
+      reviewer: person(),
+      approver: person(),
+    };
+    expect(() => buildRoute({ output })).toThrow(
+      [
+        "Declare it once, with its name: Type.Object({ … }, { $id: 'Patient' }).",
+        'listNotes.output.home, listNotes.output.offices[]',
+        'listNotes.output.author, listNotes.output.editor, listNotes.output.reviewer and 1 more',
+      ].join('\n- '),
+    );
+    const Address = address({ $id: 'Address' });
+    expect(() => buildRoute({ output: { home: Address, offices: t.Array(Address) } })).not.toThrow();
+    // Three fields say themselves, and two objects that differ in one are two.
+    const small = () => t.Object({ line: t.String(), city: t.String(), country: t.String() });
+    expect(() => buildRoute({ output: { home: small(), office: small() } })).not.toThrow();
+    const other = t.Object({ ...address().properties, city: t.Optional(t.String()) });
+    expect(() => buildRoute({ output: { home: address(), office: other } })).not.toThrow();
   });
 
   it('refuses two different schemas of one name, across operations, errors and events', () => {
@@ -419,11 +463,31 @@ describe('what a tool can be', () => {
       return base.mount(...(bound as never[])).build();
     };
     expect(() => both({ mcp: 'search_notes' }, { mcp: 'search_notes' })).toThrow(
-      'Operation "searchNotes1": another operation is the MCP tool search_notes. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: \'search_notes\', unless: Feature.… }.',
+      'Operations "searchNotes0" and "searchNotes1" are both the MCP tool search_notes. Give one of them a name of its own, mcp: \'another_name\'. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: \'search_notes\', unless: Feature.… }.',
     );
     expect(() =>
       both({ mcp: { name: 'search_notes', unless: 'sync' } }, { mcp: 'search_notes', requires: 'sync' }),
     ).not.toThrow();
+    // The name of an operation is one more: a text that says it again is refused too.
+    expect(() => both({ mcp: true }, { mcp: 'search_notes0' })).toThrow(
+      'Operations "searchNotes0" and "searchNotes1" are both the MCP tool search_notes0.',
+    );
+  });
+
+  it.each<[Fields, object]>([
+    [{ mcp: true }, { name: 'list_notes', idempotent: true }],
+    [
+      { mcp: true, operationId: 'searchOldNotesV2' },
+      { name: 'search_old_notes_v2', idempotent: true },
+    ],
+    [
+      { mcp: { openWorld: false, idempotent: false } },
+      { name: 'list_notes', openWorld: false, idempotent: false },
+    ],
+    [{ mcp: 'read_notes' }, { name: 'read_notes', idempotent: true }],
+  ])('names the tool of %j after its operation, unless it says another name', (patch, tool) => {
+    const [operation] = Object.values(buildRoute(patch).operations as Record<string, { mcp?: object }>);
+    expect(operation?.mcp).toEqual(tool);
   });
 });
 

@@ -91,6 +91,11 @@ export const INTEGRATION_ERRORS = {
   AFFILIATION_UNRESOLVED: { code: 'AFFILIATION_UNRESOLVED', status: 502, retryable: true },
   /** The same of a list of authorizations: a part of it is never given as the whole. */
   AUTHORIZATIONS_UNRESOLVED: { code: 'AUTHORIZATIONS_UNRESOLVED', status: 502 },
+  /**
+   * The record lacks something that the guide it is written by asks for: `errors` says each field. A route
+   * whose output is a guide, such as `AmbulatoryRDA`, answers it without listing it.
+   */
+  RECORD_INCOMPLETE: { code: 'RECORD_INCOMPLETE', status: 409 },
 } as const satisfies Record<string, StandardError>;
 
 /**

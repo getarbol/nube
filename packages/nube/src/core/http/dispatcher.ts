@@ -54,7 +54,7 @@ import { callerAddress, createRefusedKeys } from '../identity/refused-keys';
 import type { Limiter } from '../identity/refused-keys';
 import { isHttpsOrigin, refuse } from '../internal/checks';
 import { sha256Hex } from '../internal/identifiers';
-import { observeRequest, outcomeOf } from '../observability/calls';
+import { describeOutcome, observeRequest } from '../observability/calls';
 import { recordCapture } from '../observability/capture';
 import type { VerifiedCaller } from '../observability/capture';
 import { inSpan, logAdmission, reportUnexpected } from '../observability/telemetry';
@@ -283,7 +283,7 @@ interface Invoked {
 }
 
 /** The authority of an admitted caller, or undefined when its token names no client. */
-const authorityOf = (
+const createAuthority = (
   admitted: Admitted,
   surface: InvocationAuthority['surface'],
   token: string | undefined,
@@ -494,7 +494,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     paths.reserved.delete('/');
   }
   const composed = composition(paths, routes, transports, options);
-  const { failure, body: problemOf } = createProblems(manifest, paths);
+  const { failure, body: createProblem } = createProblems(manifest, paths);
   const transportScopes = [...transports.byPath.values()].flatMap((transport) => {
     const scope = transport.scope(manifest.namespace);
     return scope === false ? [] : [scope];
@@ -523,7 +523,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     );
 
   /** The rate limiting binding the application names, if it names one. */
-  const limiterOf = (env: E): Limiter | undefined =>
+  const findLimiter = (env: E): Limiter | undefined =>
     manifest.rateLimit && (env[manifest.rateLimit.binding] as Limiter);
 
   /**
@@ -535,7 +535,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     caller: Pick<TokenPrincipal, 'actorId' | 'organizationId'>,
     delta = 1,
   ): Promise<boolean> => {
-    const limiter = limiterOf(env);
+    const limiter = findLimiter(env);
     if (!limiter) {
       return true;
     }
@@ -547,7 +547,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
   const admittedCallers = createAdmittedCallers();
 
   /** How a call that answered this result ended, as its span says it. */
-  const endedWith = (answer: Result<unknown, Failure>) => outcomeOf(manifest.errors, answer);
+  const endedWith = (answer: Result<unknown, Failure>) => describeOutcome(manifest.errors, answer);
 
   /** Whether a path no plain route claims is still the handler's own, so the fallback never answers it. */
   const reservedPath = (path: string, local: string | null): boolean =>
@@ -722,7 +722,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       known: KnownCaller | undefined,
     ): Promise<Result<Admitted, Failure>> => {
       const token = presentedToken(incoming);
-      const limiter = limiterOf(env);
+      const limiter = findLimiter(env);
       if (!token || !limiter) {
         return await authorize(incoming, requirement, resolution());
       }
@@ -744,7 +744,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
 
     /** Whom the token named when it was last admitted, when a rate limit counts callers: no provider is asked. */
     const knownCaller = async (): Promise<KnownCaller | undefined> => {
-      const token = limiterOf(env) && presentedToken(incoming);
+      const token = findLimiter(env) && presentedToken(incoming);
       return token ? await admittedCallers.of(token) : undefined;
     };
 
@@ -785,7 +785,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       principal = actor;
       observed.learn({ organizationId });
       const token = presentedToken(incoming);
-      const authority = authorityOf(authenticated, surface, token);
+      const authority = createAuthority(authenticated, surface, token);
       if (manifest.capture) {
         verified = verifiedCaller(authenticated, token);
       }
@@ -1047,7 +1047,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
             if (output.ok) {
               return { name: 'result' as const, data: output.value };
             }
-            return { name: 'error' as const, data: problemOf(output.error, requestId) };
+            return { name: 'error' as const, data: createProblem(output.error, requestId) };
           },
         });
         return eventResponse;

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'b
 /** These callbacks run after the transport has classified a bearer token. */
 import type { Static } from 'typebox';
 
-import { defineAuth, principalOf } from '../../src';
+import { defineAuth, readPrincipal } from '../../src';
 import { apiKey, matchesSecret } from '../../src/api-key';
 import { authJwt } from '../../src/auth-jwt';
 import {
@@ -148,11 +148,11 @@ describe('API key grants', () => {
 });
 
 it('says what a client is that acts for itself, and nothing of a person, whose token does not say it', () => {
-  expect(principalOf({ ...claims, sub: 'client' })).toMatchObject({
+  expect(readPrincipal({ ...claims, sub: 'client' })).toMatchObject({
     actorKind: 'service',
     credential: 'machine',
   });
-  expect(principalOf(claims)).not.toHaveProperty('credential');
+  expect(readPrincipal(claims)).not.toHaveProperty('credential');
 });
 
 it('writes out with words what the schema of a caller checks, field by field', () => {
@@ -163,7 +163,7 @@ it('writes out with words what the schema of a caller checks, field by field', (
 
 it('refuses an option no verifier has, and keeps the type of those it is given', () => {
   // @ts-expect-error -- the issuer is configuration.
-  expect(() => defineAuth({ issuer: 'https://auth.example.test', principal: principalOf })).toThrow(
+  expect(() => defineAuth({ issuer: 'https://auth.example.test', principal: readPrincipal })).toThrow(
     /^defineAuth does not take issuer\. .* The issuer, its keys/v,
   );
   // @ts-expect-error -- it is called principal.
@@ -180,7 +180,7 @@ it('refuses an option no verifier has, and keeps the type of those it is given',
 
 it('takes a reason written in the code, never a text read from a claim', () => {
   const written = defineAuth({
-    principal: (signed) => (signed.tenant ? principalOf(signed) : { refused: 'tenant' }),
+    principal: (signed) => (signed.tenant ? readPrincipal(signed) : { refused: 'tenant' }),
     apiKey: apiKey({ verify: async () => ({ refused: 'revoked' }) }),
   });
   expect(written.principal({})).toEqual({ refused: 'tenant' });

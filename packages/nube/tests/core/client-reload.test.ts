@@ -9,11 +9,11 @@ import { delay } from '../../src/core/internal/wait';
  * An `index.html` as a build writes it: its entry and, when the project asks for one, the map of its other
  * files.
  */
-const pageOf = (entry: string, map = '') =>
+const createPage = (entry: string, map = '') =>
   `${map && `<script type="importmap">${map}</script>`}<script type="module" src="${entry}"></script>`;
-const [first, second] = ['/assets/index-1.js', '/assets/index-2.js'].map((entry) => pageOf(entry));
+const [first, second] = ['/assets/index-1.js', '/assets/index-2.js'].map((entry) => createPage(entry));
 const [notes, newNotes] = ['1', '2'].map((hash) =>
-  pageOf('/assets/index-1.js', `{"imports":{"notes":"/assets/notes-${hash}.js"}}`),
+  createPage('/assets/index-1.js', `{"imports":{"notes":"/assets/notes-${hash}.js"}}`),
 );
 
 describe('reloadIfReplaced', () => {
@@ -55,7 +55,7 @@ describe('reloadIfReplaced', () => {
       [first, answers('<p>Sign in to this network</p>')],
       [first, () => Promise.reject(new TypeError('Failed to fetch'))],
       // `vp dev` names a source file and when it changed.
-      [pageOf('/app/main.tsx?t=1'), answers(pageOf('/app/main.tsx?t=2'))],
+      [createPage('/app/main.tsx?t=1'), answers(createPage('/app/main.tsx?t=2'))],
     ];
     for (const [opened, answer] of cases) {
       failIn(opened, answer);

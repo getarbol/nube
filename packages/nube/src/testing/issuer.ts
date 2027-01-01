@@ -2,7 +2,7 @@
  * An authorization server for a project's tests: it signs access tokens and publishes its keys as the issuer
  * of `tokens` does, so the project's own `auth.ts` decides who is admitted. It knows no identity provider.
  */
-import { generateKeyPairSync, sign as signatureOf } from 'node:crypto';
+import { generateKeyPairSync, sign as signBytes } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 
 import { base64url } from 'jose';
@@ -25,7 +25,7 @@ type KeyPair = Record<'publicKey' | 'privateKey', KeyObject>;
 const keyPairs = new Map<string, KeyPair>();
 
 /** The keys of an issuer, made once. */
-const keyPairOf = (issuer: string): KeyPair =>
+const getKeyPair = (issuer: string): KeyPair =>
   keyPairs.getOrInsertComputed(issuer, () => generateKeyPairSync('ec', { namedCurve: 'P-256' }));
 
 /** Whoever answers a request of a test, or undefined for one it knows nothing of. */
@@ -35,7 +35,7 @@ export type TestAnswer = (request: Request) => Response | undefined | Promise<Re
  * The `fetch` of a test: `answer` takes the requests it knows and `others` every other. Without `others`, a
  * request to anyone else fails as it does without a network.
  */
-export const fetchOf =
+export const createTestFetch =
   (answer: TestAnswer) =>
   (others?: (request: Request) => Response | Promise<Response>) =>
   async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -70,7 +70,7 @@ export const createTestIssuer = (
     jwksUri?: string;
   } = {},
 ) => {
-  const { publicKey, privateKey } = keyPairOf(issuer);
+  const { publicKey, privateKey } = getKeyPair(issuer);
   const { origin, pathname } = new URL(issuer);
   const path = pathname.replace(/\/$/v, '');
   const { jwksUri = `${origin}${path}/.well-known/jwks.json` } = options;
@@ -95,7 +95,7 @@ export const createTestIssuer = (
       const signed = [{ ...HEADER, ...header }, payload]
         .map((part) => base64url.encode(JSON.stringify(part)))
         .join('.');
-      const signature = signatureOf('sha256', new TextEncoder().encode(signed), {
+      const signature = signBytes('sha256', new TextEncoder().encode(signed), {
         key: privateKey,
         dsaEncoding: 'ieee-p1363',
       });
@@ -103,6 +103,6 @@ export const createTestIssuer = (
     },
     /** The issuer's metadata and keys, or undefined for a request to anyone else. */
     answer,
-    fetch: fetchOf(answer),
+    fetch: createTestFetch(answer),
   };
 };

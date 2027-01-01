@@ -105,7 +105,7 @@ const fileMethod = (root: string, { name, file }: ProjectFile): { method: HttpMe
  * The route a file says it became, when all it does is export that route again, or undefined. It must be a
  * route file: anything else would hide the contract from discovery.
  */
-const successorOf = (
+const findSuccessor = (
   root: string,
   file: string,
   files: readonly ProjectFile[],
@@ -161,7 +161,7 @@ export const discoverRoutes = (
     }
     owners.set(claim, file);
     claims.push({ http: { method, path }, file: relative(root, file) });
-    const became = successorOf(root, file, files);
+    const became = findSuccessor(root, file, files);
     const declared = declarationExports(root, became?.file ?? file, 'defineHandler');
     mcp = declared.mcp || mcp;
     const identifier = imports.add(`route_${index}`, file);

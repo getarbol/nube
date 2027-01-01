@@ -50,7 +50,7 @@ export const ANY_KEY = '';
  * The pattern of a map's keys and what each holds: a map is an object whose fields have no names of their
  * own.
  */
-export const mapOf = (node: JsonSchema): [pattern: string, held: unknown] | undefined => {
+export const readMap = (node: JsonSchema): [pattern: string, held: unknown] | undefined => {
   const patterns = isRecord(node.patternProperties) ? Object.entries(node.patternProperties) : [];
   return patterns.length === 1 && node.properties === undefined ? patterns[0] : undefined;
 };
@@ -111,10 +111,10 @@ type SchemaAt = readonly [schema: unknown, path: string];
 
 /** The schemas directly below a node, in the order it declares them. */
 const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
-  const named = Object.entries(SCHEMA_MAPS).flatMap(([key, pathOf]) =>
+  const named = Object.entries(SCHEMA_MAPS).flatMap(([key, buildPath]) =>
     Object.entries(isRecord(node[key]) ? node[key] : {}).map(([name, child]): SchemaAt => [
       child,
-      pathOf(path, name),
+      buildPath(path, name),
     ]),
   );
   const choices = SCHEMA_LISTS.flatMap((key) =>
@@ -162,13 +162,61 @@ export const schemaPlaces = (listing: unknown, root: string): SchemaPlace[] => {
   return placesFrom({ node: listing, path: root });
 };
 
+/** The fewest fields with which an object that two places say needs a name. A smaller one says itself. */
+const NAMED_FROM = 4;
+/** What a schema admits, as text: two that differ only in their words have the same one. */
+const withoutAnnotations = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(withoutAnnotations);
+  }
+  return isRecord(value)
+    ? Object.fromEntries(
+        Object.entries(value).flatMap(([key, held]) =>
+          ANNOTATIONS.has(key) && typeof held !== 'object' ? [] : [[key, withoutAnnotations(held)]],
+        ),
+      )
+    : value;
+};
+/**
+ * The objects that have no `$id` and that several places say, each with its places. The document writes it
+ * whole in each one, and a generated client gives each a type of its own.
+ */
+export const repeatedObjects = (schemas: readonly SchemaAt[]): string[][] => {
+  const named = new Set<unknown>();
+  const places = new Map<string, string[]>();
+  const visit = ([node, path]: SchemaAt): void => {
+    if (!isRecord(node) || named.has(node.$id)) {
+      return;
+    }
+    if (typeof node.$id === 'string') {
+      named.add(node.$id);
+    } else if (Object.keys(isRecord(node.properties) ? node.properties : {}).length >= NAMED_FROM) {
+      const shape = canonical(withoutAnnotations(node));
+      const known = places.getOrInsert(shape, []);
+      known.push(path);
+      // What is inside one that repeats, repeats with it.
+      if (known.length > 1) {
+        return;
+      }
+    }
+    for (const below of schemasBelow(node, path)) {
+      visit(below);
+    }
+  };
+  // Nube names what an operation takes and answers.
+  for (const below of schemas.flatMap(([node, path]) => (isRecord(node) ? schemasBelow(node, path) : []))) {
+    visit(below);
+  }
+  return [...places.values()].filter(({ length }) => length > 1);
+};
+
 /**
  * A map as the standard writes one, `additionalProperties` and `propertyNames`. TypeBox's `patternProperties`
  * are read by few tools.
  */
 const standardMap = (node: JsonSchema): JsonSchema => {
   const { patternProperties: _patterns, additionalProperties, ...rest } = node;
-  const [pattern, held] = mapOf(node) ?? [];
+  const [pattern, held] = readMap(node) ?? [];
   if (pattern === ANY_KEY || pattern === StringKey) {
     return { ...rest, additionalProperties: held };
   }
@@ -576,20 +624,20 @@ const LONGEST_INLINE = 32_768;
  */
 const inlineLength = ({ values, components }: ReturnType<typeof bundleSchemas>): number => {
   const lengths = new Map<string, number>();
-  const lengthOf = (schema: unknown): number => {
+  const measureSchema = (schema: unknown): number => {
     let { length } = JSON.stringify(schema);
     for (const { $ref: reference } of objectsIn(schema)) {
       const name = typeof reference === 'string' ? reference.replace('#/components/schemas/', '') : '';
       const component = components[name];
       if (component !== undefined && !lengths.has(name)) {
         lengths.set(name, 0);
-        lengths.set(name, lengthOf(component));
+        lengths.set(name, measureSchema(component));
       }
       length += lengths.get(name) ?? 0;
     }
     return length;
   };
-  return lengthOf(values[0]);
+  return measureSchema(values[0]);
 };
 
 /**

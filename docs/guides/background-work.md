@@ -235,7 +235,7 @@ A handler's `background` keeps work running after the response is sent:
 // routes/v1/notes/index.post.ts
 import { defineHandler, t } from '@arbol-ai/nube';
 
-import { Note } from '#lib/notes';
+import { Note } from '#lib/notes/schemas';
 
 /** POST /api/v1/notes: a new note, and, after the response, when the organization last wrote one. */
 export default defineHandler({

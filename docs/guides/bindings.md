@@ -140,9 +140,11 @@ is newest first therefore reads every key of the organization, then the values o
 records an organization; with more, or with a filter, use D1 or Postgres.
 
 ```ts
-// lib/notes.ts, below the NoteId and Note that `nube gen route` writes
+// lib/notes/notes.ts, where `nube gen route` writes the functions to fill in
 import { sliceList } from '@arbol-ai/nube';
-import type { List, ListQuery } from '@arbol-ai/nube';
+import type { Context, List } from '@arbol-ai/nube';
+
+import type { ListNotes, Note } from './schemas';
 
 /** Every key of an organization starts with this, and none of another's does. */
 const keyPrefix = (organizationId: string) => `note:${organizationId}:`;
@@ -165,25 +167,21 @@ const listKeys = async (store: KVNamespace, prefix: string, cursor?: string): Pr
 };
 
 /** One page of the organization's notes, newest first. */
-export const listNotes = async (
-  store: KVNamespace,
-  organizationId: string,
-  query: ListQuery<string>,
-): Promise<List<Note>> => {
-  const prefix = keyPrefix(organizationId);
-  const keys = await listKeys(store, prefix);
+export const listNotes = async ({ auth, env }: Context, query: ListNotes): Promise<List<Note>> => {
+  const prefix = keyPrefix(auth.organizationId);
+  const keys = await listKeys(env.NOTES, prefix);
   // sliceList orders by id and cuts the page the query asks for.
   const page = sliceList(
     keys.map((key) => ({ id: key.slice(prefix.length), key })),
     query,
   );
-  const notes = await Promise.all(page.data.map(({ key }) => store.get<Note>(key, 'json')));
+  const notes = await Promise.all(page.data.map(({ key }) => env.NOTES.get<Note>(key, 'json')));
   // A note deleted since its key was listed reads as null.
   return { ...page, data: notes.filter((note) => note !== null) };
 };
 ```
 
-The route is `handler: ({ auth, env, input }) => listNotes(env.NOTES, auth.organizationId, input)`.
+The route is `handler: ({ input, ...context }) => listNotes(context, input)`.
 
 ## D1
 

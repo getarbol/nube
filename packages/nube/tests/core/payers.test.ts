@@ -149,14 +149,14 @@ describe('what a payer answers', () => {
       description:
         'The type of the identity document. CC: cédula de ciudadanía. NU: número único de identificación (NUIP), of a payer that does not say whether the document is an RC, a TI or a CC.',
     });
-    const refusalOf = (documentType: string, documentNumber: string) => {
+    const readRefusal = (documentType: string, documentNumber: string) => {
       const checked = checkSchema(Document, { documentType, documentNumber });
       return checked.success ? undefined : checked.error.issues.map(({ message }) => message);
     };
-    expect(refusalOf('CC', '1020304050')).toBeUndefined();
-    expect(refusalOf('NU', 'A1B2C3D4E5')).toBeUndefined();
-    expect(refusalOf('CC', 'A1B2C3D4E5')).toStrictEqual(['A CC has 3 to 10 digits.']);
-    expect(refusalOf('TI', '1020304050')).toHaveLength(1);
+    expect(readRefusal('CC', '1020304050')).toBeUndefined();
+    expect(readRefusal('NU', 'A1B2C3D4E5')).toBeUndefined();
+    expect(readRefusal('CC', 'A1B2C3D4E5')).toStrictEqual(['A CC has 3 to 10 digits.']);
+    expect(readRefusal('TI', '1020304050')).toHaveLength(1);
     // @ts-expect-error A code that nobody can explain has no place here.
     PayerDocument(['ME']);
   });

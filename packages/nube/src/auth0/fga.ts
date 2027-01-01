@@ -1,4 +1,4 @@
-import { askService, decisionOf, everyPage, recordsOf, serviceUrl } from '../access/service';
+import { askService, everyPage, readDecision, readRecords, serviceUrl } from '../access/service';
 import type { Page } from '../access/service';
 import { isRecord, ProjectError, refuseMistake } from '../core/internal/checks';
 /**
@@ -50,7 +50,7 @@ export type AskFga = (asked: Asked, body: object) => Promise<Readonly<Record<str
 
 /** What each request says beside its own body: the model it is read by, and that no answer comes from a cache. */
 const FRESH = { consistency: 'HIGHER_CONSISTENCY' };
-const commonOf = (asked: Asked, modelId: string | undefined): object => ({
+const createCommonFields = (asked: Asked, modelId: string | undefined): object => ({
   ...(asked === 'write' ? {} : FRESH),
   ...(modelId && asked !== 'read' ? { authorization_model_id: modelId } : {}),
 });
@@ -97,7 +97,7 @@ export const createFgaClient = () => {
     );
     const base = serviceUrl(store.url);
     /** The token this Worker is known by, or undefined for a server that asks for none. */
-    const tokenOf = async (): Promise<string | undefined> => {
+    const getToken = async (): Promise<string | undefined> => {
       if (clientId) {
         return await clientToken(base, store, signal);
       }
@@ -105,13 +105,13 @@ export const createFgaClient = () => {
     };
 
     return async (asked, body) => {
-      const token = await tokenOf();
+      const token = await getToken();
       const headers = {
         'content-type': 'application/json',
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       };
       const url = `${base}/stores/${encodeURIComponent(storeId)}/${asked}`;
-      const sent = JSON.stringify({ ...body, ...commonOf(asked, modelId) });
+      const sent = JSON.stringify({ ...body, ...createCommonFields(asked, modelId) });
       // A question changes nothing, and a write ends the same when it is repeated.
       const answer = await askService(
         url,
@@ -152,7 +152,7 @@ export const holds = async (ask: AskFga, tuples: readonly Tuple[]): Promise<bool
         'Auth0 FGA answered no decision about a relation: check that its authorization model declares it.',
       );
     }
-    return decisionOf(allowed);
+    return readDecision(allowed);
   });
   return [...answers, ...others];
 };
@@ -166,7 +166,7 @@ const refusePart = (found: readonly unknown[], limits: readonly number[], what: 
 };
 
 /** The ids of every object of a type a user has a relation with, whatever organization it is of. */
-export const objectsOf = async (
+export const listObjects = async (
   ask: AskFga,
   { user, relation, type }: { user: string; relation: string; type: string },
 ): Promise<string[]> => {
@@ -181,7 +181,7 @@ export const objectsOf = async (
 };
 
 /** The ids of every person who has a relation with an object, whichever way they came to. */
-export const peopleOf = async (
+export const listPeople = async (
   ask: AskFga,
   { type, id, relation }: { type: string; id: string; relation: string },
 ): Promise<string[]> => {
@@ -190,7 +190,7 @@ export const peopleOf = async (
     relation,
     user_filters: [{ type: 'user' }],
   });
-  const found = recordsOf(users);
+  const found = readRecords(users);
   refusePart(found, USER_LIMITS, 'people');
   return found.map(({ object: person }) => {
     // What the model opens to everyone is answered as a wildcard, which names nobody.
@@ -215,7 +215,7 @@ export const pageOfTuples = async (
     page_size: PAGE_SIZE,
     ...(cursor ? { continuation_token: cursor } : {}),
   });
-  const found = recordsOf(tuples).map(({ key }) => {
+  const found = readRecords(tuples).map(({ key }) => {
     const { user, relation, object } = isRecord(key) ? key : {};
     return { user: String(user), relation: String(relation), object: String(object) };
   });

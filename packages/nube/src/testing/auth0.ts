@@ -7,7 +7,7 @@ import type { AccessHolder } from '../core/execution/access-check';
 import type { ResourceName } from '../core/execution/policy';
 import { refuse } from '../core/internal/checks';
 import { createTestStore } from './auth0-access';
-import { createTestIssuer, fetchOf } from './issuer';
+import { createTestFetch, createTestIssuer } from './issuer';
 import type { TestAnswer } from './issuer';
 
 /** Where `/auth0` asks: the store of a region, and whoever signs the tokens it takes. */
@@ -114,7 +114,7 @@ export const createTestAuth0 = ({
   const scope = permissions.join(' ');
   /** Tokens in Auth0's own profile, which says nothing in its header. */
   const JWT = { typ: 'JWT' };
-  const sessionOf = (userId: string, organization: string, granted: readonly string[]): string => {
+  const createSession = (userId: string, organization: string, granted: readonly string[]): string => {
     refuse(
       !/^[\w\-]+\|./v.test(userId),
       `createTestAuth0: ${userId} is no person Auth0 signs in, whose id is a connection and one of their own, such as auth0|TEST.`,
@@ -171,7 +171,7 @@ export const createTestAuth0 = ({
     tokens: {
       /** The person at the project's own web app, which the HTTP API alone admits. */
       get session(): string {
-        return sessionOf(PERSON, organizationId, permissions);
+        return createSession(PERSON, organizationId, permissions);
       },
       /** An application the person allowed, such as an MCP client, for the API that `audience` names. */
       get consent(): string {
@@ -192,7 +192,7 @@ export const createTestAuth0 = ({
      * The token of a session of anybody, for a test of what one person may do and another may not. The store
      * has them as a member of the organization from then on.
      */
-    sessionOf: (
+    createSession: (
       /** Their id as Auth0 writes it, such as `auth0|ANA`: the `principal.actorId` of a handler. */
       userId: string,
       {
@@ -204,7 +204,7 @@ export const createTestAuth0 = ({
         /** The scopes their roles grant, when they are not everybody's. */
         permissions?: readonly string[];
       } = {},
-    ): string => sessionOf(userId, organization, granted),
+    ): string => createSession(userId, organization, granted),
     /** Registers a resource that is there before the test starts, or moves one, as `access.register` does. */
     register: (
       /** Its type, as `policy.ts` names it. */
@@ -256,6 +256,6 @@ export const createTestAuth0 = ({
      * The `fetch` of a test: Auth0 answers what `/auth0` asks, and `others` everything else, what your own
      * code asks Auth0 too. Without `others`, that fails as it does without a network.
      */
-    fetch: fetchOf(answer),
+    fetch: createTestFetch(answer),
   };
 };

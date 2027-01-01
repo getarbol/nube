@@ -174,7 +174,8 @@ and releases the version on GitHub with its CHANGELOG section (it can also be st
 version. Keep changes under `## Unreleased` until release day. A release needs a nonempty
 `## <version> - <date>` section. Run `bun scripts/publish.ts --plan` to check eligibility without
 uploading. Only a 404 for a particular package version counts as missing. After a partial release,
-rerun the workflow to publish the remaining package. A breaking change moves the major version. The release workflow publishes
+rerun the workflow to publish the remaining package. A breaking change goes out in a minor
+version, and its CHANGELOG entry begins with `Breaking:`. Projects pin an exact version, so it reaches one when it upgrades. The release workflow publishes
 packed tarballs from the reviewed commit and enables npm provenance for public source.
 Keep `workspace:` and `file:` dependencies out of releases. Published versions never change.
 Installing from the registry and verifying a real deployment are separate gates after publication.

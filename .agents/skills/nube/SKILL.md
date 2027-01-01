@@ -45,11 +45,12 @@ and tools with their files, and
 
 - **Developer First.** A maintainer should be able to find the route, infer its input, read the
   policy and run a fast local check without guessing where a second implementation lives.
-  Start with a direct call in the handler. Extract a function when it names a useful decision.
+  A handler calls [the function of its operation](references/project.md#divide-by-resource), in the folder of its resource.
+  Extract another when it names a useful decision.
 - **Agent First.** Start with the task an agent should finish. MCP is its primary interface.
   Design discovery, permissions, consent, effects and recovery alongside every public operation.
 - **API First.** One typed contract powers HTTP, MCP and the app. Write it first with
-  `vp exec nube gen route`, then the handler, then the page or tool. The owning service makes
+  `vp exec nube gen route`, then the function it calls, then the page or tool. The owning service makes
   every authorization decision. Keep billing, retries and resource checks consistent. See
   [API first](https://github.com/getarbol/nube/blob/main/docs/guides/api-first.md).
 - **One design system per interface.** Keep the Worker free of UI dependencies when it serves
@@ -81,7 +82,7 @@ and tools with their files, and
 | Start or verify a project locally | Inspect modes, hooks, bindings and package commands | Static results, then authorized local behavior with synthetic records |
 
 Name the project's scopes once with `defineScopes` in `auth.ts`, declare the ones a token must
-grant as `permissions: [Scope.NOTES_READ]` and name the tool with `mcp: 'get_note'`. A route that
+grant as `permissions: [Scope.NOTES_READ]` and publish the route as an MCP tool with `mcp: true`, which names it after its operation, `get_note`. A route that
 needs a plan, flag or connected integration declares `requires: Feature.CALENDAR_SYNC`, from
 `defineFeatures` in `features.ts`; that is not a scope. Never copy an authorization field
 into a release whose `HandlerOptions` lacks it. Follow the [API conventions](references/conventions.md)

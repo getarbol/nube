@@ -129,7 +129,7 @@ const admitScripts = (policy: string, scripts: readonly string[]): string => {
 };
 
 /** The hash of a script's text, which a browser takes with the line endings of HTML, whatever the file has. */
-const hashOf = (code: string): string =>
+const hashScript = (code: string): string =>
   `'sha256-${createHash('sha256').update(code.replaceAll(/\r\n?/gv, '\n')).digest('base64')}'`;
 
 /**
@@ -138,7 +138,7 @@ const hashOf = (code: string): string =>
  * attacker's.
  */
 export const admitInlineScripts = (own: string, html: string): string => {
-  const scripts = [...html.matchAll(INLINE_SCRIPT)].map(([, code = '']) => hashOf(code));
+  const scripts = [...html.matchAll(INLINE_SCRIPT)].map(([, code = '']) => hashScript(code));
   // One header may carry several policies, with a comma between them, and a page obeys them all.
   return scripts.length > 0
     ? own.replaceAll(
@@ -160,7 +160,7 @@ const hashes = (pattern: unknown) => typeof pattern === 'string' && pattern.incl
 type OutputFile = Rollup.OutputBundle[string];
 
 /** What a file brings at once: the code it imports, and the styles, fonts and images of that code. */
-const importsOf = (file: OutputFile | undefined): string[] =>
+const listImports = (file: OutputFile | undefined): string[] =>
   file?.type === 'chunk'
     ? [
         ...file.imports,
@@ -176,7 +176,7 @@ const importsOf = (file: OutputFile | undefined): string[] =>
 const askedBy = (files: ReadonlyMap<string, OutputFile>, page: string): ReadonlySet<string> => {
   const asked = new Set([page]);
   for (const name of asked) {
-    for (const imported of importsOf(files.get(name))) {
+    for (const imported of listImports(files.get(name))) {
       asked.add(imported);
     }
   }

@@ -43,7 +43,7 @@ export const documentIdentifier = (document: IdentityDocument): Identifier =>
   isColombian(document) ? colombia.writeDocument(document) : unitedStates.writeDocument(document);
 
 /** A document of each country. */
-interface DocumentOf {
+interface CountryDocuments {
   /** One of Colombia, such as a cédula. */
   CO: ColombianDocument;
   /** One of the United States, such as a Medicare number. */
@@ -53,13 +53,15 @@ interface DocumentOf {
  * The documents among the identifiers of a `Patient`: `readDocuments(patient.identifier)`, or those of one
  * country with `readDocuments(patient.identifier, 'CO')`. A clinic's own numbers are left out.
  */
-export const readDocuments = <Code extends keyof DocumentOf = keyof DocumentOf>(
+export const readDocuments = <Code extends keyof CountryDocuments = keyof CountryDocuments>(
   identifiers: readonly Identifier[] = [],
   country?: Code,
-): DocumentOf[Code][] => {
+): CountryDocuments[Code][] => {
   const readers = country ? [COUNTRIES[country]] : Object.values(COUNTRIES);
   return identifiers.flatMap((identifier) =>
-    readers.flatMap(({ readDocument }) => (readDocument(identifier) as DocumentOf[Code] | undefined) ?? []),
+    readers.flatMap(
+      ({ readDocument }) => (readDocument(identifier) as CountryDocuments[Code] | undefined) ?? [],
+    ),
   );
 };
 

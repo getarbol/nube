@@ -143,7 +143,7 @@ const listFault = (node: JsonSchema): Omit<ToolInputFault, 'path'> | undefined =
     : undefined;
 };
 /** What a host refuses of one schema of a listed tool input. */
-const faultsOf = (node: JsonSchema, path: string, listing: JsonSchema): ToolInputFault[] => {
+const listSchemaFaults = (node: JsonSchema, path: string, listing: JsonSchema): ToolInputFault[] => {
   const list = listFault(node);
   const misnamed = Object.keys(isRecord(node.properties) ? node.properties : {}).filter(
     (name) => !FIELD_NAME.test(name),
@@ -182,7 +182,7 @@ export const toolInputFaults = (listing: JsonSchema): ToolInputFault[] => [
     if (node === true) {
       return [untyped(path)];
     }
-    return isRecord(node) ? faultsOf(node, path, listing) : [];
+    return isRecord(node) ? listSchemaFaults(node, path, listing) : [];
   }),
 ];
 

@@ -9,7 +9,7 @@ import type { Claims } from '../core/identity/principal';
 import { nowMs } from '../core/internal/clock';
 import type { WorkosAuthSettings } from '../workos/auth';
 import type { VerifiedLogin } from '../workos/connections';
-import { createTestIssuer, fetchOf } from './issuer';
+import { createTestFetch, createTestIssuer } from './issuer';
 import type { TestAnswer } from './issuer';
 import { createTestAuthorization, MEMBER } from './workos-access';
 import type { TestRoutes } from './workos-access';
@@ -32,7 +32,7 @@ const DEFAULT_LIMIT = 10;
  * One page of a list, the newest first. The next page is in `after` when `order` is `desc`, and in `before`
  * when the question states none (https://workos.com/docs/reference/fga/access-check/list-resources).
  */
-export const pageOf = (records: readonly { id: string }[], query: URLSearchParams): object => {
+export const createPage = (records: readonly { id: string }[], query: URLSearchParams): object => {
   const next = (query.get('order') ?? 'normal') === 'normal' ? 'before' : 'after';
   const start = records.findIndex(({ id }) => id === query.get(next)) + 1;
   const end = start + Number(query.get('limit') ?? DEFAULT_LIMIT);
@@ -175,7 +175,7 @@ export const createTestWorkos = ({
     signed.set(token, claims);
     return token;
   };
-  const sessionOf = (userId: string, org_id = organizationId, role?: string): string => {
+  const createSession = (userId: string, org_id = organizationId, role?: string): string => {
     const membership = authorization.signIn(userId, org_id, role);
     return sign(app, { ...signedIn(userId), org_id, client_id: webApp, sid: 'session_TEST', ...membership });
   };
@@ -273,7 +273,7 @@ export const createTestWorkos = ({
     const sent = await sentIn(request);
     const held = route.answer({ ...Object.fromEntries(searchParams), ...sent, ...route.parts }, sent);
     if (Array.isArray(held)) {
-      return Response.json(pageOf(held.toReversed(), searchParams));
+      return Response.json(createPage(held.toReversed(), searchParams));
     }
     return typeof held === 'object' ? Response.json(held) : new Response(null, { status: held ?? 404 });
   };
@@ -290,7 +290,7 @@ export const createTestWorkos = ({
     tokens: {
       /** The person at the project's own web app, which the HTTP API alone admits. */
       get session(): string {
-        return sessionOf(PERSON);
+        return createSession(PERSON);
       },
       /** An application the person allowed, such as an MCP client, for the resource that `audience` names. */
       get consent(): string {
@@ -315,7 +315,7 @@ export const createTestWorkos = ({
      * The token of a session of anybody, for what one person may do and another may not. They are a member of
      * the organization from then on, as `member` unless the test says another role.
      */
-    sessionOf: (
+    createSession: (
       /** Their id as WorkOS writes it, such as `user_ANA`: the `principal.actorId` of a handler. */
       userId: string,
       {
@@ -327,7 +327,7 @@ export const createTestWorkos = ({
         /** Their role in it: one of `roles`. Without it, the one they had there. */
         role?: string;
       } = {},
-    ): string => sessionOf(userId, organization, role),
+    ): string => createSession(userId, organization, role),
     /** Registers a resource that is there before the test starts, or moves one, as `access.register` does. */
     register: (
       /** Its type, as `policy.ts` names it. */
@@ -404,6 +404,6 @@ export const createTestWorkos = ({
      * The `fetch` of a test: WorkOS answers what `/workos` asks, and `others` everything else, what your own
      * code asks WorkOS too. Without `others`, that fails as it does without a network.
      */
-    fetch: fetchOf(answer),
+    fetch: createTestFetch(answer),
   };
 };

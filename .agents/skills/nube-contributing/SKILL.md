@@ -114,7 +114,7 @@ A generic that infers what it is given shows that, and not the words of the type
 `contract: C & Contract`, and hover it in a project.
 
 A mistake the compiler can see is refused there too, with the sentence the build says: `Mistake<'Name each action in lowercase, such
-as read'>` of `core/internal/checks.ts`, and `OnlyFieldsOf` for a field that a type does not know. Test it with
+as read'>` of `core/internal/checks.ts`, and `OnlyKnownFields` for a field that a type does not know. Test it with
 `// @ts-expect-error`.
 
 ## Write code a reader follows once

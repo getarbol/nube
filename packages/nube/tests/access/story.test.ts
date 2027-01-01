@@ -174,7 +174,7 @@ let failing: RegExp | undefined;
 
 /** What the API answers a person: its body, or its status and the code of its refusal. */
 const call = async (person: string, method: string, path: string, body?: object) => {
-  const authorization = `Bearer ${workos.sessionOf(person)}`;
+  const authorization = `Bearer ${workos.createSession(person)}`;
   const sent = body
     ? { headers: { authorization, 'content-type': 'application/json' }, body: JSON.stringify(body) }
     : { headers: { authorization } };
@@ -207,7 +207,7 @@ beforeEach(() => {
     workos.grant('workspace', id, { user: ANA, role: 'workspace-admin' });
   }
   workos.grant('workspace', known.workspace(2), { user: EVA, role: 'workspace-admin' });
-  workos.sessionOf(LUIS);
+  workos.createSession(LUIS);
   const answering = workos.fetch();
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -289,7 +289,7 @@ describe('a project that people share', () => {
 
   it('is given to nobody outside the organization, whatever id they are named by', async () => {
     const id = await project();
-    workos.sessionOf('user_ZOE', { organizationId: 'org_OTHER' });
+    workos.createSession('user_ZOE', { organizationId: 'org_OTHER' });
     for (const stranger of ['user_ZOE', 'user_NOBODY', 'group_none']) {
       expect(await share(ANA, id, stranger, 'project-viewer')).toBe('400 INVALID_INPUT');
     }

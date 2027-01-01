@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
  */
 import { decodeJwt, decodeProtectedHeader } from 'jose';
 
-import { defineAuth, defineErrors, defineHandler, nube, principalOf, t } from '../../src';
+import { defineAuth, defineErrors, defineHandler, nube, readPrincipal, t } from '../../src';
 import type { TokenPolicy } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { nowMs } from '../../src/core/internal/clock';
@@ -25,7 +25,7 @@ const reader = {
 };
 
 const verifier = defineAuth({
-  principal: (claims) => (claims.tenant === 'one' ? principalOf(claims) : { refused: 'tenant' }),
+  principal: (claims) => (claims.tenant === 'one' ? readPrincipal(claims) : { refused: 'tenant' }),
 });
 const whoAmI = defineHandler({
   description: 'Say who calls.',

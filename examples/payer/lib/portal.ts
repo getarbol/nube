@@ -72,11 +72,13 @@ const AUTHORIZATIONS: Readonly<Record<string, readonly AuthorizationSheet[]>> = 
   ],
 };
 
-const keyOf = ({ documentType, documentNumber }: ColombianDocument) => `${documentType} ${documentNumber}`;
+const documentKey = ({ documentType, documentNumber }: ColombianDocument) =>
+  `${documentType} ${documentNumber}`;
 
 /** What the portal says of a person, or undefined when it knows nobody with that document. */
-export const readAffiliate = (document: ColombianDocument): Sheet | undefined => AFFILIATES[keyOf(document)];
+export const readAffiliate = (document: ColombianDocument): Sheet | undefined =>
+  AFFILIATES[documentKey(document)];
 
 /** Each authorization the portal lists for a person, newest first. */
 export const readAuthorizations = (document: ColombianDocument): readonly AuthorizationSheet[] =>
-  AUTHORIZATIONS[keyOf(document)] ?? [];
+  AUTHORIZATIONS[documentKey(document)] ?? [];
