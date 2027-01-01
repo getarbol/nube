@@ -4,29 +4,29 @@ Use the project's installed CLI, for example `vp exec nube prepare`. Unless a pa
 specified, commands work in the current directory. Pass `--json` for machine-readable output: a refusal is then
 `{ "error": "…" }`, with exit code 1.
 
-| Command                                            | Result                                                                                                  |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `bun create nube acme`                             | Create a workspace with its first app in `apps/acme`, asking what it serves; `--yes` takes the defaults |
-| `bun create nube apps/laboratory`                  | Inside a workspace, add an app to it                                                                    |
-| `bun create nube acme --no-monorepo`               | Create one project on its own; `--no-web` and `--no-mcp` leave those out                                |
-| `nube init <dir> [--package-manager pnpm]`         | The same with the installed version, for `bun` unless you say `pnpm` or `npm`                           |
-| `nube gen route get '/v1/notes/$noteId'`           | Write a route and the function it calls, in `lib/notes/`; `--tool get_note` makes it an MCP tool too    |
-| `nube gen tool find-notes`                         | Write a tool only agents call                                                                           |
-| `nube gen cron nightly-report '0 7 * * *'`         | Write a cron, on its schedule in UTC                                                                    |
-| `nube gen queue reminders`                         | Write a queue's consumer, sent to with `env.REMINDERS`                                                  |
-| `nube gen workflow process-lab-request`            | Write a Workflow, started with `env.PROCESS_LAB_REQUEST`                                                |
-| `nube gen durable-object health-records`           | Write a Durable Object, reached with `env.HEALTH_RECORDS`                                               |
-| `nube gen email help@example.com`                  | Write what mail to an address does                                                                      |
-| `nube skills`                                      | Link the installed skill into `.agents/skills` and `.claude/skills`                                     |
-| `nube prepare [--mode <environment>]`              | Generate types, manifests, routes, client and documentation                                             |
-| `nube check [--mode <environment>]`                | Validate the contract and descriptions; `bun lint` checks the source                                    |
-| `nube check --json`                                | `{ operations, permissions, routes, tools }`: counts, then each route and MCP tool with its file        |
-| `nube openapi [--mode <environment>] [--out file]` | Write the OpenAPI document of the routes with `openapi: true`                                           |
-| `nube openapi --check`                             | Validate the document and refuse a stale file                                                           |
-| `nube roles`                                       | Say what each role of `auth.ts` may call, what no role may and which scopes nothing asks for            |
-| `nube roles --workos`                              | Say what a WorkOS environment lacks of those scopes and roles, and fail if it lacks any; it only reads  |
-| `nube roles --workos --push`                       | Create there what it lacks                                                                              |
-| `nube --help`                                      | Print the usage                                                                                         |
+| Command                                            | Result                                                                                                                                |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun create nube acme`                             | Create a workspace with its first app in `apps/acme`, asking what it serves; `--yes` takes the defaults                               |
+| `bun create nube apps/laboratory`                  | Inside a workspace, add an app to it                                                                                                  |
+| `bun create nube acme --no-monorepo`               | Create one project on its own; `--no-web` and `--no-mcp` leave those out                                                              |
+| `nube init <dir> [--package-manager pnpm]`         | The same with the installed version, for `bun` unless you say `pnpm` or `npm`                                                         |
+| `nube gen route get '/v1/notes/$noteId'`           | Write a route and the function it calls, in `lib/notes/`; `--mcp` makes it an MCP tool too, and `--tool read_note` one with that name |
+| `nube gen tool find-notes`                         | Write a tool only agents call                                                                                                         |
+| `nube gen cron nightly-report '0 7 * * *'`         | Write a cron, on its schedule in UTC                                                                                                  |
+| `nube gen queue reminders`                         | Write a queue's consumer, sent to with `env.REMINDERS`                                                                                |
+| `nube gen workflow process-lab-request`            | Write a Workflow, started with `env.PROCESS_LAB_REQUEST`                                                                              |
+| `nube gen durable-object health-records`           | Write a Durable Object, reached with `env.HEALTH_RECORDS`                                                                             |
+| `nube gen email help@example.com`                  | Write what mail to an address does                                                                                                    |
+| `nube skills`                                      | Link the installed skill into `.agents/skills` and `.claude/skills`                                                                   |
+| `nube prepare [--mode <environment>]`              | Generate types, manifests, routes, client and documentation                                                                           |
+| `nube check [--mode <environment>]`                | Validate the contract and descriptions; `bun lint` checks the source                                                                  |
+| `nube check --json`                                | `{ operations, permissions, routes, tools }`: counts, then each route and MCP tool with its file                                      |
+| `nube openapi [--mode <environment>] [--out file]` | Write the OpenAPI document of the routes with `openapi: true`                                                                         |
+| `nube openapi --check`                             | Validate the document and refuse a stale file                                                                                         |
+| `nube roles`                                       | Say what each role of `auth.ts` may call, what no role may and which scopes nothing asks for                                          |
+| `nube roles --workos`                              | Say what a WorkOS environment lacks of those scopes and roles, and fail if it lacks any; it only reads                                |
+| `nube roles --workos --push`                       | Create there what it lacks                                                                                                            |
+| `nube --help`                                      | Print the usage                                                                                                                       |
 
 Every `nube gen` takes `--root <dir>`, never overwrites a file, writes one that builds as it is and says how to use it. A
 route on a collection or on one of its members follows the

@@ -6,14 +6,14 @@ Nube serves that contract to everyone who needs it. Nobody writes a second schem
 | From one route file | You get                                                                       |
 | ------------------- | ----------------------------------------------------------------------------- |
 | Its path and method | `GET /api/v1/notes/{noteId}`, checked on the way in and out                   |
-| `mcp: 'get_note'`   | The tool agents call, with the same input, permissions and errors             |
+| `mcp: true`         | The tool agents call, `get_note`, with the same input, permissions and errors |
 | `openapi: true`     | Its page in `/api/openapi.json` and `/api/llms.txt`, for other teams and SDKs |
 | Nothing more        | `api.notes.get({ noteId })`, typed, with cached queries for the web app       |
 
 ## 1. Write the contract
 
 ```sh
-vp exec nube gen route get '/v1/notes/$noteId' --tool get_note
+vp exec nube gen route get '/v1/notes/$noteId' --mcp
 ```
 
 The command writes the route and what it calls: the resource's schemas and a function for the operation, in the folder that
@@ -45,7 +45,7 @@ export default defineHandler({
   description: 'Read one note of the organization.',
   permissions: [Scope.NOTES_READ],
   openapi: true,
-  mcp: 'get_note',
+  mcp: true,
   input: { noteId: NoteId.schema },
   output: Note,
   errors: ['NOTE_NOT_FOUND'],
@@ -99,7 +99,7 @@ curl -H "authorization: Bearer $DEVELOPMENT_TOKEN" http://localhost:5173/api/v1/
 
 ## 3. Give it to agents
 
-`mcp: 'get_note'` already did. Reach for a tool of its own only when the task an agent has is not one a route
+`mcp: true` already did. Reach for a tool of its own only when the task an agent has is not one a route
 answers, such as summarizing several records:
 
 ```sh

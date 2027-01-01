@@ -35,7 +35,7 @@ export default defineHandler({
   description: 'Read one note of the organization.',
   permissions: [Scope.NOTES_READ],
   openapi: true,
-  mcp: 'get_note',
+  mcp: true,
   input: { noteId: NoteId.schema },
   output: Note,
   errors: ['NOTE_NOT_FOUND'],
@@ -43,7 +43,7 @@ export default defineHandler({
 });
 ```
 
-`nube gen route get '/v1/notes/$noteId' --tool get_note` writes it, with the schemas and the function it calls in
+`nube gen route get '/v1/notes/$noteId' --mcp` writes it, with the schemas and the function it calls in
 [a folder of `lib/` for the resource](.agents/skills/nube/references/project.md#divide-by-resource).
 
 `Scope` names the project's scopes once, in `auth.ts`:

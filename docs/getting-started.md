@@ -29,7 +29,7 @@ the package's `postinstall` links the installed guide for local agents when the 
 runs it. See [install permissions, opt-out and manual recovery](../.agents/skills/nube/references/activation.md).
 
 To see what an agent can call, inspect `routes/v1/greetings/index.get.ts`. Its
-`mcp: 'list_greetings'` declaration names the tool. Run `vp exec nube check --json`
+`mcp: true` makes it the tool `list_greetings`, with the name of its operation. Run `vp exec nube check --json`
 to see its operation, effect and required scopes. Actual discovery depends on the
 caller's credentials. To add your own, [build a feature API first](guides/api-first.md).
 

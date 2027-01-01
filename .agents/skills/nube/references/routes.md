@@ -129,7 +129,7 @@ import { defineHandler } from '#nube/routes/v1/notes/$noteId';
 export default defineHandler({
   description: 'Read one note in the current organization.',
   permissions: [Scope.NOTES_READ],
-  mcp: 'get_note',
+  mcp: true,
   input: { noteId: NoteId.schema },
   output: Note,
   handler: ({ note }) => note,

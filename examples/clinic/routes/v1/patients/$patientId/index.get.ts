@@ -9,7 +9,7 @@ export default defineHandler({
   description: 'Read one patient.',
   permissions: [Scope.PATIENTS_READ],
   openapi: true,
-  mcp: 'get_patient',
+  mcp: true,
   input: { patientId: PatientId.schema },
   output: ClinicPatient,
   errors: ['PATIENT_NOT_FOUND'],

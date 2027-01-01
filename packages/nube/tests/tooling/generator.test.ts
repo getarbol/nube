@@ -488,6 +488,9 @@ describe('nube gen route', () => {
     const api = generateRoute(root, 'get', '/v1/reports/{reportId}', 'get_report');
     expect(api.serves).toEqual({ http: 'GET /api/v1/reports/{reportId}', mcp: 'get_report' });
     expect(readFileSync(api.file, 'utf-8')).toContain("mcp: 'get_report'");
+    const listed = generateRoute(root, 'get', '/v1/reports', true);
+    expect(listed.serves.mcp).toBe('list_reports');
+    expect(readFileSync(listed.file, 'utf-8')).toContain('  mcp: true,\n');
     // A project with a web app calls it through the generated client.
     write(root, 'index.html', '<div id="root"></div>');
     const calls = [

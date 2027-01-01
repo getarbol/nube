@@ -6,7 +6,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
-import { clientMethod, resourceMethod, routeName } from '../core/http/names';
+import { clientMethod, resourceMethod, routeName, snakeCase } from '../core/http/names';
 import type { HttpMethod } from '../core/http/names';
 import { operationPathParameters } from '../core/http/paths';
 import { isKebabCase } from '../core/internal/checks';
@@ -165,16 +165,16 @@ const checkUnclaimed = (root: string, method: string, path: string): void => {
 /**
  * Writes a route, `routes/<path>/index.<method>.ts` for a collection or `routes/<path>.<method>.ts` for one
  * member, and what it calls in `lib/`: the schemas of its resource and the function that does the work. It is
- * a tool too when `tool` names it.
+ * a tool too when `mcp` is true, with the operation's name, or names it.
  */
-export const generateRoute = (directory: string, method: string, path: string, tool?: string) => {
+export const generateRoute = (directory: string, method: string, path: string, mcp?: string | boolean) => {
   const root = resolve(directory);
   const verb = method.toLowerCase();
   if (!METHODS.some((known) => known === verb)) {
     throw new TypeError(`Choose a route method: ${METHODS.join(', ')}.`);
   }
-  if (tool !== undefined && !TOOL_NAME.test(tool)) {
-    throw new TypeError(`Name an MCP tool in snake_case, such as get_task: ${tool}`);
+  if (typeof mcp === 'string' && !TOOL_NAME.test(mcp)) {
+    throw new TypeError(`Name an MCP tool in snake_case, such as get_task: ${mcp}`);
   }
   const segments = routeSegments(path);
   const servedPath = routePath(segments.join('/'));
@@ -185,6 +185,8 @@ export const generateRoute = (directory: string, method: string, path: string, t
   const isFolder =
     existsSync(join(root, folder)) || !(segments.at(-1)?.startsWith('$') || isUnderMember(segments));
   const call = `${verb.toUpperCase()} ${API_BASE_PATH}${servedPath}`;
+  const httpMethod = verb.toUpperCase() as HttpMethod;
+  const tool = mcp === true ? snakeCase(routeName(httpMethod, servedPath)) : mcp;
   const exposure = tool ? `${call}, also the MCP tool ${tool}` : call;
   const { lines, imports, library, calls } = sketchRoute(root, segments, verb, call);
   for (const { path: module } of library) {
@@ -197,14 +199,13 @@ export const generateRoute = (directory: string, method: string, path: string, t
       ...jsDoc(`${exposure}: what it answers, in a few words.`),
       'export default defineHandler({',
       ...textField('  ', 'description', `Write one sentence that tells callers what ${call} does.`),
-      ...(tool ? [`  mcp: '${tool}',`] : []),
+      ...(mcp ? [`  mcp: ${mcp === true ? 'true' : `'${mcp}'`},`] : []),
       ...lines,
       '});',
     ],
   );
   const file = writeModule(root, isFolder ? join(folder, `index.${verb}.ts`) : `${folder}.${verb}.ts`, text);
   writeLibrary(root, library);
-  const httpMethod = verb.toUpperCase() as HttpMethod;
   const serves: RouteSurfaces = {
     http: call,
     ...(tool ? { mcp: tool } : {}),

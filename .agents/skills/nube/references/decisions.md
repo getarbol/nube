@@ -31,7 +31,7 @@ import { Note, NoteId } from '#lib/notes/schemas';
 export default defineHandler({
   description: 'Read one note in the current organization.',
   permissions: [Scope.NOTES_READ],
-  mcp: 'get_note',
+  mcp: true,
   input: { noteId: NoteId.schema },
   output: Note,
   errors: ['NOTE_NOT_FOUND'],

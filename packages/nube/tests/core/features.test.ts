@@ -500,7 +500,7 @@ describe('one tool name for two operations', () => {
       [{ unless: 'analytics' }, { unless: 'calendar-sync' }],
       [...pair, { requires: ['analytics'] }],
     ]) {
-      expect(() => named(tools)).toThrow('another operation is the MCP tool create_booking');
+      expect(() => named(tools)).toThrow('are both the MCP tool create_booking');
     }
     expect(() => named([{ unless: 'rooms' }])).toThrow('which features.ts does not declare');
     expect(() => named([{ requires: ['analytics'], unless: 'analytics' }])).toThrow('nobody would be');

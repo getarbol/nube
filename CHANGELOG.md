@@ -33,6 +33,12 @@ together at one version. Dates are the dates of the release commits.
 
 - Breaking: the build refuses an object of four fields or more that two places say without a `$id`, and says where, every one at once. The OpenAPI document wrote it whole in each: name it once, and use it in both.
 
+### A tool has the name of its operation
+
+- `mcp: true` publishes a route as an MCP tool named after its operation: `getNote` is `get_note`. An object takes the same name when it has none, `mcp: { openWorld: false }`. A text still names
+  it otherwise, so the tools that you have keep their names. `nube gen route` takes `--mcp`. See [Serve operations to agents](docs/guides/mcp.md).
+- The build, which refuses two tools of one name, now says both operations.
+
 ### A folder for each resource
 
 - `nube gen route` writes a resource in a folder: its schemas in `lib/notes/schemas.ts`, a function for the operation in `lib/notes/notes.ts` and a route whose handler calls it. A later route adds

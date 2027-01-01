@@ -21,7 +21,7 @@ open the one your task names, below `.agents/skills/nube/`, before writing code.
 
 | File | What it is |
 | --- | --- |
-| `routes/v1/notes/$noteId.get.ts` | `GET /api/v1/notes/{noteId}`: one contract and its handler. `mcp: 'get_note'` makes it an MCP tool too |
+| `routes/v1/notes/$noteId.get.ts` | `GET /api/v1/notes/{noteId}`: one contract and its handler. `mcp: true` makes it the MCP tool `get_note` too |
 | `routes/hooks/lab-results.post.ts` | `POST /hooks/lab-results`: outside a version, a function of the request that verifies its own caller |
 | `lib/notes/` | A folder for each resource: its schemas in `schemas.ts`, and in `notes.ts` a function for each operation, which its routes and tools call |
 | `auth.ts`, `errors.ts` | The scopes a route requires and the errors it may answer |
@@ -35,7 +35,7 @@ it, and anything else running as it is. The file is the declaration: never add i
 
 | To add | Run |
 | --- | --- |
-| A route, and its MCP tool | `__EXEC__ nube gen route get '/v1/notes/$noteId' --tool get_note` |
+| A route, and its MCP tool | `__EXEC__ nube gen route get '/v1/notes/$noteId' --mcp` |
 | A tool only agents call | `__EXEC__ nube gen tool summarize-notes` |
 | Work on a schedule, in UTC | `__EXEC__ nube gen cron nightly-report '0 7 * * *'` |
 | Work off the request | `__EXEC__ nube gen queue reminders` |

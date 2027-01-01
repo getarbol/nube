@@ -14,7 +14,7 @@ and optional MCP tools.
 
 Name the project's scopes once in the same file with `defineScopes`, and declare
 `permissions: [Scope.NOTES_READ]` with the scopes the token must grant. Add
-`mcp: 'get_note'` to expose the same route as a tool. Use `defineTool({ ... })` in
+`mcp: true` to expose the same route as a tool, `get_note`. Use `defineTool({ ... })` in
 `mcp/tools/` for a standalone tool. Inspect both with `vp exec nube check --json`.
 Several permissions are all required unless you specify `scopeMatch: 'any'`.
 

@@ -9,7 +9,7 @@ export default defineHandler({
   description: "List the organization's patients, newest first.",
   permissions: [Scope.PATIENTS_READ],
   openapi: true,
-  mcp: 'list_patients',
+  mcp: true,
   input: ListPatients,
   output: ClinicPatients,
   handler: ({ input, ...context }) => listPatients(context, input),

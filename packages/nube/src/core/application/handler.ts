@@ -188,8 +188,8 @@ type OutputValue<O> = [O] extends [never] ? Nothing : Answered<SchemaOf<O>>;
 export type HandlerHttp = Omit<NonNullable<Exposure['http']>, 'method' | 'path'>;
 /** Use the object form when a tool needs custom MCP hints. */
 export interface HandlerMcp {
-  /** The published tool name, in snake_case. */
-  name: string;
+  /** The published tool name, in snake_case. By default, the operation's: `getNote` is `get_note`. */
+  name?: string;
   /** Whether repeating a call is safe; by default, as its HTTP method is (GET, PUT and DELETE are). */
   idempotent?: boolean;
   /**
@@ -263,8 +263,11 @@ export interface HandlerOptions {
   openapi?: boolean;
   /** The HTTP options besides the path and method. */
   http?: HandlerHttp;
-  /** Publish a named tool, e.g. `mcp: 'get_note'`. Omit for HTTP only. */
-  mcp?: string | HandlerMcp | false;
+  /**
+   * `true` publishes the route as an MCP tool too, with the operation's name: `getNote` is `get_note`. A text
+   * names it otherwise. Omit for HTTP only.
+   */
+  mcp?: string | HandlerMcp | boolean;
   /** `true`, or `{ ttlMs }`: a call that outlasts one second may answer a task instead of its result. */
   task?: Exposure['task'];
   /** The largest request body it accepts, in bytes: its JSON body, or its byte body. */
@@ -339,8 +342,11 @@ interface RouteContract<I, O, F, H, M, E, N, V, Handler>
   description: string;
   /** The HTTP options besides the path and method, which its file names: `{ successStatus: 201 }`. */
   http?: H & HandlerHttp & OnlyFieldsOf<HandlerHttp, H>;
-  /** Publishes the same operation as an MCP tool, by its name: `mcp: 'get_note'`. */
-  mcp?: M & (string | HandlerMcp | false) & OnlyFieldsOf<HandlerMcp, M>;
+  /**
+   * `true` publishes the same operation as an MCP tool, with its name: `getNote` is `get_note`. A text names
+   * it otherwise, `mcp: 'read_note'`.
+   */
+  mcp?: M & (string | HandlerMcp | boolean) & OnlyFieldsOf<HandlerMcp, M>;
   /** Whether it reads, writes or deletes: by default, GET reads, DELETE deletes and the rest write. */
   effect?: E;
   /**
@@ -496,7 +502,7 @@ export type DeclareRoute<C> = <
   I extends SchemaOrFields = TObject<Record<never, never>>,
   const F extends readonly ListedCode[] = never,
   const H extends HandlerHttp = never,
-  const M extends string | HandlerMcp | false = never,
+  const M extends string | HandlerMcp | boolean = never,
   const E extends OperationShape['effect'] = never,
   const N extends string = never,
   V extends SchemaOrFields = never,

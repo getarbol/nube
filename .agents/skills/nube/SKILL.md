@@ -82,7 +82,7 @@ and tools with their files, and
 | Start or verify a project locally | Inspect modes, hooks, bindings and package commands | Static results, then authorized local behavior with synthetic records |
 
 Name the project's scopes once with `defineScopes` in `auth.ts`, declare the ones a token must
-grant as `permissions: [Scope.NOTES_READ]` and name the tool with `mcp: 'get_note'`. A route that
+grant as `permissions: [Scope.NOTES_READ]` and publish the route as an MCP tool with `mcp: true`, which names it after its operation, `get_note`. A route that
 needs a plan, flag or connected integration declares `requires: Feature.CALENDAR_SYNC`, from
 `defineFeatures` in `features.ts`; that is not a scope. Never copy an authorization field
 into a release whose `HandlerOptions` lacks it. Follow the [API conventions](references/conventions.md)

@@ -40,7 +40,7 @@ export interface OperationApplication {
   features: readonly string[] | undefined;
   meter: { features?: readonly string[]; check?: unknown } | undefined;
   /** The routes and tool names earlier operations took. */
-  claimed: { routes: Set<string>; tools: Map<string, OperationShape[]> };
+  claimed: { routes: Set<string>; tools: Map<string, (readonly [name: string, op: OperationShape])[]> };
   /** Whether a scope is one the application may require. */
   allowsScope: (scope: string) => boolean;
 }
@@ -521,11 +521,12 @@ const checkTool = (name: string, op: OperationShape, { claimed }: OperationAppli
     `Operation "${name}": "${mcp.name}" is not a tool name every host takes. Use up to 64 letters, digits and underscores, the first a lowercase letter, such as get_note.`,
   );
   const namesakes = tools.get(mcp.name) ?? [];
+  const rival = namesakes.find(([, namesake]) => !areAlternatives(namesake, op));
   refuse(
-    !namesakes.every((namesake) => areAlternatives(namesake, op)),
-    `Operation "${name}": another operation is the MCP tool ${mcp.name}. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: '${mcp.name}', unless: Feature.… }.`,
+    rival !== undefined,
+    `Operations "${rival?.[0]}" and "${name}" are both the MCP tool ${mcp.name}. Give one of them a name of its own, mcp: 'another_name'. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: '${mcp.name}', unless: Feature.… }.`,
   );
-  tools.set(mcp.name, [...namesakes, op]);
+  tools.set(mcp.name, [...namesakes, [name, op]]);
   // An MCP client sends only a token issued for this very server, which a session in a web app is not: "Token Handling",
   // https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization (read on 2026-12-25).
   refuse(

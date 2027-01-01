@@ -29,7 +29,7 @@ import { err, ok } from '../core/errors/result';
 import type { Attachment } from '../core/http/attachment';
 import { isAttachmentSchema } from '../core/http/binary';
 import type { BinaryBody } from '../core/http/binary';
-import { formerName, routeGroup, toolName } from '../core/http/names';
+import { formerName, routeGroup, snakeCase, toolName } from '../core/http/names';
 import type { HttpMethod } from '../core/http/names';
 import { requiredScope } from '../core/identity/auth';
 import { isKebabCase, ProjectError, refuse, refuseMistake } from '../core/internal/checks';
@@ -82,7 +82,7 @@ type BoundRoute<X, O, M extends HttpMethod, P extends string, W> = Pick<
   effect: RouteEffect<X, W extends Successor ? W['method'] : M>;
 } & (W extends Successor ? unknown : BoundRouteTool<X>);
 /** The MCP tool of a bound route that declares one. */
-type BoundRouteTool<X> = X extends { mcp: infer T extends string | object }
+type BoundRouteTool<X> = X extends { mcp: infer T extends string | object | true }
   ? { mcp: (T extends object ? T : unknown) & { name: T extends string ? T : string; idempotent: boolean } }
   : unknown;
 /** The name of a route that moved: that of the one it became, and the method it still answers. */
@@ -113,15 +113,17 @@ const methodEffect = (method: HttpMethod): 'read' | 'write' | 'delete' => {
 const IDEMPOTENT_METHODS: ReadonlySet<HttpMethod> = new Set(['GET', 'PUT', 'DELETE']);
 
 /**
- * The tool a route also is, for a contract that names one: only that adds an HTTP operation to what agents
- * discover. Repeating its call is as safe as its HTTP method says, unless the contract says otherwise.
+ * The tool a route also is, for a contract that says so: only that adds an HTTP operation to what agents
+ * discover. It has the operation's name and repeating its call is as safe as its HTTP method says, unless the
+ * contract says otherwise.
  */
-const routeTool = (mcp: HandlerOptions['mcp'], method: HttpMethod) => {
+const routeTool = (mcp: HandlerOptions['mcp'], method: HttpMethod, operation: string) => {
   if (mcp === undefined || mcp === false) {
     return {};
   }
-  const tool = typeof mcp === 'string' ? { name: mcp } : mcp;
-  return { mcp: { ...tool, idempotent: tool.idempotent ?? IDEMPOTENT_METHODS.has(method) } };
+  const name = snakeCase(operation);
+  const stated = typeof mcp === 'object' ? mcp : { name: mcp === true ? name : mcp };
+  return { mcp: { name, idempotent: IDEMPOTENT_METHODS.has(method), ...stated } };
 };
 
 /** `complete_task` as `Complete task`: a tool's default title. */
@@ -384,7 +386,7 @@ export const bindRoute = <
       method,
       path,
     },
-    ...(became ? { became: operationId } : routeTool(mcp, method)),
+    ...(became ? { became: operationId } : routeTool(mcp, method, operation)),
   };
   const bound = registerOperation<E, C, Record<never, never>, Name, I, O, Bound>(
     base,

@@ -2,22 +2,29 @@
 
 ## Add an existing route to MCP
 
-Add `mcp: 'get_note'` to the [note route](../../.agents/skills/nube/references/routes.md). That string is the exact name
-agents call. It stays stable if the internal operation ID changes. The tool shares the
-route's typed input, output, effect, authorization, failures and handler.
+Add `mcp: true` to the [note route](../../.agents/skills/nube/references/routes.md). The tool has the name of its operation,
+in snake_case: `getNote` is `get_note`. It shares the route's typed input, output, effect, authorization, failures and handler.
 
 ```ts
 // Within defineHandler in routes/v1/notes/$noteId.get.ts
 permissions: [Scope.NOTES_READ],
-mcp: 'get_note',
+mcp: true,
 ```
 
-For a new route run `vp exec nube gen route get '/v1/notes/$noteId' --tool get_note`.
-Replace the generated example with the domain implementation. Use a short, unique
-snake_case name of up to 64 characters, which every host takes. Omit `mcp` or use literal `false` for HTTP only. Other tools or server
+| The tool's name                                     | Write                                                                                            |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| The operation's, `get_note`                         | `mcp: true`                                                                                      |
+| The operation's, when its path gives it no good one | `operationId: 'searchNotes'` and `mcp: true`: the OpenAPI document and the web client say it too |
+| One of its own                                      | `mcp: 'read_note'`, a snake_case name of up to 64 characters, which every host takes             |
+
+State the name of a tool that agents already call before you move its route or change its `operationId`: with `mcp: true` the
+tool's name would change with them. The build refuses two tools of one name, and says which operations they are.
+
+For a new route run `vp exec nube gen route get '/v1/notes/$noteId' --mcp`.
+Replace the generated example with the domain implementation. Omit `mcp` or use literal `false` for HTTP only. Other tools or server
 Markdown can still enable the transport.
 
-Use `mcp: { name: 'get_note', openWorld: false }` when the underlying operation stays
+Use `mcp: { openWorld: false }` when the underlying operation stays
 inside the service. `idempotent` defaults to true for GET, PUT and DELETE. These hints
 inform clients. Enforce consent, receipts and safe retries in the underlying operation.
 
@@ -169,7 +176,7 @@ tool's to page. So a tool that answers a list answers one page of it, the same w
 export default defineHandler({
   description: 'List the notes of the current organization, newest first.',
   permissions: [Scope.NOTES_READ],
-  mcp: 'list_notes',
+  mcp: true,
   input: ListQuery(NoteId, { q: t.Optional(t.String({ maxLength: 80, description: 'Text to find.' })) }),
   output: List(Note),
   handler: ({ input, ...context }) => listNotes(context, input),

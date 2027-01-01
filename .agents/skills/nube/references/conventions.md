@@ -29,7 +29,7 @@ authorization: the scope is, whether the route is listed or not.
 | Operation ID        | Verb and resource in camelCase, derived from method and path | `listNotes`, `getNote`, `createNote` |
 | Title (summary)     | Declared, or the first sentence of the description           | `title: 'Get a note'`                |
 | Group (OpenAPI tag) | The first segment after the version, in words                | `Notes`                              |
-| MCP tool            | `verb_noun` in snake_case, declared explicitly               | `mcp: 'get_note'`                    |
+| MCP tool            | The operation ID in snake_case, with `mcp: true`             | `get_note`                           |
 | Scope value         | `<namespace>:<resource>:<action>`, lowercase                 | `notebook:notes:read`                |
 | Scope key           | Resource and action in UPPER_SNAKE_CASE, from `defineScopes` | `Scope.NOTES_READ`                   |
 | Failure code        | UPPER_SNAKE_CASE, resource then state                        | `NOTE_NOT_FOUND`, `NOTE_ARCHIVED`    |
@@ -228,7 +228,7 @@ import { ListNotes, Note } from '#lib/notes/schemas';
 export default defineHandler({
   description: 'List the notes of the current organization, newest first.',
   permissions: [Scope.NOTES_READ],
-  mcp: 'list_notes',
+  mcp: true,
   input: ListNotes, // ListQuery(NoteId)
   output: List(Note), // NoteList, named after Note
   handler: ({ input, ...context }) => listNotes(context, input),
@@ -308,7 +308,7 @@ import { defineHandler } from '#nube/routes/v1/notes/$noteId';
 export default defineHandler({
   description: 'Archive a note so that it leaves the default list.',
   permissions: [Scope.NOTES_WRITE],
-  mcp: 'archive_note',
+  mcp: true,
   input: { noteId: NoteId.schema },
   output: Note,
   errors: ['NOTE_ARCHIVED', 'NOTE_NOT_FOUND'],

@@ -9,7 +9,7 @@ export default defineHandler({
   description: 'Create a patient, with a document of Colombia or of the United States.',
   permissions: [Scope.PATIENTS_WRITE],
   openapi: true,
-  mcp: 'create_patient',
+  mcp: true,
   input: CreatePatient,
   output: ClinicPatient,
   http: { successStatus: 201 },

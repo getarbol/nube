@@ -152,7 +152,10 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
     definePolicy(policy);
   }
   const externalScopes = new Set(manifest.externalScopes);
-  const claimed = { routes: new Set<string>(), tools: new Map<string, OperationShape[]>() };
+  const claimed = {
+    routes: new Set<string>(),
+    tools: new Map<string, (readonly [name: string, op: OperationShape])[]>(),
+  };
   const application = {
     namespace,
     fields: operationFields(),

@@ -211,7 +211,7 @@ const starterFiles = (
       options.mcp === false
         ? 'expect(list.mcp).toBeUndefined();'
         : "expect(list.mcp?.name).toBe('list_greetings');",
-    __MCP_TOOL__: options.mcp === false ? '' : "  mcp: 'list_greetings',\n",
+    __MCP_TOOL__: options.mcp === false ? '' : '  mcp: true,\n',
   };
   const layers: Layer[] = [
     { template: 'project', removes: [] },

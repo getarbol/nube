@@ -117,7 +117,7 @@ describe('the fields of an operation', () => {
       "access.id takes the input field that identifies the resource, such as 'projectId'.",
     ],
     [{ undescribedFields: false }, 'undescribedFields takes true, or nothing.'],
-    [{ mcp: true }, "mcp.name takes the tool's name, as in mcp: 'get_note' or mcp: { name: 'get_note' }."],
+    [{ mcp: 5 }, "mcp.name takes the tool's name, as in mcp: 'get_note' or mcp: { name: 'get_note' }."],
     [
       { mcp: { name: 'list_notes', idempotnt: true } },
       'mcp does not take idempotnt. It takes name, idempotent, openWorld, unless.',
@@ -463,11 +463,31 @@ describe('what a tool can be', () => {
       return base.mount(...(bound as never[])).build();
     };
     expect(() => both({ mcp: 'search_notes' }, { mcp: 'search_notes' })).toThrow(
-      'Operation "searchNotes1": another operation is the MCP tool search_notes. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: \'search_notes\', unless: Feature.… }.',
+      'Operations "searchNotes0" and "searchNotes1" are both the MCP tool search_notes. Give one of them a name of its own, mcp: \'another_name\'. Two share a name only when one requires a feature and the other is not offered with it: mcp: { name: \'search_notes\', unless: Feature.… }.',
     );
     expect(() =>
       both({ mcp: { name: 'search_notes', unless: 'sync' } }, { mcp: 'search_notes', requires: 'sync' }),
     ).not.toThrow();
+    // The name of an operation is one more: a text that says it again is refused too.
+    expect(() => both({ mcp: true }, { mcp: 'search_notes0' })).toThrow(
+      'Operations "searchNotes0" and "searchNotes1" are both the MCP tool search_notes0.',
+    );
+  });
+
+  it.each<[Fields, object]>([
+    [{ mcp: true }, { name: 'list_notes', idempotent: true }],
+    [
+      { mcp: true, operationId: 'searchOldNotesV2' },
+      { name: 'search_old_notes_v2', idempotent: true },
+    ],
+    [
+      { mcp: { openWorld: false, idempotent: false } },
+      { name: 'list_notes', openWorld: false, idempotent: false },
+    ],
+    [{ mcp: 'read_notes' }, { name: 'read_notes', idempotent: true }],
+  ])('names the tool of %j after its operation, unless it says another name', (patch, tool) => {
+    const [operation] = Object.values(buildRoute(patch).operations as Record<string, { mcp?: object }>);
+    expect(operation?.mcp).toEqual(tool);
   });
 });
 

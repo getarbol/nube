@@ -63,7 +63,7 @@ refused as `INVALID_INPUT` before the handler runs.
 export default defineHandler({
   description: 'Read one note in the current organization.',
   permissions: [Scope.NOTES_READ],
-  mcp: 'get_note',
+  mcp: true,
   input: { noteId: NoteId.schema },
   output: Note,
   handler: ({ note }) => note,
