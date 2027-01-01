@@ -96,7 +96,7 @@ shows them together.
 
 Most integrations store nothing: each call reads the provider and answers. They keep the same
 contract as any route: the provider's id as a schema, `object` on each item, `ListQuery` and `List`
-with `sliceList` over a bounded answer, and one `createFetch` from `@arbol-ai/nube/fetch`, which bounds each
+with `sliceList` over a bounded answer or [the provider's own page](https://github.com/getarbol/nube/blob/main/docs/guides/provider-integrations.md#a-provider-that-pages-itself), and one `createFetch` from `@arbol-ai/nube/fetch`, which bounds each
 call, checks its answer against a schema and answers `UPSTREAM_TIMEOUT` or `UPSTREAM_UNAVAILABLE` for anything
 but a complete one. Project the answer field by field. The organization's
 credential comes from its installation, never from one key every organization shares. The

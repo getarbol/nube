@@ -252,15 +252,15 @@ const createOperation = (
     return continuation.value;
   };
   return async (context: { body?: BinaryBody }, input: unknown) => {
-    const open = openPage(declaration, input);
+    const { page, close } = openPage(declaration, input);
     const args = {
       ...context,
       input,
       errors,
-      ...(open ? { page: open.page } : {}),
+      ...(page ? { page } : {}),
       ...(context.body ? { body: routeBody(context.body) } : {}),
     };
-    const answer = await runFrom(0, args, open?.close ?? ((given) => given));
+    const answer = await runFrom(0, args, close);
     if (answer instanceof OperationError) {
       return err(answer.failure);
     }

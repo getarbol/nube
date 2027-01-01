@@ -156,13 +156,87 @@ export default defineHandler({
 What makes it pass review, with no table behind it:
 
 - `sliceList` cuts the page from the whole answer, ordered by id. It fits a provider that answers
-  a bounded set at once and whose ids grow with time. When the provider pages itself and takes an
-  id to start after, pass `startingAfter` through and answer `hasMore` from its answer.
+  a bounded set at once and whose ids grow with time. For one that answers a page at a time, see
+  [A provider that pages itself](#a-provider-that-pages-itself).
 - The tool keeps `openWorld` at its default, `true`: it reaches outside the service.
 - `nube check` and the build apply the same rules as for any route: descriptions, strict
   objects, an input every MCP host reads and an output an agent can page.
 - The test serves an invented Acme from `tests/support/`: found, none, refused key, outage,
   time-out and an answer with an unknown state, which must fail rather than drop the claim.
+
+### A provider that pages itself
+
+There is no database here to spread `page` in. Answer the page the provider gave, and Nube writes the rest: `object` and `url`, and the `object` of each item.
+
+| The provider answers             | You answer                | `output`              | Goes back                |
+| -------------------------------- | ------------------------- | --------------------- | ------------------------ |
+| Everything at once               | `sliceList(items, input)` | `List(Claim)`         | Yes                      |
+| A page after an id               | `{ data, hasMore }`       | `List(Claim)`         | When the provider can    |
+| A page after a cursor of its own | `{ data, nextPage }`      | `SearchResult(Claim)` | No, as a search does not |
+
+One that pages by id takes the caller's own cursor. The route is the one of any list, with `output: List(Claim)`:
+
+```ts
+// lib/claims/claims.ts
+import type { Context } from '@arbol-ai/nube';
+
+import { openAcme } from '#lib/acme';
+
+import { AcmeClaims, presentClaim } from './acme';
+import type { ListClaims } from './schemas';
+
+/** One page of the claims that the organization has at Acme, newest first. */
+export const listClaims = async ({ auth, env }: Context, input: ListClaims) => {
+  const acme = await openAcme(env, auth.organizationId);
+  const { claims, has_more } = await acme('/v2/claims', {
+    query: { limit: input.limit, starting_after: input.startingAfter, ending_before: input.endingBefore },
+    answer: AcmeClaims,
+  });
+  return { data: claims.map(presentClaim), hasMore: has_more };
+};
+```
+
+`openAcme` is yours: a `createFetch` with that organization's own key, as above.
+
+One with a cursor of its own has no id to go on from. It is asked as a search is, with the `nextPage` of the page before, and its route has `output: SearchResult(Payment)`:
+
+```ts
+// lib/payments/schemas.ts
+import { ListLimit, t } from '@arbol-ai/nube';
+import type { Static } from '@arbol-ai/nube';
+
+/** What a page of payments is asked by. */
+export const ListPayments = t.Object({
+  limit: ListLimit(),
+  page: t.Optional(t.String({ maxLength: 500, description: 'The nextPage of the page before.' })),
+});
+export type ListPayments = Static<typeof ListPayments>;
+```
+
+```ts
+// lib/payments/payments.ts
+import type { Context } from '@arbol-ai/nube';
+
+import { openAcme } from '#lib/acme';
+
+import { AcmePayments, presentPayment } from './acme';
+import type { ListPayments } from './schemas';
+
+/** One page of the payments that the organization has at Acme, newest first. */
+export const listPayments = async ({ auth, env }: Context, input: ListPayments) => {
+  const acme = await openAcme(env, auth.organizationId);
+  const { payments, next_cursor } = await acme('/v2/payments', {
+    query: { limit: input.limit, cursor: input.page },
+    answer: AcmePayments,
+  });
+  return { data: payments.map(presentPayment), nextPage: next_cursor };
+};
+```
+
+- **`hasMore`** of the second is true while there is a `nextPage`. An empty cursor, or none, is the last page.
+- **`presentClaim`** gives the provider's names yours, and leaves out `object`. A time may stay as the text it came in.
+- **Rows alone** are for a query that read `page`. A list that answers a provider's rows alone fails, and the log says what to answer.
+- **A limit of the provider's** smaller than yours goes in the input: `ListQuery(ClaimId, {}, { maximum: 50 })` or `ListLimit({ maximum: 50 })`.
 
 ## A website without an API
 

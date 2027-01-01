@@ -254,6 +254,8 @@ The [database guide](https://github.com/getarbol/nube/blob/main/docs/guides/data
 - A list held whole in memory, such as a provider's complete answer, is `sliceList(items, input)`, which orders it by
   id, newest first, and cuts the page. [Workers KV](https://github.com/getarbol/nube/blob/main/docs/guides/bindings.md#keep-a-small-list-in-kv)
   pages its keys this way.
+- A page that another API cut is `{ data, hasMore }`, or `{ data, nextPage }` with `SearchResult(Note)` when that API has a cursor of its own.
+  Nube writes the rest. Never answer its rows alone: they do not say whether there are more.
 - `ListQuery(NoteId, {}, { order: 'asc' })` lists oldest first, for a thread or a timeline.
 - Filters are the second argument: `input: ListQuery(NoteId, { status: t.Optional(NoteStatus) })`, and the handler takes them from `input`.
   A filter named `limit`, `startingAfter` or `endingBefore` throws.

@@ -278,6 +278,7 @@ leaves out a part of `page` fails at its first rows, and the log says what to wr
 - **The oldest first**, for a thread or a timeline, is `ListQuery(NoteId, {}, { order: 'asc' })`.
 - **A row that is not what you answer** goes through a function: `const rows = await …` and `return rows.map(presentNote)`.
 - **A list held in memory** is `sliceList(items, input)`.
+- **Another API** answers pages of its own: [`{ data, hasMore }` or `{ data, nextPage }`](provider-integrations.md#a-provider-that-pages-itself).
 - **Without Drizzle**, `page` has the same three parts: `page.where.id` is `{ lt }`, `{ gt }`, both or none, `page.orderBy.id` is `'asc'` or `'desc'`, and `page.limit` is a number.
 - **Outside of a route**, `listRange(query)` answers those parts, and `listPage(rows, query)` the page.
 

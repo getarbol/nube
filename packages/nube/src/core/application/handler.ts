@@ -19,6 +19,7 @@ import type { ContractSchema, SchemaOrFields } from '../schemas/contract';
 import type { StaticDecode, StaticEncode } from '../schemas/json-schema';
 import type { Page } from '../schemas/page';
 import type { ListQuery, TList } from '../schemas/pagination';
+import type { TSearchResult } from '../schemas/search';
 import type { ApplicationBuilder } from './builder';
 import type { Exposure, Invocation, OperationShape } from './manifest';
 
@@ -194,9 +195,12 @@ type FixedName<T> = T extends { object: infer Name extends string }
     ? never
     : 'object'
   : never;
-/** What a row of a database holds of a value: an instant as a `Date`, a day as text and no `object`. */
+/**
+ * What a store or another API holds of a value: an instant as a `Date` or text, a day as text and no
+ * `object`.
+ */
 type Stored<T> = T extends Temporal.Instant
-  ? T | Date
+  ? T | Date | string
   : T extends Temporal.PlainDate
     ? T | string
     : T extends readonly (infer Item)[]
@@ -206,18 +210,31 @@ type Stored<T> = T extends Temporal.Instant
             [K in keyof T as Extract<K, FixedName<T>>]?: T[K];
           }
         : T;
-/** The rows that a list may answer in place of its page, when it takes a `ListQuery`. */
-type Rows<I extends TSchema, O> =
-  AsksPages<I> extends true
-    ? O extends TList<infer Item>
-      ? readonly (Answered<Item> | Stored<StaticDecode<Item>>)[]
-      : never
-    : never;
-/** What a handler answers: its output or the rows of its page, at once or as a promise. */
+/** The items of a page, as their schema has them or as a store does. */
+type Rows<Item extends TSchema> = readonly (Answered<Item> | Stored<StaticDecode<Item>>)[];
+/**
+ * What a list or a search may answer in place of its whole output, which Nube completes: its page or, when it
+ * takes a `ListQuery`, the rows of its query.
+ */
+type PageAnswer<I extends TSchema, O> =
+  O extends TList<infer Item>
+    ?
+        | { object?: 'list'; data: Rows<Item>; hasMore: boolean }
+        | (AsksPages<I> extends true ? Rows<Item> : never)
+    : O extends TSearchResult<infer Item>
+      ? {
+          object?: 'search_result';
+          data: Rows<Item>;
+          hasMore?: boolean;
+          nextPage: string | null | undefined;
+          totalCount?: number;
+        }
+      : never;
+/** What a handler answers: its output, or what Nube completes of a page, at once or as a promise. */
 export type HandlerAnswer<I extends TSchema, O extends TSchema> =
   | Answered<O>
-  | Rows<I, O>
-  | Promise<Answered<O> | Rows<I, O>>;
+  | PageAnswer<I, O>
+  | Promise<Answered<O> | PageAnswer<I, O>>;
 /** The empty strict object a route answers when it declares no output. */
 type NoOutput = TObject<Record<never, never>>;
 /** The output schema a declaration stands for: the one it declares, or the empty object. */
@@ -232,10 +249,10 @@ interface KeptLiterals {
 /** What a handler that declares no output returns: nothing, or the empty object. A field reads what to do. */
 // A route without output returns nothing.
 type Nothing = Readonly<Record<string, 'declare this field in output'>> | KeptLiterals | void;
-/** What a handler returns: its declared output, the rows of a list or, when it declares no output, nothing. */
+/** What a handler returns: its declared output, what Nube completes of a page or, with no output, nothing. */
 type OutputValue<I, O> = [O] extends [never]
   ? Nothing
-  : Answered<ContractSchema<O>> | Rows<ContractSchema<I>, ContractSchema<O>>;
+  : Answered<ContractSchema<O>> | PageAnswer<ContractSchema<I>, ContractSchema<O>>;
 
 /** The HTTP options a route may set: its path and method come from its filename. */
 export type HandlerHttp = Omit<NonNullable<Exposure['http']>, 'method' | 'path'>;

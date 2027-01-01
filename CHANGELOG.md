@@ -55,6 +55,8 @@ together at one version. Dates are the dates of the release commits.
 
 - A list whose query leaves out a part of `page` fails at its first rows, and the log says what to write. TypeScript refuses a column that the output does not declare.
 - `ListQuery(NoteId, {}, { order: 'asc' })` lists the oldest first.
+- A list of what another API answers is its page: `{ data, hasMore }` or, when that API has a cursor of its own, `{ data, nextPage }` with `SearchResult(Claim)`. Nube writes the `object` of the page and of
+  each item, and the `hasMore` of the second. See [A provider that pages itself](docs/guides/provider-integrations.md#a-provider-that-pages-itself).
 - `listRange`, `listPage` and `sliceList` work as they did, and so does a handler that answers a whole page.
 - Breaking: every `List` says its `url`, as a search does and as Stripe has it, never over MCP. Write `List(Note)` where you had `List(Note, { url: true })`. The type `ListOptions` is gone.
 
