@@ -214,10 +214,10 @@ const resourceDeclarations = ({ prefix, schema }: Resource): Declaration[] => [
 interface Operation {
   /** The schema that its input or its output adds to those of the resource. */
   declaration?: Declaration;
-  /** What the function takes after the context, and its type: `input: CreateNote`. */
-  takes: { name: string; type: string; imports?: Import[] };
-  /** The type of what it answers. */
-  answers: string;
+  /** What the function takes after the context, each with its type: `input: CreateNote`. */
+  takes: { name: string; type: string; imports?: Import[] }[];
+  /** The type of what it answers; none for the rows of a query, whose type is the query's. */
+  answers?: string;
   /** The lines of its contract. */
   contract: string[];
   /** The names of the contract that are not of the resource. */
@@ -245,8 +245,14 @@ const listOperation = ({ schema, parents }: Resource, name: string): Operation =
       : [`export const ${name} = ListQuery(${schema}Id);`],
     [{ from: PACKAGE, names: ['ListQuery'] }, ...parentImports(parents)],
   ),
-  takes: { name: 'input', type: name },
-  answers: `List<${schema}>`,
+  takes: [
+    {
+      name: 'page',
+      type: `Page<${schema}Id>`,
+      imports: [{ from: PACKAGE, names: ['Page'], isType: true }],
+    },
+    ...(parents.length > 0 ? [{ name: 'input', type: name }] : []),
+  ],
   contract: [`  input: ${name},`, `  output: List(${schema}),`],
   imports: [{ from: PACKAGE, names: ['List'] }],
 });
@@ -258,7 +264,7 @@ const createOperation = ({ schema, parents }: Resource, name: string): Operation
     'What a new one takes. Add its fields here, each with a description.',
     parents,
   ),
-  takes: { name: 'input', type: name },
+  takes: [{ name: 'input', type: name }],
   answers: schema,
   contract: ['  http: { successStatus: 201 },', `  input: ${name},`, `  output: ${schema},`],
   imports: [],
@@ -273,7 +279,7 @@ const updateOperation = ({ schema, parents }: Resource, name: string, member: Pa
       : 'What a change takes. Add the fields that may change here, each optional.',
     [...parents, member],
   ),
-  takes: { name: 'input', type: name },
+  takes: [{ name: 'input', type: name }],
   answers: schema,
   contract: [`  input: ${name},`, `  output: ${schema},`],
   imports: [],
@@ -295,7 +301,7 @@ const memberOperation = ({ schema, parents }: Resource, method: string, member: 
           ),
         }
       : {}),
-    takes:
+    takes: [
       parents.length > 0
         ? {
             name: 'input',
@@ -305,6 +311,7 @@ const memberOperation = ({ schema, parents }: Resource, method: string, member: 
             ),
           }
         : { name: member.key, type: parameterType(member) },
+    ],
     answers: answer,
     contract: [...braces('  ', 'input: ', parameters.map(identifier), ','), `  output: ${answer},`],
     imports: parentImports(parents),
@@ -335,26 +342,26 @@ const functionDeclaration = (
   { takes, answers }: Operation,
   schemas: Import[],
 ): Declaration => {
-  const parameters = ['_context: Context', `_${takes.name}: ${takes.type}`];
-  const line = `export const ${name} = (${parameters.join(', ')}): Promise<${answers}> => {`;
+  const parameters = ['_context: Context', ...takes.map((one) => `_${one.name}: ${one.type}`)];
+  const answer = answers ? `: Promise<${answers}>` : '';
+  const line = `export const ${name} = (${parameters.join(', ')})${answer} => {`;
+  const says = answers
+    ? 'Read and write only what is of `auth.organizationId`.'
+    : 'Read the rows of `auth.organizationId`, with `...page`.';
   return {
     name,
     lines: [
-      `/** ${call}. Read and write only what is of \`auth.organizationId\`. */`,
+      `/** ${call}. ${says} */`,
       ...(line.length <= PRINT_WIDTH
         ? [line]
-        : [
-            `export const ${name} = (`,
-            ...parameters.map((one) => `  ${one},`),
-            `): Promise<${answers}> => {`,
-          ]),
+        : [`export const ${name} = (`, ...parameters.map((one) => `  ${one},`), `)${answer} => {`]),
       `  throw new Error('${name} is not written yet.');`,
       '};',
     ],
     imports: [
-      { from: PACKAGE, names: ['Context', ...(answers.startsWith('List<') ? ['List'] : [])], isType: true },
+      { from: PACKAGE, names: ['Context'], isType: true },
       ...schemas,
-      ...(takes.imports ?? []),
+      ...takes.flatMap(({ imports = [] }) => imports),
     ],
   };
 };
@@ -403,15 +410,27 @@ const operationSketch = (
     name,
     call,
     operation,
-    isDivided ? [{ from: './schemas', names: namesIn(`${takes.type} ${answers}`, names), isType: true }] : [],
+    isDivided
+      ? [
+          {
+            from: './schemas',
+            names: namesIn([answers, ...takes.map(({ type }) => type)].join(' '), names),
+            isType: true,
+          },
+        ]
+      : [],
   );
   const library = isDivided
     ? [extendLibrary(root, place.schemas, schemas), extendLibrary(root, place.functions, [work])]
     : [extendLibrary(root, place.schemas, [...schemas, work])];
-  const input = takes.name === 'input' ? 'input' : `input.${takes.name}`;
+  const passed = takes.map(({ name: taken }) => (/^(?:page|input)$/v.test(taken) ? taken : `input.${taken}`));
+  const received = passed.map((one) => one.split('.', 1)[0]);
   return {
     calls: name,
-    lines: [...contract, `  handler: ({ input, ...context }) => ${name}(context, ${input}),`],
+    lines: [
+      ...contract,
+      `  handler: ({ ${received.join(', ')}, ...context }) => ${name}(${['context', ...passed].join(', ')}),`,
+    ],
     imports: [
       ...imports,
       { from: `#lib/${place.schemas}`, names: namesIn(contract.join('\n'), names) },

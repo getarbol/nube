@@ -179,7 +179,7 @@ export default defineHandler({
   mcp: true,
   input: ListQuery(NoteId, { q: t.Optional(t.String({ maxLength: 80, description: 'Text to find.' })) }),
   output: List(Note),
-  handler: ({ input, ...context }) => listNotes(context, input),
+  handler: ({ page, input, ...context }) => listNotes(context, page, input.q),
 });
 ```
 

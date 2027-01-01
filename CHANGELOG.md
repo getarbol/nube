@@ -29,6 +29,35 @@ together at one version. Dates are the dates of the release commits.
 - `FieldIssues` is also a type, and has a description of its own.
 - `@arbol-ai/nube` exports the `Value` of TypeBox beside `t`, so a project needs no `typebox` of its own to write a guide outside a route.
 
+### A list answers its rows
+
+- The handler of a list receives `page`, spreads it in its query and answers the rows. Nube makes the page: `object`, `url`, `hasMore`, the `object` of each row, its dates as text, and the order of
+  a page read backward. See [List](docs/guides/database.md#list).
+
+  ```ts
+  // Before
+  const range = listRange(input);
+  const rows = await db.query.notes.findMany({
+    columns: { id: true, title: true },
+    where: { organizationId, id: range.id },
+    orderBy: { id: range.order },
+    limit: range.limit,
+  });
+  return listPage(rows.map(presentNote), input);
+
+  // Now
+  return db.query.notes.findMany({
+    ...page,
+    columns: { id: true, title: true },
+    where: { ...page.where, organizationId },
+  });
+  ```
+
+- A list whose query leaves out a part of `page` fails at its first rows, and the log says what to write. TypeScript refuses a column that the output does not declare.
+- `ListQuery(NoteId, {}, { order: 'asc' })` lists the oldest first.
+- `listRange`, `listPage` and `sliceList` work as they did, and so does a handler that answers a whole page.
+- Breaking: every `List` says its `url`, as a search does and as Stripe has it, never over MCP. Write `List(Note)` where you had `List(Note, { url: true })`. The type `ListOptions` is gone.
+
 ### One object, one name
 
 - Breaking: the build refuses an object of four fields or more that two places say without a `$id`, and says where, every one at once. The OpenAPI document wrote it whole in each: name it once, and use it in both.

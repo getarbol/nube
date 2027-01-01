@@ -22,6 +22,7 @@ import type {
   SearchConditions,
   SearchQuery,
   TokenPrincipal,
+  TypeId,
 } from '../../src';
 import { defineErrors, defineId, defineScopes, t } from '../../src';
 import type { ScopedMethod } from '../../src/client';
@@ -95,6 +96,7 @@ declare global {
   }
   const t: typeof schemas;
   const NoteId: typeof noteId;
+  type NoteId = TypeId<'note'>;
   const Note: typeof noteSchema;
   const NoteStatus: typeof noteStatus;
   const UserId: typeof userIdKind;

@@ -5,8 +5,8 @@ import { documentIdentifier, personName } from '@arbol-ai/nube/fhir';
 import { PatientId } from './schemas';
 import type { ClinicPatient, CreatePatient, ListPatients } from './schemas';
 
-export const listPatients = async ({ env, auth }: Context, page: ListPatients) =>
-  sliceList(await env.HEALTH_RECORDS.getByName(auth.organizationId).patients(), page);
+export const listPatients = async ({ env, auth }: Context, input: ListPatients) =>
+  sliceList(await env.HEALTH_RECORDS.getByName(auth.organizationId).patients(), input);
 
 export const getPatient = async (
   { env, auth, errors }: Context<'PATIENT_NOT_FOUND'>,

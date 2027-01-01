@@ -34,6 +34,7 @@ import type { HttpMethod } from '../core/http/names';
 import { requiredScope } from '../core/identity/auth';
 import { isKebabCase, ProjectError, refuse, refuseMistake } from '../core/internal/checks';
 import { inSpan } from '../core/observability/telemetry';
+import { openPage } from '../core/schemas/page';
 
 /** What the generated `#nube/routes/<folder>` modules build their `defineHandler` with. */
 export { routeDeclarations } from '../core/application/handler';
@@ -199,14 +200,18 @@ const routeBody = (body: BinaryBody): RouteBody => ({
  */
 const createOperation = (
   catalog: ErrorCatalog,
-  handler: (args: never) => unknown,
+  declaration: { input: TSchema; output: TSchema; handler: (args: never) => unknown },
   middleware: readonly FolderMiddleware[] = [],
 ) => {
   const errors = buildErrors(catalog);
-  const runFrom = async (index: number, current: object): Promise<unknown> => {
+  const runFrom = async (
+    index: number,
+    current: object,
+    close: (answer: unknown) => unknown,
+  ): Promise<unknown> => {
     const step = middleware[index];
     if (!step) {
-      return await inSpan('handler', () => callProject(() => handler(current as never)));
+      return close(await inSpan('handler', () => callProject(() => declaration.handler(current as never))));
     }
     let pending: Promise<unknown> | undefined;
     let settled = false;
@@ -221,7 +226,7 @@ const createOperation = (
         taken.length,
         `A middleware gave next ${taken.join(', ')}, which the context already has. Name what it adds something else.`,
       );
-      pending = runFrom(index + 1, { ...current, ...fields });
+      pending = runFrom(index + 1, { ...current, ...fields }, close);
       const downstream = await pending;
       const answer = { fields, value: downstream };
       continuation = answer;
@@ -247,8 +252,15 @@ const createOperation = (
     return continuation.value;
   };
   return async (context: { body?: BinaryBody }, input: unknown) => {
-    const args = { ...context, input, errors, ...(context.body ? { body: routeBody(context.body) } : {}) };
-    const answer = await runFrom(0, args);
+    const open = openPage(declaration, input);
+    const args = {
+      ...context,
+      input,
+      errors,
+      ...(open ? { page: open.page } : {}),
+      ...(context.body ? { body: routeBody(context.body) } : {}),
+    };
+    const answer = await runFrom(0, args, open?.close ?? ((given) => given));
     if (answer instanceof OperationError) {
       return err(answer.failure);
     }
@@ -396,12 +408,7 @@ export const bindRoute = <
     definition as unknown as OperationDefinition<I, O, Bound> & KnownOperationFields<Bound>,
     // Its handler takes the context this base prepares (the declaration's type requires it) and answers a
     // value the execution path checks against the output schema.
-    createOperation(base.definition.errors, declaration.handler, middleware) as OperationHandler<
-      C,
-      I,
-      O,
-      Bound
-    >,
+    createOperation(base.definition.errors, declaration, middleware) as OperationHandler<C, I, O, Bound>,
   );
   return bound;
 };
@@ -459,7 +466,7 @@ export const bindTool = <E, C, I extends TSchema, O extends TSchema, X, const F 
     operation as ToolName<F>,
     // As for a route: the declaration's checked fields and the derived ones.
     definition as unknown as OperationDefinition<I, O, Bound> & KnownOperationFields<Bound>,
-    createOperation(base.definition.errors, declaration.handler) as OperationHandler<C, I, O, Bound>,
+    createOperation(base.definition.errors, declaration) as OperationHandler<C, I, O, Bound>,
   );
   return bound;
 };

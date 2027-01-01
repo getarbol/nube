@@ -116,11 +116,14 @@ export const datesAsText = (held: unknown): unknown => {
   if (isTemporal(held)) {
     return held.toJSON();
   }
+  if (held instanceof Date) {
+    return Temporal.Instant.fromEpochMilliseconds(held.getTime()).toJSON();
+  }
   return isRecord(held)
     ? Object.fromEntries(Object.entries(held).map(([name, child]) => [name, datesAsText(child)]))
     : held;
 };
-/** A value of the project's code as JSON carries it: each `Temporal` date as its text. */
+/** A value of the project's code as JSON carries it: each date as its text. */
 export const inJson = (schema: TSchema, value: unknown): unknown =>
   hasCodec(schema) ? datesAsText(value) : value;
 /** The same of an answer, with each part that a guide writes as the guide asks for it, and what it lacks. */

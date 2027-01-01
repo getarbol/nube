@@ -210,12 +210,12 @@ There is no offset, page number, opaque cursor or total. What needs them, or com
 | `startingAfter` | An item id: the page starts after it. Send a page's last id for the next one  |
 | `endingBefore`  | An item id: the page ends before it. Send a page's first id for the previous |
 
-The answer is `{ object: 'list', data, hasMore }`. Ids from `defineId` sort by the time they were
+The answer is `{ object: 'list', url, data, hasMore }`, where `url` is the path that was read. Ids from `defineId` sort by the time they were
 made, so ordering by id is ordering by time, and `id < startingAfter` still finds the next page
 after that item was deleted. A malformed id is `INVALID_INPUT` from its schema: there is no
 cursor failure to declare. Filters are flat query fields beside these three (`status`, `q`).
 
-The route is one line; the query lives in a named function beside the table.
+The handler answers the rows, and Nube makes the page. The route is one line; the query lives in a named function of the resource.
 
 ```ts
 // routes/v1/notes/index.get.ts → GET /api/v1/notes
@@ -231,28 +231,36 @@ export default defineHandler({
   mcp: true,
   input: ListNotes, // ListQuery(NoteId)
   output: List(Note), // NoteList, named after Note
-  handler: ({ input, ...context }) => listNotes(context, input),
+  handler: ({ page, ...context }) => listNotes(context, page),
 });
 ```
 
-`listNotes` in `lib/notes/notes.ts` reads one page with `listRange` and `listPage`, as the
-[database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listpage) shows in full:
+```ts
+// lib/notes/notes.ts
+export const listNotes = ({ auth, db }: Context, page: Page<NoteId>) =>
+  db.query.notes.findMany({
+    ...page,
+    columns: { id: true, title: true, createdAt: true },
+    where: { ...page.where, organizationId: auth.organizationId },
+  });
+```
 
-- `listRange(query)` answers the id bounds (`{ lt }`, `{ gt }`, both or none), the order, and
-  `limit + 1` rows to read. `listPage(rows, query)` keeps `limit` of them, turns a page read backward
-  back into the list's order and sets `hasMore`. The bounds fit Drizzle's and Prisma's where
-  objects as they are; in SQL they are `id < $1`, `id > $2` and `ORDER BY id DESC LIMIT $3`.
+The [database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list) has the schemas too:
+
+- `...page` has the order and `limit + 1` rows to read, and `...page.where` the id bounds. A list whose query leaves one out fails at its first rows, and the log says
+  what to write. Nube writes `object`, `url` and `hasMore`, the `object` of each row and its dates, and puts a page read backward in order.
+- `columns` says what goes out: one that the output does not have does not compile.
 - Index the tenant and the id together: `index().on(table.organizationId, table.id)`.
 - A list held whole in memory, such as a provider's complete answer, is `sliceList(items, input)`, which orders it by
   id, newest first, and cuts the page. [Workers KV](https://github.com/getarbol/nube/blob/main/docs/guides/bindings.md#keep-a-small-list-in-kv)
   pages its keys this way.
-- `listRange(query, { order: 'asc' })` lists oldest first, for a thread or a timeline.
-- Filters are the second argument: `input: ListQuery(NoteId, { status: t.Optional(NoteStatus) })`.
+- `ListQuery(NoteId, {}, { order: 'asc' })` lists oldest first, for a thread or a timeline.
+- Filters are the second argument: `input: ListQuery(NoteId, { status: t.Optional(NoteStatus) })`, and the handler takes them from `input`.
   A filter named `limit`, `startingAfter` or `endingBefore` throws.
 - `ListQuery` takes the id kind, so `startingAfter` and `endingBefore` accept only `note_…` ids, and
   `List(Note)` takes its name, `NoteList`, from the item's `$id`.
 - The generated client's `infiniteQueryOptions` asks each next page with the last item's id, and its `allQueryOptions` reads a short list whole.
-- `List(Note, { url: true })` also answers the path it was read at, which Nube fills. Behind a gateway that serves it elsewhere, the gateway rewrites it.
+- Behind a gateway that serves a list elsewhere, the gateway rewrites its `url`. An agent gets none over MCP.
 
 ## Searches
 

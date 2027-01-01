@@ -83,7 +83,7 @@ const routes = {
       createdAt: t.Optional(Bounds(Moment)),
       expand: Expand({ 'data.author': AUTHORS_READ }),
     }),
-    output: List(Note, { url: true }),
+    output: List(Note),
     handler: ({ input }) => {
       const range = instantBounds(input.createdAt, 'America/Bogota');
       const found = notes.filter(({ createdAt }) => isInBounds(createdAt, range));
@@ -286,14 +286,9 @@ describe('the url of a page', () => {
     });
   });
 
-  it('is only of a list that asks for it', () => {
-    expect(Object.keys((List(Note) as unknown as { properties: object }).properties)).toEqual([
-      'object',
-      'data',
-      'hasMore',
-    ]);
-    expectTypeOf<Static<ReturnType<typeof List<typeof Note>>>>().not.toHaveProperty('url');
-    expectTypeOf<Static<typeof routes.list.output>>().toHaveProperty('url');
+  it('is in the schema of every list, which no handler writes', () => {
+    expect(Object.keys(List(Note).properties)).toEqual(['object', 'url', 'data', 'hasMore']);
+    expectTypeOf<Static<typeof routes.list.output>['url']>().toEqualTypeOf<string | undefined>();
   });
 });
 

@@ -30,19 +30,12 @@ export const ListProjectTaskLists = ListQuery(TaskListId, {
 });
 export type ListProjectTaskLists = Static<typeof ListProjectTaskLists>;
 
-import type { Context, List } from '@arbol-ai/nube';
+import type { Context, Page } from '@arbol-ai/nube';
 
-import type {
-  CreateTaskList,
-  DeletedTaskList,
-  ListProjectTaskLists,
-  ListTaskLists,
-  TaskList,
-  TaskListId,
-} from './schemas';
+import type { CreateTaskList, DeletedTaskList, ListProjectTaskLists, TaskList, TaskListId } from './schemas';
 
-/** GET /api/v1/task-lists. Read and write only what is of \`auth.organizationId\`. */
-export const listTaskLists = (_context: Context, _input: ListTaskLists): Promise<List<TaskList>> => {
+/** GET /api/v1/task-lists. Read the rows of \`auth.organizationId\`, with \`...page\`. */
+export const listTaskLists = (_context: Context, _page: Page<TaskListId>) => {
   throw new Error('listTaskLists is not written yet.');
 };
 
@@ -66,11 +59,12 @@ export const archiveTaskList = (_context: Context, _listId: TaskListId): Promise
   throw new Error('archiveTaskList is not written yet.');
 };
 
-/** GET /api/v1/projects/{projectId}/task-lists. Read and write only what is of \`auth.organizationId\`. */
+/** GET /api/v1/projects/{projectId}/task-lists. Read the rows of \`auth.organizationId\`, with \`...page\`. */
 export const listProjectTaskLists = (
   _context: Context,
+  _page: Page<TaskListId>,
   _input: ListProjectTaskLists,
-): Promise<List<TaskList>> => {
+) => {
   throw new Error('listProjectTaskLists is not written yet.');
 };
 
@@ -84,7 +78,7 @@ export default defineHandler({
   description: 'Write one sentence that tells callers what GET /api/v1/task-lists does.',
   input: ListTaskLists,
   output: List(TaskList),
-  handler: ({ input, ...context }) => listTaskLists(context, input),
+  handler: ({ page, ...context }) => listTaskLists(context, page),
 });
 
 import { defineHandler } from '@arbol-ai/nube';
@@ -150,7 +144,7 @@ export default defineHandler({
   description: 'Write one sentence that tells callers what GET /api/v1/projects/{projectId}/task-lists does.',
   input: ListProjectTaskLists,
   output: List(TaskList),
-  handler: ({ input, ...context }) => listProjectTaskLists(context, input),
+  handler: ({ page, input, ...context }) => listProjectTaskLists(context, page, input),
 });
 "
 `;

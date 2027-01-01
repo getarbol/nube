@@ -35,19 +35,25 @@ const ambient = new Set([
     ),
   ].map(([, name]) => name),
 ]);
-/** The names the package exports with a keyword, each with the file that declares it. */
-const exportsBy = (keyword: string, isType: boolean) =>
-  sources.flatMap(({ file, code }) =>
+/** The names some files export with a keyword, each with the file that declares it. */
+const exportsBy = (files: typeof sources, keyword: string, isType: boolean) =>
+  files.flatMap(({ file, code }) =>
     [...code.matchAll(new RegExp(`^export (?:${keyword}) (\\w+)`, 'gmv'))].map(([, name = '']) => {
       const module = file.replaceAll(/^packages\/nube\/|\.tsx?$/gv, '');
       return [name, { module, isType }] as const;
     }),
   );
-/** The file that declares each name the package exports. A schema and its type share one: the schema is both. */
-const declared = new Map([...exportsBy('type|interface', true), ...exportsBy('const|function', false)]);
+/** The file that declares each name these export. A schema and its type share one: the schema is both. */
+const declarationsIn = (files: typeof sources) =>
+  new Map([...exportsBy(files, 'type|interface', true), ...exportsBy(files, 'const|function', false)]);
+const declared = declarationsIn(sources);
 
-/** An example as a module: it imports what it takes from the package, as the reader's own file does. */
-const toModule = (example: string): string => {
+/**
+ * An example as a module: it imports what it takes from the package, as the reader's own file does. Of two
+ * with one name, it is the one of the file it documents.
+ */
+const toModule = (example: string, file: string): string => {
+  const nearby = declarationsIn(sources.filter((source) => source.file === file));
   const text = example.replaceAll(/^```\w*$/gmv, '').trim();
   const own = new Set([...text.matchAll(/\b(?:const|function) (\w+)/gv)].map(([, name]) => name));
   const imported = new Set(
@@ -56,7 +62,7 @@ const toModule = (example: string): string => {
       ?.filter((name) => declared.has(name) && !ambient.has(name) && !own.has(name)),
   );
   const imports = [...imported].map((name) => {
-    const { module, isType } = declared.get(name) ?? {};
+    const { module, isType } = nearby.get(name) ?? declared.get(name) ?? {};
     return `import ${isType ? 'type ' : ''}{ ${name} } from '../../../${module}';`;
   });
   return `${[...imports, text].join('\n')}\nexport {};\n`;
@@ -89,5 +95,5 @@ const examples = comments.flatMap(({ file, text }) =>
   [...text.matchAll(EXAMPLE)].map(([, example = '']) => ({ file, example })),
 );
 for (const [index, { file, example }] of examples.entries()) {
-  writeFileSync(`${FOLDER}/${basename(file).split('.')[0]}-${index + 1}.ts`, toModule(example));
+  writeFileSync(`${FOLDER}/${basename(file).split('.')[0]}-${index + 1}.ts`, toModule(example, file));
 }

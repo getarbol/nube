@@ -14,7 +14,7 @@ export const ClinicPatient = t.Object(
   { $id: 'ClinicPatient', description: 'A patient of the clinic.' },
 );
 export type ClinicPatient = Static<typeof ClinicPatient>;
-export const ClinicPatients = List(ClinicPatient, { url: true });
+export const ClinicPatients = List(ClinicPatient);
 
 const Name = t.String({ minLength: 1, maxLength: 60 });
 

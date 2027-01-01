@@ -9,10 +9,10 @@ request ID is in `X-Request-Id`.
 ## HTTP success
 
 The response is the declared resource. A list is
-`{ "object": "list", "data": [...], "hasMore": true }`, paged with the `limit`, `startingAfter`
+`{ "object": "list", "url": "/api/v1/notes", "data": [...], "hasMore": true }`, paged with the `limit`, `startingAfter`
 and `endingBefore` query fields. A search is `{ "object": "search_result", "url": "/api/v1/notes/search", "data": [...], "hasMore": true, "nextPage": "pag_…" }`, asked with
-[`query`](../guides/database.md#search-with-searchrange-and-searchpage), `limit` and `page`, which takes the `nextPage` of the page before; `totalCount` is there when it was asked for. A search, and a list declared with
-`List(Note, { url: true })`, say in `url` the path that answered them, without its query and never over MCP. A gateway that serves them under another path has to write its
+[`query`](../guides/database.md#search-with-searchrange-and-searchpage), `limit` and `page`, which takes the `nextPage` of the page before; `totalCount` is there when it was asked for. Both say
+in `url` the path that answered them, without its query and never over MCP. A gateway that serves them under another path has to write its
 own there. `expand[]=author` answers [the author in place of its id](../guides/schemas-and-validation.md#related-objects). A download has the declared media type. A caller that sends `Accept: text/event-stream` to an
 operation that declares `events` reads [each one as it is sent](operations.md#send-events-while-it-works), and the resource as the
 last. An operation that declares `task` answers

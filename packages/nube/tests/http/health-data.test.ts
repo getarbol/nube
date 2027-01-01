@@ -147,7 +147,10 @@ const fetchAnswer = async (path: string, diagnosis?: unknown): Promise<[number, 
 
 it('answers a resource and a list of them, each saying what it is', async () => {
   expect(await fetchAnswer(`patients/${PatientId.fromUuid(id)}`)).toStrictEqual([200, ana]);
-  expect(await fetchAnswer('patients')).toStrictEqual([200, { object: 'list', data: [ana], hasMore: false }]);
+  expect(await fetchAnswer('patients')).toStrictEqual([
+    200,
+    { object: 'list', url: '/v1/patients', data: [ana], hasMore: false },
+  ]);
 });
 
 it('takes a diagnosis and points at the code that is written wrong', async () => {
@@ -168,7 +171,7 @@ it('answers what a payer said: one object of one person, and a list of what it a
   ]);
   expect(await fetchAnswer(`authorizations?${person}`)).toStrictEqual([
     200,
-    { object: 'list', data: [sent(authorization)], hasMore: false },
+    { object: 'list', url: '/v1/authorizations', data: [sent(authorization)], hasMore: false },
   ]);
   expect(await fetchAnswer('authorizations?documentType=XX&documentNumber=1')).toMatchObject([400, {}]);
 });

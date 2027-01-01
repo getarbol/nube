@@ -17,6 +17,8 @@ import type { OnlyKnownFields } from '../internal/checks';
 import { toContractSchema } from '../schemas/contract';
 import type { ContractSchema, SchemaOrFields } from '../schemas/contract';
 import type { StaticDecode, StaticEncode } from '../schemas/json-schema';
+import type { Page } from '../schemas/page';
+import type { ListQuery, TList } from '../schemas/pagination';
 import type { ApplicationBuilder } from './builder';
 import type { Exposure, Invocation, OperationShape } from './manifest';
 
@@ -148,16 +150,37 @@ type DeclaredEvents<X> = X extends { events: infer Event }
       readonly events?: EventSink<StaticDecode<ContractSchema<Event>>>;
     }
   : unknown;
+/** Whether an input has the fields of a `ListQuery`, which asks for pages. */
+type AsksPages<I extends TSchema> = [
+  keyof Pick<ListQuery, 'limit' | 'startingAfter' | 'endingBefore'>,
+] extends [keyof StaticDecode<I>]
+  ? true
+  : false;
+/** The page that a `ListQuery` asks for. */
+type AskedPage<I extends TSchema> =
+  StaticDecode<I> extends { startingAfter?: infer Id }
+    ? {
+        /**
+         * Which rows to read, for the query: `findMany({ ...page, where: { ...page.where, organizationId }
+         * })`.
+         */
+        readonly page: Page<Extract<Id, string>>;
+      }
+    : never;
 /**
  * What a handler receives: the prepared context, its decoded input, `errors` and what its contract declares,
- * a byte body or events.
+ * a page, a byte body or events.
  */
-export type HandlerArguments<C, I extends TSchema, X> = Omit<C, 'input' | 'body' | CallEvents<C>> & {
+export type HandlerArguments<C, I extends TSchema, X> = Omit<
+  C,
+  'input' | 'body' | CallEvents<C> | (AsksPages<I> extends true ? 'page' : never)
+> & {
   /** The input, decoded against its schema. */
   readonly input: StaticDecode<I>;
   /** The errors it may answer, by code: `throw errors.TASK_NOT_FOUND()`. */
   readonly errors: OperationErrors<ListedErrors<X>>;
-} & (X extends { http: { body: 'bytes' } } ? { readonly body: RouteBody } : unknown) &
+} & (AsksPages<I> extends true ? AskedPage<I> : unknown) &
+  (X extends { http: { body: 'bytes' } } ? { readonly body: RouteBody } : unknown) &
   DeclaredEvents<X>;
 /**
  * An output with its dates in `Temporal` or, whole, as JSON has it: what a store or a Durable Object holds
@@ -165,8 +188,36 @@ export type HandlerArguments<C, I extends TSchema, X> = Omit<C, 'input' | 'body'
  */
 type Answered<O extends TSchema> =
   StaticEncode<O> extends StaticDecode<O> ? StaticDecode<O> : StaticDecode<O> | StaticEncode<O>;
-/** What a handler answers: its output, at once or as a promise. */
-export type HandlerAnswer<O extends TSchema> = Answered<O> | Promise<Answered<O>>;
+/** The name that an `object` field always has, which no table stores. */
+type FixedName<T> = T extends { object: infer Name extends string }
+  ? string extends Name
+    ? never
+    : 'object'
+  : never;
+/** What a row of a database holds of a value: an instant as a `Date`, a day as text and no `object`. */
+type Stored<T> = T extends Temporal.Instant
+  ? T | Date
+  : T extends Temporal.PlainDate
+    ? T | string
+    : T extends readonly (infer Item)[]
+      ? readonly Stored<Item>[]
+      : T extends object
+        ? { [K in keyof T as Exclude<K, FixedName<T>>]: Stored<T[K]> } & {
+            [K in keyof T as Extract<K, FixedName<T>>]?: T[K];
+          }
+        : T;
+/** The rows that a list may answer in place of its page, when it takes a `ListQuery`. */
+type Rows<I extends TSchema, O> =
+  AsksPages<I> extends true
+    ? O extends TList<infer Item>
+      ? readonly (Answered<Item> | Stored<StaticDecode<Item>>)[]
+      : never
+    : never;
+/** What a handler answers: its output or the rows of its page, at once or as a promise. */
+export type HandlerAnswer<I extends TSchema, O extends TSchema> =
+  | Answered<O>
+  | Rows<I, O>
+  | Promise<Answered<O> | Rows<I, O>>;
 /** The empty strict object a route answers when it declares no output. */
 type NoOutput = TObject<Record<never, never>>;
 /** The output schema a declaration stands for: the one it declares, or the empty object. */
@@ -181,8 +232,10 @@ interface KeptLiterals {
 /** What a handler that declares no output returns: nothing, or the empty object. A field reads what to do. */
 // A route without output returns nothing.
 type Nothing = Readonly<Record<string, 'declare this field in output'>> | KeptLiterals | void;
-/** What a handler returns: its declared output or, when it declares none, nothing at all. */
-type OutputValue<O> = [O] extends [never] ? Nothing : Answered<ContractSchema<O>>;
+/** What a handler returns: its declared output, the rows of a list or, when it declares no output, nothing. */
+type OutputValue<I, O> = [O] extends [never]
+  ? Nothing
+  : Answered<ContractSchema<O>> | Rows<ContractSchema<I>, ContractSchema<O>>;
 
 /** The HTTP options a route may set: its path and method come from its filename. */
 export type HandlerHttp = Omit<NonNullable<Exposure['http']>, 'method' | 'path'>;
@@ -303,7 +356,7 @@ export interface HandlerDeclaration<
   /** The output schema. */
   readonly output: O;
   /** Answers one call. */
-  readonly handler: (args: HandlerArguments<C, I, X>) => HandlerAnswer<O>;
+  readonly handler: (args: HandlerArguments<C, I, X>) => HandlerAnswer<I, O>;
 }
 
 /**
@@ -328,7 +381,7 @@ interface TypedContract<I, O, F, Handler> {
     readonly id: AnyKey<Static<ContractSchema<I>>>;
   };
   /** Answers one call: its output, or a thrown `errors.CODE()`. */
-  handler: Handler & OnlyDeclaredFields<Handler, O>;
+  handler: Handler & OnlyDeclaredFields<Handler, I, O>;
 }
 /** What `defineHandler` takes: the route's contract and its handler. */
 interface RouteContract<I, O, F, H, M, E, N, V, Handler>
@@ -434,7 +487,9 @@ const CONTRACT_FIELDS = {
  * where it is written.
  */
 type RouteHandler<C, I, O, X> = [O] extends [infer Output]
-  ? (args: HandlerArguments<C, ContractSchema<I>, X>) => OutputValue<Output> | Promise<OutputValue<Output>>
+  ? (
+      args: HandlerArguments<C, ContractSchema<I>, X>,
+    ) => OutputValue<I, Output> | Promise<OutputValue<I, Output>>
   : never;
 /** Every key of a type, or of each member of a union. */
 type AnyKey<T> = T extends unknown ? keyof T : never;
@@ -481,10 +536,10 @@ type UndeclaredBelow<Answer, Declared, Below extends readonly unknown[]> = [obje
   ? never
   : UndeclaredFields<Answer, Declared, Below>;
 /** Refuses a handler that answers a field its output does not declare, which would answer `INTERNAL_ERROR`. */
-type OnlyDeclaredFields<H, O> = [O] extends [never]
+type OnlyDeclaredFields<H, I, O> = [O] extends [never]
   ? unknown
   : H extends (args: never) => infer Answer
-    ? NamedFields<UndeclaredFields<Awaited<Answer>, OutputValue<O>>>
+    ? NamedFields<UndeclaredFields<Awaited<Answer>, OutputValue<I, O>>>
     : unknown;
 /**
  * The type no handler has, which names the fields; none for `any`, whose own mistake TypeScript reports where

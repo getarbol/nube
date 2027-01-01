@@ -88,7 +88,6 @@ export { List, ListQuery, ListLimit, listPage, listRange, sliceList } from './co
 export type {
   ListIdSchema,
   ListLimitOptions,
-  ListOptions,
   ListOrder,
   ListQueryFields,
   ListRange,
@@ -96,6 +95,7 @@ export type {
   TList,
   TListQuery,
 } from './core/schemas/pagination';
+export type { Page } from './core/schemas/page';
 export { DocumentNumber, DocumentType, PayerDocument } from './core/schemas/documents';
 export {
   AffiliateType,

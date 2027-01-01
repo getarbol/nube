@@ -150,7 +150,20 @@ pools the upstream connections across requests. A queue consumer or cron can cre
 
 Each query has [a span in the trace](observability.md#queries), with its time and how many rows came, and never its values.
 
-## List with `listRange` and `listPage`
+## List
+
+The handler answers the rows of its query, and Nube makes the page:
+
+```ts
+handler: ({ page, auth, db }) =>
+  db.query.notes.findMany({
+    ...page,
+    columns: { id: true, title: true, createdAt: true },
+    where: { ...page.where, organizationId: auth.organizationId },
+  }),
+```
+
+`page` is there when the input is a `ListQuery`. In a project, the schemas and the query go in the folder of the resource:
 
 ```ts
 // lib/notes/schemas.ts
@@ -192,36 +205,17 @@ export type ListNotes = Static<typeof ListNotes>;
 
 ```ts
 // lib/notes/notes.ts
-import { listPage, listRange } from '@arbol-ai/nube';
-import type { Context, List } from '@arbol-ai/nube';
+import type { Context, Page } from '@arbol-ai/nube';
 
-import { notes } from '#database/schema';
-
-import { NoteId } from './schemas';
-import type { CreateNote, ListNotes, Note } from './schemas';
-
-/** The note a row stores. */
-export const presentNote = (row: Pick<typeof notes.$inferSelect, 'id' | 'title' | 'createdAt'>): Note => {
-  const note: Note = {
-    id: row.id,
-    object: 'note',
-    title: row.title,
-    createdAt: row.createdAt.toTemporalInstant(),
-  };
-  return note;
-};
+import type { NoteId } from './schemas';
 
 /** One page of the organization's notes, newest first. */
-export const listNotes = async ({ auth, db }: Context, query: ListNotes): Promise<List<Note>> => {
-  const range = listRange(query);
-  const rows = await db.query.notes.findMany({
+export const listNotes = ({ auth, db }: Context, page: Page<NoteId>) =>
+  db.query.notes.findMany({
+    ...page,
     columns: { id: true, title: true, createdAt: true },
-    where: { organizationId: auth.organizationId, id: range.id },
-    orderBy: { id: range.order },
-    limit: range.limit,
+    where: { ...page.where, organizationId: auth.organizationId },
   });
-  return listPage(rows.map(presentNote), query);
-};
 ```
 
 ```ts
@@ -239,21 +233,82 @@ export default defineHandler({
   mcp: true,
   input: ListNotes,
   output: List(Note),
-  handler: ({ input, ...context }) => listNotes(context, input),
+  handler: ({ page, ...context }) => listNotes(context, page),
 });
 ```
 
 `Context` has what `context.ts` prepares, so `db` reaches the function with the caller's organization and the errors.
 
+`GET /api/v1/notes?limit=2` answers:
+
+```json
+{
+  "object": "list",
+  "url": "/api/v1/notes",
+  "data": [
+    {
+      "id": "note_01jfw8c3zqe5s9t0hbg2mz8x4k",
+      "object": "note",
+      "title": "Milk",
+      "createdAt": "2026-01-02T15:00:00Z"
+    },
+    {
+      "id": "note_01jfw8c3zqe5s9t0hbg2mz8x4j",
+      "object": "note",
+      "title": "Bread",
+      "createdAt": "2026-01-01T15:00:00Z"
+    }
+  ],
+  "hasMore": true
+}
+```
+
+| You write       | What it does                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| `...page`       | `orderBy` by id, and `limit`: one row more than the caller asked for, which says whether there are more |
+| `...page.where` | The ids after `startingAfter` or before `endingBefore`, beside your own filters                         |
+| `columns`       | What goes out. One that the output does not have does not compile                                       |
+
+Nube writes the rest: `object` and `url`, `hasMore`, the `object` of each row and its dates as text. It puts a page read backward in order. A list whose query
+leaves out a part of `page` fails at its first rows, and the log says what to write.
+
+- **Another table** is `with`: `with: { author: { columns: { id: true, name: true } } }`, with the relation in `defineRelations`.
+- **A filter** is the second argument of `ListQuery`, and the handler takes `input` too: `where: { ...page.where, organizationId, ...(input.status && { status: input.status }) }`.
+  One by time or by amount is a [range](schemas-and-validation.md#ranges): `createdAt: t.Optional(Bounds(Moment))`.
+- **The oldest first**, for a thread or a timeline, is `ListQuery(NoteId, {}, { order: 'asc' })`.
+- **A row that is not what you answer** goes through a function: `const rows = await …` and `return rows.map(presentNote)`.
+- **A list held in memory** is `sliceList(items, input)`.
+- **Without Drizzle**, `page` has the same three parts: `page.where.id` is `{ lt }`, `{ gt }`, both or none, `page.orderBy.id` is `'asc'` or `'desc'`, and `page.limit` is a number.
+- **Outside of a route**, `listRange(query)` answers those parts, and `listPage(rows, query)` the page.
+
+### One note
+
+A row read by itself is no note yet: it has no `object`, and its time is a `Date`. Answer it through a function, and never as it is:
+
+```ts
+// lib/notes/notes.ts
+import type { notes } from '#database/schema';
+
+import type { Note } from './schemas';
+
+/** The note a row stores. */
+export const presentNote = (row: Pick<typeof notes.$inferSelect, 'id' | 'title' | 'createdAt'>): Note => {
+  const note: Note = {
+    id: row.id,
+    object: 'note',
+    title: row.title,
+    createdAt: row.createdAt.toTemporalInstant(),
+  };
+  return note;
+};
+```
+
 `drizzle-orm/typebox`, Drizzle's own TypeBox integration, derives a column's schema from the table:
 `title` gets `maxLength: 200` from its `varchar`. Refine what the table cannot say: a description on every
 public field, `minLength`, the id's TypeID pattern (`NoteId.schema`), and `Timestamp` for a
-timestamp, which Drizzle reads as a `Date`: `toTemporalInstant()` turns it into the [`Temporal`](schemas-and-validation.md#dates) you answer. Answer a row through a function such
-as `presentNote`, never as it is, and read a JSON column there with `readSchema(NoteSettings, row.settings)`: its `$type` says
+timestamp, which is [`Temporal`](schemas-and-validation.md#dates) in code. Read a JSON column with `readSchema(NoteSettings, row.settings)`: its `$type` says
 what you meant to keep, and a field left by an older version would fail the answer. See
 [Schemas and validation](schemas-and-validation.md#read-what-you-did-not-write).
-
-A filter by time or by amount is a [range](schemas-and-validation.md#ranges): `createdAt: t.Optional(Bounds(Moment))`.
 
 ## Search with `searchRange` and `searchPage`
 

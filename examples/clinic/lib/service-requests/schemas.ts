@@ -17,7 +17,7 @@ export const LabRequest = t.Object(
   { $id: 'LabRequest', description: 'A test asked of a laboratory.' },
 );
 export type LabRequest = Static<typeof LabRequest>;
-export const LabRequests = List(LabRequest, { url: true });
+export const LabRequests = List(LabRequest);
 export const FoundLabRequests = SearchResult(LabRequest);
 
 export const CreateLabRequest = t.Object({

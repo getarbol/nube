@@ -107,8 +107,7 @@ export const notes = pgTable('notes', {
 });
 ```
 
-A row's `id` is then a `note_…` id, which `listRange(query)` bounds as it is when the query is a
-`ListQuery<TypeId<'note'>>`. The [database guide](database.md) shows the list.
+A row's `id` is then a `note_…` id, which a [list](database.md#list) bounds as it is.
 
 In a `uuid` column, which takes 16 bytes, convert at the edge of the database:
 `NoteId.toUuid(id)` before you write or filter, and `NoteId.fromUuid(row.id)` when you read.
