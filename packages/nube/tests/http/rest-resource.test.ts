@@ -16,7 +16,7 @@ import {
   fromClaims,
   nube,
   ok,
-  principalOf,
+  readPrincipal,
   standardErrors,
   t,
 } from '../../src';
@@ -178,7 +178,7 @@ it("says in the log why the project's own check refuses, and never in the answer
 
 /** Reads what a caller presented from a claim of its own, as a verifier does that knows its issuer. */
 const presenting = (claims: Claims): TokenPrincipal | null => {
-  const caller = principalOf(claims);
+  const caller = readPrincipal(claims);
   return caller && claims.came_by ? { ...caller, credential: claims.came_by as Credential } : caller;
 };
 
@@ -230,7 +230,7 @@ it('runs an operation from another transport for the credential it takes alone',
   };
   const app = application({ issuer: ISSUER, principal: presenting }, null, ['session']);
   const dispatch = createHttpHandler(app, { transports: [batch] });
-  const outcomeOf = async (claims: Claims) => {
+  const readOutcome = async (claims: Claims) => {
     const token = await accessToken({ aud: `${ORIGIN}/mcp`, ...claims });
     const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
     const response = await dispatch(
@@ -239,8 +239,11 @@ it('runs an operation from another transport for the credential it takes alone',
     );
     return await response.json();
   };
-  expect(await outcomeOf({ came_by: 'session' })).toMatchObject({ ok: true, value: { actor: 'user_1' } });
-  expect(await outcomeOf({ came_by: 'consent' })).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+  expect(await readOutcome({ came_by: 'session' })).toMatchObject({ ok: true, value: { actor: 'user_1' } });
+  expect(await readOutcome({ came_by: 'consent' })).toMatchObject({
+    ok: false,
+    error: { code: 'FORBIDDEN' },
+  });
   expect(offered).toEqual([['listRecords'], []]);
   expect(reasons).toEqual(['credential']);
 });
@@ -274,15 +277,15 @@ it('tells a handler what its caller presented, when who verified it can', async 
 it('refuses a caller that names no client by any credential, since it has no authority to say it in', async () => {
   const reasons = loggedReasons();
   const unnamed = (claims: Claims): TokenPrincipal | null => {
-    const { clientId: _, ...caller } = principalOf(claims) ?? {};
+    const { clientId: _, ...caller } = readPrincipal(claims) ?? {};
     return { ...caller, credential: 'session' } as TokenPrincipal;
   };
-  const statusOf = async (credentials?: readonly Credential[]) => {
+  const readStatus = async (credentials?: readonly Credential[]) => {
     const app = application({ issuer: ISSUER, principal: unnamed }, null, credentials);
     return (await call(await accessToken(), createHttpHandler(app, { basePath: '/api' }))).status;
   };
-  expect(await statusOf()).toBe(200);
-  expect(await statusOf(['session'])).toBe(403);
+  expect(await readStatus()).toBe(200);
+  expect(await readStatus(['session'])).toBe(403);
   expect(reasons).toEqual(['credential']);
 });
 
@@ -767,13 +770,13 @@ it('knows a bound machine for one, whatever the project maps', async () => {
     scopes: [RECORDS_READ],
     credential: 'session',
   });
-  const statusOf = async (credentials: readonly Credential[]) => {
+  const readStatus = async (credentials: readonly Credential[]) => {
     const app = application({ issuer: ISSUER, machine, principal }, ['user', 'service'], credentials);
     return (await call(await accessToken(machineClaims), createHttpHandler(app, { basePath: '/api' })))
       .status;
   };
-  expect(await statusOf(['machine'])).toBe(200);
-  expect(await statusOf(['session'])).toBe(403);
+  expect(await readStatus(['machine'])).toBe(200);
+  expect(await readStatus(['session'])).toBe(403);
 });
 
 it('checks the machine binding before calling project code and caps the mapped grant', async () => {

@@ -75,7 +75,7 @@ interface Manifest {
 }
 
 /** A directory's package.json, or undefined. */
-const manifestOf = (directory: string): Manifest | undefined => {
+const readManifest = (directory: string): Manifest | undefined => {
   const file = join(directory, 'package.json');
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf-8')) as Manifest) : undefined;
 };
@@ -85,7 +85,7 @@ const manifestOf = (directory: string): Manifest | undefined => {
  * workspace.
  */
 const workspaceGlobs = (directory: string): readonly string[] => {
-  const workspaces = manifestOf(directory)?.workspaces;
+  const workspaces = readManifest(directory)?.workspaces;
   const pnpm = join(directory, 'pnpm-workspace.yaml');
   if (existsSync(pnpm)) {
     const [, listed = ''] = /^packages:\n((?:[ \t]*-.*\n?)+)/mv.exec(readFileSync(pnpm, 'utf-8')) ?? [];
@@ -198,7 +198,6 @@ const starterFiles = (
     __PROJECT_NAME__: name,
     __ABOUT__: monorepo ? ABOUT.workspace : ABOUT.app,
     __NUBE_VERSION__: version,
-    __COMPATIBILITY_DATE__: Temporal.Now.plainDateISO('UTC').toString(),
     __RUN__: COMMANDS[packageManager].run,
     __EXEC__: COMMANDS[packageManager].exec,
     __CREATE__: COMMANDS[packageManager].create,
@@ -211,7 +210,7 @@ const starterFiles = (
       options.mcp === false
         ? 'expect(list.mcp).toBeUndefined();'
         : "expect(list.mcp?.name).toBe('list_greetings');",
-    __MCP_TOOL__: options.mcp === false ? '' : "  mcp: 'list_greetings',\n",
+    __MCP_TOOL__: options.mcp === false ? '' : '  mcp: true,\n',
   };
   const layers: Layer[] = [
     { template: 'project', removes: [] },
@@ -296,7 +295,7 @@ export const scaffold = (directory: string, name: string, options: ScaffoldOptio
   });
   if (joined !== undefined) {
     checkMembership(joined, target);
-    const { dependencies, devDependencies, packageManager } = manifestOf(joined) ?? {};
+    const { dependencies, devDependencies, packageManager } = readManifest(joined) ?? {};
     const manifest = JSON.parse(appFiles.get('package.json') ?? '{}') as Manifest;
     const member = memberManifest(manifest, { ...dependencies, ...devDependencies }, packageManager);
     appFiles.set('package.json', `${formatJson(member)}\n`);

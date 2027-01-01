@@ -302,13 +302,13 @@ export default async (context) => {
   const scopes = readFileSync(auth, 'utf-8');
   writeFileSync(
     auth,
-    `${scopes.replace('import { defineRoles', 'import { defineAuth, defineRoles').replace('defineScopes }', 'defineScopes, principalOf }')}
+    `${scopes.replace('import { defineRoles', 'import { defineAuth, defineRoles').replace('defineScopes }', 'defineScopes, readPrincipal }')}
 export default defineAuth({
   principal: (claims, { operation }) => {
     const isListed = operation === 'listGreetings';
     // @ts-expect-error -- no operation has this name.
     const isMistaken = operation === 'listGreeting';
-    return isListed || isMistaken ? principalOf(claims) : null;
+    return isListed || isMistaken ? readPrincipal(claims) : null;
   },
 });
 `,

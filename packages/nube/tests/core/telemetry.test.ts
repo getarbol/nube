@@ -182,7 +182,7 @@ describe('refuseMismatch', () => {
   );
   const report = { results: [{ value: 1 }], signedBy: {}, code: 'LAB-1' };
   /** What the person who wrote the code reads, and what a deployed Worker logs. */
-  const mistakeOf = (value: unknown) => {
+  const catchMistake = (value: unknown) => {
     try {
       refuseMismatch('It answered', LabReport, value);
     } catch (error) {
@@ -192,28 +192,28 @@ describe('refuseMismatch', () => {
   };
 
   it('says which field to correct, and logs no key, index or text of the data', () => {
-    expect(mistakeOf(report)).toEqual([]);
-    expect(mistakeOf({ ...report, results: [{ value: 1 }, { value: 'ana' }] })).toEqual([
+    expect(catchMistake(report)).toEqual([]);
+    expect(catchMistake({ ...report, results: [{ value: 1 }, { value: 'ana' }] })).toEqual([
       'It answered: /results/1/value must be integer.',
       'It answered: /results/*/value must be integer.',
     ]);
-    expect(mistakeOf({ ...report, signedBy: { 'ana@example.test': 'yes' } })).toEqual([
+    expect(catchMistake({ ...report, signedBy: { 'ana@example.test': 'yes' } })).toEqual([
       'It answered: /signedBy/ana@example.test must be boolean.',
       'It answered: /signedBy/* must be boolean.',
     ]);
-    expect(mistakeOf({ ...report, code: 'ana' })).toEqual([
+    expect(catchMistake({ ...report, code: 'ana' })).toEqual([
       'It answered: /code ana is no code.',
       'It answered: /code breaks a rule of its own.',
     ]);
-    expect(mistakeOf('ana')).toEqual(
+    expect(catchMistake('ana')).toEqual(
       Array.from({ length: 2 }, () => 'It answered: the whole value must be object.'),
     );
   });
 
   it('names a missing field, and one the schema does not declare', () => {
     const missing = 'It answered: /code must be present.';
-    expect(mistakeOf({ results: [], signedBy: {} })).toEqual([missing, missing]);
-    expect(mistakeOf({ ...report, owner: 'ana' })).toEqual([
+    expect(catchMistake({ results: [], signedBy: {} })).toEqual([missing, missing]);
+    expect(catchMistake({ ...report, owner: 'ana' })).toEqual([
       'It answered: /owner must not be present.',
       'It answered: /* must not be present.',
     ]);

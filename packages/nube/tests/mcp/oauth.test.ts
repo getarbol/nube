@@ -135,7 +135,7 @@ const setup = (change: (state: ReturnType<typeof serverState>) => void = () => {
 };
 
 /** The code of the McpOAuthError a promise rejects with. */
-const codeOf = async (promise: Promise<unknown>): Promise<string> => {
+const catchCode = async (promise: Promise<unknown>): Promise<string> => {
   try {
     await promise;
   } catch (error) {
@@ -146,7 +146,7 @@ const codeOf = async (promise: Promise<unknown>): Promise<string> => {
 };
 
 /** The McpOAuthError a promise rejects with. */
-const errorOf = async (promise: Promise<unknown>): Promise<McpOAuthError> => {
+const catchError = async (promise: Promise<unknown>): Promise<McpOAuthError> => {
   try {
     await promise;
   } catch (error) {
@@ -192,14 +192,14 @@ describe('createMcpOAuth: HTTPS only', () => {
 
   it('refuses a server, a resource metadata URL and endpoints that are not HTTPS', async () => {
     const plain = setup();
-    expect(await codeOf(plain.oauth.discover({ serverUrl: 'http://mcp.example.test/mcp' }))).toBe(
+    expect(await catchCode(plain.oauth.discover({ serverUrl: 'http://mcp.example.test/mcp' }))).toBe(
       'INSECURE_SERVER',
     );
     const challenge = new Response(null, {
       status: 401,
       headers: { 'www-authenticate': 'Bearer resource_metadata="http://mcp.example.test/prm"' },
     });
-    expect(await codeOf(plain.oauth.discover({ serverUrl: SERVER, challenge }))).toBe('INSECURE_SERVER');
+    expect(await catchCode(plain.oauth.discover({ serverUrl: SERVER, challenge }))).toBe('INSECURE_SERVER');
     for (const endpoint of [
       'authorization_endpoint',
       'token_endpoint',
@@ -209,7 +209,7 @@ describe('createMcpOAuth: HTTPS only', () => {
       const insecure = setup((state) => {
         state.metadata[endpoint] = `http://auth.example.test/${endpoint}`;
       });
-      expect(await codeOf(insecure.oauth.discover({ serverUrl: SERVER }))).toBe('INSECURE_SERVER');
+      expect(await catchCode(insecure.oauth.discover({ serverUrl: SERVER }))).toBe('INSECURE_SERVER');
     }
   });
 
@@ -217,7 +217,7 @@ describe('createMcpOAuth: HTTPS only', () => {
     const context = setup((state) => {
       state.metadata.code_challenge_methods_supported = ['plain'];
     });
-    expect(await codeOf(context.oauth.discover({ serverUrl: SERVER }))).toBe('INSECURE_SERVER');
+    expect(await catchCode(context.oauth.discover({ serverUrl: SERVER }))).toBe('INSECURE_SERVER');
   });
 });
 
@@ -242,30 +242,30 @@ describe('createMcpOAuth: discovery and pinning', () => {
     const context = setup((state) => {
       state.resource.resource = 'https://other.example.test/mcp';
     });
-    expect(await codeOf(context.oauth.discover({ serverUrl: SERVER }))).toBe('RESOURCE_MISMATCH');
+    expect(await catchCode(context.oauth.discover({ serverUrl: SERVER }))).toBe('RESOURCE_MISMATCH');
   });
 
   it('refuses an issuer the resource does not name, and a resource that names none', async () => {
     const { oauth } = setup();
-    expect(await codeOf(oauth.discover({ serverUrl: SERVER, issuer: 'https://evil.example.test' }))).toBe(
+    expect(await catchCode(oauth.discover({ serverUrl: SERVER, issuer: 'https://evil.example.test' }))).toBe(
       'DISCOVERY_FAILED',
     );
     const none = setup((state) => {
       state.resource.authorization_servers = [];
     });
-    expect(await codeOf(none.oauth.discover({ serverUrl: SERVER }))).toBe('DISCOVERY_FAILED');
+    expect(await catchCode(none.oauth.discover({ serverUrl: SERVER }))).toBe('DISCOVERY_FAILED');
   });
 
   it('refuses authorization server metadata that names another issuer', async () => {
     const context = setup((state) => {
       state.metadata.issuer = 'https://evil.example.test';
     });
-    expect(await codeOf(context.oauth.discover({ serverUrl: SERVER }))).toBe('ISSUER_MISMATCH');
+    expect(await catchCode(context.oauth.discover({ serverUrl: SERVER }))).toBe('ISSUER_MISMATCH');
   });
 
   it('answers DISCOVERY_FAILED when nothing is published', async () => {
     const context = setup();
-    expect(await codeOf(context.oauth.discover({ serverUrl: 'https://empty.example.test/mcp' }))).toBe(
+    expect(await catchCode(context.oauth.discover({ serverUrl: 'https://empty.example.test/mcp' }))).toBe(
       'DISCOVERY_FAILED',
     );
   });
@@ -349,7 +349,9 @@ describe('createMcpOAuth: authorization', () => {
       delete state.metadata.registration_endpoint;
     });
     expect(
-      await codeOf(context.oauth.authorize({ connection: 'conn_1', initiator: PERSON, serverUrl: SERVER })),
+      await catchCode(
+        context.oauth.authorize({ connection: 'conn_1', initiator: PERSON, serverUrl: SERVER }),
+      ),
     ).toBe('REGISTRATION_FAILED');
   });
 
@@ -374,18 +376,18 @@ describe('createMcpOAuth: the callback', () => {
     const context = setup();
     const { state } = await connect(context);
     context.state.tokenAnswers.push(tokens('access-2'));
-    expect(await codeOf(context.oauth.complete(new URLSearchParams({ state, code: 'code-1' }), PERSON))).toBe(
-      'UNKNOWN_AUTHORIZATION',
-    );
+    expect(
+      await catchCode(context.oauth.complete(new URLSearchParams({ state, code: 'code-1' }), PERSON)),
+    ).toBe('UNKNOWN_AUTHORIZATION');
   });
 
   it('refuses an unknown, absent or expired state', async () => {
     const context = setup();
-    expect(await codeOf(context.oauth.complete(new URLSearchParams({ code: 'c' }), PERSON))).toBe(
+    expect(await catchCode(context.oauth.complete(new URLSearchParams({ code: 'c' }), PERSON))).toBe(
       'UNKNOWN_AUTHORIZATION',
     );
     expect(
-      await codeOf(context.oauth.complete(new URLSearchParams({ state: 'nope', code: 'c' }), PERSON)),
+      await catchCode(context.oauth.complete(new URLSearchParams({ state: 'nope', code: 'c' }), PERSON)),
     ).toBe('UNKNOWN_AUTHORIZATION');
     const { state } = await context.oauth.authorize({
       connection: 'conn_1',
@@ -396,7 +398,7 @@ describe('createMcpOAuth: the callback', () => {
     if (pending) {
       pending.expiresAt = nowMs() - 1;
     }
-    expect(await codeOf(context.oauth.complete(new URLSearchParams({ state, code: 'c' }), PERSON))).toBe(
+    expect(await catchCode(context.oauth.complete(new URLSearchParams({ state, code: 'c' }), PERSON))).toBe(
       'UNKNOWN_AUTHORIZATION',
     );
   });
@@ -410,7 +412,7 @@ describe('createMcpOAuth: the callback', () => {
     });
     context.state.tokenAnswers.push(tokens('access-1'));
     const answer = new URLSearchParams({ state, code: 'c' });
-    expect(await codeOf(context.oauth.complete(answer, 'user_2'))).toBe('UNKNOWN_AUTHORIZATION');
+    expect(await catchCode(context.oauth.complete(answer, 'user_2'))).toBe('UNKNOWN_AUTHORIZATION');
     expect(context.grants.size).toBe(0);
     await expect(
       context.oauth.authorize({ connection: 'conn_1', initiator: '', serverUrl: SERVER }),
@@ -425,7 +427,7 @@ describe('createMcpOAuth: the callback', () => {
       serverUrl: SERVER,
     });
     const answer = new URLSearchParams({ state, code: 'c', iss: 'https://evil.example.test' });
-    expect(await codeOf(context.oauth.complete(answer, PERSON))).toBe('ISSUER_MISMATCH');
+    expect(await catchCode(context.oauth.complete(answer, PERSON))).toBe('ISSUER_MISMATCH');
   });
 
   it('answers a refusal with its OAuth code, and drops a reason that is not a code', async () => {
@@ -435,7 +437,7 @@ describe('createMcpOAuth: the callback', () => {
       initiator: PERSON,
       serverUrl: SERVER,
     });
-    const refused = await errorOf(
+    const refused = await catchError(
       context.oauth.complete(new URLSearchParams({ state: first.state, error: 'access_denied' }), PERSON),
     );
     expect(refused).toMatchObject({ code: 'AUTHORIZATION_DENIED', reason: 'access_denied' });
@@ -444,7 +446,7 @@ describe('createMcpOAuth: the callback', () => {
       initiator: PERSON,
       serverUrl: SERVER,
     });
-    const noisy = await errorOf(
+    const noisy = await catchError(
       context.oauth.complete(new URLSearchParams({ state: second.state, error: 'a token <script>' }), PERSON),
     );
     expect(noisy.code).toBe('AUTHORIZATION_DENIED');
@@ -461,7 +463,7 @@ describe('createMcpOAuth: the callback', () => {
     context.state.tokenAnswers.push(() =>
       json({ error: 'invalid_grant', error_description: 'secret body' }, 400),
     );
-    const ended = await errorOf(
+    const ended = await catchError(
       context.oauth.complete(new URLSearchParams({ state: first.state, code: 'c' }), PERSON),
     );
     expect(ended).toMatchObject({ code: 'AUTHORIZATION_DENIED', reason: 'invalid_grant' });
@@ -473,7 +475,9 @@ describe('createMcpOAuth: the callback', () => {
     });
     context.state.tokenAnswers.push(() => new Response('down', { status: 503 }));
     expect(
-      await codeOf(context.oauth.complete(new URLSearchParams({ state: second.state, code: 'c' }), PERSON)),
+      await catchCode(
+        context.oauth.complete(new URLSearchParams({ state: second.state, code: 'c' }), PERSON),
+      ),
     ).toBe('SERVER_UNAVAILABLE');
   });
 
@@ -485,7 +489,7 @@ describe('createMcpOAuth: the callback', () => {
       serverUrl: SERVER,
     });
     context.state.tokenAnswers.push(() => json({ access_token: 'a', token_type: 'mac' }));
-    expect(await codeOf(context.oauth.complete(new URLSearchParams({ state, code: 'c' }), PERSON))).toBe(
+    expect(await catchCode(context.oauth.complete(new URLSearchParams({ state, code: 'c' }), PERSON))).toBe(
       'SERVER_UNAVAILABLE',
     );
   });
@@ -496,13 +500,13 @@ describe('createMcpOAuth: access tokens and refresh', () => {
     const context = setup();
     await connect(context);
     expect(await context.oauth.accessToken('conn_1', SERVER)).toBe('access-1');
-    expect(await codeOf(context.oauth.accessToken('conn_1', 'https://other.example.test/mcp'))).toBe(
+    expect(await catchCode(context.oauth.accessToken('conn_1', 'https://other.example.test/mcp'))).toBe(
       'RESOURCE_MISMATCH',
     );
-    expect(await codeOf(context.oauth.accessToken('conn_1', 'http://mcp.example.test/mcp'))).toBe(
+    expect(await catchCode(context.oauth.accessToken('conn_1', 'http://mcp.example.test/mcp'))).toBe(
       'INSECURE_SERVER',
     );
-    expect(await codeOf(context.oauth.accessToken('unknown', SERVER))).toBe('AUTHORIZATION_REQUIRED');
+    expect(await catchCode(context.oauth.accessToken('unknown', SERVER))).toBe('AUTHORIZATION_REQUIRED');
   });
 
   it('refreshes a token about to expire and keeps the refresh token the answer leaves out', async () => {
@@ -552,19 +556,19 @@ describe('createMcpOAuth: access tokens and refresh', () => {
     const context = setup();
     await connect(context);
     context.state.tokenAnswers.push(() => json({ error: 'invalid_grant' }, 400));
-    expect(await codeOf(context.oauth.refresh('conn_1', 'access-1'))).toBe('AUTHORIZATION_REQUIRED');
+    expect(await catchCode(context.oauth.refresh('conn_1', 'access-1'))).toBe('AUTHORIZATION_REQUIRED');
     const grant = context.grants.get('conn_1');
     if (grant) {
       delete grant.refreshToken;
     }
-    expect(await codeOf(context.oauth.refresh('conn_1', 'access-1'))).toBe('AUTHORIZATION_REQUIRED');
+    expect(await catchCode(context.oauth.refresh('conn_1', 'access-1'))).toBe('AUTHORIZATION_REQUIRED');
   });
 
   it('answers SERVER_UNAVAILABLE for an outage and keeps the grant', async () => {
     const context = setup();
     await connect(context);
     context.state.tokenAnswers.push(() => new Response('down', { status: 503 }));
-    expect(await codeOf(context.oauth.refresh('conn_1', 'access-1'))).toBe('SERVER_UNAVAILABLE');
+    expect(await catchCode(context.oauth.refresh('conn_1', 'access-1'))).toBe('SERVER_UNAVAILABLE');
     expect(context.grants.get('conn_1')?.accessToken).toBe('access-1');
   });
 });

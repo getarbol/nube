@@ -174,7 +174,7 @@ One JSON line per event, whose fields Workers Logs indexes: query `event = "nube
 
 `nube.operation.failed` is written for each call that answered a failure it may answer: an error of `errors.ts`, an
 `INVALID_INPUT`, or an `UpstreamError` nobody caught. It says where it was thrown, in `locations`, and the declared `fields` to
-correct, where `*` stands for an index or a key that may be data. For an `UpstreamError` it also says what the caller never
+correct, where `*` stands for an index or a key that may be data. A `RECORD_INCOMPLETE` says those that the guide misses. For an `UpstreamError` it also says what the caller never
 learns: its `fault`, its `reason`, the `status` the service answered and the class of its `causes`. Count them by
 `errorCode`, or find one by its `requestId`. Under `vp dev` only a 5xx writes it.
 

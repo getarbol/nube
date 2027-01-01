@@ -1,14 +1,14 @@
 /**
- * What a handler says of access: that a resource exists, where it is and who has a role on it. `accessOf` is
- * what a handler holds as `access`; a provider that only takes notes stands in for the policy service.
+ * What a handler says of access: that a resource exists, where it is and who has a role on it. `createAccess`
+ * is what a handler holds as `access`; a provider that only takes notes stands in for the policy service.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
 import type { PolicyConfig, PolicyProvider } from '../../src';
 import { defineHandler, definePolicy, nube, standardErrors, t } from '../../src';
 import { bindRoute } from '../../src/bind';
-import type { AccessCheckOf } from '../../src/core/execution/access-check';
-import { accessOf } from '../../src/core/execution/access-check';
+import type { ProviderAccessCheck } from '../../src/core/execution/access-check';
+import { createAccess } from '../../src/core/execution/access-check';
 import { delay } from '../../src/core/internal/wait';
 import { createTestHandler } from '../../src/testing';
 import { known } from '../ids';
@@ -43,13 +43,13 @@ const policy = definePolicy({
   provider,
 });
 /** The caller of one request, a person unless `actorKind` says otherwise. */
-const callerOf = (actorKind: 'user' | 'service' = 'user') => ({
+const createCaller = (actorKind: 'user' | 'service' = 'user') => ({
   env: {},
   claims: {},
   principal: { actorId: 'user_ana', actorKind, organizationId: 'org_acme', requestId: 'request_1' },
 });
 /** What a handler holds as `access` in a request of that caller. */
-const asked = (caller = callerOf()) => accessOf(policy as PolicyConfig, caller);
+const asked = (caller = createCaller()) => createAccess(policy as PolicyConfig, caller);
 
 const project = { type: 'project', id: known.project(1) };
 const workspace = { type: 'workspace', id: known.workspace(1) };
@@ -169,8 +169,8 @@ it('fails the call when a write has no answer, in a log that names no id', async
 });
 
 it('refuses, before anybody is asked, what no policy service could hold', async () => {
-  const [said, machine] = [asked(), asked(callerOf('service'))];
-  const undeclared = accessOf(undefined, callerOf());
+  const [said, machine] = [asked(), asked(createCaller('service'))];
+  const undeclared = createAccess(undefined, createCaller());
   const refused: [attempt: Promise<unknown>, why: string][] = [
     [said.unregister('project', ''), 'access.unregister takes the id of a project'],
     [
@@ -202,7 +202,10 @@ it('offers only the verbs its provider can answer, for the compiler and for a ca
     resources: { project: { actions: ['read'], roles } },
     provider: { evaluate: () => true },
   });
-  const said: AccessCheckOf<(typeof only)['provider']> = accessOf(only as PolicyConfig, callerOf()) as never;
+  const said: ProviderAccessCheck<(typeof only)['provider']> = createAccess(
+    only as PolicyConfig,
+    createCaller(),
+  ) as never;
   expect(await said.check('read', 'project', known.project(1))).toBe(true);
   const ana = { user: 'user_ana', role: roles[0] };
   // @ts-expect-error -- the provider of policy.ts has no grant.

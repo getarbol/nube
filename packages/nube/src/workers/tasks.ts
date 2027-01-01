@@ -16,7 +16,7 @@ import type { TaskCall, TaskRecord, TaskStore } from '../core/execution/tasks';
 import type { Principal } from '../core/identity/principal';
 import { nowMs } from '../core/internal/clock';
 import { delay } from '../core/internal/wait';
-import { observeCall, outcomeOf } from '../core/observability/calls';
+import { describeOutcome, observeCall } from '../core/observability/calls';
 import { recordCapture } from '../core/observability/capture';
 
 /** Where the object keeps its task. */
@@ -167,7 +167,7 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
                   call,
                 })
               : err(standardErrors.notFound.create()),
-          (answer) => outcomeOf(manifest.errors, answer),
+          (answer) => describeOutcome(manifest.errors, answer),
         );
         recordCapture(manifest, this.env, background, {
           operation: task.operation,

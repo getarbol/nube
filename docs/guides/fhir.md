@@ -24,13 +24,13 @@ export default defineHandler({
 });
 ```
 
-Three verbs do everything:
+Two verbs and a schema do everything:
 
-| Verb      | What it does                          | An example                                          |
-| --------- | ------------------------------------- | --------------------------------------------------- |
-| `read…`   | Takes what a source wrote its own way | `readObservedValue('<0.5', { unit: 'mg/dL' })`      |
-| `write`   | Says it as whoever receives it asks   | [`AmbulatoryRDA.write(visit)`](interoperability.md) |
-| `define…` | Declares one of your own              | `defineCodeSystem({ $id: 'LabTest', … })`           |
+| To                                    | Write                                          |
+| ------------------------------------- | ---------------------------------------------- |
+| Take what a source wrote its own way  | `readObservedValue('<0.5', { unit: 'mg/dL' })` |
+| Declare one of your own               | `defineCodeSystem({ $id: 'LabTest', … })`      |
+| Answer it as whoever receives it asks | [`output: AmbulatoryRDA`](interoperability.md) |
 
 What a source wrote and Nube does not understand is `undefined`, or stays in its own words. It is never guessed.
 
@@ -45,14 +45,14 @@ A service that asks a payer whether somebody is covered needs no clinical record
 | Answers a payer's coverage and authorizations  | `Affiliation`, `Authorization`, `payerMapping`      |                 17 KB |
 | Keeps patients                                 | `Patient`                                           |                 17 KB |
 | Keeps patients, conditions, visits and results | The four resources                                  |                 32 KB |
-| Sends Colombia's summary of care               | `AmbulatoryRDA`                                     |                 68 KB |
+| Sends Colombia's summary of care               | `AmbulatoryRDA`                                     |                135 KB |
 
 The whole of FHIR is 590 KB, which no Worker carries unless it uses all of it.
 
 **A few fields of a resource** keep their names, types and descriptions:
 
 ```ts
-import { Type } from 'typebox';
+import { Type } from '@arbol-ai/nube';
 
 const PatientName = Type.Pick(Patient, ['id', 'name', 'birthDate']); // an object with those three
 const { birthDate, gender } = Patient.properties; //                    one field, to place in a schema of yours
@@ -151,7 +151,7 @@ Cups.Coding; //                       the schema of a code with its system
 ```
 
 `Icd11.system` is WHO's address, which [HL7's registry](https://terminology.hl7.org/7.5.0/en/NamingSystem-ICD11MMS.html) gives as the authoritative one. Colombia's guide
-writes `http://hl7.org/fhir/sid/icd-11`: `AmbulatoryRDA.write` changes it on the way out.
+writes `http://hl7.org/fhir/sid/icd-11`: `AmbulatoryRDA` changes it on the way out.
 
 ## People
 

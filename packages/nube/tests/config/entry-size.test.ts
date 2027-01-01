@@ -10,7 +10,7 @@ import type { Rolldown } from 'vite';
 const root = new URL('../..', import.meta.url).pathname;
 
 /** The characters of a minified bundle that uses one export of a built entry. */
-const sizeOf = async (entry: string, name: string): Promise<number> => {
+const measureSize = async (entry: string, name: string): Promise<number> => {
   const built = (await build({
     root,
     configFile: false,
@@ -31,13 +31,14 @@ const sizeOf = async (entry: string, name: string): Promise<number> => {
   return built.output[0].code.length;
 };
 
+// A guide checks what it writes, so alone it carries TypeBox's checks, which every application has.
 it.each([
   ['fhir/index', 'Cups', 5000],
   ['fhir/index', 'readResource', 65_000],
-  ['fhir/colombia', 'PatientRDA', 16_000],
-  ['fhir/colombia', 'AmbulatoryRDA', 80_000],
-  ['fhir/international', 'SummaryIPS', 33_000],
-  ['fhir/united-states', 'UsCorePatient', 10_000],
+  ['fhir/colombia', 'PatientRDA', 150_000],
+  ['fhir/colombia', 'AmbulatoryRDA', 255_000],
+  ['fhir/international', 'SummaryIPS', 240_000],
+  ['fhir/united-states', 'UsCorePatient', 145_000],
   ['fhir/index', 'ColombianDocument', 6000],
   ['fhir/index', 'UsDocument', 8000],
   ['fhir/index', 'Diagnosis', 10_000],
@@ -48,7 +49,7 @@ it.each([
   ['schemas/index', 'payerMapping', 66_000],
   ['schemas/index', 'List', 7000],
 ])('%s: a bundle that uses %s alone has at most %i characters', async (entry, name, most) => {
-  const size = await sizeOf(entry, name);
+  const size = await measureSize(entry, name);
   expect(size).toBeGreaterThan(50);
   expect(size).toBeLessThan(most);
 });

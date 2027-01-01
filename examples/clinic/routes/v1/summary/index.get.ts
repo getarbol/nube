@@ -8,6 +8,7 @@ const count = t.Integer({ description: 'Requests in this status.', default: 0 })
 export default defineHandler({
   description: "Count the organization's requests by status, as of last night.",
   permissions: [Scope.SERVICE_REQUESTS_READ],
+  openapi: true,
   output: { active: count, completed: count, revoked: count },
   async handler({ env, auth }) {
     const kept = await env.SUMMARIES.get<Record<string, number>>(`summaries/${auth.organizationId}`, 'json');

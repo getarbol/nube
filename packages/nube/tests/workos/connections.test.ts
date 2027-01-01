@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 
 import { OperationError } from '../../src';
 import { t } from '../../src/schemas';
-import { pageOf } from '../../src/testing/workos';
+import { createPage } from '../../src/testing/workos';
 import { workosConnections, workosLogins } from '../../src/workos';
 
 const ACME = 'org_ACME';
@@ -52,7 +52,7 @@ const answerAt = (url: URL): Response => {
   if (url.pathname === '/authorization/resources') {
     const query = new URLSearchParams(url.searchParams);
     query.set('limit', '2');
-    return Response.json(pageOf(resources, query));
+    return Response.json(createPage(resources, query));
   }
   const stored = vault.get(decodeURIComponent(url.pathname.replace('/vault/v1/kv/name/', '')));
   return stored ? Response.json(stored) : new Response(null, { status: 404 });

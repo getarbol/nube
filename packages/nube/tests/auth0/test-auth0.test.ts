@@ -87,12 +87,12 @@ const applicationWith = (verifier: Parameters<typeof defineAuth<Env>>[0]) => {
     )
     .build();
 };
-const applicationOf = (settings: (env: Env) => Auth0AuthSettings) =>
+const createApplication = (settings: (env: Env) => Auth0AuthSettings) =>
   applicationWith(auth0Auth<Env>(settings));
-const everyone = applicationOf((env) => ({ sessions: { clients: [env.AUTH0_CLIENT_ID] }, connect: {} }));
+const everyone = createApplication((env) => ({ sessions: { clients: [env.AUTH0_CLIENT_ID] }, connect: {} }));
 
 /** Auth0, with a person who may read notes unless the test says otherwise. */
-const auth0Of = (options: Partial<TestAuth0Options> = {}) => {
+const startAuth0 = (options: Partial<TestAuth0Options> = {}) => {
   const auth0 = createTestAuth0({ issuer: ISSUER, origin: ORIGIN, permissions: [NOTES_READ], ...options });
   vi.stubGlobal('fetch', auth0.fetch());
   return auth0;
@@ -141,25 +141,25 @@ afterEach(() => {
 
 describe('who calls', () => {
   it('has a caller of each kind, whom the verifier of the project admits as who they are', async () => {
-    const auth0 = auth0Of();
+    const auth0 = startAuth0();
     const { session, consent, machine } = auth0.tokens;
     expect(await call(auth0, session)).toEqual({ caller: SESSION, scopes: NOTES_READ });
     expect(await call(auth0, consent)).toEqual({ caller: CONSENT, scopes: NOTES_READ });
     expect(await call(auth0, machine)).toEqual({ caller: MACHINE, scopes: NOTES_READ });
     expect(auth0.asked).toEqual([]);
     expect(await callTool(auth0, consent)).toBe('401');
-    const assistant = auth0Of({ audience: `${ORIGIN}/mcp` });
+    const assistant = startAuth0({ audience: `${ORIGIN}/mcp` });
     expect(await callTool(assistant, assistant.tokens.consent)).toContain(CONSENT);
   });
 
   it('leaves the decision to the verifier of the project', async () => {
-    const auth0 = auth0Of({ clientId: 'tpc_OTHER', sessions: { clients: ['WEB'] } });
+    const auth0 = startAuth0({ clientId: 'tpc_OTHER', sessions: { clients: ['WEB'] } });
     const { session, consent, machine } = auth0.tokens;
-    const nobody = applicationOf(() => ({}));
+    const nobody = createApplication(() => ({}));
     expect(await call(auth0, session, { app: nobody })).toBe('401 UNAUTHORIZED');
     expect(await call(auth0, consent, { app: nobody })).toBe('401 UNAUTHORIZED');
     expect(await call(auth0, machine, { app: nobody })).toMatchObject({ caller: MACHINE });
-    const listed = applicationOf(() => ({
+    const listed = createApplication(() => ({
       sessions: { clients: ['WEB'] },
       connect: { clients: ['tpc_TEST'] },
     }));
@@ -170,11 +170,11 @@ describe('who calls', () => {
   });
 
   it('gives everybody the scopes the test says, or one person their own', async () => {
-    const auth0 = auth0Of({ permissions: [] });
+    const auth0 = startAuth0({ permissions: [] });
     for (const token of [auth0.tokens.session, auth0.tokens.consent, auth0.tokens.machine]) {
       expect(await call(auth0, token)).toBe('403 FORBIDDEN');
     }
-    const writer = auth0.sessionOf('auth0|EVA', { permissions: [NOTES_READ, NOTES_WRITE] });
+    const writer = auth0.createSession('auth0|EVA', { permissions: [NOTES_READ, NOTES_WRITE] });
     expect(await call(auth0, writer)).toEqual({
       caller: 'session: user auth0|EVA of org_TEST from APP',
       scopes: `${NOTES_READ} ${NOTES_WRITE}`,
@@ -182,8 +182,8 @@ describe('who calls', () => {
   });
 
   it('stands in for a tenant without organizations, and says which ids Auth0 writes', async () => {
-    const auth0 = auth0Of({ namesOrganization: false, organizationId: 'acme' });
-    const alone = applicationOf((env) => ({
+    const auth0 = startAuth0({ namesOrganization: false, organizationId: 'acme' });
+    const alone = createApplication((env) => ({
       sessions: { clients: [env.AUTH0_CLIENT_ID] },
       organizationId: 'acme',
     }));
@@ -191,13 +191,13 @@ describe('who calls', () => {
       caller: SESSION.replace('org_TEST', 'acme'),
     });
     expect(await call(auth0, auth0.tokens.session)).toBe('401 UNAUTHORIZED');
-    expect(() => auth0.sessionOf('auth0|EVA', { organizationId: 'org_OTHER' })).toThrow('no token names');
-    expect(() => auth0Of({ organizationId: 'acme' }).tokens.session).toThrow('such as org_TEST');
-    expect(() => auth0Of().sessionOf('eva')).toThrow('such as auth0|TEST');
+    expect(() => auth0.createSession('auth0|EVA', { organizationId: 'org_OTHER' })).toThrow('no token names');
+    expect(() => startAuth0({ organizationId: 'acme' }).tokens.session).toThrow('such as org_TEST');
+    expect(() => startAuth0().createSession('eva')).toThrow('such as auth0|TEST');
   });
 
   it('answers what /auth0 asks alone, and the rest with what the test gives', async () => {
-    const auth0 = auth0Of();
+    const auth0 = startAuth0();
     await expect(auth0.fetch()('https://portal.example.test/')).rejects.toThrow('Nothing answers GET');
     const both = auth0.fetch(() => new Response('portal'));
     expect(await (await both('https://portal.example.test/')).text()).toBe('portal');
@@ -217,10 +217,10 @@ describe('what they reach', () => {
   ) => await call(auth0, token, { path: `/v1/projects/${id}/people`, body: { userId } });
 
   it('answers the project as Auth0 FGA does, and counts what its handlers write', async () => {
-    const auth0 = auth0Of({ roles });
+    const auth0 = startAuth0({ roles });
     auth0.register('project', known.project(1));
     auth0.grant('project', known.project(1), { user: 'auth0|ANA', role: 'project-owner' });
-    const [ana, luis] = [auth0.sessionOf('auth0|ANA'), auth0.sessionOf('auth0|LUIS')];
+    const [ana, luis] = [auth0.createSession('auth0|ANA'), auth0.createSession('auth0|LUIS')];
     expect(await share(auth0, luis)).toBe('403 FORBIDDEN');
     expect(await share(auth0, ana)).toEqual({
       actions: ['read', 'share'],
@@ -230,17 +230,17 @@ describe('what they reach', () => {
     expect(await share(auth0, luis)).toBe('403 FORBIDDEN');
     expect(await share(auth0, ana, 'auth0|STRANGER')).toBe('400 INVALID_INPUT');
     expect(await share(auth0, ana, 'auth0|LUIS', known.project(2))).toBe('403 FORBIDDEN');
-    expect(await share(auth0, auth0.sessionOf('auth0|ANA', { organizationId: 'org_OTHER' }))).toBe(
+    expect(await share(auth0, auth0.createSession('auth0|ANA', { organizationId: 'org_OTHER' }))).toBe(
       '403 FORBIDDEN',
     );
   });
 
   it('makes a group, and stops answering when the test says so', async () => {
-    const auth0 = auth0Of({ roles });
+    const auth0 = startAuth0({ roles });
     auth0.register('project', known.project(1));
     const group = auth0.group('owners', ['auth0|ANA']);
     auth0.grant('project', known.project(1), { group, role: 'project-owner' });
-    const [ana] = [auth0.sessionOf('auth0|ANA'), auth0.sessionOf('auth0|LUIS')];
+    const [ana] = [auth0.createSession('auth0|ANA'), auth0.createSession('auth0|LUIS')];
     expect(await share(auth0, ana)).toMatchObject({ actions: ['read', 'share'] });
     auth0.outage.isDown = true;
     expect(await share(auth0, ana)).toBe('503 UPSTREAM_UNAVAILABLE');
@@ -262,19 +262,19 @@ describe('what they reach', () => {
     auth0.grant('project', known.project(1), { group: 'owners', role: 'project-owner' });
     auth0.grant('project', known.project(1), { user: 'user_LUIS', role: 'project-viewer' });
     const path = `/v1/projects/${known.project(1)}/people`;
-    const answered = await call(auth0, workos.sessionOf('user_ANA'), {
+    const answered = await call(auth0, workos.createSession('user_ANA'), {
       app,
       path,
       body: { userId: 'user_LUIS' },
     });
     expect(answered).toMatchObject({ people: ['user_ANA project-owner', 'user_LUIS project-viewer'] });
     expect(
-      await call(auth0, workos.sessionOf('user_LUIS'), { app, path, body: { userId: 'user_ANA' } }),
+      await call(auth0, workos.createSession('user_LUIS'), { app, path, body: { userId: 'user_ANA' } }),
     ).toBe('403 FORBIDDEN');
   });
 
   it('says what a test forgot, before anything is asked', () => {
-    const auth0 = auth0Of({ roles });
+    const auth0 = startAuth0({ roles });
     const role = 'project-owner';
     expect(() => auth0.grant('project', known.project(1), { user: 'auth0|ANA', role })).toThrow(
       'register it before',
@@ -299,7 +299,7 @@ describe('what they reach', () => {
   });
 
   it('refuses a request about an id longer than a store takes', async () => {
-    const auth0 = auth0Of({ roles });
+    const auth0 = startAuth0({ roles });
     const ask = async (question: string, asked: object) => {
       const response = await fetch(`${auth0.env.FGA_API_URL}/stores/${auth0.env.FGA_STORE_ID}/${question}`, {
         method: 'POST',

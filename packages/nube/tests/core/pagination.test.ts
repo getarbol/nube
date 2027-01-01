@@ -7,7 +7,7 @@ import { describe, expect, it } from 'bun:test';
 import { Type } from 'typebox';
 import { Value } from 'typebox/value';
 
-import { defineId, List, ListLimit, listOf, ListQuery, listRange, sliceList } from '../../src';
+import { defineId, List, ListLimit, listPage, ListQuery, listRange, sliceList } from '../../src';
 
 interface Note {
   id: string;
@@ -71,7 +71,7 @@ describe('sliceList', () => {
   });
 });
 
-describe('listRange and listOf', () => {
+describe('listRange and listPage', () => {
   it('reads one row more than the page, newest first, with no bounds on the first page', () => {
     expect(listRange({ limit: 10 })).toEqual({ id: {}, order: 'desc', limit: 11 });
   });
@@ -109,13 +109,13 @@ describe('listRange and listOf', () => {
 
   it('trims the extra row into hasMore and turns a page read backward into the list order', () => {
     const query: ListQuery = { limit: 2 };
-    expect(listOf([{ id: 'note_e' }, { id: 'note_d' }, { id: 'note_c' }], query)).toEqual({
+    expect(listPage([{ id: 'note_e' }, { id: 'note_d' }, { id: 'note_c' }], query)).toEqual({
       object: 'list',
       data: [{ id: 'note_e' }, { id: 'note_d' }],
       hasMore: true,
     });
     const backward: ListQuery = { limit: 2, endingBefore: 'note_c' };
-    expect(ids(listOf([{ id: 'note_d' }, { id: 'note_e' }], backward))).toEqual(['note_e', 'note_d']);
+    expect(ids(listPage([{ id: 'note_d' }, { id: 'note_e' }], backward))).toEqual(['note_e', 'note_d']);
   });
 });
 

@@ -6,8 +6,11 @@ import { Scope } from '#auth';
 export default defineHandler({
   description: 'Read how much the organization used.',
   permissions: [Scope.USAGE_READ],
+  openapi: true,
   output: { labRequests: t.Integer({ description: 'Tests asked of laboratories.' }) },
   async handler({ env, auth }) {
-    return { labRequests: await env.HEALTH_RECORDS.getByName(auth.organizationId).usageOf('lab_requests') };
+    return {
+      labRequests: await env.HEALTH_RECORDS.getByName(auth.organizationId).totalUsage('lab_requests'),
+    };
   },
 });

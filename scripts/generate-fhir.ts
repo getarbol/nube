@@ -123,7 +123,7 @@ const everyCode = (concepts: Concept[]): string[] =>
  */
 const includedCodes = ({ system, concept, filter, valueSet }: Included): [string, string[]][] | undefined => {
   if (valueSet && !system) {
-    const nested = valueSet.map((held) => codesOf(held));
+    const nested = valueSet.map((held) => listCodes(held));
     return nested.includes(undefined) ? undefined : nested.flatMap((held) => [...(held ?? [])]);
   }
   const known = systems.get(system ?? '');
@@ -131,7 +131,7 @@ const includedCodes = ({ system, concept, filter, valueSet }: Included): [string
   return filter || valueSet || !system || !list ? undefined : [[system, everyCode(list)]];
 };
 /** The codes of a value set by their system, or undefined for one whose codes nobody lists there. */
-const codesOf = (reference: string | undefined): Map<string, string[]> | undefined => {
+const listCodes = (reference: string | undefined): Map<string, string[]> | undefined => {
   const compose = valueSets.get(reference?.split('|')[0] ?? '')?.compose;
   if (!compose || compose.exclude) {
     return undefined;
@@ -188,7 +188,7 @@ class Module {
       this.fields.add('string');
       return 'string';
     }
-    const codes = binding?.strength === 'required' ? codesOf(binding.valueSet) : undefined;
+    const codes = binding?.strength === 'required' ? listCodes(binding.valueSet) : undefined;
     const count = [...(codes?.values() ?? [])].flat().length;
     const isListed = codes !== undefined && count > 0 && count <= MOST_CODES;
     if (primitives.has(code)) {
@@ -212,7 +212,7 @@ class Module {
 }
 
 /** The name of a part of a type, such as `EncounterParticipant` for `Encounter.participant`. */
-const nameOf = (path: string): string => path.split('.').map(upperFirst).join('');
+const toTypeName = (path: string): string => path.split('.').map(upperFirst).join('');
 /**
  * The paths whose type holds one it is inside of, though not itself: alone, their schema would name what it
  * lacks.
@@ -305,7 +305,7 @@ class Declaration {
     if (isInside) {
       this.#module.fields.add('itself');
     }
-    const name = nameOf(target);
+    const name = toTypeName(target);
     this.#add(element, field, isInside ? `itself(${quoted(name)})` : name);
   }
 
@@ -353,7 +353,7 @@ class Declaration {
       this.#addField(element);
     }
     const { path, description, builder } = this.#type;
-    const name = nameOf(path);
+    const name = toTypeName(path);
     const isDependent = dependent.has(path);
     this.#module.builders.add(builder);
     const type = `R4.${name}${OF_ANY_RESOURCE.has(name) ? '<R4.FhirResource>' : ''}`;
@@ -374,7 +374,7 @@ class Declaration {
 
 /** One type and, before it, each of its parts. */
 const declare = (module: Module, elements: Element[], type: Declared): void => {
-  const name = nameOf(type.path);
+  const name = toTypeName(type.path);
   if (taken.has(name)) {
     throw new Error(`${type.path} and ${taken.get(name)} would both be ${name}.`);
   }
@@ -481,7 +481,7 @@ write('datatypes.ts', [
 ]);
 
 // The resources, one module each.
-const fileOf = (name: string): string => name.replaceAll(/(?<=[a-z])(?=[A-Z])/gv, '-').toLowerCase();
+const toFileName = (name: string): string => name.replaceAll(/(?<=[a-z])(?=[A-Z])/gv, '-').toLowerCase();
 const names = resources.map(({ id }) => id).toSorted();
 for (const definition of resources) {
   const { id, snapshot } = definition;
@@ -497,7 +497,7 @@ for (const definition of resources) {
   const parts = [...module.builders].filter((builder) => !builder.endsWith('Resource'));
   const whole = [...module.builders].filter((builder) => builder.endsWith('Resource'));
   const held = [...module.datatypes].filter((name) => name !== 'Resource' && isUsed(name));
-  write(`${fileOf(id)}.ts`, [
+  write(`${toFileName(id)}.ts`, [
     TYPES,
     '',
     ...importing(parts, '../element'),
@@ -515,7 +515,7 @@ write('resource-types.ts', [
 ]);
 write('index.ts', [
   "export * from './datatypes';",
-  ...names.map((name) => `export * from './${fileOf(name)}';`),
+  ...names.map((name) => `export * from './${toFileName(name)}';`),
 ]);
 if (process.argv[2] === undefined) {
   rmSync(folder, { recursive: true });

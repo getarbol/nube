@@ -1,19 +1,15 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 
+import { createLabResult } from '#lib/observations/observations';
+import type { CreateLabResult } from '#lib/observations/schemas';
 import { readAffiliation } from '#lib/payer';
-import { newLabResult } from '#lib/records';
 
 /** What a run starts from: ids, never the record itself. */
 interface LabRequestParams {
   organizationId: string;
   serviceRequestId: string;
   patientId: string;
-}
-/** What routes/hooks/lab-results.post.ts sends. */
-export interface LabResultReceived {
-  value: string;
-  unit?: string;
 }
 
 /**
@@ -41,16 +37,19 @@ export default class ProcessLabRequest extends WorkflowEntrypoint<Env, LabReques
       return { serviceRequestId, status: 'revoked' };
     }
     // Costs nothing while it waits.
-    const received = await step.waitForEvent<LabResultReceived>('wait for the laboratory', {
-      type: 'lab-result',
-      timeout: '30 days',
-    });
+    const received = await step.waitForEvent<Omit<CreateLabResult, 'serviceRequestId'>>(
+      'wait for the laboratory',
+      {
+        type: 'lab-result',
+        timeout: '30 days',
+      },
+    );
     await step.do('keep the result', async () => {
       const request = await records().moveRequest(serviceRequestId, 'completed');
       if (!request) {
         throw new Error('The request is gone.');
       }
-      await records().save(newLabResult(request, received.payload));
+      await records().save(createLabResult(request, received.payload));
     });
     await step.do('write the report', async () => {
       const { value, unit = '' } = received.payload;

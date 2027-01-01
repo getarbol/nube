@@ -33,12 +33,15 @@ const pageFiles = (index: number): Record<string, string> => {
     [`lib/crates/crate-${id}.ts`]: `import { defineId, t } from '@arbol-ai/nube';
 
 export const CrateId = defineId('crate');
-export const Crate${id} = t.Object({
-  crateId: CrateId.schema,
-  label: t.String({ description: 'What it says.', maxLength: 120 }),
-  status: t.Union([t.Literal('open'), t.Literal('sealed')], { description: 'Whether it is closed.' }),
-  bottles: t.Integer({ description: 'How many it holds.' }),
-});
+export const Crate${id} = t.Object(
+  {
+    crateId: CrateId.schema,
+    label: t.String({ description: 'What it says.', maxLength: 120 }),
+    status: t.Union([t.Literal('open'), t.Literal('sealed')], { description: 'Whether it is closed.' }),
+    bottles: t.Integer({ description: 'How many it holds.' }),
+  },
+  { $id: 'Crate${id}' },
+);
 `,
     [`routes/v1/crate${id}s/index.get.ts`]: `import { defineHandler, t } from '@arbol-ai/nube';
 

@@ -104,7 +104,7 @@ const standardRefusal = async (
 };
 
 /** The JSON a body holds, or undefined when it holds none. */
-const jsonOf = (body: Uint8Array): unknown => {
+const parseJson = (body: Uint8Array): unknown => {
   try {
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body));
   } catch {
@@ -158,7 +158,7 @@ export const webhook =
     if (unsigned) {
       return refused(401, unsigned);
     }
-    const sent = jsonOf(delivery.body);
+    const sent = parseJson(delivery.body);
     const checked = options.event ? checkSchema(options.event, sent) : { success: true as const, data: sent };
     if (options.event && !checked.success) {
       const fault = schemaMistake(

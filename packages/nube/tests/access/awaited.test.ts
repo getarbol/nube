@@ -28,7 +28,7 @@ const background: Background = {
   },
 };
 /** The status of a call whose handler does this with its access. */
-const statusOf = async (useAccess: (access: AccessCheck, stop: () => never) => unknown) => {
+const readStatus = async (useAccess: (access: AccessCheck, stop: () => never) => unknown) => {
   const policy = definePolicy({
     resources: { project: { actions: ['read', 'edit'], roles: ['project-editor'] } },
     provider: { evaluate, register },
@@ -58,7 +58,7 @@ const move = vi.fn<() => void>();
 
 it('fails a call that never awaited a decision, and names it in the log without the id', async () => {
   evaluate.mockImplementation(() => Promise.resolve(false));
-  const status = await statusOf((access) => {
+  const status = await readStatus((access) => {
     // eslint-disable-next-line nube/await-access -- the mistake this is about.
     if (!access.check('edit', 'project', known.project(7))) {
       throw new Error('Never thrown: a promise is true.');
@@ -97,7 +97,7 @@ it.each<[string, (access: AccessCheck) => unknown]>([
     },
   ],
 ])('fails a call that never awaited %s', async (_name, useAccess) => {
-  expect(await statusOf(useAccess)).toBe(500);
+  expect(await readStatus(useAccess)).toBe(500);
 });
 
 it.each<[string, (access: AccessCheck) => unknown]>([
@@ -128,12 +128,12 @@ it.each<[string, (access: AccessCheck) => unknown]>([
     (access) => background.waitUntil(access.register('project', known.project(7))),
   ],
 ])('takes an answer %s', async (_name, useAccess) => {
-  expect(await statusOf(useAccess)).toBe(200);
+  expect(await readStatus(useAccess)).toBe(200);
   expect(logged).not.toHaveBeenCalled();
 });
 
 it('answers the failure of a handler that stopped before it needed the decision', async () => {
-  const status = await statusOf((access, stop) => {
+  const status = await readStatus((access, stop) => {
     const canEdit = access.check('edit', 'project', known.project(7));
     stop();
     return canEdit;

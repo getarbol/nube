@@ -70,7 +70,7 @@ const answerUnderWay = async (grants: Grants, digest: string): Promise<Admitted 
 export const createGrantCache = () => {
   const environments = new WeakMap<object, Grants>();
 
-  const grantsOf = (env: object): Grants =>
+  const getGrants = (env: object): Grants =>
     environments.getOrInsertComputed(env, () => ({ kept: new Map(), asking: new Map() }));
 
   const keep = ({ kept }: Grants, digest: string, grant: Admitted, cacheTtlMs: number) => {
@@ -86,7 +86,7 @@ export const createGrantCache = () => {
     if (!cacheTtlMs || typeof env !== 'object' || !env) {
       return await ask();
     }
-    const grants = grantsOf(env);
+    const grants = getGrants(env);
     const digest = await sha256Hex(credential);
     const known = keptGrant(grants, digest) ?? (await answerUnderWay(grants, digest));
     if (known) {

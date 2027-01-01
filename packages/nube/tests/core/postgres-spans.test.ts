@@ -32,7 +32,7 @@ const traced = () => {
 };
 
 /** A client that answers as `pg`'s does, to a promise or to a callback, and keeps what it was given. */
-const clientOf = (answer: () => unknown) => {
+const createClient = (answer: () => unknown) => {
   const asked: unknown[][] = [];
   class Client {
     async query(...given: unknown[]): Promise<unknown> {
@@ -84,7 +84,7 @@ describe('querySummary', () => {
 describe('tracePostgres', () => {
   it('gives a query its span and its answer', async () => {
     const spans = traced();
-    const { client, asked } = clientOf(() => found);
+    const { client, asked } = createClient(() => found);
     await expect(client.query('select id from notes where name = $1', [PERSON])).resolves.toBe(found);
     await expect(client.query({ text: 'select id from notes', values: [PERSON] })).resolves.toBe(found);
     expect(asked[0]).toEqual(['select id from notes where name = $1', [PERSON]]);
@@ -101,7 +101,7 @@ describe('tracePostgres', () => {
 
   it('answers the callback of a pool', async () => {
     const spans = traced();
-    const { client, asked } = clientOf(() => found);
+    const { client, asked } = createClient(() => found);
     const reply = vi.fn<(error: unknown, answer?: unknown) => void>();
     expect(client.query('select id from notes', [], reply)).toBeUndefined();
     await vi.waitFor(() => {
@@ -114,10 +114,10 @@ describe('tracePostgres', () => {
   it('counts the rows of several statements, and none of a write that returns nothing', async () => {
     const spans = traced();
     const written = { rows: [], fields: [] };
-    await clientOf(() => [written, found, found]).client.query(
+    await createClient(() => [written, found, found]).client.query(
       'BEGIN; SELECT id FROM notes; SELECT id FROM notes',
     );
-    await clientOf(() => written).client.query('update notes set title = $1', [PERSON]);
+    await createClient(() => written).client.query('update notes set title = $1', [PERSON]);
     expect(spans.map(({ attributes }) => attributes['db.response.returned_rows'])).toEqual([4, undefined]);
   });
 
@@ -127,7 +127,7 @@ describe('tracePostgres', () => {
       code: '23505',
       constraint: 'notes_name_key',
     });
-    const { client } = clientOf(() => {
+    const { client } = createClient(() => {
       throw refusal;
     });
     await expect(client.query('insert into notes values ($1)', [PERSON])).rejects.toBe(refusal);
@@ -146,7 +146,7 @@ describe('tracePostgres', () => {
 
   it('says the class of a failure that never reached Postgres', async () => {
     const spans = traced();
-    const { client } = clientOf(() => {
+    const { client } = createClient(() => {
       throw new RangeError(`no connection for ${PERSON}`);
     });
     await expect(client.query('select id from notes')).rejects.toThrow(RangeError);
@@ -157,7 +157,7 @@ describe('tracePostgres', () => {
   it('leaves a cursor as it is', () => {
     const spans = traced();
     const cursor = { text: 'select id from notes', submit: () => {} };
-    const { client, asked } = clientOf(() => cursor);
+    const { client, asked } = createClient(() => cursor);
     void client.query(cursor);
     expect(asked).toEqual([[cursor]]);
     expect(spans).toEqual([]);

@@ -150,14 +150,14 @@ it('asks which account when the organization connected two', async () => {
 ```
 
 `workos.tokens` has a `session`, a `consent`, a `machine`, an `organizationKey` and a `userKey`. A consent is for the HTTP API,
-unless you name another `audience`, such as `${origin}/mcp`. `workos.sessionOf('user_ANA')` is the session of anybody else, and
+unless you name another `audience`, such as `${origin}/mcp`. `workos.createSession('user_ANA')` is the session of anybody else, and
 `roles`, `workos.register` and `workos.grant` say what each may open, as
 [Check it](https://github.com/getarbol/nube/blob/main/docs/guides/access.md#check-it) shows. `workos.asked` lists what WorkOS was
 asked, who calls included, and `workos.outage.isDown = true` makes it stop answering. Its handler takes no `verify`: a session is
 admitted as one only by your own `auth.ts`.
 
 When callers sign in with Auth0, `createTestAuth0` stands in for it and for Auth0 FGA, over signed tokens: a `session`, a `consent`
-and a `machine`, and `auth0.env` with what `auth.ts` and `policy.ts` read. `auth0.sessionOf('auth0|ANA')` is the session of
+and a `machine`, and `auth0.env` with what `auth.ts` and `policy.ts` read. `auth0.createSession('auth0|ANA')` is the session of
 anybody else, and `roles`, `auth0.register` and `auth0.grant` say what each may open. It does not read your authorization model:
 `roles` states what each role lets people do. The whole test is in
 [Auth0](https://github.com/getarbol/nube/blob/main/docs/guides/auth0.md#test-it).

@@ -18,7 +18,7 @@ const PAYER = { directory: resolve('examples/payer'), port: 5312 };
 const EXPLORER = `http://localhost:${CLINIC.port}/cdn-cgi/local`;
 
 /** The local value of an example's secret, written first when it has none. */
-const secretOf = ({ directory }: typeof CLINIC, name: string, fallback: string): string => {
+const ensureSecret = ({ directory }: typeof CLINIC, name: string, fallback: string): string => {
   const file = join(directory, '.dev.vars');
   const text = existsSync(file) ? readFileSync(file, 'utf-8') : '';
   const stated = new RegExp(`^${name}=(.+)$`, 'mv').exec(text)?.[1];
@@ -52,14 +52,14 @@ const serve = ({ directory, port }: typeof CLINIC) => {
   return { server, output };
 };
 
-const labSecret = secretOf(
+const labSecret = ensureSecret(
   CLINIC,
   'LAB_RESULTS_SECRET',
   `whsec_${new TextEncoder().encode('a local secret of 32 characters!').toBase64()}`,
 );
-const clinicKey = secretOf(CLINIC, 'CLINIC_API_KEY', 'clinic_a-key-for-this-machine');
+const clinicKey = ensureSecret(CLINIC, 'CLINIC_API_KEY', 'clinic_a-key-for-this-machine');
 // Both sides of one key: the clinic sends what the payer expects.
-secretOf(CLINIC, 'PAYER_API_KEY', secretOf(PAYER, 'PAYER_API_KEY', 'payer_a-key-for-this-machine'));
+ensureSecret(CLINIC, 'PAYER_API_KEY', ensureSecret(PAYER, 'PAYER_API_KEY', 'payer_a-key-for-this-machine'));
 const servers = [serve(PAYER), serve(CLINIC)];
 try {
   for (const { port } of [PAYER, CLINIC]) {
@@ -79,7 +79,7 @@ try {
     assert.equal(created.status, 201);
     return id;
   };
-  const statusOf = async (id: string) =>
+  const readStatus = async (id: string) =>
     ((await (await call(`/api/v1/service-requests/${id}`)).json()) as { status: string }).status;
 
   const requestFor = async (documentNumber: string) => {
@@ -98,7 +98,10 @@ try {
 
   // Somebody the payer does not know: it said so over HTTP, and the request ends there.
   const uncovered = await requestFor('99999999');
-  await eventually('the payer to refuse', async () => (await statusOf(uncovered)) === 'revoked' || undefined);
+  await eventually(
+    'the payer to refuse',
+    async () => (await readStatus(uncovered)) === 'revoked' || undefined,
+  );
 
   const payload = JSON.stringify({ serviceRequestId: id, value: '95', unit: 'mg/dL' });
   const signature = await signStandardWebhook({ id: 'msg_1', payload, secret: labSecret });
@@ -107,7 +110,10 @@ try {
       .status;
   assert.equal(await sendResult(), 401);
   assert.equal(await sendResult(signature), 204);
-  await eventually('the request to complete', async () => (await statusOf(id)) === 'completed' || undefined);
+  await eventually(
+    'the request to complete',
+    async () => (await readStatus(id)) === 'completed' || undefined,
+  );
   const report = await eventually('the report', async () => {
     const answer = await call(`/api/v1/service-requests/${id}/report`);
     return answer.ok ? await answer.text() : undefined;
@@ -137,6 +143,22 @@ try {
   const askAgent = async (name: string, input: Record<string, string>) =>
     await callTool(`http://localhost:${CLINIC.port}`, clinicKey, name, input);
   assert.match(await askAgent('get_lab_request', { serviceRequestId: id }), /completed/v);
+
+  // One encounter goes out as Colombia's RDA. The other lacks a day of birth, and anybody can ask so before.
+  const getSummary = async (number: number, path = '') =>
+    await call(`/api/v1/encounters/encounter-01jgfjjz00e00800000000000${number}/summary${path}`);
+  const written = await getSummary(1);
+  assert.equal(written.status, 200);
+  assert.equal(((await written.json()) as { resourceType: string }).resourceType, 'Bundle');
+  const incomplete = await getSummary(2);
+  assert.equal(incomplete.status, 409);
+  assert.match(await incomplete.text(), /RECORD_INCOMPLETE.*\/patient\/birthDate/v);
+  assert.equal((await getSummary(3)).status, 404);
+  assert.deepEqual(await (await getSummary(1, '/issues')).json(), { issues: [] });
+  assert.match(
+    await askAgent('check_encounter_summary', { encounterId: 'encounter-01jgfjjz00e008000000000002' }),
+    /birthDate/v,
+  );
 
   // A search and its next page, then a range of days, as a person writes them in an address.
   type Page = {

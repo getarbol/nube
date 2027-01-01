@@ -19,12 +19,13 @@ and MCP tool `get_note`.
 ## One projection
 
 ```ts
-// lib/notes.ts
+// lib/notes/schemas.ts
 import { defineId, t } from '@arbol-ai/nube/schemas';
-import type { Static } from '@arbol-ai/nube/schemas';
+import type { Static, TypeId } from '@arbol-ai/nube/schemas';
 
 // note_01jfw8c3zqe5s9t0hbg2mz8x4k: the kind, then a time-ordered UUIDv7 in the TypeID format.
 export const NoteId = defineId('note');
+export type NoteId = TypeId<'note'>;
 export const Note = t.Object(
   {
     id: NoteId.schema,
@@ -35,6 +36,7 @@ export const Note = t.Object(
 );
 export type Note = Static<typeof Note>;
 export const CreateNote = t.Pick(Note, ['title']);
+export type CreateNote = Static<typeof CreateNote>;
 ```
 
 Use `t` from the root for Worker-only modules. Use the runtime-free schemas entry when a
@@ -42,7 +44,7 @@ browser shares the module. A public field needs a meaningful description, limits
 nullability. Distinguish a missing property from a supplied null. Reuse a schema name only for
 the same shape. Mark credentials `secret: true` and exclude them from result projections.
 Health data is HL7 FHIR: a patient, a condition, an encounter or a diagnosis comes from `@arbol-ai/nube/fhir`, and is stored and answered in that
-shape. Never write a second shape for one of them, nor for a country: `PatientRDA.write(patient)` and `AmbulatoryRDA.write(visit)`, of `@arbol-ai/nube/fhir/colombia`, and those of `/fhir/united-states` and `/fhir/international`, say what each asks for from the same record, and `missing` says what to ask the clinic for; for a tool's input, take the few fields it needs with `t.Pick`. An object of your own takes the
+shape. Never write a second shape for one of them, nor for a country: `output: PatientRDA` takes the `Patient` you keep and `output: AmbulatoryRDA` the visit, both of `@arbol-ai/nube/fhir/colombia`, as do those of `/fhir/united-states` and `/fhir/international`, and what the record lacks answers 409 `RECORD_INCOMPLETE` by itself: read [the guide](https://github.com/getarbol/nube/blob/main/docs/guides/interoperability.md) first; for a tool's input, take the few fields it needs with `t.Pick`. An object of your own takes the
 [names](conventions.md#one-name-for-each-thing) that FHIR gives its fields. What a payer's portal says of a person is
 no FHIR: answer `Affiliation` or `List(Authorization)`, from the root, with the table of `payerMapping`: each field by the title it has in the portal. `status` is a code and
 `payerStatus` the payer's word; two words that say different things never share a code. Nothing is `null`: `blankFields` names what the portal leaves blank. An instant goes out in UTC, with the payer's `timeZone` beside it. The input is `PayerDocument(['CC', 'TI', 'NU'])`, with the types that the portal can look for; those that only payers have are never for FHIR. A word nobody mapped is `custom`, also for a `documentType` and a `sex`, and a field nobody named
@@ -53,8 +55,8 @@ of `drizzle-orm/typebox` and build `Note` with `t.Object({ id: NoteId.schema, ob
 Declare a timestamp as `Timestamp` and a day as `Day`: text in JSON, `Temporal` in code. Answer a column with `row.createdAt.toTemporalInstant()`.
 Derive input with `t.Pick`, `t.Omit` and `t.Partial`. Never spread a database row into a response, and read a JSON column with
 `readSchema`, which drops the fields its schema does not name: one left there by an older version fails the answer.
-For lists use `ListQuery`, `List` and `listRange` with `listOf` (or `sliceList` in memory), and for a search `SearchQuery`, `SearchResult`
-and `searchRange` with `searchOf`; the [API conventions](conventions.md#lists) show the route and the query.
+For lists use `ListQuery` and `List`, and answer the rows of `findMany({ ...page, where: { ...page.where, organizationId } })` (or `sliceList` in memory); for a search `SearchQuery`, `SearchResult`
+and `searchRange` with `searchPage`; the [API conventions](conventions.md#lists) show the route and the query.
 
 ## Choose the narrowest place to load data
 
@@ -83,7 +85,7 @@ export default defineContext(({ env }) => {
 `database` passes a request-local `pg.Pool` with `max: 1` to `drizzle({ client, relations })`.
 The first query opens the connection. Inside `db.transaction`, query through `tx` only.
 
-Keep single-use queries inside the handler. For several children sharing one parent, use
+Keep a single-use query in the function of its operation. For several children sharing one parent, use
 folder middleware. A private note lookup there will never slow down an unrelated collection
 or force a collection route to provide an item ID.
 
@@ -91,7 +93,7 @@ or force a collection route to provide an item ID.
 // routes/v1/notes/$noteId/_middleware.ts
 import { defineMiddleware } from '@arbol-ai/nube';
 
-import type { Note } from '#lib/notes';
+import type { Note } from '#lib/notes/schemas';
 
 export default defineMiddleware({
   errors: ['NOTE_NOT_FOUND'],
@@ -121,13 +123,13 @@ Nothing logs the failure then, so report it with `reportUnexpected`. One that ca
 ```ts
 // routes/v1/notes/$noteId/index.get.ts
 import { Scope } from '#auth';
-import { Note, NoteId } from '#lib/notes';
+import { Note, NoteId } from '#lib/notes/schemas';
 import { defineHandler } from '#nube/routes/v1/notes/$noteId';
 
 export default defineHandler({
   description: 'Read one note in the current organization.',
   permissions: [Scope.NOTES_READ],
-  mcp: 'get_note',
+  mcp: true,
   input: { noteId: NoteId.schema },
   output: Note,
   handler: ({ note }) => note,

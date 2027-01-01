@@ -1,7 +1,9 @@
 import type { UsageEvent } from '@arbol-ai/nube/meter';
 import { DurableObject } from 'cloudflare:workers';
 
-import type { ClinicPatient, LabRequest, LabResult } from '#lib/records';
+import type { LabResult } from '#lib/observations/schemas';
+import type { ClinicPatient } from '#lib/patients/schemas';
+import type { LabRequest } from '#lib/service-requests/schemas';
 
 /** What the records keep, by its type in FHIR. */
 interface Kept {
@@ -88,7 +90,7 @@ export default class HealthRecords extends DurableObject<Env> {
   }
 
   /** How many units of a feature were used. */
-  usageOf(feature: string): number {
+  totalUsage(feature: string): number {
     return this.ctx.storage.sql
       .exec<{ units: number }>(
         'SELECT coalesce(sum(value), 0) AS units FROM usage WHERE feature = ?',

@@ -111,22 +111,22 @@ interface Found {
   readonly taken: readonly Entry[];
   readonly blank: readonly string[];
 }
-type EntryOf = (title: string) => Entry | undefined;
-type Reader = (entryOf: EntryOf) => Found;
+type FindEntry = (title: string) => Entry | undefined;
+type Reader = (findEntry: FindEntry) => Found;
 
 const isTable = (field: unknown): field is PayerTable =>
   typeof field === 'object' && field !== null && 'answer' in field && 'fields' in field;
-const fieldOf = (field: unknown): PayerField =>
+const toPayerField = (field: unknown): PayerField =>
   typeof field === 'string' ? { title: field } : (field as PayerField);
 /** How a name is read when the table does not say it, by the answer that has it. */
 const NAME_READERS: Readonly<Record<string, Readonly<Record<string, (text: string) => string>>>> = {
   PatientSummary: { givenName: readName, familyName: readName, fullName: readName },
   PostalAddress: { city: readName, state: readState },
 };
-const detailsOf = (fields: PayerTable['fields']) => Object.entries((fields.details ?? {}) as Details);
+const listDetails = (fields: PayerTable['fields']) => Object.entries((fields.details ?? {}) as Details);
 /** `payerStatus`, of `status`. */
 const ownName = (name: string): string => `payer${name.charAt(0).toUpperCase()}${name.slice(1)}`;
-const nameOf = (schema: TSchema): string | undefined => (schema as { $id?: string }).$id;
+const readSchemaId = (schema: TSchema): string | undefined => (schema as { $id?: string }).$id;
 /** Whether a field has a code of Nube with the payer's own word beside it, as `status` and `payerStatus`. */
 const isCoded = (properties: Properties, name: string): boolean =>
   ownName(name) in properties && 'enum' in (properties[name] ?? {});
@@ -135,7 +135,7 @@ const isCoded = (properties: Properties, name: string): boolean =>
 const PLAIN_CODES = new Set(['documentType', 'sex']);
 
 /** What a payer wrote, as text, or `undefined` for a blank: a `-` or a row of asterisks says nothing. */
-const textOf = (held: unknown): string | undefined => {
+const readText = (held: unknown): string | undefined => {
   const text = (typeof held === 'string' ? held : JSON.stringify(held ?? '')).trim();
   return /[\p{L}\p{N}]/v.test(text) ? text : undefined;
 };
@@ -157,10 +157,13 @@ const valueReader = (schema: TSchema, { words = {}, read }: PayerField | PayerDe
     return read;
   }
   const codes = new Map(
-    [...sharedWords(nameOf(schema)), ...Object.entries(words)].map(([word, code]) => [folded(word), code]),
+    [...sharedWords(readSchemaId(schema)), ...Object.entries(words)].map(([word, code]) => [
+      folded(word),
+      code,
+    ]),
   );
   const plain = (text: string) =>
-    nameOf(schema) === 'DocumentNumber' ? text.replaceAll(/[\s.\-]/gv, '').toUpperCase() : text;
+    readSchemaId(schema) === 'DocumentNumber' ? text.replaceAll(/[\s.\-]/gv, '').toUpperCase() : text;
   return (text: string): unknown => codes.get(folded(text)) ?? plain(text);
 };
 
@@ -177,8 +180,8 @@ const fieldReader = (
 ): Reader => {
   const titles = [field.title ?? []].flat();
   const readShownValue = valueReader(schema, field);
-  return (entryOf) => {
-    const entries = titles.flatMap((title) => entryOf(title) ?? []);
+  return (findEntry) => {
+    const entries = titles.flatMap((title) => findEntry(title) ?? []);
     const text = entries.flatMap((entry) => entry.text ?? []).join(' ');
     if (!text) {
       return { facts: {}, taken: entries, blank: entries.length > 0 ? [`${path}${name}`] : [] };
@@ -197,7 +200,7 @@ const fieldReader = (
 
 const tableReader = ({ answer, fields }: Pick<PayerTable, 'answer' | 'fields'>, path = ''): Reader => {
   const { properties } = answer as { properties: Properties };
-  const nameReaders = NAME_READERS[nameOf(answer) ?? ''] ?? {};
+  const nameReaders = NAME_READERS[readSchemaId(answer) ?? ''] ?? {};
   const own = Object.entries(fields).flatMap(([name, field]): Reader[] => {
     const schema = properties[name];
     if (isTable(field)) {
@@ -206,24 +209,24 @@ const tableReader = ({ answer, fields }: Pick<PayerTable, 'answer' | 'fields'>, 
         return [];
       }
       const inner = tableReader(field, `${path}${name}.`);
-      return [(entryOf) => under(name, inner(entryOf))];
+      return [(findEntry) => under(name, inner(findEntry))];
     }
     return name === 'details' || !schema
       ? []
       : [
           fieldReader({ name, path, coded: isCoded(properties, name) }, schema, {
             ...(nameReaders[name] ? { read: nameReaders[name] } : {}),
-            ...fieldOf(field),
+            ...toPayerField(field),
           }),
         ];
   });
-  const details = detailsOf(fields).map(([name, detail]) =>
+  const details = listDetails(fields).map(([name, detail]) =>
     fieldReader({ name, path: `${path}details.` }, detail.schema ?? Type.String(), detail),
   );
-  return (entryOf) =>
+  return (findEntry) =>
     joined([
-      ...own.map((part) => part(entryOf)),
-      under('details', joined(details.map((part) => part(entryOf)))),
+      ...own.map((part) => part(findEntry)),
+      under('details', joined(details.map((part) => part(findEntry)))),
     ]);
 };
 
@@ -231,7 +234,7 @@ const tableReader = ({ answer, fields }: Pick<PayerTable, 'answer' | 'fields'>, 
  * The answer as one payer gives it: one object, with the fields every payer shares and what is only this
  * payer's.
  */
-const schemaOf = (answer: TObject, fields: PayerTable['fields']): TSchema => {
+const createPayerSchema = (answer: TObject, fields: PayerTable['fields']): TSchema => {
   const { properties } = answer as { properties: Properties };
   const changed = Object.entries(fields).flatMap(([name, field]): [string, TSchema][] => {
     if (isTable(field)) {
@@ -243,14 +246,14 @@ const schemaOf = (answer: TObject, fields: PayerTable['fields']): TSchema => {
         ? [[name, Type.With(list, { items: field.schema })]]
         : [[name, Type.Optional(field.schema)]];
     }
-    const { description } = fieldOf(field);
+    const { description } = toPayerField(field);
     const described = isCoded(properties, name) ? ownName(name) : name;
     const schema = properties[described];
     return name === 'details' || description === undefined || !schema
       ? []
       : [[described, Type.With(schema, { description })]];
   });
-  const details = detailsOf(fields).map(([name, { schema = Type.String(), description }]) => [
+  const details = listDetails(fields).map(([name, { schema = Type.String(), description }]) => [
     name,
     Type.Optional(Type.With(schema, { description })),
   ]);
@@ -284,7 +287,7 @@ const schemaOf = (answer: TObject, fields: PayerTable['fields']): TSchema => {
 };
 
 /** Each title once, by how it is written or, failing that, by what it says. */
-const entriesBy = (entries: readonly Entry[]): EntryOf => {
+const entriesBy = (entries: readonly Entry[]): FindEntry => {
   const exact = new Map(entries.map((entry) => [entry.title, entry]));
   const alike = new Map(entries.toReversed().map((entry) => [folded(entry.title), entry]));
   return (title) => exact.get(title) ?? alike.get(folded(title));
@@ -314,7 +317,7 @@ export const payerMapping = <Answer extends TObject, const Fields extends PayerF
   let reader: Reader | undefined;
   const readShown = (shown: Readonly<Record<string, unknown>>, own: Facts): Facts => {
     reader ??= tableReader({ answer, fields });
-    const entries = Object.entries(shown).map(([title, held]) => ({ title, text: textOf(held) }));
+    const entries = Object.entries(shown).map(([title, held]) => ({ title, text: readText(held) }));
     const { facts, taken, blank } = reader(entriesBy(entries));
     const placed = new Set(taken);
     const rest = entries.filter((entry) => !placed.has(entry));
@@ -336,8 +339,10 @@ export const payerMapping = <Answer extends TObject, const Fields extends PayerF
       Object.keys(properties).flatMap((name) => (said[name] === undefined ? [] : [[name, said[name]]])),
     );
   };
-  return { answer, fields, schema: schemaOf(answer, fields), read: readShown } as unknown as PayerMapping<
-    Answer,
-    Fields
-  >;
+  return {
+    answer,
+    fields,
+    schema: createPayerSchema(answer, fields),
+    read: readShown,
+  } as unknown as PayerMapping<Answer, Fields>;
 };

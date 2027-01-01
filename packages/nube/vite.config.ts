@@ -10,7 +10,7 @@ import type { Plugin } from 'vite-plus';
  * chunk has twice.
  */
 const PURE =
-  /^(?:Type(?:\$\d+)?\.\w+|Memory\.Update|define(?:Id|Errors|Profile|Document|Extension|CodeSystem)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|codesOf|documentTypes|documentOf|sayAll|text|day|one|many|itself|named|diagnosisCoding)(?:\$\d+)?$/v;
+  /^(?:Type(?:\$\d+)?\.\w+|Memory\.Update|define(?:Id|Errors|Profile|Document|Extension|CodeSystem|CodeList)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|defineCodes|documentTypes|createDocumentSchema|sayAll|text|day|one|many|itself|named|diagnosisCoding)(?:\$\d+)?$/v;
 
 /** The part of a syntax tree this file reads. */
 interface Node {

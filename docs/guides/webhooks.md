@@ -14,7 +14,7 @@ import { t } from '@arbol-ai/nube';
 import { webhook } from '@arbol-ai/nube/webhook';
 
 import { acceptDelivery } from '#lib/deliveries';
-import { NoteId } from '#lib/notes';
+import { NoteId } from '#lib/notes/schemas';
 
 export default webhook({
   secret: (env) => env.NOTES_WEBHOOK_SECRET,

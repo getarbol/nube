@@ -2,7 +2,7 @@
 import type { TSchema } from 'typebox';
 import type { TLocalizedValidationError } from 'typebox/error';
 
-import { isRecord, logged as loggedOf, ProjectError } from '../internal/checks';
+import { isRecord, logged as description, ProjectError } from '../internal/checks';
 import type { ErrorDescription } from '../observability/diagnostics';
 import { pointerSegments } from './json-schema';
 import { admitsValue, AssertError, MAX_ISSUES, Value } from './typebox';
@@ -36,7 +36,7 @@ export class SchemaValidationError extends TypeError {
     this.#schema = schema;
   }
   /** The fields to correct, for a log. */
-  get [loggedOf](): Pick<ErrorDescription, 'fields'> {
+  get [description](): Pick<ErrorDescription, 'fields'> {
     const schema = this.#schema;
     return schema
       ? {
@@ -92,6 +92,10 @@ export const schemaIssues = (errors: readonly TLocalizedValidationError[]): Sche
     .filter((error, index, told) => !isEcho(error, told[index - 1]))
     .flatMap(errorIssues)
     .slice(0, MAX_ISSUES);
+
+/** What a schema refuses of a value, or nothing. */
+export const valueIssues = (schema: TSchema, value: unknown): SchemaIssue[] =>
+  admitsValue(schema, value) ? [] : schemaIssues(Value.Errors(schema, value));
 
 /** The issues of a refused decode, at most `MAX_ISSUES`, or null when a codec threw something of its own. */
 export const decodeIssues = (error: unknown): SchemaIssue[] | null => {
@@ -149,7 +153,8 @@ export const schemaMistake = (
 
 /** Throws the mistake of a value the project's own code gave, when its schema refuses it. */
 export const refuseMismatch = (opening: string, schema: TSchema, value: unknown): void => {
-  if (!admitsValue(schema, value)) {
-    throw schemaMistake(opening, schema, schemaIssues(Value.Errors(schema, value)));
+  const issues = valueIssues(schema, value);
+  if (issues.length > 0) {
+    throw schemaMistake(opening, schema, issues);
   }
 };

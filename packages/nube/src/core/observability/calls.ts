@@ -31,7 +31,7 @@ export type CallOutcome =
   | { ok: false; status: number; code?: string; reason?: string | undefined };
 
 /** How a call ended, by what it answered. */
-export const outcomeOf = (errors: Pick<ErrorCatalog, 'status'>, answer: Result<unknown, Failure>) => {
+export const describeOutcome = (errors: Pick<ErrorCatalog, 'status'>, answer: Result<unknown, Failure>) => {
   if (answer.ok) {
     return { ok: true as const };
   }
@@ -41,7 +41,7 @@ export const outcomeOf = (errors: Pick<ErrorCatalog, 'status'>, answer: Result<u
 };
 
 /** What a call's span says it is. */
-const attributesOf = (service: string, call: ObservedCall): SpanAttributes => ({
+const createSpanAttributes = (service: string, call: ObservedCall): SpanAttributes => ({
   'service.name': service,
   'operation.name': call.operation,
   'nube.surface': call.surface,
@@ -89,7 +89,7 @@ export const observeCall = async <Answer>(
     showEnded(call.name, ended, startedAt);
     return answer;
   };
-  return await inSpan(call.name, observed, attributesOf(service, call));
+  return await inSpan(call.name, observed, createSpanAttributes(service, call));
 };
 
 /** One request while it is answered: its invocation's span says what is known of it, then how it ended. */
@@ -121,7 +121,7 @@ export const observeRequest = (
   const learn: ObservedRequest['learn'] = (learned) => {
     known = { ...known, ...learned };
     const { name } = known;
-    annotateSpan({ ...(name ? { name } : {}), attributes: attributesOf(service, known) });
+    annotateSpan({ ...(name ? { name } : {}), attributes: createSpanAttributes(service, known) });
   };
   /** Of several calls, one that failed decides: a request never reads as a success beside a failure. */
   const settle = (outcome: CallOutcome) => {

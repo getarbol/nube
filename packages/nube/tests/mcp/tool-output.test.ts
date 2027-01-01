@@ -22,7 +22,7 @@ const strict = <P extends Record<string, ReturnType<typeof t.String>>>(fields: P
   t.Object(fields, { additionalProperties: false });
 
 /** The faults of a tool with this input and output, by field. */
-const faultsOf = (
+const listFaults = (
   input: Parameters<typeof toolInputSchema>[0],
   output: Parameters<typeof toolOutputSchema>[0],
 ) =>
@@ -33,9 +33,9 @@ const faultsOf = (
 
 describe('MCP tool outputs', () => {
   it('takes a List paged by ListQuery, a bounded array and an array below the root', () => {
-    expect(faultsOf(ListQuery(NoteId), List(Note))).toEqual([]);
+    expect(listFaults(ListQuery(NoteId), List(Note))).toEqual([]);
     expect(
-      faultsOf(
+      listFaults(
         strict({}),
         t.Object(
           {
@@ -49,7 +49,7 @@ describe('MCP tool outputs', () => {
   });
 
   it('refuses a list with no bound at the root, in each member of a union', () => {
-    const faults = faultsOf(
+    const faults = listFaults(
       strict({}),
       t.Union([
         t.Object({ notes: t.Array(Note) }, { additionalProperties: false }),
@@ -61,15 +61,15 @@ describe('MCP tool outputs', () => {
   });
 
   it('refuses a List whose input takes no list query, so no agent can ask for the next page', () => {
-    const faults = faultsOf(strict({ q: t.String() }), List(Note));
+    const faults = listFaults(strict({ q: t.String() }), List(Note));
     expect(faults).toEqual([
       { path: 'output.data', problem: expect.stringContaining('the input takes no limit or startingAfter') },
     ]);
   });
 
   it('takes a SearchResult paged by SearchQuery, and refuses it with any other input', () => {
-    expect(faultsOf(SearchQuery({ title: t.String() }), SearchResult(Note))).toEqual([]);
-    expect(faultsOf(ListQuery(NoteId), SearchResult(Note))).toEqual([
+    expect(listFaults(SearchQuery({ title: t.String() }), SearchResult(Note))).toEqual([]);
+    expect(listFaults(ListQuery(NoteId), SearchResult(Note))).toEqual([
       { path: 'output.data', problem: expect.stringContaining('the input takes no limit or page') },
     ]);
   });
@@ -81,9 +81,9 @@ describe('MCP tool outputs', () => {
     );
     const { limit } = ListQuery(NoteId).properties;
     expect(
-      faultsOf(t.Object({ limit, page: t.Optional(t.String()) }, { additionalProperties: false }), changes),
+      listFaults(t.Object({ limit, page: t.Optional(t.String()) }, { additionalProperties: false }), changes),
     ).toEqual([]);
-    expect(faultsOf(ListQuery(NoteId), changes)).toEqual([
+    expect(listFaults(ListQuery(NoteId), changes)).toEqual([
       { path: 'output.data', problem: expect.stringContaining('the input takes no limit or page') },
     ]);
   });
@@ -95,7 +95,7 @@ describe('MCP tool outputs', () => {
       },
       { additionalProperties: false },
     );
-    expect(faultsOf(strict({}), output).map(({ path }) => path)).toEqual(['output.author']);
+    expect(listFaults(strict({}), output).map(({ path }) => path)).toEqual(['output.author']);
   });
 
   it('names the operation, the tool, each field and the way back to HTTP', () => {

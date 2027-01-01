@@ -4,14 +4,27 @@ import { describe, expect, it } from 'bun:test';
  * One record, written as Colombia, the United States and any other country ask for it. Everything is
  * invented.
  */
+import type { StaticDecode, TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 
-import { Bundle, Icd11, Patient, payerReference, readResource, referenceTo } from '../../../src/fhir';
+import {
+  Bundle,
+  guideIssues,
+  guideOmissions,
+  Icd11,
+  Patient,
+  payerReference,
+  readResource,
+  RecordIncompleteError,
+  referenceTo,
+} from '../../../src/fhir';
 import type {
+  Composition,
   CompositionSection,
+  Condition,
   Encounter,
+  FhirSchema,
   MedicationRequest,
-  Organization,
   ServiceRequest,
 } from '../../../src/fhir';
 import {
@@ -20,68 +33,64 @@ import {
   ConditionRDA,
   EmergencyRDA,
   EncounterAmbulatoryRDA,
-  ExtensionDiagnosisType,
-  ExtensionPatientDisability,
+  EntornoAtencion,
+  extensionDiagnosisType,
+  extensionDischargeDisposition,
+  extensionPatientDisability,
   HealthBenefitPlanAdminOrganizationRDA,
+  HospitalizationRDA,
   MedicationRequestRDA,
   PatientRDA,
-  ServiceRequestRDA,
+  PatientStatementRDA,
 } from '../../../src/fhir/guides/colombia';
 import { PatientIPS, SummaryIPS } from '../../../src/fhir/guides/international';
-import { UsCorePatient } from '../../../src/fhir/guides/united-states';
+import {
+  extensionUsCoreIndividualSex,
+  extensionUsCoreRace,
+  UsCorePatient,
+} from '../../../src/fhir/guides/united-states';
 import {
   CLINIC,
-  clinic,
-  composition,
   consultation,
-  DENGUE,
   dengue,
   DOCUMENT,
-  ENCOUNTER,
-  epicrisis,
-  everything,
-  GASTROENTERITIS,
   gastroenteritis,
-  INSURER,
   insurer,
+  OFFICE,
   PATIENT,
   patient,
   penicillin,
   practitioner,
-  WEIGHT,
-  weight,
+  registered,
+  summary,
+  visit,
 } from './record';
+import { emergency, hospitalization, statement } from './stays';
 
 const RDA = 'https://fhir.minsalud.gov.co/rda';
-const url = 'https://api.acme.example/fhir';
-const timestamp = '2026-12-01T15:31:00Z';
-const parts = { id: DOCUMENT, url, timestamp, composition, resources: everything };
+const ABSENT = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason';
 
-/** The clinic with what the Ministry also asks of a provider. */
-const registered: Organization = {
-  ...clinic,
-  type: [
-    { coding: [{ system: `${RDA}/CodeSystem/ColombianProviderClass`, code: 'IPS' }] },
-    ...(clinic.type ?? []),
-  ],
-  address: [
-    {
-      use: 'work',
-      type: 'physical',
-      text: 'Calle 1 # 2-3, Medellín',
-      line: ['Calle 1 # 2-3'],
-      city: 'Medellín',
-      state: 'Antioquia',
-      country: 'CO',
-    },
-  ],
-};
+/** What keeps a record from going out, by its place. */
+const stopping = <S extends TSchema>(schema: S, said: StaticDecode<S>): string[] =>
+  guideIssues(schema, said).map(({ code, path }) => `${code} ${path}`);
+/** The JSON of a resource, which stays one of its type. */
+const written = <R>(schema: FhirSchema<R>, said: R): R =>
+  Value.Encode(schema as unknown as TSchema, said) as R;
+
+it('takes the same visit for another country, and says what it has no place for', () => {
+  const abroad: SummaryIPS = { ...visit, url: 'https://api.acme.example/fhir', medications: 'notasked' };
+  expect(stopping(SummaryIPS, abroad)).toStrictEqual([]);
+  expect(guideOmissions(SummaryIPS, abroad)).toContain('/payers');
+  // @ts-expect-error The RDA links by id, and has no address.
+  const withAddress: AmbulatoryRDA = { ...visit, url: 'https://api.acme.example/fhir' };
+  expect(guideOmissions(AmbulatoryRDA, withAddress)).toContain('/url');
+});
 
 describe('a resource as a guide asks for it', () => {
   it('writes the patient of the RDA with nothing missing', () => {
-    const { resource, missing, leftOut } = PatientRDA.write(patient);
-    expect(missing).toStrictEqual([]);
-    expect(leftOut).toStrictEqual(['Patient.extension[3]', 'Patient.telecom']);
+    expect(stopping(PatientRDA, patient)).toStrictEqual([]);
+    expect(guideOmissions(PatientRDA, patient)).toStrictEqual(['/extension/3', '/telecom']);
+    const resource = written(PatientRDA, patient);
     expect(Value.Check(Patient, resource)).toBe(true);
     expect(resource).toMatchObject({
       meta: { profile: [`${RDA}/StructureDefinition/PatientRDA`] },
@@ -102,36 +111,51 @@ describe('a resource as a guide asks for it', () => {
 
   it('does not change the resource it is given', () => {
     const before = structuredClone(patient);
-    PatientRDA.write(patient);
+    written(PatientRDA, patient);
     expect(patient).toStrictEqual(before);
   });
 
-  it('says by its place what nobody said', () => {
-    const { missing } = PatientRDA.write({ resourceType: 'Patient', gender: 'female' });
-    expect(missing).toStrictEqual([
-      'Patient.extension:ExtensionPatientNationality',
-      'Patient.extension:ExtensionPatientEthnicity',
-      'Patient.extension:ExtensionPatientDisability',
-      'Patient.identifier',
-      'Patient.active',
-      'Patient.name:OfficialPatientName',
-      'Patient.gender.extension:ExtensionBiologicalGender',
-      'Patient.birthDate',
-      'Patient.address:HomeAddress',
-    ]);
+  it('writes again what it wrote', () => {
+    const once = written(PatientRDA, patient);
+    expect(written(PatientRDA, once)).toStrictEqual(once);
   });
 
-  it('asks for what a source left blank, and keeps the mark', () => {
-    const blank = readResource(Patient, { ...patient, birthDate: '' }, { extensionUrl: `${url}/` });
+  it('says each thing that nobody said, by its place', () => {
+    expect(guideIssues(PatientRDA, { resourceType: 'Patient', gender: 'female' })).toStrictEqual(
+      [
+        ['/extension', 'must have ExtensionPatientNationality'],
+        ['/extension', 'must have ExtensionPatientEthnicity'],
+        ['/extension', 'must have ExtensionPatientDisability'],
+        ['/identifier', 'must be present'],
+        ['/active', 'must be present'],
+        ['/name', 'must have OfficialPatientName'],
+        ['/_gender/extension', 'must have ExtensionBiologicalGender'],
+        ['/birthDate', 'must be present'],
+        ['/address', 'must have HomeAddress'],
+      ].map(([path = '', message = '']) => ({ code: 'MISSING', path, message })),
+    );
+  });
+
+  it('refuses a value that FHIR does not take', () => {
+    expect(guideIssues(PatientRDA, { ...patient, birthDate: 'yesterday' })).toContainEqual(
+      expect.objectContaining({ code: 'INVALID', path: '/birthDate' }),
+    );
+    expect(() => written(PatientRDA, { ...patient, birthDate: 'yesterday' })).toThrow(RecordIncompleteError);
+  });
+
+  it('asks for what a source left blank, though it says why', () => {
+    const blank = readResource(
+      Patient,
+      { ...patient, birthDate: '' },
+      { extensionUrl: 'https://api.acme.example/fhir/' },
+    );
     const marked = { ...blank, _birthDate: { extension: [{ url: ABSENT, valueCode: 'unknown' }] } };
-    const { resource, missing } = PatientRDA.write(marked as Patient);
-    expect(missing).toStrictEqual(['Patient.birthDate']);
-    expect(resource).toHaveProperty('_birthDate.extension[0].url', ABSENT);
+    expect(stopping(PatientRDA, marked as Patient)).toStrictEqual(['MISSING /birthDate']);
   });
 
   it('names a code of ICD-11 as the guide does', () => {
-    const { resource } = ConditionRDA.write(gastroenteritis);
-    expect(resource.code?.coding?.map(({ system }) => system)).toStrictEqual([
+    const { code } = written(ConditionRDA, gastroenteritis);
+    expect(code?.coding?.map(({ system }) => system)).toStrictEqual([
       'http://hl7.org/fhir/sid/icd-10',
       'http://hl7.org/fhir/sid/icd-11',
     ]);
@@ -139,9 +163,7 @@ describe('a resource as a guide asks for it', () => {
   });
 
   it('writes the names and the ids that the guide gives', () => {
-    const { resource, missing } = EncounterAmbulatoryRDA.write(consultation);
-    expect(missing).toStrictEqual([]);
-    expect(resource).toMatchObject({
+    expect(written(EncounterAmbulatoryRDA, consultation)).toMatchObject({
       class: { code: 'AMB', display: 'ambulatory' },
       participant: [{ id: 'AttenderPhysician' }],
       diagnosis: [{ id: 'MainDiagnosis', use: { coding: [{ display: 'diagnóstico primario' }] } }],
@@ -156,45 +178,38 @@ describe('a resource as a guide asks for it', () => {
       medicationCodeableConcept: { text: 'Amoxicilina' },
       subject: referenceTo('Patient', PATIENT),
     };
-    const { resource, missing, leftOut } = MedicationRequestRDA.write(stopped);
-    expect(resource).not.toHaveProperty('status');
-    expect(missing).toContain('MedicationRequest.status');
-    expect(leftOut).toContain('MedicationRequest.status');
+    expect(stopping(MedicationRequestRDA, stopped)).toContain('INVALID /status');
   });
 
   it('asks for the status, which changes what the rest means', () => {
     const { status: _, ...unsaid } = consultation;
-    const { resource, missing } = EncounterAmbulatoryRDA.write(unsaid as Encounter);
-    expect(missing).toStrictEqual(['Encounter.status']);
-    expect(resource).not.toHaveProperty('status');
+    expect(stopping(EncounterAmbulatoryRDA, unsaid as Encounter)).toStrictEqual(['MISSING /status']);
   });
 
-  it('asks about a condition that is over, which the guide would send as one that is not', () => {
-    expect(ConditionRDA.write(dengue).missing).toContain('Condition.clinicalStatus');
+  it('refuses a condition that is over, which the guide would send as one that is not', () => {
+    expect(stopping(ConditionRDA, dengue)).toStrictEqual(['INVALID /clinicalStatus']);
   });
 
   it('writes the same patient for the United States and for any country', () => {
     for (const profile of [UsCorePatient, PatientIPS]) {
-      const { resource, missing } = profile.write(patient);
-      expect(missing).toStrictEqual([]);
+      expect(stopping(profile, patient)).toStrictEqual([]);
+      const resource = written(profile, patient);
       expect(resource.telecom).toStrictEqual(patient.telecom);
       expect(JSON.stringify(resource)).not.toContain('acme.example');
-      expect(resource.meta).toStrictEqual({ profile: [profile.url] });
+      expect(resource.meta?.profile).toHaveLength(1);
     }
   });
 
   it('tells an insurer from a provider', () => {
-    expect(HealthBenefitPlanAdminOrganizationRDA.write(insurer).missing).toStrictEqual([]);
-    expect(CareDeliveryOrganizationRDA.write(registered).missing).toStrictEqual([]);
-    expect(CareDeliveryOrganizationRDA.write(insurer).missing).not.toStrictEqual([]);
+    expect(stopping(HealthBenefitPlanAdminOrganizationRDA, insurer)).toStrictEqual([]);
+    expect(stopping(CareDeliveryOrganizationRDA, registered)).toStrictEqual([]);
+    expect(stopping(CareDeliveryOrganizationRDA, insurer)).not.toStrictEqual([]);
   });
 });
 
-const ABSENT = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason';
-
 describe('an extension of a guide', () => {
   it('takes the system and the name of its code from the guide', () => {
-    expect(ExtensionPatientDisability.write('08')).toStrictEqual({
+    expect(extensionPatientDisability('08')).toStrictEqual({
       url: `${RDA}/StructureDefinition/ExtensionPatientDisability`,
       valueCoding: {
         system: `${RDA}/CodeSystem/ColombianDisabilityClassification`,
@@ -202,9 +217,39 @@ describe('an extension of a guide', () => {
         display: 'Sin discapacidad',
       },
     });
-    expect(ExtensionDiagnosisType.write('02')).toMatchObject({
+    expect(extensionDiagnosisType('02')).toMatchObject({
       valueCoding: { code: '02', display: 'Confirmado Nuevo' },
     });
+    // @ts-expect-error -- the guide lists its codes, and this is none of them.
+    extensionPatientDisability('8');
+    expect(extensionUsCoreIndividualSex('248152002', 'Female')).toHaveProperty(
+      'valueCoding.code',
+      '248152002',
+    );
+  });
+
+  it('takes each part of one that has several, by its name', () => {
+    expect(
+      extensionDischargeDisposition({
+        DispositionCode: '02',
+        ReferenceOrganization: referenceTo('Organization', CLINIC),
+      }).extension,
+    ).toStrictEqual([
+      {
+        url: 'DispositionCode',
+        valueCoding: {
+          system: `${RDA}/CodeSystem/CondicionyDestinoUsuarioEgreso`,
+          code: '02',
+          display: 'PACIENTE MUERTO',
+        },
+      },
+      { url: 'ReferenceOrganization', valueReference: referenceTo('Organization', CLINIC) },
+    ]);
+    const white = { system: 'urn:oid:2.16.840.1.113883.6.238', code: '2106-3', display: 'White' };
+    const race = extensionUsCoreRace({ ombCategory: [white], text: 'White' });
+    expect(stopping(UsCorePatient, { ...patient, extension: [race] })).toStrictEqual([]);
+    // @ts-expect-error -- the guide asks for the text of a race too.
+    extensionUsCoreRace({ ombCategory: [white] });
   });
 });
 
@@ -215,23 +260,9 @@ const sectionsIn = ({ entry = [] }: Bundle): CompositionSection[] => {
 };
 
 describe('a document as a guide asks for it', () => {
-  const empty = {
-    sectionHistoryOfOccupation: 'nilknown',
-    sectionAttendanceAllowance: 'nilknown',
-    sectionMedications: 'nilknown',
-    sectionRiskFactors: 'nilknown',
-    sectionServiceRequests: 'nilknown',
-  } as const;
-  const complete = {
-    ...parts,
-    empty,
-    resources: everything.map((resource) => (resource === clinic ? registered : resource)),
-  };
-
   it('writes the RDA of a consultation with nothing missing', () => {
-    const { resource: document, missing, leftOut } = AmbulatoryRDA.write(complete);
-    expect(missing).toStrictEqual([]);
-    expect(leftOut).toContain(`Observation/${WEIGHT}`);
+    expect(stopping(AmbulatoryRDA, visit)).toStrictEqual([]);
+    const document = Value.Encode(AmbulatoryRDA, visit);
     expect(Value.Check(Bundle, document)).toBe(true);
     const { entry: [first, second] = [], ...bundle } = document;
     expect(bundle).toStrictEqual({
@@ -239,43 +270,256 @@ describe('a document as a guide asks for it', () => {
       id: DOCUMENT,
       identifier: { system: `${RDA}/NamingSystem/identifier-RDA`, value: DOCUMENT },
       type: 'document',
-      timestamp,
+      timestamp: '2026-12-01T15:31:00Z',
     });
     expect(first).toMatchObject({
-      fullUrl: `${url}/Composition/${DOCUMENT}`,
       resource: {
         type: { coding: [{ code: '51845-6' }] },
-        subject: { reference: `Patient/${PATIENT}` },
-        encounter: { reference: `Encounter/${ENCOUNTER}` },
-        custodian: { reference: `Organization/${CLINIC}` },
+        date: '2026-12-01T10:30:00-05:00',
+        id: 'Composition-0',
+        subject: { reference: '#CC-1020304050' },
+        encounter: { reference: '#Encounter-0' },
+        author: [{ reference: '#CC-52000111' }],
+        custodian: { reference: '#0500100000' },
       },
     });
-    expect(second?.fullUrl).toBe(`${url}/Patient/${PATIENT}`);
+    expect(second).not.toHaveProperty('fullUrl');
+    expect(document.entry?.map(({ resource }) => resource?.resourceType)).toStrictEqual([
+      'Composition',
+      'Patient',
+      'Encounter',
+      'Practitioner',
+      'Organization',
+      'Organization',
+      'AllergyIntolerance',
+      'Condition',
+      'DocumentReference',
+      'Location',
+    ]);
   });
 
-  it('puts each resource in its section, and the patient in none', () => {
-    const { resource: document } = AmbulatoryRDA.write(complete);
-    const [first] = document.entry ?? [];
-    expect(first?.resource).toHaveProperty('section.length', 9);
-    expect(first?.resource).toHaveProperty('section[0].entry', [{ reference: `Organization/${INSURER}` }]);
-    expect(first?.resource).toHaveProperty('section[1].emptyReason.coding[0].display', 'Nil Known');
-    expect(first?.resource).toHaveProperty('section[1].text.div', expect.stringContaining('Nil Known'));
+  it.each([
+    ['an emergency', EmergencyRDA, emergency, 13],
+    ['a stay in the hospital', HospitalizationRDA, hospitalization, 12],
+    ['what a patient says of their health', PatientStatementRDA, statement, 4],
+  ] as [string, TSchema, unknown, number][])('writes the RDA of %s', (_name, schema, said, sections) => {
+    expect(stopping(schema, said)).toStrictEqual([]);
+    const document = Value.Encode(schema, said) as Bundle;
+    expect(Value.Check(Bundle, document)).toBe(true);
+    expect(sectionsIn(document)).toHaveLength(sections);
+    // Everything it points to goes with it.
+    const ids = new Set(document.entry?.map(({ resource }) => `#${resource?.id}`));
+    const links = JSON.stringify(document).matchAll(/"reference":"(#[^"]+)"/gv);
+    expect([...links].filter(([, link = '']) => !ids.has(link))).toStrictEqual([]);
   });
 
-  it('asks why a section has nothing', () => {
-    const { missing } = AmbulatoryRDA.write({ ...complete, empty: {} });
-    expect(missing).toStrictEqual(Object.keys(empty).map((name) => `Composition.section:${name}`));
+  // HL7's validator says the same of each, with the files of the Ministry's guide.
+  it.each([
+    ['an hour ago', '2026-12-01T15:00:00-05:00', '2026-12-01T16:00:00-05:00', []],
+    ['days ago, with no hour', '2026-11-28', '2026-11-28', []],
+    ['a year ago to the day', '2025-12-01', '2026-11-28', []],
+    ['more than a year ago', '2025-11-30', '2026-11-28', ['start']],
+    ['not over yet', '2026-12-01T16:00:00-05:00', '2026-12-01T22:00:00-05:00', ['end']],
+    ['to come', '2026-12-05', '2026-12-06', ['start', 'end']],
+    // It is the next day in UTC already.
+    ['of today, with no hour', '2026-12-01', '2026-12-01', ['start', 'end']],
+    ['over before it starts', '2026-11-29', '2026-11-28', ['end']],
+    ['with an hour at one end alone', '2026-11-28', '2026-11-28T10:00:00-05:00', ['end']],
+    ['of a month', '2026-11', '2026-11', ['start', 'end']],
+  ])('says what the RDA does not take of a visit %s', (_name, start, end, refused) => {
+    const said = (path: string, document: TSchema, held: object): void => {
+      const issues = guideIssues(document, { ...held, timestamp: '2026-12-01T20:30:00-05:00' });
+      expect(issues.map((issue) => `${issue.code} ${issue.path}`)).toStrictEqual(
+        refused.map((name) => `INVALID ${path}/${name}`),
+      );
+    };
+    const period = { start, end };
+    said('/encounter/period', AmbulatoryRDA, { ...visit, encounter: { ...consultation, period } });
+    const [event] = statement.event ?? [];
+    said('/event/0/period', PatientStatementRDA, { ...statement, event: [{ ...event, period }] });
   });
 
-  it('leaves out whole what would mean another thing, and asks for it when another names it', () => {
-    const { resource: document, missing, leftOut } = AmbulatoryRDA.write(complete);
-    expect(JSON.stringify(document)).not.toContain(DENGUE);
-    expect(leftOut).toContain(`Condition/${DENGUE}.clinicalStatus`);
-    expect(missing).toStrictEqual([]);
-    const over = { ...dengue, id: GASTROENTERITIS };
-    const resources = complete.resources.map((held) => (held === gastroenteritis ? over : held));
-    const without = AmbulatoryRDA.write({ ...complete, resources });
-    expect(without.missing).toContain(`Condition/${GASTROENTERITIS}`);
+  it('counts the year of a visit from now, or from the moment that the document was put together', () => {
+    const period = { start: '2020-03-02T10:00:00-05:00', end: '2020-03-02T10:30:00-05:00' };
+    const old: AmbulatoryRDA = { ...visit, encounter: { ...consultation, period } };
+    const { timestamp: _, ...unsent } = old;
+    expect(guideIssues(AmbulatoryRDA, unsent).map(({ path }) => path)).toStrictEqual([
+      '/encounter/period/start',
+      '/encounter/period/end',
+    ]);
+    // One that was sent then, and an encounter alone, read the same years later.
+    expect(guideIssues(AmbulatoryRDA, { ...old, timestamp: '2020-03-02T15:31:00Z' })).toStrictEqual([]);
+    expect(guideIssues(EncounterAmbulatoryRDA, old.encounter)).toStrictEqual([]);
+    const backwards = { ...consultation, period: { start: period.end, end: period.start } };
+    expect(guideIssues(EncounterAmbulatoryRDA, backwards).map(({ path }) => path)).toStrictEqual([
+      '/period/end',
+    ]);
+  });
+
+  it('takes the ids of defineId, which FHIR would not, and its references with them', () => {
+    const renamed = JSON.parse(
+      JSON.stringify(visit).replaceAll(PATIENT, 'patient_01jfw8c3'),
+    ) as AmbulatoryRDA;
+    const document = Value.Encode(AmbulatoryRDA, { ...renamed, id: 'care_summary_1', language: 'es-CO' });
+    expect(document).toMatchObject({
+      id: 'care-summary-1',
+      language: 'es-CO',
+      identifier: { value: 'care_summary_1' },
+    });
+    expect(JSON.stringify(document)).not.toContain('01jfw8c3');
+    // The address of the IPS is one that others ask for, so it goes as it is or not at all.
+    const elsewhere: SummaryIPS = {
+      ...renamed,
+      url: 'https://api.acme.example/fhir',
+      medications: 'notasked',
+    };
+    expect(stopping(SummaryIPS, elsewhere)).toStrictEqual(['INVALID /patient/id']);
+  });
+
+  it('names each resource as the manual of the Ministry does, whatever its id is in your database', () => {
+    const second: Condition = { ...gastroenteritis, id: 'condition_2' };
+    const { entry = [] } = Value.Encode(AmbulatoryRDA, { ...visit, problems: [gastroenteritis, second] });
+    const listIds = (type: string) =>
+      entry.flatMap(({ resource }) => (resource?.resourceType === type ? [resource.id] : []));
+    expect(listIds('Composition')).toStrictEqual(['Composition-0']);
+    expect(listIds('Patient')).toStrictEqual(['CC-1020304050']);
+    expect(listIds('Practitioner')).toStrictEqual(['CC-52000111']);
+    expect(listIds('Organization')).toStrictEqual(['0500100000', 'EPS000']);
+    expect(listIds('Location')).toStrictEqual(['0500100000-01']);
+    expect(listIds('Condition')).toStrictEqual(['Condition-0', 'Condition-1']);
+    // Two of one registry number would be one to whoever reads it.
+    const same = { ...insurer, id: 'another' };
+    expect(stopping(AmbulatoryRDA, { ...visit, payers: [insurer, same] })).toStrictEqual([
+      'INVALID /payers/1/identifier',
+    ]);
+  });
+
+  it('takes the date as code has it', () => {
+    const { date: _, ...undated } = visit;
+    const date = Temporal.Instant.from('2026-12-01T15:30:00Z');
+    expect(Value.Encode(AmbulatoryRDA, { ...undated, date }).entry?.[0]?.resource).toHaveProperty(
+      'date',
+      '2026-12-01T15:30:00Z',
+    );
+  });
+
+  it('puts each resource in its section, and in an empty one what the manual of the Ministry fixes', () => {
+    const sections = sectionsIn(Value.Encode(AmbulatoryRDA, visit));
+    expect(sections).toHaveLength(9);
+    expect(sections[0]?.entry).toStrictEqual([{ reference: '#EPS000' }]);
+    expect(sections[1]).not.toHaveProperty('entry');
+    expect(sections[1]).toMatchObject({
+      text: {
+        status: 'generated',
+        div: '<div xmlns="http://www.w3.org/1999/xhtml">No existen elementos conocidos para esta lista y/o el paciente no declara información</div>',
+      },
+      emptyReason: {
+        coding: [
+          {
+            system: 'http://terminology.hl7.org/CodeSystem/list-empty-reason',
+            code: 'nilknown',
+            display: 'Nil Known',
+          },
+        ],
+      },
+    });
+  });
+
+  it('goes with the title of the guide, unless the visit has its own', () => {
+    const getTitle = (document: Bundle) => (document.entry?.[0]?.resource as Composition).title;
+    expect(getTitle(Value.Encode(AmbulatoryRDA, visit))).toBe('RDA Consulta');
+    expect(getTitle(Value.Encode(AmbulatoryRDA, { ...visit, title: 'Control' }))).toBe('Control');
+    // The guide refuses any other title in this one.
+    expect(getTitle(Value.Encode(PatientStatementRDA, { ...statement, title: 'Antecedentes' }))).toBe(
+      'Resumen Digital de Atención en Salud - RDA de antecedentes manifestados por el paciente',
+    );
+    const { title: _, ...untitled } = summary;
+    expect(getTitle(Value.Encode(SummaryIPS, untitled))).toBe('International Patient Summary');
+  });
+
+  it('asks for a section that nobody gave, and for the one that is never empty', () => {
+    const { allergies: _, ...unsaid } = visit;
+    // @ts-expect-error -- `allergies` is missing.
+    expect(guideIssues(AmbulatoryRDA, unsaid)).toStrictEqual([
+      { code: 'MISSING', path: '/allergies', message: 'must be a list, empty when there is none' },
+    ]);
+    expect(guideIssues(AmbulatoryRDA, { ...visit, allergies: [] })).toStrictEqual([]);
+    expect(guideIssues(AmbulatoryRDA, { ...visit, addendumDocuments: [] })).toStrictEqual([
+      { code: 'MISSING', path: '/addendumDocuments', message: 'must have at least one' },
+    ]);
+    expect(stopping(AmbulatoryRDA, { ...visit, problems: [] })).toContain('MISSING /problems');
+  });
+
+  it('asks why a section is empty when the guide takes several reasons', () => {
+    expect(guideIssues(SummaryIPS, { ...summary, allergies: [] })).toStrictEqual([
+      {
+        code: 'MISSING',
+        path: '/allergies',
+        message: "must have at least one, or say why it has none: 'nilknown'",
+      },
+    ]);
+    expect(guideIssues(SummaryIPS, { ...summary, allergies: 'nilknown', vitalSigns: [] })).toStrictEqual([]);
+  });
+
+  it('refuses a reason for an empty section that the guide does not take', () => {
+    const unasked = { ...visit, medications: 'notasked' } as unknown as AmbulatoryRDA;
+    expect(stopping(AmbulatoryRDA, unasked)).toContain('INVALID /medications');
+  });
+
+  it('reads none of what another system sends', () => {
+    expect(() => Value.Decode(AmbulatoryRDA, Value.Encode(AmbulatoryRDA, visit))).toThrow('reads none');
+  });
+
+  it('says every thing at once, each where the visit has it', () => {
+    const { birthDate: _, ...unborn } = patient;
+    const { status: _status, ...unsaid } = consultation;
+    const { code: _code, ...uncoded } = penicillin;
+    const incomplete = {
+      ...visit,
+      patient: unborn,
+      encounter: unsaid as Encounter,
+      allergies: [penicillin, { ...uncoded, id: 'other' }],
+      title: '',
+    };
+    const found = stopping(AmbulatoryRDA, incomplete);
+    expect(found).toContain('MISSING /patient/birthDate');
+    expect(found).toContain('MISSING /encounter/status');
+    expect(found).toContain('MISSING /allergies/1/code');
+    expect(found.filter((one) => one.includes('/allergies/0'))).toStrictEqual([]);
+  });
+
+  it('refuses what would mean another thing without what the guide does not take', () => {
+    expect(stopping(AmbulatoryRDA, { ...visit, problems: [gastroenteritis, dengue] })).toStrictEqual([
+      'INVALID /problems/1/clinicalStatus',
+    ]);
+  });
+
+  it('refuses a resource in a section of others', () => {
+    const problems = [penicillin] as unknown as Condition[];
+    expect(guideIssues(AmbulatoryRDA, { ...visit, problems })).toContainEqual({
+      code: 'INVALID',
+      path: '/problems/0',
+      message: 'must be ConditionRDA',
+    });
+  });
+
+  it('asks for what a resource points to, and leaves out what none does', () => {
+    const { included: _, ...alone } = visit;
+    expect(guideIssues(AmbulatoryRDA, alone)).toContainEqual({
+      code: 'MISSING',
+      path: '/included',
+      message: `must have Location/${OFFICE}`,
+    });
+    const other = { ...practitioner, id: 'other' };
+    expect(
+      guideOmissions(AmbulatoryRDA, { ...visit, included: [...(visit.included ?? []), other] }),
+    ).toContain('/included/1');
+    const ofAnother = { ...gastroenteritis, subject: referenceTo('Patient', 'another') };
+    expect(guideIssues(AmbulatoryRDA, { ...visit, problems: [ofAnother] })).toContainEqual({
+      code: 'MISSING',
+      path: '/included',
+      message: 'must have Patient/another',
+    });
   });
 
   it('asks which of two profiles a resource is of', () => {
@@ -287,11 +531,13 @@ describe('a document as a guide asks for it', () => {
       code: { text: 'Hemograma' },
       subject: referenceTo('Patient', PATIENT),
     };
-    const writtenWith = (held: ServiceRequest) =>
-      EmergencyRDA.write({ ...complete, resources: [...complete.resources, held] });
-    expect(writtenWith(request).missing).toContain('ServiceRequest/request.meta.profile');
-    const said = { ...request, meta: { profile: [ServiceRequestRDA.url] } };
-    expect(writtenWith(said).missing).not.toContain('ServiceRequest/request.meta.profile');
+    expect(stopping(AmbulatoryRDA, { ...visit, serviceRequests: [request] })).toContain(
+      'MISSING /serviceRequests/0/meta/profile',
+    );
+    const said = { ...request, meta: { profile: [`${RDA}/StructureDefinition/ServiceRequestRDA`] } };
+    expect(stopping(AmbulatoryRDA, { ...visit, serviceRequests: [said] })).not.toContain(
+      'MISSING /serviceRequests/0/meta/profile',
+    );
   });
 
   it('knows a prescription from what was given by what each says', () => {
@@ -303,25 +549,20 @@ describe('a document as a guide asks for it', () => {
       medicationCodeableConcept: { text: 'Amoxicilina' },
       subject: referenceTo('Patient', PATIENT),
     };
-    const { resource: document } = EmergencyRDA.write({
-      ...complete,
-      resources: [...complete.resources, prescribed],
-    });
-    const held = document.entry?.find(({ resource }) => resource?.resourceType === 'MedicationRequest');
-    expect(held?.resource?.meta?.profile).toStrictEqual([MedicationRequestRDA.url]);
+    const seen = { ...visit, medications: [prescribed], triage: [], proceduresHx: [] };
+    const found = guideIssues(EmergencyRDA, seen as unknown as EmergencyRDA);
+    expect(found).not.toContainEqual(expect.objectContaining({ path: '/medications/0/meta/profile' }));
   });
 
   it('writes the summary for any country, with a text that a person can read', () => {
-    const { resource: document, missing } = SummaryIPS.write({
-      ...parts,
-      empty: { sectionMedications: 'notasked' },
-    });
-    expect(missing).toStrictEqual([]);
+    expect(stopping(SummaryIPS, summary)).toStrictEqual([]);
+    const document = Value.Encode(SummaryIPS, summary);
     expect(Value.Check(Bundle, document)).toBe(true);
     expect(document.identifier).toStrictEqual({
       system: 'urn:ietf:rfc:3986',
       value: `urn:uuid:${DOCUMENT}`,
     });
+    expect(document.entry?.[1]?.fullUrl).toBe(`https://api.acme.example/fhir/Patient/${PATIENT}`);
     const sections = sectionsIn(document);
     expect(sections.map(({ title }) => title)).toStrictEqual([
       'Problems',
@@ -331,51 +572,35 @@ describe('a document as a guide asks for it', () => {
       'Vital Signs',
     ]);
     expect(sections[0]?.text?.div).toContain('<li>Gastroenteritis</li>');
-    expect(sections[2]?.text?.div).toContain('<li>Not Asked</li>');
-  });
-
-  it('keeps the section the clinic chose', () => {
-    const chosen = {
-      title: 'Lo que ya pasó',
-      code: { coding: [{ system: 'http://loinc.org', code: '11348-0' }] },
-      entry: [referenceTo('Condition', GASTROENTERITIS)],
-    };
-    const { resource: document } = SummaryIPS.write({
-      ...parts,
-      composition: { ...composition, section: [chosen] },
-    });
-    const section = sectionsIn(document);
-    expect(section.find(({ title }) => title === chosen.title)?.entry).toHaveLength(2);
-    expect(section.map(({ title }) => title)).not.toContain('Problems');
+    expect(sections[2]?.text?.div).toBe('<div xmlns="http://www.w3.org/1999/xhtml">Not Asked</div>');
   });
 
   it('writes the text of a section with no markup of a record in it', () => {
     const named = { ...penicillin, code: { text: '<script>alert("x")</script> & more' } };
-    const { resource: document } = SummaryIPS.write({
-      ...parts,
-      resources: [patient, practitioner, named],
-    });
+    const document = Value.Encode(SummaryIPS, { ...summary, allergies: [named] });
     expect(JSON.stringify(document.entry?.[0])).toContain('&lt;script&gt;');
     expect(JSON.stringify(document.entry?.[0])).not.toContain('<script>');
   });
 
-  it('asks for the author, the patient and the epicrisis that nobody gave', () => {
-    const { missing } = AmbulatoryRDA.write({
-      id: DOCUMENT,
-      url,
-      composition: { status: 'final', date: timestamp, title: 'Consulta' },
-      resources: [weight],
-    });
-    expect(missing).toStrictEqual(
-      expect.arrayContaining([
-        'Composition.subject',
-        'Composition.author',
-        'PatientRDA',
-        'PractitionerRDA',
-        'DocumentReferenceEPIRDA',
-      ]),
-    );
-    expect(epicrisis.resourceType).toBe('DocumentReference');
+  it('asks for the author and the patient that nobody gave', () => {
+    const { author: _author, patient: _patient, ...unsaid } = visit;
+    const found = stopping(AmbulatoryRDA, unsaid as AmbulatoryRDA);
+    expect(found).toContain('MISSING /patient');
+    expect(found).toContain('MISSING /author');
     expect(payerReference({ country: 'CO', name: 'EPS Ejemplo' }).display).toBe('EPS Ejemplo');
+  });
+});
+
+describe('a list of codes of a guide', () => {
+  it('writes a code with its address and its name, and is the schema of one', () => {
+    expect(EntornoAtencion.coding('05')).toStrictEqual({
+      system: `${RDA}/CodeSystem/EntornoAtencion`,
+      code: '05',
+      display: 'Institucional',
+    });
+    expect([...EntornoAtencion.names.keys()]).toStrictEqual(['01', '02', '03', '04', '05']);
+    expect(EntornoAtencion.Code).toHaveProperty('$id', 'EntornoAtencionCode');
+    expect(Value.Check(EntornoAtencion.Code, '05')).toBe(true);
+    expect(Value.Check(EntornoAtencion.Code, '99')).toBe(false);
   });
 });

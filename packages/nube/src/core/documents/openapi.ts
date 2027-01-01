@@ -15,7 +15,13 @@ import {
 import type { AppManifest, OperationShape } from '../application/manifest';
 import { operationId } from '../application/public-names';
 import type { Naming } from '../application/public-names';
-import { answeredData, correctsFields, isIntegrationError, MAX_FIELD_ISSUES } from '../errors/errors';
+import {
+  answeredData,
+  correctsFields,
+  INTEGRATION_ERRORS,
+  isIntegrationError,
+  MAX_FIELD_ISSUES,
+} from '../errors/errors';
 import type { ErrorCatalog, ErrorDefinition } from '../errors/errors';
 import { STANDARD_ERRORS } from '../errors/standard';
 import { TASK_GROUP, TASK_GROUP_DESCRIPTION } from '../execution/tasks';
@@ -30,6 +36,7 @@ import { bundleSchemas, schemaIds } from '../schemas/bundle';
 import { discriminated } from '../schemas/choices';
 import { wireInput } from '../schemas/input';
 import type { SchemaKeywords } from '../schemas/json-schema';
+import { holdsWriter } from '../schemas/writer';
 import { ComponentSchemas, EMPTY_OBJECT, generatedNames, pascalCase } from './openapi-components';
 import type { SchemaReference } from './openapi-components';
 
@@ -526,6 +533,10 @@ const failureResponses = (
   );
 };
 
+/** The shared errors an operation answers without listing them: what it writes by a guide may lack something. */
+const impliedErrors = ({ output }: OperationShape): string[] =>
+  holdsWriter(output) ? [INTEGRATION_ERRORS.RECORD_INCOMPLETE.code] : [];
+
 /** Whether an operation's document lists a failure, as `failureResponses` describes. */
 export const documentsFailure = (op: OperationShape, definition: ErrorDefinition): boolean => {
   const { code } = definition;
@@ -543,7 +554,11 @@ export const documentsFailure = (op: OperationShape, definition: ErrorDefinition
   if (code === STANDARD_ERRORS.featureNotEnabled.code) {
     return Boolean(op.requires?.length);
   }
-  return STANDARD_CODES.has(code) || (op.errors?.includes(code) ?? !isIntegrationError(definition));
+  return (
+    STANDARD_CODES.has(code) ||
+    impliedErrors(op).includes(code) ||
+    (op.errors?.includes(code) ?? !isIntegrationError(definition))
+  );
 };
 
 /** The errors an application may answer: one that integrations share, only when an operation lists it. */
@@ -551,7 +566,9 @@ export const answeredErrors = (
   { definitions }: Pick<ErrorCatalog, 'definitions'>,
   operations: Readonly<Record<string, OperationShape>>,
 ): ErrorDefinition[] => {
-  const listed = new Set(Object.values(operations).flatMap(({ errors }) => errors ?? []));
+  const listed = new Set(
+    Object.values(operations).flatMap((op) => [...(op.errors ?? []), ...impliedErrors(op)]),
+  );
   return Object.values(definitions).filter(
     (definition) => !isIntegrationError(definition) || listed.has(definition.code),
   );

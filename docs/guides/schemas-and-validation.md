@@ -217,8 +217,7 @@ export const Note = t.Object(
 // routes/v1/notes/$noteId.get.ts
 input: { noteId: NoteId.schema, expand: Expand({ author: Scope.USERS_READ }) },
 output: Note,
-handler: ({ db, auth, input }) =>
-  getNote(db, auth.organizationId, input.noteId, { author: input.expand.includes('author') }),
+handler: ({ input, ...context }) => getNote(context, input.noteId, { author: input.expand.includes('author') }),
 ```
 
 | `GET /api/v1/notes/note_…` | `author` is                                               |
@@ -229,7 +228,7 @@ handler: ({ db, auth, input }) =>
 - Each path has **the scope a caller needs** to read what it brings, or `false` when the route's own is enough. Without it the call answers `FORBIDDEN` before the
   handler runs, over HTTP and MCP alike.
 - In a list or a search a path begins with `data.`: `Expand({ 'data.author': Scope.USERS_READ })`.
-- `false` is also for what costs something to know, such as [`totalCount`](database.md#search-with-searchrange-and-searchof) in a search.
+- `false` is also for what costs something to know, such as [`totalCount`](database.md#search-with-searchrange-and-searchpage) in a search.
 - Load the related objects of a page in one query, by their ids, and never one by one.
 - A build refuses a path that the output does not have.
 - A related object that no longer exists is still an object for who expands it, so that asking for one always gives one:
@@ -244,6 +243,9 @@ A route that reads one resource takes its id and `expand`, and nothing else. Wha
 
 A schema with a `$id` is one component of the OpenAPI document, and only those an operation uses are in it. A shared schema of Nube is the same component,
 word for word, in every service: a document that joins several can keep one `Patient`. What one field adds, such as its own description, goes beside the `$ref`.
+
+An object without a `$id` is written whole in each place that uses it, and a client gets a type for each. So the build refuses the same object of four fields or
+more in two places, and says which: declare it once, `t.Object({ … }, { $id: 'Patient' })`, and use it in both.
 
 A field that may hold nothing is `t.Optional`, and left out. When why it is missing matters, it has a code of its own, such as
 `not_reported`. `Nullable(schema)` also admits `null`, for the JSON of another system whose shape is not yours to choose.

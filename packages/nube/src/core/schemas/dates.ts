@@ -130,7 +130,7 @@ const CLOCK = /^(\S+?),?[ T]+(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:\s*([ap]
  * The hour of a clock of 24 hours, or of 12 with its half of the day; `undefined` for one that no clock
  * shows.
  */
-const hourOf = (written: number, half: string | undefined): number | undefined => {
+const toHour = (written: number, half: string | undefined): number | undefined => {
   if (half === undefined) {
     return written < 24 ? written : undefined;
   }
@@ -146,7 +146,7 @@ export const readTimestamp =
   (text: string): Temporal.Instant | undefined => {
     const [, date = '', hours, minute, second = 0, half] = CLOCK.exec(text.trim()) ?? [];
     const day = dayIn(order, date);
-    const hour = hourOf(Number(hours), half);
+    const hour = toHour(Number(hours), half);
     if (!day || hour === undefined || Number(minute) > 59 || Number(second) > 59) {
       return undefined;
     }

@@ -1,5 +1,4 @@
 /** The one execution path every transport calls. */
-import { errorThrownWith } from '../application/handler';
 import {
   ADMISSION_CODES,
   BODY_CODES,
@@ -8,8 +7,9 @@ import {
   STANDARD_CODES,
 } from '../application/manifest';
 import type { AppManifest, InvocationAuthority, OperationShape } from '../application/manifest';
-import { standardErrors } from '../errors/errors';
+import { INTEGRATION_ERRORS, MAX_FIELD_ISSUES, standardErrors } from '../errors/errors';
 import type { ErrorCatalog, Failure } from '../errors/errors';
+import { errorThrownWith } from '../errors/operation-error';
 import { err, ok } from '../errors/result';
 import type { Result } from '../errors/result';
 import { attachmentProblem, isAttachmentSchema } from '../http/binary';
@@ -26,10 +26,10 @@ import { askedScopes } from '../schemas/expand';
 import { declaredPointers, refuseMismatch } from '../schemas/issues';
 import { pointerSegments } from '../schemas/json-schema';
 import { saysUrl } from '../schemas/pagination';
-import { inJson } from '../schemas/typebox';
+import { writtenIn } from '../schemas/typebox';
 import { admitInput } from '../schemas/validation';
 import { awaitedAccess } from './access-answers';
-import { accessOf, hasAccess } from './access-check';
+import { createAccess, hasAccess } from './access-check';
 import type { AccessCheck } from './access-check';
 import { UnansweredError } from './ask';
 import type { AskingCaller } from './ask';
@@ -51,7 +51,7 @@ export const callerAnswers = <E, C, O extends Record<string, OperationShape>>(
   caller: AskingCaller<E>,
 ): CallerAnswers => {
   const features = featureAccess(manifest.features, caller);
-  const access = accessOf(manifest.policy, caller);
+  const access = createAccess(manifest.policy, caller);
   return { features, access };
 };
 
@@ -178,7 +178,7 @@ const trustedAuthority = (authority: InvocationAuthority | undefined): Invocatio
 };
 
 /** What the operation's context, middleware and handler receive of the call. */
-const invocationOf = <E, C, O extends Record<string, OperationShape>>(
+const createInvocation = <E, C, O extends Record<string, OperationShape>>(
   execution: Execution<E, C, O>,
   { features, access }: CallerAnswers,
   input: unknown,
@@ -295,7 +295,7 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
 ): Promise<Answer> => {
   const { manifest, operation, call } = execution;
   const { access, refuseUnawaited } = awaitedAccess(answers.access);
-  const invocation = invocationOf(execution, { ...answers, access }, admitted);
+  const invocation = createInvocation(execution, { ...answers, access }, admitted);
   const called: Called = { name: operationName(manifest.operations, operation), operation };
   // Read before any project code runs, which could put another value in its place that no schema checked.
   const { input } = invocation;
@@ -317,16 +317,32 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
     return err(declaredFailure(manifest.errors, called, answer.error));
   }
   refuseUnawaited();
-  const output = withUrl(operation.output, inJson(operation.output, answer.value), call?.path);
+  const { json, issues } = writtenIn(operation.output, answer.value);
+  if (issues.length > 0) {
+    return err(standardErrors.RECORD_INCOMPLETE.create({ issues: issues.slice(0, MAX_FIELD_ISSUES) }));
+  }
+  const output = withUrl(operation.output, json, call?.path);
   checkOutput(called, output, operationOutputLimit(manifest, operation));
   return ok(output);
 };
 
-/** The declared fields a failure asks to correct, whichever code carries them: names, never a value. */
-const fieldsToCorrect = ({ input }: OperationShape, { data }: Failure): string[] => {
-  const { issues } = data as { issues?: readonly { path?: unknown }[] };
-  const paths = Array.isArray(issues) ? issues.map(({ path }) => pointerSegments(String(path ?? ''))) : [];
-  return declaredPointers(input, paths);
+/**
+ * The declared fields a failure asks to correct, whichever code carries them: names, never a value. Those
+ * that a guide misses in an answer are the guide's own names, which the input does not declare.
+ */
+const fieldsToCorrect = ({ input }: OperationShape, failure: Failure): string[] => {
+  const { issues } = failure.data as { issues?: readonly { path?: unknown; code?: unknown }[] };
+  const asked = Array.isArray(issues) ? issues : [];
+  const isOfGuide =
+    failure.code === INTEGRATION_ERRORS.RECORD_INCOMPLETE.code &&
+    // A handler that throws the error itself writes its own paths.
+    errorThrownWith(failure)?.name !== 'OperationError';
+  const pointers = asked.flatMap(({ path, code }) =>
+    isOfGuide && code === 'MISSING'
+      ? [String(path).replaceAll(/\/\d+(?=\/|$)/gv, '/*')]
+      : declaredPointers(input, [pointerSegments(String(path ?? ''))]),
+  );
+  return [...new Set(pointers)];
 };
 
 /** Logs the failure a call answers, and gives it back. */

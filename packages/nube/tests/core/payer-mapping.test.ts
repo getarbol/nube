@@ -240,7 +240,7 @@ describe('the sheet of an EPS', () => {
   });
 });
 
-const statusesOf = (answer: typeof Affiliation | typeof Authorization, words: string[]): unknown[] =>
+const readStatuses = (answer: typeof Affiliation | typeof Authorization, words: string[]): unknown[] =>
   words.map((word) =>
     answer === Affiliation
       ? payerMapping(Affiliation, { status: 'Estado' }).read({ Estado: word }, own).status
@@ -274,7 +274,7 @@ describe('the words of payers', () => {
       Pended: 'in_review',
       DEVUELTA: 'custom',
     };
-    expect(statusesOf(Authorization, Object.keys(words))).toStrictEqual(Object.values(words));
+    expect(readStatuses(Authorization, Object.keys(words))).toStrictEqual(Object.values(words));
   });
 
   it('has one code for each way a person can stand with a payer', () => {
@@ -296,7 +296,7 @@ describe('the words of payers', () => {
       FALLECIDO: 'deceased',
       'NO AFILIADO': 'custom',
     };
-    expect(statusesOf(Affiliation, Object.keys(words))).toStrictEqual(Object.values(words));
+    expect(readStatuses(Affiliation, Object.keys(words))).toStrictEqual(Object.values(words));
   });
 
   it.each([
@@ -349,11 +349,11 @@ describe('the words of payers', () => {
       'Tarjeta de extranjería': 'TE',
       'Registro Médico': 'RM',
     };
-    const documentOf = (Tipo: string) => sent(table.read({ Tipo }, {}));
-    expect(Object.keys(types).map(documentOf)).toStrictEqual(
+    const readDocument = (Tipo: string) => sent(table.read({ Tipo }, {}));
+    expect(Object.keys(types).map(readDocument)).toStrictEqual(
       Object.values(types).map((documentType) => ({ documentType })),
     );
-    expect(documentOf('CÓDIGO')).toStrictEqual({ documentType: 'custom', payerDocumentType: 'CÓDIGO' });
+    expect(readDocument('CÓDIGO')).toStrictEqual({ documentType: 'custom', payerDocumentType: 'CÓDIGO' });
     expect(table.read({ Número: '1eg4-te5-mk73' }, {}).documentNumber).toBe('1EG4TE5MK73');
     expect(table.read({ Número: '10****50' }, {})).toStrictEqual({ customFields: { Número: '10****50' } });
   });

@@ -92,7 +92,7 @@ export interface PortalSession {
 }
 
 /** A page's text in the charset its headers name. A name no decoder knows reads as UTF-8. */
-const textOf = (bytes: Uint8Array, contentType: string | null): string => {
+const decodeText = (bytes: Uint8Array, contentType: string | null): string => {
   const charset = /charset=["']?([^"';\s]+)/iv.exec(contentType ?? '')?.[1];
   try {
     return new TextDecoder(charset).decode(bytes);
@@ -194,7 +194,7 @@ export const portalSession = (portal: PortalOptions): PortalSession => {
       redirect: undefined,
       bytes,
       get text() {
-        return textOf(bytes, headers.get('content-type'));
+        return decodeText(bytes, headers.get('content-type'));
       },
     };
   };

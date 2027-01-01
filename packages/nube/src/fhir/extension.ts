@@ -11,7 +11,7 @@ import { itself, many, one, string, uri } from './fields';
 import { PRIMITIVE_VALUES, VALUES } from './r4/extension-values';
 
 /** Whether a value is of a primitive type of FHIR. */
-const isOf = (schema: TSchema, value: unknown): boolean => {
+const isPrimitiveValue = (schema: TSchema, value: unknown): boolean => {
   const { type, pattern, minLength, minimum, maximum } = schema as {
     type: 'string' | 'number' | 'integer' | 'boolean';
     pattern?: string;
@@ -42,7 +42,7 @@ const isKnown = (name: string, value: unknown): boolean => {
   return (
     ['id', 'url', 'extension'].includes(name) ||
     (primitive
-      ? isOf(primitive, value)
+      ? isPrimitiveValue(primitive, value)
       : isObject(value) &&
         (VALUES.has(name) || (name.startsWith('_') && Object.hasOwn(PRIMITIVE_VALUES, name.slice(1)))))
   );

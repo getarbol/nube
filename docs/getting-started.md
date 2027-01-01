@@ -29,7 +29,7 @@ the package's `postinstall` links the installed guide for local agents when the 
 runs it. See [install permissions, opt-out and manual recovery](../.agents/skills/nube/references/activation.md).
 
 To see what an agent can call, inspect `routes/v1/greetings/index.get.ts`. Its
-`mcp: 'list_greetings'` declaration names the tool. Run `vp exec nube check --json`
+`mcp: true` makes it the tool `list_greetings`, with the name of its operation. Run `vp exec nube check --json`
 to see its operation, effect and required scopes. Actual discovery depends on the
 caller's credentials. To add your own, [build a feature API first](guides/api-first.md).
 
@@ -51,8 +51,8 @@ The starter reads `GET /api/v1/greetings`, searches by `q`, and pages newest fir
 page starts after the last greeting's id (`startingAfter`), while `hasMore` is true. Its search
 field takes its length limit from the operation's input. Follow the scope name in `auth.ts` to
 `routes/v1/greetings/index.get.ts` and `app/routes/greetings.tsx`; add the service's own errors
-to `errors.ts`. `lib/greetings.ts` holds the id and the schema that every route about greetings shares: `nube gen route post
-/v1/greetings` writes one that already answers it. Say in `auth.ts` which roles the product starts with, and
+to `errors.ts`. `lib/greetings/` holds what every route about greetings shares, its schemas in `schemas.ts` and a function for each
+operation in `greetings.ts`: `nube gen route post /v1/greetings` adds to both and writes the route that calls them. Say in `auth.ts` which roles the product starts with, and
 [`nube roles`](guides/scopes.md#give-people-roles) says what each may call.
 
 The app opens under `vp dev` with no identity provider. The creator, or the first `vp dev` of a clone, writes one random

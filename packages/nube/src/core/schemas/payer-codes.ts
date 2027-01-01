@@ -227,7 +227,7 @@ const documentWords = (): [string, string][] => {
 };
 
 /** The schema of a list of codes, with what each means. */
-const codesOf = <const List extends Codes>(
+const defineCodes = <const List extends Codes>(
   $id: string,
   about: string,
   codes: List,
@@ -242,7 +242,7 @@ const codesOf = <const List extends Codes>(
   );
 
 /** How a person stands with a payer, named `AffiliationStatus`. */
-export const AffiliationStatus = codesOf(
+export const AffiliationStatus = defineCodes(
   'AffiliationStatus',
   'How the person stands with the payer. Only active and job_protected say that it covers them today.',
   AFFILIATION_STATUSES,
@@ -251,7 +251,7 @@ export const AffiliationStatus = codesOf(
 export type AffiliationStatus = Static<typeof AffiliationStatus>;
 
 /** Where an authorization is, named `AuthorizationStatus`. */
-export const AuthorizationStatus = codesOf(
+export const AuthorizationStatus = defineCodes(
   'AuthorizationStatus',
   'Where the authorization is, each as the payer says it.',
   AUTHORIZATION_STATUSES,
@@ -260,7 +260,7 @@ export const AuthorizationStatus = codesOf(
 export type AuthorizationStatus = Static<typeof AuthorizationStatus>;
 
 /** What a person is in their affiliation, named `AffiliateType`. */
-export const AffiliateType = codesOf(
+export const AffiliateType = defineCodes(
   'AffiliateType',
   'What the person is in the affiliation.',
   AFFILIATE_TYPES,
@@ -269,12 +269,12 @@ export const AffiliateType = codesOf(
 export type AffiliateType = Static<typeof AffiliateType>;
 
 /** The regime of Colombia's health system, named `HealthRegime`. */
-export const HealthRegime = codesOf('HealthRegime', "The regime of Colombia's health system.", REGIMES);
+export const HealthRegime = defineCodes('HealthRegime', "The regime of Colombia's health system.", REGIMES);
 /** The regime of Colombia's health system. */
 export type HealthRegime = Static<typeof HealthRegime>;
 
 /** The sex of a clinical record, named `Sex`. */
-export const Sex = codesOf('Sex', 'The sex of the record.', SEXES);
+export const Sex = defineCodes('Sex', 'The sex of the record.', SEXES);
 /** The sex of a clinical record. */
 export type Sex = Static<typeof Sex>;
 

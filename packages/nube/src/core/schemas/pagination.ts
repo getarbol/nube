@@ -1,8 +1,9 @@
 /**
- * Lists: `limit`, `startingAfter` and `endingBefore`, and `{ object: 'list', data, hasMore }`, newest first.
+ * Lists: `limit`, `startingAfter` and `endingBefore`, and `{ object: 'list', url, data, hasMore }`, newest
+ * first.
  *
- * `ListQuery` and `List` are the input and the output. `listRange` and `listOf` read a database; `sliceList`
- * cuts what is in memory.
+ * `ListQuery` and `List` are the input and the output. A handler reads its `page` and answers the rows, see
+ * `page.ts`; `sliceList` cuts what is in memory.
  */
 import { Type } from 'typebox';
 import type {
@@ -16,6 +17,7 @@ import type {
   TSchema,
   TString,
 } from 'typebox';
+import { Memory } from 'typebox/system';
 
 import { refuse } from '../internal/checks';
 import type { IdKind } from './ids';
@@ -48,6 +50,17 @@ interface ListOrderOptions {
    */
   order?: ListOrder;
 }
+/** Where the input of a list keeps its order. TypeBox copies it with the schema. */
+const ORDER = '~order';
+/** The order of an input with the fields of a `ListQuery`, and undefined for any other. */
+export const listOrder = (input: SchemaKeywords): ListOrder | undefined => {
+  const { properties = {} } = input;
+  if (!['limit', 'startingAfter', 'endingBefore'].every((name) => name in properties)) {
+    return undefined;
+  }
+  return (Object.getOwnPropertyDescriptor(input, ORDER) as { value: ListOrder } | undefined)?.value ?? 'desc';
+};
+
 /** What names a schema that OpenAPI publishes by itself. */
 export interface SchemaName {
   /** Its PascalCase name. Without it, the name follows from that of the schema it is made of. */
@@ -145,7 +158,7 @@ export const queryObject = <Fields extends TProperties>(
  * @example
  *   const input = ListQuery(NoteId, { status: t.Optional(NoteStatus) }, { maximum: 20 });
  *
- * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
+ * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list)
  */
 export const ListQuery = <
   Id extends IdKind<string, string> | TSchema,
@@ -155,8 +168,8 @@ export const ListQuery = <
   id: Id,
   /** The list's own query fields, each optional, or an object that has them. */
   filters?: Filters | TObject<Filters>,
-  /** The bounds of `limit`. */
-  options: ListLimitOptions = {},
+  /** The bounds of `limit`, and the order of the list. */
+  options: ListLimitOptions & ListOrderOptions = {},
 ): TListQuery<ListIdSchema<Id> & TSchema, Filters> => {
   const schema: TSchema = 'prefix' in id && 'schema' in id ? id.schema : (id as TSchema);
   const query = queryObject(
@@ -177,7 +190,10 @@ export const ListQuery = <
     },
     { owner: 'ListQuery', own: filters },
   );
-  return query as TListQuery<ListIdSchema<Id> & TSchema, Filters>;
+  return Memory.Update(query, { [ORDER]: options.order ?? 'desc' }, {}) as TListQuery<
+    ListIdSchema<Id> & TSchema,
+    Filters
+  >;
 };
 
 /** The field of a page that says where it was read. */
@@ -194,33 +210,24 @@ export const pageUrl = (): PageUrl['url'] =>
     }),
   );
 /** Whether a schema is a page of this kind, `list` or `search_result`. */
-export const isPageOf = (kind: 'list' | 'search_result', schema: TSchema): boolean =>
+export const isPageKind = (kind: 'list' | 'search_result', schema: TSchema): boolean =>
   (schema as SchemaKeywords).properties?.object?.const === kind;
 /** Whether a schema is a page that says its `url`: a `List` or a `SearchResult`. */
 export const saysUrl = (schema: TSchema): boolean =>
   (schema as SchemaKeywords).properties?.url !== undefined &&
-  (isPageOf('list', schema) || isPageOf('search_result', schema));
+  (isPageKind('list', schema) || isPageKind('search_result', schema));
 
 /** The TypeBox type of a `List` of `Item`: always named, so `$id` is set. */
-export type TList<Item extends TSchema, Url = false> = TObject<
+export type TList<Item extends TSchema> = TObject<
   {
     object: TLiteral<'list'>;
     data: TArray<Item>;
     hasMore: TBoolean;
-  } & (Url extends true ? PageUrl : unknown)
+  } & PageUrl
 > & {
   /** The name OpenAPI gives it, `NoteList`. */
   readonly $id: string;
 };
-/** How a list is named and what it says of itself. */
-export interface ListOptions<Url extends boolean = boolean> extends SchemaName {
-  /**
-   * Whether it also answers its `url`, the path it was read at. Nube fills it, so no handler writes it.
-   *
-   * @default false
-   */
-  url?: Url;
-}
 /** One page of a list, as a handler returns it. */
 export interface List<Item> {
   /** Always `list`, the discriminator of a list response. */
@@ -251,23 +258,23 @@ export const pageName = (page: 'List' | 'SearchResult', held: TSchema, { $id }: 
  * @example
  *   const output = List(Note); // NoteList
  *
- * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
+ * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list)
  */
-export const List = <Item extends TSchema, const Url extends boolean = false>(
+export const List = <Item extends TSchema>(
   /** The schema of one item, which has a name of its own. */
   item: Item,
-  options: ListOptions<Url> = {},
-): TList<Item, Url> => {
+  options: SchemaName = {},
+): TList<Item> => {
   const name = pageName('List', item, options);
   const list = Type.Object(
     {
       object: Type.Literal('list', { description: 'Always "list".' }),
-      ...(options.url ? { url: pageUrl() } : {}),
+      url: pageUrl(),
       data: Type.Array(item, { description: 'The items of this page, in the list’s order.' }),
       hasMore: Type.Boolean({ description: 'Whether more items lie beyond this page.' }),
     },
     { $id: name, additionalProperties: false },
-  ) as unknown as TList<Item, Url>;
+  ) as unknown as TList<Item>;
   return list;
 };
 
@@ -285,7 +292,7 @@ export interface ListRange<Id extends string = string> {
   };
   /** The order to read rows in: the list's own, or its reverse for a page asked with `endingBefore` only. */
   order: ListOrder;
-  /** How many rows to read: one more than the page, so `listOf` can tell whether more remain. */
+  /** How many rows to read: one more than the page, so `listPage` can tell whether more remain. */
   limit: number;
 }
 
@@ -295,7 +302,7 @@ const readsBackward = (query: ListQuery<string>) =>
 
 /**
  * Which rows to read for a page: the bounds of the id, the order and how many. Pass them, with the same
- * query, to `listOf`.
+ * query, to `listPage`.
  *
  * @example
  *   const range = listRange(query);
@@ -304,9 +311,9 @@ const readsBackward = (query: ListQuery<string>) =>
  *     orderBy: { id: range.order },
  *     limit: range.limit,
  *   });
- *   const page = listOf(rows, query);
+ *   const page = listPage(rows, query);
  *
- * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
+ * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list)
  */
 export const listRange = <Id extends string>(
   /** What the caller asked, as the handler received it. */
@@ -330,7 +337,7 @@ export const listRange = <Id extends string>(
  * The page of a list from the rows read with `listRange(query)`: at most `limit` of them, in the list's
  * order, and whether more remain.
  */
-export const listOf = <Item>(
+export const listPage = <Item>(
   /** What the store answered to `listRange`: up to one more than the page. */
   rows: readonly Item[],
   /** The same query `listRange` was given. */
@@ -359,5 +366,5 @@ export const sliceList = <Item extends { readonly id: string }>(
     .filter((row) => (id.lt === undefined || row.id < id.lt) && (id.gt === undefined || row.id > id.gt))
     .toSorted((left, right) => (left.id === right.id ? 0 : sign * (left.id < right.id ? -1 : 1)))
     .slice(0, limit);
-  return listOf(rows, query);
+  return listPage(rows, query);
 };

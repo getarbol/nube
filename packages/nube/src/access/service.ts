@@ -59,7 +59,7 @@ type ServiceAnswer = Readonly<Record<string, unknown>> | null;
  * The error of a status that decides nothing, whose message a log may hold: the service, its status and what
  * to look at.
  */
-const refusalOf = (host: string, status: number): Error => {
+const createRefusal = (host: string, status: number): Error => {
   const message = `${host} answered ${status}.`;
   if (OUT_OF_REACH.has(status)) {
     return new OutOfReachError(message);
@@ -101,7 +101,7 @@ const askOnce = async (
     if (REFUSES_CREDENTIAL.has(response.status)) {
       onCredentialRefused?.();
     }
-    throw refusalOf(host, response.status);
+    throw createRefusal(host, response.status);
   }
   if (response.status === 204) {
     return {};
@@ -139,7 +139,7 @@ export const askService = async (
 };
 
 /** The objects of a list the service answers, refused when there is no list: none is not the same as unknown. */
-export const recordsOf = (list: unknown): Readonly<Record<string, unknown>>[] => {
+export const readRecords = (list: unknown): Readonly<Record<string, unknown>>[] => {
   if (!Array.isArray(list) || !list.every(isRecord)) {
     throw new ProjectError('The service answered no list.');
   }
@@ -147,7 +147,7 @@ export const recordsOf = (list: unknown): Readonly<Record<string, unknown>>[] =>
 };
 
 /** A decision, refused when it is anything but `true` or `false`. */
-export const decisionOf = (decision: unknown): boolean => {
+export const readDecision = (decision: unknown): boolean => {
   if (typeof decision !== 'boolean') {
     throw new ProjectError('The service answered no decision.');
   }

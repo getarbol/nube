@@ -2,7 +2,7 @@
  * How a choice is published: one `enum` with its type, and `oneOf` with the field that tells its objects
  * apart.
  */
-import { elementsOf, isRecord } from '../internal/checks';
+import { isRecord, readList } from '../internal/checks';
 import type { JsonSchema } from './bundle';
 
 /** The JSON type every value of a list has, when they share one. */
@@ -35,7 +35,7 @@ export const standardValues = (node: JsonSchema): JsonSchema => {
     const type = sharedType(node.enum);
     return type === undefined ? node : { type, ...node };
   }
-  const choices = elementsOf(node.anyOf);
+  const choices = readList(node.anyOf);
   const [first, ...others] = choices.flatMap((choice) => listedValues(choice) ?? []);
   const alike = others.filter(({ type }) => type === first?.type);
   if (!first || alike.length === 0) {
@@ -54,7 +54,7 @@ const COMPONENTS = '#/components/schemas/';
 /** The one text a field takes, when it takes only one. */
 const onlyText = (field: unknown): string | undefined => {
   const { const: literal, enum: listed } = isRecord(field) ? field : {};
-  const [text, ...others] = Array.isArray(listed) ? elementsOf(listed) : [literal];
+  const [text, ...others] = Array.isArray(listed) ? readList(listed) : [literal];
   return typeof text === 'string' && others.length === 0 ? text : undefined;
 };
 
@@ -70,7 +70,7 @@ const fixedText = (component: unknown, name: string): string | undefined => {
  * Which component each text of one field stands for, when every choice is a component that gives it another
  * text.
  */
-const mappingOf = (
+const mapChoices = (
   name: string,
   references: readonly string[],
   components: Readonly<Record<string, unknown>>,
@@ -84,14 +84,14 @@ const mappingOf = (
 };
 
 /** The field that tells the choices of a union apart, and which component each of its texts stands for. */
-const discriminatorOf = (choices: readonly unknown[], components: Readonly<Record<string, unknown>>) => {
+const findDiscriminator = (choices: readonly unknown[], components: Readonly<Record<string, unknown>>) => {
   const references = choices.map((choice) => (isRecord(choice) ? String(choice.$ref) : ''));
   const [first = ''] = references;
   const component = components[first.replace(COMPONENTS, '')];
   const names =
     isRecord(component) && isRecord(component.properties) ? Object.keys(component.properties) : [];
   for (const propertyName of names) {
-    const mapping = mappingOf(propertyName, references, components);
+    const mapping = mapChoices(propertyName, references, components);
     if (mapping) {
       return { propertyName, mapping };
     }
@@ -109,7 +109,7 @@ export const discriminated = (value: unknown, components: Readonly<Record<string
   }
   const { anyOf: choices, ...own } = value;
   const discriminator =
-    Array.isArray(choices) && choices.length > 1 ? discriminatorOf(choices, components) : undefined;
+    Array.isArray(choices) && choices.length > 1 ? findDiscriminator(choices, components) : undefined;
   return Object.fromEntries(
     Object.entries(discriminator ? { ...own, oneOf: choices, discriminator } : value).map(([name, held]) => [
       name,

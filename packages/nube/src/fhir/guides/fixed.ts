@@ -1,6 +1,6 @@
 /** What a guide fixes: the one value it leaves for an element, and the names it gives its codes. */
 import { holds } from './agreement';
-import { isObject, partsOf, slicesOf } from './rules';
+import { fieldRules, isObject, sliceRules } from './rules';
 import type { Codes, ElementRule } from './rules';
 
 /** The fields that say whose a code is, what it is called and what is pointed to. */
@@ -18,7 +18,7 @@ export const fixedValue = (rule: ElementRule): unknown => {
     return only;
   }
   // A code goes with its system and its name, also when the guide only says which they are.
-  const asked = partsOf(rule).filter(
+  const asked = fieldRules(rule).filter(
     ([name, { min, only: one }]) => min || name === 'coding' || (NAMING.has(name) && one !== undefined),
   );
   // A section is what it holds, and not its title.
@@ -30,7 +30,7 @@ export const fixedValue = (rule: ElementRule): unknown => {
 };
 /** The same of a list: a value of each kind it must have. */
 export const fixedList = (rule: ElementRule): unknown[] | undefined => {
-  const asked = slicesOf(rule).flatMap(([, slice]) => (slice.min ? [slice] : []));
+  const asked = sliceRules(rule).flatMap(([, slice]) => (slice.min ? [slice] : []));
   const fixed = (asked.length > 0 ? asked : [rule]).map(fixedValue);
   return fixed.includes(undefined) ? undefined : fixed;
 };

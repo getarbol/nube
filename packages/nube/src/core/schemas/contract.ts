@@ -5,8 +5,8 @@
 import { StringKey, Type } from 'typebox';
 import type { TObject, TProperties, TSchema } from 'typebox';
 
-import { elementsOf, isRecord, refuse } from '../internal/checks';
-import { ANY_KEY, mapOf, schemaPlaces, schemasIn } from './bundle';
+import { isRecord, readList, refuse } from '../internal/checks';
+import { ANY_KEY, readMap, schemaPlaces, schemasIn } from './bundle';
 import type { JsonSchema } from './bundle';
 
 /** The keywords that say what a value is. In a record of fields, each is the name of one and holds its schema. */
@@ -28,7 +28,7 @@ export interface TypeBoxType extends Partial<
 /** A schema, or the fields of an object that admits no other. */
 export type SchemaOrFields = TypeBoxType | Readonly<Record<string, TypeBoxType>>;
 /** The schema a contract's `input` or `output` stands for: itself, or the object of its fields. */
-export type SchemaOf<S> = S extends { readonly '~kind': string } | { readonly '~unsafe': unknown }
+export type ContractSchema<S> = S extends { readonly '~kind': string } | { readonly '~unsafe': unknown }
   ? S
   : S extends TProperties
     ? TObject<S>
@@ -71,7 +71,7 @@ const closure = (node: JsonSchema): JsonSchema => {
 };
 /** A map of any key, whose every value is checked. TypeBox's own pattern leaves out a key with a line break. */
 const everyKey = (node: JsonSchema): JsonSchema => {
-  const [pattern, held] = mapOf(node) ?? [];
+  const [pattern, held] = readMap(node) ?? [];
   return pattern === StringKey ? { patternProperties: { [ANY_KEY]: held } } : {};
 };
 
@@ -80,12 +80,12 @@ const fieldNames = (schema: unknown): string[] => {
   if (!isRecord(schema)) {
     return [];
   }
-  const parts = PARTS.flatMap((keyword) => elementsOf(schema[keyword]));
+  const parts = PARTS.flatMap((keyword) => readList(schema[keyword]));
   return [...Object.keys(isRecord(schema.properties) ? schema.properties : {}), ...parts.flatMap(fieldNames)];
 };
 /** The names of the fields that several parts of a node declare: none of them says all that the field holds. */
 const sharedFields = ({ properties, allOf, anyOf, oneOf }: JsonSchema): string[] => {
-  const parts = [{ properties }, ...elementsOf(allOf), { anyOf }, { oneOf }];
+  const parts = [{ properties }, ...readList(allOf), { anyOf }, { oneOf }];
   const names = parts.flatMap((part) => [...new Set(fieldNames(part))]);
   return names.filter((name, index) => names.indexOf(name) < index);
 };
@@ -106,7 +106,7 @@ const unnamed = (schema: unknown): unknown => {
 const extendedDefinitions = (schema: JsonSchema): ReadonlySet<unknown> =>
   new Set(
     schemaPlaces(schema, '')
-      .flatMap(({ node }) => (isRecord(node) ? elementsOf(node.allOf) : []))
+      .flatMap(({ node }) => (isRecord(node) ? readList(node.allOf) : []))
       .filter(isRecord)
       .map(({ $ref }) => $ref),
   );
@@ -147,10 +147,10 @@ const closed = (schema: unknown, partial?: readonly string[]): unknown => {
 };
 
 /**
- * The schema a contract states, closed as `SchemaOf` types it: no fields is an object that admits none.
+ * The schema a contract states, closed as `ContractSchema` types it: no fields is an object that admits none.
  * Something that is neither, such as a text, stays as it is for `refuseMisplaced` to name.
  */
-export const schemaOf = (declared: SchemaOrFields): TSchema =>
+export const toContractSchema = (declared: SchemaOrFields): TSchema =>
   closed(
     isSchema(declared) || !isRecord(declared)
       ? declared
