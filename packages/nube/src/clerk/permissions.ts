@@ -6,7 +6,7 @@ import type { Claims } from '../core/identity/principal';
 import { isRecord, ProjectError, refuseMistake } from '../core/internal/checks';
 
 /** The names a claim lists between commas, none when it is absent. */
-const listOf = (claim: unknown): string[] => (typeof claim === 'string' && claim ? claim.split(',') : []);
+const splitNames = (claim: unknown): string[] => (typeof claim === 'string' && claim ? claim.split(',') : []);
 
 /**
  * The slugs of the features a session gives its organization, for `resolve` in `features.ts`: with Clerk
@@ -15,7 +15,7 @@ const listOf = (claim: unknown): string[] => (typeof claim === 'string' && claim
  * @see [docs/guides/features.md](https://github.com/getarbol/nube/blob/main/docs/guides/features.md)
  */
 export const organizationFeatures = ({ fea }: Claims): string[] =>
-  listOf(fea).flatMap((entry) => {
+  splitNames(fea).flatMap((entry) => {
     // Each says whose it is: `o:` the organization's, `u:` the person's, and `ou:` or `uo:` both.
     const [owners = '', slug = ''] = entry.split(':');
     return owners.includes('o') && slug ? [slug] : [];
@@ -27,8 +27,8 @@ export const organizationFeatures = ({ fea }: Claims): string[] =>
  */
 export const sessionPermissions = (claims: Claims): string[] => {
   const { per, fpm } = isRecord(claims.o) ? claims.o : {};
-  const actions = listOf(per);
-  const masks = listOf(fpm);
+  const actions = splitNames(per);
+  const masks = splitNames(fpm);
   const features = organizationFeatures(claims);
   if (masks.length > features.length || !masks.every((mask) => /^\d+$/v.test(mask))) {
     throw new ProjectError('A Clerk session lists its permissions in a way clerkAuth cannot read.');
@@ -48,7 +48,7 @@ const comparable = (permission: string): string => permission.replaceAll('-', '_
  * The permission a scope is. Clerk's name a feature and an action, and no service: `notebook:care-plans:read`
  * is `org:care_plans:read`, and `notebook:tasks:read:own` is `org:tasks:read_own`.
  */
-export const permissionOf = (scope: string): string => {
+export const toPermission = (scope: string): string => {
   const [, feature = '', ...action] = scope.split(':');
   return comparable(`org:${feature}:${action.join('_')}`);
 };
@@ -57,7 +57,7 @@ export const permissionOf = (scope: string): string => {
 const scopesByPermission = (applicationScopes: readonly string[]): ReadonlyMap<string, string> => {
   const scopes = new Map<string, string>();
   for (const scope of applicationScopes) {
-    const permission = permissionOf(scope);
+    const permission = toPermission(scope);
     refuseMistake(
       scopes.has(permission),
       `clerkAuth: ${scopes.get(permission)} and ${scope} are one Clerk permission, ${permission}. Name the resource of one otherwise.`,
@@ -73,7 +73,7 @@ export const checkScopes = (applicationScopes: readonly string[]): void => {
 };
 
 /** Those of an application's scopes that permissions are. */
-export const scopesOf = (permissions: readonly string[], applicationScopes: readonly string[]): string[] => {
+export const toScopes = (permissions: readonly string[], applicationScopes: readonly string[]): string[] => {
   const scopes = scopesByPermission(applicationScopes);
   return permissions.flatMap((permission) => scopes.get(comparable(permission)) ?? []);
 };

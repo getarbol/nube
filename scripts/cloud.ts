@@ -41,7 +41,7 @@ const rewrite = (file: string, replacements: Readonly<Record<string, string>>): 
  * A `workers.dev` origin, which needs no zone. Nobody signs in here, so the account's subdomain does not
  * matter.
  */
-const originOf = (worker: string) => `${worker}.example.workers.dev`;
+const buildOrigin = (worker: string) => `${worker}.example.workers.dev`;
 
 const buildStarter = (): void => {
   inherit(
@@ -60,7 +60,9 @@ const buildStarter = (): void => {
   const manifest = JSON.parse(readFileSync(file, 'utf-8'));
   manifest.dependencies['@arbol-ai/nube'] = `file:${ARCHIVE}`;
   writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
-  rewrite(join(STARTER, 'nube.config.ts'), { 'nube-starter.example.com': originOf('project-nube-starter') });
+  rewrite(join(STARTER, 'nube.config.ts'), {
+    'nube-starter.example.com': buildOrigin('project-nube-starter'),
+  });
   inherit('bun', ['install', '--ignore-scripts'], STARTER);
   inherit('bun', ['run', 'verify'], STARTER);
 };
@@ -83,7 +85,7 @@ const buildExample = (example: string): void => {
     });
     rewrite(join(copy, 'nube.config.ts'), {
       'defineConfig({': `defineConfig({\n  name: 'project-nube-${name}',\n  namespace: '${name}',`,
-      [`${name}.example.com`]: originOf(`project-nube-${name}`),
+      [`${name}.example.com`]: buildOrigin(`project-nube-${name}`),
     });
   }
   rewrite(join(EXAMPLES, 'clinic/nube.config.ts'), {

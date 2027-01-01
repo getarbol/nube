@@ -1,4 +1,4 @@
-import { instantBounds, isInBounds, searchOf, searchRange } from '@arbol-ai/nube';
+import { instantBounds, isInBounds, searchPage, searchRange } from '@arbol-ai/nube';
 import type { Context, SearchCondition, SearchConditions } from '@arbol-ai/nube';
 
 import type { LabRequest, LabRequestFields, SearchLabRequests } from './schemas';
@@ -40,7 +40,7 @@ export const searchLabRequests = async ({ env, auth }: Context, search: SearchLa
   const { after, limit } = searchRange(search);
   // Newest first: what comes after a request has a smaller id.
   const rows = found.filter(({ id }) => after === undefined || id < after).slice(0, limit);
-  return searchOf(rows, search, {
+  return searchPage(rows, search, {
     totalCount: search.expand.includes('totalCount') ? found.length : undefined,
   });
 };

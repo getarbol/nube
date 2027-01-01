@@ -12,11 +12,11 @@ type Plain = Secret | number | boolean | readonly unknown[];
  * Refuses a setting `T` does not declare, at any depth. The compiler lets an object that a function returns
  * have more fields than its type, so a misspelled one would read as one left out.
  */
-export type OnlySettingsOf<T, Stated> = {
+export type OnlyKnownSettings<T, Stated> = {
   [Name in keyof Stated]: Name extends keyof T
     ? NonNullable<T[Name]> extends Plain
       ? unknown
-      : OnlySettingsOf<NonNullable<T[Name]>, Stated[Name]>
+      : OnlyKnownSettings<NonNullable<T[Name]>, Stated[Name]>
     : 'no setting has this name';
 };
 

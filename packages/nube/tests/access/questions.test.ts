@@ -6,8 +6,8 @@ import { afterEach, expect, it, vi } from 'bun:test';
 
 import type { AccessPerson, PolicyConfig, PolicyProvider } from '../../src';
 import { definePolicy } from '../../src';
-import type { AccessCheckOf } from '../../src/core/execution/access-check';
-import { accessOf } from '../../src/core/execution/access-check';
+import type { ProviderAccessCheck } from '../../src/core/execution/access-check';
+import { createAccess } from '../../src/core/execution/access-check';
 import { known } from '../ids';
 
 type Provider = Required<PolicyProvider<unknown>>;
@@ -22,8 +22,8 @@ afterEach(() => {
 const roles = ['project-editor', 'project-viewer'];
 const resources = { project: { actions: ['read', 'edit', 'share'], roles }, note: ['read'] } as const;
 /** What a handler of Ana's holds as `access`, over a provider that has these methods. */
-const askedOf = (provider: PolicyProvider<unknown>) =>
-  accessOf(definePolicy({ resources, provider }) as PolicyConfig, {
+const createAsked = (provider: PolicyProvider<unknown>) =>
+  createAccess(definePolicy({ resources, provider }) as PolicyConfig, {
     env: {},
     claims: {},
     principal: {
@@ -40,7 +40,7 @@ const project = { type: 'project', id: known.project(1) };
 it('lists what the caller may do in one question, in the order of policy.ts', async () => {
   // A provider may answer whatever else it knows of the caller, which policy.ts has no name for.
   searchActions.mockImplementation(() => Promise.resolve(['share', 'archive', 'read']));
-  expect(await askedOf({ evaluate, searchActions }).listActions('project', known.project(1))).toEqual([
+  expect(await createAsked({ evaluate, searchActions }).listActions('project', known.project(1))).toEqual([
     'read',
     'share',
   ]);
@@ -52,7 +52,7 @@ it('lists what the caller may do in one question, in the order of policy.ts', as
 
 it('asks about each action a provider that answers one at a time, and none of them twice', async () => {
   evaluate.mockImplementation(({ action }) => action.name !== 'edit');
-  const asked = askedOf({ evaluate });
+  const asked = createAsked({ evaluate });
   expect(await asked.check('read', 'project', known.project(1))).toBe(true);
   expect(await asked.listActions('project', known.project(1))).toEqual(['read', 'share']);
   expect(evaluate.mock.calls.map(([{ action }]) => action.name)).toEqual(['read', 'edit', 'share']);
@@ -68,7 +68,9 @@ it('lists who may do something, with the roles policy.ts declares and no other',
       { id: 'user_ivan' },
     ]),
   );
-  expect(await askedOf({ evaluate, searchPeople }).listPeople('project', known.project(1), 'read')).toEqual([
+  expect(
+    await createAsked({ evaluate, searchPeople }).listPeople('project', known.project(1), 'read'),
+  ).toEqual([
     { id: 'user_ana', role: 'project-editor', name: 'Ana Ruiz', email: 'ana@acme.example' },
     { id: 'user_luis', role: 'project-viewer', group: sales },
     { id: 'user_eva', name: 'Eva Sol' },
@@ -80,7 +82,7 @@ it('lists who may do something, with the roles policy.ts declares and no other',
 });
 
 it('answers nothing about an empty id, without asking', async () => {
-  const [one, many] = [askedOf({ evaluate }), askedOf({ evaluate, searchActions, searchPeople })];
+  const [one, many] = [createAsked({ evaluate }), createAsked({ evaluate, searchActions, searchPeople })];
   expect(await one.check('read', 'project', '')).toBe(false);
   expect(await one.listActions('project', '')).toEqual([]);
   expect(await many.listActions('project', '')).toEqual([]);
@@ -92,7 +94,7 @@ it('answers nothing about an empty id, without asking', async () => {
 
 it('takes nothing else for an answer, in a log that names nobody', async () => {
   const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  const asked = askedOf({ evaluate, searchActions, searchPeople });
+  const asked = createAsked({ evaluate, searchActions, searchPeople });
   for (const unread of [undefined, 'read', [{ name: 'read' }]]) {
     searchActions.mockResolvedValueOnce(unread as never);
     await expect(asked.listActions('project', known.project(1))).rejects.toMatchObject({
@@ -117,13 +119,13 @@ it('takes nothing else for an answer, in a log that names nobody', async () => {
 it('refuses a type, an action or a provider that cannot answer', async () => {
   evaluate.mockImplementation(() => Promise.resolve(false));
   const only = definePolicy({ resources, provider: { evaluate } });
-  const asked: AccessCheckOf<(typeof only)['provider']> = askedOf(only.provider) as never;
+  const asked: ProviderAccessCheck<(typeof only)['provider']> = createAsked(only.provider) as never;
   expect(await asked.listActions('note', known.note(1))).toEqual([]);
   // @ts-expect-error -- the provider of policy.ts has no searchPeople.
   const people = async () => asked.listPeople('project', known.project(1), 'read');
   await expect(people()).rejects.toThrow('has no searchPeople, which access.listPeople needs');
   await expect(asked.listActions('visit', known.visit(1))).rejects.toThrow('policy.ts declares no visit.');
-  await expect(askedOf({ evaluate, searchPeople }).listPeople('note', known.note(1), 'edit')).rejects.toThrow(
-    'policy.ts declares no action edit of note.',
-  );
+  await expect(
+    createAsked({ evaluate, searchPeople }).listPeople('note', known.note(1), 'edit'),
+  ).rejects.toThrow('policy.ts declares no action edit of note.');
 });

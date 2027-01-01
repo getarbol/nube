@@ -157,7 +157,7 @@ const thrownErrors = new WeakMap<
   Readonly<Record<string, (data?: unknown) => OperationError>>
 >();
 /** The errors of a catalog by code, each building one with the data its code declares. */
-const errorsOf = (catalog: ErrorCatalog) =>
+const buildErrors = (catalog: ErrorCatalog) =>
   thrownErrors.getOrInsertComputed(catalog, () => {
     const factories = catalog as unknown as Record<string, { create: (data?: unknown) => Failure }>;
     const builders = Object.entries(catalog.definitions).flatMap(([name, { code }]) => {
@@ -171,7 +171,7 @@ const errorsOf = (catalog: ErrorCatalog) =>
  * What project code answers, or the catalog error it threw. Anything else it throws is unexpected and goes
  * on.
  */
-const answerOf = async <T>(project: () => T | Promise<T>): Promise<T | OperationError> => {
+const callProject = async <T>(project: () => T | Promise<T>): Promise<T | OperationError> => {
   try {
     return await project();
   } catch (error) {
@@ -197,16 +197,16 @@ const routeBody = (body: BinaryBody): RouteBody => ({
  * Runs a declaration's handler as an operation: its output answers a success and a thrown `errors.CODE()`
  * that error. The execution path checks the declared errors and the output once, as for every operation.
  */
-const operationOf = (
+const createOperation = (
   catalog: ErrorCatalog,
   handler: (args: never) => unknown,
   middleware: readonly FolderMiddleware[] = [],
 ) => {
-  const errors = errorsOf(catalog);
+  const errors = buildErrors(catalog);
   const runFrom = async (index: number, current: object): Promise<unknown> => {
     const step = middleware[index];
     if (!step) {
-      return await inSpan('handler', () => answerOf(() => handler(current as never)));
+      return await inSpan('handler', () => callProject(() => handler(current as never)));
     }
     let pending: Promise<unknown> | undefined;
     let settled = false;
@@ -229,7 +229,7 @@ const operationOf = (
     };
     let answer;
     try {
-      answer = await inSpan('middleware', () => answerOf(() => step.handler(current as never, next)));
+      answer = await inSpan('middleware', () => callProject(() => step.handler(current as never, next)));
     } finally {
       settled = true;
       // The call ends once what the middleware wraps has. Its failure already reached the middleware through `next`,
@@ -270,12 +270,12 @@ export const bindContext = <E, D extends object>(
   if (!isContextDeclaration(declaration)) {
     throw new TypeError("context.ts's default export must come from defineContext.");
   }
-  const errors = errorsOf(base.definition.errors);
+  const errors = buildErrors(base.definition.errors);
   type Prepared = Parameters<typeof declaration.prepare>[0];
   const contextBuilder = base.derive(async (invocation) => {
     // These hold every code of the catalog, which the declaration's type narrows to the registered ones.
     const answer = await inSpan('context', () =>
-      answerOf(() => declaration.prepare({ ...invocation, errors } as unknown as Prepared)),
+      callProject(() => declaration.prepare({ ...invocation, errors } as unknown as Prepared)),
     );
     if (answer instanceof OperationError) {
       return err(answer.failure);
@@ -396,7 +396,12 @@ export const bindRoute = <
     definition as unknown as OperationDefinition<I, O, Bound> & KnownOperationFields<Bound>,
     // Its handler takes the context this base prepares (the declaration's type requires it) and answers a
     // value the execution path checks against the output schema.
-    operationOf(base.definition.errors, declaration.handler, middleware) as OperationHandler<C, I, O, Bound>,
+    createOperation(base.definition.errors, declaration.handler, middleware) as OperationHandler<
+      C,
+      I,
+      O,
+      Bound
+    >,
   );
   return bound;
 };
@@ -454,7 +459,7 @@ export const bindTool = <E, C, I extends TSchema, O extends TSchema, X, const F 
     operation as ToolName<F>,
     // As for a route: the declaration's checked fields and the derived ones.
     definition as unknown as OperationDefinition<I, O, Bound> & KnownOperationFields<Bound>,
-    operationOf(base.definition.errors, declaration.handler) as OperationHandler<C, I, O, Bound>,
+    createOperation(base.definition.errors, declaration.handler) as OperationHandler<C, I, O, Bound>,
   );
   return bound;
 };

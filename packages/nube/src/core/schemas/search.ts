@@ -2,7 +2,7 @@
  * Searches: `query`, `limit` and `page`, and `{ object: 'search_result', data, hasMore, nextPage }`, in an
  * order that need not be that of the ids. A search only moves forward, by the `nextPage` of the page before.
  *
- * `SearchQuery` and `SearchResult` are the input and the output. `searchRange` and `searchOf` read a
+ * `SearchQuery` and `SearchResult` are the input and the output. `searchRange` and `searchPage` read a
  * database.
  */
 import { Type } from 'typebox';
@@ -31,7 +31,7 @@ import type { SearchCondition, SearchConditions, SearchFields } from './search-q
 const MAX_QUERY = 1000;
 /** The longest `page`, in characters. */
 const MAX_PAGE = 1000;
-/** What a `page` is: text that only `searchOf` writes and `searchRange` reads. */
+/** What a `page` is: text that only `searchPage` writes and `searchRange` reads. */
 const PAGE = /^pag_[A-Za-z0-9_\-]+$/v;
 
 /** The TypeBox type of the `query` of a search: text for the caller, conditions for the handler. */
@@ -72,7 +72,7 @@ export interface SearchQuery<Fields extends SearchFields = SearchFields> {
   sort?: string | undefined;
 }
 
-/** What `searchOf` reads of a search, whatever fields it has. */
+/** What `searchPage` reads of a search, whatever fields it has. */
 interface AskedSearch {
   /** What the caller looks for. */
   query: Pick<SearchConditions, 'match'> & {
@@ -127,7 +127,7 @@ const readPage = (page: string): { mark: string; position: string } | null => {
  *     { maximum: 50 },
  *   );
  *
- * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#search-with-searchrange-and-searchof)
+ * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#search-with-searchrange-and-searchpage)
  */
 export const SearchQuery = <
   const Fields extends SearchFields,
@@ -231,7 +231,7 @@ export interface SearchResult<Item> {
  * @example
  *   const output = SearchResult(Note); // NoteSearchResult
  *
- * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#search-with-searchrange-and-searchof)
+ * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#search-with-searchrange-and-searchpage)
  */
 export const SearchResult = <Item extends TSchema>(
   /** The schema of one result, which has a name of its own. */
@@ -258,20 +258,20 @@ export const SearchResult = <Item extends TSchema>(
 export interface SearchRange {
   /** Where the page before ended, as `position` wrote it for its last row; undefined for the first page. */
   after: string | undefined;
-  /** How many rows to read: one more than the page, so `searchOf` can tell whether more remain. */
+  /** How many rows to read: one more than the page, so `searchPage` can tell whether more remain. */
   limit: number;
 }
 
 /**
  * Which rows to read for a page of a search: those after a position, and how many. Pass them, with the same
- * query, to `searchOf`.
+ * query, to `searchPage`.
  *
  * @example
  *   const { after, limit } = searchRange(search);
  *   const rows = await searchNotes(db, search.query, { after, limit });
- *   const page = searchOf(rows, search);
+ *   const page = searchPage(rows, search);
  *
- * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#search-with-searchrange-and-searchof)
+ * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#search-with-searchrange-and-searchpage)
  */
 export const searchRange = (
   /** What the caller asked, as the handler received it. */
@@ -297,7 +297,7 @@ export interface SearchPageOptions<Item> {
  * The page of a search from the rows read with `searchRange(query)`: at most `limit` of them, and the
  * `nextPage` that goes on after the last.
  */
-export const searchOf = <Item extends { readonly id: string }>(
+export const searchPage = <Item extends { readonly id: string }>(
   /** What the store answered to `searchRange`: up to one more than the page. */
   rows: readonly Item[],
   /** The same query `searchRange` was given. */

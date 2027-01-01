@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 import {
   changesText,
   compareWorkos,
-  environmentOf,
+  connectEnvironment,
   isCurrent,
   pushWorkos,
 } from '../../src/tooling/workos-roles';
@@ -70,7 +70,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const ask = () => environmentOf('sk_test_synthetic');
+const ask = () => connectEnvironment('sk_test_synthetic');
 
 describe('nube roles --workos', () => {
   it('says what an environment lacks, and writes nothing', async () => {

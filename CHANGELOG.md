@@ -33,6 +33,19 @@ together at one version. Dates are the dates of the release commits.
 
 - Breaking: the build refuses an object of four fields or more that two places say without a `$id`, and says where, every one at once. The OpenAPI document wrote it whole in each: name it once, and use it in both.
 
+### Names that say what they do
+
+- Breaking: Nube exports no name that ends in `Of`. What each one does and takes is the same, and the compiler stops at every old name:
+
+  | Before                                    | Now                                            | From                |
+  | ----------------------------------------- | ---------------------------------------------- | ------------------- |
+  | `listOf(rows, query)`                     | `listPage(rows, query)`                        | `/schemas` and Nube |
+  | `searchOf(rows, query)`                   | `searchPage(rows, query)`                      | `/schemas` and Nube |
+  | `principalOf(claims)`                     | `readPrincipal(claims)`                        | Nube                |
+  | `SchemaOf<typeof input>`                  | `ContractSchema<typeof input>`                 | Nube                |
+  | `workos.sessionOf(id)`, `auth0.sessionOf` | `workos.createSession(id)`, `.createSession`   | `/testing`          |
+  | `clientOf`, in the generated `client.ts`  | `createApiClient`, which `nube prepare` writes | `/client`           |
+
 ### A tool has the name of its operation
 
 - `mcp: true` publishes a route as an MCP tool named after its operation: `getNote` is `get_note`. An object takes the same name when it has none, `mcp: { openWorld: false }`. A text still names
@@ -156,7 +169,7 @@ It asks an app for changes, though it is a minor: 4.0.0 came out the same day. A
 
 - `SearchQuery({ status: NoteStatus, createdAt: Moment, text: SearchText })` reads `query=status:'open' AND createdAt>='2026-01-31'` into conditions typed by their field, so
   a handler never sees the text. `SearchResult(Note)` answers `nextPage`, and `totalCount` when asked. `searchRange` and `searchOf` read and make a page. See
-  [Search](docs/guides/database.md#search-with-searchrange-and-searchof).
+  [Search](docs/guides/database.md#search-with-searchrange-and-searchpage).
 - The web client pages a search with `infiniteQueryOptions`, and a build refuses an MCP tool that answers one without `limit` and `page`. A list that says its `nextPage`, such as
   a feed of changes, is asked for with `page` too.
 

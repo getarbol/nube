@@ -44,7 +44,7 @@ const condition: Condition = {
 };
 
 /** What is wrong with a value, one line for each fault. */
-const issuesOf = (schema: TSchema, value: unknown): string[] => {
+const listIssues = (schema: TSchema, value: unknown): string[] => {
   const checked = checkSchema(schema, value);
   return checked.success
     ? []
@@ -75,8 +75,8 @@ describe('every resource', () => {
 
 describe('a resource', () => {
   it('is what its type says', () => {
-    expect(issuesOf(Patient, patient)).toStrictEqual([]);
-    expect(issuesOf(Condition, condition)).toStrictEqual([]);
+    expect(listIssues(Patient, patient)).toStrictEqual([]);
+    expect(listIssues(Condition, condition)).toStrictEqual([]);
     expectTypeOf<Static<typeof Patient>['birthDate']>().toEqualTypeOf<Patient['birthDate']>();
     expectTypeOf<Static<typeof Condition>['subject']>().toEqualTypeOf<fhir.Reference>();
   });
@@ -103,7 +103,7 @@ describe('a resource', () => {
       /must have one medication\[x\]: medicationCodeableConcept, medicationReference/v,
     ],
   ])('refuses %s', (_, schema, written, issue) => {
-    expect(issuesOf(schema, written).join('\n')).toMatch(issue);
+    expect(listIssues(schema, written).join('\n')).toMatch(issue);
   });
 
   it.each(['1900-02-29', '2025-02-29', '2026-04-31', '0000-02-29'])(
@@ -130,8 +130,8 @@ describe('a resource', () => {
 
   it('takes the fields a service picks', () => {
     const Summary = Type.Pick(Patient, ['name', 'birthDate'], { additionalProperties: false });
-    expect(issuesOf(Summary, { name: patient.name, birthDate: '1985-03' })).toStrictEqual([]);
-    expect(issuesOf(Summary, { birthDate: 'ayer' })).toHaveLength(1);
+    expect(listIssues(Summary, { name: patient.name, birthDate: '1985-03' })).toStrictEqual([]);
+    expect(listIssues(Summary, { birthDate: 'ayer' })).toHaveLength(1);
   });
 
   it('holds others of its own kind, checked as deep as they go', () => {
@@ -141,8 +141,8 @@ describe('a resource', () => {
       status: 'draft',
       item: [{ ...group, item: [{ ...group, item: [inner] }] }],
     });
-    expect(issuesOf(Questionnaire, form(group))).toStrictEqual([]);
-    expect(issuesOf(Questionnaire, form({ type: 'group' })).join('\n')).toMatch(/linkId/v);
+    expect(listIssues(Questionnaire, form(group))).toStrictEqual([]);
+    expect(listIssues(Questionnaire, form({ type: 'group' })).join('\n')).toMatch(/linkId/v);
   });
 
   it('holds another resource by its type, and leaves its fields to the schema of that type', () => {
@@ -151,8 +151,8 @@ describe('a resource', () => {
       type: 'collection',
       entry: [{ resource }],
     });
-    expect(issuesOf(Bundle, bundle(patient))).toStrictEqual([]);
-    expect(issuesOf(Bundle, bundle({ resourceType: 'Paciente' }))).not.toStrictEqual([]);
+    expect(listIssues(Bundle, bundle(patient))).toStrictEqual([]);
+    expect(listIssues(Bundle, bundle({ resourceType: 'Paciente' }))).not.toStrictEqual([]);
   });
 });
 
@@ -164,7 +164,7 @@ describe('a concept whose list of codes FHIR closes', () => {
     ['of its system', { system: VERIFICATION, code: 'confirmed' }],
     ['with no system, as Colombia’s examples have it', { code: 'confirmed' }],
   ])('takes a code %s', (_, coding) => {
-    expect(issuesOf(Condition, verified(coding))).toStrictEqual([]);
+    expect(listIssues(Condition, verified(coding))).toStrictEqual([]);
   });
 
   it.each([
@@ -172,7 +172,7 @@ describe('a concept whose list of codes FHIR closes', () => {
     ['of another system', { system: Icd10.system, code: 'confirmed' }],
     ['that is missing', { display: 'Confirmed' }],
   ])('refuses a code %s', (_, coding) => {
-    expect(issuesOf(Condition, verified(coding)).join('\n')).toMatch(
+    expect(listIssues(Condition, verified(coding)).join('\n')).toMatch(
       /^\/verificationStatus must have a code of http.*confirmed/v,
     );
   });
@@ -189,7 +189,7 @@ describe('an extension', () => {
     ['a coded value', { url, valueCoding: { system: Icd10.system, code: 'A09' } }],
     ['extensions of its own', { url, extension: [{ url: 'one', valueString: '1' }] }],
   ])('holds %s', (_, extension) => {
-    expect(issuesOf(Extension, extension)).toStrictEqual([]);
+    expect(listIssues(Extension, extension)).toStrictEqual([]);
   });
 
   it.each([
@@ -203,7 +203,7 @@ describe('an extension', () => {
     ['a value of no type', { url, valor: 'a' }],
     ['extensions that hold nothing', { url, extension: [{ url }] }],
   ])('refuses %s', (_, extension) => {
-    expect(issuesOf(Extension, extension)).not.toStrictEqual([]);
+    expect(listIssues(Extension, extension)).not.toStrictEqual([]);
   });
 });
 
@@ -211,8 +211,8 @@ describe('a diagnosis', () => {
   it('is the code of a condition', () => {
     const code: Diagnosis = { coding: [{ system: Icd10.system, code: 'A09.0' }], text: 'Diarrea aguda' };
     const diagnosed: Condition = { ...condition, code };
-    expect(issuesOf(Diagnosis, code)).toStrictEqual([]);
-    expect(issuesOf(Condition, diagnosed)).toStrictEqual([]);
+    expect(listIssues(Diagnosis, code)).toStrictEqual([]);
+    expect(listIssues(Condition, diagnosed)).toStrictEqual([]);
   });
 });
 

@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import type { CloudflareConfig, ConfigContext } from 'cf/config';
 import type { Plugin } from 'vite';
 
-import type { deploymentOf } from './options';
+import type { selectDeployment } from './options';
 import { checkPreviewMode, defaultMode, loadOptions } from './options-file';
 
 /** Identifies the bridge across module loaders. */
@@ -16,7 +16,7 @@ const PROJECT = Symbol.for('nube.cloudflare.project');
 /** The project's Worker and Containers for one Vite invocation. */
 export interface PreparedCloudflare {
   root: string;
-  config: ReturnType<typeof deploymentOf>;
+  config: ReturnType<typeof selectDeployment>;
   native: boolean;
 }
 
@@ -82,7 +82,7 @@ export const cloudflareConfig = (root: string): ((context: ConfigContext) => Pro
       return prepared.config;
     }
     const { prepareProject } = await import('../tooling/prepare');
-    const { deploymentOf, projectOptions } = await import('./options');
+    const { selectDeployment, projectOptions } = await import('./options');
     const options = await loadOptions(root, mode);
     const environment = mode ?? (isPreview ? 'preview' : defaultMode(options));
     checkPreviewMode(environment, isPreview);
@@ -92,7 +92,7 @@ export const cloudflareConfig = (root: string): ((context: ConfigContext) => Pro
     const discovered = prepareProject(root, phase, projectOptions(root, options, phase, environment), {
       write: false,
     });
-    return deploymentOf(root, options, discovered, { phase, environment });
+    return selectDeployment(root, options, discovered, { phase, environment });
   };
   return Object.assign(describe, { [PROJECT]: directory });
 };

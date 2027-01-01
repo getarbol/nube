@@ -17,7 +17,7 @@ const PAGE = '/notes?status=open#last';
 const AUTHENTICATE = '/user_management/authenticate';
 
 /** An access token as the SDK reads it: when it ends and which session it is of. The API alone verifies one. */
-const tokenOf = (id: string) => {
+const createToken = (id: string) => {
   const part = (json: object) => new TextEncoder().encode(JSON.stringify(json)).toBase64();
   return `${part({ alg: 'RS256' })}.${part({ sub: id, sid: `session_of_${id}`, iat: 0, exp: 300 })}.signature`;
 };
@@ -41,7 +41,7 @@ const answerSession = async (input: URL, { credentials, body }: RequestInit) => 
   return Response.json({
     user: { object: 'user', id: signedIn.id, email: 'person@example.test' },
     organization_id: signedIn.organization,
-    access_token: tokenOf(signedIn.id),
+    access_token: createToken(signedIn.id),
     refresh_token: `renews-${signedIn.id}`,
     authentication_method: 'Password',
   });
@@ -124,7 +124,7 @@ describe('workosSession', () => {
     vi.spyOn(location, 'hostname', 'get').mockReturnValue('notebook.example.test');
     const { getAccessToken } = workosSession(settings);
     expect(asked).not.toHaveBeenCalled();
-    expect(await getAccessToken()).toBe(tokenOf(ANA.id));
+    expect(await getAccessToken()).toBe(createToken(ANA.id));
     expect(asked).toHaveBeenLastCalledWith(`https://auth-api.example.test${AUTHENTICATE}`, {
       credentials: 'include',
       body: { client_id: 'client_NOTEBOOK', grant_type: 'refresh_token' },
@@ -243,7 +243,7 @@ describe('workosSession', () => {
     workos.failure = 503;
     await expect(getAccessToken({ forceRefresh: true })).rejects.toMatchObject({ status: 503 });
     workos.failure = undefined;
-    expect(await getAccessToken({ forceRefresh: true })).toBe(tokenOf(ANA.id));
+    expect(await getAccessToken({ forceRefresh: true })).toBe(createToken(ANA.id));
   });
 
   it('starts the app again when another tab signed somebody else in, or changed the organization', async () => {

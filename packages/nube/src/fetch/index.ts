@@ -54,7 +54,7 @@ const isLost = (fault: UpstreamFault, { method = 'GET', status = 0 }: UpstreamDe
   !REPEATABLE.has(method) && (fault !== 'refused' || status === 408 || status >= 500);
 
 /** The standard error a fault answers when nobody catches it. */
-const failureOf = (fault: UpstreamFault, isOutcomeUnknown: boolean) => {
+const createFailure = (fault: UpstreamFault, isOutcomeUnknown: boolean) => {
   if (isOutcomeUnknown) {
     return standardErrors.outcomeUnknown.create();
   }
@@ -80,7 +80,7 @@ export class UpstreamError extends OperationError {
 
   constructor(fault: UpstreamFault, detail: UpstreamDetail = {}) {
     const isOutcomeUnknown = isLost(fault, detail);
-    super(failureOf(fault, isOutcomeUnknown));
+    super(createFailure(fault, isOutcomeUnknown));
     this.name = 'UpstreamError';
     this.fault = fault;
     this.status = detail.status;
@@ -173,7 +173,7 @@ export interface CallOptions<A extends Expected = undefined> extends Pick<
 }
 
 /** The address of a call: the service's origin and path, then the call's own, which can never leave them. */
-const addressOf = (origin: string, path: string, query: CallOptions['query'] = {}): URL => {
+const buildAddress = (origin: string, path: string, query: CallOptions['query'] = {}): URL => {
   if (!path.startsWith('/') || hasDotSegment(path)) {
     throw new TypeError('A path starts with "/" and has no "." or ".." segment. Encode what a caller sends.');
   }
@@ -197,7 +197,7 @@ const unread = ({ data }: HttpBodyFailure, isLate: boolean): UpstreamFault => {
 };
 
 /** What a successful response holds, as the call asked for it. */
-const answerOf = async (
+const readAnswer = async (
   response: Response,
   { answer, maxBytes, method }: { answer: Expected; maxBytes: number; method: string },
   signal: AbortSignal,
@@ -253,7 +253,7 @@ export const createFetch =
     path: string,
     call: CallOptions<A> = {},
   ): Promise<Answer<A>> => {
-    const url = addressOf(service.origin, path, call.query);
+    const url = buildAddress(service.origin, path, call.query);
     const deadline = AbortSignal.timeout(call.timeoutMs ?? service.timeoutMs ?? DEFAULTS.timeoutMs);
     const signal = call.signal ? AbortSignal.any([deadline, call.signal]) : deadline;
     const headers = new Headers(
@@ -283,7 +283,7 @@ export const createFetch =
       throw new UpstreamError('refused', { method, refusal, retryAfter, status: response.status });
     }
     try {
-      return (await answerOf(response, { answer: call.answer, maxBytes, method }, signal)) as Answer<A>;
+      return (await readAnswer(response, { answer: call.answer, maxBytes, method }, signal)) as Answer<A>;
     } catch (error) {
       call.signal?.throwIfAborted();
       throw error;

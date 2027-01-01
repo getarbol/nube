@@ -2,7 +2,7 @@ import { Type } from 'typebox';
 import type { StaticDecode, TRecord, TSchema, TString } from 'typebox';
 
 import { refuse } from '../internal/checks';
-import { mapOf } from './bundle';
+import { readMap } from './bundle';
 import type { Day, Timestamp } from './dates';
 /**
  * The language of a search: `status:'open' AND createdAt>='2026-01-31'`. It reads a text into conditions,
@@ -57,7 +57,7 @@ export interface ContainsCondition<Field extends string> extends Stated<Field> {
 }
 
 /** The conditions one field takes, by its schema. */
-type ConditionOf<Field extends string, S extends TSchema> = S extends { $id: 'SearchText' }
+type FieldCondition<Field extends string, S extends TSchema> = S extends { $id: 'SearchText' }
   ? ContainsCondition<Field>
   : S extends TRecord<string, infer Held>
     ? KeyCondition<Field, StaticDecode<Held>>
@@ -84,7 +84,7 @@ type AnyCondition =
 /** One condition of a search, told apart by its `field` and then by its `operator`. */
 export type SearchCondition<Fields extends SearchFields = SearchFields> = string extends keyof Fields
   ? AnyCondition
-  : { [Field in keyof Fields & string]: ConditionOf<Field, Fields[Field]> }[keyof Fields & string];
+  : { [Field in keyof Fields & string]: FieldCondition<Field, Fields[Field]> }[keyof Fields & string];
 /** What a search asks, as a handler receives it. */
 export interface SearchConditions<Fields extends SearchFields = SearchFields> {
   /** Whether a result meets all of the conditions or any of them. */
@@ -115,7 +115,7 @@ export interface SearchField {
 }
 
 /** The members of a union without null, or the schema alone. */
-const membersOf = (schema: TSchema): TSchema[] => {
+const listMembers = (schema: TSchema): TSchema[] => {
   const { anyOf } = schema as { anyOf?: TSchema[] };
   return (anyOf ?? [schema]).filter((member) => (member as { type?: unknown }).type !== 'null');
 };
@@ -127,9 +127,9 @@ const listedValues = (schema: TSchema): unknown[] => {
 };
 
 /** The types a value may have, by the literals or the type its schema states. */
-const typesOf = (schema: TSchema): Set<unknown> =>
+const listTypes = (schema: TSchema): Set<unknown> =>
   new Set(
-    membersOf(schema).flatMap((member): unknown[] => {
+    listMembers(schema).flatMap((member): unknown[] => {
       const listed = listedValues(member).map((listing) => typeof listing);
       const { type } = member as { type?: unknown };
       return listed.length > 0 ? listed : [type === 'integer' ? 'number' : type];
@@ -137,7 +137,7 @@ const typesOf = (schema: TSchema): Set<unknown> =>
   );
 
 /** The operators a value takes, by its schema. */
-const operatorsOf = (schema: TSchema, types: ReadonlySet<unknown>): readonly Operator[] => {
+const listOperators = (schema: TSchema, types: ReadonlySet<unknown>): readonly Operator[] => {
   const { $id, format } = schema as { $id?: string; format?: string };
   if ($id === SearchText.$id) {
     return ['~'];
@@ -150,12 +150,12 @@ const operatorsOf = (schema: TSchema, types: ReadonlySet<unknown>): readonly Ope
 
 /** How a field is searched, by its schema. A field that no text can ask of throws a TypeError. */
 export const searchField = (name: string, schema: TSchema): SearchField => {
-  const held = mapOf(schema as Record<string, unknown>);
+  const held = readMap(schema as Record<string, unknown>);
   const holds = held ? (held[1] as TSchema) : schema;
-  const members = membersOf(holds);
+  const members = listMembers(holds);
   const [first = schema] = members;
   const searched = members.length === 1 ? first : Type.Union(members);
-  const types = typesOf(searched);
+  const types = listTypes(searched);
   const [type] = types;
   refuse(
     !/^[A-Za-z]\w*$/v.test(name),
@@ -166,7 +166,7 @@ export const searchField = (name: string, schema: TSchema): SearchField => {
     `SearchQuery: "${name}" holds no single kind of value. Give it the schema of one value, such as NoteStatus, Day, t.Integer() or SearchText, or Metadata for a map.`,
   );
   return {
-    operators: held ? [':'] : operatorsOf(searched, types),
+    operators: held ? [':'] : listOperators(searched, types),
     value: searched,
     nullable: members.length < ((holds as { anyOf?: unknown[] }).anyOf?.length ?? 0),
     several: members.every(
@@ -269,13 +269,13 @@ const valueWords = ({ value, bare }: SearchField): string => {
     return `a text of ${minLength} characters or more`;
   }
   if (bare) {
-    return typesOf(value).has('boolean') ? 'true or false' : 'a number within its limits';
+    return listTypes(value).has('boolean') ? 'true or false' : 'a number within its limits';
   }
   return description ? `a value of its kind. ${description}` : 'a value of its kind';
 };
 
 /** A value written without quotes as JSON has it: a number, true or false, or else the text. */
-const literalOf = (text: string): unknown => {
+const parseLiteral = (text: string): unknown => {
   if (text === 'true' || text === 'false') {
     return text === 'true';
   }
@@ -284,7 +284,7 @@ const literalOf = (text: string): unknown => {
 
 /** A field's value from its text, as its schema decodes it. */
 const askedValue = (name: string, field: SearchField, text: string): unknown => {
-  const decoded = decodeInput(field.value, field.bare ? literalOf(text) : text);
+  const decoded = decodeInput(field.value, field.bare ? parseLiteral(text) : text);
   if (!decoded.ok) {
     throw new SearchError(`must give ${name} ${valueWords(field)}`);
   }

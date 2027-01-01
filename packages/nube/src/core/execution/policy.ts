@@ -28,7 +28,7 @@ type ProjectResources = NubeRegister extends { policy: { resources: infer R exte
 /** The provider `policy.ts` names, or one that can do everything when the project has none registered. */
 export type ProjectProvider = NubeRegister extends { policy: { provider: infer P } } ? P : PolicyProvider;
 /** The names one field of a type's object form holds, or `Missing` for a type without that field. */
-type NamesOf<T extends ResourceName, Field extends keyof AccessResource, Missing> =
+type FieldNames<T extends ResourceName, Field extends keyof AccessResource, Missing> =
   ProjectResources[T] extends Readonly<Record<Field, infer Names>>
     ? Names extends readonly (infer Name)[]
       ? Name
@@ -41,22 +41,22 @@ export type ResourceName = keyof ProjectResources & string;
 export type ResourceAction<T extends ResourceName> = T extends ResourceName
   ? ProjectResources[T] extends readonly (infer Action extends string)[]
     ? Action
-    : NamesOf<T, 'actions', never> & string
+    : FieldNames<T, 'actions', never> & string
   : never;
 /** The type of a resource whose access the project writes: one in the object form. */
 export type WrittenResource = {
   [T in ResourceName]: ProjectResources[T] extends readonly string[] ? never : T;
 }[ResourceName];
 /** A role of one of them, or what the compiler says in its place when `policy.ts` declares none. */
-export type ResourceRole<T extends ResourceName> = NamesOf<
+export type ResourceRole<T extends ResourceName> = FieldNames<
   T,
   'roles',
   'declare its roles in policy.ts first'
 >;
 /** The roles `policy.ts` declares for a type, or none. */
-export type DeclaredRole<T extends ResourceName> = NamesOf<T, 'roles', never> & string;
+export type DeclaredRole<T extends ResourceName> = FieldNames<T, 'roles', never> & string;
 /** The type of what one may be in: `organization` when `policy.ts` does not say. */
-export type ResourceParent<T extends ResourceName> = NamesOf<T, 'parent', 'organization'>;
+export type ResourceParent<T extends ResourceName> = FieldNames<T, 'parent', 'organization'>;
 
 /** The access a route needs: an action on the resource one of its input fields identifies. */
 export type AccessRule = {
@@ -98,7 +98,7 @@ const areNames = (names: unknown): names is readonly string[] =>
   new Set(names).size === names.length;
 
 /** What `policy.ts` states of a resource type, whichever its form, or undefined for one it does not name. */
-export const statedOf = (resources: AccessResources, type: string): AccessResource | undefined => {
+export const findStatedResource = (resources: AccessResources, type: string): AccessResource | undefined => {
   const resource = Object.hasOwn(resources, type) ? resources[type] : undefined;
   return resource && ('actions' in resource ? resource : { actions: resource });
 };
@@ -106,8 +106,10 @@ export const statedOf = (resources: AccessResources, type: string): AccessResour
  * The types one may be in, `organization` among them for one directly in it. The short form does not say, so
  * it has none.
  */
-export const parentsOf = (resources: AccessResources, type: string): readonly string[] =>
-  Array.isArray(resources[type]) ? [] : [statedOf(resources, type)?.parent ?? 'organization'].flat();
+export const listParents = (resources: AccessResources, type: string): readonly string[] =>
+  Array.isArray(resources[type])
+    ? []
+    : [findStatedResource(resources, type)?.parent ?? 'organization'].flat();
 
 /** Refuses a resource type that is misnamed, or whose actions, roles or parent nobody could decide by. */
 const checkResource = (type: string, resource: unknown, resources: object): void => {

@@ -4,7 +4,7 @@
  */
 import { decodeProtectedHeader } from 'jose';
 
-import { decisionOf, recordsOf } from '../access/service';
+import { readDecision, readRecords } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
 import { LOOPBACK_HOSTS } from '../core/http/origin';
 import { checkAccessToken } from '../core/identity/access-tokens';
@@ -17,10 +17,10 @@ import { isRecord, ProjectError, refuseMistake } from '../core/internal/checks';
 import { secretText } from '../core/internal/secrets';
 import type { Secret } from '../core/internal/secrets';
 import { refuseUnknownSettings, refuseUnsetNames } from '../core/internal/settings';
-import type { OnlySettingsOf } from '../core/internal/settings';
+import type { OnlyKnownSettings } from '../core/internal/settings';
 import { clerkClient, isDevelopment } from './api';
 import type { AskClerk } from './api';
-import { checkScopes, scopesOf, sessionPermissions } from './permissions';
+import { checkScopes, sessionPermissions, toScopes } from './permissions';
 
 /** How long Clerk has to answer about one caller. */
 const TIMEOUT_MS = 5000;
@@ -142,11 +142,11 @@ const answeredNames = (list: unknown): string[] => {
   return list;
 };
 /** The `exp` of a claim, in seconds, for an expiry Clerk answers in milliseconds: none for what never expires. */
-const expiryOf = (expiration: unknown): Claims =>
+const readExpiry = (expiration: unknown): Claims =>
   typeof expiration === 'number' ? { exp: Math.floor(expiration / 1000) } : {};
 /** Whether Clerk says a key or a token still stands. An answer that does not say it throws. */
 const stands = ({ revoked, expired }: Readonly<Record<string, unknown>>): boolean =>
-  !decisionOf(revoked) && !decisionOf(expired);
+  !readDecision(revoked) && !readDecision(expired);
 
 /** The person of a session, with what its role granted less than a minute ago. */
 const sessionCaller = (claims: Claims, applicationScopes: readonly string[]): Admitted => {
@@ -156,7 +156,7 @@ const sessionCaller = (claims: Claims, applicationScopes: readonly string[]): Ad
     actorId: String(sub),
     actorKind: 'user',
     organizationId,
-    scopes: scopesOf(sessionPermissions(claims), applicationScopes),
+    scopes: toScopes(sessionPermissions(claims), applicationScopes),
     clientId: String(azp),
     credential: 'session',
     claims: { ...claims, org_id: organizationId },
@@ -178,7 +178,7 @@ const currentConsent = async (ask: AskClerk, token: string): Promise<Claims | nu
     scope: answeredNames(scopes).join(' '),
     aud,
     act,
-    ...expiryOf(expiration),
+    ...readExpiry(expiration),
   };
 };
 
@@ -189,7 +189,7 @@ const currentPermissions = async (ask: AskClerk, { sub, org_id }: Claims): Promi
   }
   const answer = await ask(`/organizations/${org_id}/memberships?${new URLSearchParams({ user_id: sub })}`);
   // Clerk ignores a user it does not know, and answers the others: only a record that names both is theirs.
-  const membership = recordsOf(answer ? answer.data : []).find(
+  const membership = readRecords(answer ? answer.data : []).find(
     ({ organization, public_user_data: person }) =>
       isRecord(organization) && organization.id === org_id && isRecord(person) && person.user_id === sub,
   );
@@ -225,7 +225,7 @@ const keyCaller = async (ask: AskClerk, presented: string): Promise<Admitted | R
     scopes: answeredNames(scopes),
     clientId,
     credential: 'api_key',
-    claims: expiryOf(expiration),
+    claims: readExpiry(expiration),
   };
 };
 
@@ -267,7 +267,7 @@ const checkSettings = (stated: ClerkAuthSettings): void => {
 };
 
 /** The key Clerk is asked with, refused when it is not the secret key of the instance that issues the tokens. */
-const secretKeyOf = async (secret: Secret, issuer: string): Promise<string> => {
+const readSecretKey = async (secret: Secret, issuer: string): Promise<string> => {
   const key = await secretText('clerkAuth: secretKey', secret);
   refuseMistake(
     /^(?:pk|ak)_/v.test(key),
@@ -293,12 +293,17 @@ const secretKeyOf = async (secret: Secret, issuer: string): Promise<string> => {
  * @see [docs/guides/clerk.md](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md)
  */
 export const clerkAuth = <E = RegisteredEnv, S extends ClerkAuthSettings = ClerkAuthSettings>(
-  settings: (env: E) => S & OnlySettingsOf<ClerkAuthSettings, S>,
+  settings: (env: E) => S & OnlyKnownSettings<ClerkAuthSettings, S>,
 ): Required<Pick<TokenPolicy<E>, 'accessToken' | 'apiKey' | 'issuerScopes' | 'checkScopes'>> => {
   const cached = createGrantCache();
 
   /** One request's settings, what it expects of a token and how it asks Clerk about one. */
-  const requestOf = ({ env, surface, applicationScopes, expected: configured }: AccessTokenContext<E>) => {
+  const prepareRequest = ({
+    env,
+    surface,
+    applicationScopes,
+    expected: configured,
+  }: AccessTokenContext<E>) => {
     const stated: ClerkAuthSettings = settings(env);
     checkSettings(stated);
     if (!configured) {
@@ -317,13 +322,13 @@ export const clerkAuth = <E = RegisteredEnv, S extends ClerkAuthSettings = Clerk
     /** The caller Clerk answers for a credential, asked again unless its answer is kept. */
     const current = async (credential: string, answer: (ask: AskClerk) => Promise<Admitted | Refused>) =>
       await cached({ credential, env, cacheTtlMs }, async () => {
-        const key = await secretKeyOf(secretKey, issuer);
+        const key = await readSecretKey(secretKey, issuer);
         return await answer(clerkClient(key, AbortSignal.timeout(TIMEOUT_MS)));
       });
     /** The scopes a person's role grants now in the organization a token names, or `null` for no member. */
     const roleScopes = async (ask: AskClerk, claims: Claims) => {
       const permissions = await currentPermissions(ask, claims);
-      return permissions && scopesOf(permissions, applicationScopes);
+      return permissions && toScopes(permissions, applicationScopes);
     };
     return { sessions, connect, signer: { issuer, jwksUri }, expected, current, roleScopes };
   };
@@ -333,7 +338,7 @@ export const clerkAuth = <E = RegisteredEnv, S extends ClerkAuthSettings = Clerk
     checkScopes,
 
     async accessToken(token, context) {
-      const { sessions, connect, signer, expected, current, roleScopes } = requestOf(context);
+      const { sessions, connect, signer, expected, current, roleScopes } = prepareRequest(context);
       const verified = await checkAccessToken(token, signer);
       if (!verified.ok) {
         return { refused: verified.error };
@@ -358,7 +363,7 @@ export const clerkAuth = <E = RegisteredEnv, S extends ClerkAuthSettings = Clerk
     },
 
     async apiKey(key, context) {
-      const { connect, expected, current, roleScopes } = requestOf(context);
+      const { connect, expected, current, roleScopes } = prepareRequest(context);
       if (API_KEY.test(key)) {
         return await current(key, async (ask) => await keyCaller(ask, key));
       }

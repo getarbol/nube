@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
 import type { AccessContext } from '../../src';
 import { reportableError } from '../../src/core/observability/diagnostics';
-import { pageOf } from '../../src/testing/workos';
+import { createPage } from '../../src/testing/workos';
 import { workosPolicy } from '../../src/workos';
 import { known } from '../ids';
 
@@ -18,7 +18,7 @@ afterEach(() => {
 
 const MEMBERSHIP = 'om_01HXYZ';
 /** A new request's context, whose token names the caller's membership unless `claims` says otherwise. */
-const contextOf = (claims: Record<string, unknown> = {}): AccessContext<{ KEY: string }> => ({
+const createContext = (claims: Record<string, unknown> = {}): AccessContext<{ KEY: string }> => ({
   env: { KEY: 'service-key' },
   principal: {
     actorId: 'user_ana',
@@ -51,7 +51,7 @@ it('throws for whatever is no decision', async () => {
   ];
   for (const answer of answers) {
     service.mockResolvedValueOnce(answer());
-    await expect(provider.evaluate(edit, contextOf())).rejects.toThrow();
+    await expect(provider.evaluate(edit, createContext())).rejects.toThrow();
   }
 });
 
@@ -72,17 +72,17 @@ it('asks once more a service that is out of reach, and never one that refused', 
     service.mockReset();
     service.mockImplementationOnce(outage);
     service.mockResolvedValueOnce(Response.json({ authorized: true }));
-    expect(await provider.evaluate(edit, contextOf())).toBe(true);
+    expect(await provider.evaluate(edit, createContext())).toBe(true);
     expect(received(1)).toEqual(received(0));
     service.mockReset();
     service.mockImplementation(outage);
-    await expect(provider.evaluate(edit, contextOf())).rejects.toThrow();
+    await expect(provider.evaluate(edit, createContext())).rejects.toThrow();
     expect(service).toHaveBeenCalledTimes(2);
   }
   for (const status of [401, 403, 429, 500]) {
     service.mockReset();
     service.mockImplementation(async () => new Response(null, { status }));
-    await expect(provider.evaluate(edit, contextOf())).rejects.toThrow(`answered ${status}`);
+    await expect(provider.evaluate(edit, createContext())).rejects.toThrow(`answered ${status}`);
     expect(service).toHaveBeenCalledTimes(1);
   }
 });
@@ -91,7 +91,7 @@ it('tells the log of a deployed Worker which service gave no decision, and what 
   const provider = workos();
   const logged = async (answer: () => Response): Promise<string> => {
     service.mockImplementation(async () => answer());
-    const asked = async () => await provider.evaluate(edit, contextOf());
+    const asked = async () => await provider.evaluate(edit, createContext());
     const failed = await asked().catch((error: unknown) => error);
     return String(reportableError(failed, 'nube.access.check_failed'));
   };
@@ -122,7 +122,7 @@ it('asks no more once the time to answer is over', async () => {
     deadline.abort(new DOMException('The time is over.', 'TimeoutError'));
     throw deadline.signal.reason;
   });
-  await expect(provider.evaluate(edit, { ...contextOf(), signal: deadline.signal })).rejects.toThrow(
+  await expect(provider.evaluate(edit, { ...createContext(), signal: deadline.signal })).rejects.toThrow(
     'The time is over.',
   );
   expect(service).toHaveBeenCalledTimes(1);
@@ -131,7 +131,7 @@ it('asks no more once the time to answer is over', async () => {
 it('asks WorkOS about the membership the token names, by the project’s own id', async () => {
   const provider = workos();
   service.mockResolvedValueOnce(Response.json({ authorized: true }));
-  expect(await provider.evaluate(edit, contextOf())).toBe(true);
+  expect(await provider.evaluate(edit, createContext())).toBe(true);
   expect(service).toHaveBeenCalledTimes(1);
   expect(received(0)).toMatchObject({
     url: `https://api.workos.com/authorization/organization_memberships/${MEMBERSHIP}/check`,
@@ -144,7 +144,7 @@ it('asks WorkOS about the membership the token names, by the project’s own id'
   });
   // A resource WorkOS does not know is denied, so the answer never says which ids exist.
   service.mockResolvedValueOnce(new Response(null, { status: 404 }));
-  expect(await provider.evaluate(edit, contextOf())).toBe(false);
+  expect(await provider.evaluate(edit, createContext())).toBe(false);
 });
 
 it('names a permission and the membership’s claim as its settings say', async () => {
@@ -154,7 +154,7 @@ it('names a permission and the membership’s claim as its settings say', async 
     membershipClaim: 'membership',
   }));
   service.mockImplementation(async () => Response.json({ authorized: true }));
-  expect(await provider.evaluate(edit, contextOf({ membership: 'om_CLAIMED' }))).toBe(true);
+  expect(await provider.evaluate(edit, createContext({ membership: 'om_CLAIMED' }))).toBe(true);
   expect(service).toHaveBeenCalledTimes(1);
   expect(received(0).url).toBe(
     'https://api.workos.com/authorization/organization_memberships/om_CLAIMED/check',
@@ -165,12 +165,12 @@ it('names a permission and the membership’s claim as its settings say', async 
 it('says which of its settings is wrong, before WorkOS is asked', async () => {
   // The compiler refuses the first, and a cast lets it through. The second is a variable the environment does not have.
   const misspelled = workosPolicy(() => ({ apiKey: 'service-key', permissions: () => 'edit' }) as never);
-  await expect(misspelled.evaluate(edit, contextOf())).rejects.toMatchObject({
+  await expect(misspelled.evaluate(edit, createContext())).rejects.toMatchObject({
     name: 'ProjectError',
     message: 'workosPolicy does not take permissions. It takes apiKey, permission, membershipClaim.',
   });
   const unset = workosPolicy(({ KEY }: { KEY?: string }) => ({ apiKey: KEY ?? '' }));
-  await expect(unset.evaluate(edit, { ...contextOf(), env: {} })).rejects.toMatchObject({
+  await expect(unset.evaluate(edit, { ...createContext(), env: {} })).rejects.toMatchObject({
     name: 'ProjectError',
     message: 'workosPolicy: apiKey answered no secret.',
   });
@@ -185,7 +185,7 @@ it('looks up the active membership once per request when the token names none of
     { org_id: 'org_other' },
     { organization_membership_id: 'om_x/../../check' },
   ]) {
-    const context = contextOf(claims);
+    const context = createContext(claims);
     service.mockReset();
     service.mockResolvedValueOnce(
       Response.json({
@@ -210,16 +210,16 @@ it('looks up the active membership once per request when the token names none of
 it('denies a caller WorkOS has no membership for, and a service, without a check', async () => {
   const provider = workos();
   service.mockResolvedValueOnce(Response.json({ data: [] }));
-  expect(await provider.evaluate(edit, contextOf({ organization_membership_id: undefined }))).toBe(false);
+  expect(await provider.evaluate(edit, createContext({ organization_membership_id: undefined }))).toBe(false);
   expect(service).toHaveBeenCalledTimes(1);
-  const person = contextOf();
+  const person = createContext();
   const machine = { ...person, principal: { ...person.principal, actorKind: 'service' as const } };
   expect(await provider.evaluate(edit, machine)).toBe(false);
   expect(service).toHaveBeenCalledTimes(1);
 });
 
 /** A resource as WorkOS lists it, in the workspace of these tests unless `stated` says otherwise. */
-const resourceOf = (id: string, stated: Record<string, unknown> = {}) => ({
+const createResource = (id: string, stated: Record<string, unknown> = {}) => ({
   id: `resource_${id}`,
   external_id: id,
   resource_type_slug: 'project',
@@ -227,7 +227,7 @@ const resourceOf = (id: string, stated: Record<string, unknown> = {}) => ({
   parent_resource_id: `resource_${known.workspace(1)}`,
   ...stated,
 });
-const workspace = resourceOf(known.workspace(1), {
+const workspace = createResource(known.workspace(1), {
   resource_type_slug: 'workspace',
   parent_resource_id: null,
 });
@@ -242,7 +242,7 @@ const workosWith = ({ mayOnAll = false, held = [workspace], listed = [workspace]
       return Response.json({ authorized: mayOnAll });
     }
     const asked = searchParams.has('resource_external_id') ? [workspace] : held;
-    return Response.json(pageOf(pathname === '/authorization/resources' ? asked : listed, searchParams));
+    return Response.json(createPage(pathname === '/authorization/resources' ? asked : listed, searchParams));
   });
 const inWorkspace = {
   subject,
@@ -253,8 +253,8 @@ const inWorkspace = {
 it('lists all that is in a parent for whoever may do it there, which WorkOS would not list by a role further up', async () => {
   const provider = workos();
   const projects = Array.from({ length: 230 }, (_, index) => known.project(index));
-  workosWith({ mayOnAll: true, held: projects.map((id) => resourceOf(id)), listed: [] });
-  expect(await provider.search(inWorkspace, contextOf())).toEqual(projects);
+  workosWith({ mayOnAll: true, held: projects.map((id) => createResource(id)), listed: [] });
+  expect(await provider.search(inWorkspace, createContext())).toEqual(projects);
   // The parent, whether the caller may do it there, and three pages.
   expect(service).toHaveBeenCalledTimes(5);
   const questions = service.mock.calls.map((_, index) => received(index));
@@ -277,15 +277,15 @@ it('lists all that is in a parent for whoever may do it there, which WorkOS woul
 
 it('asks WorkOS about the organization itself by its own resource, which may have an external id of its own', async () => {
   const provider = workos();
-  const own = resourceOf('acme-4711', { resource_type_slug: 'organization', parent_resource_id: null });
-  const workspaceOf = (id: string, stated: object) =>
-    resourceOf(id, { resource_type_slug: 'workspace', parent_resource_id: own.id, ...stated });
+  const own = createResource('acme-4711', { resource_type_slug: 'organization', parent_resource_id: null });
+  const createWorkspace = (id: string, stated: object) =>
+    createResource(id, { resource_type_slug: 'workspace', parent_resource_id: own.id, ...stated });
   const held = [
     // One names no parent and another the organization. Neither what is in a workspace nor another's is one of them.
     workspace,
-    workspaceOf(known.workspace(2), {}),
-    workspaceOf('workspace_inside', { parent_resource_id: workspace.id }),
-    workspaceOf('workspace_elsewhere', { parent_resource_id: null, organization_id: 'org_other' }),
+    createWorkspace(known.workspace(2), {}),
+    createWorkspace('workspace_inside', { parent_resource_id: workspace.id }),
+    createWorkspace('workspace_elsewhere', { parent_resource_id: null, organization_id: 'org_other' }),
   ];
   let mayOnAll = true;
   service.mockImplementation(async (input) => {
@@ -294,9 +294,9 @@ it('asks WorkOS about the organization itself by its own resource, which may hav
       return Response.json({ authorized: mayOnAll });
     }
     const isOwn = searchParams.get('resource_type_slug') === 'organization';
-    return Response.json(pageOf(isOwn ? [own] : held, searchParams));
+    return Response.json(createPage(isOwn ? [own] : held, searchParams));
   });
-  const context = contextOf();
+  const context = createContext();
   const itself = { type: 'organization', id: 'org_acme' };
   const invite = { ...edit, action: { name: 'invite' }, resource: itself };
   expect(await provider.evaluate(invite, context)).toBe(true);
@@ -322,15 +322,17 @@ it('asks WorkOS about the organization itself by its own resource, which may hav
   // Without that resource there is no answer, which is not a denial.
   for (const answered of [[], [{ ...own, organization_id: 'org_other' }], [workspace]]) {
     service.mockImplementation(async () => Response.json({ data: answered }));
-    await expect(provider.evaluate(invite, contextOf())).rejects.toThrow('no resource of the organization');
+    await expect(provider.evaluate(invite, createContext())).rejects.toThrow(
+      'no resource of the organization',
+    );
   }
 });
 
 it('lists for anyone else what WorkOS says was shared with them', async () => {
   const provider = workos();
-  const projects = [resourceOf(known.project(2)), resourceOf(known.project(5))];
-  workosWith({ held: [resourceOf(known.project(1)), ...projects], listed: projects });
-  expect(await provider.search(inWorkspace, contextOf())).toEqual([known.project(2), known.project(5)]);
+  const projects = [createResource(known.project(2)), createResource(known.project(5))];
+  workosWith({ held: [createResource(known.project(1)), ...projects], listed: projects });
+  expect(await provider.search(inWorkspace, createContext())).toEqual([known.project(2), known.project(5)]);
   expect(service).toHaveBeenCalledTimes(3);
   const { pathname, searchParams } = new URL(received(2).url);
   expect(pathname).toBe(`/authorization/organization_memberships/${MEMBERSHIP}/resources`);
@@ -343,27 +345,27 @@ it('lists for anyone else what WorkOS says was shared with them', async () => {
 it('answers nothing but the resources asked about, whatever WorkOS lists with them', async () => {
   const provider = workos();
   const answered = [
-    resourceOf(known.project(1)),
-    resourceOf(known.folder(1), { resource_type_slug: 'folder' }),
-    resourceOf('project_elsewhere', { parent_resource_id: 'resource_workspace_2' }),
+    createResource(known.project(1)),
+    createResource(known.folder(1), { resource_type_slug: 'folder' }),
+    createResource('project_elsewhere', { parent_resource_id: 'resource_workspace_2' }),
   ];
   workosWith({ mayOnAll: true, held: answered });
-  expect(await provider.search(inWorkspace, contextOf())).toEqual([known.project(1)]);
+  expect(await provider.search(inWorkspace, createContext())).toEqual([known.project(1)]);
   workosWith({ listed: answered });
-  expect(await provider.search(inWorkspace, contextOf())).toEqual([known.project(1)]);
+  expect(await provider.search(inWorkspace, createContext())).toEqual([known.project(1)]);
   // The workspace of these tests under another name, of another type or of another organization is not the parent.
   for (const stated of [{ external_id: 'x' }, { resource_type_slug: 'x' }, { organization_id: 'x' }]) {
     service.mockImplementation(async () =>
       Response.json({ authorized: true, data: [{ ...workspace, ...stated }] }),
     );
-    expect(await provider.search(inWorkspace, contextOf())).toEqual([]);
+    expect(await provider.search(inWorkspace, createContext())).toEqual([]);
   }
 });
 
 it('answers no part of a list', async () => {
   const provider = workos();
   const { type } = inWorkspace.resource;
-  await expect(provider.search({ ...inWorkspace, resource: { type } }, contextOf())).rejects.toThrow(
+  await expect(provider.search({ ...inWorkspace, resource: { type } }, createContext())).rejects.toThrow(
     'name it, such as its workspace',
   );
   const lists = (answers: Response[]) => {
@@ -374,12 +376,12 @@ it('answers no part of a list', async () => {
         ? (answers.shift() ?? Response.error())
         : ((await whole?.(input, init)) ?? Response.error()),
     );
-    return provider.search(inWorkspace, contextOf());
+    return provider.search(inWorkspace, createContext());
   };
-  const first = Response.json({ data: [resourceOf(known.project(1))], list_metadata: { after: 'r_1' } });
+  const first = Response.json({ data: [createResource(known.project(1))], list_metadata: { after: 'r_1' } });
   await expect(lists([first, new Response(null, { status: 404 })])).rejects.toThrow('lost the list');
   await expect(
-    lists([Response.json({ data: [resourceOf(known.project(1), { external_id: null })] })]),
+    lists([Response.json({ data: [createResource(known.project(1), { external_id: null })] })]),
   ).rejects.toThrow('without an external id');
   // One that is gone since the parent was found has nothing left to list.
   expect(await lists([new Response(null, { status: 404 })])).toEqual([]);

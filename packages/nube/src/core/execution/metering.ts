@@ -422,7 +422,7 @@ const buildUsage = (application: MeterApplication<unknown>, metered: MeteredCall
 };
 
 /** The units a batch holds of each feature: `{ lookups: 3, ai_tokens: 1520 }`. */
-const unitsOf = (events: readonly UsageEvent<string>[]): Record<string, number> => {
+const sumUnits = (events: readonly UsageEvent<string>[]): Record<string, number> => {
   const units: Record<string, number> = {};
   for (const { type, data } of events) {
     units[type] = (units[type] ?? 0) + data.value;
@@ -445,7 +445,7 @@ interface HandOver {
  */
 const handOver = async ({ step, events, work, failure }: HandOver): Promise<boolean> => {
   const startedAt = performance.now();
-  const units = Object.entries(unitsOf(events));
+  const units = Object.entries(sumUnits(events));
   const handed = async () => {
     try {
       annotateSpan({ attributes: { 'usage.sent': await work(), 'nube.outcome': 'success' } });

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'bun:test';
 
 import { bindRoute } from '../../src/bind/index';
 import { createOpenApi } from '../../src/core/documents/openapi';
-import { schemaOf } from '../../src/core/schemas/contract';
+import { toContractSchema } from '../../src/core/schemas/contract';
 import { Value } from '../../src/core/schemas/typebox';
 import { defineErrors, defineHandler, List, nube, Nullable, t } from '../../src/index';
 import { createTestHandler } from '../../src/testing/index';
@@ -150,7 +150,7 @@ describe('an object of a contract', () => {
       { id: 'contact_1', phone: '+573001112233', ownerEmail: '' },
     ],
   ])('is closed in %s', (_, schema, admitted, refused) => {
-    const contract = schemaOf({ held: schema });
+    const contract = toContractSchema({ held: schema });
     expect(Value.Check(contract, { held: admitted })).toBe(true);
     expect(Value.Check(contract, { held: refused })).toBe(false);
   });
@@ -158,7 +158,7 @@ describe('an object of a contract', () => {
   it('admits all that the members of an intersection say of one field between them', () => {
     const Sized = t.Object({ size: t.Object({ width: t.Integer() }), owner: t.Object({ id: t.String() }) });
     const Framed = t.Object({ size: t.Object({ height: t.Integer() }) });
-    const contract = schemaOf({ image: t.Intersect([Sized, Framed]) });
+    const contract = toContractSchema({ image: t.Intersect([Sized, Framed]) });
     const image = { size: { width: 4, height: 3 }, owner: { id: 'user_ana' } };
     expect(Value.Check(contract, { image })).toBe(true);
     expect(Value.Check(contract, { image: { ...image, size: { width: 4 } } })).toBe(false);
@@ -245,9 +245,9 @@ describe('an object of a contract', () => {
       { note: t.Object({}, { additionalProperties: false }) },
       { additionalProperties: false },
     );
-    expect(schemaOf(Closed)).toBe(Closed);
-    expect(schemaOf(Note)).toBe(schemaOf(Note));
+    expect(toContractSchema(Closed)).toBe(Closed);
+    expect(toContractSchema(Note)).toBe(toContractSchema(Note));
     const excluded = t.Unsafe<unknown>({ not: Note });
-    expect(schemaOf(excluded)).toBe(excluded);
+    expect(toContractSchema(excluded)).toBe(excluded);
   });
 });

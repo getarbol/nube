@@ -126,7 +126,7 @@ it('forgets a resource with all that is in it, and one it does not hold', async 
 
 const roles = ['project-owner', 'project-editor', 'project-viewer'];
 const MEMBERSHIPS = '/user_management/organization_memberships';
-const rolesOf = (membership: string) =>
+const buildRolesPath = (membership: string) =>
   `/authorization/organization_memberships/${membership}/role_assignments`;
 /** A role of a membership as WorkOS lists it, on the project unless `resource` says otherwise. */
 const assignment = (role: string, source = 'direct', resource: object = project) => {
@@ -151,7 +151,7 @@ const toPerson = (id: string, role = 'project-editor'): AccessGrant => ({
 });
 
 it('leaves a person the one role given, without a look at what they have', async () => {
-  const path = rolesOf('om_ANA');
+  const path = buildRolesPath('om_ANA');
   answers = { [`PATCH ${path}`]: 204 };
   expect(await provider.grant(toPerson('user_ana'), context())).toBe(true);
   await provider.revoke(toPerson('user_ana'), context());
@@ -167,7 +167,7 @@ it('leaves a person the one role given, without a look at what they have', async
 });
 
 it('leaves with a group the role that a person has through it alone, for which WorkOS rejects the change', async () => {
-  const path = rolesOf('om_ANA');
+  const path = buildRolesPath('om_ANA');
   const rejects = (...slugs: string[]) => ({
     [`PATCH ${path}`]: (body: { remove: { role_slug: string }[] }) =>
       body.remove.some(({ role_slug: slug }) => slugs.includes(slug)) ? 422 : 204,
@@ -205,7 +205,7 @@ it('leaves with a group the role that a person has through it alone, for which W
 });
 
 it('finds another person by their membership: active to be given a role, and any to lose it', async () => {
-  const path = rolesOf('om_LUIS');
+  const path = buildRolesPath('om_LUIS');
   const membership = { id: 'om_LUIS', user_id: 'user_luis', organization_id: 'org_acme', status: 'active' };
   answers = {
     [`GET ${MEMBERSHIPS}`]: [membership],
@@ -255,7 +255,7 @@ it('gives a group of the organization its role in one change, without reading al
 });
 
 it('says what to do about a resource or a role WorkOS does not know', async () => {
-  answers = { [`GET ${rolesOf('om_ANA')}`]: [] };
+  answers = { [`GET ${buildRolesPath('om_ANA')}`]: [] };
   await expect(provider.grant(toPerson('user_ana'), context())).rejects.toThrow(
     'register the project before granting it, and create its roles in the WorkOS Dashboard',
   );
@@ -364,8 +364,8 @@ it('asks each person which role they have when so many have one there that the l
   answers = {
     [`GET ${PROJECT}/organization_memberships`]: sharing,
     [`GET ${PROJECT}/role_assignments`]: endless,
-    [`GET ${rolesOf('om_ana')}`]: [{ ...givenTo('ana', 'project-owner'), ...own }],
-    [`GET ${rolesOf('om_luis')}`]: [],
+    [`GET ${buildRolesPath('om_ana')}`]: [{ ...givenTo('ana', 'project-owner'), ...own }],
+    [`GET ${buildRolesPath('om_luis')}`]: [],
   };
   const share = { action: { name: 'share' }, resource: project, roles };
   expect(await provider.searchPeople(share, context())).toEqual([
@@ -383,7 +383,7 @@ it('asks each person which role they have when so many have one there that the l
     [`GET ${RESOURCES}`]: [home],
     [`GET ${root}/organization_memberships`]: [member('ana', null)],
     [`GET ${root}/role_assignments`]: endless,
-    [`GET ${rolesOf('om_ana')}`]: [{ ...givenTo('ana', 'administrator'), resource: home }],
+    [`GET ${buildRolesPath('om_ana')}`]: [{ ...givenTo('ana', 'administrator'), resource: home }],
   };
   const invite = { action: { name: 'invite' }, resource: itself, roles: ['administrator'] };
   expect(await provider.searchPeople(invite, context())).toEqual([{ id: 'user_ana', role: 'administrator' }]);

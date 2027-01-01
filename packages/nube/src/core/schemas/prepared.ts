@@ -38,7 +38,7 @@ const sameRules = (one: JsonSchema, other: JsonSchema): boolean =>
   );
 
 /** Every object a schema is made of, once: the schemas, and the maps and lists that hold them. */
-const nodesOf = (schema: object): ReadonlySet<JsonSchema> => {
+const collectNodes = (schema: object): ReadonlySet<JsonSchema> => {
   const nodes = new Set([schema as JsonSchema]);
   // A set also visits what is added to it on the way.
   for (const node of nodes) {
@@ -52,7 +52,7 @@ const nodesOf = (schema: object): ReadonlySet<JsonSchema> => {
 };
 
 const takeSurvey = (schema: object): Survey => {
-  const nodes = [...nodesOf(schema)];
+  const nodes = [...collectNodes(schema)];
   const references = new Set(nodes.flatMap(({ $ref }) => (typeof $ref === 'string' ? [$ref] : [])));
   const named = new Map<string, JsonSchema>();
   const ambiguous = nodes.some((node) => {
@@ -75,7 +75,7 @@ const takeSurvey = (schema: object): Survey => {
 };
 
 const surveys = new WeakMap<object, Survey>();
-const surveyOf = (schema: object): Survey => {
+const getSurvey = (schema: object): Survey => {
   const survey = surveys.get(schema) ?? takeSurvey(schema);
   surveys.set(schema, survey);
   return survey;
@@ -95,7 +95,7 @@ const onlyKeys = (properties: JsonSchema) => {
  * Copies a schema with every reference replaced by the copy of what it names, and its patterns and closed
  * objects read once.
  */
-const copyOf = (
+const copySchema = (
   schema: unknown,
   named: ReadonlyMap<string, JsonSchema>,
   copies: WeakMap<object, unknown>,
@@ -116,11 +116,11 @@ const copyOf = (
   Object.assign(
     copy,
     rules,
-    schemasIn(rules, (below) => copyOf(below, named, copies)),
+    schemasIn(rules, (below) => copySchema(below, named, copies)),
   );
   if (typeof reference === 'string') {
     const choices = (copy.allOf as unknown[] | undefined) ?? [];
-    copy.allOf = [...choices, copyOf(named.get(reference), named, copies)];
+    copy.allOf = [...choices, copySchema(named.get(reference), named, copies)];
   }
   if (typeof copy.pattern === 'string') {
     copy.pattern = schemaPattern(copy.pattern);
@@ -145,12 +145,12 @@ export const preparedSchema = (schema: TSchema): TSchema => {
   if (known) {
     return known;
   }
-  const { named, isPortable } = surveyOf(schema);
+  const { named, isPortable } = getSurvey(schema);
   const copies = named.size > 0 ? new WeakMap<object, unknown>() : withoutReferences;
-  const ready = isPortable ? (copyOf(schema, named, copies) as TSchema) : schema;
+  const ready = isPortable ? (copySchema(schema, named, copies) as TSchema) : schema;
   prepared.set(schema, ready);
   return ready;
 };
 
 /** Whether a schema or one below it declares a default. */
-export const declaresDefault = (schema: TSchema): boolean => surveyOf(schema).hasDefault;
+export const declaresDefault = (schema: TSchema): boolean => getSurvey(schema).hasDefault;

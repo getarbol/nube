@@ -40,7 +40,7 @@ const whoAmI = defineHandler({
 });
 
 /** The project, with the issuer its `nube.config.ts` names and the settings of its `auth.ts`. */
-const applicationOf = (
+const createApplication = (
   settings: Omit<ClerkAuthSettings, 'secretKey'>,
   issuer = ISSUER,
   operation: object = whoAmI,
@@ -60,15 +60,15 @@ const applicationOf = (
     .mount(bindRoute(base, operation as typeof whoAmI, { method: 'GET', path: '/v1/me', name: 'getMe' }))
     .build();
 };
-const everyone = applicationOf({ sessions: {}, connect: {} });
+const everyone = createApplication({ sessions: {}, connect: {} });
 
 /** Clerk, with a person who may read notes unless the test says otherwise. */
-const clerkOf = (options: Partial<TestClerkOptions> = {}) => {
+const startClerk = (options: Partial<TestClerkOptions> = {}) => {
   const clerk = createTestClerk({ issuer: ISSUER, origin: ORIGIN, permissions: [NOTES_READ], ...options });
   vi.stubGlobal('fetch', clerk.fetch());
   return clerk;
 };
-const handlerOf = (app: typeof everyone, basePath = '/api') =>
+const createHandler = (app: typeof everyone, basePath = '/api') =>
   createTestHandler(app, { basePath, transports: [mcp({ scope: false })] });
 
 /** What the HTTP API answers a caller: who they are, or its refusal. */
@@ -78,7 +78,7 @@ const callApi = async (
   { env = { CLERK_SECRET_KEY: 'sk_live_TEST' }, at = '/api' } = {},
 ) => {
   const headers = { authorization: `Bearer ${token}` };
-  const response = await handlerOf(app, at)(new Request(`${ORIGIN}${at}/v1/me`, { headers }), env);
+  const response = await createHandler(app, at)(new Request(`${ORIGIN}${at}/v1/me`, { headers }), env);
   const { code, ...body } = (await response.json()) as Record<string, string>;
   return code ? `${response.status} ${code}` : body;
 };
@@ -93,7 +93,7 @@ const callTool = async (token: string, app = everyone) => {
     },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_me' } }),
   });
-  const response = await handlerOf(app)(request, { CLERK_SECRET_KEY: 'sk_live_TEST' });
+  const response = await createHandler(app)(request, { CLERK_SECRET_KEY: 'sk_live_TEST' });
   return response.ok ? await response.text() : `${response.status}`;
 };
 
@@ -114,7 +114,7 @@ afterEach(() => {
 describe('clerkAuth', () => {
   it('refuses two scopes that are one permission when the application is built', () => {
     const asking = (scope: string) =>
-      applicationOf(
+      createApplication(
         {},
         ISSUER,
         defineHandler({
@@ -133,7 +133,7 @@ describe('clerkAuth', () => {
 
 describe('createTestClerk', () => {
   it('has a caller of each kind, whom the verifier of the project admits as who they are', async () => {
-    const { session, consent, organizationKey } = clerkOf().tokens;
+    const { session, consent, organizationKey } = startClerk().tokens;
     expect(await callApi(session)).toEqual({ caller: SESSION, scopes: NOTES_READ, features: 'notes' });
     expect(await callApi(consent)).toEqual({ caller: CONSENT, scopes: NOTES_READ, features: '' });
     expect(await callApi(organizationKey)).toEqual({ caller: KEY, scopes: NOTES_READ, features: '' });
@@ -143,15 +143,15 @@ describe('createTestClerk', () => {
   });
 
   it('leaves the decision to the verifier of the project', async () => {
-    const { tokens } = clerkOf({ clientId: 'client_OTHER' });
-    const nobody = applicationOf({});
+    const { tokens } = startClerk({ clientId: 'client_OTHER' });
+    const nobody = createApplication({});
     expect(await callApi(tokens.session, nobody)).toBe('401 UNAUTHORIZED');
     expect(await callApi(tokens.consent, nobody)).toBe('401 UNAUTHORIZED');
     expect(await callApi(tokens.organizationKey, nobody)).toMatchObject({ caller: KEY });
 
-    const some = applicationOf({ connect: { clients: ['client_LISTED'] } });
+    const some = createApplication({ connect: { clients: ['client_LISTED'] } });
     expect(await callApi(tokens.consent, some)).toBe('401 UNAUTHORIZED');
-    expect(await callApi(clerkOf({ clientId: 'client_LISTED' }).tokens.consent, some)).toMatchObject({
+    expect(await callApi(startClerk({ clientId: 'client_LISTED' }).tokens.consent, some)).toMatchObject({
       caller: 'consent: user user_TEST of org_TEST from client_LISTED',
     });
   });
@@ -160,7 +160,7 @@ describe('createTestClerk', () => {
     ['nothing', []],
     ['another scope', [NOTES_WRITE]],
   ])('grants what the test says alone: %s', async (_name, permissions) => {
-    const { session, consent, organizationKey } = clerkOf({ permissions }).tokens;
+    const { session, consent, organizationKey } = startClerk({ permissions }).tokens;
     for (const token of [session, consent, organizationKey]) {
       expect(await callApi(token)).toBe('403 FORBIDDEN');
     }
@@ -168,7 +168,7 @@ describe('createTestClerk', () => {
 
   it('writes the scopes of a role as Clerk does, each feature with its own', async () => {
     const permissions = [OWN_TASKS, NOTES_READ, PLANS_WRITE];
-    const { session, consent } = clerkOf({ permissions }).tokens;
+    const { session, consent } = startClerk({ permissions }).tokens;
     const answers = (await Promise.all([session, consent].map(async (token) => await callApi(token)))) as {
       scopes: string;
     }[];
@@ -180,7 +180,7 @@ describe('createTestClerk', () => {
 
   it('signs a session when it is read, since it lives a minute', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'Temporal'] });
-    const clerk = clerkOf();
+    const clerk = startClerk();
     const { session, consent } = clerk.tokens;
     vi.advanceTimersByTime(120_000);
     expect(await callApi(session)).toBe('401 UNAUTHORIZED');
@@ -195,7 +195,7 @@ describe('createTestClerk', () => {
       permissions: [NOTES_READ],
       organizationId: 'org_OTHER',
     });
-    const clerk = clerkOf();
+    const clerk = startClerk();
     expect([clerk.organizationId, other.organizationId]).toEqual(['org_TEST', 'org_OTHER']);
     expect(await callApi(other.tokens.session)).toMatchObject({
       caller: `session: user user_TEST of org_OTHER from ${ORIGIN}`,
@@ -212,19 +212,21 @@ describe('createTestClerk', () => {
   it('is a page of another site with another origin, and another instance with another issuer', async () => {
     const page = { issuer: ISSUER, origin: 'https://app.example.test', permissions: [NOTES_READ] };
     const { session } = createTestClerk(page).tokens;
-    clerkOf();
+    startClerk();
     expect(await callApi(session)).toBe('401 UNAUTHORIZED');
-    expect(await callApi(session, applicationOf({ sessions: { origins: [page.origin] } }))).toMatchObject({
-      caller: 'session: user user_TEST of org_TEST from https://app.example.test',
-    });
+    expect(await callApi(session, createApplication({ sessions: { origins: [page.origin] } }))).toMatchObject(
+      {
+        caller: 'session: user user_TEST of org_TEST from https://app.example.test',
+      },
+    );
     const stranger = createTestClerk({ ...page, origin: ORIGIN, issuer: 'https://clerk.other.test' });
     expect(await callApi(stranger.tokens.session)).toBe('401 UNAUTHORIZED');
   });
 
   it('is for the resources the project serves, wherever it serves them', async () => {
     const at = '/rest';
-    expect(await callApi(clerkOf().tokens.consent, everyone, { at })).toBe('401 UNAUTHORIZED');
-    const { consent } = clerkOf({ audience: [`${ORIGIN}${at}`] }).tokens;
+    expect(await callApi(startClerk().tokens.consent, everyone, { at })).toBe('401 UNAUTHORIZED');
+    const { consent } = startClerk({ audience: [`${ORIGIN}${at}`] }).tokens;
     expect(await callApi(consent, everyone, { at })).toMatchObject({ caller: CONSENT });
     expect(await callTool(consent)).toBe('401');
   });
@@ -233,15 +235,15 @@ describe('createTestClerk', () => {
     ['production', ISSUER, 'sk_live_TEST'],
     ['development', 'https://brave-otter-1.clerk.accounts.dev', 'sk_test_TEST'],
   ])('has the secret key of an instance of %s', async (_name, issuer, secret) => {
-    const clerk = clerkOf({ issuer });
+    const clerk = startClerk({ issuer });
     expect(clerk.env).toEqual({ CLERK_SECRET_KEY: secret });
-    const app = applicationOf({ connect: {} }, issuer);
+    const app = createApplication({ connect: {} }, issuer);
     expect(await callApi(clerk.tokens.consent, app, { env: clerk.env })).toMatchObject({ caller: CONSENT });
   });
 
   it("answers nothing about anybody to another instance's secret key", async () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
-    const { tokens } = clerkOf();
+    const { tokens } = startClerk();
     for (const token of [tokens.organizationKey, tokens.consent]) {
       const refused = callApi(token, everyone, { env: { CLERK_SECRET_KEY: 'sk_live_OTHER' } });
       await vi.runAllTimersAsync();
@@ -250,14 +252,14 @@ describe('createTestClerk', () => {
   });
 
   it('knows nothing of a key or a token it did not give', async () => {
-    clerkOf();
+    startClerk();
     expect(await callApi('ak_unknown')).toBe('401 UNAUTHORIZED');
     expect(await callApi('oat_unknown')).toBe('401 UNAUTHORIZED');
   });
 
   it('says what Clerk was asked, and stops answering when the test says so', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
-    const { tokens, asked, outage } = clerkOf();
+    const { tokens, asked, outage } = startClerk();
     await callApi(tokens.session);
     expect(asked).toEqual([]);
     await callApi(tokens.organizationKey);
@@ -278,7 +280,7 @@ describe('createTestClerk', () => {
   });
 
   it('leaves to others what `/clerk` does not ask, what the project asks Clerk too', async () => {
-    const clerk = clerkOf();
+    const clerk = startClerk();
     const answering = clerk.fetch(async (request) => new Response(`${request.url} ${await request.text()}`));
     const sent = { method: 'POST', body: 'Ana' };
     for (const url of ['https://api.clerk.com/v1/users/user_TEST/metadata', 'https://mail.example.test/']) {
@@ -288,7 +290,7 @@ describe('createTestClerk', () => {
   });
 
   it('has no token of a machine, which calls with the key of its organization', () => {
-    const { tokens } = clerkOf();
+    const { tokens } = startClerk();
     expect(Object.keys(tokens)).toEqual(['session', 'consent', 'organizationKey']);
     // @ts-expect-error -- no such caller.
     expect(tokens.machine).toBeUndefined();

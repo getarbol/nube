@@ -20,7 +20,7 @@ import {
 } from '../../src/schemas';
 
 /** The document of a service with one route, which answers `output`. */
-const documentOf = (output: TSchema) => {
+const createDocument = (output: TSchema) => {
   const base = nube({
     name: 'notes',
     namespace: 'notes',
@@ -41,7 +41,7 @@ const documentOf = (output: TSchema) => {
     base.mount(bindRoute(base, getNote, { method: 'GET', path: '/v1/note', name: 'getNote' })).build(),
   ) as { components: { schemas: Record<string, { properties: Record<string, unknown> }> } };
 };
-const published = (output: TSchema) => documentOf(output).components.schemas.Note?.properties.held;
+const published = (output: TSchema) => createDocument(output).components.schemas.Note?.properties.held;
 
 describe('a value out of a few', () => {
   const open = t.Literal('open');
@@ -85,7 +85,7 @@ describe('a value out of a few', () => {
 
 describe('one object of several', () => {
   it('says which field tells them apart, and which component each of its texts is', async () => {
-    const document = documentOf(MessagePart);
+    const document = createDocument(MessagePart);
     expect((await validate(structuredClone(document))).valid).toBe(true);
     expect(document.components.schemas.MessagePart).toStrictEqual<unknown>({
       oneOf: [{ $ref: '#/components/schemas/TextPart' }, { $ref: '#/components/schemas/FilePart' }],

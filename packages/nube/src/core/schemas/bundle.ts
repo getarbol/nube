@@ -50,7 +50,7 @@ export const ANY_KEY = '';
  * The pattern of a map's keys and what each holds: a map is an object whose fields have no names of their
  * own.
  */
-export const mapOf = (node: JsonSchema): [pattern: string, held: unknown] | undefined => {
+export const readMap = (node: JsonSchema): [pattern: string, held: unknown] | undefined => {
   const patterns = isRecord(node.patternProperties) ? Object.entries(node.patternProperties) : [];
   return patterns.length === 1 && node.properties === undefined ? patterns[0] : undefined;
 };
@@ -111,10 +111,10 @@ type SchemaAt = readonly [schema: unknown, path: string];
 
 /** The schemas directly below a node, in the order it declares them. */
 const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
-  const named = Object.entries(SCHEMA_MAPS).flatMap(([key, pathOf]) =>
+  const named = Object.entries(SCHEMA_MAPS).flatMap(([key, buildPath]) =>
     Object.entries(isRecord(node[key]) ? node[key] : {}).map(([name, child]): SchemaAt => [
       child,
-      pathOf(path, name),
+      buildPath(path, name),
     ]),
   );
   const choices = SCHEMA_LISTS.flatMap((key) =>
@@ -216,7 +216,7 @@ export const repeatedObjects = (schemas: readonly SchemaAt[]): string[][] => {
  */
 const standardMap = (node: JsonSchema): JsonSchema => {
   const { patternProperties: _patterns, additionalProperties, ...rest } = node;
-  const [pattern, held] = mapOf(node) ?? [];
+  const [pattern, held] = readMap(node) ?? [];
   if (pattern === ANY_KEY || pattern === StringKey) {
     return { ...rest, additionalProperties: held };
   }
@@ -624,20 +624,20 @@ const LONGEST_INLINE = 32_768;
  */
 const inlineLength = ({ values, components }: ReturnType<typeof bundleSchemas>): number => {
   const lengths = new Map<string, number>();
-  const lengthOf = (schema: unknown): number => {
+  const measureSchema = (schema: unknown): number => {
     let { length } = JSON.stringify(schema);
     for (const { $ref: reference } of objectsIn(schema)) {
       const name = typeof reference === 'string' ? reference.replace('#/components/schemas/', '') : '';
       const component = components[name];
       if (component !== undefined && !lengths.has(name)) {
         lengths.set(name, 0);
-        lengths.set(name, lengthOf(component));
+        lengths.set(name, measureSchema(component));
       }
       length += lengths.get(name) ?? 0;
     }
     return length;
   };
-  return lengthOf(values[0]);
+  return measureSchema(values[0]);
 };
 
 /**

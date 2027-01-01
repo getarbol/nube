@@ -92,7 +92,7 @@ const policy = definePolicy({
 });
 
 /** The project, with the issuer its `nube.config.ts` names and the settings of its `auth.ts`. */
-const applicationOf = (
+const createApplication = (
   settings: (env: Env) => WorkosAuthSettings,
   { issuer = ISSUER, isPreview = false } = {},
 ) => {
@@ -117,12 +117,12 @@ const applicationOf = (
     .build();
 };
 /** The `auth.ts` of the guide, which reads each name of the environment. */
-const settingsOf = (env: Env): WorkosAuthSettings => ({
+const readSettings = (env: Env): WorkosAuthSettings => ({
   apiKey: env.WORKOS_API_KEY,
   sessions: { issuer: env.WORKOS_SESSION_ISSUER, clients: [env.WORKOS_CLIENT_ID] },
   connect: { introspection: { [env.WORKOS_CONNECT_CLIENT_ID]: env.WORKOS_CONNECT_CLIENT_SECRET } },
 });
-const everyone = applicationOf(settingsOf);
+const everyone = createApplication(readSettings);
 
 /** The portal, which answers the name and the password it was sent. */
 const portal = async (request: Request): Promise<Response> => {
@@ -137,11 +137,11 @@ const holding = (options: Partial<TestWorkosOptions> = {}) => {
   vi.stubGlobal('fetch', workos.fetch(portal));
   return workos;
 };
-const handlerOf = (app: typeof everyone) =>
+const createHandler = (app: typeof everyone) =>
   createTestHandler(app, { basePath: '/api', transports: [mcp({ scope: false })] });
 
 /** What the HTTP API answers a caller: a body, or its refusal. */
-const call = async (token: string, path = '/v1/me', handler = handlerOf(everyone)) => {
+const call = async (token: string, path = '/v1/me', handler = createHandler(everyone)) => {
   const request = new Request(`${ORIGIN}/api${path}`, { headers: { authorization: `Bearer ${token}` } });
   const response = await handler(request, workos.env as never);
   const { code, ...body } = (await response.json()) as Record<string, unknown>;
@@ -158,7 +158,7 @@ const callTool = async (token: string, { origin = ORIGIN, app = everyone } = {})
     },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_me' } }),
   });
-  const response = await handlerOf(app)(request, workos.env as never);
+  const response = await createHandler(app)(request, workos.env as never);
   return response.ok ? await response.text() : `${response.status}`;
 };
 
@@ -203,10 +203,10 @@ describe('the callers of createTestWorkos', () => {
 
   it('opens a Preview, at an address nobody registered, to a machine and the keys', async () => {
     const origin = 'https://feature-x-claims.acme.workers.dev';
-    const app = applicationOf(settingsOf, { isPreview: true });
+    const app = createApplication(readSettings, { isPreview: true });
     const whoCalls = async (token: string) => {
       const headers = { authorization: `Bearer ${token}` };
-      const response = await handlerOf(app)(
+      const response = await createHandler(app)(
         new Request(`${origin}/api/v1/me`, { headers }),
         workos.env as never,
       );
@@ -224,13 +224,13 @@ describe('the callers of createTestWorkos', () => {
   });
 
   it('leaves the decision to the verifier of the project', async () => {
-    const nobody = handlerOf(applicationOf((env) => ({ apiKey: env.WORKOS_API_KEY })));
+    const nobody = createHandler(createApplication((env) => ({ apiKey: env.WORKOS_API_KEY })));
     expect(await call(workos.tokens.session, '/v1/me', nobody)).toBe('401 UNAUTHORIZED');
     expect(await call(workos.tokens.consent, '/v1/me', nobody)).toBe('401 UNAUTHORIZED');
     expect(await call(workos.tokens.userKey, '/v1/me', nobody)).toMatchObject({ caller: CALLERS.userKey });
 
-    const some = handlerOf(
-      applicationOf((env) => ({
+    const some = createHandler(
+      createApplication((env) => ({
         apiKey: env.WORKOS_API_KEY,
         connect: { introspection: { client_GATEWAY: 'secret_GATEWAY' }, clients: ['client_LISTED'] },
       })),
@@ -248,7 +248,7 @@ describe('the callers of createTestWorkos', () => {
       jwksUri: 'https://api.workos.com/sso/jwks/client_environment',
       clients: ['client_WEB', 'client_CLI'],
     };
-    const own = handlerOf(applicationOf((env) => ({ apiKey: env.WORKOS_API_KEY, sessions })));
+    const own = createHandler(createApplication((env) => ({ apiKey: env.WORKOS_API_KEY, sessions })));
     expect(await call(workos.tokens.session, '/v1/me', own)).toBe('401 UNAUTHORIZED');
     const { tokens, env } = holding({ sessions });
     expect(await call(tokens.session, '/v1/me', own)).toMatchObject({
@@ -303,13 +303,13 @@ describe('the callers of createTestWorkos', () => {
       { ...workos.env, WORKOS_CONNECT_CLIENT_ID: 'client_OTHER' },
     ];
     const answers = wrong.map(async (env) => {
-      const app = applicationOf(() => ({
+      const app = createApplication(() => ({
         apiKey: env.WORKOS_API_KEY,
         sessions: { issuer: env.WORKOS_SESSION_ISSUER, clients: [env.WORKOS_CLIENT_ID] },
         connect: { introspection: { [env.WORKOS_CONNECT_CLIENT_ID]: env.WORKOS_CONNECT_CLIENT_SECRET } },
       }));
       const asking = [session, consent, organizationKey].map(async (token) => {
-        const answer = await call(token, '/v1/me', handlerOf(app));
+        const answer = await call(token, '/v1/me', createHandler(app));
         return typeof answer === 'string' ? answer : 'admitted';
       });
       return await Promise.all(asking);
@@ -321,11 +321,11 @@ describe('the callers of createTestWorkos', () => {
       ['admitted', unavailable, 'admitted'],
     ]);
     // An application with a secret answers for its own tokens.
-    const own = applicationOf((env) => ({
+    const own = createApplication((env) => ({
       apiKey: env.WORKOS_API_KEY,
       connect: { introspection: { client_TEST: env.WORKOS_CONNECT_CLIENT_SECRET } },
     }));
-    expect(await call(consent, '/v1/me', handlerOf(own))).toMatchObject({ caller: CALLERS.consent });
+    expect(await call(consent, '/v1/me', createHandler(own))).toMatchObject({ caller: CALLERS.consent });
   });
 
   it('says what WorkOS was asked, and stops answering when the test says so', async () => {
@@ -368,9 +368,9 @@ describe('the access of createTestWorkos', () => {
 
   it('has as many people as a test names, each with what they were given', async () => {
     holding({ roles });
-    const eva = workos.sessionOf('user_EVA', { role: 'administrator' });
-    const ana = workos.sessionOf('user_ANA');
-    const luis = workos.sessionOf('user_LUIS');
+    const eva = workos.createSession('user_EVA', { role: 'administrator' });
+    const ana = workos.createSession('user_ANA');
+    const luis = workos.createSession('user_LUIS');
     workos.register('workspace', known.workspace(1));
     workos.register('project', known.project(1), {
       parent: { type: 'workspace', id: known.workspace(1) },
@@ -391,7 +391,7 @@ describe('the access of createTestWorkos', () => {
     expect(await openProject(luis)).toMatchObject({ actions: 'read' });
     // Whoever has the role in the whole organization may do it to all that is in it.
     expect(await openProject(eva)).toMatchObject({ actions: 'read edit', mayInvite: true });
-    expect(await openProject(workos.sessionOf('user_ZOE'))).toBe('403 FORBIDDEN');
+    expect(await openProject(workos.createSession('user_ZOE'))).toBe('403 FORBIDDEN');
     expect(await openProject(ana, known.project(2))).toBe('403 FORBIDDEN');
   });
 
@@ -399,14 +399,14 @@ describe('the access of createTestWorkos', () => {
     holding({ roles });
     workos.register('project', known.project(1));
     workos.grant('project', known.project(1), { user: 'user_ANA', role: 'project-editor' });
-    workos.sessionOf('user_ANA', { role: 'administrator' });
-    expect(await openProject(workos.sessionOf('user_ANA'))).toMatchObject({
+    workos.createSession('user_ANA', { role: 'administrator' });
+    expect(await openProject(workos.createSession('user_ANA'))).toMatchObject({
       actions: 'read edit',
       mayInvite: true,
     });
 
     workos.grant('project', known.project(1), { user: 'user_ANA', role: 'project-viewer' });
-    expect(await openProject(workos.sessionOf('user_ANA', { role: 'member' }))).toMatchObject({
+    expect(await openProject(workos.createSession('user_ANA', { role: 'member' }))).toMatchObject({
       actions: 'read',
       mayInvite: false,
     });
@@ -414,7 +414,7 @@ describe('the access of createTestWorkos', () => {
 
   it('moves a resource that is registered again, with all it holds', async () => {
     holding({ roles: { ...roles, 'workspace-reader': ['project:read'] } });
-    const ana = workos.sessionOf('user_ANA');
+    const ana = workos.createSession('user_ANA');
     for (const id of [known.workspace(1), known.workspace(2)]) {
       workos.register('workspace', id);
     }
@@ -429,8 +429,8 @@ describe('the access of createTestWorkos', () => {
     holding({ roles });
     workos.register('project', known.project(1));
     workos.grant('project', known.project(1), { user: 'user_ANA', role: 'project-editor' });
-    expect(await openProject(workos.sessionOf('user_ANA'))).toMatchObject({ actions: 'read edit' });
-    const elsewhere = workos.sessionOf('user_ANA', { organizationId: 'org_OTHER' });
+    expect(await openProject(workos.createSession('user_ANA'))).toMatchObject({ actions: 'read edit' });
+    const elsewhere = workos.createSession('user_ANA', { organizationId: 'org_OTHER' });
     expect(await call(elsewhere)).toMatchObject({
       caller: 'session: user user_ANA of org_OTHER from client_APP',
     });
@@ -438,13 +438,13 @@ describe('the access of createTestWorkos', () => {
   });
 
   it.each<[mistake: string, why: string, make: () => unknown]>([
-    ['an id WorkOS never wrote', 'user_TEST', () => workos.sessionOf('ana')],
+    ['an id WorkOS never wrote', 'user_TEST', () => workos.createSession('ana')],
     [
       'an organization of another service',
       'org_TEST',
       () => createTestWorkos({ permissions: [], organizationId: 'acme' }),
     ],
-    ['a role nobody stated', 'state in roles', () => workos.sessionOf('user_ANA', { role: 'owner' })],
+    ['a role nobody stated', 'state in roles', () => workos.createSession('user_ANA', { role: 'owner' })],
     [
       'a resource nobody registered',
       `no project ${known.project(1)}`,

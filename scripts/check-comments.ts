@@ -12,7 +12,7 @@ const PAGE = /@see \[[^\]]+\]\(https:\/\/github\.com\/getarbol\/nube\/blob\/main
 const EXAMPLE = /@example\n([\s\S]*?)(?=\n@see|$)/gv;
 
 /** The anchor GitHub gives a heading. */
-const anchorOf = (heading: string) =>
+const toAnchor = (heading: string) =>
   heading
     .replace(/^#+ /v, '')
     .toLowerCase()
@@ -47,7 +47,7 @@ const exportsBy = (keyword: string, isType: boolean) =>
 const declared = new Map([...exportsBy('type|interface', true), ...exportsBy('const|function', false)]);
 
 /** An example as a module: it imports what it takes from the package, as the reader's own file does. */
-const moduleOf = (example: string): string => {
+const toModule = (example: string): string => {
   const text = example.replaceAll(/^```\w*$/gmv, '').trim();
   const own = new Set([...text.matchAll(/\b(?:const|function) (\w+)/gv)].map(([, name]) => name));
   const imported = new Set(
@@ -66,7 +66,7 @@ const moduleOf = (example: string): string => {
 const isPage = (page: string, anchor: string): boolean =>
   existsSync(page) &&
   (!anchor ||
-    (readFileSync(page, 'utf-8').match(/^#+ .*$/gmv) ?? []).some((heading) => anchorOf(heading) === anchor));
+    (readFileSync(page, 'utf-8').match(/^#+ .*$/gmv) ?? []).some((heading) => toAnchor(heading) === anchor));
 
 const comments = sources.flatMap(({ file, code }) =>
   [...code.matchAll(/^ *\/\*\*\n(?: *\*(?!\/).*\n)+/gmv)].map(([comment]) => ({
@@ -89,5 +89,5 @@ const examples = comments.flatMap(({ file, text }) =>
   [...text.matchAll(EXAMPLE)].map(([, example = '']) => ({ file, example })),
 );
 for (const [index, { file, example }] of examples.entries()) {
-  writeFileSync(`${FOLDER}/${basename(file).split('.')[0]}-${index + 1}.ts`, moduleOf(example));
+  writeFileSync(`${FOLDER}/${basename(file).split('.')[0]}-${index + 1}.ts`, toModule(example));
 }

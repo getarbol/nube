@@ -10,7 +10,7 @@ import type { Rolldown } from 'vite';
 const root = new URL('../..', import.meta.url).pathname;
 
 /** The characters of a minified bundle that uses one export of a built entry. */
-const sizeOf = async (entry: string, name: string): Promise<number> => {
+const measureSize = async (entry: string, name: string): Promise<number> => {
   const built = (await build({
     root,
     configFile: false,
@@ -49,7 +49,7 @@ it.each([
   ['schemas/index', 'payerMapping', 66_000],
   ['schemas/index', 'List', 7000],
 ])('%s: a bundle that uses %s alone has at most %i characters', async (entry, name, most) => {
-  const size = await sizeOf(entry, name);
+  const size = await measureSize(entry, name);
   expect(size).toBeGreaterThan(50);
   expect(size).toBeLessThan(most);
 });

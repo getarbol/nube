@@ -49,7 +49,7 @@ const FEED = {
 type Page = (typeof PAGES)[keyof typeof PAGES] | typeof FEED;
 
 /** The kind of page an object schema is, a `List` or a `SearchResult`, or undefined for any other object. */
-const pageOf = (node: JsonSchema): Page | undefined => {
+const findPageKind = (node: JsonSchema): Page | undefined => {
   const fields = isRecord(node.properties) ? node.properties : {};
   if (!('data' in fields && 'hasMore' in fields)) {
     return undefined;
@@ -129,7 +129,7 @@ const listFaults = (listing: JsonSchema, input: JsonSchema): ToolOutputFault[] =
     : [root];
   const faults = members.flatMap((member) => {
     const names = unboundedLists(member, listing);
-    return names.map((name) => listFault(name, name === 'data' ? pageOf(member) : undefined, input));
+    return names.map((name) => listFault(name, name === 'data' ? findPageKind(member) : undefined, input));
   });
   return faults.filter((fault) => fault !== undefined);
 };

@@ -84,7 +84,8 @@ const words: Partial<Record<string, string>> = {
   NOTE_LOCKED: 'Otra persona está editando la nota.',
 };
 
-export const wordsOf = (error: ClientError) => words[error.code] ?? 'No se pudo completar. Intenta de nuevo.';
+export const describeError = (error: ClientError) =>
+  words[error.code] ?? 'No se pudo completar. Intenta de nuevo.';
 ```
 
 For an agent, the tool's `description` says what a failure means: "An error leaves the affiliation unknown."

@@ -6,7 +6,7 @@ import { Type as t } from 'typebox';
 import type { TSchema } from 'typebox';
 
 import type { ErrorCatalog } from '../errors/errors';
-import { statedOf } from '../execution/policy';
+import { findStatedResource } from '../execution/policy';
 import type { PolicyConfig } from '../execution/policy';
 import { MAX_TASK_TTL_MS } from '../execution/tasks';
 import { isAttachmentSchema } from '../http/binary';
@@ -396,7 +396,7 @@ const checkAccessRule = (
     `Operation "${name}" asks access to ${resource}, but the application declares none: add policy.ts with \`export default definePolicy({ resources, provider })\`.`,
   );
   refuse(
-    !statedOf(declared?.resources ?? {}, resource)?.actions.includes(action),
+    !findStatedResource(declared?.resources ?? {}, resource)?.actions.includes(action),
     `Operation "${name}" asks to ${action} a ${resource}, which policy.ts does not declare.`,
   );
   const { required, properties }: SchemaKeywords = input;

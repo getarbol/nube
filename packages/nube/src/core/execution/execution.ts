@@ -27,7 +27,7 @@ import { saysUrl } from '../schemas/pagination';
 import { writtenIn } from '../schemas/typebox';
 import { admitInput } from '../schemas/validation';
 import { awaitedAccess } from './access-answers';
-import { accessOf, hasAccess } from './access-check';
+import { createAccess, hasAccess } from './access-check';
 import type { AccessCheck } from './access-check';
 import { UnansweredError } from './ask';
 import type { AskingCaller } from './ask';
@@ -49,7 +49,7 @@ export const callerAnswers = <E, C, O extends Record<string, OperationShape>>(
   caller: AskingCaller<E>,
 ): CallerAnswers => {
   const features = featureAccess(manifest.features, caller);
-  const access = accessOf(manifest.policy, caller);
+  const access = createAccess(manifest.policy, caller);
   return { features, access };
 };
 
@@ -176,7 +176,7 @@ const trustedAuthority = (authority: InvocationAuthority | undefined): Invocatio
 };
 
 /** What the operation's context, middleware and handler receive of the call. */
-const invocationOf = <E, C, O extends Record<string, OperationShape>>(
+const createInvocation = <E, C, O extends Record<string, OperationShape>>(
   execution: Execution<E, C, O>,
   { features, access }: CallerAnswers,
   input: unknown,
@@ -293,7 +293,7 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
 ): Promise<Answer> => {
   const { manifest, operation, call } = execution;
   const { access, refuseUnawaited } = awaitedAccess(answers.access);
-  const invocation = invocationOf(execution, { ...answers, access }, admitted);
+  const invocation = createInvocation(execution, { ...answers, access }, admitted);
   const called: Called = { name: operationName(manifest.operations, operation), operation };
   // Read before any project code runs, which could put another value in its place that no schema checked.
   const { input } = invocation;

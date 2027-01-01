@@ -1,8 +1,8 @@
 /**
  * Lists: `limit`, `startingAfter` and `endingBefore`, and `{ object: 'list', data, hasMore }`, newest first.
  *
- * `ListQuery` and `List` are the input and the output. `listRange` and `listOf` read a database; `sliceList`
- * cuts what is in memory.
+ * `ListQuery` and `List` are the input and the output. `listRange` and `listPage` read a database;
+ * `sliceList` cuts what is in memory.
  */
 import { Type } from 'typebox';
 import type {
@@ -145,7 +145,7 @@ export const queryObject = <Fields extends TProperties>(
  * @example
  *   const input = ListQuery(NoteId, { status: t.Optional(NoteStatus) }, { maximum: 20 });
  *
- * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
+ * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listpage)
  */
 export const ListQuery = <
   Id extends IdKind<string, string> | TSchema,
@@ -194,12 +194,12 @@ export const pageUrl = (): PageUrl['url'] =>
     }),
   );
 /** Whether a schema is a page of this kind, `list` or `search_result`. */
-export const isPageOf = (kind: 'list' | 'search_result', schema: TSchema): boolean =>
+export const isPageKind = (kind: 'list' | 'search_result', schema: TSchema): boolean =>
   (schema as SchemaKeywords).properties?.object?.const === kind;
 /** Whether a schema is a page that says its `url`: a `List` or a `SearchResult`. */
 export const saysUrl = (schema: TSchema): boolean =>
   (schema as SchemaKeywords).properties?.url !== undefined &&
-  (isPageOf('list', schema) || isPageOf('search_result', schema));
+  (isPageKind('list', schema) || isPageKind('search_result', schema));
 
 /** The TypeBox type of a `List` of `Item`: always named, so `$id` is set. */
 export type TList<Item extends TSchema, Url = false> = TObject<
@@ -251,7 +251,7 @@ export const pageName = (page: 'List' | 'SearchResult', held: TSchema, { $id }: 
  * @example
  *   const output = List(Note); // NoteList
  *
- * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
+ * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listpage)
  */
 export const List = <Item extends TSchema, const Url extends boolean = false>(
   /** The schema of one item, which has a name of its own. */
@@ -285,7 +285,7 @@ export interface ListRange<Id extends string = string> {
   };
   /** The order to read rows in: the list's own, or its reverse for a page asked with `endingBefore` only. */
   order: ListOrder;
-  /** How many rows to read: one more than the page, so `listOf` can tell whether more remain. */
+  /** How many rows to read: one more than the page, so `listPage` can tell whether more remain. */
   limit: number;
 }
 
@@ -295,7 +295,7 @@ const readsBackward = (query: ListQuery<string>) =>
 
 /**
  * Which rows to read for a page: the bounds of the id, the order and how many. Pass them, with the same
- * query, to `listOf`.
+ * query, to `listPage`.
  *
  * @example
  *   const range = listRange(query);
@@ -304,9 +304,9 @@ const readsBackward = (query: ListQuery<string>) =>
  *     orderBy: { id: range.order },
  *     limit: range.limit,
  *   });
- *   const page = listOf(rows, query);
+ *   const page = listPage(rows, query);
  *
- * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof)
+ * @see [docs/guides/database.md](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listpage)
  */
 export const listRange = <Id extends string>(
   /** What the caller asked, as the handler received it. */
@@ -330,7 +330,7 @@ export const listRange = <Id extends string>(
  * The page of a list from the rows read with `listRange(query)`: at most `limit` of them, in the list's
  * order, and whether more remain.
  */
-export const listOf = <Item>(
+export const listPage = <Item>(
   /** What the store answered to `listRange`: up to one more than the page. */
   rows: readonly Item[],
   /** The same query `listRange` was given. */
@@ -359,5 +359,5 @@ export const sliceList = <Item extends { readonly id: string }>(
     .filter((row) => (id.lt === undefined || row.id < id.lt) && (id.gt === undefined || row.id > id.gt))
     .toSorted((left, right) => (left.id === right.id ? 0 : sign * (left.id < right.id ? -1 : 1)))
     .slice(0, limit);
-  return listOf(rows, query);
+  return listPage(rows, query);
 };

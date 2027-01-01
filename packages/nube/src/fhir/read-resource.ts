@@ -8,7 +8,7 @@ import type { TSchema } from 'typebox';
 import { admitsValue, datesAsText } from '../core/schemas/typebox';
 import { UNKNOWN } from './extension';
 import type { Extension } from './extension';
-import { choicesOf } from './fhir-object';
+import { typeChoices } from './fhir-object';
 import type { FhirSchema } from './fhir-object';
 import { integer } from './fields';
 import { CodeableConcept, Coding, Quantity, Reference } from './r4/datatypes';
@@ -31,13 +31,13 @@ interface Shape {
  */
 export type KnownResource<R extends FhirResource> = Partial<R> & Pick<R, 'resourceType'>;
 
-const shapeOf = (schema: TSchema | undefined): Shape => (schema ?? {}) as Shape;
+const toShape = (schema: TSchema | undefined): Shape => (schema ?? {}) as Shape;
 const isObject = (fact: unknown): fact is Facts =>
   typeof fact === 'object' && fact !== null && !Array.isArray(fact);
 
 // In R4 JSON, given[i] and _given[i] are one fact. If either side carries information,
 // keep its position in both lists. Omit a list made entirely of placeholders.
-const positionsOf = (facts: readonly unknown[], beside: unknown) => {
+const alignPositions = (facts: readonly unknown[], beside: unknown) => {
   const elements = facts.map((fact) => withoutBlanks(fact) ?? null);
   const kept = Array.isArray(beside)
     ? elements.filter((element, index) => element !== null || withoutBlanks(beside[index]) !== undefined)
@@ -49,7 +49,7 @@ const cleanField = (facts: Facts, name: string, held: unknown): unknown => {
   if (Array.isArray(held)) {
     const beside = name.startsWith('_') ? facts[name.slice(1)] : facts[`_${name}`];
     if (name.startsWith('_') || Array.isArray(beside)) {
-      return positionsOf(held, beside);
+      return alignPositions(held, beside);
     }
   }
   return withoutBlanks(held);
@@ -88,7 +88,7 @@ const TEXT_FIELD: Readonly<Record<string, string>> = {
 };
 
 /** A fact in the shape of a type, when a source wrote it in a shorter one, or a concept where a coding goes. */
-const inShapeOf = ({ $id = '', type }: Shape, fact: unknown): unknown => {
+const fitShape = ({ $id = '', type }: Shape, fact: unknown): unknown => {
   const textField = TEXT_FIELD[$id];
   if (textField && typeof fact === 'string') {
     return { [textField]: fact };
@@ -144,20 +144,22 @@ const extensionValue = (fact: unknown): object => {
   const [field] = EXTENSION_TYPES.find(([, schema]) => admitsValue(schema, fact)) ?? [];
   return field
     ? { [field]: fact }
-    : { extension: Object.entries(fact as Facts).flatMap(([name, held]) => extensionsOf('', name, held)) };
+    : {
+        extension: Object.entries(fact as Facts).flatMap(([name, held]) => createExtensions('', name, held)),
+      };
 };
 
 /** A fact FHIR has no field for, as extensions: a list is one of each. */
-const extensionsOf = (base: string, name: string, fact: unknown): Extension[] =>
+const createExtensions = (base: string, name: string, fact: unknown): Extension[] =>
   [fact].flat().map((one) => ({ url: `${base}${encodeURIComponent(name)}`, ...extensionValue(one) }));
 
 /** The required fields a source did not say, each with the mark of HL7 that says so. */
 const absentFrom = (schema: TSchema, fields: Facts): Facts => {
-  const { properties = {}, required = [] } = shapeOf(schema);
+  const { properties = {}, required = [] } = toShape(schema);
   const marks = required
     .filter((name) => !(name in fields) && !(`_${name}` in fields))
     .map((name): [string, unknown] => {
-      const { items, properties: parts } = shapeOf(properties[name]);
+      const { items, properties: parts } = toShape(properties[name]);
       return items ? [name, [UNKNOWN]] : [parts ? name : `_${name}`, UNKNOWN];
     });
   return Object.fromEntries(marks);
@@ -167,7 +169,7 @@ const absentFrom = (schema: TSchema, fields: Facts): Facts => {
 const readerWith = (extensionUrl: string) => {
   /** A fact as a schema takes it, or undefined when there is no room for it. */
   const fit = (schema: TSchema, fact: unknown): unknown => {
-    const shape = shapeOf(schema);
+    const shape = toShape(schema);
     if (shape.$ref !== undefined || admitsValue(schema, fact)) {
       return fact;
     }
@@ -177,7 +179,7 @@ const readerWith = (extensionUrl: string) => {
       const fitted = [only, ...others].map((one) => fit(items, one));
       return fitted.includes(undefined) ? undefined : fitted;
     }
-    const written = inShapeOf(shape, only);
+    const written = fitShape(shape, only);
     if (others.length > 0) {
       return undefined;
     }
@@ -185,16 +187,16 @@ const readerWith = (extensionUrl: string) => {
     if (!shape.properties || shape.additionalProperties === true || !isObject(written)) {
       return admitsValue(schema, written) ? written : undefined;
     }
-    const fields = fieldsOf(schema, written);
+    const fields = placeFields(schema, written);
     return Object.keys(fields).some((name) => name !== 'extension')
       ? { ...fields, ...absentFrom(schema, fields) }
       : undefined;
   };
 
   /** The field that takes a fact, among those no other fact has: one field has each choice. */
-  const placeOf = (schema: TSchema, taken: Facts, [name, fact]: readonly [string, unknown]) => {
-    const { properties = {} } = shapeOf(schema);
-    const choices = choicesOf.get(schema) ?? [];
+  const findPlace = (schema: TSchema, taken: Facts, [name, fact]: readonly [string, unknown]) => {
+    const { properties = {} } = toShape(schema);
+    const choices = typeChoices.get(schema) ?? [];
     const isFree = (field: string) =>
       [field, ...choices.filter((names) => names.includes(field)).flat()].every((one) => !(one in taken));
     return (properties[name] ? [name] : choicesFor(fact).map((type) => `${name}${type}`))
@@ -208,11 +210,11 @@ const readerWith = (extensionUrl: string) => {
 
   /** The fields so far with one more fact: in its field, or in an extension of its name. */
   const withFact = (schema: TSchema, taken: Facts, [name, fact]: readonly [string, unknown]): Facts => {
-    const place = placeOf(schema, taken, [name, fact]);
+    const place = findPlace(schema, taken, [name, fact]);
     if (place) {
       return { ...taken, [place[0]]: place[1] };
     }
-    const { items } = shapeOf(shapeOf(schema).properties?.[name]);
+    const { items } = toShape(toShape(schema).properties?.[name]);
     const facts = items && Array.isArray(fact) ? fact : [fact];
     // Of a list, what fits stays in it.
     const fitted = items ? facts.map((one) => fit(items, one)) : [];
@@ -223,16 +225,16 @@ const readerWith = (extensionUrl: string) => {
       ...(kept.length > 0 ? { [name]: kept } : {}),
       extension: [
         ...((taken.extension as Extension[] | undefined) ?? []),
-        ...left.flatMap((one) => extensionsOf(extensionUrl, name, one)),
+        ...left.flatMap((one) => createExtensions(extensionUrl, name, one)),
       ],
     };
   };
 
   /** The facts of an object in the fields of a type. A field that holds one takes the first of a list. */
-  const fieldsOf = (schema: TSchema, { extension, ...facts }: Facts): Facts => {
-    const { properties = {} } = shapeOf(schema);
+  const placeFields = (schema: TSchema, { extension, ...facts }: Facts): Facts => {
+    const { properties = {} } = toShape(schema);
     const oneByOne = Object.entries(facts).flatMap(([name, fact]) =>
-      Array.isArray(fact) && properties[name] && !shapeOf(properties[name]).items
+      Array.isArray(fact) && properties[name] && !toShape(properties[name]).items
         ? fact.map((one) => [name, one] as const)
         : [[name, fact] as const],
     );
@@ -242,7 +244,7 @@ const readerWith = (extensionUrl: string) => {
     }
     return fields;
   };
-  return fieldsOf;
+  return placeFields;
 };
 
 /**
@@ -267,7 +269,7 @@ export const readResource = <R extends FhirResource>(
     extensionUrl: string;
   },
 ): KnownResource<R> => {
-  const { resourceType: ofType } = shapeOf(schema).properties ?? {};
+  const { resourceType: ofType } = toShape(schema).properties ?? {};
   const { const: resourceType } = ofType as unknown as { const: string };
   const said = withoutBlanks(datesAsText({ ...facts, resourceType })) as Facts;
   const fields = readerWith(options.extensionUrl)(schema, said);

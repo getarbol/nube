@@ -142,7 +142,7 @@ const splitLabel = (directory: string, name: string, labels: readonly string[]) 
 };
 
 /** The module a source file is in a mode, or undefined for a declaration, a test or another mode's module. */
-const moduleOf = (root: string, directory: string, file: string, mode: string): ProjectFile | undefined => {
+const toModule = (root: string, directory: string, file: string, mode: string): ProjectFile | undefined => {
   const path = relative(resolve(root, directory), file).split(sep).join('/');
   const { stem: name, label: suffix } = splitLabel(directory, path.replace(/\.[^.]+$/v, ''), ['dev', 'prod']);
   // Declarations, tests and specs sit beside modules without being discovered.
@@ -171,7 +171,7 @@ export const projectFiles = (root: string, directory: string, mode: string): Pro
     return [];
   }
   const files = sourceFiles(root, directory, folder)
-    .map((file) => moduleOf(root, directory, file, mode))
+    .map((file) => toModule(root, directory, file, mode))
     .filter((module) => module !== undefined)
     .toSorted((left, right) => compareNames(left.file, right.file));
   return files;

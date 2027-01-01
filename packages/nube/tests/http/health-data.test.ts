@@ -131,7 +131,7 @@ const application = base
   )
   .build();
 
-const answerOf = async (path: string, diagnosis?: unknown): Promise<[number, unknown]> => {
+const fetchAnswer = async (path: string, diagnosis?: unknown): Promise<[number, unknown]> => {
   const dispatch = createTestHandler(application, {
     verify: async () => ({ sub: 'user_1', client_id: 'client_web', org_id: 'org_1' }),
   });
@@ -146,37 +146,37 @@ const answerOf = async (path: string, diagnosis?: unknown): Promise<[number, unk
 };
 
 it('answers a resource and a list of them, each saying what it is', async () => {
-  expect(await answerOf(`patients/${PatientId.fromUuid(id)}`)).toStrictEqual([200, ana]);
-  expect(await answerOf('patients')).toStrictEqual([200, { object: 'list', data: [ana], hasMore: false }]);
+  expect(await fetchAnswer(`patients/${PatientId.fromUuid(id)}`)).toStrictEqual([200, ana]);
+  expect(await fetchAnswer('patients')).toStrictEqual([200, { object: 'list', data: [ana], hasMore: false }]);
 });
 
 it('takes a diagnosis and points at the code that is written wrong', async () => {
   const coded = (code: string) => ({
     coding: [{ system: 'http://hl7.org/fhir/sid/icd-10', code }],
   });
-  expect(await answerOf('conditions', coded('K26.0'))).toMatchObject([200, { code: coded('K26.0') }]);
-  const [status, problem] = await answerOf('conditions', coded('26K'));
+  expect(await fetchAnswer('conditions', coded('K26.0'))).toMatchObject([200, { code: coded('K26.0') }]);
+  const [status, problem] = await fetchAnswer('conditions', coded('26K'));
   expect(status).toBe(400);
   expect(JSON.stringify(problem)).toContain('/diagnosis/coding/0/code');
 });
 
 it('answers what a payer said: one object of one person, and a list of what it authorized', async () => {
   const person = 'documentType=CC&documentNumber=1020304050';
-  expect(await answerOf(`affiliations/lookup?${person}`)).toStrictEqual([
+  expect(await fetchAnswer(`affiliations/lookup?${person}`)).toStrictEqual([
     200,
     { ...sent(affiliation), status: 'not_found' },
   ]);
-  expect(await answerOf(`authorizations?${person}`)).toStrictEqual([
+  expect(await fetchAnswer(`authorizations?${person}`)).toStrictEqual([
     200,
     { object: 'list', data: [sent(authorization)], hasMore: false },
   ]);
-  expect(await answerOf('authorizations?documentType=XX&documentNumber=1')).toMatchObject([400, {}]);
+  expect(await fetchAnswer('authorizations?documentType=XX&documentNumber=1')).toMatchObject([400, {}]);
 });
 
 it('refuses a number that its type of document cannot have, alone and in a list', async () => {
   const passport = 'documentType=CC&documentNumber=AB123456';
   for (const path of ['affiliations/lookup', 'authorizations']) {
-    const [status, problem] = await answerOf(`${path}?${passport}`);
+    const [status, problem] = await fetchAnswer(`${path}?${passport}`);
     expect(status).toBe(400);
     expect(JSON.stringify(problem)).toContain('A CC has 3 to 10 digits.');
   }

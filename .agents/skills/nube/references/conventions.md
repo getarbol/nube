@@ -235,11 +235,11 @@ export default defineHandler({
 });
 ```
 
-`listNotes` in `lib/notes/notes.ts` reads one page with `listRange` and `listOf`, as the
-[database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listof) shows in full:
+`listNotes` in `lib/notes/notes.ts` reads one page with `listRange` and `listPage`, as the
+[database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#list-with-listrange-and-listpage) shows in full:
 
 - `listRange(query)` answers the id bounds (`{ lt }`, `{ gt }`, both or none), the order, and
-  `limit + 1` rows to read. `listOf(rows, query)` keeps `limit` of them, turns a page read backward
+  `limit + 1` rows to read. `listPage(rows, query)` keeps `limit` of them, turns a page read backward
   back into the list's order and sets `hasMore`. The bounds fit Drizzle's and Prisma's where
   objects as they are; in SQL they are `id < $1`, `id > $2` and `ORDER BY id DESC LIMIT $3`.
 - Index the tenant and the id together: `index().on(table.organizationId, table.id)`.
@@ -273,8 +273,8 @@ handler: ({ input, ...context }) => searchNotes(context, input),
   anything else `:`. A comma gives several values, `null` none, a `-` the opposite, and `AND` or `OR` joins them, never both.
 - `input.query` is `{ match: 'all' | 'any', conditions }`. Each condition is told apart by its `field`, then by its `operator`, and holds values already checked. Turn each into your
   store's own expression, with the tenant outside of them, as the
-  [database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#search-with-searchrange-and-searchof) does. Never build SQL from text.
-- `searchRange(input)` answers `after` and `limit`, and `searchOf(rows, input)` the page. The caller sends `nextPage` as `page` with the same query. For an order that is not the
+  [database guide](https://github.com/getarbol/nube/blob/main/docs/guides/database.md#search-with-searchrange-and-searchpage) does. Never build SQL from text.
+- `searchRange(input)` answers `after` and `limit`, and `searchPage(rows, input)` the page. The caller sends `nextPage` as `page` with the same query. For an order that is not the
   id's, a field named `sort` names it and `position` says where a row is: what it compares, then the id, with no personal data.
 - Answer `totalCount` only when `expand` asks for it, and stop counting at a number you document.
 

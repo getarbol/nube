@@ -423,7 +423,7 @@ describe('one tool name for two operations', () => {
       transports: [mcp()],
       verify: async (token) => tokens[token] ?? null,
     });
-  const outcomeOf = async (dispatch: ReturnType<typeof served>, token: string, args = {}) => {
+  const readOutcome = async (dispatch: ReturnType<typeof served>, token: string, args = {}) => {
     const response = await dispatch(rpc('tools/call', { name, arguments: args }, token), {});
     return JSON.stringify(await rpcResult(response));
   };
@@ -439,9 +439,9 @@ describe('one tool name for two operations', () => {
       expect(others).toEqual([]);
       expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual(field ? [field] : []);
     }
-    expect(await outcomeOf(dispatch, 'basic-token')).toContain('book0');
-    expect(await outcomeOf(dispatch, 'plus-token', { room: 'A' })).toContain('book1');
-    expect(await outcomeOf(dispatch, 'plus-token')).toContain('INVALID_INPUT');
+    expect(await readOutcome(dispatch, 'basic-token')).toContain('book0');
+    expect(await readOutcome(dispatch, 'plus-token', { room: 'A' })).toContain('book1');
+    expect(await readOutcome(dispatch, 'plus-token')).toContain('INVALID_INPUT');
   });
 
   it('offers and runs neither while nobody can say which', async () => {
@@ -452,7 +452,7 @@ describe('one tool name for two operations', () => {
     });
     const dispatch = served(pair, failing);
     expect(toolNames(await rpcResult(await dispatch(rpc('tools/list', {}, 'plus-token'), {})))).toEqual([]);
-    expect(await outcomeOf(dispatch, 'plus-token', { room: 'A' })).toContain('UPSTREAM_UNAVAILABLE');
+    expect(await readOutcome(dispatch, 'plus-token', { room: 'A' })).toContain('UPSTREAM_UNAVAILABLE');
   });
 
   it('does not know a tool its organization is not offered, when no other has its name', async () => {

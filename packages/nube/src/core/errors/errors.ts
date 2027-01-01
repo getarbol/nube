@@ -3,9 +3,9 @@ import { Type } from 'typebox';
 import type { Static, TLiteral, TObject, TProperties, TSchema, TUnion } from 'typebox';
 
 import { isRecord, refuse, refuseMistake, refuseUnknownFields } from '../internal/checks';
-import type { BuiltWorker, Mistake, OnlyFieldsOf } from '../internal/checks';
-import { refuseMisplaced, schemaOf } from '../schemas/contract';
-import type { SchemaOf } from '../schemas/contract';
+import type { BuiltWorker, Mistake, OnlyKnownFields } from '../internal/checks';
+import { refuseMisplaced, toContractSchema } from '../schemas/contract';
+import type { ContractSchema } from '../schemas/contract';
 import { refuseWrongFields } from '../schemas/declaration';
 import { refuseMismatch } from '../schemas/issues';
 import type { SchemaKeywords, StaticDecode } from '../schemas/json-schema';
@@ -160,7 +160,7 @@ export type CreateArguments<D extends ErrorDefinition> = D extends { dataSchema:
     : [data: StaticDecode<DefinitionDataSchema<D>>]
   : [];
 /** The strict schema of one catalog failure: its fixed code, its retryability and its data. */
-type FailureSchemaOf<D extends ErrorDefinition> = TObject<{
+type CatalogFailureSchema<D extends ErrorDefinition> = TObject<{
   code: TLiteral<D['code']>;
   retryable: TLiteral<boolean>;
   data: DefinitionDataSchema<D>;
@@ -168,11 +168,11 @@ type FailureSchemaOf<D extends ErrorDefinition> = TObject<{
 /** One failure of a catalog, as `catalog.<name>` holds it. */
 export interface ErrorFactory<D extends ErrorDefinition> {
   /** The failure's strict schema: its fixed code, its retryability and its data. */
-  schema: FailureSchemaOf<D>;
+  schema: CatalogFailureSchema<D>;
   /** The failure, with the data its definition declares: required unless every field is optional. */
   create: (...args: CreateArguments<D>) => Failure<Static<DefinitionDataSchema<D>>> & Pick<D, 'code'>;
   /** Whether a value is exactly this failure. */
-  is: (value: unknown) => value is Static<FailureSchemaOf<D>>;
+  is: (value: unknown) => value is Static<CatalogFailureSchema<D>>;
 }
 /** One failure's schema, its `create()` and its `is()`, from its definition. */
 const factory = <const D extends ErrorDefinition>(definition: D): ErrorFactory<D> => {
@@ -225,7 +225,7 @@ export interface ErrorCatalog {
 }
 /** The union schema of a set of definitions: one strict failure schema per definition. */
 type TCatalog<Definitions extends Record<string, ErrorDefinition>> = TUnion<
-  [{ [K in keyof Definitions]: FailureSchemaOf<Definitions[K]> }[keyof Definitions]]
+  [{ [K in keyof Definitions]: CatalogFailureSchema<Definitions[K]> }[keyof Definitions]]
 >;
 /** A catalog over a set of definitions: a factory per name, and the members of `ErrorCatalog`. */
 type Catalog<Definitions extends Record<string, ErrorDefinition>> = Factories<Definitions> &
@@ -274,12 +274,12 @@ interface StatedError extends Omit<ErrorDefinition, 'code' | 'status' | 'dataSch
   dataSchema?: TObject<TProperties> | TProperties;
 }
 /** The object a definition says its data is, whether it gives its fields or the object. */
-type DataOf<E> = E extends { dataSchema: infer S } ? { dataSchema: SchemaOf<S> } : unknown;
+type StatedData<E> = E extends { dataSchema: infer S } ? { dataSchema: ContractSchema<S> } : unknown;
 /** What a definition states besides its data: its status alone, or its fields. */
-type FieldsOf<E> = E extends number ? { status: E } : Omit<E, 'dataSchema'>;
+type StatedFields<E> = E extends number ? { status: E } : Omit<E, 'dataSchema'>;
 /** The definitions a catalog holds: each entry with its key as its `code`. */
 type Named<D extends Record<string, ErrorStatus | StatedError>> = {
-  [K in keyof D]: FieldsOf<D[K]> & DataOf<D[K]> & { code: K & string } extends infer Def extends
+  [K in keyof D]: StatedFields<D[K]> & StatedData<D[K]> & { code: K & string } extends infer Def extends
     ErrorDefinition
     ? Def
     : never;
@@ -310,14 +310,14 @@ const definitionFields = () =>
   }) satisfies Record<keyof ErrorDefinition, TSchema>;
 
 /** What a project states of an error, whole: a number is its status. */
-const statedOf = (stated: ErrorStatus | StatedError): StatedError =>
+const expandStated = (stated: ErrorStatus | StatedError): StatedError =>
   typeof stated === 'number' ? { status: stated } : stated;
 
 /** Refuses a field a project does not state of an error: its code is its name. */
 const checkStated = (dictionary: Readonly<Record<string, ErrorStatus | StatedError>>): void => {
   const fields = Object.keys(definitionFields()).filter((field) => field !== 'code');
   for (const [code, stated] of Object.entries(dictionary)) {
-    refuseUnknownFields(code, statedOf(stated), fields);
+    refuseUnknownFields(code, expandStated(stated), fields);
   }
 };
 
@@ -340,14 +340,14 @@ export const defineErrors = <const D extends Record<string, ErrorStatus | Stated
     WithoutReservedNames<D, ReservedName | StandardCode> & {
       readonly [K in keyof D]: D[K] extends number
         ? ErrorStatus
-        : StatedError & OnlyFieldsOf<StatedError, D[K]>;
+        : StatedError & OnlyKnownFields<StatedError, D[K]>;
     },
 ): DefinedErrors<Named<D>> => {
   if ((globalThis as BuiltWorker).NUBE_APPLICATION_CHECKED !== true) {
     checkStated(dictionary);
   }
   const entries = Object.entries<ErrorStatus | StatedError>(dictionary).map(
-    ([code, stated]) => [code, { ...statedOf(stated), code }] as const,
+    ([code, stated]) => [code, { ...expandStated(stated), code }] as const,
   );
   return catalog(Object.fromEntries(entries) as unknown as WithoutReservedNames<Named<D>>);
 };
@@ -394,7 +394,7 @@ const checkCatalog = (names: readonly string[], definitions: readonly ErrorDefin
 /** A definition whose data admits what it declares and nothing else, as every object of a contract does. */
 const closedData = (definition: ErrorDefinition): ErrorDefinition =>
   definition.dataSchema
-    ? { ...definition, dataSchema: schemaOf(definition.dataSchema) as TObject<TProperties> }
+    ? { ...definition, dataSchema: toContractSchema(definition.dataSchema) as TObject<TProperties> }
     : definition;
 
 /** A catalog from complete definitions, each with its code, beside the standard errors. */

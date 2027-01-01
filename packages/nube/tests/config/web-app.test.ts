@@ -15,7 +15,7 @@ import {
 } from '../../src/config/web-app';
 
 /** What Nube's plugin adds to one environment of a build. */
-const buildOf = (name: string, build: object = {}) => {
+const configureBuild = (name: string, build: object = {}) => {
   const plugins = webAppPlugins([]).flat() as Plugin[];
   const plugin = plugins.find((candidate) => candidate.name === 'nube:web-app');
   const configure = plugin?.configEnvironment as unknown as (
@@ -152,7 +152,7 @@ it('refuses to keep every file under /assets/, where index.html answers for a fi
 });
 
 it('gives the first page one file for each time its code changes, and inlines images alone', () => {
-  const added = buildOf('client')?.build;
+  const added = configureBuild('client')?.build;
   expect(added?.rolldownOptions).toMatchObject({
     output: {
       codeSplitting: {
@@ -167,12 +167,12 @@ it('gives the first page one file for each time its code changes, and inlines im
   expect(added?.assetsInlineLimit?.('/app/assets/dot.svg')).toBeUndefined();
   expect(added?.assetsInlineLimit?.('/app/assets/text.woff2')).toBe(false);
   // The Worker's build, and what a project states itself, stay as they are.
-  expect(buildOf('web_app')).toBeUndefined();
+  expect(configureBuild('web_app')).toBeUndefined();
   for (const splitting of [{ codeSplitting: false }, { manualChunks: {} }, { inlineDynamicImports: true }]) {
     const own = { assetsInlineLimit: 0, rolldownOptions: { output: splitting } };
-    expect(buildOf('client', own)?.build).toEqual({});
+    expect(configureBuild('client', own)?.build).toEqual({});
     const older = { assetsInlineLimit: 0, rollupOptions: { output: splitting } };
-    expect(buildOf('client', older)?.build).toEqual({});
+    expect(configureBuild('client', older)?.build).toEqual({});
   }
 });
 

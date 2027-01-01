@@ -6,7 +6,7 @@ import { describe, expect, it } from 'bun:test';
  */
 import { Type } from 'typebox';
 
-import { schemaOf } from '../../src/core/schemas/contract';
+import { toContractSchema } from '../../src/core/schemas/contract';
 import { checkToolInput, toolInputFaults, toolInputSchema } from '../../src/core/tools/input';
 import { t, withDefault } from '../../src/schemas';
 
@@ -47,7 +47,7 @@ describe('MCP tool inputs', () => {
       propertyNames: { type: 'string', pattern: '^[a-z]+$' },
       additionalProperties: { type: 'string' },
     };
-    const listing = toolInputSchema(schemaOf({ counts: Counts, labels: Labels }));
+    const listing = toolInputSchema(toContractSchema({ counts: Counts, labels: Labels }));
     expect(listing.properties).toStrictEqual({
       counts: {
         type: 'object',
@@ -58,7 +58,7 @@ describe('MCP tool inputs', () => {
       labels,
     });
     expect(toolInputFaults(listing)).toStrictEqual([]);
-    const merged = toolInputSchema(schemaOf(t.Union([t.Object({ id: t.String() }), Labels])));
+    const merged = toolInputSchema(toContractSchema(t.Union([t.Object({ id: t.String() }), Labels])));
     expect(merged).toStrictEqual({
       type: 'object',
       properties: { id: { type: 'string' } },

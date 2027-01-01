@@ -228,7 +228,7 @@ handler: ({ input, ...context }) => getNote(context, input.noteId, { author: inp
 - Each path has **the scope a caller needs** to read what it brings, or `false` when the route's own is enough. Without it the call answers `FORBIDDEN` before the
   handler runs, over HTTP and MCP alike.
 - In a list or a search a path begins with `data.`: `Expand({ 'data.author': Scope.USERS_READ })`.
-- `false` is also for what costs something to know, such as [`totalCount`](database.md#search-with-searchrange-and-searchof) in a search.
+- `false` is also for what costs something to know, such as [`totalCount`](database.md#search-with-searchrange-and-searchpage) in a search.
 - Load the related objects of a page in one query, by their ids, and never one by one.
 - A build refuses a path that the output does not have.
 - A related object that no longer exists is still an object for who expands it, so that asking for one always gives one:

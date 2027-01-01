@@ -68,7 +68,7 @@ export interface PrivateFiles<E> {
  * The range a caller asks for, or null for the whole file: also when the part it already holds is of another
  * one.
  */
-const rangeOf = async ({ headers }: Request, { bucket, key }: OpenedLink): Promise<string | null> => {
+const readRange = async ({ headers }: Request, { bucket, key }: OpenedLink): Promise<string | null> => {
   const held = headers.get('if-range');
   const current = held === null ? null : await bucket.head(key);
   return held === null || held === current?.httpEtag ? headers.get('range') : null;
@@ -90,7 +90,10 @@ const readBytes = async ({ bucket, key }: OpenedLink, range: string | null) =>
  * How many bytes an answer holds, and which, when it is a part. R2 says the same of a range it did not follow
  * as of no range.
  */
-const extentOf = ({ range, size }: R2Object, asked: string | null): { length: number; part?: string } => {
+const measureExtent = (
+  { range, size }: R2Object,
+  asked: string | null,
+): { length: number; part?: string } => {
   const { length = size, offset = 0 }: { length?: number; offset?: number; suffix?: number } = range ?? {};
   // A player that asks for a file from its first byte expects a part, though it is the whole.
   const isPart = length < size || (size > 0 && /^bytes=0+-\d*$/v.test(asked ?? ''));
@@ -101,7 +104,7 @@ const extentOf = ({ range, size }: R2Object, asked: string | null): { length: nu
  * The headers of a file: those stored with it, and over them the ones that keep it from running, being cached
  * by others or leaking its link.
  */
-const headersOf = (stored: R2Object): Headers => {
+const createHeaders = (stored: R2Object): Headers => {
   const headers = new Headers();
   stored.writeHttpMetadata(headers);
   headers.set('accept-ranges', 'bytes');
@@ -138,7 +141,7 @@ export const privateFiles = <E = RegisteredEnv>({
   secret,
   url,
 }: PrivateFilesOptions<E>): PrivateFiles<E> => {
-  const keyOf = async (env: E): Promise<Uint8Array> => {
+  const readKey = async (env: E): Promise<Uint8Array> => {
     const text = await secret(env);
     if (text.length < 32) {
       throw new ProjectError(
@@ -149,7 +152,7 @@ export const privateFiles = <E = RegisteredEnv>({
   };
   /** The file a link names, when it is one of ours and still works. */
   const located = async (env: E, token: string): Promise<OpenedLink | undefined> => {
-    const verified = await jwtVerify(token, await keyOf(env), {
+    const verified = await jwtVerify(token, await readKey(env), {
       algorithms: ['HS256'],
       audience: AUDIENCE,
     }).catch(() => undefined);
@@ -165,7 +168,7 @@ export const privateFiles = <E = RegisteredEnv>({
         .setSubject(key)
         .setAudience(AUDIENCE)
         .setExpirationTime(expires)
-        .sign(await keyOf(env));
+        .sign(await readKey(env));
       const address = new URL(url(env));
       address.searchParams.set('token', token);
       return { url: address.href, expiresAt: Temporal.Instant.fromEpochMilliseconds(expires * 1000) };
@@ -179,13 +182,13 @@ export const privateFiles = <E = RegisteredEnv>({
         return new Response(null, { status: 404 });
       }
       const isRead = request.method === 'GET';
-      const asked = isRead ? await rangeOf(request, file) : null;
+      const asked = isRead ? await readRange(request, file) : null;
       const opened = isRead ? await readBytes(file, asked) : undefined;
       const stored = opened === undefined ? await file.bucket.head(file.key) : opened;
       if (!stored) {
         return new Response(null, { status: 404 });
       }
-      const headers = headersOf(stored);
+      const headers = createHeaders(stored);
       if (hasCurrentCopy(request, stored.httpEtag)) {
         await opened?.body.cancel();
         return new Response(null, { headers, status: 304 });
@@ -194,7 +197,7 @@ export const privateFiles = <E = RegisteredEnv>({
         headers.set('content-range', `bytes */${stored.size}`);
         return new Response(null, { headers, status: 416 });
       }
-      const { length, part } = extentOf(stored, asked);
+      const { length, part } = measureExtent(stored, asked);
       headers.set('content-length', String(length));
       if (part) {
         headers.set('content-range', part);

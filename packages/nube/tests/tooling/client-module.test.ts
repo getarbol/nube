@@ -58,7 +58,7 @@ it('types each route from the file that declares it, and the ones a task adds fr
   const client = readFileSync(join(directory, '.nube/client.ts'), 'utf-8');
   const typed = client.split('\n').filter((line) => !line.startsWith('const contract='));
   expect(typed.join('\n')).toMatchInlineSnapshot(`
-    "import { clientOf, type AddedRoutes, type ClientOptions, type ClientRoute } from '@arbol-ai/nube/client';
+    "import { createApiClient, type AddedRoutes, type ClientOptions, type ClientRoute } from '@arbol-ai/nube/client';
     import type route_0 from "../routes/v1/exports.post";
     type Groups=(typeof contract)['groups'];
     interface Routes {
@@ -103,7 +103,7 @@ it('types each route from the file that declares it, and the ones a task adds fr
       /** The operations of \`api.operationTasks\`. */
       "operationTasks": OperationTasksClient;
     }
-    export const createClient=(options:ClientOptions)=>clientOf<Api>(contract,options);
+    export const createClient=(options:ClientOptions)=>createApiClient<Api>(contract,options);
     /** What an operation takes, by its name: \`Input<"createNote">\`. */
     export type Input<N extends keyof Routes>=Routes[N]['input'];
     /** What an operation answers: \`Output<"listNotes">["data"][number]\` is one note of the list. */

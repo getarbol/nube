@@ -346,7 +346,7 @@ const clientModule = (contract: string, routes: readonly CalledRoute[]): string 
   });
   const groups = Object.entries(Object.groupBy(routes, ({ path: [group = ''] }) => group));
   const source = [
-    "import { clientOf, type AddedRoutes, type ClientOptions, type ClientRoute } from '@arbol-ai/nube/client';",
+    "import { createApiClient, type AddedRoutes, type ClientOptions, type ClientRoute } from '@arbol-ai/nube/client';",
     ...imports,
     `const contract=${contract} as const;`,
     "type Groups=(typeof contract)['groups'];",
@@ -367,7 +367,7 @@ const clientModule = (contract: string, routes: readonly CalledRoute[]): string 
       `  ${quote(group)}: ${groupType(group)};`,
     ]),
     '}',
-    'export const createClient=(options:ClientOptions)=>clientOf<Api>(contract,options);',
+    'export const createClient=(options:ClientOptions)=>createApiClient<Api>(contract,options);',
     '/** What an operation takes, by its name: `Input<"createNote">`. */',
     "export type Input<N extends keyof Routes>=Routes[N]['input'];",
     '/** What an operation answers: `Output<"listNotes">["data"][number]` is one note of the list. */',

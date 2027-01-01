@@ -77,7 +77,7 @@ const ICON_TYPES: Readonly<Record<string, string>> = {
 };
 
 /** The service's icon as MCP and the Server Card name one: its absolute URL and, when known, its type. */
-export const iconOf = (service: Pick<DiscoveredService, 'icon' | 'origin'>) => {
+export const describeIcon = (service: Pick<DiscoveredService, 'icon' | 'origin'>) => {
   if (!service.icon) {
     return undefined;
   }
@@ -133,7 +133,7 @@ const clip = (text: string, max: number): string => {
  * reversed and the service (`com.example.notes/notes`). It lists no tools and carries nothing private.
  */
 const serverCard = (service: DiscoveredService, mcpPath: string) => {
-  const icon = iconOf(service);
+  const icon = describeIcon(service);
   const host = new URL(service.origin).hostname.split('.').toReversed().join('.');
   const card = {
     $schema: SERVER_CARD_SCHEMA,

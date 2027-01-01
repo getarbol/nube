@@ -150,7 +150,7 @@ pools the upstream connections across requests. A queue consumer or cron can cre
 
 Each query has [a span in the trace](observability.md#queries), with its time and how many rows came, and never its values.
 
-## List with `listRange` and `listOf`
+## List with `listRange` and `listPage`
 
 ```ts
 // lib/notes/schemas.ts
@@ -192,7 +192,7 @@ export type ListNotes = Static<typeof ListNotes>;
 
 ```ts
 // lib/notes/notes.ts
-import { listOf, listRange } from '@arbol-ai/nube';
+import { listPage, listRange } from '@arbol-ai/nube';
 import type { Context, List } from '@arbol-ai/nube';
 
 import { notes } from '#database/schema';
@@ -220,7 +220,7 @@ export const listNotes = async ({ auth, db }: Context, query: ListNotes): Promis
     orderBy: { id: range.order },
     limit: range.limit,
   });
-  return listOf(rows.map(presentNote), query);
+  return listPage(rows.map(presentNote), query);
 };
 ```
 
@@ -255,7 +255,7 @@ what you meant to keep, and a field left by an older version would fail the answ
 
 A filter by time or by amount is a [range](schemas-and-validation.md#ranges): `createdAt: t.Optional(Bounds(Moment))`.
 
-## Search with `searchRange` and `searchOf`
+## Search with `searchRange` and `searchPage`
 
 A list takes a few filters. When a page combines conditions, give it a search beside the list, `GET /v1/notes/search`:
 
@@ -298,7 +298,7 @@ import {
   Expand,
   instantBounds,
   Moment,
-  searchOf,
+  searchPage,
   SearchQuery,
   searchRange,
   SearchText,
@@ -362,7 +362,7 @@ export const searchNotes = async ({ auth, db }: Context, input: SearchNotes): Pr
     .orderBy(desc(notes.id))
     .limit(limit);
   const totalCount = input.expand.includes('totalCount') ? await db.$count(notes, found) : undefined;
-  return searchOf(rows.map(presentNote), input, { totalCount });
+  return searchPage(rows.map(presentNote), input, { totalCount });
 };
 ```
 
@@ -386,7 +386,7 @@ export default defineHandler({
 });
 ```
 
-- **Another order** takes a field of its own named `sort`, and says where each row is in it: `searchOf(rows, input, { position: (row) => … })`.
+- **Another order** takes a field of its own named `sort`, and says where each row is in it: `searchPage(rows, input, { position: (row) => … })`.
   Write what the order compares and then the id, which settles a tie. `searchRange(input).after` gives that text back. It comes from the
   caller, who may have changed it: read it as input, keep the tenant outside of it, and answer `errors.INVALID_INPUT` when it makes no sense. It
   must hold no personal data, since the caller can read it.

@@ -275,7 +275,7 @@ describe('createOpenApi', () => {
 
   it('offers each credential the service admits, for a gateway or a generator with no rule of ours', () => {
     const apiKey = () => Promise.resolve(null);
-    const documentOf = (tokens: object) =>
+    const createDocument = (tokens: object) =>
       createOpenApi(application(tokens)) as unknown as {
         paths: Record<string, Record<string, { operationId: string; security: Record<string, string[]>[] }>>;
         components: {
@@ -283,14 +283,14 @@ describe('createOpenApi', () => {
         };
       };
     const issuer = 'https://issuer.example.test';
-    const names = (tokens: object) => Object.keys(documentOf(tokens).components.securitySchemes);
+    const names = (tokens: object) => Object.keys(createDocument(tokens).components.securitySchemes);
     expect([names({ issuer, apiKey }), names({ issuer }), names({ apiKey }), names({})]).toEqual([
       ['oauth2', 'apiKey'],
       ['oauth2'],
       ['apiKey'],
       ['bearer'],
     ]);
-    const { paths, components } = documentOf({ issuer, apiKey, tokenUrl: `${issuer}/oauth2/token` });
+    const { paths, components } = createDocument({ issuer, apiKey, tokenUrl: `${issuer}/oauth2/token` });
     const flow = components.securitySchemes.oauth2?.flows?.authorizationCode;
     expect(flow).toMatchObject({
       authorizationUrl: `${issuer}/authorize`,
@@ -306,13 +306,14 @@ describe('createOpenApi', () => {
       { oauth2: ['notes:notes:read'] },
       { apiKey: ['notes:notes:read'] },
     ]);
-    const securityOf = (name: string) => operations.find(({ operationId }) => operationId === name)?.security;
+    const findSecurity = (name: string) =>
+      operations.find(({ operationId }) => operationId === name)?.security;
     // A key is of a service: one for people alone does not offer it, unless the application admits nothing else.
-    expect(securityOf('downloadFile')).toEqual([{ oauth2: ['notes:files:read'] }]);
+    expect(findSecurity('downloadFile')).toEqual([{ oauth2: ['notes:files:read'] }]);
     // One that states its credentials offers those alone.
-    expect(securityOf('deleteNote')).toEqual([{ oauth2: ['notes:notes:write'] }]);
-    expect(securityOf('uploadFile')).toEqual([{ apiKey: ['notes:files:write'] }]);
-    const { paths: keyed } = documentOf({ apiKey });
+    expect(findSecurity('deleteNote')).toEqual([{ oauth2: ['notes:notes:write'] }]);
+    expect(findSecurity('uploadFile')).toEqual([{ apiKey: ['notes:files:write'] }]);
+    const { paths: keyed } = createDocument({ apiKey });
     expect(keyed['/v1/files/{fileId}']?.get?.security).toEqual([{ apiKey: ['notes:files:read'] }]);
     expect(JSON.stringify(operations)).not.toContain('"x-forge');
   });

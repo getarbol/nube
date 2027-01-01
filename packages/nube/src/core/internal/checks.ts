@@ -19,7 +19,7 @@ export type Mistake<Sentence extends string> = { readonly [S in Sentence]: never
  * Refuses a field that `T` does not know in an object a declaration infers, which would otherwise take any,
  * and lists those it knows: one by one, since of `keyof T` the compiler says just that.
  */
-export type OnlyFieldsOf<T, Stated> = Stated extends object
+export type OnlyKnownFields<T, Stated> = Stated extends object
   ? Readonly<
       Record<
         Exclude<keyof Stated, keyof T>,
@@ -90,7 +90,7 @@ export const isPlain = (held: object): boolean => {
 };
 
 /** What an untrusted value lists, and nothing when it is no list. */
-export const elementsOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
+export const readList = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
 
 /**
  * Whether a value is an HTTPS origin and nothing more: no path, not even a slash, no query and no

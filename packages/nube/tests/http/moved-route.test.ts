@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { defineErrors, defineHandler, nube, principalOf, t } from '../../src';
+import { defineErrors, defineHandler, nube, readPrincipal, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { createOpenApi } from '../../src/core/documents/openapi';
 import { createTestHandler } from '../../src/testing';
@@ -121,7 +121,7 @@ const calledAtBoth = async (scope: string) => {
       audience: `${ORIGIN}/mcp`,
       principal: (claims, { operation }) => {
         saw('principal', operation);
-        return principalOf(claims);
+        return readPrincipal(claims);
       },
     },
     errors: defineErrors({}),

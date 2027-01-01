@@ -29,8 +29,7 @@ Name a helper by what it returns or decides, so a reader never opens it to find 
 | Makes a value out of others       | `createVisit(patient)`                | `visitOf`, `visitFrom`, `newOne`       |
 
 Do not end a helper in `Of`: `idOf` and `textOf` say neither what they do nor what they answer. Look first for whether it is
-needed, as a field, a template or the library's own call may say it: `campaign.agent`, and not `idOf(campaign.agent)`. The names
-that Nube already publishes so, such as `listOf`, stay.
+needed, as a field, a template or the library's own call may say it: `campaign.agent`, and not `idOf(campaign.agent)`.
 
 `bun lint` refuses a declared name made only of such words (`nube/no-generic-name`).
 Never use a verb that fits every function: `get`, `set`, `read`, `load`, `fetch`, `check`, `handle`,
@@ -76,7 +75,7 @@ export const presentNote = (row: NoteRow): Note => {
 
 Not `readNote`, `updateNoteData` or `processNote`: a reader knows from `archiveNote` that it
 writes, from `NOTE_NOT_FOUND` that a note may be missing, and from `presentNote` that it only projects.
-`listNotes` with `listRange` and `listOf` is in [API conventions](conventions.md#lists).
+`listNotes` with `listRange` and `listPage` is in [API conventions](conventions.md#lists).
 
 ## Keep it short and functional
 

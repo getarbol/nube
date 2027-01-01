@@ -5,12 +5,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
-import { elementsOf, isRecord } from '../core/internal/checks';
+import { isRecord, readList } from '../core/internal/checks';
 
 /** A layer's JSON over the one below it: objects merged field by field, lists joined without repeats. */
 const mergeJson = (base: unknown, layer: unknown): unknown => {
   if (Array.isArray(base) && Array.isArray(layer)) {
-    return [...new Set([...elementsOf(base), ...elementsOf(layer)])];
+    return [...new Set([...readList(base), ...readList(layer)])];
   }
   if (isRecord(base) && isRecord(layer)) {
     const merged: Record<string, unknown> = { ...base };

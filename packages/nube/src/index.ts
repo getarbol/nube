@@ -54,7 +54,7 @@ export { Type, Type as t } from 'typebox';
 export { Value } from './core/schemas/typebox';
 export type { TSchema } from 'typebox';
 export type { StaticDecode as Static, StaticEncode } from './core/schemas/json-schema';
-export type { SchemaOf, SchemaOrFields } from './core/schemas/contract';
+export type { ContractSchema, SchemaOrFields } from './core/schemas/contract';
 export type { SchemaKeywords } from './core/schemas/json-schema';
 export { EmptyInput, OrganizationId, Uuid } from './schemas';
 export { defineId } from './core/schemas/ids';
@@ -84,7 +84,7 @@ export {
   MessageRole,
   TextPart,
 } from './core/schemas/messages';
-export { List, ListQuery, ListLimit, listOf, listRange, sliceList } from './core/schemas/pagination';
+export { List, ListQuery, ListLimit, listPage, listRange, sliceList } from './core/schemas/pagination';
 export type {
   ListIdSchema,
   ListLimitOptions,
@@ -107,7 +107,7 @@ export {
 export { Day, Moment, readDay, readTimestamp, Timestamp } from './core/schemas/dates';
 export { Bounds, instantBounds, isInBounds } from './core/schemas/bounds';
 export { Expand, Expandable } from './core/schemas/expand';
-export { searchOf, SearchQuery, searchRange, SearchResult } from './core/schemas/search';
+export { searchPage, SearchQuery, searchRange, SearchResult } from './core/schemas/search';
 export { SearchText } from './core/schemas/search-query';
 export type {
   SearchPageOptions,
@@ -167,7 +167,7 @@ export type {
 export { defineScopes, matchesScopes, resolveScopeGroups } from './core/identity/scopes';
 export { defineRoles } from './core/identity/roles';
 export type { Roles } from './core/identity/roles';
-export { principalOf, verifyAccessToken } from './core/identity/access-tokens';
+export { readPrincipal, verifyAccessToken } from './core/identity/access-tokens';
 export type { AccessTokenPolicy } from './core/identity/access-tokens';
 export type { Auth, Authorized, Permission, Permissions, ScopeName } from './core/identity/auth';
 export type { ScopeEntry, ScopeKey, ScopeMatch, Scopes } from './core/identity/scopes';

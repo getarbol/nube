@@ -126,7 +126,7 @@ const parsed = (text: unknown): unknown => {
 };
 
 /** The connection a WorkOS resource stands for, or none when it is not one of this provider and organization. */
-const connectionOf = (
+const readConnection = (
   { id, external_id: externalId, updated_at: updatedAt, ...resource }: Readonly<Record<string, unknown>>,
   provider: string,
   organizationId: string,
@@ -177,7 +177,7 @@ export const workosConnections = <E = RegisteredEnv>({
       const resources = await everyRecord(ask, '/authorization/resources', {
         filters: { organization_id: organizationId, resource_type_slug: RESOURCE_TYPE },
       });
-      const connections = resources.flatMap((resource) => connectionOf(resource, provider, organizationId));
+      const connections = resources.flatMap((resource) => readConnection(resource, provider, organizationId));
       if (connections.length > 0 && !fresh) {
         await kept
           ?.put(name, JSON.stringify(connections), { expirationTtl: CACHE_SECONDS })

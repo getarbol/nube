@@ -23,7 +23,7 @@ const KINDS = {
 } as const;
 
 /** Who may call beside what the scopes say, in words, and nothing for a contract that admits everybody. */
-const callersOf = (operation: OperationShape): string => {
+const describeCallers = (operation: OperationShape): string => {
   const { actorKinds, credentials } = operation;
   // Both kinds are everybody.
   const kind = actorKinds?.length === 1 ? actorKinds[0] : undefined;
@@ -45,15 +45,15 @@ const callersOf = (operation: OperationShape): string => {
  * What a caller needs to run an operation: its scopes, the features its organization has enabled, and who it
  * has to be.
  */
-const requirementsOf = (operation: OperationShape) => {
+const describeRequirements = (operation: OperationShape) => {
   const scopes = operationScopes(operation).join(operation.scopeMatch === 'all' ? ' and ' : ' or ');
   const features = operation.requires?.join(' and ') ?? '';
-  return { grants: scopes || 'Authenticated caller', features, callers: callersOf(operation) };
+  return { grants: scopes || 'Authenticated caller', features, callers: describeCallers(operation) };
 };
 
 /** The page of one operation: its route, what it requires, its schemas and the errors it may answer. */
 const operationPage = (operation: OperationShape, route: string, errorCodes: readonly string[]): string => {
-  const { grants, features, callers } = requirementsOf(operation);
+  const { grants, features, callers } = describeRequirements(operation);
   const { access } = operation;
   const callerLines = [
     'Caller required',
@@ -122,7 +122,7 @@ export const operationDocs = <E, C, O extends Record<string, OperationShape>>(
       continue;
     }
     const path = `/operations/${name}.md`;
-    const { grants, features, callers } = requirementsOf(operation);
+    const { grants, features, callers } = describeRequirements(operation);
     permissions.push(
       `| ${name} | ${grants}${features && `; features ${features}`}${callers && `; only ${callers}`} |`,
     );

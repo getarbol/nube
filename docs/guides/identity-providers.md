@@ -132,7 +132,7 @@ A credential that is not a JWT, such as an API key, never reaches this verificat
 
 ## Put the caller in the claims
 
-The default mapping, `principalOf`, reads the caller from these claims:
+The default mapping, `readPrincipal`, reads the caller from these claims:
 
 | Claim                            | Read as                                                                          |
 | -------------------------------- | -------------------------------------------------------------------------------- |
@@ -169,12 +169,12 @@ token.
 
 ```ts
 // auth.ts
-import { defineAuth, principalOf } from '@arbol-ai/nube';
+import { defineAuth, readPrincipal } from '@arbol-ai/nube';
 
 export default defineAuth({
   // This provider names the organization in a claim of its own and lists scopes in `roles`.
   principal(claims) {
-    const caller = principalOf(claims);
+    const caller = readPrincipal(claims);
     const organization = claims['https://notebook.example.com/organization'];
     if (!caller || typeof organization !== 'string') {
       return null;

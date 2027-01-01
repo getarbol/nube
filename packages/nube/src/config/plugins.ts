@@ -16,7 +16,7 @@ import { PROJECT_DIRECTORIES } from '../tooling/prepare/files';
 import { hasCloudflareProject, withPreparedWorker } from './cloudflare-project';
 import type { PreparedCloudflare } from './cloudflare-project';
 import { environmentName, PREVIEWS } from './environments';
-import { deploymentOf, developmentToken, servesWebApp } from './options';
+import { developmentToken, selectDeployment, servesWebApp } from './options';
 import type { NubeOptions, Phase } from './options';
 import { buildAsPreview, buildsPreview, checkPreviewMode } from './options-file';
 import { openProject } from './project';
@@ -76,7 +76,7 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: PreparedCloudf
       shape = workerShape(prepared);
       deploy({
         root: realpathSync(root),
-        config: deploymentOf(root, options, prepared, { phase, environment }),
+        config: selectDeployment(root, options, prepared, { phase, environment }),
         native,
       });
       // The browser and the Worker are built with this configuration. Vite would resolve it again for each, and prepare the

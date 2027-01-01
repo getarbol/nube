@@ -18,7 +18,7 @@ import {
   ListQuery,
   Moment,
   nube,
-  searchOf,
+  searchPage,
   SearchQuery,
   searchRange,
   SearchResult,
@@ -29,7 +29,7 @@ import {
 } from '../../src';
 import type { Static } from '../../src';
 import { bindRoute } from '../../src/bind';
-import { clientOf } from '../../src/client';
+import { createApiClient } from '../../src/client';
 import { createOpenApi } from '../../src/core/documents/openapi';
 import { mcp } from '../../src/mcp';
 import { createTestHandler } from '../../src/testing';
@@ -53,7 +53,7 @@ const notes = ['2026-01-01T12:00:00Z', '2026-01-02T04:00:00Z', '2026-01-02T12:00
   createdAt: Temporal.Instant.from(createdAt),
 }));
 const [oldest, middle, newest] = notes.map(({ id }) => id);
-const noteOf = (stored: (typeof notes)[number], whole: boolean): Note => ({
+const toNote = (stored: (typeof notes)[number], whole: boolean): Note => ({
   ...stored,
   author: whole ? ana : ana.id,
 });
@@ -68,7 +68,7 @@ const routes = {
     input: { noteId: NoteId.schema, expand: Expand({ author: AUTHORS_READ }) },
     output: Note,
     handler: ({ input }) =>
-      noteOf(
+      toNote(
         notes.find(({ id }) => id === input.noteId) ?? (notes[0] as (typeof notes)[number]),
         input.expand.includes('author'),
       ),
@@ -89,7 +89,7 @@ const routes = {
       const found = notes.filter(({ createdAt }) => isInBounds(createdAt, range));
       const whole = input.expand.includes('data.author');
       return sliceList(
-        found.map((note) => noteOf(note, whole)),
+        found.map((note) => toNote(note, whole)),
         input,
       );
     },
@@ -108,9 +108,9 @@ const routes = {
     handler: ({ input }) => {
       const { after, limit } = searchRange(input);
       const start = after === undefined ? 0 : notes.findIndex(({ id }) => id === after) + 1;
-      const rows = notes.slice(start, start + limit).map((note) => noteOf(note, false));
+      const rows = notes.slice(start, start + limit).map((note) => toNote(note, false));
       const totalCount = input.expand.includes('totalCount') ? notes.length : undefined;
-      return searchOf(rows, input, { totalCount });
+      return searchPage(rows, input, { totalCount });
     },
   }),
 };
@@ -150,14 +150,14 @@ const callerWith = (scope: string) => {
 };
 const reader = callerWith('notebook:notes:read');
 const librarian = callerWith(`notebook:notes:read ${AUTHORS_READ}`);
-const answerOf = async (response: Promise<Response>) =>
+const readAnswer = async (response: Promise<Response>) =>
   (await (await response).json()) as Record<string, unknown>;
 
 describe('expand', () => {
   it('answers the id, or the whole resource to who may read it', async () => {
-    expect(await answerOf(reader(`/notes/${oldest}`))).toMatchObject({ author: ana.id });
-    expect(await answerOf(librarian(`/notes/${oldest}?expand[]=author`))).toMatchObject({ author: ana });
-    expect(await answerOf(librarian('/notes?expand=data.author&limit=1'))).toMatchObject({
+    expect(await readAnswer(reader(`/notes/${oldest}`))).toMatchObject({ author: ana.id });
+    expect(await readAnswer(librarian(`/notes/${oldest}?expand[]=author`))).toMatchObject({ author: ana });
+    expect(await readAnswer(librarian('/notes?expand=data.author&limit=1'))).toMatchObject({
       data: [{ id: newest, author: ana }],
     });
   });
@@ -174,7 +174,7 @@ describe('expand', () => {
   });
 
   it('refuses a path the route does not take', async () => {
-    expect(await answerOf(librarian(`/notes/${oldest}?expand[]=comments`))).toMatchObject({
+    expect(await readAnswer(librarian(`/notes/${oldest}?expand[]=comments`))).toMatchObject({
       code: 'INVALID_INPUT',
       errors: [{ pointer: '/expand/0', detail: 'must be "author"' }],
     });
@@ -202,7 +202,7 @@ describe('expand', () => {
       description: 'Read a note.',
       permissions: ['notebook:notes:read'],
       ...contract,
-      handler: () => noteOf(notes[0] as (typeof notes)[number], false),
+      handler: () => toNote(notes[0] as (typeof notes)[number], false),
     } as never);
     const mounted = base.mount(
       bindRoute(base, route, { method: 'POST', path: '/v1/note', name: 'readNote' }),
@@ -242,7 +242,7 @@ describe('expand', () => {
     });
     const url = `https://notebook.example.test/api/v1/kept/${oldest}?expand[]=author`;
     const request = new Request(url, { headers: { authorization: 'Bearer token' } });
-    expect(await answerOf(dispatch(request, {}))).toEqual({ id: oldest, author: gone });
+    expect(await readAnswer(dispatch(request, {}))).toEqual({ id: oldest, author: gone });
     const { components } = createOpenApi(built) as { components: { schemas: object } };
     expect(components.schemas).toMatchObject({ Author: {}, DeletedAuthor: {} });
   });
@@ -254,18 +254,18 @@ describe('expand', () => {
 });
 
 describe('a range in the query', () => {
-  const idsOf = async (query: string) =>
-    ((await answerOf(reader(`/notes?${query}`))).data as { id: string }[]).map(({ id }) => id);
+  const listIds = async (query: string) =>
+    ((await readAnswer(reader(`/notes?${query}`))).data as { id: string }[]).map(({ id }) => id);
 
   it('takes whole days of a time zone, and instants', async () => {
     // 04:00 of the 2nd in UTC is still the 1st in Bogotá.
-    expect(await idsOf('createdAt[lte]=2026-01-01')).toEqual<unknown>([middle, oldest]);
-    expect(await idsOf('createdAt[gt]=2026-01-01')).toEqual<unknown>([newest]);
-    expect(await idsOf('createdAt[gte]=2026-01-02T04:00:00Z')).toEqual<unknown>([newest, middle]);
+    expect(await listIds('createdAt[lte]=2026-01-01')).toEqual<unknown>([middle, oldest]);
+    expect(await listIds('createdAt[gt]=2026-01-01')).toEqual<unknown>([newest]);
+    expect(await listIds('createdAt[gte]=2026-01-02T04:00:00Z')).toEqual<unknown>([newest, middle]);
   });
 
   it('says where it is wrong', async () => {
-    const wrong = async (query: string) => (await answerOf(reader(`/notes?${query}`))).errors;
+    const wrong = async (query: string) => (await readAnswer(reader(`/notes?${query}`))).errors;
     expect(await wrong('createdAt[gte]=soon')).toMatchObject([{ pointer: '/createdAt/gte' }]);
     expect(await wrong('createdAt[gte]=2026-01-01&createdAt[gt]=2026-01-01')).toMatchObject([
       { pointer: '/createdAt', detail: 'must take gt or gte, and lt or lte, not both' },
@@ -277,10 +277,10 @@ describe('a range in the query', () => {
 
 describe('the url of a page', () => {
   it('is the path that answered, without its query', async () => {
-    const page = await answerOf(reader('/notes?limit=1'));
+    const page = await readAnswer(reader('/notes?limit=1'));
     expect(page).toMatchObject({ object: 'list', url: '/api/v1/notes', hasMore: true });
     expect(Object.keys(page)).toEqual(['object', 'url', 'data', 'hasMore']);
-    expect(await answerOf(reader('/notes/search'))).toMatchObject({
+    expect(await readAnswer(reader('/notes/search'))).toMatchObject({
       object: 'search_result',
       url: '/api/v1/notes/search',
     });
@@ -298,14 +298,14 @@ describe('the url of a page', () => {
 });
 
 it('says in OpenAPI how to write each parameter, and the scopes of what is expanded', async () => {
-  const document = await answerOf(reader('/api/openapi.json'));
-  const parametersOf = (path: string) =>
+  const document = await readAnswer(reader('/api/openapi.json'));
+  const listParameters = (path: string) =>
     Object.fromEntries(
       (document as unknown as { paths: Record<string, { get: { parameters: { name: string }[] } }> }).paths[
         path
       ]?.get.parameters.map(({ name, ...parameter }) => [name, parameter]) ?? [],
     );
-  expect(parametersOf('/v1/notes')).toMatchObject({
+  expect(listParameters('/v1/notes')).toMatchObject({
     createdAt: {
       style: 'deepObject',
       explode: true,
@@ -368,7 +368,7 @@ describe('the web client', () => {
       errors: [],
       effect: 'read',
     });
-    const api = clientOf<Record<string, Record<string, never>>>(
+    const api = createApiClient<Record<string, Record<string, never>>>(
       {
         base: '/api',
         problems: {},

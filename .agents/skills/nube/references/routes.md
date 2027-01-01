@@ -55,8 +55,8 @@ of `drizzle-orm/typebox` and build `Note` with `t.Object({ id: NoteId.schema, ob
 Declare a timestamp as `Timestamp` and a day as `Day`: text in JSON, `Temporal` in code. Answer a column with `row.createdAt.toTemporalInstant()`.
 Derive input with `t.Pick`, `t.Omit` and `t.Partial`. Never spread a database row into a response, and read a JSON column with
 `readSchema`, which drops the fields its schema does not name: one left there by an older version fails the answer.
-For lists use `ListQuery`, `List` and `listRange` with `listOf` (or `sliceList` in memory), and for a search `SearchQuery`, `SearchResult`
-and `searchRange` with `searchOf`; the [API conventions](conventions.md#lists) show the route and the query.
+For lists use `ListQuery`, `List` and `listRange` with `listPage` (or `sliceList` in memory), and for a search `SearchQuery`, `SearchResult`
+and `searchRange` with `searchPage`; the [API conventions](conventions.md#lists) show the route and the query.
 
 ## Choose the narrowest place to load data
 

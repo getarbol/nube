@@ -18,7 +18,7 @@ const acme = createFetch({
   headers: () => Promise.resolve({ 'x-api-key': 'key', accept: 'application/json' }),
 });
 /** What a call threw. */
-const failureOf = async (call: Promise<unknown>): Promise<UpstreamError> => {
+const catchFailure = async (call: Promise<unknown>): Promise<UpstreamError> => {
   try {
     await call;
   } catch (error) {
@@ -97,7 +97,7 @@ describe('createFetch', () => {
       { status: 429, headers: { 'retry-after': '7' } },
     );
     send.mockResolvedValueOnce(refusal);
-    expect(await failureOf(acme('/claims', { answer: Claims }))).toMatchObject({
+    expect(await catchFailure(acme('/claims', { answer: Claims }))).toMatchObject({
       code: 'UPSTREAM_UNAVAILABLE',
       fault: 'refused',
       refusal: { detail: { code: 'quota' } },
@@ -105,17 +105,17 @@ describe('createFetch', () => {
       status: 429,
     });
     send.mockResolvedValueOnce(new Response('<html>', { status: 404 }));
-    expect(await failureOf(acme('/claims'))).toMatchObject({
+    expect(await catchFailure(acme('/claims'))).toMatchObject({
       fault: 'refused',
       refusal: undefined,
       status: 404,
     });
     send.mockResolvedValueOnce(Response.json({ claims: [] }));
-    expect(await failureOf(acme('/claims', { answer: Claims, maxBytes: 4 }))).toMatchObject({
+    expect(await catchFailure(acme('/claims', { answer: Claims, maxBytes: 4 }))).toMatchObject({
       fault: 'unreadable',
     });
     send.mockRejectedValueOnce(new TypeError('connection lost'));
-    expect(await failureOf(acme('/claims'))).toMatchObject({ fault: 'unreachable', status: undefined });
+    expect(await catchFailure(acme('/claims'))).toMatchObject({ fault: 'unreachable', status: undefined });
   });
 
   it('logs what an answer has that its call does not declare, for whoever wrote the schema', async () => {
@@ -129,7 +129,7 @@ describe('createFetch', () => {
         ],
       }),
     );
-    expect(await failureOf(acme('/claims', { answer: Claims }))).toMatchObject({
+    expect(await catchFailure(acme('/claims', { answer: Claims }))).toMatchObject({
       code: 'UPSTREAM_UNAVAILABLE',
       fault: 'unreadable',
       status: 200,
@@ -149,7 +149,7 @@ describe('createFetch', () => {
       throw signal?.reason;
     };
     send.mockImplementation(untilAborted);
-    expect(await failureOf(acme('/claims', { timeoutMs: 5 }))).toMatchObject({
+    expect(await catchFailure(acme('/claims', { timeoutMs: 5 }))).toMatchObject({
       code: 'UPSTREAM_TIMEOUT',
       fault: 'timeout',
     });
@@ -162,16 +162,19 @@ describe('createFetch', () => {
   it('says when a write may have been done although nobody said so', async () => {
     const write = { method: 'POST', json: {} } as const;
     send.mockRejectedValueOnce(new TypeError('connection lost'));
-    expect(await failureOf(acme('/claims', write))).toMatchObject({
+    expect(await catchFailure(acme('/claims', write))).toMatchObject({
       code: 'OUTCOME_UNKNOWN',
       isOutcomeUnknown: true,
     });
     send.mockResolvedValueOnce(new Response(null, { status: 502 }));
-    expect(await failureOf(acme('/claims', write))).toMatchObject({ isOutcomeUnknown: true, status: 502 });
+    expect(await catchFailure(acme('/claims', write))).toMatchObject({ isOutcomeUnknown: true, status: 502 });
     send.mockResolvedValueOnce(new Response(null, { status: 422 }));
-    expect(await failureOf(acme('/claims', write))).toMatchObject({ isOutcomeUnknown: false, status: 422 });
+    expect(await catchFailure(acme('/claims', write))).toMatchObject({
+      isOutcomeUnknown: false,
+      status: 422,
+    });
     send.mockResolvedValueOnce(new Response(null, { status: 502 }));
-    expect(await failureOf(acme('/claims/1', { method: 'DELETE' }))).toMatchObject({
+    expect(await catchFailure(acme('/claims/1', { method: 'DELETE' }))).toMatchObject({
       isOutcomeUnknown: false,
     });
   });

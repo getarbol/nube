@@ -183,7 +183,7 @@ describe('a machine whose plan names no organization', () => {
     undefined,
     { basePath: '/api', others: [] },
   );
-  const organizationOf = async (claims: Claims) => {
+  const readOrganization = async (claims: Claims) => {
     const headers = { authorization: `Bearer ${issuer.sign({ ...machine, org_id: undefined, ...claims })}` };
     const request = new Request(`${API}/v1/notes`, { headers });
     const outcome = await authorize(
@@ -195,10 +195,10 @@ describe('a machine whose plan names no organization', () => {
   };
 
   it('acts in the one an Action of the tenant signed, or in none', async () => {
-    expect(await organizationOf({ [SIGNED]: 'org_ACME' })).toBe('org_ACME');
-    expect(await organizationOf({ [SIGNED]: 'org_OTHER', org_id: 'org_ACME' })).toBe('org_ACME');
-    expect(await organizationOf({ [SIGNED]: 'acme' })).toBe('org_id');
-    expect(await organizationOf({})).toBe('org_id');
+    expect(await readOrganization({ [SIGNED]: 'org_ACME' })).toBe('org_ACME');
+    expect(await readOrganization({ [SIGNED]: 'org_OTHER', org_id: 'org_ACME' })).toBe('org_ACME');
+    expect(await readOrganization({ [SIGNED]: 'acme' })).toBe('org_id');
+    expect(await readOrganization({})).toBe('org_id');
   });
 });
 

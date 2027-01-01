@@ -10,7 +10,7 @@ import { Settings } from 'typebox/system';
 import { HasCodec, Value } from 'typebox/value';
 
 import { isRecord } from '../internal/checks';
-import { mapOf, schemasIn } from './bundle';
+import { readMap, schemasIn } from './bundle';
 import { declaresDefault, preparedSchema } from './prepared';
 import { applyWriters, stops } from './writer';
 import type { GuideIssue } from './writer';
@@ -53,7 +53,7 @@ const toFill = (schema: unknown): unknown => {
     return known;
   }
   const { additionalProperties: others, patternProperties: _patterns, ...rules } = schema;
-  const map = mapOf(schema);
+  const map = readMap(schema);
   if (map && others === false) {
     const [pattern, held] = map;
     // A union is filled in as the first of its choices that takes the value, so this one still refuses the keys the map does.

@@ -353,7 +353,7 @@ it.each([
 - **`permissions`** are the scopes that all five have. With `[]`, each is a caller who may do nothing.
 - **`workos.env`** holds the five names of `nube.config.ts` above. When your `auth.ts` reads others, the test says which is which:
   `{ ...workos.env, AUTH_API_KEY: workos.env.WORKOS_API_KEY }`.
-- **Somebody else** is `workos.sessionOf('user_EVA', { organizationId: 'org_OTHER' })`, a session of another customer, who must not read the
+- **Somebody else** is `workos.createSession('user_EVA', { organizationId: 'org_OTHER' })`, a session of another customer, who must not read the
   first one's notes. `role` gives them a role of `roles` in the whole organization.
 - **Who may open one project** is in [Check it](access.md#check-it), with the same stand-in, and the accounts an organization connected are
   in [Test it](provider-integrations.md#test).

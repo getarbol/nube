@@ -43,7 +43,7 @@ interface TracedSpan {
 /** Records spans as Workers does: each inside the one whose work entered it. */
 const recordSpans = () => {
   const active = new AsyncLocalStorage<TracedSpan>();
-  const nativeOf = (span: TracedSpan): RecordedSpan => ({
+  const toNativeSpan = (span: TracedSpan): RecordedSpan => ({
     setAttributes: (attributes) => Object.assign(span.attributes, attributes),
     updateName: (name) => {
       span.name = name;
@@ -55,12 +55,12 @@ const recordSpans = () => {
   });
   tracing.getActiveSpan = () => {
     const span = active.getStore();
-    return span && nativeOf(span);
+    return span && toNativeSpan(span);
   };
   tracing.enterSpan = (name, work) => {
     const span: TracedSpan = { name, attributes: {}, spans: [] };
     active.getStore()?.spans.push(span);
-    return active.run(span, () => work(nativeOf(span)));
+    return active.run(span, () => work(toNativeSpan(span)));
   };
   /** The span of an invocation, which the platform opens with the request's method for a name. */
   const invocation = async (request: Request, work: () => Promise<Response>) => {
@@ -100,7 +100,7 @@ const notes = () =>
   ).build();
 
 /** The service's handler, below `/api` beside a webhook and a page of its own. */
-const handlerOf = (options: TestHandlerOptions<Record<string, string>> = {}) =>
+const createHandler = (options: TestHandlerOptions<Record<string, string>> = {}) =>
   createTestHandler(notes(), {
     basePath: '/api',
     transports: [mcp()],
@@ -157,7 +157,7 @@ describe("an invocation's span", () => {
   const traced = async (request: Request, options?: TestHandlerOptions<Record<string, string>>) => {
     const { invocation } = recordSpans();
     observeThrough(workersRuntime(false));
-    const handler = handlerOf(options);
+    const handler = createHandler(options);
     const invoked = await invocation(request, () => handler(request, {}));
     return invoked;
   };
@@ -302,7 +302,7 @@ describe("an invocation's span", () => {
       throw new Error('tracing unavailable');
     };
     observeThrough(workersRuntime(false));
-    const response = await handlerOf()(requestTo(`/api/v1/notes/${NOTE}`), {});
+    const response = await createHandler()(requestTo(`/api/v1/notes/${NOTE}`), {});
     expect(response.status).toBe(200);
     expect(nativeTraceId()).toBeNull();
   });
@@ -321,7 +321,7 @@ describe('annotate', () => {
   /** The service's handler, with every annotation it makes kept in order. */
   const annotated = () => {
     const calls: AnnotatedCall[] = [];
-    const handler = handlerOf({ annotate: (call) => calls.push(call) });
+    const handler = createHandler({ annotate: (call) => calls.push(call) });
     return { calls, get: (noteId: string) => handler(requestTo(`/api/v1/notes/${noteId}`), {}) };
   };
 

@@ -240,9 +240,10 @@ const roles = async ([directory = '.']: readonly string[], flags: Flags): Promis
       'Set WORKOS_API_KEY, in the environment or in .dev.vars, to an API key of the WorkOS environment.',
     );
   }
-  const { changesText, compareWorkos, environmentOf, isCurrent, pushWorkos } = await import('./workos-roles');
+  const { changesText, compareWorkos, connectEnvironment, isCurrent, pushWorkos } =
+    await import('./workos-roles');
   const environment = `the WorkOS environment of the key ${KEY_KIND.exec(key)?.[0] ?? ''}…`;
-  const ask = environmentOf(key);
+  const ask = connectEnvironment(key);
   const details = await compareWorkos(ask, declared);
   const listed = changesText(details);
   const said = listed ? `${listed}\n` : '';
