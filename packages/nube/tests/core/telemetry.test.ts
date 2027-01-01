@@ -12,6 +12,7 @@ import { ProjectError } from '../../src/core/internal/checks';
 import { logAdmission, observeThrough } from '../../src/core/observability/telemetry';
 import type { NativeRuntime } from '../../src/core/observability/telemetry';
 import { refuseMismatch } from '../../src/core/schemas/issues';
+import { checkSchema } from '../../src/schemas';
 import { known } from '../ids';
 import { v8Error } from '../v8-error';
 
@@ -76,6 +77,26 @@ describe('describeError', () => {
     const described = describeError(error);
     expect(described.causes).toEqual(['RangeError', 'Error']);
     expect(describeError(new Error('wrapped', { cause: refusal })).issueCount).toBe(2);
+  });
+
+  it('says the code and the status of the nearest error that has one, and never a text in their place', () => {
+    const refused = Object.assign(new Error('Key (name)=(Ana) already exists.'), { code: '23505' });
+    expect(describeError(new Error('Failed query', { cause: refused }))).toMatchObject({
+      causes: ['Error'],
+      code: '23505',
+    });
+    const limited = Object.assign(new Error('slow down, Ana'), { code: 'rate limit of Ana', status: 429 });
+    const described = describeError(limited);
+    expect(described).toMatchObject({ status: 429 });
+    expect(described).not.toHaveProperty('code');
+    expect(JSON.stringify(described)).not.toContain('Ana');
+  });
+
+  it('names the declared fields a stored record breaks, and no key that may be data', () => {
+    const Stored = t.Object({ title: t.String(), readers: t.Record(t.String(), t.Boolean()) });
+    const { error } = checkSchema(Stored, { title: 7, readers: { 'ana@example.test': 'yes' } });
+    expect(describeError(error).fields).toEqual(['/title', '/readers/*']);
+    expect(describeError(new Error('unread', { cause: error })).fields).toEqual(['/title', '/readers/*']);
   });
 });
 

@@ -197,7 +197,11 @@ describe('what it reads', () => {
 
   it('stops at the size and the time each of them allows', async () => {
     const { visit } = session({ maxBytes: 4 });
-    expect(await refusal(visit('/home'))).toMatchObject({ fault: 'unreadable', status: 200 });
+    expect(await refusal(visit('/home'))).toMatchObject({
+      fault: 'unreadable',
+      reason: 'too_large',
+      status: 200,
+    });
     expect(await visit('/home', { maxBytes: 5 })).toMatchObject({ text: 'hello' });
     site[`${ACME}/slow`] = async ({ signal }) => {
       await vi.waitFor(() => expect(signal?.aborted).toBe(true));
@@ -207,6 +211,20 @@ describe('what it reads', () => {
     const ended = session({ signal: AbortSignal.timeout(5) });
     expect(await refusal(ended.visit('/slow'))).toMatchObject({ fault: 'timeout' });
     expect(await refusal(ended.visit('/home'))).toMatchObject({ fault: 'timeout' });
+  });
+
+  it('keeps what the connection failed with, and says which address it may not reach', async () => {
+    const lost = new TypeError('connection lost');
+    site[`${ACME}/lost`] = () => {
+      throw lost;
+    };
+    const failure = await refusal(session().visit('/lost'));
+    expect(failure).toMatchObject({ fault: 'unreachable' });
+    expect(failure.cause).toBe(lost);
+    expect(await refusal(session().visit('https://other.example.test/'))).toMatchObject({
+      fault: 'refused',
+      reason: 'not_admitted',
+    });
   });
 
   it('goes on in a later session with the cookies the first one left', async () => {

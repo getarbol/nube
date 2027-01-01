@@ -123,7 +123,10 @@ describe('tracePostgres', () => {
 
   it('says the code of a refusal and never its message', async () => {
     const spans = traced();
-    const refusal = Object.assign(new Error(`Key (name)=(${PERSON}) already exists.`), { code: '23505' });
+    const refusal = Object.assign(new Error(`Key (name)=(${PERSON}) already exists.`), {
+      code: '23505',
+      constraint: 'notes_name_key',
+    });
     const { client } = clientOf(() => {
       throw refusal;
     });
@@ -136,8 +139,18 @@ describe('tracePostgres', () => {
     expect(spans[0]).toMatchObject({
       name: 'INSERT notes',
       error: '23505',
-      attributes: { 'error.type': '23505' },
+      attributes: { 'error.type': '23505', 'db.constraint': 'notes_name_key' },
     });
+    expect(JSON.stringify(spans)).not.toContain(PERSON);
+  });
+
+  it('says the class of a failure that never reached Postgres', async () => {
+    const spans = traced();
+    const { client } = clientOf(() => {
+      throw new RangeError(`no connection for ${PERSON}`);
+    });
+    await expect(client.query('select id from notes')).rejects.toThrow(RangeError);
+    expect(spans[0]).toMatchObject({ error: 'RangeError', attributes: { 'error.type': 'RangeError' } });
     expect(JSON.stringify(spans)).not.toContain(PERSON);
   });
 

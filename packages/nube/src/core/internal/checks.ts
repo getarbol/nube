@@ -52,6 +52,12 @@ export class ProjectError extends TypeError {
   }
 }
 
+/**
+ * What an error of Nube's own adds to its description in a log: constant words, statuses and names of
+ * declared fields, never a value.
+ */
+export const logged = Symbol('nube.logged');
+
 /** Throws the mistake a call shows, when it shows it. */
 export const refuseMistake = (shown: unknown, message: string): void => {
   if (shown) {

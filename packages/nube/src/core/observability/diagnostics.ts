@@ -2,7 +2,7 @@
  * What may be said of an error outside the code that threw it: its class, where it was thrown and a message
  * that names only code. Any other message may hold a record, so it is withheld.
  */
-import { ProjectError } from '../internal/checks';
+import { isRecord, logged, ProjectError } from '../internal/checks';
 
 /** The built-in error names. */
 const BUILTIN_ERROR_NAMES: ReadonlySet<string> = new Set([
@@ -25,6 +25,25 @@ export interface ErrorDescription {
   name: string;
   /** The names of up to three errors in its `cause` chain, nearest first; absent without a cause. */
   causes?: string[];
+  /**
+   * Its `code`, or that of the nearest cause that has one: a constant such as `ECONNRESET`, or the five
+   * characters of Postgres, `23505`.
+   */
+  code?: string;
+  /** The HTTP status another service answered, from the error or its nearest cause. */
+  status?: number;
+  /**
+   * Why a service gave nothing usable, for an `UpstreamError`: `timeout`, `unreachable`, `refused` or
+   * `unreadable`.
+   */
+  fault?: string;
+  /** What exactly an `UpstreamError` could not use, such as `too_large` or `invalid_json`. */
+  reason?: string;
+  /**
+   * The declared fields a refused value breaks, as JSON Pointers in which `*` is an index or a key that may
+   * be data.
+   */
+  fields?: string[];
   /** How many entries its `issues` array holds, or its direct cause's; absent when neither has one. */
   issueCount?: number;
   /** Line and column numbers of up to eight stack frames, without file names; absent when there are none. */
@@ -40,7 +59,7 @@ export interface ErrorDescription {
  * A property of a thrown value, or undefined when it has none or reading it throws, so a getter or a Proxy
  * cannot break the handling of an error.
  */
-const errorProperty = (value: unknown, key: string): unknown => {
+const errorProperty = (value: unknown, key: PropertyKey): unknown => {
   try {
     if (typeof value !== 'object' || value === null || !(key in value)) {
       return undefined;
@@ -148,7 +167,29 @@ const stackLocations = (error: Error): ErrorDescription['locations'] => {
   return locations.length > 0 ? locations : undefined;
 };
 
-/** The error's safe description: its name, up to three cause names, its issue count and stack locations. */
+/** A code that is a constant, `ECONNRESET`, or a SQLSTATE, `23505`: never free text. */
+const ERROR_CODE = /^(?:[A-Z][A-Z0-9_]{1,80}|[0-9A-Z]{5})$/v;
+
+/** What the nearest error of a chain that says something says of its failure, besides its class. */
+const failureDetail = (chain: readonly unknown[]): Partial<ErrorDescription> => {
+  const code = chain
+    .map((error) => errorProperty(error, 'code'))
+    .find((found): found is string => typeof found === 'string' && ERROR_CODE.test(found));
+  const status = chain
+    .map((error) => errorProperty(error, 'status'))
+    .find((found) => Number.isInteger(found) && Number(found) >= 100 && Number(found) <= 599);
+  const own = chain.map((error) => errorProperty(error, logged)).find(isRecord);
+  return {
+    ...(code === undefined ? {} : { code }),
+    ...(status === undefined ? {} : { status: Number(status) }),
+    ...own,
+  };
+};
+
+/**
+ * The error's safe description: its name, what it says of its failure, up to three cause names, its issue
+ * count and stack locations.
+ */
 export const describeError = (
   /** What was caught. */
   error: unknown,
@@ -160,17 +201,17 @@ export const describeError = (
     return nonError;
   }
   const described: ErrorDescription = { name: safeErrorName(error, known) };
-  const seen = new Set<unknown>([error]);
-  const causes: string[] = [];
+  const chain = new Set<unknown>([error]);
   let current = errorProperty(error, 'cause');
-  while (current && !seen.has(current) && causes.length < 3) {
-    seen.add(current);
-    causes.push(safeErrorName(current, known));
+  while (current && !chain.has(current) && chain.size < 4) {
+    chain.add(current);
     current = errorProperty(current, 'cause');
   }
+  const [, ...causes] = chain;
   if (causes.length > 0) {
-    described.causes = causes;
+    described.causes = causes.map((cause) => safeErrorName(cause, known));
   }
+  Object.assign(described, failureDetail([...chain]));
   const issues = errorProperty(error, 'issues') ?? errorProperty(errorProperty(error, 'cause'), 'issues');
   if (Array.isArray(issues)) {
     described.issueCount = issues.length;
