@@ -83,6 +83,11 @@ export interface WorkerOptions<E> {
    * included. The generated Worker says so there alone: never in a Worker you deploy.
    */
   development?: boolean;
+  /**
+   * Whether a deployed Worker logs the message of each unexpected error, as `errorMessages: 'logged'` of
+   * `nube.config.ts` says: it may hold personal data.
+   */
+  showsMessages?: boolean;
 }
 
 /** A binding this environment has not: every use of it says why, instead of failing on an absent value. */
@@ -154,7 +159,7 @@ export const createWorker = <E, C, O extends Record<string, OperationShape>>(
   const manifest: AppManifest<E, C, O> = application.telemetry?.traceId
     ? application
     : { ...application, telemetry: { ...application.telemetry, traceId: nativeTraceId } };
-  observeThrough(workersRuntime(options.development === true));
+  observeThrough(workersRuntime(options.development === true, options.showsMessages === true));
   const { http, transports = [], routes = {} } = options;
   const dispatch = createRequestDispatcher(manifest, { ...http, transports, routes });
   const complete = withOwnExports<E>(options.own);

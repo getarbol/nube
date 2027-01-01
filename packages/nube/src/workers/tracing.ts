@@ -37,8 +37,9 @@ const onActiveSpan = (write: (span: NativeSpan) => void): void => {
 };
 
 /** Workers traces as the core observes through them. */
-export const workersRuntime = (development: boolean): NativeRuntime => ({
+export const workersRuntime = (development: boolean, showsMessages = false): NativeRuntime => ({
   development,
+  showsMessages,
   enterSpan(name, work, attributes) {
     if (!native.enterSpan) {
       return work();

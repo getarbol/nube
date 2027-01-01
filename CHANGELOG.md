@@ -3,6 +3,13 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## Unreleased
+
+### Observability
+
+- `errorMessages: 'logged'` in `nube.config.ts` logs the message of each unexpected error and of its causes, which may hold personal data; credentials and the parameters of a query stay hidden. It is off
+  unless a project or one of its environments states it. See [Errors](docs/guides/observability.md#errors).
+
 ## 4.3.0 - 2026-12-31
 
 It can refuse a name, though it is a minor: only lint does, never a build or a service that runs. A project that upgrades keeps the lint and the format it has: for the new ones, follow

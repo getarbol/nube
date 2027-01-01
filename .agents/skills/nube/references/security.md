@@ -34,6 +34,8 @@ evidence for each decision. A lint rule or a role name alone proves little about
   responses only. A `VITE_` variable ships in the bundle: never put a secret in one.
 - Redact tokens, sensitive identifiers, cookies, payloads and query strings in both Worker
   logs and platform diagnostics. Check that failed validation cannot echo a submitted secret.
+  `errorMessages: 'logged'` in `nube.config.ts` puts personal data in the Worker's logs: turn it on only when whoever answers
+  for the data has decided it, and first in an environment without real patients.
   Use [HTTP problem details](https://www.rfc-editor.org/rfc/rfc9457.html) and the
   [OWASP error handling guidance](https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html).
 - For an ambiguous write, preserve a tenant-scoped receipt. Ensure retry or replay cannot

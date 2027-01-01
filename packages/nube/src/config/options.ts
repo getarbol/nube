@@ -165,6 +165,14 @@ export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 
    * @default 262_144
    */
   maxOutputBytes?: number;
+  /**
+   * Whether the log of a deployed Worker says the message of each unexpected error, which may hold personal
+   * data, such as a patient's name or document. Passwords, tokens, cookies and keys are hidden all the same,
+   * and no caller, span or other service receives it. An environment may state its own.
+   *
+   * @default 'withheld'
+   */
+  errorMessages?: 'withheld' | 'logged';
   /** A rate limiting binding every HTTP and MCP call passes, per organization and actor. */
   rateLimit?: {
     /** The name of the binding in `env`, `'RATE_LIMITER'`, whose limit and period `env` states. */
@@ -283,6 +291,7 @@ const NUBE_KEYS = new Set<string>([
   'http',
   'maxBodyBytes',
   'maxOutputBytes',
+  'errorMessages',
   'rateLimit',
   'mcp',
   'meter',
@@ -397,6 +406,28 @@ const manifestOf = (root: string): Record<string, unknown> => {
 const usesPostgres = (root: string): boolean => {
   const { dependencies } = manifestOf(root);
   return isRecord(dependencies) && Object.hasOwn(dependencies, 'pg');
+};
+
+/**
+ * Whether the Worker logs the messages of its errors. Refused when its logs also leave Cloudflare, since a
+ * message may hold personal data.
+ */
+const showsMessages = ({ errorMessages = 'withheld', ...worker }: NubeOptions): boolean => {
+  if (errorMessages !== 'withheld' && errorMessages !== 'logged') {
+    throw new TypeError("errorMessages takes 'withheld' or 'logged'.");
+  }
+  const leaves = [
+    ...(worker.observability?.logs?.destinations?.length ? ['observability.logs.destinations'] : []),
+    ...(worker.logpush ? ['logpush'] : []),
+    ...(worker.tailConsumers?.length ? ['tailConsumers'] : []),
+    ...(worker.experimental?.streamingTailConsumers?.length ? ['experimental.streamingTailConsumers'] : []),
+  ];
+  if (errorMessages === 'logged' && leaves.length > 0) {
+    throw new TypeError(
+      `errorMessages: 'logged' puts what may be personal data in the logs, and ${leaves.join(', ')} sends them elsewhere. Leave one of them out.`,
+    );
+  }
+  return errorMessages === 'logged';
 };
 
 /** The service's name and version: the options', else the package's, its name without a scope. */
@@ -574,6 +605,7 @@ export const projectOptions = (
       webApp: servesWebApp(root),
       ownExports: ownExports(built, options, resolved),
       ...(usesPostgres(root) ? { postgres: true } : {}),
+      ...(showsMessages(options) ? { showsMessages: true } : {}),
       queues: {
         bound: Object.fromEntries(boundQueues(built, stated)),
         named: (file) => consumedQueue(name, file, resolved),

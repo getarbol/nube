@@ -3,6 +3,7 @@
  * that names only code. Any other message may hold a record, so it is withheld.
  */
 import { ProjectError } from '../internal/checks';
+import { withoutCredentials } from './redaction';
 
 /** The built-in error names. */
 const BUILTIN_ERROR_NAMES: ReadonlySet<string> = new Set([
@@ -123,15 +124,35 @@ const stackFrames = (error: Error, limit: number): string[] => {
 };
 
 /**
- * An error to log in place of the one thrown: the same class and stack, and its message only when it names
- * nothing but code. `context` says where it was caught, in constant words.
+ * What an error and up to three of its causes say, without their credentials: what a project that logs its
+ * error messages reads.
  */
-export const reportableError = (error: unknown, context: string): Error => {
+const shownMessage = (error: unknown): string => {
+  const said: string[] = [];
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  while (current && !seen.has(current) && seen.size < 4) {
+    seen.add(current);
+    const message = typeof current === 'string' ? current : errorProperty(current, 'message');
+    const text = typeof message === 'string' ? withoutCredentials(message) : 'no message';
+    said.push(seen.size > 1 ? `${safeErrorName(current)}: ${text}` : text);
+    current = errorProperty(current, 'cause');
+  }
+  return said.join(' | caused by ');
+};
+
+/**
+ * An error to log in place of the one thrown: the same class and stack, and its message when it names nothing
+ * but code or `showsMessage` says that the project logs them all. `context` says where it was caught, in
+ * constant words.
+ */
+export const reportableError = (error: unknown, context: string, showsMessage = false): Error => {
   if (error === undefined) {
     return new Error(context);
   }
   const name = error instanceof Error ? safeErrorName(error) : 'NonError';
-  const message = codeMessage(error) ?? `${context}. Its message is withheld, since it may hold data.`;
+  const withheld = 'Its message is withheld, since it may hold data.';
+  const message = codeMessage(error) ?? `${context}. ${showsMessage ? shownMessage(error) : withheld}`;
   const reported = new Error(message);
   const frames = error instanceof Error ? stackFrames(error, 20) : [];
   Object.defineProperty(reported, 'name', { value: name, enumerable: false });

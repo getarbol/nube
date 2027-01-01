@@ -135,6 +135,26 @@ ProjectError: workosAuth: scopeGroups takes <group>:<namespace> pairs, such as i
 
 `*` stands for an index, or for a key that no schema declares, which may be data. `vp dev` shows it as it came.
 
+A project that cannot find a cause without the messages turns them on, in one environment or in all:
+
+```ts
+// nube.config.ts
+import { defineConfig } from '@arbol-ai/nube/config';
+
+export default defineConfig({
+  origin: 'https://notes.example.com',
+  compatibilityDate: '2026-12-21',
+  environments: { staging: { errorMessages: 'logged' } },
+});
+```
+
+The error in the log then says its message and those of up to three causes, 2,000 characters each. **They may name a person or
+quote a record**, and whoever reads the Worker's logs in Cloudflare reads them for as long as the account keeps them. A
+password, a token, a cookie, a key and a signature are hidden when their form or their name tells them apart, and so are all
+the parameters of a query. A credential with neither, written in a sentence, is not. No caller, span or `nube.*` line receives a
+message. The build refuses it beside `observability.logs.destinations`, `logpush` or a Tail Worker, which send the logs
+elsewhere. What is connected in Cloudflare's dashboard the build cannot see: check it first.
+
 `vp dev` shows the original error, message and causes included. A cron, queue, email or Workflow that throws is thrown on,
 so Cloudflare records it and retries what it retries.
 
@@ -175,8 +195,8 @@ input that cannot be read, such as a body that is no JSON. `reason` says [why a 
 learns. An input its schema refuses is the operation's own `INVALID_INPUT`, on its span. Under `vp dev` the request's own
 line says it all.
 
-No line, span or error holds a body, an input or output, a header, a URL, a query string, a token or a cookie. Hold your
-own to the same rule.
+No line, span or error holds a body, an input or output, a header, a URL, a query string, a token or a cookie, except what
+an error's message quotes in a project that says `errorMessages: 'logged'`. Hold your own to the same rule.
 
 ## Request ids
 

@@ -49,6 +49,8 @@ export interface NativeRuntime {
   recordException: (error: Error) => void;
   /** Whether this is `vp dev`, where an error is shown whole to the person who wrote it. */
   development: boolean;
+  /** Whether the project logs the message of each unexpected error: `errorMessages: 'logged'`. */
+  showsMessages?: boolean;
 }
 
 /**
@@ -108,19 +110,19 @@ export const showFinished = (name: string, outcome: string, startedAt: number): 
 
 /**
  * Logs a failure the call survives or answers: the error, which Workers Issues groups, then the line with its
- * fields. Anywhere but `vp dev`, a message that may hold data is withheld.
+ * fields. Anywhere but `vp dev`, a message that may hold data is withheld, unless the project logs them. A
+ * span never has one.
  */
 export const logFailure = (event: string, fields: LogFields = {}, error?: unknown): void => {
   try {
     const { surface } = fields;
     const context = typeof surface === 'string' ? `Unexpected in ${surface}` : event;
-    const reported = reportableError(error, context);
-    recordException(reported);
+    recordException(reportableError(error, context));
     if (error !== undefined && inDevelopment()) {
       console.error(error);
       return;
     }
-    console.error(reported);
+    console.error(reportableError(error, context, current?.showsMessages === true));
   } catch {
     /* Diagnostics are best effort. */
   }

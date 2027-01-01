@@ -277,6 +277,15 @@ describe('prepareProject', () => {
     expect(generated(plain, 'register.d.ts')).not.toContain('MeterFeatures');
   });
 
+  it('tells the Worker to log error messages only when the project says so', () => {
+    const root = notesProject();
+    prepareProject(root, 'production', options());
+    expect(generated(root, 'worker.ts')).not.toContain('showsMessages');
+    const { worker, ...stated } = options();
+    prepareProject(root, 'production', { ...stated, worker: { ...worker, showsMessages: true } });
+    expect(generated(root, 'worker.ts')).toContain('showsMessages: true,');
+  });
+
   it('types permissions by the Scope auth.ts exports, and by nothing without one', () => {
     const root = notesProject();
     write(

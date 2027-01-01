@@ -292,6 +292,7 @@ export const workerModule = (
       ...when(servesMcp, '    transports: [mcp({scope:false})],'),
       ...when(own, `    own: { exports, bindings: ${JSON.stringify(worker.ownExports)} },`),
       ...when(mode === 'development', '    development: true,'),
+      ...when(worker.showsMessages, '    showsMessages: true,'),
       '  }',
       ');',
       '',

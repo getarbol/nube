@@ -88,6 +88,8 @@ export interface ProjectOptions {
     ownExports?: OwnExports;
     /** Whether the project depends on `pg`, whose queries the Worker traces. */
     postgres?: boolean;
+    /** Whether the Worker logs the message of each unexpected error. */
+    showsMessages?: boolean;
     /**
      * The queue modules: the binding each one's file gives `env`, and the queue it consumes in this
      * environment.

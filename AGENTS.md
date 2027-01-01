@@ -82,7 +82,8 @@ mechanism. Every line we write is ours to maintain.
   built. Each step of a call, cron module, batch and Workflow step has a span with a constant name. An unexpected
   error is logged as an error, with its class and stack and no message that may hold data, so Issues groups it; the
   `nube.*` line beside it is a warning. Lines and span attributes carry only safe metadata: no raw input or output,
-  credentials, cookies or personal data. `vp dev` alone shows an error whole. Capture is a separate, declared destination whose `send` the project writes, and never
+  credentials, cookies or personal data. `vp dev` alone shows an error whole; a project may log the messages of its errors,
+  without credentials, with `errorMessages: 'logged'`. Capture is a separate, declared destination whose `send` the project writes, and never
   receives a field a schema marks `secret: true`. Never invent trace IDs.
 
 ## Readability before deduplication
