@@ -3,7 +3,7 @@
  * middleware of a folder or the project's context. Only the declared codes and the standard ones are
  * answered.
  */
-import { afterEach, expect, it, vi } from 'bun:test';
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 
 import {
   defineContext,
@@ -18,6 +18,7 @@ import { bindContext, bindRoute } from '../../src/bind';
 import { createOpenApi } from '../../src/core/documents/openapi';
 import { operationDocs } from '../../src/core/documents/operation-docs';
 import { delay } from '../../src/core/internal/wait';
+import { UpstreamError } from '../../src/fetch';
 import { createTestHandler } from '../../src/testing';
 
 const origin = 'https://notes.example.test';
@@ -118,6 +119,72 @@ it("lists the fields to correct of an error whose data takes them, and no other 
     throw errors.NOTE_LOCKED({ minutes: 5 });
   });
   expect(locked.body).not.toHaveProperty('errors');
+});
+
+describe('the line of a call that failed', () => {
+  /** The `nube.operation.failed` lines one call writes. */
+  const linesOf = async (handler: Parameters<typeof call>[0], declared?: string[]) => {
+    const lines: Record<string, unknown>[] = [];
+    vi.spyOn(console, 'warn').mockImplementation((line: string) => {
+      lines.push(JSON.parse(line) as Record<string, unknown>);
+    });
+    const { status } = await call(handler, declared ? { declared } : {});
+    return { status, lines: lines.filter(({ event }) => event === 'nube.operation.failed') };
+  };
+
+  it('says the code, the status and where an error of the catalog was thrown, never its data', async () => {
+    const { lines } = await linesOf(
+      ({ errors }) => {
+        throw errors.NOTE_MOVED({ notebook: 'notebook of Ana' });
+      },
+      ['NOTE_MOVED'],
+    );
+    expect(lines).toEqual([
+      expect.objectContaining({
+        operation: 'openNote',
+        surface: 'http',
+        requestId: expect.any(String) as unknown,
+        errorCode: 'NOTE_MOVED',
+        httpStatus: 409,
+        name: 'OperationError',
+      }),
+    ]);
+    expect(lines[0]?.locations).not.toHaveLength(0);
+    expect(JSON.stringify(lines)).not.toContain('Ana');
+  });
+
+  it('says how another service failed, which the caller never learns', async () => {
+    const { status, lines } = await linesOf(() => {
+      throw new UpstreamError('refused', { status: 401, refusal: { detail: 'Ana is unknown' } });
+    });
+    expect(status).toBe(503);
+    expect(lines).toEqual([
+      expect.objectContaining({
+        errorCode: 'UPSTREAM_UNAVAILABLE',
+        httpStatus: 503,
+        fault: 'refused',
+        status: 401,
+      }),
+    ]);
+    expect(JSON.stringify(lines)).not.toContain('Ana');
+  });
+
+  it('names the declared fields to correct, and hides a key the contract does not declare', async () => {
+    const { lines } = await linesOf(
+      ({ errors }) => {
+        throw errors.NOTE_INCOMPLETE({
+          issues: [{ path: '/readers/ana@example.test', message: 'Ana has no access.' }],
+        });
+      },
+      ['NOTE_INCOMPLETE'],
+    );
+    expect(lines[0]).toMatchObject({ errorCode: 'NOTE_INCOMPLETE', fields: ['/*/*'] });
+    expect(JSON.stringify(lines).toLowerCase()).not.toContain('ana');
+  });
+
+  it('writes none for a call that succeeds', async () => {
+    expect(await linesOf(() => ({ opened: true }))).toEqual({ status: 200, lines: [] });
+  });
 });
 
 /** The schema the OpenAPI document gives the error whose data the caller receives. */

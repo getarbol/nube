@@ -2,6 +2,7 @@
  * A span for each query `pg` sends. Workers traces have one for D1, KV and R2, and for Postgres only that of
  * its connection.
  */
+import { safeErrorName } from '../core/observability/diagnostics';
 import { annotateSpan, inSpan } from '../core/observability/telemetry';
 
 /** What `pg` answers to a statement, as far as a span counts it. */
@@ -39,9 +40,12 @@ export const querySummary = (sql: string): string => {
   return words.join(' ').slice(0, 255);
 };
 
+/** The name of a constraint, as a migration wrote it. */
+const CONSTRAINT = /^[a-z_]\w{0,62}$/iv;
+
 /**
- * Sends a query and tells its span how many rows came, or the code Postgres refused it with. Its message may
- * hold data.
+ * Sends a query and tells its span how many rows came, or the code Postgres refused it with and the
+ * constraint it broke. One that never reached Postgres has its error's class. The message may hold data.
  */
 const observed = async (send: () => Promise<Answer | Answer[]>): Promise<Answer | Answer[]> => {
   try {
@@ -53,9 +57,10 @@ const observed = async (send: () => Promise<Answer | Answer[]>): Promise<Answer 
     }
     return answer;
   } catch (error) {
-    const { code } = error as { code?: unknown };
-    const type = typeof code === 'string' ? code : 'Error';
-    annotateSpan({ attributes: { 'error.type': type }, error: type });
+    const { code, constraint } = error as { code?: unknown; constraint?: unknown };
+    const type = typeof code === 'string' ? code : safeErrorName(error);
+    const broken = typeof constraint === 'string' && CONSTRAINT.test(constraint) ? constraint : undefined;
+    annotateSpan({ attributes: { 'error.type': type, 'db.constraint': broken }, error: type });
     throw error;
   }
 };

@@ -65,9 +65,14 @@ try {
 | ------------------ | ------------------------------------------------------------------------------------------------------ |
 | `fault`            | `timeout`, `unreachable`, `refused` (a status that is no success) or `unreadable` (not what you asked) |
 | `status`           | The status it answered                                                                                 |
+| `reason`           | What could not be used: `too_large`, `invalid_json`, `unexpected_content_type`, `undeclared`, …        |
+| `cause`            | The error the connection failed with. Its message may hold an address: never answer it                 |
 | `refusal`          | The JSON of a refusal, for the code it gives. Never log it or answer it                                |
 | `retryAfter`       | The seconds it asks to wait                                                                            |
 | `isOutcomeUnknown` | A `POST` or a `PATCH` may have been done although nobody said so: look before you repeat it            |
+
+Left alone, it writes a [`nube.operation.failed`](observability.md#the-nube-lines) line with its `fault`, `reason` and
+`status`, which the caller never learns.
 
 When a service answers JSON that `answer` does not describe, the caller reads `UPSTREAM_UNAVAILABLE` and the log says which
 field to correct, never what it held: `A service answered what its call does not declare: /claims/*/id must be string.`

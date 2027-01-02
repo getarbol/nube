@@ -8,9 +8,10 @@ import { standardErrors } from '../core/errors/errors';
 import { OperationError } from '../core/errors/operation-error';
 import { mediaType, readJsonResponse, readRetryAfter } from '../core/http/json';
 import { readBodyBytes } from '../core/http/read-body';
-import type { HttpBodyFailure } from '../core/http/read-body';
-import { hasDotSegment } from '../core/internal/checks';
+import type { HttpBodyFailure, HttpBodyFailureReason } from '../core/http/read-body';
+import { hasDotSegment, logged } from '../core/internal/checks';
 import { nowMs } from '../core/internal/clock';
+import type { ErrorDescription } from '../core/observability/diagnostics';
 import { reportUnexpected } from '../core/observability/telemetry';
 import { schemaMistake } from '../core/schemas/issues';
 import type { StaticDecode } from '../core/schemas/json-schema';
@@ -30,6 +31,13 @@ const MAX_REFUSAL_BYTES = 64 * 1024;
  */
 export type UpstreamFault = 'timeout' | 'unreachable' | 'refused' | 'unreadable';
 
+/**
+ * What exactly could not be used, which the fault alone does not say: why the answer could not be read;
+ * `undeclared`, JSON of another shape than `answer`; or, of a website, `not_admitted`, an address the session
+ * may not reach, and `form_redirected`, a form asked for again elsewhere.
+ */
+export type UpstreamReason = HttpBodyFailureReason | 'undeclared' | 'not_admitted' | 'form_redirected';
+
 /** The methods HTTP lets a client repeat without doing the thing twice. */
 const REPEATABLE: ReadonlySet<string> = new Set(['GET', 'PUT', 'DELETE']);
 
@@ -47,6 +55,10 @@ interface UpstreamDetail {
   refusal?: unknown;
   /** The seconds it asks to wait. */
   retryAfter?: number | undefined;
+  /** What exactly could not be used. */
+  reason?: UpstreamReason;
+  /** What the connection failed with. */
+  cause?: unknown;
 }
 
 /** Whether a `POST` or a `PATCH` may have been done although nobody said so. */
@@ -75,18 +87,28 @@ export class UpstreamError extends OperationError {
   readonly refusal: unknown;
   /** The seconds it asks to wait, from `Retry-After`. */
   readonly retryAfter: number | undefined;
+  /**
+   * What exactly could not be used, when the fault does not say it: `too_large`, `invalid_json`,
+   * `undeclared`.
+   */
+  readonly reason: UpstreamReason | undefined;
   /** Whether a `POST` or a `PATCH` may have been done: look before you repeat it. */
   readonly isOutcomeUnknown: boolean;
 
   constructor(fault: UpstreamFault, detail: UpstreamDetail = {}) {
     const isOutcomeUnknown = isLost(fault, detail);
-    super(createFailure(fault, isOutcomeUnknown));
+    super(createFailure(fault, isOutcomeUnknown), 'cause' in detail ? { cause: detail.cause } : undefined);
     this.name = 'UpstreamError';
     this.fault = fault;
     this.status = detail.status;
     this.refusal = detail.refusal;
     this.retryAfter = detail.retryAfter;
+    this.reason = detail.reason;
     this.isOutcomeUnknown = isOutcomeUnknown;
+  }
+  /** Why it failed, for a log: the status is its own property, and its refusal is the service's text. */
+  get [logged](): Pick<ErrorDescription, 'fault' | 'reason'> {
+    return { fault: this.fault, ...(this.reason ? { reason: this.reason } : {}) };
   }
 }
 
@@ -202,7 +224,8 @@ const readAnswer = async (
   { answer, maxBytes, method }: { answer: Expected; maxBytes: number; method: string },
   signal: AbortSignal,
 ): Promise<unknown> => {
-  const failed = (fault: UpstreamFault) => new UpstreamError(fault, { method, status: response.status });
+  const failed = (fault: UpstreamFault, reason: UpstreamReason) =>
+    new UpstreamError(fault, { method, reason, status: response.status });
   if (answer === 'response') {
     return response;
   }
@@ -213,14 +236,14 @@ const readAnswer = async (
   if (answer === 'bytes') {
     const file = await readBodyBytes(response, { maxBytes, signal });
     if (!file.ok) {
-      throw failed(unread(file.error, signal.aborted));
+      throw failed(unread(file.error, signal.aborted), file.error.data.reason);
     }
     const type = mediaType(response.headers.get('content-type')) || 'application/octet-stream';
     return { bytes: file.value, type };
   }
   const json = await readJsonResponse(response, { maxBytes, signal });
   if (!json.ok) {
-    throw failed(unread(json.error, signal.aborted));
+    throw failed(unread(json.error, signal.aborted), json.error.data.reason);
   }
   const checked = checkSchema(answer, json.value);
   if (!checked.success) {
@@ -231,7 +254,7 @@ const readAnswer = async (
       checked.error.issues,
     );
     reportUnexpected(fault, 'fetch');
-    throw failed('unreadable');
+    throw failed('unreadable', 'undeclared');
   }
   return checked.data;
 };
@@ -271,9 +294,9 @@ export const createFetch =
     let response: Response;
     try {
       response = await (service.fetcher ? service.fetcher.fetch(url.href, request) : fetch(url, request));
-    } catch {
+    } catch (error) {
       call.signal?.throwIfAborted();
-      throw new UpstreamError(deadline.aborted ? 'timeout' : 'unreachable', { method });
+      throw new UpstreamError(deadline.aborted ? 'timeout' : 'unreachable', { method, cause: error });
     }
     const maxBytes = call.maxBytes ?? service.maxBytes ?? DEFAULTS.maxBytes;
     if (!response.ok) {

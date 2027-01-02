@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 /** Calls to a service that is not ours: what is sent, what is read and what each way of failing becomes. */
 import { once } from 'node:events';
 
+import { describeError } from '../../src';
 import { createFetch, UpstreamError } from '../../src/fetch';
 import { t } from '../../src/schemas';
 
@@ -118,6 +119,36 @@ describe('createFetch', () => {
     expect(await catchFailure(acme('/claims'))).toMatchObject({ fault: 'unreachable', status: undefined });
   });
 
+  it('keeps what the connection failed with, which a log names without its message', async () => {
+    const lost = new TypeError('connection lost to ana.example.test');
+    send.mockRejectedValueOnce(lost);
+    const failure = await catchFailure(acme('/claims'));
+    expect(failure.cause).toBe(lost);
+    const described = describeError(failure);
+    expect(described).toMatchObject({
+      name: 'UpstreamError',
+      code: 'UPSTREAM_UNAVAILABLE',
+      fault: 'unreachable',
+      causes: ['TypeError'],
+    });
+    expect(JSON.stringify(described)).not.toContain('ana.example.test');
+  });
+
+  it('tells apart the answers it could not read', async () => {
+    const json = { headers: { 'content-type': 'application/json' } };
+    const answers = {
+      unexpected_content_type: new Response('<html>'),
+      invalid_json: new Response('{', json),
+      too_large: Response.json({ claims: [], note: 'x'.repeat(64) }),
+    };
+    for (const [reason, response] of Object.entries(answers)) {
+      send.mockResolvedValueOnce(response);
+      const failure = await catchFailure(acme('/claims', { answer: Claims, maxBytes: 32 }));
+      expect(failure).toMatchObject({ fault: 'unreadable', reason, status: 200 });
+      expect(describeError(failure)).toMatchObject({ fault: 'unreadable', reason, status: 200 });
+    }
+  });
+
   it('logs what an answer has that its call does not declare, for whoever wrote the schema', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -132,6 +163,7 @@ describe('createFetch', () => {
     expect(await catchFailure(acme('/claims', { answer: Claims }))).toMatchObject({
       code: 'UPSTREAM_UNAVAILABLE',
       fault: 'unreadable',
+      reason: 'undeclared',
       status: 200,
     });
     expect(errors.mock.calls.map(([error]) => String(error))).toEqual([

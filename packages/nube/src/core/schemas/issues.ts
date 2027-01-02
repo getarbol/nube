@@ -2,7 +2,8 @@
 import type { TSchema } from 'typebox';
 import type { TLocalizedValidationError } from 'typebox/error';
 
-import { isRecord, ProjectError } from '../internal/checks';
+import { isRecord, logged as description, ProjectError } from '../internal/checks';
+import type { ErrorDescription } from '../observability/diagnostics';
 import { pointerSegments } from './json-schema';
 import { admitsValue, AssertError, MAX_ISSUES, Value } from './typebox';
 import { tellUnions } from './unions';
@@ -23,10 +24,28 @@ export interface SchemaIssue {
 export class SchemaValidationError extends TypeError {
   /** The first ten issues of the refused value; the error's message is the first one's. */
   readonly issues: SchemaIssue[];
-  constructor(issues: SchemaIssue[]) {
+  readonly #schema: TSchema | undefined;
+  constructor(
+    issues: SchemaIssue[],
+    /** What the value should have been, by which a log names the fields it declares. */
+    schema?: TSchema,
+  ) {
     super(issues[0]?.message ?? 'The input does not match its schema.');
     this.name = 'SchemaValidationError';
     this.issues = issues;
+    this.#schema = schema;
+  }
+  /** The fields to correct, for a log. */
+  get [description](): Pick<ErrorDescription, 'fields'> {
+    const schema = this.#schema;
+    return schema
+      ? {
+          fields: declaredPointers(
+            schema,
+            this.issues.map(({ path }) => path),
+          ),
+        }
+      : {};
   }
 }
 
@@ -101,12 +120,18 @@ const declaredFields = (schema: unknown): string[] => {
 };
 
 /**
- * An issue's pointer for a log: `*` stands for what its schema does not name, an index or a key that may be
- * data.
+ * The pointers of issues for a log, each once: `*` stands for what the schema does not name, an index or a
+ * key that may be data.
  */
-const declaredPointer = (schema: TSchema, path: SchemaIssue['path']): string => {
+export const declaredPointers = (
+  schema: TSchema,
+  paths: readonly (readonly (string | number)[])[],
+): string[] => {
   const declared = new Set(declaredFields(schema));
-  return jsonPointer(path.map((part) => (declared.has(String(part)) ? part : '*')));
+  const pointers = paths.map((path) =>
+    jsonPointer(path.map((part) => (declared.has(String(part)) ? part : '*'))),
+  );
+  return [...new Set(pointers)];
 };
 
 /**
@@ -121,7 +146,8 @@ export const schemaMistake = (
   const { code, message = 'does not match', path = [] } = issue ?? {};
   const say = (pointer: string, rule: string) => `${opening}: ${pointer || 'the whole value'} ${rule}.`;
   // A refinement's message is the project's own text, which may quote the value it refused.
-  const logged = say(declaredPointer(schema, path), code === 'custom' ? 'breaks a rule of its own' : message);
+  const [declared = ''] = declaredPointers(schema, [path]);
+  const logged = say(declared, code === 'custom' ? 'breaks a rule of its own' : message);
   return new ProjectError(say(jsonPointer(path), message), { logged });
 };
 

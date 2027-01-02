@@ -10,6 +10,14 @@ together at one version. Dates are the dates of the release commits.
   a scheduled() function`. Nothing changes until a project adds it to its deploy command. See
   [Remove the last cron](docs/guides/background-work.md#remove-the-last-cron).
 
+### Observability
+
+- A call that answers an error of `errors.ts`, an `INVALID_INPUT` or an `UpstreamError` writes a `nube.operation.failed` line: its code and status, the declared fields to correct and where it was
+  thrown. It is a line more for each failed call, which Workers Logs counts. See [The `nube.*` lines](docs/guides/observability.md#the-nube-lines).
+- `nube.unexpected` and `describeError` also say the `code` and the `status` of the error or its nearest cause, and the declared `fields` a stored record breaks. Never a message or a value.
+- An `UpstreamError` keeps its `cause`, and its `reason` tells apart an answer too large, one that is no JSON and one of another shape, in `createFetch` and `portalSession`.
+- The span of a query says the constraint it broke, and the class of an error that never reached Postgres, which was always `Error`.
+
 ## 4.4.0 - 2027-01-01
 
 ### Guides are schemas
