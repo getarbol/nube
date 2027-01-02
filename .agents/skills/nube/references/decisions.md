@@ -63,8 +63,8 @@ Keep two similar queries separate when they enforce different visibility or lock
 
 ## Return or throw?
 
-1. **Expected domain outcome.** Declare the code, HTTP status and safe `en` and `es` text
-   in `errors.ts`. Add the code to the contract's `errors` and `throw errors.NOTE_NOT_FOUND()`.
+1. **Expected domain outcome.** Declare the code and its HTTP status in `errors.ts`, unless Nube has it.
+   Add the code to the contract's `errors` and `throw errors.NOTE_NOT_FOUND()`.
    It ends the call from any depth and rolls a database transaction back. Only the declared
    codes and the standard ones are answered: any other exception is `INTERNAL_ERROR`.
 2. **Recognized dependency condition.** Catch only the documented condition you can

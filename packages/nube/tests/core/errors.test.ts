@@ -16,13 +16,15 @@ describe('defineErrors', () => {
     expect([errors.status('NOTE_NOT_FOUND'), errors.status('NOTE_LOCKED')]).toEqual([404, 409]);
   });
 
-  it('has the errors that integrations share, which a project may define itself', () => {
-    expect(defineErrors({}).CONNECTION_NOT_FOUND.create().code).toBe('CONNECTION_NOT_FOUND');
-    const own = defineErrors({
-      CREDENTIALS_REJECTED: { status: 409, dataSchema: { attempts: t.Integer() } },
+  it('has the errors that services share, which no project declares', () => {
+    const errors = defineErrors({});
+    expect(errors.CONNECTION_NOT_FOUND.create().code).toBe('CONNECTION_NOT_FOUND');
+    expect(errors.VERSION_CONFLICT.create()).toEqual({
+      code: 'VERSION_CONFLICT',
+      retryable: false,
+      data: {},
     });
-    expect(own.CREDENTIALS_REJECTED.create({ attempts: 2 }).data).toEqual({ attempts: 2 });
-    expect([own.status('CREDENTIALS_REJECTED'), own.status('SESSION_EXPIRED')]).toEqual([409, 503]);
+    expect(errors.status('VERSION_CONFLICT')).toBe(409);
   });
 
   it('refuses a message: the code says what happened', () => {
@@ -86,6 +88,74 @@ describe('defineErrors', () => {
     expect(() => defineErrors({ notFound: gone } as never)).toThrow(
       'notFound is a name of the standard errors or of the catalog itself. Use another.',
     );
+  });
+
+  describe('an error that is Nube’s in every service', () => {
+    /** What the build says of the errors that a project declares. */
+    const refusal = (stated: object): string => {
+      try {
+        defineErrors(stated as never);
+      } catch (error) {
+        return (error as TypeError).message;
+      }
+      return 'builds';
+    };
+
+    it.each([
+      ['another meaning', { status: 429, retryable: true, retryAfter: 900 }],
+      ['the same meaning', { status: 429, retryable: true, retryAfter: 120 }],
+    ])('is refused when a project declares it again with %s', (_, stated) => {
+      expect(refusal({ LOGIN_COOLING_DOWN: stated })).toBe(
+        [
+          'errors.ts declares errors that Nube has, which mean the same in every service:',
+          "- LOGIN_COOLING_DOWN is Nube's, 429 and retryable. Delete it here and list it in each route that answers it: errors: ['LOGIN_COOLING_DOWN']. The seconds that are really left go with the failure: errors.LOGIN_COOLING_DOWN({ retryAfter: 840 }).",
+          'One that says something else has a name that says it, such as SLOT_TAKEN.',
+          'The reference of standard errors covers this under "Errors of integrations".',
+        ].join('\n'),
+      );
+    });
+
+    it('is refused for each one at once, a conflict of versions included', () => {
+      const said = refusal({
+        VERSION_CONFLICT: 409,
+        CREDENTIALS_REJECTED: 401,
+        PORTAL_UNAVAILABLE: 503,
+        NOTE_NOT_FOUND: 404,
+      });
+      expect(said).toContain("- VERSION_CONFLICT is Nube's, 409. Delete it here");
+      expect(said).toContain("- CREDENTIALS_REJECTED is Nube's, 422. Delete it here");
+      expect(said).toContain('- PORTAL_UNAVAILABLE says that another system did not answer.');
+      expect(said).not.toContain('NOTE_NOT_FOUND');
+    });
+
+    it.each([
+      ['PORTAL_UNAVAILABLE', 502, 'UPSTREAM_UNAVAILABLE'],
+      ['PROVIDER_UNAVAILABLE', 503, 'UPSTREAM_UNAVAILABLE'],
+      ['BRIDGE_UNREACHABLE', 503, 'UPSTREAM_UNAVAILABLE'],
+      ['PORTAL_DOWN', 502, 'UPSTREAM_UNAVAILABLE'],
+      ['LOGIN_TIMEOUT', 504, 'UPSTREAM_TIMEOUT'],
+      ['PORTAL_TIMED_OUT', 503, 'UPSTREAM_TIMEOUT'],
+      ['PORTAL_UNAVAILABLE', 504, 'UPSTREAM_TIMEOUT'],
+    ])('takes the place of %s with %i, which is %s', (code, status, standard) => {
+      expect(refusal({ [code]: { status, retryable: true } })).toContain(
+        `- ${code} says that another system did not answer. Delete it here and throw errors.${standard}(), which no route lists. The log says which system it was: console.error('The portal did not answer.', error).`,
+      );
+    });
+
+    it('leaves to the project a code that says something else', () => {
+      const own = { SLOT_TAKEN: 409, SLOT_UNAVAILABLE: 409, PORTAL_BREAKDOWN: 502, NOTE_LOST: 503 };
+      expect(refusal(own)).toBe('builds');
+    });
+
+    it('is refused in the editor too', () => {
+      // @ts-expect-error -- Nube has it.
+      expect(() => defineErrors({ SESSION_EXPIRED: 503 })).toThrow("SESSION_EXPIRED is Nube's");
+      // @ts-expect-error -- it says that another system did not answer.
+      expect(() => defineErrors({ PORTAL_UNAVAILABLE: 503 })).toThrow('UPSTREAM_UNAVAILABLE()');
+      const stated = { status: 504, retryable: true } as const;
+      // @ts-expect-error -- the same, with its fields.
+      expect(() => defineErrors({ PORTAL_TIMEOUT: stated })).toThrow('UPSTREAM_TIMEOUT()');
+    });
   });
 
   it('checks nothing again in a built Worker, and still closes the data of an error', () => {

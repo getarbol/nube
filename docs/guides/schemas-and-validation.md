@@ -107,35 +107,40 @@ It takes every keyword of JSON Schema 2020-12 and of OpenAPI 3.1. A note of your
 
 The package root and `/schemas` export the values services publish alike, each with its type:
 
-| Schema                           | Holds                                                                             |
-| -------------------------------- | --------------------------------------------------------------------------------- |
-| `EmailAddress`                   | An email address of at most 254 characters                                        |
-| `PhoneNumber`                    | A phone number in E.164 format                                                    |
-| `HttpsUrl`                       | An HTTPS URL of at most 2048 characters                                           |
-| `HexColor`                       | A `#rrggbb` color                                                                 |
-| `Uuid`                           | A lowercase UUID                                                                  |
-| `OrganizationId`                 | An organization id as identity providers issue them                               |
-| `SignedUrl`                      | A link that grants access by itself, and when it expires                          |
-| `NamedReference`                 | Another resource, by its id and name                                              |
-| `PostalAddress`                  | A postal address, shaped as FHIR `Address`                                        |
-| `Timestamp`                      | An instant in RFC 3339 format, in UTC and in the years 0000 to 9999               |
-| `Day`                            | A day, as `YYYY-MM-DD`, with no time and no time zone                             |
-| `Moment`                         | A day or an instant, whichever the caller writes                                  |
-| `Bounds`, `isInBounds`           | [A range of any of them, or of numbers](#ranges)                                  |
-| `Expand`, `Expandable`           | [Related objects, when a caller asks for them](#related-objects)                  |
-| `readDay`, `readTimestamp`       | [A date as another system writes it](payers.md#days-and-phone-numbers)            |
-| `readName`                       | [A name written all in capitals](payers.md#names)                                 |
-| `LanguageTag`                    | A BCP 47 language tag                                                             |
-| `TimeZone`                       | An IANA time zone the runtime knows                                               |
-| `Metadata`                       | The caller's own keys and values, as Stripe's                                     |
-| `EmptyInput`                     | The input of an operation that takes none                                         |
-| `Affiliation`, `Authorization`   | Whether a payer covers a person, and [what it authorized](payers.md)              |
-| `PatientSummary`                 | A person as another system names them, in short                                   |
-| `payerMapping`                   | [Where one payer shows each field](payers.md#map-a-payer)                         |
-| `DocumentType`, `DocumentNumber` | An identity document of Colombia or the United States                             |
-| `PayerDocument`                  | [The documents that one payer takes](payers.md#the-documents-a-portal-takes)      |
-| `Conversation`, `Message`        | A chat, a thread or a call, and [what is said in it](#conversations-and-messages) |
-| `Attachment`                     | The output of an HTTP operation that answers with a file                          |
+| Schema                                  | Holds                                                                                       |
+| --------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `EmailAddress`                          | An email address of at most 254 characters                                                  |
+| `PhoneNumber`                           | A phone number in E.164 format                                                              |
+| `HttpsUrl`                              | An HTTPS URL of at most 2048 characters                                                     |
+| `HexColor`                              | A `#rrggbb` color                                                                           |
+| `Uuid`                                  | A lowercase UUID                                                                            |
+| `OrganizationId`                        | An organization id as identity providers issue them                                         |
+| `SignedUrl`                             | A link that grants access by itself, and when it expires                                    |
+| `NamedReference`                        | Another resource, by its id and name                                                        |
+| `PostalAddress`                         | A postal address, shaped as FHIR `Address`                                                  |
+| `Timestamp`                             | An instant in RFC 3339 format, in UTC and in the years 0000 to 9999                         |
+| `Day`                                   | A day, as `YYYY-MM-DD`, with no time and no time zone                                       |
+| `Moment`                                | A day or an instant, whichever the caller writes                                            |
+| `Bounds`, `isInBounds`                  | [A range of any of them, or of numbers](#ranges)                                            |
+| `Expand`, `Expandable`                  | [Related objects, when a caller asks for them](#related-objects)                            |
+| `readDay`, `readTimestamp`              | [A date as another system writes it](payers.md#days-and-phone-numbers)                      |
+| `readName`                              | [A name written all in capitals](payers.md#names)                                           |
+| `LanguageTag`                           | A BCP 47 language tag                                                                       |
+| `TimeZone`                              | An IANA time zone the runtime knows                                                         |
+| `Metadata`                              | The caller's own keys and values, as Stripe's                                               |
+| `EmptyInput`                            | The input of an operation that takes none                                                   |
+| `Affiliation`, `Authorization`          | Whether a payer covers a person, and [what it authorized](payers.md)                        |
+| `PatientSummary`                        | A person as another system names them, in short                                             |
+| `payerMapping`                          | [Where one payer shows each field](payers.md#map-a-payer)                                   |
+| `Sex`, `HealthRegime`                   | The sex of a record, and the regime of Colombia's health system                             |
+| `DocumentType`, `DocumentNumber`        | An identity document of Colombia or the United States                                       |
+| `ColombianDocument`, `UsDocument`       | [One of the documents of a country](#identity-documents), with the number that its type has |
+| `PayerDocument`                         | [The documents that one payer takes](payers.md#the-documents-a-portal-takes)                |
+| `readDocument`                          | [A document as every service compares it](#identity-documents)                              |
+| `documentTypeCode`, `residenceZoneCode` | [What each report of the Ministry of Health writes](#the-codes-of-the-rda-and-rips)         |
+| `comparableText`                        | [A text as every service compares it](#compare-words)                                       |
+| `Conversation`, `Message`               | A chat, a thread or a call, and [what is said in it](#conversations-and-messages)           |
+| `Attachment`                            | The output of an HTTP operation that answers with a file                                    |
 
 A resource's own id is an id kind from `defineId`, never `Uuid`: see [Prefixed ids](ids.md). A patient, a diagnosis and
 everything else of a chart come from `/fhir`: see [Publish health data](fhir.md). What has no schema here is yours to declare, with the
@@ -239,6 +244,47 @@ handler: ({ input, ...context }) => getNote(context, input.noteId, { author: inp
 
 A route that reads one resource takes its id and `expand`, and nothing else. What it always answers needs no `expand`.
 
+### Identity documents
+
+A service takes a document as `ColombianDocument` or `UsDocument`, or as [`PayerDocument(['CC', 'TI'])`](payers.md#the-documents-a-portal-takes) when it takes a
+few types. Each says what every type is, and checks that the number is one that its type has.
+
+Two services write one number in several ways. To know whether two documents are the same one, compare what `readDocument` answers of each:
+
+```ts
+import { readDocument } from '@arbol-ai/nube/schemas';
+
+readDocument({ documentType: 'CC', documentNumber: '01.020.304-050' });
+// { documentType: 'CC', documentNumber: '1020304050', identifiesPerson: true }
+```
+
+- It removes spaces, points and dashes, and writes capitals. It also removes the zeros before the number of a `CN`, `RC`, `TI`, `CC`, `CD`, `CE`, `PT`, `PPT`
+  or `DE`. A passport keeps its own.
+- What is not 3 to 20 digits and letters then answers `undefined`. Keep it as it came and join it to nobody: nothing is cut or guessed.
+- `identifiesPerson` is `false` for an `AS`, an `MS` and an `SI`, which say that the person has no document; for `custom`; and for an `MA`, a `DL` and a `PPN`, which each
+  state or country counts on its own. Two people may have the same one, so never join them by it.
+- The ids of patients are computed from what it answers, so that never changes. A service with a copy of the rule tests it against `documentCases`, of
+  `@arbol-ai/nube/testing`: each case, and its answer.
+
+### The codes of the RDA and RIPS
+
+The two reports of Colombia's Ministry of Health write some things with different codes. Keep what they mean, `PPT` and `urban`, and write the code of a report when you
+make that report:
+
+| It means                                              | Write                                | In the RDA | In RIPS     |
+| ----------------------------------------------------- | ------------------------------------ | ---------- | ----------- |
+| The temporary protection permit                       | `documentTypeCode('PPT', report)`    | `PPT`      | `PT`        |
+| Another permit, the _permiso temporal de permanencia_ | `documentTypeCode('PT', report)`     | `PT`       | `undefined` |
+| Who lives in an urban zone                            | `residenceZoneCode('urban', report)` | `01`       | `02`        |
+| Who lives in a rural zone                             | `residenceZoneCode('rural', report)` | `02`       | `01`        |
+
+`report` is `'rda'` or `'rips'`. `undefined` is a type that the report has no code for: a person decides what to do with it, and it never goes out as another type.
+
+### Compare words
+
+`comparableText('Peña, José María')` is `PENA JOSE MARIA`: no accents, no punctuation, no double spaces, and capitals. Compare two texts by it, such as a city or a
+title that two systems write, and keep the text that somebody wrote.
+
 ### One schema in every service
 
 A schema with a `$id` is one component of the OpenAPI document, and only those an operation uses are in it. A shared schema of Nube is the same component,
@@ -246,6 +292,21 @@ word for word, in every service: a document that joins several can keep one `Pat
 
 An object without a `$id` is written whole in each place that uses it, and a client gets a type for each. So the build refuses the same object of four fields or
 more in two places, and says which: declare it once, `t.Object({ … }, { $id: 'Patient' })`, and use it in both.
+
+What Nube has a schema for is never written again, or two services would say it in two ways. The build looks at the input, the output and the events of each
+operation, and says every place at once with what to write there:
+
+| Written by a project                                                                       | Write instead                                                                                                                                              |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A list of document types, `t.Enum(['CC', 'TI', 'CE'])`, even when each code is right       | `PayerDocument(['CC', 'TI', 'CE'])`, or `ColombianDocument` or `UsDocument`. The type alone is `PayerDocument(['CC', 'TI', 'CE']).properties.documentType` |
+| A list of its own in a field named `sex` or `regime`                                       | `Sex` or `HealthRegime`. Each word of another system gets its value there                                                                                  |
+| A shared name with another shape, `t.Object({ … }, { $id: 'PatientSummary' })`             | Nube's, with what only this service says in [its `details`](payers.md#map-a-payer). What is not one has its own name, `ClinicPatientSummary`               |
+| The same fields as a shared schema of four or more, under another name or none             | Nube's                                                                                                                                                     |
+| An answer that says `object: 'affiliation'` or `object: 'authorization'` and is not Nube's | `payerMapping(Affiliation, { … }).schema`                                                                                                                  |
+
+What looks like one of them and is not stays yours: an `Appointment`, or another name of FHIR, with the shape you give it; a list of states, though `PA`, `SC` and `MA` are
+documents too; `gender`, which is FHIR's; and the words of a portal, inside an integration, which no operation answers. A field that says something else has a name that
+says it: a filter of a report that also takes `all` is `sexGroup`, not `sex`.
 
 A field that may hold nothing is `t.Optional`, and left out. When why it is missing matters, it has a code of its own, such as
 `not_reported`. `Nullable(schema)` also admits `null`, for the JSON of another system whose shape is not yours to choose.

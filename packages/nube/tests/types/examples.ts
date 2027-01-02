@@ -1,4 +1,4 @@
-import type { vi as vitest } from 'bun:test';
+import type { expect as expectValue, vi as vitest } from 'bun:test';
 
 /**
  * The project that the examples of the doc comments are part of: each finds the names below as a file of it
@@ -47,12 +47,7 @@ const claims = t.Object({ claims: t.Array(t.String()) });
 const login = t.Object({ username: t.String(), password: t.String() });
 const scope = defineScopes('notebook', { notes: ['read', 'write'], users: ['read'] });
 const schemas = t;
-const catalog = defineErrors({
-  NOTE_NOT_FOUND: 404,
-  CONNECTION_NOT_FOUND: 404,
-  CONNECTION_REQUIRED: 409,
-  CREDENTIALS_REJECTED: 409,
-});
+const catalog = defineErrors({ NOTE_NOT_FOUND: 404 });
 type Row = Static<typeof noteSchema>;
 interface Database {
   query: { notes: { findMany: (question: object) => Promise<Row[]> } };
@@ -151,6 +146,16 @@ declare global {
   const handler: ReturnType<
     typeof createTestHandler<Partial<ExampleEnv>, object, Record<string, OperationShape>>
   >;
+  // What the tests of an integration have: its service, over an invented portal.
+  type PortalPage = (account: string) => Response;
+  const ana: Readonly<Record<string, string>>;
+  const shows: (...people: (typeof ana)[]) => PortalPage;
+  const refuses: (status: number, then?: PortalPage) => PortalPage;
+  const loses: PortalPage;
+  const openService: (site: Readonly<Record<string, PortalPage>>) => {
+    ask: () => Promise<Response>;
+    passwordsSent: () => number;
+  };
   // What a page has: the client, and what a route of the project says of the person.
   const MutationCache: typeof QueryMutationCache;
   const api: { notes: { update: ScopedMethod } };
@@ -165,5 +170,6 @@ declare global {
     signOut: () => Promise<void>;
   };
   const bindings: typeof cloudflare;
+  const expect: typeof expectValue;
   const vi: typeof vitest;
 }

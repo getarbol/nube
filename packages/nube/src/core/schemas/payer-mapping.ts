@@ -5,7 +5,9 @@
 import { Type } from 'typebox';
 import type { TArray, TObject, TProperties, TSchema, TString, TUnsafe } from 'typebox';
 
+import { compactNumber } from './documents';
 import type { StaticDecode } from './json-schema';
+import { fromNube, isFromNube } from './named';
 import { readName, readState } from './names';
 import { folded, sharedWords } from './payer-codes';
 import { admitsValue, inJson } from './typebox';
@@ -162,8 +164,7 @@ const valueReader = (schema: TSchema, { words = {}, read }: PayerField | PayerDe
       code,
     ]),
   );
-  const plain = (text: string) =>
-    readSchemaId(schema) === 'DocumentNumber' ? text.replaceAll(/[\s.\-]/gv, '').toUpperCase() : text;
+  const plain = (text: string) => (readSchemaId(schema) === 'DocumentNumber' ? compactNumber(text) : text);
   return (text: string): unknown => codes.get(folded(text)) ?? plain(text);
 };
 
@@ -278,12 +279,14 @@ const createPayerSchema = (answer: TObject, fields: PayerTable['fields']): TSche
     additionalProperties?: boolean;
     description?: string;
   };
-  return Object.keys(own).length > 0
-    ? Type.Object(
-        { ...answer.properties, ...own },
-        { additionalProperties: additionalProperties ?? false, description: description ?? '' },
-      )
-    : answer;
+  if (Object.keys(own).length === 0) {
+    return answer;
+  }
+  const schema = Type.Object(
+    { ...answer.properties, ...own },
+    { additionalProperties: additionalProperties ?? false, description: description ?? '' },
+  );
+  return isFromNube(answer) ? fromNube(schema) : schema;
 };
 
 /** Each title once, by how it is written or, failing that, by what it says. */

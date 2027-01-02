@@ -96,7 +96,20 @@ export type {
   TListQuery,
 } from './core/schemas/pagination';
 export type { Page } from './core/schemas/page';
-export { DocumentNumber, DocumentType, PayerDocument } from './core/schemas/documents';
+export {
+  ColombianDocument,
+  ColombianDocumentType,
+  DocumentNumber,
+  DocumentType,
+  IdentityDocument,
+  PayerDocument,
+  readDocument,
+  UsDocument,
+  UsDocumentType,
+} from './core/schemas/documents';
+export type { CleanDocument } from './core/schemas/documents';
+export { documentTypeCode, residenceZoneCode } from './core/schemas/ministry-codes';
+export type { MinistryReport, ResidenceZone } from './core/schemas/ministry-codes';
 export {
   AffiliateType,
   AffiliationStatus,
@@ -128,7 +141,7 @@ export type {
 } from './core/schemas/search-query';
 export type { TBounds } from './core/schemas/bounds';
 export type { TExpand, TExpandable } from './core/schemas/expand';
-export { readName } from './core/schemas/names';
+export { comparableText, readName } from './core/schemas/names';
 export type { DayOrder } from './core/schemas/dates';
 export { payerMapping } from './core/schemas/payer-mapping';
 export type {

@@ -101,4 +101,5 @@ call, checks its answer against a schema and answers `UPSTREAM_TIMEOUT` or `UPST
 but a complete one. Project the answer field by field. The organization's
 credential comes from its installation, never from one key every organization shares. The
 [provider integration guide](https://github.com/getarbol/nube/blob/main/docs/guides/provider-integrations.md#a-quick-integration-without-a-database)
-has the full example.
+has the full example. One that answers for a payer also passes `verifyIntegration`, [the tests that every one of them
+shares](testing.md#test-an-integration-with-a-payer).

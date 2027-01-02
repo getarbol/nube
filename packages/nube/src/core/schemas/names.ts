@@ -1,3 +1,20 @@
+/**
+ * A text as every service compares it: with no accents, punctuation or double spaces, and in capitals, so
+ * `Peña, José María` and `PENA JOSE MARIA` are the same one. Keep what somebody wrote, and compare this.
+ *
+ * @example
+ *   const isSame = comparableText(note.title) === comparableText('Cédula de Ciudadanía');
+ *
+ * @see [docs/guides/schemas-and-validation.md](https://github.com/getarbol/nube/blob/main/docs/guides/schemas-and-validation.md)
+ */
+export const comparableText = (text: string): string =>
+  text
+    .normalize('NFD')
+    .replaceAll(/\p{M}/gv, '')
+    .replaceAll(/[^\p{L}\p{N}]+/gv, ' ')
+    .trim()
+    .toUpperCase();
+
 /** The words that stay in small letters inside a name: `Ana de la Cruz`. */
 const PARTICLES = new Set(['de', 'del', 'la', 'las', 'los']);
 /** What stays in capitals: initials with their dots, `D.C.`, and a number after a name, `II`. */

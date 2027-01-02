@@ -21,3 +21,14 @@ export const named = <S extends TSchema>(schema: S): S => {
 /** The own words of a shared schema, or of a copy of it. */
 export const ownWords = (schema: object): Words | undefined =>
   (Object.getOwnPropertyDescriptor(schema, OWN) as { value: Words } | undefined)?.value;
+
+/** Where a schema says that Nube made it, out of its JSON. TypeBox copies it too. */
+const MADE = '~made';
+/**
+ * A schema that Nube makes for one project from its own, such as the answer of one payer or the documents
+ * that it takes. It is no copy that the project wrote.
+ */
+export const fromNube = <S extends TSchema>(schema: S): S =>
+  Object.defineProperty(schema, MADE, { value: true });
+/** Whether Nube made a schema, or what this one is a copy of. */
+export const isFromNube = (schema: object): boolean => MADE in schema || OWN in schema;

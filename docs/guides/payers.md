@@ -117,6 +117,10 @@ import { PayerDocument } from '@arbol-ai/nube';
 export const Document = PayerDocument(['CC', 'TI', 'RC', 'CE', 'PA', 'PPT', 'NU']);
 ```
 
+Never type the list by hand. The build refuses `t.Enum(['CC', 'TI'])`, even when each code is right: nothing would say what each one is, or check its number. A code that Nube does
+not have goes beside its list, `t.Union([Document.properties.documentType, t.Enum(['NT'])])`. To compare two documents, read both with
+[`readDocument`](schemas-and-validation.md#identity-documents).
+
 These are in no list of the Ministry, so a `Patient` of FHIR, an RDA and RIPS have none:
 
 | Type | Document                                                                                                              |

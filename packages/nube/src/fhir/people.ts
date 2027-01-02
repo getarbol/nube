@@ -1,12 +1,9 @@
 /** A person's documents, insurer and provider in FHIR, whichever the country. */
-import { Type } from 'typebox';
-import type { Static } from 'typebox';
-
 import { ColombianDocumentType } from '../core/schemas/documents';
-import { named } from '../core/schemas/named';
-import { colombia, ColombianDocument } from './colombia';
+import type { ColombianDocument, IdentityDocument, UsDocument } from '../core/schemas/documents';
+import { colombia } from './colombia';
 import type { Identifier, Reference } from './r4/index';
-import { unitedStates, UsDocument } from './united-states';
+import { unitedStates } from './united-states';
 
 /** What is of one country: its registries, and how it writes a document. */
 export interface Country<Document> {
@@ -21,16 +18,6 @@ export interface Country<Document> {
 }
 
 const COUNTRIES = { CO: colombia, US: unitedStates };
-
-/** A person's identity document of either country, as an operation takes it, named `IdentityDocument`. */
-export const IdentityDocument = named(
-  Type.Union([ColombianDocument, UsDocument], {
-    $id: 'IdentityDocument',
-    description: "A person's identity document, of Colombia or of the United States.",
-  }),
-);
-/** A person's identity document of either country, as an operation takes it. */
-export type IdentityDocument = Static<typeof IdentityDocument>;
 
 const isColombian = (document: IdentityDocument): document is ColombianDocument =>
   ColombianDocumentType.enum.some((type) => type === document.documentType);

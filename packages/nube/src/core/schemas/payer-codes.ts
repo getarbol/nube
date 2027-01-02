@@ -7,6 +7,7 @@ import type { Static, TEnum } from 'typebox';
 
 import { DocumentType } from './documents';
 import { named } from './named';
+import { comparableText } from './names';
 
 /** One code of a list. */
 interface Code {
@@ -279,17 +280,10 @@ export const Sex = defineCodes('Sex', 'The sex of the record.', SEXES);
 export type Sex = Static<typeof Sex>;
 
 /**
- * A word as it is compared. A portal changes its capitals, its accents and its punctuation and says the same,
- * and so do `ANULADA` and `ANULADO`.
+ * A word of a payer as it is compared, which is the same in both genders: `ANULADA` and `ANULADO`. It is for
+ * these words alone, since it would make another person of `MARIA`.
  */
-export const folded = (word: string): string =>
-  word
-    .normalize('NFD')
-    .replaceAll(/\p{M}/gv, '')
-    .replaceAll(/[^\p{L}\p{N}]+/gv, ' ')
-    .trim()
-    .toUpperCase()
-    .replaceAll(/(?<=[A-Z]{4})A\b/gv, 'O');
+export const folded = (word: string): string => comparableText(word).replaceAll(/(?<=[A-Z]{4})A\b/gv, 'O');
 
 const wordsIn = (codes: Codes): [string, string][] =>
   Object.entries(codes).flatMap(([code, { words }]) => words.map((word): [string, string] => [word, code]));

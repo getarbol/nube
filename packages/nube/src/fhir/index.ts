@@ -5,18 +5,17 @@
  * @see [docs/guides/fhir.md](https://github.com/getarbol/nube/blob/main/docs/guides/fhir.md)
  */
 export * from './code-systems';
-export { ColombianDocument } from './colombia';
 export * from './diagnosis';
 export * from './person-name';
-export {
-  documentIdentifier,
-  IdentityDocument,
-  payerReference,
-  providerReference,
-  readDocuments,
-} from './people';
+export { documentIdentifier, payerReference, providerReference, readDocuments } from './people';
 export type { KnownOrganization } from './people';
-export { ColombianDocumentType, UsDocumentType } from '../core/schemas/documents';
+export {
+  ColombianDocument,
+  ColombianDocumentType,
+  IdentityDocument,
+  UsDocument,
+  UsDocumentType,
+} from '../core/schemas/documents';
 export { defineDocument } from './guides/document/document';
 export type { DocumentParts, DocumentSchema } from './guides/document/parts';
 export { defineExtension } from './guides/extension';
@@ -33,7 +32,6 @@ export type { ValueRules } from './observed-value';
 export { referenceTo } from './references';
 export { defineResourceId } from './resource-id';
 export type { ResourceIdKind } from './resource-id';
-export { UsDocument } from './united-states';
 export { quantity, readUnit } from './units';
 export type { Unit } from './units';
 export type { FhirSchema } from './fhir-object';

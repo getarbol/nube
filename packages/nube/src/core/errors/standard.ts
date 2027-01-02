@@ -57,9 +57,9 @@ export const STANDARD_ERRORS = {
 } as const satisfies Record<string, StandardError>;
 
 /**
- * The errors that integrations with an insurer or another portal share, by code. A contract lists those it
- * may answer, and `errors.ts` does not declare them: `errors: ['CONNECTION_NOT_FOUND']`. A portal that does
- * not answer is `UPSTREAM_UNAVAILABLE`.
+ * The errors that several services share, by code: those of an integration with an insurer or another portal,
+ * and two of any service. A contract lists those it may answer, and `errors.ts` does not declare them:
+ * `errors: ['CONNECTION_NOT_FOUND']`. A portal that does not answer is `UPSTREAM_UNAVAILABLE`.
  */
 export const INTEGRATION_ERRORS = {
   /** The organization has not connected this account. An administrator connects it. */
@@ -96,6 +96,8 @@ export const INTEGRATION_ERRORS = {
    * whose output is a guide, such as `AmbulatoryRDA`, answers it without listing it.
    */
   RECORD_INCOMPLETE: { code: 'RECORD_INCOMPLETE', status: 409 },
+  /** Somebody changed the resource after the caller read it: read it again before you change it. */
+  VERSION_CONFLICT: { code: 'VERSION_CONFLICT', status: 409 },
 } as const satisfies Record<string, StandardError>;
 
 /**

@@ -22,7 +22,20 @@ export { Attachment } from '../core/http/attachment';
 export { defineId } from '../core/schemas/ids';
 export type { IdKind, TypeId } from '../core/schemas/ids';
 export { List, ListQuery, ListLimit, listPage, listRange, sliceList } from '../core/schemas/pagination';
-export { DocumentNumber, DocumentType, PayerDocument } from '../core/schemas/documents';
+export {
+  ColombianDocument,
+  ColombianDocumentType,
+  DocumentNumber,
+  DocumentType,
+  IdentityDocument,
+  PayerDocument,
+  readDocument,
+  UsDocument,
+  UsDocumentType,
+} from '../core/schemas/documents';
+export type { CleanDocument } from '../core/schemas/documents';
+export { documentTypeCode, residenceZoneCode } from '../core/schemas/ministry-codes';
+export type { MinistryReport, ResidenceZone } from '../core/schemas/ministry-codes';
 export {
   AffiliateType,
   AffiliationStatus,
@@ -36,7 +49,7 @@ export { Expand, Expandable } from '../core/schemas/expand';
 export { searchPage, SearchQuery, searchRange, SearchResult } from '../core/schemas/search';
 export { SearchText } from '../core/schemas/search-query';
 export type { SearchCondition, SearchConditions, SearchFields } from '../core/schemas/search-query';
-export { readName } from '../core/schemas/names';
+export { comparableText, readName } from '../core/schemas/names';
 export type { DayOrder } from '../core/schemas/dates';
 export { payerMapping } from '../core/schemas/payer-mapping';
 export type {

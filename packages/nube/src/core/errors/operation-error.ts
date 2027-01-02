@@ -2,9 +2,18 @@
 import type { Failure } from './errors';
 
 /** The error each failure was thrown with, which is logged and no caller learns of. */
-const thrownWith = new WeakMap<Failure, Error>();
+const thrownWith = new WeakMap<Failure, OperationError>();
 /** The error a failure was thrown with, or undefined for one that was answered with `err()`. */
-export const errorThrownWith = (failure: Failure): Error | undefined => thrownWith.get(failure);
+export const errorThrownWith = (failure: Failure): OperationError | undefined => thrownWith.get(failure);
+
+/** How long a caller waits, which goes with an error that declares a `retryAfter`. */
+export interface FailureWait {
+  /**
+   * The seconds that are really left, such as what remains of a pause. The answer says them in `Retry-After`;
+   * without them, it says those that the error declares.
+   */
+  retryAfter?: number | undefined;
+}
 
 /**
  * An error of the catalog, which ends the call with its status and code: `throw errors.NOTE_NOT_FOUND()`.
@@ -16,6 +25,8 @@ export class OperationError<Code extends string = string> extends Error {
   readonly code: Code;
   /** What the call answers. */
   readonly failure: Failure;
+  /** The seconds that are left before the same request may succeed, when whoever threw it said them. */
+  readonly retryAfter: number | undefined;
   constructor(
     failure: Failure & {
       /** The code `code` then has. */
@@ -24,8 +35,9 @@ export class OperationError<Code extends string = string> extends Error {
     /** What the log says of it, which no caller learns of. */
     {
       message = failure.code,
+      retryAfter,
       ...options
-    }: ErrorOptions & {
+    }: ErrorOptions & FailureWait & {
       /** What the log shows instead of the code. */
       message?: string;
     } = {},
@@ -34,6 +46,7 @@ export class OperationError<Code extends string = string> extends Error {
     this.name = 'OperationError';
     this.code = failure.code;
     this.failure = failure;
+    this.retryAfter = retryAfter;
     thrownWith.set(failure, this);
   }
 }

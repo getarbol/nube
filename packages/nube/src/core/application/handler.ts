@@ -5,7 +5,7 @@
 import type { Static, TObject, TSchema } from 'typebox';
 
 import type { CreateArguments, ErrorDefinition, StandardDefinitions, standardErrors } from '../errors/errors';
-import type { OperationError } from '../errors/operation-error';
+import type { FailureWait, OperationError } from '../errors/operation-error';
 import type { StandardCode } from '../errors/standard';
 import type { EventSink } from '../execution/events';
 import type { FeatureName } from '../execution/features';
@@ -50,10 +50,21 @@ type CatalogCode = {
 export type DomainCode = Exclude<CatalogCode, StandardCode>;
 /** The same as the compiler reports it: a project with no error of its own reads what to do, not `never`. */
 type ListedCode = [DomainCode] extends [never] ? 'declare the error in errors.ts first' : DomainCode;
-/** What building an error takes: the data its definition declares, or any data when codes are untyped. */
+/** How long is left, which goes with an error that says to wait and with no other. */
+type WaitArguments<Definition> = Definition extends { retryAfter: number } ? [wait?: FailureWait] : [];
+/** What building an error takes: the data its definition declares, when it has some, and the wait. */
+type BuilderArguments<Definition extends ErrorDefinition> = [
+  ...data: CreateArguments<Definition>,
+  ...wait: WaitArguments<Definition>,
+];
+/** The same, or any data when codes are untyped. */
 type ErrorArguments<Definition> = string extends CatalogCode
-  ? [data?: Readonly<Record<string, unknown>>]
-  : CreateArguments<Extract<Definition, ErrorDefinition>>;
+  ? [data?: Readonly<Record<string, unknown>>, wait?: FailureWait]
+  : BuilderArguments<Extract<Definition, ErrorDefinition>>;
+/** One of the standard errors, which any declaration may answer. */
+type StandardBuilder<Name extends keyof StandardDefinitions> = (
+  ...details: BuilderArguments<StandardDefinitions[Name]>
+) => OperationError<StandardDefinitions[Name]['code']>;
 /** The domain errors a contract lists. */
 type ListedErrors<X> = X extends { errors: readonly (infer C extends string)[] } ? C : never;
 
@@ -63,30 +74,26 @@ type ListedErrors<X> = X extends { errors: readonly (infer C extends string)[] }
  */
 interface StandardOperationErrors {
   /** 400: the input breaks a rule its schema cannot state. `issues` says which fields to correct. */
-  readonly INVALID_INPUT: (
-    ...details: CreateArguments<StandardDefinitions['invalidInput']>
-  ) => OperationError<'INVALID_INPUT'>;
+  readonly INVALID_INPUT: StandardBuilder<'invalidInput'>;
   /** 402: the organization has no usage left for what the call would spend. */
-  readonly USAGE_LIMIT_REACHED: () => OperationError<'USAGE_LIMIT_REACHED'>;
+  readonly USAGE_LIMIT_REACHED: StandardBuilder<'usageLimitReached'>;
   /** 403: the caller may not do this, whatever the scopes of its token. */
-  readonly FORBIDDEN: () => OperationError<'FORBIDDEN'>;
+  readonly FORBIDDEN: StandardBuilder<'forbidden'>;
   /** 403: the organization has not turned on the features named in `features`. */
-  readonly FEATURE_NOT_ENABLED: (
-    ...details: CreateArguments<StandardDefinitions['featureNotEnabled']>
-  ) => OperationError<'FEATURE_NOT_ENABLED'>;
+  readonly FEATURE_NOT_ENABLED: StandardBuilder<'featureNotEnabled'>;
   /** 429: too many requests. The caller waits the seconds `Retry-After` says. */
-  readonly RATE_LIMITED: () => OperationError<'RATE_LIMITED'>;
+  readonly RATE_LIMITED: StandardBuilder<'rateLimited'>;
   /** 500: nothing the caller can correct. An exception nobody caught answers it already. */
-  readonly INTERNAL_ERROR: () => OperationError<'INTERNAL_ERROR'>;
+  readonly INTERNAL_ERROR: StandardBuilder<'internal'>;
   /**
    * 502: a write may have been applied and its answer was lost. The caller reads the resource before it
    * repeats it.
    */
-  readonly OUTCOME_UNKNOWN: () => OperationError<'OUTCOME_UNKNOWN'>;
+  readonly OUTCOME_UNKNOWN: StandardBuilder<'outcomeUnknown'>;
   /** 503: a service this one needs could not answer. The caller may try again. */
-  readonly UPSTREAM_UNAVAILABLE: () => OperationError<'UPSTREAM_UNAVAILABLE'>;
+  readonly UPSTREAM_UNAVAILABLE: StandardBuilder<'upstreamUnavailable'>;
   /** 504: a service this one needs did not answer in time. The caller may try again. */
-  readonly UPSTREAM_TIMEOUT: () => OperationError<'UPSTREAM_TIMEOUT'>;
+  readonly UPSTREAM_TIMEOUT: StandardBuilder<'upstreamTimeout'>;
 }
 /**
  * A function for each error, by its name in `errors.ts`, which is its code: so each keeps its comment and its

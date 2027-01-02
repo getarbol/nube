@@ -85,7 +85,7 @@ export class UpstreamError extends OperationError {
   /** The JSON of its refusal, for the code it gives. It is the service's text: never log it, never answer it. */
   readonly refusal: unknown;
   /** The seconds it asks to wait, from `Retry-After`. */
-  readonly retryAfter: number | undefined;
+  override readonly retryAfter: number | undefined;
   /**
    * What exactly could not be used, when the fault does not say it: `too_large`, `invalid_json`,
    * `undeclared`.

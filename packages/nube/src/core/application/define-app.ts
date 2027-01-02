@@ -14,6 +14,8 @@ import { isNamespacedScope, isScopeName } from '../identity/scopes';
 import { isHttpsOrigin, isToolName, refuse } from '../internal/checks';
 import type { BuiltWorker } from '../internal/checks';
 import { bundleSchemas, repeatedObjects } from '../schemas/bundle';
+import type { SchemaAt } from '../schemas/bundle';
+import { ownVersions } from '../schemas/data-standard';
 import { refuseWrongFields } from '../schemas/declaration';
 import { Value } from '../schemas/typebox';
 import { declaredScopes } from './manifest';
@@ -172,6 +174,13 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   // Compiling the router refuses ambiguous or overlapping path templates.
   createHttpRouteResolver(Object.values(operations));
   checkResourceNames(manifest);
+  const contracts = Object.entries(operations).flatMap(([name, op]) =>
+    (['input', 'output', 'events'] as const).map((part) => [op[part], `${name}.${part}`] as const),
+  );
+  checkSharedSchemas([
+    ...contracts,
+    ...Object.values(errors.definitions).map(({ code, dataSchema }) => [dataSchema, `${code}.data`] as const),
+  ]);
   // A schema reference (TypeBox `Ref` or `Cyclic`) resolves, when the document bundles them, to one definition.
   const schemas = [
     ...Object.entries(operations).flatMap(([name, op]) =>
@@ -185,11 +194,7 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
     schemas.map(([, schema]) => schema),
     schemas.map(([name]) => name),
   );
-  const repeated = repeatedObjects(
-    Object.entries(operations).flatMap(([name, op]) =>
-      (['input', 'output', 'events'] as const).map((part) => [op[part], `${name}.${part}`] as const),
-    ),
-  );
+  const repeated = repeatedObjects(contracts);
   refuse(
     repeated.length > 0,
     [
@@ -218,6 +223,21 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   refuse(
     Object.keys(tokens.resources ?? {}).length > 0 && tokens.resourceMetadataUrl === undefined,
     'tokens.resources requires tokens.resourceMetadataUrl: name the metadata a 401 challenge points at.',
+  );
+};
+
+/** Refuses what the project writes again of the schemas that every service shares, every place at once. */
+const checkSharedSchemas = (schemas: readonly SchemaAt[]): void => {
+  const written = ownVersions(schemas);
+  refuse(
+    written.size > 0,
+    [
+      'Every service says these alike, with the schemas of Nube, and this one writes its own:',
+      ...[...written].map(
+        ([instead, places]) => `- ${summarizePlaces(places.map(({ path }) => path))}: ${instead}`,
+      ),
+      'The guide of schemas covers this under "One schema in every service".',
+    ].join('\n'),
   );
 };
 
