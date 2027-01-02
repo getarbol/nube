@@ -7,7 +7,7 @@ import { jwtVerify, SignJWT } from 'jose';
 import type { RegisteredEnv } from '../core/application/handler';
 import { hasCurrentCopy } from '../core/http/entity-tags';
 import { mediaType } from '../core/http/json';
-import { ProjectError } from '../core/internal/checks';
+import { refuseMistake } from '../core/internal/checks';
 import { nowMs } from '../core/internal/clock';
 import type { SignedUrl } from '../core/schemas/fields';
 
@@ -143,11 +143,10 @@ export const privateFiles = <E = RegisteredEnv>({
 }: PrivateFilesOptions<E>): PrivateFiles<E> => {
   const readKey = async (env: E): Promise<Uint8Array> => {
     const text = await secret(env);
-    if (text.length < 32) {
-      throw new ProjectError(
-        'The secret of privateFiles has at least 32 characters; check the binding that holds it.',
-      );
-    }
+    refuseMistake(
+      text.length < 32,
+      'The secret of privateFiles has at least 32 characters; check the binding that holds it.',
+    );
     return new TextEncoder().encode(text);
   };
   /** The file a link names, when it is one of ours and still works. */

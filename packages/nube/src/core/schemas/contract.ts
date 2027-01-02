@@ -4,10 +4,12 @@
  */
 import { StringKey, Type } from 'typebox';
 import type { TObject, TProperties, TSchema } from 'typebox';
+import { Memory } from 'typebox/system';
 
 import { isRecord, readList, refuse } from '../internal/checks';
-import { ANY_KEY, readMap, schemaPlaces, schemasIn } from './bundle';
+import { ANY_KEY, changeSchemas, readMap, SCHEMA_LISTS, schemaPlaces } from './bundle';
 import type { JsonSchema } from './bundle';
+import { readFields } from './json-schema';
 
 /** The keywords that say what a value is. In a record of fields, each is the name of one and holds its schema. */
 const SHAPES = ['type', 'enum', 'const', '$ref', 'anyOf', 'oneOf', 'allOf'] as const;
@@ -40,9 +42,6 @@ const isSchema = (candidate: unknown): candidate is TSchema =>
   ('~kind' in candidate ||
     '~unsafe' in candidate ||
     SHAPES.some((keyword) => keyword in candidate && !isRecord(candidate[keyword])));
-
-/** The keywords whose schemas say more of the value their node speaks of, rather than of one inside it. */
-const PARTS = ['allOf', 'anyOf', 'oneOf'] as const;
 
 /** Whether a node declares fields of its own, by their names or by a pattern. */
 const declaresFields = (node: JsonSchema): boolean =>
@@ -80,8 +79,8 @@ const fieldNames = (schema: unknown): string[] => {
   if (!isRecord(schema)) {
     return [];
   }
-  const parts = PARTS.flatMap((keyword) => readList(schema[keyword]));
-  return [...Object.keys(isRecord(schema.properties) ? schema.properties : {}), ...parts.flatMap(fieldNames)];
+  const parts = SCHEMA_LISTS.flatMap((keyword) => readList(schema[keyword]));
+  return [...Object.keys(readFields(schema, 'properties')), ...parts.flatMap(fieldNames)];
 };
 /** The names of the fields that several parts of a node declare: none of them says all that the field holds. */
 const sharedFields = ({ properties, allOf, anyOf, oneOf }: JsonSchema): string[] => {
@@ -94,13 +93,10 @@ const sharedFields = ({ properties, allOf, anyOf, oneOf }: JsonSchema): string[]
  * The part of an intersection a named schema is: open to the fields of the others, and so not the one its
  * `$id` names, unless it closes itself.
  */
-const unnamed = (schema: unknown): unknown => {
-  if (!isRecord(schema) || schema.$id === undefined || schema.additionalProperties === false) {
-    return schema;
-  }
-  const { $id: _name, ...kept } = Object.getOwnPropertyDescriptors(schema);
-  return Object.defineProperties({}, kept);
-};
+const unnamed = (schema: unknown): unknown =>
+  !isRecord(schema) || schema.$id === undefined || schema.additionalProperties === false
+    ? schema
+    : Memory.Discard(schema, ['$id']);
 
 /** The definitions of a recursive schema that an intersection in it adds fields to. */
 const extendedDefinitions = (schema: JsonSchema): ReadonlySet<unknown> =>
@@ -128,11 +124,11 @@ const closed = (schema: unknown, partial?: readonly string[]): unknown => {
   }
   const extended = schema.$defs === undefined ? undefined : extendedDefinitions(schema);
   const split = partial || isComposed(schema) ? [...(partial ?? []), ...sharedFields(schema)] : undefined;
-  const below = schemasIn(schema, (child, keyword, name = '') => {
+  const below = changeSchemas(schema, (child, keyword, name = '') => {
     if (keyword === 'not' || (keyword === 'properties' && split?.includes(name))) {
       return child;
     }
-    if (split && PARTS.some((part) => part === keyword)) {
+    if (split && SCHEMA_LISTS.some((list) => list === keyword)) {
       return unnamed(closed(child, split));
     }
     return closed(child, keyword === '$defs' && extended?.has(name) ? [] : undefined);

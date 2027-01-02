@@ -54,11 +54,8 @@ interface ListOrderOptions {
 const ORDER = '~order';
 /** The order of an input with the fields of a `ListQuery`, and undefined for any other. */
 export const listOrder = (input: SchemaKeywords): ListOrder | undefined => {
-  const { properties = {} } = input;
-  if (!['limit', 'startingAfter', 'endingBefore'].every((name) => name in properties)) {
-    return undefined;
-  }
-  return (Object.getOwnPropertyDescriptor(input, ORDER) as { value: ListOrder } | undefined)?.value ?? 'desc';
+  const { properties = {}, [ORDER]: order = 'desc' } = input as SchemaKeywords & { [ORDER]?: ListOrder };
+  return ['limit', 'startingAfter', 'endingBefore'].every((name) => name in properties) ? order : undefined;
 };
 
 /** What names a schema that OpenAPI publishes by itself. */
@@ -74,7 +71,7 @@ export const ListLimit = (options: ListLimitOptions = {}): ListQueryFields['limi
     !(Number.isInteger(maximum) && Number.isInteger(fallback) && fallback >= 1 && fallback <= maximum),
     'A list limit has an integer default from 1 to its integer maximum.',
   );
-  const limit = withDefault(
+  return withDefault(
     Type.Integer({
       minimum: 1,
       maximum,
@@ -82,7 +79,6 @@ export const ListLimit = (options: ListLimitOptions = {}): ListQueryFields['limi
     }),
     fallback,
   );
-  return limit;
 };
 
 /** The query fields every list takes, whose item ids match `Id`. */
@@ -136,9 +132,9 @@ export const queryObject = <Fields extends TProperties>(
   given: TProperties,
   { owner, own }: OwnFields<Fields>,
 ): TSchema => {
-  const whole = own && Type.IsObject(own) ? own : undefined;
-  const fields = (whole ? whole.properties : own) as Fields | undefined;
-  const taken = Object.keys(given).find((field) => Object.hasOwn(fields ?? {}, field));
+  const whole = Type.IsObject(own) ? own : undefined;
+  const fields = (whole?.properties ?? own ?? {}) as TProperties;
+  const taken = Object.keys(given).find((field) => Object.hasOwn(fields, field));
   refuse(
     taken !== undefined,
     `${owner}: "${taken}" is a ${owner === 'ListQuery' ? 'list' : 'search'} field. Name the filter for what it filters.`,
@@ -264,19 +260,16 @@ export const List = <Item extends TSchema>(
   /** The schema of one item, which has a name of its own. */
   item: Item,
   options: SchemaName = {},
-): TList<Item> => {
-  const name = pageName('List', item, options);
-  const list = Type.Object(
+): TList<Item> =>
+  Type.Object(
     {
       object: Type.Literal('list', { description: 'Always "list".' }),
       url: pageUrl(),
       data: Type.Array(item, { description: 'The items of this page, in the list’s order.' }),
       hasMore: Type.Boolean({ description: 'Whether more items lie beyond this page.' }),
     },
-    { $id: name, additionalProperties: false },
+    { $id: pageName('List', item, options), additionalProperties: false },
   ) as unknown as TList<Item>;
-  return list;
-};
 
 /** Which rows of a list to read from a store, as `listRange` states them. */
 export interface ListRange<Id extends string = string> {
@@ -321,16 +314,16 @@ export const listRange = <Id extends string>(
   options: ListOrderOptions = {},
 ): ListRange<Id> => {
   const order = options.order ?? 'desc';
-  const id: { lt?: Id; gt?: Id } = {};
-  if (query.startingAfter !== undefined) {
-    id[order === 'desc' ? 'lt' : 'gt'] = query.startingAfter;
-  }
-  if (query.endingBefore !== undefined) {
-    id[order === 'desc' ? 'gt' : 'lt'] = query.endingBefore;
-  }
-  const reverse: ListOrder = order === 'desc' ? 'asc' : 'desc';
-  const seekOrder = readsBackward(query) ? reverse : order;
-  return { id, order: seekOrder, limit: query.limit + 1 };
+  const reverse = order === 'desc' ? 'asc' : 'desc';
+  const [after, before] = order === 'desc' ? (['lt', 'gt'] as const) : (['gt', 'lt'] as const);
+  return {
+    id: {
+      ...(query.startingAfter !== undefined && { [after]: query.startingAfter }),
+      ...(query.endingBefore !== undefined && { [before]: query.endingBefore }),
+    },
+    order: readsBackward(query) ? reverse : order,
+    limit: query.limit + 1,
+  };
 };
 
 /**
@@ -344,10 +337,9 @@ export const listPage = <Item>(
   query: ListQuery<string>,
 ): List<Item> => {
   const page = rows.slice(0, query.limit);
-  const ordered = readsBackward(query) ? page.toReversed() : page;
   return {
     object: 'list',
-    data: ordered,
+    data: readsBackward(query) ? page.toReversed() : page,
     hasMore: rows.length > query.limit,
   };
 };

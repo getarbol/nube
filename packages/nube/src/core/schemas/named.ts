@@ -19,8 +19,7 @@ export const named = <S extends TSchema>(schema: S): S => {
   return Object.defineProperty(schema, OWN, { value: words });
 };
 /** The own words of a shared schema, or of a copy of it. */
-export const ownWords = (schema: object): Words | undefined =>
-  (Object.getOwnPropertyDescriptor(schema, OWN) as { value: Words } | undefined)?.value;
+export const ownWords = (schema: object): Words | undefined => (schema as { [OWN]?: Words })[OWN];
 
 /** Where a schema says that Nube made it, out of its JSON. TypeBox copies it too. */
 const MADE = '~made';

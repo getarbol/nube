@@ -40,8 +40,7 @@ export const onceEach = (notes: readonly GuideNote[]): GuideNote[] => [
 
 /** Where a schema keeps it. TypeBox copies it with the schema. */
 export const WRITER = '~writer';
-export const getWriter = (schema: object): Writer | undefined =>
-  (Object.getOwnPropertyDescriptor(schema, WRITER) as { value: Writer } | undefined)?.value;
+export const getWriter = (schema: object): Writer | undefined => (schema as { [WRITER]?: Writer })[WRITER];
 
 const holders = new WeakMap<object, boolean>();
 /** Whether a schema, one of its fields or what its list holds is of a guide. */
@@ -80,10 +79,9 @@ export const applyWriters = (schema: TSchema, held: unknown, at = ''): Written =
     return { json: held, notes: [] };
   }
   const { properties = {}, items } = schema as SchemaKeywords;
-  const schemaAt = (name: string): TSchema | undefined =>
-    Array.isArray(held) ? [items ?? []].flat()[0] : properties[name];
+  const [item] = [items ?? []].flat();
   const parts = Object.entries(held as Record<string, unknown>).map(([name, one]) => {
-    const own = schemaAt(name);
+    const own = Array.isArray(held) ? item : properties[name];
     return [name, own ? applyWriters(own, one, `${at}/${name}`) : { json: one, notes: [] }] as const;
   });
   const fields = parts.map(([name, { json }]) => [name, json] as const);

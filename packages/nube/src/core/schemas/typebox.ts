@@ -10,7 +10,8 @@ import { Settings } from 'typebox/system';
 import { HasCodec, Value } from 'typebox/value';
 
 import { isRecord } from '../internal/checks';
-import { readMap, schemasIn } from './bundle';
+import { changeSchemas, readMap } from './bundle';
+import type { JsonSchema } from './bundle';
 import { declaresDefault, preparedSchema } from './prepared';
 import { applyWriters, stops } from './writer';
 import type { GuideIssue } from './writer';
@@ -41,23 +42,14 @@ for (const [name, check] of Format.Entries()) {
   Format.Set(name, (text) => text.length <= MAX_FORMAT_LENGTH && check(text));
 }
 
-/** Each schema as `Value.Default` takes it, copied once. */
-const fillable = new WeakMap<object, unknown>();
-/** A schema as `Value.Default` takes it, where a map is an object whose every key holds its value. */
-const toFill = (schema: unknown): unknown => {
-  if (!isRecord(schema)) {
-    return schema;
-  }
-  const known = fillable.get(schema);
-  if (known) {
-    return known;
-  }
+/** A copy of a schema where a map is an object whose every key holds its value. */
+const copyToFill = (schema: JsonSchema): unknown => {
   const { additionalProperties: others, patternProperties: _patterns, ...rules } = schema;
   const map = readMap(schema);
   if (map && others === false) {
     const [pattern, held] = map;
     // A union is filled in as the first of its choices that takes the value, so this one still refuses the keys the map does.
-    const filled = Type.Object(
+    return Type.Object(
       {},
       {
         ...rules,
@@ -65,16 +57,23 @@ const toFill = (schema: unknown): unknown => {
         additionalProperties: toFill(held) as TSchema,
       },
     );
-    fillable.set(schema, filled);
-    return filled;
   }
   const changes = {
-    ...schemasIn(schema, toFill),
+    ...changeSchemas(schema, toFill),
     ...(map && others === true ? { additionalProperties: Type.Unknown() } : {}),
   };
-  const copy = Object.keys(changes).length > 0 ? Type.With(schema as TSchema, changes) : schema;
-  fillable.set(schema, copy);
-  return copy;
+  return Object.keys(changes).length > 0 ? Type.With(schema as TSchema, changes) : schema;
+};
+/** Each schema as `Value.Default` takes it, copied once. */
+const fillable = new WeakMap<object, unknown>();
+/** A schema as `Value.Default` takes it. */
+const toFill = (schema: unknown): unknown => {
+  if (!isRecord(schema)) {
+    return schema;
+  }
+  const filled = fillable.get(schema) ?? copyToFill(schema);
+  fillable.set(schema, filled);
+  return filled;
 };
 /** Fills a copy of a value with the defaults its schema declares. */
 export const fillDefaults = (schema: TSchema, copy: unknown): unknown =>
@@ -101,16 +100,14 @@ export const hasCodec = (schema: TSchema): boolean => {
   return answer;
 };
 
-const isTemporal = (held: object): held is { toJSON: () => string } => {
-  const { [Symbol.toStringTag]: tag } = held as { [Symbol.toStringTag]?: unknown };
-  return typeof tag === 'string' && tag.startsWith('Temporal.');
-};
+const isTemporal = (held: object): held is { toJSON: () => string } =>
+  String(Reflect.get(held, Symbol.toStringTag)).startsWith('Temporal.');
 
 export const datesAsText = (held: unknown): unknown => {
   if (Array.isArray(held)) {
     return held.map(datesAsText);
   }
-  if (typeof held !== 'object' || held === null) {
+  if (!isRecord(held)) {
     return held;
   }
   if (isTemporal(held)) {
@@ -119,15 +116,13 @@ export const datesAsText = (held: unknown): unknown => {
   if (held instanceof Date) {
     return Temporal.Instant.fromEpochMilliseconds(held.getTime()).toJSON();
   }
-  return isRecord(held)
-    ? Object.fromEntries(Object.entries(held).map(([name, child]) => [name, datesAsText(child)]))
-    : held;
+  return Object.fromEntries(Object.entries(held).map(([name, child]) => [name, datesAsText(child)]));
 };
 /** A value of the project's code as JSON carries it: each date as its text. */
 export const inJson = (schema: TSchema, value: unknown): unknown =>
   hasCodec(schema) ? datesAsText(value) : value;
 /** The same of an answer, with each part that a guide writes as the guide asks for it, and what it lacks. */
-export const writtenIn = (schema: TSchema, value: unknown): { json: unknown; issues: GuideIssue[] } => {
+export const writeAnswer = (schema: TSchema, value: unknown): { json: unknown; issues: GuideIssue[] } => {
   const { json, notes } = applyWriters(schema, value);
   return { json: inJson(schema, json), issues: notes.filter(stops) };
 };

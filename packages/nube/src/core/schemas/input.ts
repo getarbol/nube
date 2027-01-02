@@ -5,7 +5,8 @@
 import type { Static, TArray, TCodec, TObject, TOptional, TProperties, TSchema, TUnion } from 'typebox';
 import { Memory } from 'typebox/system';
 
-import type { SchemaKeywords } from './json-schema';
+import type { JsonSchema } from './bundle';
+import { copyTree, readFields } from './json-schema';
 
 export { SchemaValidationError } from './issues';
 export type { SchemaIssue } from './issues';
@@ -51,36 +52,16 @@ export const withDefault = <S extends TSchema, const D>(
   Memory.Update(schema, {}, { default: value }) as S & { default: D };
 
 /** Whether a schema, or any below it, declares a default: what makes the wire form differ from it. */
-const holdsDefaults = (node: unknown): boolean => {
-  if (!node || typeof node !== 'object') {
-    return false;
-  }
-  if (Object.hasOwn(node, 'default')) {
-    return true;
-  }
-  return Object.values(node).some(holdsDefaults);
-};
-/** A JSON copy of a schema where a property with a default is no longer required. */
-const optionalDefaults = (node: unknown): unknown => {
-  if (Array.isArray(node)) {
-    return node.map(optionalDefaults);
-  }
-  if (!node || typeof node !== 'object') {
-    return node;
-  }
-  const copy: Record<string, unknown> = Object.fromEntries(
-    Object.entries(node).map(([key, value]) => [key, optionalDefaults(value)]),
-  );
-  const { properties } = node as SchemaKeywords;
-  if (properties && Array.isArray(copy.required)) {
-    copy.required = copy.required.filter((name: string) => !Object.hasOwn(properties[name] ?? {}, 'default'));
-  }
-  return copy;
+const holdsDefaults = (node: unknown): boolean =>
+  typeof node === 'object' &&
+  node !== null &&
+  (Object.hasOwn(node, 'default') || Object.values(node).some(holdsDefaults));
+/** The same object, where a property with a default is no longer required. */
+const optionalDefaults = (node: JsonSchema): JsonSchema => {
+  const properties = readFields(node, 'properties');
+  const isNeeded = (name: string) => !Object.hasOwn(readFields(properties, name), 'default');
+  return Array.isArray(node.required) ? { ...node, required: node.required.filter(isNeeded) } : node;
 };
 /** An input schema as callers send it, for the documents that publish it: a field with a default is optional. */
-export const wireInput = (schema: TSchema): TSchema => {
-  if (!holdsDefaults(schema)) {
-    return schema;
-  }
-  return optionalDefaults(schema) as TSchema;
-};
+export const wireInput = (schema: TSchema): TSchema =>
+  holdsDefaults(schema) ? (copyTree(schema, optionalDefaults) as TSchema) : schema;

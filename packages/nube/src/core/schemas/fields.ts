@@ -7,6 +7,7 @@ import type { Static, StaticDecode, TLiteral, TNull, TObject, TSchema, TString, 
 
 import { Timestamp } from './dates';
 import type { IdKind } from './ids';
+import type { SchemaKeywords } from './json-schema';
 import { named } from './named';
 import type { SchemaName } from './pagination';
 
@@ -143,7 +144,7 @@ export type Metadata = Static<typeof Metadata>;
  * says of itself describes the field too.
  */
 export const Nullable = <S extends TSchema>(schema: S): TUnion<[S, TNull]> => {
-  const { description } = schema as { description?: string };
+  const { description }: SchemaKeywords = schema;
   return Type.Union([schema, Type.Null()], description ? { description } : {});
 };
 
@@ -158,10 +159,11 @@ export type TDeleted<Prefix extends string> = TObject<{
 };
 
 /** The PascalCase name of an id prefix: `note` is `Note`, `care_plan` is `CarePlan`. */
-const pascalName = (prefix: string): string => {
-  const words = prefix.split('_');
-  return words.map((word) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`).join('');
-};
+const pascalName = (prefix: string): string =>
+  prefix
+    .split('_')
+    .map((word) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`)
+    .join('');
 
 /**
  * What a delete answers: `Deleted(NoteId)` is `DeletedNote`, `{ id: 'note_…', object: 'note', deleted: true
@@ -171,18 +173,15 @@ export const Deleted = <Prefix extends string>(
   /** What `defineId` made for the resource. */
   id: IdKind<Prefix>,
   options: SchemaName = {},
-): TDeleted<Prefix> => {
-  const name = options.$id ?? `Deleted${pascalName(id.prefix)}`;
-  const deleted = Type.Object(
+): TDeleted<Prefix> =>
+  Type.Object(
     {
       id: id.schema,
       object: id.object,
       deleted: Type.Literal(true, { description: 'Always true: the resource no longer exists.' }),
     },
-    { $id: name, additionalProperties: false },
+    { $id: options.$id ?? `Deleted${pascalName(id.prefix)}`, additionalProperties: false },
   ) as TDeleted<Prefix>;
-  return deleted;
-};
 
 /** The URL of a `SignedUrl`, described as the credential it is. */
 const SignedUrlField: TString = Type.With(HttpsUrl, {
