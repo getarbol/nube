@@ -7,7 +7,16 @@ import { describe, expect, it } from 'bun:test';
 import type { TProperties, TSchema } from 'typebox';
 
 import * as root from '../../src';
-import { Affiliation, defineHandler, nube, PatientSummary, payerMapping, t } from '../../src';
+import {
+  Affiliation,
+  Authorization,
+  defineHandler,
+  List,
+  nube,
+  PatientSummary,
+  payerMapping,
+  t,
+} from '../../src';
 import { bindRoute } from '../../src/bind';
 import { defineErrors } from '../../src/core/errors/errors';
 import { sharedSchemas } from '../../src/core/schemas/data-standard';
@@ -114,11 +123,27 @@ describe.each([
     );
   });
 
-  it.failing('has no copy of a shared schema under another name', () => {
+  it('has no copy of a shared schema under another name', () => {
     expect(() => build({ getPatient: own(PatientSummary.properties, 'PatientCard') }, openapi)).toThrow(
-      /PatientSummary/v,
+      refusal(
+        'getPatient.output: This is PatientSummary, a schema of Nube, written again under the name "PatientCard". Write PatientSummary, of @arbol-ai/nube.',
+      ),
     );
-    expect(() => build({ getAddress: own(typedAddress, 'HomeAddress') }, openapi)).toThrow(/PostalAddress/v);
+    expect(() => build({ getAddress: own(typedAddress, 'HomeAddress') }, openapi)).toThrow(
+      refusal(
+        'getAddress.output: This is PostalAddress, a schema of Nube, written again under the name "HomeAddress". Write PostalAddress, of @arbol-ai/nube.',
+      ),
+    );
+  });
+
+  it('has no copy of a shared schema without a name', () => {
+    const visit = own({ address: own(typedAddress), reason: text('Why they came.') });
+    expect(() => build({ getVisit: visit, getPatient: own(PatientSummary.properties) }, openapi)).toThrow(
+      refusal(
+        'getVisit.output.address: This is PostalAddress, a schema of Nube, written again with no name. Write PostalAddress, of @arbol-ai/nube.',
+        'getPatient.output: This is PatientSummary, a schema of Nube, written again with no name. Write PatientSummary, of @arbol-ai/nube.',
+      ),
+    );
   });
 });
 
@@ -131,7 +156,7 @@ describe('the schemas that every service shares', () => {
     );
 
   it('are those that Nube exports with a name, and none of FHIR', () => {
-    const names = new Set(sharedSchemas().keys());
+    const names = new Set(sharedSchemas().map(({ name }) => name));
     expect(names).toStrictEqual(namesIn(root, schemas));
     expect([...names.intersection(namesIn(fhir))].toSorted()).toStrictEqual([
       'ColombianDocument',
@@ -180,5 +205,52 @@ describe('the schemas that every service shares', () => {
     const { resourceType, id, name, gender } = fhir.Patient.properties;
     const Patient = own({ resourceType, id, name, gender }, 'Patient');
     expect(() => build({ getPatient: Patient }, true)).not.toThrow();
+  });
+});
+
+describe('an object of the project', () => {
+  it('is its own when it looks like no shared one, or differs from it in one field', () => {
+    const visit = { id: text('Its id.'), site: text('Where.'), reason: text('Why.'), doctor: text('Who.') };
+    expect(() => build({ getVisit: own(visit, 'Visit') })).not.toThrow();
+    const { use: _use, ...withoutUse } = typedAddress;
+    expect(() => build({ getSite: own({ address: own(withoutUse) }) })).not.toThrow();
+    expect(() =>
+      build({ getSite: own({ ...typedAddress, city: text('La ciudad.') }, 'Site') }),
+    ).not.toThrow();
+    expect(() => build({ getSite: own({ ...typedAddress, floor: text('The floor.') }) })).not.toThrow();
+  });
+
+  it('is what payerMapping makes of a shared one, also when it only describes its fields', () => {
+    const described = payerMapping(PatientSummary, {
+      documentNumber: { title: 'Documento', description: 'As the card has it.' },
+    });
+    expect(() => build({ getPatient: described.schema })).not.toThrow();
+    expect(() => build({ getPatient: t.With(described.schema, { $id: 'MappedPatient' }) })).toThrow(
+      /^- getPatient\.output: This is PatientSummary, .* under the name "MappedPatient"/mv,
+    );
+    expect(() => build({ getAffiliation: affiliation.schema })).not.toThrow();
+  });
+
+  it('is made from Nube’s when it says it is an affiliation or an authorization', () => {
+    const typed = own({
+      object: t.Literal('affiliation', { description: 'Always "affiliation".' }),
+      status: text('The status.'),
+      payerName: Affiliation.properties.payerName,
+      patient: own({ documentNumber: text('Its number.'), age: t.Integer({ description: 'In years.' }) }),
+      copay: t.Integer({ description: 'What they pay.' }),
+    });
+    expect(() => build({ getAffiliation: typed })).toThrow(
+      refusal(
+        "getAffiliation.output: An object that says object: 'affiliation' is Affiliation, a schema of Nube. This one differs in timeZone, checkedAt, status, patient.documentNumber, patient.age, copay. Write payerMapping(Affiliation, { … }).schema, of @arbol-ai/nube, with what only this service says in its details.",
+      ),
+    );
+    const costly = own({ ...Authorization.properties, copay: t.Integer({ description: 'What they pay.' }) });
+    const list = List(costly, { $id: 'CostlyAuthorizationList' });
+    expect(() => build({ listAuthorizations: list })).toThrow(
+      /^- listAuthorizations\.output\.data\[\]: .* is Authorization, a schema of Nube\. This one differs in copay\./mv,
+    );
+    const { object, status, payerName, timeZone, checkedAt } = Affiliation.properties;
+    const unknown = own({ object, status, payerName, timeZone, checkedAt });
+    expect(() => build({ getAffiliation: t.Object({ found: affiliation.schema, unknown }) })).not.toThrow();
   });
 });

@@ -233,7 +233,9 @@ const checkSharedSchemas = (schemas: readonly SchemaAt[]): void => {
     written.size > 0,
     [
       'Every service says these alike, with the schemas of Nube, and this one writes its own:',
-      ...[...written].map(([instead, places]) => `- ${summarizePlaces(places)}: ${instead}`),
+      ...[...written].map(
+        ([instead, places]) => `- ${summarizePlaces(places.map(({ path }) => path))}: ${instead}`,
+      ),
       'The guide of schemas covers this under "One schema in every service".',
     ].join('\n'),
   );

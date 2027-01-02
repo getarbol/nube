@@ -52,7 +52,7 @@ export const standardValues = (node: JsonSchema): JsonSchema => {
 const COMPONENTS = '#/components/schemas/';
 
 /** The one text a field takes, when it takes only one. */
-const onlyText = (field: unknown): string | undefined => {
+export const onlyText = (field: unknown): string | undefined => {
   const { const: literal, enum: listed } = isRecord(field) ? field : {};
   const [text, ...others] = Array.isArray(listed) ? readList(listed) : [literal];
   return typeof text === 'string' && others.length === 0 ? text : undefined;

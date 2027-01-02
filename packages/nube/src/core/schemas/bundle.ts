@@ -163,7 +163,7 @@ export const schemaPlaces = (listing: unknown, root: string): SchemaPlace[] => {
 };
 
 /** The fewest fields with which an object that two places say needs a name. A smaller one says itself. */
-const NAMED_FROM = 4;
+export const NAMED_FROM = 4;
 /** What a schema admits, as text: two that differ only in their words have the same one. */
 const withoutAnnotations = (value: unknown): unknown => {
   if (Array.isArray(value)) {
@@ -243,6 +243,7 @@ const standardTuple = (node: JsonSchema): JsonSchema => {
 
 /** The keywords whose list says the same in any order. */
 const UNORDERED: ReadonlySet<string> = new Set(['required', 'enum', 'anyOf', 'oneOf', 'allOf']);
+const byText = (one: unknown, other: unknown): number => (canonical(one) < canonical(other) ? -1 : 1);
 /** What a schema admits, in one way of writing it: without its name, its words or the notes of the project. */
 const withoutNames = (schema: unknown): unknown => {
   if (!isRecord(schema)) {
@@ -252,16 +253,25 @@ const withoutNames = (schema: unknown): unknown => {
     ...schema,
     ...schemasIn(schema, (below) => withoutNames(below)),
   }).filter(([key]) => key !== '$id' && key !== 'secret' && !ANNOTATIONS.has(key) && !key.startsWith('x-'));
-  const standard = standardValues(standardTuple(standardMap(Object.fromEntries(admitted))));
+  const { const: only, ...standard } = standardValues(
+    standardTuple(standardMap(Object.fromEntries(admitted))),
+  );
+  // One value is a list of one.
+  const listed: JsonSchema = only === undefined ? standard : { ...standard, enum: [only] };
   return Object.fromEntries(
-    Object.entries(standard).map(([key, held]) => [
+    Object.entries(listed).map(([key, held]) => [
       key,
-      UNORDERED.has(key) && Array.isArray(held) ? held.map(canonical).toSorted() : held,
+      UNORDERED.has(key) && Array.isArray(held) ? held.toSorted(byText) : held,
     ]),
   );
 };
+/** Every shape already read: several operations share a schema. */
+const shapes = new WeakMap<object, string>();
 /** What a schema admits, as text: two that differ in names, words or order alone have the same one. */
-export const readShape = (schema: unknown): string => canonical(withoutNames(schema));
+export const readShape = (schema: unknown): string =>
+  isRecord(schema)
+    ? shapes.getOrInsertComputed(schema, () => canonical(withoutNames(schema)))
+    : canonical(schema);
 
 /** What was already published of each object: as a schema, and as the schemas of several names. */
 type Published = Readonly<Record<'schema' | 'names', Map<object, unknown>>> & {
