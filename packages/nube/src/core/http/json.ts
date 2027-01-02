@@ -1,7 +1,7 @@
 import type { Result } from '../errors/result';
 /** Bounded JSON readers for request and response bodies, media type parsing, and a bounded Retry-After hint. */
 import { unheard } from '../internal/wait';
-import { httpBodyFailure, readBodyText } from './read-body';
+import { failedRead, readBodyText } from './read-body';
 import type { BodyReadOptions, HttpBodyFailure } from './read-body';
 
 /** The media type of a Content-Type value, lowercased and without its parameters. */
@@ -12,10 +12,8 @@ export const mediaType = (contentType: string | null): string | undefined =>
  * Whether a Content-Type value is `application/json` or a structured `+json` type such as
  * `application/problem+json`, whatever its parameters and case.
  */
-export const isJsonMediaType = (contentType: string | null): boolean => {
-  const type = mediaType(contentType);
-  return type === 'application/json' || /^application\/[a-z0-9!#$&^_.+\-]+\+json$/v.test(type ?? '');
-};
+export const isJsonMediaType = (contentType: string | null): boolean =>
+  /^application\/(?:[a-z0-9!#$&^_.+\-]+\+)?json$/v.test(mediaType(contentType) ?? '');
 
 /** Reads a JSON body within `maxBytes` and parses it, as `unknown` for a schema to check. */
 export const readJsonBody = async (
@@ -38,19 +36,16 @@ export const readJsonBody = async (
     : mediaType(contentType) === 'application/json';
   if (!accepted) {
     void unheard(source.body?.cancel());
-    const failure = httpBodyFailure('unexpected_content_type');
-    return { ok: false, error: failure };
+    return failedRead('unexpected_content_type');
   }
   const text = await readBodyText(source, options);
   if (!text.ok) {
     return text;
   }
   try {
-    const parsed: unknown = JSON.parse(text.value);
-    return { ok: true, value: parsed };
+    return { ok: true, value: JSON.parse(text.value) };
   } catch {
-    const failure = httpBodyFailure('invalid_json');
-    return { ok: false, error: failure };
+    return failedRead('invalid_json');
   }
 };
 
@@ -66,8 +61,7 @@ export const readJsonResponse = async (
 ): Promise<Result<unknown, HttpBodyFailure>> => {
   if (options.signal.aborted) {
     void unheard(response.body?.cancel());
-    const failure = httpBodyFailure('aborted');
-    return { ok: false, error: failure };
+    return failedRead('aborted');
   }
   if (response.status === 204 || response.status === 205) {
     return { ok: true, value: null };

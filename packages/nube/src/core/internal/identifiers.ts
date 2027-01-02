@@ -3,8 +3,7 @@
 /** The SHA-256 digest of text or bytes, in lowercase hexadecimal. */
 export const sha256Hex = async (message: string | Uint8Array<ArrayBuffer>): Promise<string> => {
   const bytes = typeof message === 'string' ? new TextEncoder().encode(message) : message;
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex();
 };
 
 /** A UUID in its canonical text form. */
