@@ -215,17 +215,14 @@ const DOCUMENT_WORDS: Readonly<Record<string, readonly string[]>> = {
   PPN: ['PASSPORT'],
 };
 /** Each code and each word of a document with its code. A short one may have a point after each letter: `C.C.` */
-const documentWords = (): [string, string][] => {
-  const codes = DocumentType.enum.filter((code) => code !== 'custom' && code !== 'PT');
-  const words = codes.flatMap((code) =>
-    [code, ...(DOCUMENT_WORDS[code] ?? [])].map((word): [string, string] => [word, code]),
-  );
-  return words.flatMap(([word, code]) =>
-    word.length <= 3
-      ? [[word, code] as const, [[...word].join(' '), code] as const]
-      : [[word, code] as const],
-  ) as [string, string][];
-};
+const documentWords = (): [word: string, code: string][] =>
+  DocumentType.enum
+    .filter((code) => code !== 'custom' && code !== 'PT')
+    .flatMap((code) =>
+      [code, ...(DOCUMENT_WORDS[code] ?? [])]
+        .flatMap((word) => (word.length <= 3 ? [word, [...word].join(' ')] : [word]))
+        .map((word): [string, string] => [word, code]),
+    );
 
 /** The schema of a list of codes, with what each means. */
 const defineCodes = <const List extends Codes>(
@@ -285,31 +282,18 @@ export type Sex = Static<typeof Sex>;
  */
 export const folded = (word: string): string => comparableText(word).replaceAll(/(?<=[A-Z]{4})A\b/gv, 'O');
 
-const wordsIn = (codes: Codes): [string, string][] =>
-  Object.entries(codes).flatMap(([code, { words }]) => words.map((word): [string, string] => [word, code]));
-/** The words that payers share for a field, each with its code, by the name of the field's schema. */
-export const sharedWords = (name: string | undefined): readonly (readonly [word: string, code: string])[] => {
-  switch (name) {
-    case 'AffiliationStatus': {
-      return wordsIn(AFFILIATION_STATUSES);
-    }
-    case 'AuthorizationStatus': {
-      return wordsIn(AUTHORIZATION_STATUSES);
-    }
-    case 'AffiliateType': {
-      return wordsIn(AFFILIATE_TYPES);
-    }
-    case 'HealthRegime': {
-      return wordsIn(REGIMES);
-    }
-    case 'Sex': {
-      return wordsIn(SEXES);
-    }
-    case 'DocumentType': {
-      return documentWords();
-    }
-    default: {
-      return [];
-    }
-  }
+/** Each list of codes, by the name of its schema. */
+const CODES: Readonly<Record<string, Codes>> = {
+  AffiliationStatus: AFFILIATION_STATUSES,
+  AuthorizationStatus: AUTHORIZATION_STATUSES,
+  AffiliateType: AFFILIATE_TYPES,
+  HealthRegime: REGIMES,
+  Sex: SEXES,
 };
+/** The words that payers share for a field, each with its code, by the name of the field's schema. */
+export const sharedWords = (name = ''): readonly (readonly [word: string, code: string])[] =>
+  name === 'DocumentType'
+    ? documentWords()
+    : Object.entries(CODES[name] ?? {}).flatMap(([code, { words }]) =>
+        words.map((word) => [word, code] as const),
+      );

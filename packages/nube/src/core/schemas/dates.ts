@@ -99,7 +99,7 @@ export type Moment = StaticDecode<typeof Moment>;
 /** The order in which a source writes a day. */
 export type DayOrder = 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY/MM/DD';
 
-const dayIn = (order: DayOrder, text: string): Temporal.PlainDate | undefined => {
+const parseDay = (order: DayOrder, text: string): Temporal.PlainDate | undefined => {
   const written = /^(\d{1,4})([\-\/.])(\d{1,2})\2(\d{1,4})$/v.exec(text);
   const parts = written ? [written[1], written[3], written[4]] : [];
   const [year = '', month, day] = ['YYYY', 'MM', 'DD'].map((part) => parts[order.split('/').indexOf(part)]);
@@ -122,7 +122,7 @@ const dayIn = (order: DayOrder, text: string): Temporal.PlainDate | undefined =>
 export const readDay =
   (order: DayOrder) =>
   (text: string): Temporal.PlainDate | undefined =>
-    dayIn(order, text.trim().replace(/[ T]00:00(?::00(?:\.0+)?)?$/v, ''));
+    parseDay(order, text.trim().replace(/[ T]00:00(?::00(?:\.0+)?)?$/v, ''));
 
 const CLOCK = /^(\S+?),?[ T]+(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:\s*([ap])\.?\s*m\.?)?$/iv;
 
@@ -145,7 +145,7 @@ export const readTimestamp =
   (order: DayOrder, timeZone: string) =>
   (text: string): Temporal.Instant | undefined => {
     const [, date = '', hours, minute, second = 0, half] = CLOCK.exec(text.trim()) ?? [];
-    const day = dayIn(order, date);
+    const day = parseDay(order, date);
     const hour = toHour(Number(hours), half);
     if (!day || hour === undefined || Number(minute) > 59 || Number(second) > 59) {
       return undefined;

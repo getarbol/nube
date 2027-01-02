@@ -73,16 +73,12 @@ export interface SearchQuery<Fields extends SearchFields = SearchFields> {
 }
 
 /** What `searchPage` reads of a search, whatever fields it has. */
-interface AskedSearch {
+interface AskedSearch extends Pick<SearchQuery, 'limit' | 'sort'> {
   /** What the caller looks for. */
   query: Pick<SearchConditions, 'match'> & {
     /** The conditions, of any field. */
     conditions: readonly SearchCondition[];
   };
-  /** How many results the page holds at most. */
-  limit: number;
-  /** The order of the results, when the route takes one of its own. */
-  sort?: string | undefined;
 }
 
 /**
@@ -183,7 +179,7 @@ export const SearchQuery = <
     ),
   };
   /** Whether a page goes on with the search it is sent with. */
-  const goesOn = (input: { query?: string; page?: string; sort?: string }): boolean => {
+  const continuesSearch = (input: { query?: string; page?: string; sort?: string }): boolean => {
     if (input.page === undefined) {
       return true;
     }
@@ -192,7 +188,7 @@ export const SearchQuery = <
   };
   return Type.Refine(
     queryObject(given, { owner: 'SearchQuery', own }),
-    (input) => goesOn(input as Parameters<typeof goesOn>[0]),
+    (input) => continuesSearch(input as Parameters<typeof continuesSearch>[0]),
     () => 'page must be the nextPage of a search with the same query and order',
   ) as unknown as TSearchQuery<Fields, Own>;
 };

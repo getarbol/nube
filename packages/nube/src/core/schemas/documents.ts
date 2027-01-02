@@ -48,10 +48,8 @@ const UNITED_STATES = {
 const OTHER = { custom: 'another type of the payer: read payerDocumentType' } as const;
 
 /** `CC: cédula de ciudadanía. TI: tarjeta de identidad.` */
-const sayAll = (names: Readonly<Record<string, string>>) =>
-  Object.entries(names)
-    .map(([code, name]) => `${code}: ${name}.`)
-    .join(' ');
+const sayAll = (names: Readonly<Record<string, string>>, codes: readonly string[] = Object.keys(names)) =>
+  codes.map((code) => `${code}: ${names[code]}.`).join(' ');
 
 /** The schema of the types of one country, or of several. */
 const documentTypes = <Code extends string>(
@@ -236,7 +234,7 @@ export const PayerDocument = <const Code extends keyof typeof PAYER_DOCUMENTS>(
   createDocumentSchema(
     fromNube(
       Type.Enum([...types], {
-        description: `The type of the identity document. ${types.map((type) => `${type}: ${PAYER_DOCUMENTS[type]}.`).join(' ')}`,
+        description: `The type of the identity document. ${sayAll(PAYER_DOCUMENTS, types)}`,
       }),
     ),
     { additionalProperties: false, description: "A person's identity document, as this payer takes it." },
